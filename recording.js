@@ -1,3 +1,5 @@
+import { createWebmMuxer } from './webm-mux.js';
+
 // Container/codec candidates per format choice, most compatible first.
 export const RECORD_TYPES = {
   auto: ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'],
@@ -17,14 +19,200 @@ export function recordSize(frame, choice) {
   return [Math.max(2, Math.round((frame.width * k) / 2) * 2), target[1]];
 }
 
+const LIMIT_BYTES = 512 * 1024 * 1024;
+
+export function liveEncoderSupported() {
+  return typeof VideoEncoder === 'function' && typeof AudioEncoder === 'function' && typeof VideoFrame === 'function';
+}
+
+// WebCodecs video candidates for a format choice. H.264 and AV1 stay with
+// MediaRecorder, which can write MP4.
+export function liveVideoCodecs(format) {
+  if (format === 'vp9') return [['vp09.00.10.08', 'V_VP9']];
+  if (format === 'auto') return [['vp8', 'V_VP8'], ['vp09.00.10.08', 'V_VP9']];
+  return [];
+}
+
+// Maps between performance.now() milliseconds and audio-context seconds using
+// the context's output timestamp, refreshed on every call so the video frames
+// follow the audio clock through long takes.
+export function contextClock(context) {
+  return function contextSecondsAt(nowMs) {
+    const stamp = context.getOutputTimestamp?.();
+    if (stamp && stamp.performanceTime > 0) return stamp.contextTime + (nowMs - stamp.performanceTime) / 1000;
+    return context.currentTime;
+  };
+}
+
+// Records the program with WebCodecs so the audio and video share one clock.
+// Each video frame is stamped with the audio-context time at which it was drawn
+// and each audio block with its context frame, so encoder delays cannot shift
+// one track against the other.
+async function startLiveRecording({ canvas, fps, bitrate, format, input, withAudio, onLimit, onError }) {
+  if (!liveEncoderSupported()) return null;
+  const { width, height } = canvas;
+  bitrate ||= Math.round(width * height * fps * 0.1);
+  let video = null;
+  for (const [codec, id] of liveVideoCodecs(format)) {
+    const config = { codec, width, height, framerate: fps, bitrate, latencyMode: 'realtime' };
+    try {
+      if ((await VideoEncoder.isConfigSupported(config)).supported) {
+        video = { config, id };
+        break;
+      }
+    } catch {
+      /* Try the next codec. */
+    }
+  }
+  if (!video) return null;
+  let failure = null,
+    bytes = 0,
+    stopped = false,
+    audioEncoder = null,
+    pcm = null,
+    startFrame = 0,
+    lastVideo = -1,
+    keyAt = -Infinity;
+
+  let muxer = null;
+  const fail = (e) => {
+    if (failure) return;
+    failure = e;
+    onError(e);
+  };
+  const count = (chunk) => {
+    bytes += chunk.byteLength;
+    if (bytes >= LIMIT_BYTES && !stopped) onLimit();
+  };
+  if (withAudio) {
+    const audioConfigFor = (rate, channels) => ({ codec: 'opus', sampleRate: rate, numberOfChannels: channels, bitrate: 192000 });
+    pcm = await input.recordPcm((planes, frame) => {
+      if (stopped || !audioEncoder || audioEncoder.state !== 'configured') return;
+      const offset = Math.max(0, startFrame - frame);
+      const n = planes[0].length - offset;
+      if (n <= 0) return;
+      const channels = pcm.channels,
+        data = new Float32Array(n * channels);
+      for (let c = 0; c < channels; c++) data.set((planes[c] || planes[0]).subarray(offset), c * n);
+      const audio = new AudioData({
+        format: 'f32-planar',
+        sampleRate: pcm.sampleRate,
+        numberOfFrames: n,
+        numberOfChannels: channels,
+        timestamp: Math.round(((frame + offset - startFrame) / pcm.sampleRate) * 1e6),
+        data,
+      });
+      try {
+        audioEncoder.encode(audio);
+      } catch (e) {
+        fail(e);
+      } finally {
+        audio.close();
+      }
+    });
+    if (!pcm) return null;
+    const config = audioConfigFor(pcm.sampleRate, pcm.channels);
+    let supported = false;
+    try {
+      supported = (await AudioEncoder.isConfigSupported(config)).supported;
+    } catch {
+      supported = false;
+    }
+    if (!supported) {
+      pcm.release();
+      return null;
+    }
+    muxer = createWebmMuxer({
+      video: { codec: video.id, width, height },
+      audio: { channels: pcm.channels, sampleRate: pcm.sampleRate },
+    });
+    audioEncoder = new AudioEncoder({
+      output: (chunk) => {
+        const b = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(b);
+        if (chunk.timestamp >= 0) muxer.addAudio(b, chunk.timestamp);
+        count(chunk);
+      },
+      error: fail,
+    });
+    audioEncoder.configure(config);
+  } else {
+    muxer = createWebmMuxer({ video: { codec: video.id, width, height } });
+  }
+  const videoEncoder = new VideoEncoder({
+    output: (chunk) => {
+      const b = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(b);
+      muxer.addVideo(b, chunk.timestamp, chunk.type === 'key');
+      count(chunk);
+    },
+    error: fail,
+  });
+  videoEncoder.configure(video.config);
+  // Video time is audio-context time when sound is recorded, otherwise the
+  // page clock. Both start at zero when recording starts.
+  const startedAt = performance.now();
+  const seconds = pcm ? contextClock(pcm.context) : (now) => now / 1000;
+  const origin = seconds(startedAt);
+  if (pcm) startFrame = Math.round(origin * pcm.sampleRate);
+  return {
+    get state() {
+      return stopped ? 'inactive' : 'recording';
+    },
+    // Encodes the recording canvas as it is now. Frames are dropped, never
+    // delayed, while the encoder catches up.
+    frame(now) {
+      if (stopped || failure || videoEncoder.state !== 'configured') return;
+      if (videoEncoder.encodeQueueSize > 2) return;
+      const t = Math.round((seconds(now) - origin) * 1e6);
+      if (t <= lastVideo) return;
+      lastVideo = t;
+      const key = t - keyAt >= 2e6;
+      if (key) keyAt = t;
+      const frame = new VideoFrame(canvas, { timestamp: t, duration: Math.round(1e6 / fps) });
+      try {
+        videoEncoder.encode(frame, { keyFrame: key });
+      } catch (e) {
+        fail(e);
+      } finally {
+        frame.close();
+      }
+    },
+    async stop() {
+      if (stopped) return null;
+      stopped = true;
+      pcm?.release();
+      try {
+        if (videoEncoder.state === 'configured') await videoEncoder.flush();
+        if (audioEncoder?.state === 'configured') await audioEncoder.flush();
+      } catch (e) {
+        fail(e);
+      } finally {
+        if (videoEncoder.state !== 'closed') videoEncoder.close();
+        if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close();
+      }
+      if (lastVideo < 0) return null;
+      return muxer.finish(lastVideo / 1000 + 1000 / fps);
+    },
+    abort() {
+      stopped = true;
+      pcm?.release();
+      if (videoEncoder.state !== 'closed') videoEncoder.close();
+      if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close();
+    },
+
+  };
+}
+
 export function createRecording({ getCanvas, input, download, name, notify, getOptions = () => ({}) }) {
   const button = document.getElementById('record-program'),
     withAudio = document.getElementById('record-audio');
   const canvas = document.createElement('canvas'),
     ctx = canvas.getContext('2d', { alpha: false });
   let recorder = null,
+    live = null,
+    starting = false,
     tracks = [],
-    frameWriter = null,
     framePeriod = 0,
     nextFrame = 0,
     release = null,
@@ -38,21 +226,22 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
   saved.hidden = true;
   saved.textContent = 'Download last recording';
   button.after(saved);
+  function resetButton() {
+    button.disabled = false;
+    button.textContent = 'Record program';
+    button.setAttribute('aria-pressed', 'false');
+    withAudio.disabled = false;
+  }
   function releaseTracks() {
     for (const t of tracks) t.stop();
     tracks = [];
-    frameWriter?.abort().catch(() => {});
-    frameWriter = null;
     try {
       release?.();
     } catch {
       /* Closing the audio context may already have removed its connection. */
     }
     release = null;
-    button.disabled = false;
-    button.textContent = 'Record program';
-    button.setAttribute('aria-pressed', 'false');
-    withAudio.disabled = false;
+    resetButton();
   }
   function draw() {
     const frame = getCanvas();
@@ -68,12 +257,82 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
       frame.height * k,
     );
   }
-  const supported = typeof MediaRecorder !== 'undefined' && typeof canvas.captureStream === 'function';
+  function save(blob, mime) {
+    if (closed) return;
+    if (!blob?.size) {
+      notify('The encoder returned an empty capture. Start another recording and check that the program clock is moving.');
+      return;
+    }
+    const filename = title + ' - program.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(blob);
+    saved.href = lastUrl;
+    saved.download = filename;
+    saved.hidden = false;
+    download(blob, filename);
+  }
+  function stopLive() {
+    const session = live;
+    if (!session || session.state !== 'recording') return;
+    button.disabled = true;
+    button.textContent = 'Saving recording…';
+    session
+      .stop()
+      .then((blob) => save(blob, 'video/webm'))
+      .catch((e) => notify(e?.message || 'The recorder reported an error.'))
+      .finally(() => {
+        if (live === session) live = null;
+        resetButton();
+      });
+  }
+  const supported =
+    liveEncoderSupported() || (typeof MediaRecorder !== 'undefined' && typeof canvas.captureStream === 'function');
   if (!supported) {
     button.disabled = true;
     button.title = 'Video recording is unavailable in this browser.';
   }
-  button.onclick = () => {
+  function startMediaRecorder({ fps, bitrate, format }) {
+    const stream = canvas.captureStream(fps);
+    tracks = stream.getTracks();
+    if (withAudio.checked) {
+      const audio = input.recordTrack();
+      release = audio.release;
+      stream.addTrack(audio.track);
+    }
+    let type = (RECORD_TYPES[format] || RECORD_TYPES.auto).find((t) => MediaRecorder.isTypeSupported(t));
+    if (!type && format !== 'auto') {
+      notify('This browser cannot record ' + format.toUpperCase() + '. Using the default format.');
+      type = RECORD_TYPES.auto.find((t) => MediaRecorder.isTypeSupported(t));
+    }
+    const options = {};
+    if (type) options.mimeType = type;
+    if (bitrate > 0) options.videoBitsPerSecond = bitrate;
+    recorder = new MediaRecorder(stream, options);
+    chunks = [];
+    count = 0;
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) {
+        chunks.push(e.data);
+        count += e.data.size;
+      }
+      if (count >= LIMIT_BYTES && recorder?.state === 'recording') {
+        recorder.stop();
+        notify('Saving the capture at the 512 MiB recording limit.');
+      }
+    };
+    recorder.onerror = (e) => notify(e.error?.message || 'The recorder reported an error.');
+    recorder.onstop = () => {
+      const mime = recorder.mimeType || type || 'video/webm';
+      recorder = null;
+      releaseTracks();
+      if (!closed) save(chunks.length ? new Blob(chunks, { type: mime }) : null, mime);
+      chunks = [];
+    };
+    recorder.start(500);
+  }
+  button.onclick = async () => {
+    if (starting) return;
+    if (live) return stopLive();
     if (recorder) {
       if (recorder.state !== 'inactive') {
         button.disabled = true;
@@ -82,104 +341,73 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
       }
       return;
     }
+    starting = true;
+    button.disabled = true;
+    withAudio.disabled = true;
     try {
       const frame = getCanvas();
       const { fps = 30, bitrate = 0, format = 'auto', size = 'program' } = getOptions();
       [canvas.width, canvas.height] = recordSize(frame, size);
       draw();
       title = name();
-      let stream;
-      if (typeof MediaStreamTrackGenerator === 'function' && typeof VideoFrame === 'function') {
-        const track = new MediaStreamTrackGenerator({ kind: 'video' });
-        frameWriter = track.writable.getWriter();
-        stream = new MediaStream([track]);
-      } else stream = canvas.captureStream(fps);
-      tracks = stream.getTracks();
       framePeriod = 1000 / fps;
       nextFrame = 0;
-      if (withAudio.checked) {
-        const audio = input.recordTrack();
-        release = audio.release;
-        stream.addTrack(audio.track);
-      }
-      let type = (RECORD_TYPES[format] || RECORD_TYPES.auto).find((t) => MediaRecorder.isTypeSupported(t));
-      if (!type && format !== 'auto') {
-        notify('This browser cannot record ' + format.toUpperCase() + '. Using the default format.');
-        type = RECORD_TYPES.auto.find((t) => MediaRecorder.isTypeSupported(t));
-      }
-      const options = {};
-      if (type) options.mimeType = type;
-      if (bitrate > 0) options.videoBitsPerSecond = bitrate;
-      recorder = new MediaRecorder(stream, options);
-      chunks = [];
-      count = 0;
-      recorder.ondataavailable = (e) => {
-        if (e.data.size) {
-          chunks.push(e.data);
-          count += e.data.size;
-        }
-        if (count >= 512 * 1024 * 1024 && recorder?.state === 'recording') {
-          recorder.stop();
+      const session = await startLiveRecording({
+        canvas,
+        fps,
+        bitrate,
+        format,
+        input,
+        withAudio: withAudio.checked,
+        onLimit: () => {
           notify('Saving the capture at the 512 MiB recording limit.');
-        }
-      };
-      recorder.onerror = (e) => notify(e.error?.message || 'The recorder reported an error.');
-      recorder.onstop = () => {
-        const mime = recorder.mimeType || type || 'video/webm';
-        recorder = null;
-        releaseTracks();
-        if (!closed && chunks.length) {
-          const blob = new Blob(chunks, { type: mime }),
-            filename = title + ' - program.' + (mime.includes('mp4') ? 'mp4' : 'webm');
-          if (lastUrl) URL.revokeObjectURL(lastUrl);
-          lastUrl = URL.createObjectURL(blob);
-          saved.href = lastUrl;
-          saved.download = filename;
-          saved.hidden = false;
-          download(blob, filename);
-        } else if (!closed) {
-          notify(
-            'The encoder returned an empty capture. Start another recording and check that the program clock is moving.',
-          );
-        }
-        chunks = [];
-      };
-      recorder.start(500);
+          stopLive();
+        },
+        onError: (e) => {
+          notify((e?.message || 'The video encoder failed.') + ' Saving the capture so far.');
+          stopLive();
+        },
+      });
+      if (closed) {
+        session?.abort();
+        return;
+      }
+      if (session) {
+        live = session;
+        session.frame(performance.now());
+      } else startMediaRecorder({ fps, bitrate, format });
+      button.disabled = false;
       button.textContent = 'Stop and save';
       button.setAttribute('aria-pressed', 'true');
-      withAudio.disabled = true;
     } catch (e) {
+      live?.abort();
+      live = null;
       recorder = null;
       releaseTracks();
       notify(e.message);
+    } finally {
+      starting = false;
     }
   };
   return {
     render() {
-      if (recorder?.state !== 'recording') return;
-      const now = performance.now();
-      if (now < nextFrame || (frameWriter && !(frameWriter.desiredSize > 0))) return;
-      nextFrame = Math.max(now, nextFrame + framePeriod);
-      draw();
-      if (!frameWriter) return;
-      // Send memory-backed pixels. Texture-backed frames can build up in
-      // Chromium's encoder while it waits for the shared rendering context.
-      const writer = frameWriter;
-      const { width, height } = canvas;
-      const { data } = ctx.getImageData(0, 0, width, height);
-      const frame = new VideoFrame(data, {
-        format: 'RGBX', codedWidth: width, codedHeight: height, timestamp: Math.round(now * 1000),
-      });
-      writer.write(frame).catch(() => {
-        frame.close();
-        if (frameWriter !== writer || recorder?.state !== 'recording') return;
-        notify('Could not send a video frame to the recorder. Saving the capture so far.');
-        recorder.stop();
-      });
+      if (live?.state === 'recording') {
+        const now = performance.now();
+        if (now < nextFrame) return;
+        nextFrame = Math.max(now, nextFrame + framePeriod);
+        draw();
+        live.frame(now);
+        return;
+      }
+      if (recorder?.state === 'recording') draw();
     },
     dispose() {
       closed = true;
       if (lastUrl) URL.revokeObjectURL(lastUrl);
+      if (live) {
+        live.abort();
+        live = null;
+      }
       if (recorder?.state === 'recording') recorder.stop();
       else releaseTracks();
     },
