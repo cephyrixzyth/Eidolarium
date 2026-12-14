@@ -506,6 +506,36 @@ export function createWorkshop({
       motionForm(engine);
     };
     const def = defs.find((t) => t.id === currentTarget);
+    const binding = l.liveBindings?.find((item) => item.target === currentTarget);
+    const live = node('div', 'ws-fields');
+    const macro = node('select');
+    macro.append(new Option('Off', '0'), ...Array.from({ length: 8 }, (_, i) =>
+      new Option('Macro ' + (i + 1), String(i + 1))));
+    macro.value = String(binding?.macro || 0);
+    const from = node('input'), to = node('input');
+    for (const [field, value] of [[from, binding?.lo ?? 0], [to, binding?.hi ?? 1]]) {
+      Object.assign(field, { type: 'number', min: 0, max: 100, step: 1, value: Math.round(value * 100) });
+      field.disabled = !binding;
+    }
+    live.append(label('Stage live macro', macro), label('From (%)', from), label('To (%)', to));
+    m('target').closest('.ws-fields').after(live);
+    const saveBinding = () => {
+      if (!from.checkValidity() || !to.checkValidity() || !Number.isFinite(from.valueAsNumber) ||
+          !Number.isFinite(to.valueAsNumber)) {
+        motionForm(engine);
+        return;
+      }
+      change(() => {
+        const bindings = (l.liveBindings || []).filter((item) => item.target !== currentTarget);
+        if (Number(macro.value)) bindings.push({
+          target: currentTarget, macro: Number(macro.value), lo: from.valueAsNumber / 100, hi: to.valueAsNumber / 100,
+        });
+        if (bindings.length) l.liveBindings = bindings;
+        else delete l.liveBindings;
+      });
+      motionForm(engine);
+    };
+    macro.onchange = from.onchange = to.onchange = saveBinding;
     const track = () => l.tracks.find((t) => t.target === currentTarget);
     const editTrack = (fn) => {
       change(() => {

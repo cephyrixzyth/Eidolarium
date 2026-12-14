@@ -1,4 +1,5 @@
 import { FFT_SIZES, bandRanges, crossovers, createOnsetDetector } from './audio-analysis.js';
+import { openBridgeAudio } from './ndi-audio.js';
 
 // Microphone audio is analyzed locally. Only an explicitly selected track is routed to speakers.
 export function createInput(player, onEnded) {
@@ -10,6 +11,7 @@ export function createInput(player, onEnded) {
     url,
     mode = 'pulse',
     request = 0;
+  let pendingNdi, activeNdi, releasePeer, ndiName = '';
   let bins = new Uint8Array(512);
   let waveform = new Uint8Array(1024);
   const signal = {
@@ -40,6 +42,12 @@ export function createInput(player, onEnded) {
     }
   }
   function disconnect() {
+    const stopPeer = releasePeer;
+    releasePeer = null;
+    stopPeer?.();
+    activeNdi?.abort();
+    activeNdi = null;
+    ndiName = '';
     if (source) {
       source.disconnect();
       source = null;
@@ -55,8 +63,13 @@ export function createInput(player, onEnded) {
       url = null;
     }
   }
+  function begin() {
+    pendingNdi?.abort();
+    pendingNdi = null;
+    return ++request;
+  }
   function set(modeName) {
-    request++;
+    begin();
     disconnect();
     mode = modeName;
   }
@@ -71,7 +84,7 @@ export function createInput(player, onEnded) {
   // useMic and useTrack resolve true when their source became active, or false when a
   // later selection superseded them while they waited, so callers never announce a stale source.
   async function useMic(deviceId = '') {
-    const token = ++request;
+    const token = begin();
     if (!navigator.mediaDevices?.getUserMedia)
       throw new Error('Microphone input requires localhost or HTTPS and browser permission.');
     let next;
@@ -94,32 +107,33 @@ export function createInput(player, onEnded) {
     }
     return attachStream(next, token, 'mic');
   }
-  // Tab or system audio through screen sharing: a music app or a browser tab on
-  // this computer drives the visuals without a loopback driver.
+  // Open the display picker during the user gesture. Some browsers keep audio
+  // tied to the display capture, so release both tracks together on disconnect.
   async function useSystem() {
-    const token = ++request;
+    const token = begin();
     if (!navigator.mediaDevices?.getDisplayMedia)
-      throw new Error('This browser cannot capture tab or system audio. Try Chrome or Edge.');
+      throw new Error('Tab sharing is unavailable here. Try Chrome on localhost or HTTPS, or select a loopback device under Microphone / line in.');
     let next;
     try {
-      await init();
-      if (token !== request) return false;
+      const ready = init().then(() => null, (error) => ({ error }));
       next = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        video: { displaySurface: 'browser' },
+        audio: true,
         systemAudio: 'include',
         selfBrowserSurface: 'exclude',
       });
+      if (token !== request) {
+        next.getTracks().forEach((track) => track.stop());
+        return false;
+      }
+      if (!next.getAudioTracks().length)
+        throw new Error('The browser shared video only. In Chrome, choose a tab or screen and enable its audio checkbox. Otherwise select a loopback device under Microphone / line in.');
+      const failure = await ready;
+      if (failure) throw failure.error;
     } catch (e) {
+      next?.getTracks().forEach((track) => track.stop());
       if (token !== request) return false;
       throw e;
-    }
-    // Only the sound is needed; dropping video stops the "sharing" capture cost.
-    next.getVideoTracks().forEach((t) => t.stop());
-    if (!next.getAudioTracks().length) {
-      next.getTracks().forEach((t) => t.stop());
-      if (token !== request) return false;
-      throw new Error('No sound was shared. Choose a tab or screen and tick "Share audio".');
     }
     return attachStream(next, token, 'system');
   }
@@ -133,16 +147,64 @@ export function createInput(player, onEnded) {
     source = context.createMediaStreamSource(next);
     source.connect(analyser);
     mode = kind;
-    next.getAudioTracks()[0]?.addEventListener('ended', () => {
+    const onTrackEnded = () => {
       if (stream === next) {
         set('off');
         onEnded();
       }
-    });
+    };
+    next.getAudioTracks()[0]?.addEventListener('ended', onTrackEnded);
+    if (kind === 'system') next.getVideoTracks()[0]?.addEventListener('ended', onTrackEnded);
     return true;
   }
+  async function prepareAudiotheca() {
+    const token = begin();
+    await init();
+    return (next, closePeer) => {
+      if (!attachStream(next, token, 'audiotheca')) return false;
+      releasePeer = closePeer;
+      return true;
+    };
+  }
+  async function useBridgeInput(kind, name = '') {
+    const token = begin();
+    // The launcher receives one audio source at a time. End its old pull loop
+    // before asking it to switch so the two loops cannot fight over the receiver.
+    if (mode === kind) {
+      disconnect();
+      mode = 'off';
+    }
+    const controller = new AbortController();
+    pendingNdi = controller;
+    try {
+      await init();
+      if (token !== request) return false;
+      const label = kind === 'ndi' ? 'NDI source ' + name : 'the Windows default output';
+      const path = kind === 'ndi' ? '/api/audio-in/frame?source=' + encodeURIComponent(name) : '/api/desktop-audio/frame?source=default';
+      const node = await openBridgeAudio(context, path, label, controller, () => {
+        if (activeNdi !== controller) return;
+        disconnect();
+        mode = 'off';
+        onEnded(kind === 'ndi' ? 'NDI audio stopped.' : 'Computer audio stopped.');
+      });
+      if (token !== request) return false;
+      disconnect();
+      source = node;
+      source.connect(analyser);
+      activeNdi = controller;
+      ndiName = name;
+      mode = kind;
+      return true;
+    } catch (e) {
+      if (token !== request) return false;
+      throw e;
+    } finally {
+      if (pendingNdi === controller) pendingNdi = null;
+      if (activeNdi !== controller) controller.abort();
+    }
+  }
   async function useTrack(file) {
-    const token = ++request;
+    const token = begin();
     try {
       await init();
     } catch (e) {
@@ -175,7 +237,7 @@ export function createInput(player, onEnded) {
     return sum / ((end - start) * 255);
   }
   function sample(t) {
-    const live = mode === 'mic' || mode === 'track' || mode === 'system';
+    const live = ['mic', 'track', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode);
     signal.sampleRate = live ? context.sampleRate : 44100;
     const fresh = t !== lastSampleT;
     lastSampleT = t;
@@ -228,6 +290,9 @@ export function createInput(player, onEnded) {
     set,
     useMic,
     useSystem,
+    prepareAudiotheca,
+    useNdi(name) { return useBridgeInput('ndi', name); },
+    useDesktop() { return useBridgeInput('desktop'); },
     useTrack,
     sample,
     // Applies analysis settings: FFT size, analyser smoothing, crossovers, hit sensitivity.
@@ -250,9 +315,12 @@ export function createInput(player, onEnded) {
     get deviceId() {
       return stream?.getAudioTracks()[0]?.getSettings?.().deviceId || '';
     },
+    get ndiName() {
+      return ndiName;
+    },
     recordTrack() {
-      if (!['mic', 'track', 'system'].includes(mode) || !analyser)
-        throw new Error('Select a microphone, shared audio or local audio file to record its sound.');
+      if (!['mic', 'track', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
+        throw new Error('Select a live audio input or local audio file to record its sound.');
       const destination = context.createMediaStreamDestination();
       analyser.connect(destination);
       const track = destination.stream.getAudioTracks()[0];

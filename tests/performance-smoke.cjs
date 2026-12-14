@@ -34,6 +34,19 @@ async function test() {
     assert.ok((await level()) < 0.01, 'macro at zero darkens the program');
     await p.fill('#macro-1', '1');
     assert.equal(await p.inputValue('#master-dimmer'), '100');
+    await p.getByText('XY macro pad', { exact: true }).click();
+    const pad = p.locator('#macro-xy');
+    const bounds = await pad.boundingBox();
+    await p.mouse.move(bounds.x + bounds.width * 0.25, bounds.y + bounds.height * 0.75);
+    await p.mouse.down();
+    await p.mouse.move(bounds.x + bounds.width * 0.6, bounds.y + bounds.height * 0.4);
+    await p.mouse.up();
+    assert.ok(Math.abs(Number(await p.inputValue('#macro-1')) - 0.6) < 0.03);
+    assert.ok(Math.abs(Number(await p.inputValue('#macro-2')) - 0.6) < 0.03);
+    await pad.press('Shift+ArrowRight');
+    assert.ok(Math.abs(Number(await p.inputValue('#master-dimmer')) - 70) <= 4);
+    await p.getByText('XY macro pad', { exact: true }).click();
+    await p.fill('#macro-1', '1');
 
     // LFO on hue shift leaves the saved control alone.
     const hue = await p.inputValue('#param-hue');

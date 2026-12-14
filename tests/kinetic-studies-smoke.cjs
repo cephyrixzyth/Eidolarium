@@ -81,7 +81,7 @@ async function main() {
       }
       return summary;
     });
-    assert.equal(new Set(results.map((x) => x.hash)).size, 24);
+    assert.equal(new Set(results.map((x) => x.hash)).size, 30);
     for (const r of results) assert(r.moving > 30, r.name + ' changed only ' + r.moving + ' pixels.');
     const b = (k) => page.locator('[data-b="' + k + '"]'),
       w = (k) => page.locator('[data-w="' + k + '"]');
@@ -93,7 +93,12 @@ async function main() {
     await page.goto(new URL('?collection=kinetic-studies#presets', base).href);
     assert.equal(await b('section').inputValue(), 'studies');
     assert.equal(await b('bank').inputValue(), 'kinetic-studies');
-    assert.equal(await b('count').innerText(), '24 presets');
+    assert.equal(await b('count').innerText(), '30 presets');
+    await b('engine').selectOption('shader');
+    assert.equal(await b('count').innerText(), '14 presets');
+    await b('engine').selectOption('kinetics');
+    assert.equal(await b('count').innerText(), '16 presets');
+    await b('engine').selectOption('');
     await page.locator('[data-preset="factory-v1-kinetic-studies-002"]').click();
     await waitText('[data-b="status"]', 'Audition ready');
     assert.equal(await b('title').innerText(), 'Rain on Basalt');
@@ -141,7 +146,7 @@ async function main() {
     await page.getByRole('heading', { name: 'Kinetic Studies', exact: true }).waitFor();
     assert.deepEqual(errors, []);
     console.log(
-      'Rendered 24 distinct animated designs. Minimum pixels changed:',
+      'Rendered ' + results.length + ' distinct animated designs. Minimum pixels changed:',
       Math.min(...results.map((r) => r.moving)),
       'of 20,736. Four solvers reproduced a seed and changed with another. Library, workshop, cue, export, import, take and manual passed.',
     );

@@ -1,4 +1,4 @@
-// Eight separately authored ISF instruments. Every source and named control travels with its artwork.
+// Separately authored ISF instruments. Each source and named control travels with its artwork.
 const drawings = {
   orrery: `
   for(int j=0;j<6;j++){
@@ -81,6 +81,72 @@ const drawings = {
   float tip=1.0-smoothstep(0.0,aa/pitch,abs(q.y)-(0.37-abs(q.x))*0.39);
   col=mix(col,pigment(q.x<0.0?0.32:0.81),tip);
   col=mix(col,shine.rgb,1.0-smoothstep(0.02,0.055,length(q)));`,
+  contours: `
+  vec2 q=p*2.0+vec2(t*0.08,0.0);
+  float height=sin(q.x+cos(q.y*0.81))*0.53+cos(q.y*1.3-q.x*0.37)*0.32;
+  height+=0.15*cos(q.x*2.9+sin(q.y*2.4+t*0.26));
+  float slices=(4.0+floor(12.0*shape))*(height+1.0);
+  float contour=stroke(abs(fract(slices+0.5)-0.5),0.028);
+  float indexLine=stroke(abs(fract(slices*0.2+0.5)-0.5),0.012);
+  col=mix(pigment(0.20+0.24*(height+1.0)),shine.rgb,0.42*contour+0.38*indexLine);`,
+  transit: `
+  vec2 q=p-vec2(0.23*sin(t*0.24),0.08);
+  float depth=1.0/max(0.016,abs(q.y));
+  vec2 floorUV=vec2(q.x*depth,depth+t*1.4);
+  float rails=stroke(abs(abs(floorUV.x)-1.15),0.016*depth);
+  float ties=stroke(abs(fract(floorUV.y*0.54+0.5)-0.5),0.023*depth);
+  float bridge=step(abs(floorUV.x),1.18)*(0.19+0.7*ties);
+  float ceiling=smoothstep(0.0,0.25,q.y);
+  col=mix(col,pigment((bridge*0.75+rails)*exp(-depth*0.2)*(1.0-ceiling)),1.0);
+  col+=shine.rgb*exp(-length(q)*12.0)*(0.36+shape*0.61);`,
+  tessera: `
+  vec2 uv=rot(t*0.06)*p*(3.0+floor(shape*6.0));
+  vec2 tile=floor(uv),f=fract(uv);
+  if(hash(tile)>0.5) f.x=1.0-f.x;
+  float arch=min(abs(length(f)-0.5),abs(length(1.0-f)-0.5));
+  float band=1.0-smoothstep(0.07,0.08+aa,arch);
+  float pulse=0.5+0.5*sin(t*1.1+dot(tile,vec2(0.44,0.31)));
+  vec3 ceramic=pigment(0.18+0.24*hash(tile));
+  col=mix(ceramic,pigment(0.62+0.26*pulse),band);`,
+  eclipse: `
+  vec2 q=p*vec2(1.0,1.26);
+  float star=length(q);
+  vec2 moon=vec2(0.78*sin(t*0.31),0.16+0.08*cos(t*0.48));
+  float mask=smoothstep(0.38,0.39,length(q-moon));
+  float disc=1.0-smoothstep(0.43,0.45,star);
+  float jets=pow(0.5+0.5*cos(atan(q.y,q.x)*13.0+sin(t*0.3+star*12.0)),4.0);
+  float corona=exp(-max(star-0.43,0.0)*(9.0+shape*13.0))*(0.19+0.51*jets);
+  col+=mask*(pigment(0.85)*disc+shine.rgb*corona);`,
+  sculpture: `
+  vec3 ro=vec3(0.,0.,3.0),rd=normalize(vec3(p,-1.7));
+  float travel=0.; bool hit=false; vec3 q=ro;
+  for(int stepIndex=0;stepIndex<52;stepIndex++){
+    q=ro+rd*travel; float d=sculptureDistance(q,t,shape);
+    if(d<0.003){hit=true;break;}
+    travel+=d;
+    if(travel>6.) break;
+  }
+  if(hit) {
+    vec2 e=vec2(.006,0.);
+    vec3 n=normalize(vec3(
+      sculptureDistance(q+e.xyy,t,shape)-sculptureDistance(q-e.xyy,t,shape),
+      sculptureDistance(q+e.yxy,t,shape)-sculptureDistance(q-e.yxy,t,shape),
+      sculptureDistance(q+e.yyx,t,shape)-sculptureDistance(q-e.yyx,t,shape)));
+    float lighting=.20+.66*max(0.,dot(n,normalize(vec3(-.6,.75,.8))));
+    col=pigment(lighting)+.23*pow(1.-abs(dot(n,rd)),3.)*shine.rgb;
+  }`,
+  spectrum: `
+  float row=floor((p.y+.92)*12.);
+  float fy=fract((p.y+.92)*12.);
+  float center=(row+.5)/24.;
+  float hz=.012+center*center*.42;
+  float energy=IMG_NORM_PIXEL(fft,vec2(hz,.5)).r;
+  float value=.18+.45*energy+.10*sin(t*1.5+row*.68);
+  float span=.12+energy*(.65+shape)+.12*sin(t+row*.73);
+  float inside=step(0.,row)*step(row,22.)*step(.15,fy)*step(fy,.81);
+  float lit=inside*(1.-smoothstep(span,span+.035,abs(p.x)));
+  float ticks=step(.20,fract(abs(p.x)*14.));
+  col=mix(col,pigment(value+fy*.17),lit*(.55+.45*ticks));`,
 };
 export function studyShader(id, name, shapeLabel) {
   const rgba = (x) => [x, x, x, 1];
@@ -94,6 +160,7 @@ export function studyShader(id, name, shapeLabel) {
       ['shine', 'Highlight', 0.95],
     ].map(([NAME, LABEL, x]) => ({ NAME, LABEL, TYPE: 'color', DEFAULT: rgba(x) })),
   ];
+  if (id === 'spectrum') inputs.push({ NAME: 'fft', TYPE: 'audioFFT' });
   return (
     '/*' +
     JSON.stringify({ ISFVSN: '2', DESCRIPTION: name, INPUTS: inputs }) +
@@ -104,7 +171,14 @@ mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float seg(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/max(dot(d,d),0.000001),0.0,1.0));}
 float stroke(float d,float w){return 1.0-smoothstep(w,w+2.0/RENDERSIZE.y,d);}
 vec3 pigment(float x){x=clamp(x,0.0,1.0);return x<0.53?mix(ground.rgb,ink.rgb,x/0.53):mix(ink.rgb,shine.rgb,(x-0.53)/0.47);}
-void main(){
+${id === 'sculpture' ? `float sculptureDistance(vec3 q,float t,float shape) {
+ q.xz=rot(t*.53)*q.xz; q.xy=rot(.27+.21*sin(t*.7))*q.xy;
+ vec3 a=abs(q)-vec3(.63,.74,.63);
+ float block=length(max(a,0.))+min(max(a.x,max(a.y,a.z)),0.);
+ float drill=min(length(q.xy),min(length(q.yz),length(q.xz)))-(.19+shape*.30);
+ return max(block,-drill);
+}
+` : ''}void main(){
  vec2 p=(isf_FragNormCoord-0.5)*2.0*vec2(RENDERSIZE.x/RENDERSIZE.y,1.0)/magnify;
  float t=TIME*speed,aa=2.0/RENDERSIZE.y;
  vec3 col=ground.rgb*(0.86+0.14*exp(-dot(p,p)));` +
