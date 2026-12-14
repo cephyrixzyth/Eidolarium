@@ -10,7 +10,8 @@ export function createInput(player, onEnded) {
     stream,
     url,
     mode = 'pulse',
-    request = 0;
+    request = 0,
+    recordModule = null;
   let pendingNdi, activeNdi, releasePeer, ndiName = '';
   let bins = new Uint8Array(512);
   let waveform = new Uint8Array(1024);
@@ -317,6 +318,39 @@ export function createInput(player, onEnded) {
     },
     get ndiName() {
       return ndiName;
+    },
+    // Raw samples of the recording input for the live WebCodecs recorder.
+    // onChunk(planes, frame) receives Float32 channel planes and the audio
+    // context frame of their first sample. Resolves null where AudioWorklet
+    // is unavailable.
+    async recordPcm(onChunk) {
+      if (!['mic', 'track', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
+        throw new Error('Select a live audio input or local audio file to record its sound.');
+      if (!context.audioWorklet || typeof AudioWorkletNode === 'undefined') return null;
+      recordModule ||= context.audioWorklet.addModule(new URL('./record-worklet.js', import.meta.url));
+      await recordModule;
+      const source = analyser,
+        tap = new AudioWorkletNode(context, 'prism-record-tap', {
+          numberOfOutputs: 0,
+          channelCount: 2,
+          channelCountMode: 'explicit',
+          channelInterpretation: 'speakers',
+        });
+      tap.port.onmessage = (e) => onChunk(e.data.planes, e.data.frame);
+      source.connect(tap);
+      return {
+        context,
+        sampleRate: context.sampleRate,
+        channels: 2,
+        release() {
+          tap.port.onmessage = null;
+          try {
+            source.disconnect(tap);
+          } catch {
+            /* The analyser may already be gone. */
+          }
+        },
+      };
     },
     recordTrack() {
       if (!['mic', 'track', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
