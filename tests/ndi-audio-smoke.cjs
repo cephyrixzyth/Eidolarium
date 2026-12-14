@@ -51,7 +51,7 @@ async function test() {
     assert.deepEqual(video, { status: 200, bytes: 320 * 180 * 4 });
     const play = studio.locator('#play');
     if ((await play.getAttribute('aria-label')) === 'Resume animation') await play.click();
-    await studio.locator('.capture-settings summary').click();
+    await studio.locator('.capture-settings summary').filter({ hasText: 'Program recording' }).click();
     await studio.locator('#record-audio').check();
     const record = studio.locator('#record-program');
     await record.click();
