@@ -522,6 +522,8 @@ export function createProjection({
   const summary = () => ({
     total: conf.outputs.length,
     open: [...windows.values()].filter((p) => !p.win.closed).length,
+    grid: conf.grid,
+    closedNames: conf.outputs.flatMap((_, index) => windows.get(index)?.win.closed === false ? [] : [outputName(index)]),
   });
 
   const advanced = advancedEditor(root, stage, output, changed, onStatus, cornerMatrix);
@@ -738,10 +740,12 @@ export function createProjection({
     selectedCorner = Number(e.target.value);
     syncCorners();
   });
-  role('grid').addEventListener('change', (e) => {
-    conf.grid = e.target.checked;
+  function setGrid(enabled) {
+    conf.grid = Boolean(enabled);
+    role('grid').checked = conf.grid;
     changed();
-  });
+  }
+  role('grid').addEventListener('change', (e) => setGrid(e.target.checked));
   axes.forEach((input, axis) =>
     input.addEventListener('change', () => {
       const coords = [...output().corners[selectedCorner]];
@@ -887,5 +891,5 @@ export function createProjection({
   window.addEventListener('pagehide', onPageHide);
   syncLayoutForm();
   syncForm();
-  return { renderFrame, serialize, restore, getSummary: summary, openSelected, dispose };
+  return { renderFrame, serialize, restore, getSummary: summary, openSelected, setGrid, dispose };
 }

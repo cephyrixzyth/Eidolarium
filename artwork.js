@@ -225,6 +225,22 @@ export async function prepareArtwork(model, cache = new Map(), { prepareResource
     slot.tracks = source.tracks.map((t) => cleanTrack(t, supported, duration));
     if (new Set(slot.tracks.map((t) => t.target)).size !== slot.tracks.length)
       throw new Error('Only one track per target is supported.');
+    if (source.liveBindings != null) {
+      if (!Array.isArray(source.liveBindings) || source.liveBindings.length > 128)
+        throw new Error('Invalid live bindings.');
+      const bound = new Set();
+      const bindings = [];
+      for (const binding of source.liveBindings) {
+        if (typeof binding?.target !== 'string' || !Number.isInteger(binding.macro) ||
+            binding.macro < 1 || binding.macro > 8) throw new Error('Invalid live binding.');
+        const lo = numeric(binding.lo, 0, 1, 'live binding range');
+        const hi = numeric(binding.hi, 0, 1, 'live binding range');
+        if (bound.has(binding.target)) throw new Error('Duplicate live binding.');
+        bound.add(binding.target);
+        if (supported.has(binding.target)) bindings.push({ target: binding.target, macro: binding.macro, lo, hi });
+      }
+      if (bindings.length) slot.liveBindings = bindings;
+    }
     const signature = source.engine + ' ' + JSON.stringify(settings);
     let prepared = cache.get(signature);
     if (prepareResources && engine.prepare && !prepared) {
@@ -245,7 +261,7 @@ export function sceneTime(time, model) {
     ? ((Math.max(0, time) % model.duration) + model.duration) % model.duration
     : clamp(time, 0, model.duration);
 }
-export function valuesFor(layer, supported, time, audio) {
+export function valuesFor(layer, supported, time, audio, macros) {
   const surface = Object.fromEntries(SURFACE_TARGETS.map((t) => [t.id, layer[t.id]])),
     animated = {};
   for (const track of layer.tracks) {
@@ -255,6 +271,14 @@ export function valuesFor(layer, supported, time, audio) {
     v = clamp(v, def.min, def.max);
     if (track.target.startsWith('engine.')) animated[track.target.slice(7)] = v;
     else surface[track.target] = v;
+  }
+  for (const binding of macros ? layer.liveBindings || [] : []) {
+    const value = macros[binding.macro - 1], def = supported.get(binding.target);
+    if (!def || !Number.isFinite(value)) continue;
+    const level = binding.lo + (binding.hi - binding.lo) * clamp(value, 0, 1);
+    const mapped = def.min + (def.max - def.min) * level;
+    if (binding.target.startsWith('engine.')) animated[binding.target.slice(7)] = mapped;
+    else surface[binding.target] = mapped;
   }
   return { surface, animated };
 }
@@ -327,13 +351,14 @@ export function createArtworkPlayer(canvas, descriptor, options = {}) {
   }
   function renderAt(t, controls, audio, offlineFrames) {
     const { model, runtimes } = current;
+    const macros = offlineFrames ? undefined : options.liveMacros?.();
     ctx.fillStyle = model.background;
     ctx.fillRect(0, 0, content.width, content.height);
     for (let i = 0; i < model.layers.length; i++) {
       const layer = model.layers[i],
         slot = slots.get(layer.id);
       if (!slot) continue;
-      const { surface: s, animated } = valuesFor(layer, runtimes[i].supported, t, audio);
+      const { surface: s, animated } = valuesFor(layer, runtimes[i].supported, t, audio, macros);
       if (s.opacity <= 0) continue;
       slot.player.render(t, controls, audio, animated, {
         inputCanvas: content,

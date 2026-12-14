@@ -16,6 +16,17 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const python = ['python', 'python3', 'py'].find((cmd) => spawnSync(cmd, ['--version'], { timeout: 3000 }).status === 0);
 const free = () => 20000 + Math.floor(Math.random() * 30000);
 
+async function availableUdpPort() {
+  const socket = dgram.createSocket('udp4');
+  try {
+    socket.bind(0, '0.0.0.0');
+    await once(socket, 'listening');
+    return socket.address().port;
+  } finally {
+    socket.close();
+  }
+}
+
 function request(port, target, options) {
   return beginRequest(port, target, options).done;
 }
@@ -74,7 +85,7 @@ async function launch() {
 test('bridge API, OSC, remote PIN, Art-Net and PJ-Link', { skip: !python && 'no Python' }, async () => {
   const { port, server } = await launch();
   let stream, pj;
-  const oscPort = free(),
+  const oscPort = await availableUdpPort(),
     remotePort = free(),
     artnet = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   try {

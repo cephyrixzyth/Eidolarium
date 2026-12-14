@@ -4,6 +4,7 @@ Run with  python3 -m unittest tests/test_video_in.py
 """
 import ctypes
 import pathlib
+import struct
 import sys
 import time
 import unittest
@@ -67,6 +68,45 @@ class FakeNdiReceive:
 
 
 class VideoInTests(unittest.TestCase):
+    def test_audio_backlog_is_joined_by_channel_without_mixing_formats(self):
+        ndi = video_in.NdiInput(audio=True)
+        ndi.frames.extend([
+            (1, 48000, 2, struct.pack("<2f", 0.25, -0.25)),
+            (2, 48000, 2, struct.pack("<2f", 0.5, -0.5)),
+            (3, 44100, 1, struct.pack("<f", 0.75)),
+        ])
+        seq, rate, channels, data = ndi._audio_since(0)
+        self.assertEqual((seq, rate, channels), (2, 48000, 2))
+        self.assertEqual(struct.unpack("<4f", data), (0.25, 0.5, -0.25, -0.5))
+
+    def test_audio_only_copies_padded_planes_and_frees_native_frames(self):
+        class FakeAudio(FakeNdiReceive):
+            def NDIlib_recv_capture_v2(self, recv, video, audio, meta, timeout):
+                self.assert_audio_only = video is None and audio is not None
+                time.sleep(0.01)
+                data = (ctypes.c_float * 6)(0.25, 0.5, 99, -0.25, -0.5, 99)
+                self.buffers.append(data)
+                frame = audio._obj
+                frame.sample_rate, frame.no_channels, frame.no_samples = 48000, 2, 2
+                frame.channel_stride_in_bytes = 12
+                frame.p_data = ctypes.cast(data, ctypes.POINTER(ctypes.c_float))
+                return video_in.NDI_FRAME_AUDIO
+
+            def NDIlib_recv_free_audio_v2(self, recv, audio):
+                self.freed += 1
+
+        fake = FakeAudio()
+        ndi = video_in.NdiInput(loader=lambda: (fake, ""), idle=0.1, audio=True)
+        self.addCleanup(ndi.close)
+        seq, rate, channels, data = ndi.latest("STUDIO (Cam 1)", wait=2)
+        self.assertEqual((rate, channels), (48000, 2))
+        self.assertEqual(struct.unpack("<4f", data), (0.25, 0.5, -0.25, -0.5))
+        self.assertEqual(fake.created[0][2], 10)
+        self.assertTrue(fake.assert_audio_only)
+        self.assertGreater(ndi.latest("STUDIO (Cam 1)", after=seq, wait=2)[0], seq)
+        ndi.close()
+        self.assertEqual(fake.freed, len(fake.buffers))
+
     def test_struct_layouts(self):
         ptr = ctypes.sizeof(ctypes.c_void_p)
         self.assertEqual(ctypes.sizeof(video_in.NdiSource), 2 * ptr)
