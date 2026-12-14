@@ -29,7 +29,7 @@ try {
     }
   }
   execFileSync(
-    'python3',
+    process.env.PRISM_PYTHON || 'python3',
     [
       '-c',
       `

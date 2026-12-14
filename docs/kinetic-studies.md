@@ -2,7 +2,7 @@
 
 Open **Preset library**, select the **Kinetic studies** discipline and click a piece to audition it. **Edit in workshop** opens its actual simulation or shader. **Add to cues** keeps the preset available for the show. [Open Kinetic Studies](../index.html?collection=kinetic-studies#presets)
 
-![All 24 Kinetic Studies, with wave tanks and flocking on the first row, pendulums and cells on the second, and geometric instruments on the third](../preset-thumbs/kinetic-studies.webp)
+![All 30 Kinetic Studies, including wave tanks, flocking, pendulums, cells and geometric instruments](../preset-thumbs/kinetic-studies.webp)
 
 ## Build a simulation
 
@@ -23,7 +23,7 @@ Use **Simulation speed** to adjust the evolution rate. Use **Audio force** with 
 
 ## Edit a geometric instrument
 
-The other eight pieces run individual shader programs. Counterweight Orrery draws six elliptical orbits. Satin Crossing weaves five ribbons. Paper Amphitheatre opens a pleated fan. Glacial Tesserae constructs moving Voronoi facets. Field of Two Poles draws dipole field lines. Elliptic String Loom wraps 48 chords around an ellipse. Chambered Nautilus partitions a logarithmic spiral. Surveyor’s Needles orients a field of compass needles around a moving vortex.
+Fourteen pieces run individual shader programs. They include an orrery, braided ribbons, a pleated fan, moving Voronoi facets, dipole field lines, an elliptic string loom, a chambered shell and a compass field. Survey of an Unnamed Coast draws topographic contours. Last Train Through Glass projects tracks in perspective. Ceramic Switchyard uses quarter-arc tiles. Umbral Passage animates an eclipse. Crossbore Reliquary raymarches a rotating solid, and Frequency Switchboard takes its meter values from live audio.
 
 Each exposes a structure-specific control, speed, magnification and three colors. Edit the source in the shader editor to change the geometry. **Export artwork** keeps the simulation parameters or shader source, layer settings and animation together.
 

@@ -5,11 +5,11 @@ import { createSynth } from './synth.js';
 import { createFlamePlayer } from './flame-import.js';
 import { createMilkPlayer } from './milk.js';
 
-export function makeDeck(scene, size, controls) {
+export function makeDeck(scene, size, controls, liveMacros) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = size;
   let player, startTime, locatedAt;
-  if (scene.kind === 'artwork') player = createArtworkPlayer(canvas, scene.descriptor);
+  if (scene.kind === 'artwork') player = createArtworkPlayer(canvas, scene.descriptor, { liveMacros });
   else if (scene.id === DISTANCE_PRESET.id) player = createDistancePlayer(canvas);
   else if (scene.kind === 'flame') player = createFlamePlayer(canvas, scene.descriptor);
   else if (scene.kind === 'milk') player = createMilkPlayer(canvas, scene.descriptor);
