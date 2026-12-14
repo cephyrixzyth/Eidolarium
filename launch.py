@@ -94,6 +94,8 @@ class StudioHandler(StudioApi, WebHandler):
 
 class LocalServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
+    # Leave room for cold browser module loads while live inputs are polling.
+    request_queue_size = 32
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

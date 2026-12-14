@@ -66,6 +66,24 @@ With NDI Tools installed, the launcher can receive any NDI source on the network
 
 **Stop camera** ends it, and the launcher lets go of the source a few seconds later. Frames travel from the launcher to the browser uncompressed, so a 1080p source costs much more than a 720p one; for a background layer, sending a smaller picture from the other app keeps things smooth. This needs the launcher with its bridge (`launch.py` or the desktop app). The Docker image runs without the bridge, so it has no NDI input.
 
+## Bringing NDI audio in
+
+Start Prism Stage with the launcher and choose a network source under **Stage → Audio input → NDI audio**. Open the menu again to refresh discovery. The source drives the audio meter, reactive visuals, beat analysis and audio-following LFOs. Prism Stage uses mono or the first stereo pair and can include it when recording the show with sound. The input is silent at the speakers. Choose another audio input or **Silent** to stop receiving.
+
+The launcher receives one NDI audio source at a time, independently of any NDI video source. This uses NDI Tools just like NDI video input. The web-only Docker image has no launcher bridge.
+
+## Capturing tab and computer audio
+
+For a single Chrome tab, open **Stage → Audio input → Tab or system audio**, choose the tab, and enable the audio checkbox in the share picker. Browser controls can stop the share. Firefox may return a picture without an audio track.
+
+In either browser on Windows, install **PyAudioWPatch** using the Python that starts Prism Stage (`python -m pip install PyAudioWPatch`). Open the local launcher and choose **Computer audio (Windows launcher)**. This follows the default Windows playback device selected when capture starts. To switch devices, change the default in Windows and reselect Computer audio. You can play Audiotheca Studio or DJ through that device to use its audible output. The loopback includes other apps playing to the same device. A dedicated Audiotheca master feed requires output routing or an app integration.
+
+## Audiotheca master feed
+
+Use builds containing the Prism Stage send and receive controls. In Audiotheca Studio or DJ, open **Send master to Prism Stage** and generate an offer. In Prism Stage, open **Stage → Pair Audiotheca master**, paste the offer and create the answer. Paste the answer back into Audiotheca, then press **Connect**. A successful connection selects **Audiotheca master** in Prism's audio input menu. Use **Stop send** or **Disconnect** to end the connection.
+
+This same-computer workflow sends the DJ post-fader output or Studio master bus over an audio-only WebRTC connection. Monitor and headphone cue are separate. The Studio send represents its stereo master bus, so a bus patched directly to a surround speaker may require a separate stereo mix in Studio. Prism analyzes the feed and can record it with the program. The receiver stays silent at the speakers.
+
 ## Camera person effects
 
 In the **Workshop**, add a media layer, choose **Camera** (or a **Video** clip) as its source and pick an **Effect** under **Person effects**:
@@ -92,4 +110,4 @@ The meters in **Body tracking** move as you do, which makes it easy to set up. *
 
 ## Not included
 
-Native Ableton Link without LinkPython or Carabiner, NDI audio, Spout and Syphon input, and Pioneer CDJ status data such as track titles and waveforms are not built in.
+Native Ableton Link without LinkPython or Carabiner, Spout and Syphon input, and Pioneer CDJ status data such as track titles and waveforms are not built in.

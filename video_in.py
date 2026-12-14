@@ -1,9 +1,9 @@
-"""Bring NDI video from the network into the studio, for the control bridge.
+"""Bring NDI video and audio from the network into the studio.
 
 The launcher finds NDI sources and receives one of them through the NDI runtime
 library that NDI Tools installs (loaded with ctypes, like video_out.py). The
-studio page pulls the newest frame as raw RGBA from /api/video-in/frame and
-turns it into a live video stream that camera layers can use.
+studio page pulls raw RGBA from /api/video-in/frame for camera layers or planar
+PCM from /api/audio-in/frame for the audio analyser.
 
 The receiver starts when the studio asks for a source's frames and stops by
 itself a few seconds after the studio stops asking.
@@ -11,13 +11,16 @@ itself a few seconds after the studio stops asking.
 import ctypes
 import threading
 import time
+from collections import deque
 
 from video_out import NdiVideoFrame, ndi_library_candidates
 
 NDI_FRAME_NONE = 0
 NDI_FRAME_VIDEO = 1
+NDI_FRAME_AUDIO = 2
 NDI_COLOR_RGBX_RGBA = 2
 NDI_BANDWIDTH_LOWEST = 0
+NDI_BANDWIDTH_AUDIO_ONLY = 10
 NDI_BANDWIDTH_HIGHEST = 100
 IDLE_SECONDS = 5.0
 MAX_SOURCES = 64
@@ -48,6 +51,19 @@ class NdiRecvCreate(ctypes.Structure):
     ]
 
 
+class NdiAudioFrame(ctypes.Structure):
+    _fields_ = [
+        ("sample_rate", ctypes.c_int),
+        ("no_channels", ctypes.c_int),
+        ("no_samples", ctypes.c_int),
+        ("timecode", ctypes.c_int64),
+        ("p_data", ctypes.POINTER(ctypes.c_float)),
+        ("channel_stride_in_bytes", ctypes.c_int),
+        ("p_metadata", ctypes.c_char_p),
+        ("timestamp", ctypes.c_int64),
+    ]
+
+
 def load_ndi_receive():
     """Return the NDI library with receive argument types set, or (None, reason)."""
     for name in ndi_library_candidates():
@@ -66,11 +82,15 @@ def load_ndi_receive():
             lib.NDIlib_recv_create_v3.restype = ctypes.c_void_p
             lib.NDIlib_recv_destroy.argtypes = [ctypes.c_void_p]
             lib.NDIlib_recv_capture_v2.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiVideoFrame),
-                                                   ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
+                                                   ctypes.POINTER(NdiAudioFrame), ctypes.c_void_p, ctypes.c_uint32]
             lib.NDIlib_recv_capture_v2.restype = ctypes.c_int
             lib.NDIlib_recv_free_video_v2.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiVideoFrame)]
         except AttributeError:
             continue
+        free_audio = getattr(lib, "NDIlib_recv_free_audio_v2", None)
+        if free_audio is not None:
+            free_audio.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiAudioFrame)]
+            free_audio.restype = None
         return lib, ""
     return None, "NDI runtime not found. Install NDI Tools (ndi.video/tools) and restart Prism Stage."
 
@@ -87,10 +107,24 @@ def copy_rows(data, width, height, stride):
     return out
 
 
-class NdiInput:
-    """Lists NDI sources and keeps the newest frame of the one being watched."""
+def copy_audio(audio):
+    """Return tightly packed float32 planes for the first stereo pair, or mono."""
+    size = audio.no_samples * ctypes.sizeof(ctypes.c_float)
+    stride = audio.channel_stride_in_bytes or size
+    channels = min(audio.no_channels, 2)
+    if (not audio.p_data or channels < 1 or not 8000 <= audio.sample_rate <= 192000
+            or not 0 < audio.no_samples <= audio.sample_rate // 2
+            or not size <= stride <= 1024 * 1024):
+        return None
+    base = ctypes.cast(audio.p_data, ctypes.c_void_p).value
+    pcm = b"".join(ctypes.string_at(base + channel * stride, size) for channel in range(channels))
+    return audio.sample_rate, channels, pcm
 
-    def __init__(self, loader=load_ndi_receive, idle=IDLE_SECONDS):
+
+class NdiInput:
+    """Discover sources and receive either video or audio in a separate session."""
+
+    def __init__(self, loader=load_ndi_receive, idle=IDLE_SECONDS, *, audio=False):
         self.loader = loader
         self.idle = idle
         self.lib = None
@@ -99,24 +133,31 @@ class NdiInput:
         self.lock = threading.Condition()
         self.source = ""
         self.preview = False
-        self.frame = None
-        self.size = (0, 0)
+        self.audio = audio
+        self.frames = deque(maxlen=16 if audio else 1)
         self.seq = 0
         self.wanted = 0.0
         self.thread = None
         self.closed = False
 
     def available(self):
-        if self.lib is None and not self.error:
-            self.lib, self.error = self.loader()
-            if self.lib is not None and not self.lib.NDIlib_initialize():
-                self.lib, self.error = None, "This processor cannot run NDI."
-        return self.lib is not None
+        with self.lock:
+            if self.closed:
+                return False
+            if self.lib is None and not self.error:
+                self.lib, self.error = self.loader()
+                if self.lib is not None and not self.lib.NDIlib_initialize():
+                    self.lib, self.error = None, "This processor cannot run NDI."
+                if self.audio and self.lib is not None and not hasattr(self.lib, "NDIlib_recv_free_audio_v2"):
+                    self.lib, self.error = None, "This NDI runtime does not support audio input."
+            return self.lib is not None
 
     def sources(self):
         if not self.available():
             return []
         with self.lock:
+            if self.closed:
+                return []
             if self.finder is None:
                 self.finder = self.lib.NDIlib_find_create_v2(ctypes.byref(NdiFindCreate(True, None, None)))
             if not self.finder:
@@ -136,23 +177,69 @@ class NdiInput:
                 "watching": self.source if self.thread else ""}
 
     def latest(self, source, after=0, preview=False, wait=0.0):
-        """Return (seq, width, height, rgba) for source, or None when nothing newer has arrived."""
+        """Return (seq, width, height, RGBA) or (seq, sample rate, channels, PCM)."""
         if not source or not self.available():
             return None
         with self.lock:
+            if self.closed:
+                return None
+            requested = (source, preview)
             self.wanted = time.monotonic()
             if source != self.source or preview != self.preview or not self.thread:
                 self.source, self.preview = source, preview
-                self.frame, self.size = None, (0, 0)
+                self.frames.clear()
                 self.lock.notify_all()
                 if not self.thread:
                     self.thread = threading.Thread(target=self._loop, daemon=True)
                     self.thread.start()
-            if wait > 0 and (self.frame is None or self.seq <= after):
-                self.lock.wait_for(lambda: self.frame is not None and self.seq > after, wait)
-            if self.frame is None or self.seq <= after:
+            def ready():
+                return (self.closed or requested != (self.source, self.preview)
+                        or (self.frames and self.seq > after))
+
+            if wait > 0:
+                self.lock.wait_for(ready, wait)
+            if self.closed or requested != (self.source, self.preview) or not self.frames or self.seq <= after:
                 return None
-            return self.seq, self.size[0], self.size[1], self.frame
+            if self.audio and after > 0:
+                return self._audio_since(after)
+            return self.frames[-1]
+
+    def _audio_since(self, after):
+        pending = [frame for frame in self.frames if frame[0] > after]
+        _, rate, channels, _ = pending[0]
+        planes = [[] for _ in range(channels)]
+        size = 0
+        for seq, frame_rate, frame_channels, pcm in pending:
+            if (frame_rate, frame_channels) != (rate, channels):
+                break
+            stride = len(pcm) // channels
+            if size and size + stride > rate:  # Up to 250 ms of float32 samples.
+                break
+            for channel, parts in enumerate(planes):
+                parts.append(pcm[channel * stride:(channel + 1) * stride])
+            size += stride
+            last = seq
+        return last, rate, channels, b"".join(part for parts in planes for part in parts)
+
+    def _capture(self, lib, recv):
+        if self.audio:
+            audio = NdiAudioFrame()
+            if lib.NDIlib_recv_capture_v2(recv, None, ctypes.byref(audio), None, 200) != NDI_FRAME_AUDIO:
+                return None
+            try:
+                return copy_audio(audio)
+            finally:
+                lib.NDIlib_recv_free_audio_v2(recv, ctypes.byref(audio))
+        video = NdiVideoFrame()
+        if lib.NDIlib_recv_capture_v2(recv, ctypes.byref(video), None, None, 200) != NDI_FRAME_VIDEO:
+            return None
+        try:
+            width, height = video.xres, video.yres
+            if width > 0 and height > 0 and video.p_data:
+                stride = video.line_stride_in_bytes or width * 4
+                return width, height, copy_rows(video.p_data, width, height, stride)
+        finally:
+            lib.NDIlib_recv_free_video_v2(recv, ctypes.byref(video))
 
     def _loop(self):
         lib, recv, watching = self.lib, None, None
@@ -165,44 +252,43 @@ class NdiInput:
                 if want != watching:
                     if recv:
                         lib.NDIlib_recv_destroy(recv)
+                    bandwidth = NDI_BANDWIDTH_LOWEST if want[1] else NDI_BANDWIDTH_HIGHEST
+                    if self.audio:
+                        bandwidth = NDI_BANDWIDTH_AUDIO_ONLY
                     create = NdiRecvCreate(NdiSource(want[0].encode("utf-8"), None), NDI_COLOR_RGBX_RGBA,
-                                           NDI_BANDWIDTH_LOWEST if want[1] else NDI_BANDWIDTH_HIGHEST,
-                                           False, b"Prism Stage")
+                                           bandwidth, False, b"Prism Stage")
                     recv = lib.NDIlib_recv_create_v3(ctypes.byref(create))
                     watching = want
                     if not recv:
                         self.error = "NDI could not receive " + want[0] + "."
-                        time.sleep(1)
+                        with self.lock:
+                            self.lock.wait_for(lambda: self.closed or want != (self.source, self.preview), 1)
                         watching = None
                         continue
                     self.error = ""
-                video = NdiVideoFrame()
-                kind = lib.NDIlib_recv_capture_v2(recv, ctypes.byref(video), None, None, 200)
-                if kind != NDI_FRAME_VIDEO:
+                frame = self._capture(lib, recv)
+                if frame is None:
                     continue
-                try:
-                    width, height = video.xres, video.yres
-                    if width > 0 and height > 0 and video.p_data:
-                        stride = video.line_stride_in_bytes or width * 4
-                        frame = copy_rows(video.p_data, width, height, stride)
-                        with self.lock:
-                            if (self.source, self.preview) == watching:
-                                self.frame, self.size = frame, (width, height)
-                                self.seq += 1
-                                self.lock.notify_all()
-                finally:
-                    lib.NDIlib_recv_free_video_v2(recv, ctypes.byref(video))
+                with self.lock:
+                    if not self.closed and (self.source, self.preview) == watching:
+                        self.seq += 1
+                        self.frames.append((self.seq, *frame))
+                        self.lock.notify_all()
         finally:
             if recv:
                 lib.NDIlib_recv_destroy(recv)
             with self.lock:
                 self.thread = None
-                self.frame = None
+                self.frames.clear()
+                self.lock.notify_all()
 
     def close(self):
-        self.closed = True
         with self.lock:
+            self.closed = True
+            worker = self.thread
             self.lock.notify_all()
             if self.finder and self.lib:
                 self.lib.NDIlib_find_destroy(self.finder)
             self.finder = None
+        if worker:
+            worker.join(timeout=1)

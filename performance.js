@@ -221,19 +221,48 @@ export function createPerformance({
     const out = el('output');
     box.append(out, r, name);
     knobs.append(box);
-    r.addEventListener('input', () => {
-      m.value = r.valueAsNumber;
-      applyMacro(m);
-      syncMacro(i);
-      save();
-    });
+    r.addEventListener('input', () => setMacro(i, r.valueAsNumber));
     return { r, name, out, box };
   });
   const assign = el('details', 'perf-assign');
   assign.append(el('summary', null, 'Assign macros'));
   const assignBody = el('div', 'perf-assign-body');
   assign.append(assignBody);
-  macroCard.append(knobs, assign);
+  const gesture = el('details', 'perf-xy-group');
+  gesture.append(el('summary', null, 'XY macro pad'));
+  const pad = el('div', 'perf-xy');
+  pad.id = 'macro-xy';
+  pad.tabIndex = 0;
+  pad.setAttribute('role', 'group');
+  pad.setAttribute('aria-label', 'XY macro pad. Use arrow keys or drag to move macros 1 and 2.');
+  const dot = el('span', 'perf-xy-dot');
+  dot.setAttribute('aria-hidden', 'true');
+  pad.append(dot);
+  gesture.append(pad, el('p', 'perf-hint', 'Drag or use the arrow keys. Horizontal moves macro 1 and vertical moves macro 2.'));
+  macroCard.append(knobs, gesture, assign);
+  function movePad(event) {
+    const bounds = pad.getBoundingClientRect();
+    setMacro(0, (event.clientX - bounds.left) / bounds.width);
+    setMacro(1, 1 - (event.clientY - bounds.top) / bounds.height);
+  }
+  pad.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    pad.focus();
+    pad.setPointerCapture(event.pointerId);
+    movePad(event);
+  });
+  pad.addEventListener('pointermove', (event) => {
+    if (pad.hasPointerCapture(event.pointerId)) movePad(event);
+  });
+  const arrows = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowDown: [1, -1], ArrowUp: [1, 1] };
+  pad.addEventListener('keydown', (event) => {
+    const step = arrows[event.key];
+    if (!Array.isArray(step) || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const [index, direction] = step;
+    setMacro(index, store.macros[index].value + direction * (event.shiftKey ? 0.1 : 0.02));
+  });
   grid.append(macroCard);
   const targetOptions = [['', 'Nothing'], ...TARGETS.map(([id, label]) => [id, label])];
   let assignMenus = [];
@@ -326,6 +355,18 @@ export function createPerformance({
       ? m.name + ' → ' + m.targets.map((t) => TARGET.get(t.target).label).join(', ')
       : m.name + ' (not assigned: open Assign macros)';
     box.classList.toggle('unassigned', !m.targets.length);
+    if (i === 0) dot.style.left = Math.round(m.value * 1000) / 10 + '%';
+    if (i === 1) dot.style.bottom = Math.round(m.value * 1000) / 10 + '%';
+  }
+  function setMacro(i, value) {
+    const m = store.macros[i];
+    if (!m || !Number.isFinite(value)) return false;
+    m.value = Math.min(1, Math.max(0, value));
+    applyMacro(m);
+    syncMacro(i);
+    invalidate();
+    save();
+    return true;
   }
 
   // A/B decks
@@ -1157,15 +1198,7 @@ export function createPerformance({
       return learning;
     },
     // Remote control (OSC, REST, phone): the same paths the knobs use.
-    setMacro(i, value) {
-      const m = store.macros[i];
-      if (!m) return false;
-      m.value = Math.min(1, Math.max(0, value));
-      applyMacro(m);
-      syncMacro(i);
-      save();
-      return true;
-    },
+    setMacro,
     applyTarget(target, value) {
       const t = TARGET.get(target);
       if (!t) return false;

@@ -317,6 +317,14 @@ const works = simulations.map(
     },
   }),
 );
+instruments.push(
+  ['Survey of an Unnamed Coast', 'contours', 'fjord', 'Drift', 24, 'Contour count', 0.62, 0.75, 1, 'Travel through a relief map with fine height contours and accented index lines.'],
+  ['Last Train Through Glass', 'transit', 'ultraviolet', 'Surge', 14, 'Vanishing light', 0.66, 1.1, 1, 'Travel along mirrored tracks into a bright vanishing point.'],
+  ['Ceramic Switchyard', 'tessera', 'copper', 'Orbit', 20, 'Tile count', 0.54, 0.8, 1, 'Quarter-circle ceramic tiles join into continuous paths with traveling light.'],
+  ['Umbral Passage', 'eclipse', 'vermilion', 'Drift', 25, 'Corona falloff', 0.57, 0.72, 1, 'A moving moon masks a flattened sun while its corona turns around the edge.'],
+  ['Crossbore Reliquary', 'sculpture', 'glacier', 'Orbit', 26, 'Bore radius', 0.54, 0.86, 1, 'A rotating raymarched solid reveals three intersecting channels and a moving rim light.'],
+  ['Frequency Switchboard', 'spectrum', 'citrus', 'Pulse', 18, 'Band reach', 0.64, 0.87, 1, 'Twenty-three paired meter rows spread across the stage according to the live spectrum.'],
+);
 for (const [
   name,
   id,

@@ -93,6 +93,22 @@ Turn on *Settings › Gamepad* and press any button on an Xbox or PlayStation-st
 
 Every button can run any shortcut action, and each stick and trigger can move the crossfader, dimmer, any macro, LFO 1 depth or the strobe rate.
 
+### Pointer, keyboard and XR controls
+
+Open **Macros → XY macro pad** on Stage. Drag with a mouse or touch, or focus the pad and press the arrow keys. Hold Shift for larger steps. The pad moves macros 1 and 2 together, so their assignments determine which scene or performance parameters change.
+
+In the Workshop, select a layer and open **Animation**. Choose a parameter, then set **Stage live macro** and its range. The assignment travels with the artwork and applies while it is live on Stage. A bound macro takes precedence over that parameter's keyframes and audio modulation during live playback. Offline rendering uses the authored animation. Set the binding to **Off** to restore the authored behavior on Stage.
+
+On a supported WebXR device, Stage offers **Enter VR**, **Enter AR**, or both. The program appears on a floating panel. In AR the rest of the view uses the device's real-world view when its runtime supports it. Aim a tracked controller at the panel and hold the primary trigger to move the same two macros. On handheld AR devices, tap the panel. The headset or browser's exit control returns you to Stage. WebXR requires a secure origin and a compatible browser and headset.
+
+The XR panel toolbar has **Back**, **Go**, **Size**, **Center**, and **Exit**. Select the program above the toolbar to operate the macro pad. **Center** places the panel in front of your current position and heading. **Size** cycles three viewing sizes.
+
+### Show preflight
+
+Open **Show preflight** on Stage and run the check. It reports missing stored clips, local output windows, connected network receivers and recent signal on the selected input. Open the outputs the venue needs and play the input before rerunning a check. A connected window or receiver still needs visual confirmation on the physical display.
+
+**Local output test grid** toggles the same calibration grid as the Projection workspace. Turn it off before taking the show live.
+
 ## Timecode
 
 *Cue list › Show clock* can now chase **LTC** (SMPTE linear timecode) from an audio input as well as MIDI timecode. Tick **Follow LTC timecode from an audio input** and pick the interface input carrying the LTC track. It uses its own audio connection, so the visuals can keep listening to the music input. The frame rate (24, 25, 29.97 drop-frame or 30) is detected from the signal.

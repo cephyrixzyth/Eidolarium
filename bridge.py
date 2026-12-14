@@ -32,6 +32,7 @@ import uuid
 from tempo_sync import TempoSync
 from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
+from desktop_audio import DesktopAudio
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MAX_BODY = 1 << 20
@@ -394,6 +395,8 @@ class Hub:
         self.tempo_sync = TempoSync(self.set_tempo_report)
         self.video = VideoOut()
         self.video_in = NdiInput()
+        self.audio_in = NdiInput(audio=True)
+        self.desktop_audio = DesktopAudio()
 
     def set_tempo_report(self, report):
         with self.cond:
@@ -687,6 +690,8 @@ class Hub:
         self.tempo_sync.stop()
         self.video.close()
         self.video_in.close()
+        self.audio_in.close()
+        self.desktop_audio.close()
         self.osc["enabled"] = False
         self.restart_osc()
         self.remote["enabled"] = False
@@ -896,7 +901,14 @@ class StudioApi:
         elif method == "GET" and path == "/api/video-in/sources":
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
-            self.send_video_in(hub)
+            self.send_ndi_input(hub.video_in)
+        elif method == "GET" and path == "/api/audio-in/frame":
+            self.send_ndi_input(hub.audio_in)
+        elif method == "GET" and path == "/api/desktop-audio/frame":
+            if self.headers.get("X-Prism-Bridge") != "1":
+                send_json(self, {"error": "Desktop audio requires a studio request."}, 403)
+            else:
+                self.send_ndi_input(hub.desktop_audio)
         elif method == "POST" and path == "/api/state":
             data = read_json(self, 262144)
             if not isinstance(data, dict):
@@ -959,31 +971,40 @@ class StudioApi:
         return True
 
 
-    def send_video_in(self, hub):
+    def send_ndi_input(self, receiver):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         source = (query.get("source") or [""])[0][:256]
         try:
             after = int((query.get("after") or ["0"])[0])
         except ValueError:
             after = 0
-        preview = (query.get("preview") or [""])[0] == "1"
-        got = hub.video_in.latest(source, after, preview, wait=0.25)
+        preview = not receiver.audio and (query.get("preview") or [""])[0] == "1"
+        got = receiver.latest(source, after, preview, wait=0.25)
         if got is None:
             self.send_response(204)
             self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Video-Error", hub.video_in.error[:200].encode("ascii", "replace").decode())
+            error_header = "X-Audio-Error" if receiver.audio else "X-Video-Error"
+            self.send_header(error_header, receiver.error[:200].encode("ascii", "replace").decode())
             self.end_headers()
             return
-        seq, width, height, frame = got
+        seq, first, second, frame = got
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Content-Length", str(len(frame)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Frame-Width", str(width))
-        self.send_header("X-Frame-Height", str(height))
+        if receiver.audio:
+            self.send_header("X-Audio-Sample-Rate", str(first))
+            self.send_header("X-Audio-Channels", str(second))
+        else:
+            self.send_header("X-Frame-Width", str(first))
+            self.send_header("X-Frame-Height", str(second))
         self.send_header("X-Frame-Seq", str(seq))
-        self.end_headers()
-        self.wfile.write(frame)
+        try:
+            self.end_headers()
+            self.wfile.write(frame)
+        except ConnectionError:
+            # Switching inputs can cancel a pending browser pull.
+            pass
 
     def receive_frame(self, hub):
         if self.headers.get("Content-Type") != "application/octet-stream":
