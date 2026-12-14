@@ -24,6 +24,9 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
     ctx = canvas.getContext('2d', { alpha: false });
   let recorder = null,
     tracks = [],
+    frameWriter = null,
+    framePeriod = 0,
+    nextFrame = 0,
     release = null,
     chunks = [],
     count = 0,
@@ -38,6 +41,8 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
   function releaseTracks() {
     for (const t of tracks) t.stop();
     tracks = [];
+    frameWriter?.abort().catch(() => {});
+    frameWriter = null;
     try {
       release?.();
     } catch {
@@ -83,8 +88,15 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
       [canvas.width, canvas.height] = recordSize(frame, size);
       draw();
       title = name();
-      const stream = canvas.captureStream(fps);
+      let stream;
+      if (typeof MediaStreamTrackGenerator === 'function' && typeof VideoFrame === 'function') {
+        const track = new MediaStreamTrackGenerator({ kind: 'video' });
+        frameWriter = track.writable.getWriter();
+        stream = new MediaStream([track]);
+      } else stream = canvas.captureStream(fps);
       tracks = stream.getTracks();
+      framePeriod = 1000 / fps;
+      nextFrame = 0;
       if (withAudio.checked) {
         const audio = input.recordTrack();
         release = audio.release;
@@ -144,7 +156,26 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
   };
   return {
     render() {
-      if (recorder?.state === 'recording') draw();
+      if (recorder?.state !== 'recording') return;
+      const now = performance.now();
+      if (now < nextFrame || (frameWriter && !(frameWriter.desiredSize > 0))) return;
+      nextFrame = Math.max(now, nextFrame + framePeriod);
+      draw();
+      if (!frameWriter) return;
+      // Send memory-backed pixels. Texture-backed frames can build up in
+      // Chromium's encoder while it waits for the shared rendering context.
+      const writer = frameWriter;
+      const { width, height } = canvas;
+      const { data } = ctx.getImageData(0, 0, width, height);
+      const frame = new VideoFrame(data, {
+        format: 'RGBX', codedWidth: width, codedHeight: height, timestamp: Math.round(now * 1000),
+      });
+      writer.write(frame).catch(() => {
+        frame.close();
+        if (frameWriter !== writer || recorder?.state !== 'recording') return;
+        notify('Could not send a video frame to the recorder. Saving the capture so far.');
+        recorder.stop();
+      });
     },
     dispose() {
       closed = true;
