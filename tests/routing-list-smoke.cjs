@@ -90,6 +90,25 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     await popup.close();
     await expectCell(3, 3, 'Closed');
 
+    await role('output').selectOption('0');
+    const [first] = await Promise.all([page.waitForEvent('popup'), action('open').click()]);
+    const report = page.locator('#show-preflight-result');
+    async function checkPreflight(expected) {
+      await page.locator('[data-page=stage]').click();
+      const details = report.locator('..');
+      if (await details.getAttribute('open') === null) {
+        await details.locator('summary').click();
+      }
+      await page.getByRole('button', { name: 'Run preflight' }).click();
+      await report.getByText(expected).waitFor();
+    }
+    await checkPreflight(/1 of 4 local output windows open\. Closed: Output 02, Output 03, Output 04\./);
+    await page.locator('[data-page=mapping]').click();
+    await role('output').selectOption('3');
+    const [reopened] = await Promise.all([page.waitForEvent('popup'), action('open').click()]);
+    await checkPreflight(/2 of 4 local output windows open\. Closed: Output 02, Output 03\./);
+    await Promise.all([first.close(), reopened.close()]);
+
     await page.locator('[data-page=stage]').click();
     await page.locator('#resolution').selectOption('full');
     await page.locator('[data-page=mapping]').click();

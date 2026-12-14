@@ -7,19 +7,19 @@ import { layoutConfig } from '../projection.js';
 import { DEFAULTS, readShow } from '../project.js';
 
 test('legacy collections and individually authored studies retain their published identities', () => {
-  assert.equal(PRESETS.length, 3096);
+  assert.equal(PRESETS.length, 3102);
   assert.equal(BANKS.length, 25);
-  assert.equal(new Set(PRESETS.map((p) => p.name)).size, 3096);
-  assert.equal(new Set(PRESETS.map((p) => p.id)).size, 3096);
+  assert.equal(new Set(PRESETS.map((p) => p.name)).size, 3102);
+  assert.equal(new Set(PRESETS.map((p) => p.id)).size, 3102);
   for (const section of SECTIONS)
     assert.equal(
       PRESETS.filter((p) => p.section === section.id).length,
-      section.id === 'studies' ? 24 : 1024,
+      section.id === 'studies' ? 30 : 1024,
     );
   for (const bank of BANKS) {
     if (bank.works) {
-      assert.equal(bankSize(bank), 24);
-      assert.equal(new Set(bank.works.map((work) => work.description)).size, 24);
+      assert.equal(bankSize(bank), 30);
+      assert.equal(new Set(bank.works.map((work) => work.description)).size, 30);
       for (const [i, work] of bank.works.entries()) {
         const preset = findPreset(presetId(bank, i));
         assert.equal(preset.name, work.name);
