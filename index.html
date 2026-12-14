@@ -167,9 +167,24 @@
                   <option value="pulse">Internal pulse</option>
                   <option value="mic">Microphone / line in</option>
                   <option value="system">Tab or system audio…</option>
+                  <option value="desktop">Computer audio (Windows launcher)</option>
+                  <option value="audiotheca">Audiotheca master…</option>
                   <option value="track">Local audio file…</option>
                   <option value="off">Silent</option>
+                  <optgroup id="audio-ndi-sources" label="NDI audio" hidden></optgroup>
                 </select>
+                <details id="audiotheca-input">
+                  <summary>Pair Audiotheca master</summary>
+                  <label>Offer from Audiotheca
+                    <textarea name="audiotheca-offer" rows="2" maxlength="65536"></textarea>
+                  </label>
+                  <button data-audiotheca-connect type="button" class="secondary">Create answer</button>
+                  <label>Answer for Audiotheca
+                    <textarea name="audiotheca-answer" rows="2" readonly></textarea>
+                  </label>
+                  <button data-audiotheca-stop type="button" class="secondary" disabled>Disconnect</button>
+                  <p role="status">Generate an offer in Audiotheca Studio or DJ.</p>
+                </details>
                 <label id="audio-device-row" class="audio-device" hidden
                   ><span>Input device</span><select id="audio-device"></select
                 ></label>
@@ -183,6 +198,13 @@
           <div id="performance-host"></div>
           <div id="performance-midi" class="performance-midi"></div>
           <div id="text-overlay-host"></div>
+          <div id="xr-stage" class="xr-stage" hidden></div>
+          <details class="capture-settings">
+            <summary>Show preflight</summary>
+            <button type="button" class="secondary" id="show-preflight-check">Run preflight</button>
+            <button type="button" class="secondary" id="show-preflight-grid" aria-pressed="false">Local output test grid</button>
+            <ul id="show-preflight-result" aria-live="polite"></ul>
+          </details>
           <details class="capture-settings">
             <summary>Program recording</summary>
             <div>

@@ -5,6 +5,10 @@ import { createWorkshop } from './workshop.js';
 import { createEditor } from './editor.js';
 import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
+import { mountAudiothecaInput } from './audiotheca-input.js';
+import { runShowPreflight } from './show-preflight.js';
+import { mountXrStage } from './xr-stage.js';
+import { isNdiChoice, listNdiSources, ndiChoice, NDI_PREFIX } from './ndi-input.js';
 import { makeDeck, createMixer } from './deck.js';
 import {
   BUILTINS as PRESETS,
@@ -103,9 +107,9 @@ let tempoCheck = 0;
 // Crash-safe resume: the live position, written every couple of seconds.
 const LIVE_KEY = 'prism-stage.live.v1';
 let liveSavedAt = 0;
-const signal = createInput($('audio-player'), () => {
+const signal = createInput($('audio-player'), (message) => {
   syncInput();
-  notify('Audio input disconnected.');
+  notify(message || 'Audio input disconnected.');
 });
 // Sensitivity, gate and band weights from Settings apply to every consumer of the input.
 const rawSample = signal.sample,
@@ -473,7 +477,10 @@ function syncName() {
   $('show-name').style.width = Math.max(5, Math.min(30, $('show-name').value.length + 1)) + 'ch';
 }
 function outputSummary() {
-  const { open } = projection.getSummary();
+  const { open, grid } = projection.getSummary();
+  const testGrid = $('show-preflight-grid');
+  const gridOn = String(grid);
+  if (testGrid.getAttribute('aria-pressed') !== gridOn) testGrid.setAttribute('aria-pressed', gridOn);
   const network = remote?.getConnectedCount() || 0;
   const label =
     open +
@@ -484,6 +491,31 @@ function outputSummary() {
   const counter = $('output-count');
   if (counter.textContent !== label) counter.textContent = label;
   counter.parentElement.dataset.open = open + network > 0;
+}
+let lastAudioSignal = -Infinity, lastAudioMode;
+async function checkShow() {
+  const button = $('show-preflight-check');
+  const report = $('show-preflight-result');
+  button.disabled = true;
+  report.replaceChildren();
+  try {
+    const results = await runShowPreflight({
+      hashes: [...collectHashes([JSON.stringify(showObject())])],
+      lookupClip: getClipRecord,
+      outputs: projection.getSummary(),
+      network: remote?.getConnectedCount() || 0,
+      audioMode: signal.mode,
+      audioPeak: lastAudioMode === signal.mode && performance.now() - lastAudioSignal < 2000 ? 1 : 0,
+    });
+    for (const { state, message } of results) {
+      const item = document.createElement('li');
+      item.dataset.state = state;
+      item.textContent = (state === 'attention' ? 'Check: ' : '') + message;
+      report.append(item);
+    }
+  } finally {
+    button.disabled = false;
+  }
 }
 const mappingControls = document.createElement('div'),
   remoteControls = document.createElement('div');
@@ -575,7 +607,8 @@ function filename() {
   );
 }
 function create(scene, size, c) {
-  const deck = makeDeck(scene, scaledSize(FORMATS[size], hud ? hud.scale : 1), c);
+  const deck = makeDeck(scene, scaledSize(FORMATS[size], hud ? hud.scale : 1), c,
+    () => perf?.macros().map((macro) => macro.value));
   try {
     deck.render(time, signal.sample(time));
     return deck;
@@ -1040,7 +1073,7 @@ function stepScene(direction, fade) {
   stopSequence();
 }
 function syncInput() {
-  $('audio-source').value = signal.mode;
+  $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode;
   $('track-tools').hidden = signal.mode !== 'track';
   audioControls?.sync();
 }
@@ -1427,15 +1460,41 @@ function bind() {
       if (rev === showRevision) notify('The previous show could not be opened. ' + e.message);
     }
   };
-  $('audio-source').onchange = async () => {
-    const next = $('audio-source').value;
+  const audioSource = $('audio-source');
+  let refreshingNdi = false;
+  async function refreshNdiAudio() {
+    if (refreshingNdi) return;
+    refreshingNdi = true;
+    const names = await listNdiSources();
+    refreshingNdi = false;
+    const selected = audioSource.value;
+    if (isNdiChoice(selected)) names.push(selected.slice(NDI_PREFIX.length));
+    const group = $('audio-ndi-sources');
+    const unique = [...new Set(names)];
+    if (unique.join('\n') !== [...group.children].map((option) => option.text).join('\n'))
+      group.replaceChildren(...unique.map((name) => new Option(name, ndiChoice(name))));
+    group.hidden = !unique.length;
+    audioSource.value = selected;
+  }
+  audioSource.addEventListener('focus', refreshNdiAudio);
+  audioSource.addEventListener('pointerdown', refreshNdiAudio);
+  refreshNdiAudio();
+  audioSource.onchange = async () => {
+    const next = audioSource.value;
+    if (next === 'audiotheca') {
+      $('audiotheca-input').open = true;
+      syncInput();
+      return;
+    }
     if (next === 'track') {
       syncInput();
       $('audio-file').click();
       return;
     }
     try {
-      if (next === 'mic') await signal.useMic(settings.get('audio.device'));
+      if (isNdiChoice(next)) await signal.useNdi(next.slice(NDI_PREFIX.length));
+      else if (next === 'mic') await signal.useMic(settings.get('audio.device'));
+      else if (next === 'desktop') await signal.useDesktop();
       else if (next === 'system') {
         if (await signal.useSystem()) notify('Listening to shared audio.');
       } else signal.set(next);
@@ -1444,6 +1503,12 @@ function bind() {
     }
     syncInput();
     dirty = true;
+  };
+  mountAudiothecaInput($('audiotheca-input'), signal, syncInput);
+  $('show-preflight-check').onclick = checkShow;
+  $('show-preflight-grid').onclick = () => {
+    projection.setGrid(!projection.getSummary().grid);
+    outputSummary();
   };
   $('replace-track').onclick = () => $('audio-file').click();
   $('audio-file').onchange = async () => {
@@ -1624,6 +1689,11 @@ function animate(stamp) {
       }
       showClock.tick(stamp);
       levelMeter(a.level);
+      if (lastAudioMode !== signal.mode) {
+        lastAudioMode = signal.mode;
+        lastAudioSignal = -Infinity;
+      }
+      if (a.level > 0.012) lastAudioSignal = performance.now();
       $('clock').textContent = clockString(time);
       updateCountdown();
       meterAge = 0;
@@ -1852,6 +1922,12 @@ async function start() {
   });
   mountConnections();
   mountTimeline();
+  void mountXrStage($('xr-stage'), {
+    getCanvas: () => $('program'),
+    setMacro: (index, value) => perf.setMacro(index, value),
+    takeCue: (direction) => cueAction(direction, state.fade),
+    notify,
+  });
   armPersistence();
   if (!location.hash.slice(1)) {
     // A reloaded tab returns to its own page. A new tab only reopens the last page

@@ -1,6 +1,8 @@
 # Performing with the preset library
 
-Open the [Preset library](../index.html#presets) to audition 3,096 animated artworks. Each card shows a rendered frame. Selecting a card runs the same layered composition in the audition monitor and leaves the live program playing. Use **Take live** when the audience should see the change.
+Open the [Preset library](../index.html#presets) to audition 3,102 animated artworks. Selecting a card runs the same layered composition in the audition monitor and leaves the live program playing. Use **Take live** when the audience should see the change.
+
+The **Engine** filter finds compositions that use a particular renderer, including mixed-engine pieces. Combine it with collection, motion, palette, or search.
 
 ## Find a look
 
@@ -9,7 +11,7 @@ Choose a discipline to narrow the collection list. Search matches the artwork na
 - **Fractals & simulation** contains 1,024 looks. Iris Machines and Sidereal Loom generate weighted ring patterns. Fern Archives and Julia Jewels build flame fractals from iterated transforms. Folded Monuments and Porcelain Currents render three-dimensional distance fields. Petri Gardens and Estuary Charts evolve reaction-diffusion patterns.
 - **Projection art** contains 1,024 looks. Search for arches, terrain, weaving, tile, louvres, curtains or interference. Each collection has a base material and a separately editable highlight. Fade the trim or modulate its opacity to emphasize a beat.
 - **Audiovisual** contains 1,024 looks. Echo Forge and Orbital Engraving use two independently running MilkDrop decks. Six shader collections interpret bass, midrange, treble, spectrum, waveform and level through instrumentation, woven light, tilings and landscapes. Choose an audio input on the Live stage to audition the current signal.
-- **Kinetic studies** contains 24 individually authored pieces. Sixteen use editable physical or cellular simulations. Eight use separate geometric shader programs. [Kinetic Studies](kinetic-studies.md)
+- **Kinetic studies** contains 30 individually authored pieces. Sixteen use editable physical or cellular simulations. Fourteen use separate shader programs, including a raymarched sculpture and a live spectrum display. [Kinetic Studies](kinetic-studies.md)
 
 The first 24 collections each combine four designed structures, eight palettes and four motion treatments. Each recipe also derives repeatable settings from its ID. Two looks with different colors can have different geometry, transform parameters or modulation. Drift, Orbit, Pulse and Surge have composition durations of 24, 18, 12 and 8 seconds. Stateful feedback and simulations evolve during playback.
 
@@ -59,6 +61,6 @@ Select a built-in show in **Cue list → Example shows**, or download a show and
 
 **Edit in workshop** opens a copy. Select a layer to edit its geometry, shader, flame transforms or simulation parameters, or open Animation to edit keyframes and audio routing. **Save to library** stores the edited scene in the current workspace. **Take live** sends the draft to the program.
 
-**Download artwork** exports one full composition with its layers, native settings, sources and automation. **Download all** provides all 3,096 individual files in 25 collection folders. Unzip the pack, open the workshop and use **Open artwork** to load a file. You can also load one through **Import preset** on the live stage. This adds a saved scene and takes it live. The files also work when the original favorite list or show file is unavailable. [Download the complete artwork pack](../factory-presets-v1.zip)
+**Download artwork** exports one full composition with its layers, native settings, sources and automation. **Download all** provides the individual files in 25 collection folders. Unzip the pack, open the workshop and use **Open artwork** to load a file. You can also load one through **Import preset** on the live stage. This adds a saved scene and takes it live. The files also work when the original favorite list or show file is unavailable. [Download the complete artwork pack](../factory-presets-v1.zip)
 
 For examples of how VJs, theatre designers and media-server operators organize real installations, read the [projection and audiovisual app review](projection-app-review.md).

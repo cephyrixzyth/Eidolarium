@@ -17,7 +17,8 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
  <button class="pb-compact secondary" data-b="refine" aria-expanded="false">Filters</button><label>Discipline<select data-b="section"><option value="">All disciplines</option></select></label>
  <label>Collection<select data-b="bank"></select></label>
  <label>Palette<select data-b="palette"><option value="">All palettes</option></select></label>
- <label>Motion<select data-b="motion"><option value="">All motion</option></select></label></div>
+ <label>Motion<select data-b="motion"><option value="">All motion</option></select></label>
+ <label>Engine<select data-b="engine"><option value="">All engines</option></select></label></div>
  <div class="pb-workbench"><section class="pb-results"><header class="pb-controls"><strong data-b="count" aria-live="polite"></strong>
  <button class="secondary" data-b="favorites" aria-pressed="false">☆ Favorites</button><button class="secondary" data-b="random">Surprise me</button><a class="pb-download-all" href="factory-presets-v1.zip" download>Download all</a>
  </header><div class="pb-grid" data-b="grid"></div><p data-b="empty" hidden>No matching presets. <button class="secondary" data-b="clear">Reset filters</button></p>
@@ -75,6 +76,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     q('motion'),
     MOTIONS.map((v) => [v.name, v.name]),
   );
+  options(q('engine'), Object.entries(ENGINES).map(([id, engine]) => [engine.title, id]));
   function bankOptions() {
     const group = q('section').value,
       old = q('bank').value;
@@ -145,7 +147,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     q('grid').replaceChildren(fragment);
   }
   function filter() {
-    const activeFilters = ['section', 'bank', 'palette', 'motion'].filter((k) => q(k).value).length;
+    const activeFilters = ['section', 'bank', 'palette', 'motion', 'engine'].filter((k) => q(k).value).length;
     q('refine').textContent = activeFilters ? 'Filters (' + activeFilters + ')' : 'Filters';
     const terms = q('search').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     shown = PRESETS.filter(
@@ -154,6 +156,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
         (!q('bank').value || p.bank === q('bank').value) &&
         (!q('palette').value || p.palette === q('palette').value) &&
         (!q('motion').value || p.motion === q('motion').value) &&
+        (!q('engine').value || p.engines.includes(q('engine').value)) &&
         (!favoritesOnly || starred.has(p.id)) &&
         terms.every((t) => p.search.includes(t)),
     );
@@ -274,14 +277,14 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     bankOptions();
     filter();
   };
-  for (const k of ['bank', 'palette', 'motion']) q(k).onchange = filter;
+  for (const k of ['bank', 'palette', 'motion', 'engine']) q(k).onchange = filter;
   q('favorites').onclick = () => {
     favoritesOnly = !favoritesOnly;
     q('favorites').setAttribute('aria-pressed', String(favoritesOnly));
     filter();
   };
   q('clear').onclick = () => {
-    for (const k of ['search', 'section', 'palette', 'motion', 'bank']) q(k).value = '';
+    for (const k of ['search', 'section', 'palette', 'motion', 'engine', 'bank']) q(k).value = '';
     favoritesOnly = false;
     q('favorites').setAttribute('aria-pressed', 'false');
     bankOptions();
