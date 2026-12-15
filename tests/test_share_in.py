@@ -19,12 +19,15 @@ class FakeSpoutReceiver:
     Like the real module, receiveImage answers True without touching the
     buffer when the sender has not drawn a new frame (isFrameNew is then
     False), getSenderName is bound to the sender width, and waitFrameSync
-    returns at once because frame sync is off.
+    returns at once because frame sync is off. As on a real PC, the first
+    receive into a new buffer answers True before the picture is copied in,
+    and with frame counting off isFrameNew is always True.
     """
 
     senders = ["Resolume Arena", "TouchDesigner"]
     released = 0
     sender_fps = 200.0
+    frame_count = True
 
     def __init__(self):
         self.name = ""
@@ -32,6 +35,7 @@ class FakeSpoutReceiver:
         self.shade = 0
         self.new = False
         self.started = time.monotonic()
+        self.filled = None
 
     def getSenderList(self):
         return list(self.senders)
@@ -48,6 +52,10 @@ class FakeSpoutReceiver:
         assert gl_format == share_in.GL_RGBA
         if buffer is None:
             return True
+        if self.filled is not buffer:
+            self.filled = buffer  # Not copied yet: the buffer stays blank.
+            self.new = True
+            return True
         drawn = int((time.monotonic() - self.started) * self.sender_fps)
         self.new = drawn > self.shade
         if self.new:
@@ -56,7 +64,7 @@ class FakeSpoutReceiver:
         return True
 
     def isFrameNew(self):
-        return self.new
+        return self.new or not self.frame_count
 
     def isUpdated(self):
         updated, self.updated = self.updated, False
@@ -157,6 +165,26 @@ class ShareInputTests(unittest.TestCase):
                 time.sleep(0.05)
             # A 20 fps sender gives about 10 frames in half a second, not
             # one per receive call.
+            self.assertLessEqual(receiver.seq - first, 13)
+        finally:
+            receiver.close()
+
+    def test_spout_skips_unchanged_frames_when_frame_counting_is_off(self):
+        class Uncounted(FakeSpoutReceiver):
+            sender_fps = 20.0
+            frame_count = False
+
+        module = types.SimpleNamespace(SpoutReceiver=Uncounted)
+        receiver = share_in.ShareInput(share_in.SpoutReceive(module=module))
+        try:
+            got = receiver.latest("Resolume Arena", 0, wait=2)
+            self.assertIsNotNone(got)
+            self.assertEqual(got[3][3], 255)  # Not the blank first read.
+            first = got[0]
+            deadline = time.monotonic() + 0.5
+            while time.monotonic() < deadline:
+                receiver.latest("Resolume Arena", 0)
+                time.sleep(0.05)
             self.assertLessEqual(receiver.seq - first, 13)
         finally:
             receiver.close()
