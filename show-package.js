@@ -6,6 +6,7 @@
 // clip's name and type). Video is already compressed, so entries are stored.
 
 export const PACKAGE_SHOW = 'show.prism.json';
+const MAX_SHOW_BYTES = 4 * 8 * 1048576; // 8 MiB of characters, at up to four bytes each.
 const LIMIT = 0xfffffffe; // No ZIP64: each entry and the whole file stay under 4 GiB.
 
 let table;
@@ -122,17 +123,20 @@ export async function readZip(file) {
   const out = [];
   let p = 0;
   for (let i = 0; i < count; i++) {
-    if (dir.getUint32(p, true) !== 0x02014b50) throw new Error('The show package is damaged.');
+    // A cut-off file ends before its own directory does.
+    if (p + 46 > dir.byteLength || dir.getUint32(p, true) !== 0x02014b50) throw new Error('The show package is damaged.');
     const method = dir.getUint16(p + 10, true),
       size = dir.getUint32(p + 20, true),
       nameLen = dir.getUint16(p + 28, true),
       extraLen = dir.getUint16(p + 30, true),
       commentLen = dir.getUint16(p + 32, true),
       local = dir.getUint32(p + 42, true);
+    if (p + 46 + nameLen > dir.byteLength) throw new Error('The show package is damaged.');
     const name = dec.decode(new Uint8Array(dir.buffer, p + 46, nameLen));
     p += 46 + nameLen + extraLen + commentLen;
     if (method !== 0) throw new Error('This package was re-compressed. Export it again from Prism Stage.');
     const head = new DataView(await file.slice(local, local + 30).arrayBuffer());
+    if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) throw new Error('The show package is damaged.');
     const start = local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
     out.push({ name, blob: file.slice(start, start + size) });
   }
@@ -171,6 +175,8 @@ export async function unpackShow(file, storeClip, { acceptShow, isCurrent = () =
   const entries = await readZip(file);
   const show = entries.find((e) => e.name === PACKAGE_SHOW);
   if (!show) throw new Error('This package has no show file in it.');
+  // A show is at most 8 MiB of text; do not read a mislabelled video into memory to find that out.
+  if (show.blob.size > MAX_SHOW_BYTES) throw new Error('Maximum show file size is 8 MiB.');
   const showText = await show.blob.text();
   if (!isCurrent() || (acceptShow && !(await acceptShow(showText)))) return null;
   const meta = new Map();
