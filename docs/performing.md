@@ -105,7 +105,7 @@ The XR panel toolbar has **Back**, **Go**, **Size**, **Center**, and **Exit**. S
 
 ### Show preflight
 
-Open **Show preflight** on Stage and run the check. It reports missing stored clips, local output windows, connected network receivers, recent signal on the selected input, and how steadily the studio is rendering: frames per second and any stalls over 100 ms in the last 10 seconds. A closed output window gets a **Reopen** button next to the result; reopening it runs the check again. Play the input before rerunning a check. A connected window or receiver still needs visual confirmation on the physical display.
+Open **Show preflight** on Stage and run the check. It reports missing stored clips, local output windows, connected network receivers, recent signal on the selected input, and how steadily the studio is rendering: frames per second and any stalls over 100 ms in the last 10 seconds. A closed output window gets a **Reopen** button next to the result; reopening it runs the check again. It also reads the cue list (timer cues that move on before their fade ends, cues whose scene is gone, and how long the show runs before a cue waits for Go) and whether the chosen tempo source is arriving. If MIDI clock, Link or Pro DJ Link has gone quiet while Go waits for the beat or bar, takes line up with the last tempo. Play the input before rerunning a check. A connected window or receiver still needs visual confirmation on the physical display.
 
 **Local output test grid** toggles the same calibration grid as the Projection workspace. Turn it off before taking the show live.
 

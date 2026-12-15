@@ -133,11 +133,13 @@ signal.sample = (t) => {
   return shaped;
 };
 const midiClock = createMidiClock();
-let midiTempoAt = 0;
+let midiTempoAt = 0,
+  midiClockAt = -Infinity;
 // MIDI clock in: follow tempo and beat position when Settings › Tempo source is MIDI clock.
 function receiveMidiRealtime(status, now) {
   const r = midiClock.receive(status, now);
   if (!r || r.type !== 'pulse' || settings.get('tempo.source') !== 'midi' || !local) return;
+  midiClockAt = now;
   if (r.bpm && Math.abs(r.bpm - settings.get('tempo.bpm')) >= 0.1 && now - midiTempoAt > 500) {
     midiTempoAt = now;
     settings.set('tempo.bpm', r.bpm);
@@ -146,9 +148,11 @@ function receiveMidiRealtime(status, now) {
 }
 // Ableton Link and Pioneer Pro DJ Link, reported by the launcher bridge when
 // Settings › Tempo source picks them. Tempo changes made here go back to Link.
-let externalBpm = NaN;
+let externalBpm = NaN,
+  externalTempoAt = -Infinity;
 function receiveExternalTempo(msg) {
   if (!local || msg.source !== settings.get('tempo.source')) return;
+  externalTempoAt = performance.now();
   const now = performance.now() - Math.min(500, Math.max(0, Number(msg.ageMs) || 0));
   if (Number.isFinite(msg.bpm) && msg.bpm >= 20 && msg.bpm <= 300 && Math.abs(msg.bpm - settings.get('tempo.bpm')) >= 0.01) {
     externalBpm = msg.bpm;
@@ -514,6 +518,13 @@ async function checkShow() {
       frames: frameHealth.summary(),
       keepRendering: Boolean(settings.get('playback.keepRendering')),
       hidden: document.hidden,
+      cues: { list: state.cues, showFade: state.fade, sceneExists: (id) => Boolean(sceneById(id)) },
+      tempo: {
+        source: settings.get('tempo.source'),
+        bpm: settings.get('tempo.bpm'),
+        lastSeenMs: performance.now() - (settings.get('tempo.source') === 'midi' ? midiClockAt : externalTempoAt),
+        quantize: settings.get('cues.quantize'),
+      },
     });
     for (const { state, message, actions = [] } of results) {
       const item = document.createElement('li');
