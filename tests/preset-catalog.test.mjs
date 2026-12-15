@@ -1,21 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { BANKS, PRESETS, SECTIONS, findPreset } from '../preset-catalog.js';
+import { BANKS, PACKED_BANKS, PRESETS, SECTIONS, findPreset } from '../preset-catalog.js';
 import { bankSize, buildPresetModel, MOTIONS, presetId, variantOf } from '../preset-recipe.js';
 import { layoutConfig } from '../projection.js';
 import { DEFAULTS, readShow } from '../project.js';
 
 test('legacy collections and individually authored studies retain their published identities', () => {
-  assert.equal(PRESETS.length, 3102);
-  assert.equal(BANKS.length, 25);
-  assert.equal(new Set(PRESETS.map((p) => p.name)).size, 3102);
-  assert.equal(new Set(PRESETS.map((p) => p.id)).size, 3102);
+  assert.equal(PRESETS.length, 3614);
+  assert.equal(BANKS.length, 29);
+  assert.equal(new Set(PRESETS.map((p) => p.name)).size, 3614);
+  assert.equal(new Set(PRESETS.map((p) => p.id)).size, 3614);
+  const sizes = { studies: 30, flow: 512 };
   for (const section of SECTIONS)
-    assert.equal(
-      PRESETS.filter((p) => p.section === section.id).length,
-      section.id === 'studies' ? 30 : 1024,
-    );
+    assert.equal(PRESETS.filter((p) => p.section === section.id).length, sizes[section.id] ?? 1024);
+  // The published v1 pack keeps exactly its original 25 collections and 3,102 artworks.
+  assert.equal(PACKED_BANKS.length, 25);
+  assert.equal(PRESETS.filter((p) => PACKED_BANKS.some((b) => b.slug === p.bank)).length, 3102);
   for (const bank of BANKS) {
     if (bank.works) {
       assert.equal(bankSize(bank), 30);
