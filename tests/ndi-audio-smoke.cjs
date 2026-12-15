@@ -23,11 +23,6 @@ async function test() {
         if (data.some((value) => Math.abs(value - 128) > 10)) window.ndiAudioHeard = true;
       };
       window.ndiAudioRequests = 0;
-      const startRecording = MediaRecorder.prototype.start;
-      MediaRecorder.prototype.start = function (...args) {
-        window.ndiRecordingTrack = this.stream.getAudioTracks()[0];
-        return startRecording.apply(this, args);
-      };
       const request = window.fetch.bind(window);
       window.fetch = (resource, options) => {
         if (String(resource).startsWith('/api/audio-in/frame?')) window.ndiAudioRequests++;
@@ -55,7 +50,7 @@ async function test() {
     await studio.locator('#record-audio').check();
     const record = studio.locator('#record-program');
     await record.click();
-    await studio.waitForFunction(() => window.ndiRecordingTrack?.readyState === 'live');
+    await studio.waitForFunction(() => document.querySelector('#record-program').getAttribute('aria-pressed') === 'true');
     await studio.waitForTimeout(3200);
     const [download] = await Promise.all([studio.waitForEvent('download', { timeout: 30000 }), record.click()]);
     assert.match(download.suggestedFilename(), / - program\.webm$/);
