@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { runShowPreflight, schedulerCheck } from '../show-preflight.js';
+import { cueScheduleCheck, runShowPreflight, schedulerCheck, tempoCheck } from '../show-preflight.js';
 
 test('preflight reports missing media, closed routes and silent active inputs', async () => {
   const results = await runShowPreflight({
@@ -47,4 +47,34 @@ test('scheduler check reports steady rendering, stalls and a paused loop', async
     audioMode: 'off', audioPeak: 0, frames: { frames: 600, fps: 60, worstMs: 20, stalls: 0, sinceLastMs: 5 },
   });
   assert.equal(results[3].state, 'ready');
+});
+
+test('cue schedule flags cues that move on mid-fade and missing scenes', () => {
+  const cues = [
+    { scene: 'a', seconds: 30 },
+    { scene: 'b', seconds: 2, fade: 4 },
+    { scene: 'c', seconds: 20, advance: 'follow' },
+    { scene: 'd', seconds: 10, advance: 'manual' },
+  ];
+  const timing = cueScheduleCheck(cues, { showFade: 3 });
+  assert.equal(timing.state, 'attention');
+  assert.match(timing.message, /cue 2 holds 2 s but fades for 4 s/);
+  const missing = cueScheduleCheck(cues, { showFade: 3, sceneExists: (id) => id !== 'c' });
+  assert.match(missing.message, /Cue\(s\) 3 use a scene/);
+  cues[1].seconds = 8;
+  const ready = cueScheduleCheck(cues, { showFade: 3 });
+  assert.equal(ready.state, 'ready');
+  // 30 + 8 + the 3 s follow fade = 41 s before cue 4 waits.
+  assert.match(ready.message, /Cues 1 to 3 run on their own for 0:41, then cue 4 waits for Go\. 1 cue\(s\) wait for Go\./);
+  assert.match(cueScheduleCheck([{ scene: 'a', seconds: 90 }], {}).message, /All 1 cues run on their own \(1:30 per pass\)/);
+  assert.equal(cueScheduleCheck([], {}).state, 'info');
+});
+
+test('tempo check knows when a followed source has gone quiet', () => {
+  assert.equal(tempoCheck({ source: 'tap', bpm: 128 }).message, 'Tempo is tapped or typed (128 BPM).');
+  assert.equal(tempoCheck({ source: 'link', bpm: 124.5, lastSeenMs: 400 }).state, 'ready');
+  const quiet = tempoCheck({ source: 'djlink', bpm: 126, lastSeenMs: Infinity, quantize: 'bar' });
+  assert.equal(quiet.state, 'attention');
+  assert.match(quiet.message, /No Pioneer Pro DJ Link in the last 3 s\..*next bar on the last tempo \(126 BPM\)/);
+  assert.match(tempoCheck({ source: 'midi', lastSeenMs: 5000 }).message, /MIDI input/);
 });
