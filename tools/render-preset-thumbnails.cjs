@@ -75,7 +75,9 @@ const dir = path.join(__dirname, '../preset-thumbs');
             if (player) player.update(descriptor);
             else player = createArtworkPlayer(canvas, descriptor);
             const t = 2.35,
-              steps = bank.engines.includes('milk') ? 14 : bank.engines.includes('reaction') ? 7 : 3;
+              steps =
+                bank.warmup ??
+                (bank.engines.includes('milk') ? 14 : bank.engines.includes('reaction') ? 7 : 3);
             for (let n = 0; n < steps; n++) player.renderAt((t * n) / (steps - 1), DEFAULTS, audio);
             pen.drawImage(canvas, (i % 8) * w, Math.floor(i / 8) * h);
             const data = probe.getImageData(0, 0, w, h).data;
