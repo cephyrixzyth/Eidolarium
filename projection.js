@@ -524,6 +524,7 @@ export function createProjection({
     open: [...windows.values()].filter((p) => !p.win.closed).length,
     grid: conf.grid,
     closedNames: conf.outputs.flatMap((_, index) => windows.get(index)?.win.closed === false ? [] : [outputName(index)]),
+    closedIndexes: conf.outputs.flatMap((_, index) => windows.get(index)?.win.closed === false ? [] : [index]),
   });
 
   const advanced = advancedEditor(root, stage, output, changed, onStatus, cornerMatrix);
@@ -663,7 +664,11 @@ export function createProjection({
     return serialize();
   }
   function openSelected() {
-    const i = conf.selected;
+    return openOutput(conf.selected);
+  }
+  // Opens (or focuses) one output window. Browsers allow one pop-up per click.
+  function openOutput(i) {
+    if (!Number.isInteger(i) || i < 0 || i >= conf.outputs.length) return false;
     const existing = windows.get(i);
     if (existing && !existing.win.closed) {
       existing.win.focus();
@@ -891,5 +896,5 @@ export function createProjection({
   window.addEventListener('pagehide', onPageHide);
   syncLayoutForm();
   syncForm();
-  return { renderFrame, serialize, restore, getSummary: summary, openSelected, setGrid, dispose };
+  return { renderFrame, serialize, restore, getSummary: summary, openSelected, openOutput, setGrid, dispose };
 }
