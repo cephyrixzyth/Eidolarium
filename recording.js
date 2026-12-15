@@ -50,8 +50,12 @@ function configSupported(Encoder, config) {
   return supportChecks.get(key);
 }
 
+// VP8 is encoded by libvpx on the CPU in every current browser, so asking for
+// software skips the hardware probe, which can take seconds on Windows.
 function videoConfig(codec, width, height, fps, bitrate) {
-  return { codec, width, height, framerate: fps, bitrate: bitrate || Math.round(width * height * fps * 0.1), latencyMode: 'realtime' };
+  const config = { codec, width, height, framerate: fps, bitrate: bitrate || Math.round(width * height * fps * 0.1), latencyMode: 'realtime' };
+  if (codec === 'vp8') config.hardwareAcceleration = 'prefer-software';
+  return config;
 }
 
 export const AUDIO_SAMPLE_RATES = [48000, 44100];
