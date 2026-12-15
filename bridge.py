@@ -7,7 +7,8 @@ The studio page stays in charge of the show. This module relays:
   * PJ-Link commands from the studio to projectors,
   * tempo from Ableton Link or Pioneer Pro DJ Link to the studio (tempo_sync.py),
   * the program picture from the studio to NDI, Spout or Syphon (video_out.py),
-  * NDI video from the network to the studio's live video layers (video_in.py).
+  * NDI video from the network to the studio's live video layers (video_in.py),
+  * Spout and Syphon video from other apps on this machine (share_in.py).
 
 Only the studio page on this computer (loopback, same origin) may change the
 configuration, send lights or talk to projectors. The phone remote is off until
@@ -32,6 +33,7 @@ import uuid
 from tempo_sync import TempoSync
 from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
+from share_in import share_inputs
 from desktop_audio import DesktopAudio
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -395,6 +397,7 @@ class Hub:
         self.tempo_sync = TempoSync(self.set_tempo_report)
         self.video = VideoOut()
         self.video_in = NdiInput()
+        self.share_in = share_inputs()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
 
@@ -690,6 +693,8 @@ class Hub:
         self.tempo_sync.stop()
         self.video.close()
         self.video_in.close()
+        for receiver in self.share_in.values():
+            receiver.close()
         self.audio_in.close()
         self.desktop_audio.close()
         self.osc["enabled"] = False
@@ -902,6 +907,15 @@ class StudioApi:
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
             self.send_ndi_input(hub.video_in)
+        elif method == "GET" and path == "/api/share-in/sources":
+            send_json(self, {kind: receiver.info() for kind, receiver in hub.share_in.items()})
+        elif method == "GET" and path == "/api/share-in/frame":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            receiver = hub.share_in.get((query.get("kind") or [""])[0])
+            if receiver is None:
+                send_json(self, {"error": "Expected kind=spout or kind=syphon."}, 400)
+            else:
+                self.send_ndi_input(receiver)
         elif method == "GET" and path == "/api/audio-in/frame":
             self.send_ndi_input(hub.audio_in)
         elif method == "GET" and path == "/api/desktop-audio/frame":
