@@ -31,6 +31,13 @@ async function test() {
   const browser = await chromium.launch({ args });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    // PRISM_TEST_CPU_THROTTLE=4 slows the page like a busy or software-rendered
+    // machine, which is where encoder delay used to push video behind audio.
+    const throttle = Number(process.env.PRISM_TEST_CPU_THROTTLE || 0);
+    if (throttle > 1) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+    }
     await page.addInitScript((settings) => localStorage.setItem('prism-stage.settings.v1', JSON.stringify(settings)), {
       'capture.recordSize': process.env.PRISM_TEST_RECORD_SIZE || 'program',
       'capture.recordFormat': process.env.PRISM_TEST_RECORD_FORMAT || 'auto',
