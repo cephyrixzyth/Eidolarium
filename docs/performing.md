@@ -105,7 +105,7 @@ The XR panel toolbar has **Back**, **Go**, **Size**, **Center**, and **Exit**. S
 
 ### Show preflight
 
-Open **Show preflight** on Stage and run the check. It reports missing stored clips, local output windows, connected network receivers and recent signal on the selected input. Open the outputs the venue needs and play the input before rerunning a check. A connected window or receiver still needs visual confirmation on the physical display.
+Open **Show preflight** on Stage and run the check. It reports missing stored clips, local output windows, connected network receivers, recent signal on the selected input, and how steadily the studio is rendering: frames per second and any stalls over 100 ms in the last 10 seconds. A closed output window gets a **Reopen** button next to the result; reopening it runs the check again. Play the input before rerunning a check. A connected window or receiver still needs visual confirmation on the physical display.
 
 **Local output test grid** toggles the same calibration grid as the Projection workspace. Turn it off before taking the show live.
 
