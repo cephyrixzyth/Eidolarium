@@ -71,21 +71,35 @@ export function warmLiveRecording({ width, height, fps = 30, bitrate = 0, format
   return Promise.all(checks).then(() => undefined);
 }
 
-// Maps between performance.now() milliseconds and audio-context seconds using
-// the context's output timestamp, refreshed on every call so the video frames
-// follow the audio clock through long takes.
-export function contextClock(context) {
+// Maps performance.now() milliseconds to the audio context's processing clock
+// (context.currentTime), the clock the recording tap stamps its blocks with.
+// The output timestamp is not used: it trails the processing clock by the
+// output latency (tens of milliseconds on built-in sound, hundreds on Bluetooth
+// or some Windows drivers), which would stamp every picture that much ahead of
+// its sound.
+// currentTime moves in device-buffer steps, so one reading can be a buffer old;
+// the largest recent difference to the page clock is the real offset. It is
+// given back slowly so long takes follow drift between the two clocks, and it
+// is taken afresh after the context stood still (a suspended or switched device).
+const CLOCK_DRIFT = 0.002,
+  CLOCK_JUMP = 0.25;
+export function contextClock(context, pageNow = () => performance.now()) {
+  let offset = -Infinity,
+    at = 0;
   return function contextSecondsAt(nowMs) {
-    const stamp = context.getOutputTimestamp?.();
-    if (stamp && stamp.performanceTime > 0) return stamp.contextTime + (nowMs - stamp.performanceTime) / 1000;
-    return context.currentTime;
+    const page = pageNow() / 1000,
+      sample = context.currentTime - page;
+    offset = sample < offset - CLOCK_JUMP ? sample : Math.max(sample, offset - (page - at) * CLOCK_DRIFT);
+    at = page;
+    return nowMs / 1000 + offset;
   };
 }
 
 // Records the program with WebCodecs so the audio and video share one clock.
 // Each video frame is stamped with the audio-context time at which it was drawn
-// and each audio block with its context frame, so encoder delays cannot shift
-// one track against the other.
+// and each audio block with its context frame, both on the context's processing
+// clock, so neither encoder delays nor output latency shift one track against
+// the other.
 async function startLiveRecording({ canvas, fps, bitrate, format, input, withAudio, onLimit, onError, timing = {} }) {
   if (!liveEncoderSupported()) return null;
   const { width, height } = canvas;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { frameUrl, isNdiChoice, listNdiSources, ndiChoice, readFrame } from '../ndi-input.js';
+import { frameUrl, isNdiChoice, launcherRestarted, listNdiSources, ndiChoice, openFrameStream, readFrame } from '../ndi-input.js';
 
 const frameResponse = (width, height, seq, bytes) =>
   new Response(bytes, {
@@ -37,4 +37,62 @@ test('listNdiSources is empty without the launcher and keeps only names', async 
   );
   const ok = async () => Response.json({ available: true, sources: ['B', '', 3, 'A'] });
   assert.deepEqual(await listNdiSources(ok), ['B', 'A']);
+});
+
+const nothingNewer = (newest) =>
+  new Response(null, { status: 204, headers: newest === undefined ? {} : { 'X-Frame-Seq': String(newest) } });
+
+test('a restarted launcher is told apart from a source with nothing new', () => {
+  assert.equal(launcherRestarted(nothingNewer(3), 900), true);
+  assert.equal(launcherRestarted(nothingNewer(0), 900), true);
+  assert.equal(launcherRestarted(nothingNewer(900), 900), false);
+  assert.equal(launcherRestarted(nothingNewer(), 900), false); // An older launcher sends no number.
+  assert.equal(launcherRestarted(frameResponse(1, 1, 3, new Uint8Array(4)), 900), false);
+});
+
+function fakeDocument() {
+  const track = { readyState: 'live', stop() { this.readyState = 'ended'; } };
+  const drawn = [];
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => ({ putImageData: (image) => drawn.push(image.data[0]) }),
+    captureStream: () => ({ getVideoTracks: () => [track] }),
+  };
+  return { doc: { createElement: () => canvas }, track, drawn };
+}
+
+test('video input starts over after the launcher restarts and its frame numbers begin again', async (t) => {
+  globalThis.ImageData ??= class { constructor(data) { this.data = data; } };
+  const { doc, track, drawn } = fakeDocument();
+  const asked = [];
+  // Before the restart the launcher had reached frame 900; afterwards it is at 2.
+  const answers = [
+    () => frameResponse(1, 1, 900, new Uint8Array([10, 0, 0, 255])),
+    () => nothingNewer(2),
+    () => frameResponse(1, 1, 2, new Uint8Array([20, 0, 0, 255])),
+  ];
+  let finish;
+  const done = new Promise((resolve) => (finish = resolve));
+  const fetcher = async (url) => {
+    asked.push(Number(new URL(url, 'http://x').searchParams.get('after')));
+    const next = answers.shift();
+    if (next) return next();
+    track.stop();
+    finish();
+    return nothingNewer(2);
+  };
+  await openFrameStream((after) => frameUrl('A', after), 'the test source', { fetcher, doc });
+  await done;
+  assert.deepEqual(asked, [0, 900, 0, 2]);
+  assert.deepEqual(drawn, [10, 20]);
+});
+
+test('a refused video input releases its stream', async () => {
+  const { doc, track } = fakeDocument();
+  await assert.rejects(
+    openFrameStream((after) => frameUrl('A', after), 'the test source', { doc, fetcher: async () => new Response('no', { status: 403 }) }),
+    /refused/,
+  );
+  assert.equal(track.readyState, 'ended');
 });
