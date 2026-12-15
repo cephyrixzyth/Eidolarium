@@ -12,19 +12,21 @@ Open **Settings → Tempo and autopilot → Tempo source**:
 | --- | --- | --- |
 | Tap or typed tempo | The Tap button, the T key or the BPM field | Nothing |
 | MIDI clock | A drum machine, DAW, Traktor or any app that sends MIDI clock | The MIDI input chosen under MIDI controls |
-| Ableton Link | rekordbox, Serato DJ Pro, Traktor, djay, VirtualDJ, Engine DJ, Mixxx (2.4 and later), Ableton Live, Bitwig, Reason and many phone apps on the same network | LinkPython or Carabiner (below) |
+| Ableton Link | rekordbox, Serato DJ Pro, Traktor, djay, VirtualDJ, Engine DJ, Mixxx (2.4 and later), Ableton Live, Bitwig, Reason and many phone apps on the same network | Nothing to follow; LinkPython or Carabiner to send tempo (below) |
 | Pioneer Pro DJ Link | CDJ and XDJ players, DJM mixers with Link, and rekordbox in Performance mode with Pro DJ Link | The same network as the players |
 
 While a source other than tap is chosen, the beat light, autopilot, beat-synced LFOs and strobe, quantised cues and the `prismBeat` values in scenes follow it. **Connection status** at the top of the Connections part of Settings shows what is being followed.
 
 ### Ableton Link
 
-Turn Link on in your DJ or music app first. Then give Prism Stage a way to join the Link session, either one of these:
+Turn Link on in your DJ or music app first. With the launcher running, Prism Stage follows the session with nothing else installed: its built-in follower listens to the Link announcements on the network and reads the session clock from one of the apps. **Connection status** shows *(built-in)*. The built-in follower only listens, so it cannot change the tempo and other apps do not count it as a peer.
+
+To also send tempo changes to Link, give Prism Stage a way to join the session, either one of these:
 
 - **LinkPython** (recommended): in a terminal run `py -3 -m pip install LinkPython-extern` on Windows or `python3 -m pip install LinkPython-extern` on macOS and Linux, then restart Prism Stage.
 - **Carabiner**: download Carabiner from Deep Symmetry (github.com/Deep-Symmetry/carabiner/releases), start it, and leave it running. Prism Stage talks to it on port 17000.
 
-Prism Stage follows the Link tempo and bar position (4 beats to the bar). With **Send my tempo changes to Link** on, tapping or typing a tempo changes it for every app in the session.
+Prism Stage follows the Link tempo and bar position (4 beats to the bar). With **Send my tempo changes to Link** on and LinkPython or Carabiner set up, tapping or typing a tempo changes it for every app in the session.
 
 ### Pioneer Pro DJ Link
 
@@ -110,4 +112,4 @@ The meters in **Body tracking** move as you do, which makes it easy to set up. *
 
 ## Not included
 
-Native Ableton Link without LinkPython or Carabiner, Spout and Syphon input, and Pioneer CDJ status data such as track titles and waveforms are not built in.
+Sending tempo to Ableton Link without LinkPython or Carabiner, Spout and Syphon input, and Pioneer CDJ status data such as track titles and waveforms are not built in.

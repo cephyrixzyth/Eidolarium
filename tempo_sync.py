@@ -3,8 +3,10 @@
 Two followers report tempo and beat position to the studio:
 
   * Ableton Link, through the LinkPython module when it is installed
-    (``pip install LinkPython-extern``) or else through Carabiner, the small
-    Link-to-TCP helper from Deep Symmetry, on 127.0.0.1:17000. Link is also how
+    (``pip install LinkPython-extern``), through Carabiner, the small
+    Link-to-TCP helper from Deep Symmetry, when it runs on 127.0.0.1:17000, or
+    else through the built-in follower (LinkListener), which needs nothing
+    installed but only follows the session tempo. Link is also how
     rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Ableton Live,
     Bitwig and many phone apps share their tempo.
   * Pioneer Pro DJ Link beat packets (CDJ and XDJ players, mixers and rekordbox
@@ -431,6 +433,275 @@ class LinkPythonClient:
             time.sleep(self.rate)
 
 
+LINK_GROUP = "224.76.78.75"
+LINK_PORT = 20808
+LINK_DISCOVERY = b"_asdp_v\x01"
+LINK_MEASURE = b"_link_v\x01"
+LINK_ALIVE, LINK_RESPONSE, LINK_BYEBYE = 1, 2, 3
+LINK_PING, LINK_PONG = 1, 2
+
+
+def parse_link_entries(data):
+    """Split a Link payload into {key: bytes}. Keys are four ASCII bytes."""
+    out = {}
+    i = 0
+    while i + 8 <= len(data):
+        key = data[i:i + 4]
+        size = int.from_bytes(data[i + 4:i + 8], "big")
+        if i + 8 + size > len(data):
+            raise ValueError("truncated Link payload")
+        out[key] = data[i + 8:i + 8 + size]
+        i += 8 + size
+    return out
+
+
+def parse_link_discovery(data):
+    """Return a peer announcement from a Link discovery packet, or None.
+
+    {"type", "ttl", "node", "session", "micros_per_beat", "beat_origin",
+    "time_origin", "endpoint"}: beat_origin is in beats and time_origin in
+    session (ghost) microseconds; endpoint is the IPv4 measurement address.
+    """
+    if len(data) < 20 or data[:8] != LINK_DISCOVERY:
+        return None
+    kind, ttl = data[8], data[9]
+    if kind not in (LINK_ALIVE, LINK_RESPONSE, LINK_BYEBYE):
+        return None
+    out = {"type": kind, "ttl": ttl, "node": data[12:20]}
+    if kind == LINK_BYEBYE:
+        return out
+    entries = parse_link_entries(data[20:])
+    timeline, session = entries.get(b"tmln"), entries.get(b"sess")
+    if not timeline or len(timeline) < 24 or not session:
+        return None
+    micros_per_beat = int.from_bytes(timeline[0:8], "big", signed=True)
+    if micros_per_beat <= 0:
+        return None
+    out.update({
+        "session": session,
+        "micros_per_beat": micros_per_beat,
+        "beat_origin": int.from_bytes(timeline[8:16], "big", signed=True) / 1e6,
+        "time_origin": int.from_bytes(timeline[16:24], "big", signed=True),
+        "endpoint": None,
+    })
+    endpoint = entries.get(b"mep4")
+    if endpoint and len(endpoint) >= 6:
+        out["endpoint"] = (socket.inet_ntoa(endpoint[0:4]), int.from_bytes(endpoint[4:6], "big"))
+    return out
+
+
+def link_ping(host_micros):
+    return LINK_MEASURE + bytes([LINK_PING]) + b"__ht" + (8).to_bytes(4, "big") + host_micros.to_bytes(8, "big", signed=True)
+
+
+def parse_link_pong(data):
+    """Return (session, ghost_micros, echoed_host_micros) from a pong, or None."""
+    if len(data) < 9 or data[:8] != LINK_MEASURE or data[8] != LINK_PONG:
+        return None
+    entries = parse_link_entries(data[9:])
+    ghost, host = entries.get(b"__gt"), entries.get(b"__ht")
+    if not ghost or not host or len(ghost) < 8 or len(host) < 8:
+        return None
+    return (entries.get(b"sess", b""), int.from_bytes(ghost[:8], "big", signed=True),
+            int.from_bytes(host[:8], "big", signed=True))
+
+
+def link_beat(peer, ghost_micros):
+    """The session timeline's beat at a ghost time."""
+    return peer["beat_origin"] + (ghost_micros - peer["time_origin"]) / peer["micros_per_beat"]
+
+
+class LinkListener:
+    """Built-in Ableton Link follower: needs no extra install.
+
+    It listens to the Link announcements on the local network, measures the
+    session clock against one peer and reports the session tempo and beat.
+    It only follows: it does not join the session, so it never changes the
+    tempo and other apps do not count it as a peer.
+    """
+
+    def __init__(self, report, port=LINK_PORT, group=LINK_GROUP, rate=0.05, measure_every=2.0):
+        self.report = report
+        self.port = port
+        self.group = group
+        self.rate = rate
+        self.measure_every = measure_every
+        self.running = False
+        self.error = ""
+        self.peers = {}
+        self.offsets = {}
+        self.lock = threading.Lock()
+        self.sock = None
+        self.measure_sock = None
+
+    @staticmethod
+    def host_micros():
+        return int(time.monotonic() * 1e6)
+
+    def start(self):
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if hasattr(socket, "SO_REUSEPORT"):
+                try:
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+                except OSError:
+                    pass
+            sock.bind(("", self.port))
+            membership = socket.inet_aton(self.group) + socket.inet_aton("0.0.0.0")
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
+            sock.settimeout(0.25)
+            measure = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            measure.bind(("0.0.0.0", 0))
+            measure.settimeout(0.25)
+        except OSError as exc:
+            self.error = "Cannot listen for Ableton Link on UDP port %d (%s)." % (self.port, exc)
+            return False
+        self.sock, self.measure_sock = sock, measure
+        self.running = True
+        threading.Thread(target=self._listen, daemon=True).start()
+        threading.Thread(target=self._measure, daemon=True).start()
+        threading.Thread(target=self._loop, daemon=True).start()
+        return True
+
+    def stop(self):
+        self.running = False
+        for sock in (self.sock, self.measure_sock):
+            if sock:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+        self.sock = self.measure_sock = None
+
+    def set_tempo(self, bpm):
+        return False
+
+    def handle(self, data, now=None):
+        peer = parse_link_discovery(data)
+        if peer is None:
+            return None
+        now = time.monotonic() if now is None else now
+        with self.lock:
+            if peer["type"] == LINK_BYEBYE:
+                self.peers.pop(peer["node"], None)
+            else:
+                peer["expires"] = now + max(1, peer["ttl"])
+                self.peers[peer["node"]] = peer
+        return peer
+
+    def session(self, now=None):
+        """The largest session's newest announcement and its peer count."""
+        now = time.monotonic() if now is None else now
+        with self.lock:
+            for node in [n for n, p in self.peers.items() if p["expires"] < now]:
+                del self.peers[node]
+            groups = {}
+            for peer in self.peers.values():
+                groups.setdefault(peer["session"], []).append(peer)
+        if not groups:
+            return None, 0
+        members = max(groups.values(), key=len)
+        return max(members, key=lambda p: p["expires"]), len(members)
+
+    def add_measurement(self, session, ghost, sent, received):
+        # The session clock at the midpoint of the round trip.
+        offset = ghost - (sent + received) / 2
+        with self.lock:
+            samples = self.offsets.setdefault(session, [])
+            samples.append(offset)
+            del samples[:-15]
+
+    def offset(self, session):
+        with self.lock:
+            samples = sorted(self.offsets.get(session, []))
+        return samples[len(samples) // 2] if samples else None
+
+    def sample(self, now=None):
+        peer, count = self.session(now)
+        if peer is None:
+            return None
+        offset = self.offset(peer["session"])
+        if offset is None:
+            return None
+        at = time.monotonic() if now is None else now
+        ghost = at * 1e6 + offset
+        return {
+            "source": "link",
+            "bpm": round(60e6 / peer["micros_per_beat"], 3),
+            "beat": link_beat(peer, ghost),
+            "at": at,
+            "peers": count,
+            "player": None,
+            "playing": True,
+            "via": "built-in",
+        }
+
+    def _listen(self):
+        while self.running:
+            try:
+                data, _ = self.sock.recvfrom(2048)
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            try:
+                self.handle(data)
+            except (ValueError, IndexError):
+                continue
+
+    def _measure(self):
+        last = 0.0
+        while self.running:
+            peer, _ = self.session()
+            now = time.monotonic()
+            if peer is None or not peer.get("endpoint"):
+                time.sleep(0.1)
+                continue
+            known = self.offset(peer["session"]) is not None
+            if known and now - last < self.measure_every:
+                time.sleep(0.05)
+                continue
+            last = now
+            for _ in range(5):
+                sent = self.host_micros()
+                try:
+                    self.measure_sock.sendto(link_ping(sent), peer["endpoint"])
+                    data, _ = self.measure_sock.recvfrom(2048)
+                except socket.timeout:
+                    continue
+                except OSError:
+                    return
+                received = self.host_micros()
+                pong = parse_link_pong(data)
+                if pong and pong[2] == sent and pong[0] in (b"", peer["session"]):
+                    self.add_measurement(peer["session"], pong[1], sent, received)
+            if self.offset(peer["session"]) is None:
+                self.error = "Ableton Link peers were found but did not answer clock requests."
+            else:
+                self.error = ""
+
+    def _loop(self):
+        while self.running:
+            try:
+                out = self.sample()
+            except Exception as exc:
+                self.error = "Ableton Link: %s" % exc
+                out = None
+            if out:
+                self.report(out)
+            time.sleep(self.rate)
+
+
+def carabiner_running(port=CARABINER_PORT, host="127.0.0.1"):
+    """True when Carabiner answers on its TCP port, so tempo changes can be sent."""
+    try:
+        socket.create_connection((host, port), timeout=0.3).close()
+        return True
+    except OSError:
+        return False
+
+
 def load_link_module():
     try:
         import link  # type: ignore
@@ -445,10 +716,11 @@ class TempoSync:
     """Owns whichever follower the studio asked for and keeps the latest report."""
 
     def __init__(self, on_report, link_module=None, carabiner_port=CARABINER_PORT, djlink_port=PRODJLINK_PORT,
-                 djlink_status_port=PRODJLINK_STATUS_PORT):
+                 djlink_status_port=PRODJLINK_STATUS_PORT, link_port=LINK_PORT):
         self.on_report = on_report
         self.link_module = link_module if link_module is not None else load_link_module()
         self.carabiner_port = carabiner_port
+        self.link_port = link_port
         self.djlink_port = djlink_port
         self.djlink_status_port = djlink_status_port
         self.mode = "off"
@@ -471,8 +743,10 @@ class TempoSync:
         if mode == "link":
             if self.link_module:
                 self.follower = LinkPythonClient(self._report, self.link_module)
-            else:
+            elif carabiner_running(self.carabiner_port):
                 self.follower = CarabinerClient(self._report, port=self.carabiner_port)
+            else:
+                self.follower = LinkListener(self._report, port=self.link_port)
         elif mode == "djlink":
             self.follower = ProDjLinkFollower(self._report, player, port=self.djlink_port,
                                               status_port=self.djlink_status_port)
@@ -495,7 +769,7 @@ class TempoSync:
         f = self.follower
         via = ""
         if self.mode == "link":
-            via = "LinkPython" if self.link_module else "Carabiner"
+            via = {LinkPythonClient: "LinkPython", CarabinerClient: "Carabiner", LinkListener: "built-in"}.get(type(f), "")
         latest = self.latest
         fresh = latest is not None and time.monotonic() - latest["at"] < 3
         out = {
