@@ -2,6 +2,7 @@ import { collections as native } from './preset-native.js';
 import { collections as spatial } from './preset-spatial.js';
 import { collections as audio } from './preset-audio.js';
 import { kineticCollection } from './preset-kinetic.js';
+import { collections as flow } from './preset-flow.js';
 import { prepareArtwork } from './artwork.js';
 import { bankSize, buildPresetModel, presetId, presetDetails } from './preset-recipe.js';
 
@@ -10,8 +11,14 @@ export const SECTIONS = [
   { id: 'projection', name: 'Projection art', banks: spatial },
   { id: 'sound', name: 'Audiovisual', banks: audio },
   { id: 'studies', name: 'Kinetic studies', banks: [kineticCollection] },
+  // Not yet in factory-presets-v1.zip: the downloadable pack is rebuilt after its licensing review.
+  { id: 'flow', name: 'Flow & form', banks: flow, packed: false },
 ];
-export const BANKS = SECTIONS.flatMap((group) => group.banks.map((b) => ({ ...b, section: group.id })));
+export const BANKS = SECTIONS.flatMap((group) =>
+  group.banks.map((b) => ({ ...b, section: group.id, packed: group.packed !== false })),
+);
+// The collections whose artworks are in the "Download all" archive.
+export const PACKED_BANKS = BANKS.filter((b) => b.packed);
 const byId = new Map(),
   byBank = new Map(BANKS.map((b) => [b.slug, b]));
 // Interleave the opening selection across collections. Every subsequent record
