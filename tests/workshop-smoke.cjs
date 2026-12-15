@@ -429,10 +429,10 @@ async function decodeRecording(page, file) {
     );
     if ((await page.locator('#play').getAttribute('aria-label')) === 'Resume animation')
       await page.locator('#play').click();
-    await page.locator('.capture-settings summary').click();
+    await page.locator('.capture-settings summary').filter({ hasText: 'Program recording' }).click();
     await page.locator('#record-audio').check();
     await page.locator('#record-program').click();
-    assert.equal(await page.locator('#record-program').getAttribute('aria-pressed'), 'true');
+    await page.waitForFunction(() => document.querySelector('#record-program').getAttribute('aria-pressed') === 'true');
     // Wait for two seconds of advancing program time and an actual change in the probe color.
     await page.evaluate(
       () =>
