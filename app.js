@@ -1958,6 +1958,7 @@ async function start() {
   void mountXrStage($('xr-stage'), {
     getCanvas: () => $('program'),
     setMacro: (index, value) => perf.setMacro(index, value),
+    getMacro: (index) => perf.macros()[index]?.value ?? 0,
     takeCue: (direction) => cueAction(direction, state.fade),
     notify,
   });
