@@ -144,6 +144,9 @@ async function test() {
     });
     const button = page.locator('#record-program');
     await button.click();
+    // Recording starts asynchronously; the take begins once the button offers to stop.
+    await page.waitForFunction(() => document.querySelector('#record-program').getAttribute('aria-pressed') === 'true');
+    console.log('Recording startup:', await button.getAttribute('data-startup-ms'));
     await page.evaluate(async () => {
       const player = document.querySelector('#audio-player');
       const macro = document.querySelector('#macro-1');
