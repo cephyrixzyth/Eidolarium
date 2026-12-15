@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BANKS, PRESETS } from '../preset-catalog.js';
+import { PACKED_BANKS as BANKS, PRESETS as ALL_PRESETS } from '../preset-catalog.js';
 import { buildPresetModel } from '../preset-recipe.js';
 
 const destination = fileURLToPath(new URL('../factory-presets-v1.zip', import.meta.url));
@@ -12,6 +12,8 @@ const args = process.argv.slice(2);
 if (args.length && (args.length !== 1 || args[0] !== '--check'))
   throw Error('Use node tools/build-preset-pack.mjs [--check].');
 const checkOnly = args[0] === '--check';
+const packed = new Set(BANKS.map((b) => b.slug));
+const PRESETS = ALL_PRESETS.filter((p) => packed.has(p.bank));
 const tree = await mkdtemp(path.join(tmpdir(), 'prism-factory-pack-'));
 try {
   for (const bank of BANKS) {
