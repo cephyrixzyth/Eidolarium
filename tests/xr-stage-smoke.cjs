@@ -63,7 +63,39 @@ async function test() {
         session.dispatchEvent(Object.assign(new Event('selectstart'), { inputSource: source, frame }));
         return { mode: session.mode, alpha: layer.options.alpha, pixel: [...pixel], macros: [...macros], cue: cues.at(-1) };
       };
+      // Squeeze cancels a pad drag, then squeeze on the panel carries it 0.5 m right.
+      window.xrTestEdit = () => {
+        const session = window.xrTestSession;
+        const gl = session.state.baseLayer.gl;
+        const red = (x, y) => {
+          const pixel = new Uint8Array(4);
+          gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          return pixel[0] > 200 && pixel[1] < 50;
+        };
+        const send = (type) => session.dispatchEvent(Object.assign(new Event(type), { inputSource: source, frame }));
+        macros[0] = 0.2;
+        macros[1] = 0.3;
+        ray[12] = ray[13] = 0;
+        send('selectstart');
+        const dragged = [...macros];
+        send('squeezestart');
+        const cancelled = [...macros];
+        send('squeezeend');
+        send('selectend');
+        session.tick(0, frame);
+        const before = [red(15, 75), red(297, 75)];
+        send('squeezestart');
+        ray[12] = 0.5;
+        session.tick(0, frame);
+        const after = [red(15, 75), red(297, 75)];
+        send('squeezeend');
+        ray[12] = 0;
+        session.tick(0, frame);
+        const settled = red(15, 75);
+        return { dragged, cancelled, before, after, settled };
+      };
       await mountXrStage(host, { getCanvas: () => canvas, setMacro: (i, value) => { macros[i] = value; },
+        getMacro: (i) => macros[i] ?? 0,
         takeCue: (direction) => cues.push(direction), notify: (message) => { throw Error(message); } });
     });
     for (const [name, alpha] of [['VR', false], ['AR', true]]) {
@@ -77,10 +109,17 @@ async function test() {
       assert.equal(state.macros[0], 0.5);
       assert.ok(Math.abs(state.macros[1] - 0.425287) < 0.001);
       assert.equal(state.cue, 1);
+      const edit = await page.evaluate(() => window.xrTestEdit());
+      assert.equal(edit.dragged[0], 0.5, 'select on the panel centre moves the macros');
+      assert.ok(Math.abs(edit.dragged[1] - 0.425287) < 0.001);
+      assert.deepEqual(edit.cancelled, [0.2, 0.3], 'squeeze during the drag restores the macros');
+      assert.deepEqual(edit.before, [true, false], 'the panel starts centred');
+      assert.deepEqual(edit.after, [false, true], 'a squeeze grab carries the panel right');
+      assert.equal(edit.settled, false, 'the panel stays where it was put down');
       await exit.click();
       await page.getByRole('button', { name: 'Enter ' + name }).waitFor();
     }
-    console.log('Simulated VR and AR sessions rendered the live frame and mapped a controller ray.');
+    console.log('Simulated VR and AR sessions rendered the live frame, mapped a controller ray, cancelled a pad drag and moved the panel.');
   } finally {
     await browser.close();
   }
