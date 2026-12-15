@@ -323,6 +323,14 @@ export function createInput(player, onEnded) {
     // onChunk(planes, frame) receives Float32 channel planes and the audio
     // context frame of their first sample. Resolves null where AudioWorklet
     // is unavailable.
+    // Loads the recording tap ahead of time so pressing Record does not wait for it.
+    prepareRecord() {
+      if (!context?.audioWorklet) return Promise.resolve();
+      recordModule ||= context.audioWorklet.addModule(new URL('./record-worklet.js', import.meta.url));
+      return recordModule.catch(() => {
+        recordModule = null;
+      });
+    },
     async recordPcm(onChunk) {
       if (!['mic', 'track', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
         throw new Error('Select a live audio input or local audio file to record its sound.');

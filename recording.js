@@ -33,6 +33,40 @@ export function liveVideoCodecs(format) {
   return [];
 }
 
+// Encoder support checks can take seconds on Windows, where the browser probes
+// Media Foundation. Each answer is kept so a check runs once per config, and
+// warmLiveRecording() runs them before the Record button is pressed.
+const supportChecks = new Map();
+function configSupported(Encoder, config) {
+  const key = Encoder.name + JSON.stringify(config);
+  if (!supportChecks.has(key))
+    supportChecks.set(
+      key,
+      Encoder.isConfigSupported(config).then(
+        (r) => !!r.supported,
+        () => false,
+      ),
+    );
+  return supportChecks.get(key);
+}
+
+function videoConfig(codec, width, height, fps, bitrate) {
+  return { codec, width, height, framerate: fps, bitrate: bitrate || Math.round(width * height * fps * 0.1), latencyMode: 'realtime' };
+}
+
+export const AUDIO_SAMPLE_RATES = [48000, 44100];
+function audioConfig(sampleRate, channels) {
+  return { codec: 'opus', sampleRate, numberOfChannels: channels, bitrate: 192000 };
+}
+
+// Runs the encoder support checks for a recording size ahead of time.
+export function warmLiveRecording({ width, height, fps = 30, bitrate = 0, format = 'auto', sampleRate = 0 }) {
+  if (!liveEncoderSupported() || !width || !height) return Promise.resolve();
+  const checks = liveVideoCodecs(format).map(([codec]) => configSupported(VideoEncoder, videoConfig(codec, width, height, fps, bitrate)));
+  for (const rate of sampleRate ? [sampleRate] : AUDIO_SAMPLE_RATES) checks.push(configSupported(AudioEncoder, audioConfig(rate, 2)));
+  return Promise.all(checks).then(() => undefined);
+}
+
 // Maps between performance.now() milliseconds and audio-context seconds using
 // the context's output timestamp, refreshed on every call so the video frames
 // follow the audio clock through long takes.
@@ -48,22 +82,24 @@ export function contextClock(context) {
 // Each video frame is stamped with the audio-context time at which it was drawn
 // and each audio block with its context frame, so encoder delays cannot shift
 // one track against the other.
-async function startLiveRecording({ canvas, fps, bitrate, format, input, withAudio, onLimit, onError }) {
+async function startLiveRecording({ canvas, fps, bitrate, format, input, withAudio, onLimit, onError, timing = {} }) {
   if (!liveEncoderSupported()) return null;
   const { width, height } = canvas;
-  bitrate ||= Math.round(width * height * fps * 0.1);
+  let mark = performance.now();
+  const step = (name) => {
+    const now = performance.now();
+    timing[name] = Math.round(now - mark);
+    mark = now;
+  };
   let video = null;
   for (const [codec, id] of liveVideoCodecs(format)) {
-    const config = { codec, width, height, framerate: fps, bitrate, latencyMode: 'realtime' };
-    try {
-      if ((await VideoEncoder.isConfigSupported(config)).supported) {
-        video = { config, id };
-        break;
-      }
-    } catch {
-      /* Try the next codec. */
+    const config = videoConfig(codec, width, height, fps, bitrate);
+    if (await configSupported(VideoEncoder, config)) {
+      video = { config, id };
+      break;
     }
   }
+  step('videoCheckMs');
   if (!video) return null;
   let failure = null,
     bytes = 0,
@@ -85,7 +121,6 @@ async function startLiveRecording({ canvas, fps, bitrate, format, input, withAud
     if (bytes >= LIMIT_BYTES && !stopped) onLimit();
   };
   if (withAudio) {
-    const audioConfigFor = (rate, channels) => ({ codec: 'opus', sampleRate: rate, numberOfChannels: channels, bitrate: 192000 });
     pcm = await input.recordPcm((planes, frame) => {
       if (stopped || !audioEncoder || audioEncoder.state !== 'configured') return;
       const offset = Math.max(0, startFrame - frame);
@@ -110,14 +145,11 @@ async function startLiveRecording({ canvas, fps, bitrate, format, input, withAud
         audio.close();
       }
     });
+    step('audioTapMs');
     if (!pcm) return null;
-    const config = audioConfigFor(pcm.sampleRate, pcm.channels);
-    let supported = false;
-    try {
-      supported = (await AudioEncoder.isConfigSupported(config)).supported;
-    } catch {
-      supported = false;
-    }
+    const config = audioConfig(pcm.sampleRate, pcm.channels);
+    const supported = await configSupported(AudioEncoder, config);
+    step('audioCheckMs');
     if (!supported) {
       pcm.release();
       return null;
@@ -149,6 +181,7 @@ async function startLiveRecording({ canvas, fps, bitrate, format, input, withAud
     error: fail,
   });
   videoEncoder.configure(video.config);
+  step('configureMs');
   // Video time is audio-context time when sound is recorded, otherwise the
   // page clock. Both start at zero when recording starts.
   const startedAt = performance.now();
@@ -285,6 +318,21 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
         resetButton();
       });
   }
+  // Runs the slow encoder checks before Record is pressed, for the size and
+  // format the next recording will use.
+  function warm() {
+    if (live || recorder || starting) return;
+    const frame = getCanvas();
+    if (!frame?.width) return;
+    const { fps = 30, bitrate = 0, format = 'auto', size = 'program' } = getOptions();
+    const [width, height] = recordSize(frame, size);
+    warmLiveRecording({ width, height, fps, bitrate, format }).catch(() => {});
+    if (withAudio.checked) input.prepareRecord?.();
+  }
+  for (const type of ['pointerenter', 'focus']) button.addEventListener(type, warm);
+  withAudio.addEventListener('change', warm);
+  button.closest('details')?.addEventListener('toggle', warm);
+  (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(warm);
   const supported =
     liveEncoderSupported() || (typeof MediaRecorder !== 'undefined' && typeof canvas.captureStream === 'function');
   if (!supported) {
@@ -341,6 +389,7 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
       }
       return;
     }
+    const pressedAt = performance.now();
     starting = true;
     button.disabled = true;
     withAudio.disabled = true;
@@ -352,7 +401,9 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
       title = name();
       framePeriod = 1000 / fps;
       nextFrame = 0;
+      const timing = {};
       const session = await startLiveRecording({
+        timing,
         canvas,
         fps,
         bitrate,
@@ -376,6 +427,8 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
         live = session;
         session.frame(performance.now());
       } else startMediaRecorder({ fps, bitrate, format });
+      timing.totalMs = Math.round(performance.now() - pressedAt);
+      button.dataset.startupMs = JSON.stringify(timing);
       button.disabled = false;
       button.textContent = 'Stop and save';
       button.setAttribute('aria-pressed', 'true');
