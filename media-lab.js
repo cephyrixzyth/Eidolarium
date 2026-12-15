@@ -11,6 +11,7 @@ import {
   stopCamera,
 } from './media-camera.js';
 import { isNdiChoice, listNdiSources, NDI_PREFIX, ndiChoice } from './ndi-input.js';
+import { isShareChoice, listShareSources, shareLabel } from './share-input.js';
 import { createMediaPlayer, prepareMedia } from './media-player.js';
 import { EFFECTS } from './camera-ai.js';
 import {
@@ -352,10 +353,20 @@ function mountEditor(host, settings, onEdit) {
     const remembered = isNdiChoice(choice) ? choice.slice(NDI_PREFIX.length) : '';
     if (remembered && !ndi.includes(remembered)) ndi.push(remembered);
     for (const name of ndi) pick.append(new Option('NDI: ' + name, ndiChoice(name)));
+    // Spout and Syphon senders on this machine, received by the launcher.
+    const shared = await listShareSources();
+    if (isShareChoice(choice) && !shared.includes(choice)) shared.push(choice);
+    for (const value of shared) pick.append(new Option(shareLabel(value), value));
     pick.value = [...pick.options].some((o) => o.value === choice) ? choice : '';
   }
   const enableLabel = () =>
-    pick.value === 'screen' ? 'Start screen capture' : isNdiChoice(pick.value) ? 'Start NDI input' : 'Enable camera';
+    pick.value === 'screen'
+      ? 'Start screen capture'
+      : isNdiChoice(pick.value)
+        ? 'Start NDI input'
+        : isShareChoice(pick.value)
+          ? 'Start ' + shareLabel(pick.value).split(':')[0] + ' input'
+          : 'Enable camera';
   pick.onchange = () => {
     setLiveVideoChoice(pick.value);
     enable.textContent = enableLabel();

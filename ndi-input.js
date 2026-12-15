@@ -34,7 +34,7 @@ export function frameUrl(name, after = 0) {
 // launcher had nothing newer. Throws on a malformed frame.
 export async function readFrame(res) {
   if (res.status === 204) return null;
-  if (!res.ok) throw new Error('The launcher refused NDI input (' + res.status + ').');
+  if (!res.ok) throw new Error('The launcher refused the video input (' + res.status + ').');
   const width = Number(res.headers.get('X-Frame-Width')),
     height = Number(res.headers.get('X-Frame-Height')),
     seq = Number(res.headers.get('X-Frame-Seq'));
@@ -43,7 +43,14 @@ export async function readFrame(res) {
   return { seq, width, height, pixels };
 }
 
-export async function openNdiStream(name, { fetcher = globalThis.fetch, doc = document } = {}) {
+export function openNdiStream(name, options) {
+  return openFrameStream((after) => frameUrl(name, after), 'the NDI source ' + name, options);
+}
+
+// Pulls raw frames from a launcher endpoint into a canvas and returns its
+// live video stream. urlFor(after) builds the request for frames newer than
+// the given sequence number. Shared by NDI, Spout and Syphon input.
+export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document } = {}) {
   const canvas = doc.createElement('canvas');
   canvas.width = 16;
   canvas.height = 9;
@@ -54,7 +61,7 @@ export async function openNdiStream(name, { fetcher = globalThis.fetch, doc = do
     error = '';
   const ended = () => track.readyState === 'ended';
   async function pull() {
-    const res = await fetcher(frameUrl(name, seq), { cache: 'no-store' });
+    const res = await fetcher(urlFor(seq), { cache: 'no-store' });
     error = res.headers.get('X-Video-Error') || '';
     const frame = await readFrame(res);
     if (!frame || ended()) return false;
@@ -72,7 +79,7 @@ export async function openNdiStream(name, { fetcher = globalThis.fetch, doc = do
     if (await pull()) break;
     if (performance.now() > deadline) {
       track.stop();
-      throw new Error(error || 'No picture arrived from the NDI source ' + name + '.');
+      throw new Error(error || 'No picture arrived from ' + label + '.');
     }
   }
   (async () => {
