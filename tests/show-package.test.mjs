@@ -49,3 +49,19 @@ test('a package writes clips only after the show is accepted and while it is cur
   assert.equal(result.clips, 1);
   assert.deepEqual(stored, [hash]);
 });
+
+test('a cut-off or oversized package is reported as such', async () => {
+  const zip = await writeZip([{ name: 'show.prism.json', data: '{}' }, { name: 'clips/a.bin', data: 'abc' }]);
+  const bytes = new Uint8Array(await zip.arrayBuffer());
+  // The directory claims more entries than it holds.
+  const more = bytes.slice();
+  new DataView(more.buffer).setUint16(more.length - 22 + 10, 9, true);
+  await assert.rejects(readZip(new Blob([more])), /damaged/);
+  // An entry points outside the file.
+  const astray = bytes.slice();
+  const dirOffset = new DataView(astray.buffer).getUint32(astray.length - 22 + 16, true);
+  new DataView(astray.buffer).setUint32(dirOffset + 42, 0xfffffff0, true);
+  await assert.rejects(readZip(new Blob([astray])), /damaged/);
+  const huge = await writeZip([{ name: 'show.prism.json', data: new Blob([new Uint8Array(33 * 1048576)]) }]);
+  await assert.rejects(unpackShow(huge, async () => {}), /8 MiB/);
+});

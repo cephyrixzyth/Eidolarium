@@ -179,9 +179,13 @@
   }
 
   async function login(candidate) {
+    login.refused = false;
     const r = await fetch('/api/state', { headers: { 'X-Prism-Pin': candidate } }).catch(() => null);
     if (!r) return 'No connection to Prism Stage.';
-    if (r.status === 401) return 'That PIN is not right, or too many tries: wait a minute.';
+    if (r.status === 401) {
+      login.refused = true;
+      return 'That PIN is not right, or too many tries: wait a minute.';
+    }
     if (!r.ok) return 'Prism Stage answered with an error.';
     pin = candidate;
     try {
@@ -194,13 +198,17 @@
     connect();
     return '';
   }
-  function logout(message) {
+  // forget: drop the saved PIN. It is kept when Prism Stage could not be reached,
+  // so the phone signs in by itself once the studio is back.
+  function logout(message, forget = true) {
     events?.close();
     clearInterval(previewTimer);
-    pin = '';
-    try {
-      localStorage.removeItem(PIN_KEY);
-    } catch {}
+    if (forget) {
+      pin = '';
+      try {
+        localStorage.removeItem(PIN_KEY);
+      } catch {}
+    }
     $('app').hidden = true;
     $('login').hidden = false;
     $('login-error').textContent = message || '';
@@ -210,8 +218,10 @@
     e.preventDefault();
     $('login-error').textContent = (await login($('pin').value.trim())) || '';
   });
-  if (pin)
+  if (pin) {
+    $('pin').value = pin;
     login(pin).then((error) => {
-      if (error) logout(error);
+      if (error) logout(error, login.refused === true);
     });
+  }
 })();

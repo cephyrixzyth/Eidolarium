@@ -7,6 +7,8 @@ const HEADERS = { 'Content-Type': 'application/json', 'X-Prism-Bridge': '1' };
 const CONFIG_KEYS = /^(bridge|dmx|video)\.|^tempo\.(source|djPlayer)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
+// The launcher notices a closed studio page within half a second.
+const FOLLOW_NOTICE_MS = 1500;
 export const REMOTE_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'miniMonitor', 'hud']);
 
 export function bridgeConfig(v) {
@@ -76,6 +78,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     lead = null,
     studios = 0,
     session = null,
+    followNotice = 0,
     disposed = false;
   const listeners = new Set();
   const emit = () => listeners.forEach((fn) => fn(status()));
@@ -174,7 +177,18 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
         } else if (!lead) {
           session?.abort.abort();
           session = null;
-          if (was !== false) notify('Another studio tab is using the control bridge. Remote commands, lights and video sharing follow that tab.');
+          // After a reload the launcher takes a moment to notice that the old page
+          // is gone. Only say so when another tab is still in charge after that.
+          if (was !== false && !followNotice)
+            followNotice = setTimeout(() => {
+              followNotice = 0;
+              if (lead === false && !disposed)
+                notify('Another studio tab is using the control bridge. Remote commands, lights and video sharing follow that tab.');
+            }, FOLLOW_NOTICE_MS);
+        }
+        if (lead) {
+          clearTimeout(followNotice);
+          followNotice = 0;
         }
         emit();
         return;
@@ -260,6 +274,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     refresh: refreshInfo,
     dispose() {
       disposed = true;
+      clearTimeout(followNotice);
       clearRole();
       unsubscribe();
       clearInterval(stateTimer);

@@ -1,3 +1,5 @@
+import { launcherRestarted } from './ndi-input.js';
+
 const FIRST_AUDIO_MS = 6000;
 const START_BUFFER = 0.07;
 const MAX_BUFFER = 0.35;
@@ -49,6 +51,7 @@ export async function openBridgeAudio(context, path, label, controller, onEnded)
     });
     if (response.status === 404) throw new Error('Start Prism Stage with the local launcher to use ' + label + '.');
     error = response.headers.get('X-Audio-Error') || '';
+    if (launcherRestarted(response, seq)) seq = 0;
     const frame = await readAudioFrame(response);
     signal.throwIfAborted();
     if (!frame || frame.seq <= seq) return false;

@@ -30,6 +30,14 @@ export function frameUrl(name, after = 0) {
   return '/api/video-in/frame?source=' + encodeURIComponent(name) + '&after=' + Math.max(0, after | 0);
 }
 
+// True when the launcher's newest frame number is below the one this page holds:
+// the launcher was restarted and counts from one again. Without starting over,
+// the page would wait for the new count to pass the old one (minutes or hours).
+export function launcherRestarted(res, seq) {
+  const newest = res.status === 204 ? res.headers.get('X-Frame-Seq') : null;
+  return newest !== null && newest !== '' && Number(newest) < seq;
+}
+
 // Reads one frame response: {seq, width, height, pixels} or null when the
 // launcher had nothing newer. Throws on a malformed frame.
 export async function readFrame(res) {
@@ -63,6 +71,7 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
   async function pull() {
     const res = await fetcher(urlFor(seq), { cache: 'no-store' });
     error = res.headers.get('X-Video-Error') || '';
+    if (launcherRestarted(res, seq)) seq = 0;
     const frame = await readFrame(res);
     if (!frame || ended()) return false;
     if (canvas.width !== frame.width || canvas.height !== frame.height) {
@@ -75,12 +84,14 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
   }
   // Wait for the first picture so a wrong or silent source reports at once.
   const deadline = performance.now() + FIRST_FRAME_MS;
-  for (;;) {
-    if (await pull()) break;
-    if (performance.now() > deadline) {
-      track.stop();
-      throw new Error(error || 'No picture arrived from ' + label + '.');
+  try {
+    for (;;) {
+      if (await pull()) break;
+      if (performance.now() > deadline) throw new Error(error || 'No picture arrived from ' + label + '.');
     }
+  } catch (e) {
+    track.stop();
+    throw e;
   }
   (async () => {
     let misses = 0;

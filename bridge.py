@@ -20,6 +20,7 @@ import hmac
 import http.server
 import ipaddress
 import json
+import math
 import pathlib
 import secrets
 import select
@@ -87,16 +88,21 @@ def _osc_string(data, i):
     return s, (end + 4) & ~3
 
 
-def osc_parse(data):
+OSC_BUNDLE_DEPTH = 8
+
+
+def osc_parse(data, depth=0):
     """Yield (address, args) for a packet, including messages inside bundles."""
     if data.startswith(b"#bundle\0"):
+        if depth >= OSC_BUNDLE_DEPTH:
+            return  # Real senders nest a level or two; a crafted packet must not exhaust the stack.
         i = 16
         while i + 4 <= len(data):
             (size,) = struct.unpack(">i", data[i:i + 4])
             i += 4
             if size <= 0 or i + size > len(data):
                 return
-            yield from osc_parse(data[i:i + size])
+            yield from osc_parse(data[i:i + size], depth + 1)
             i += size
         return
     if not data.startswith(b"/"):
@@ -153,6 +159,8 @@ def osc_to_command(address, args):
     parts = parts[1:]
     first = args[0] if args else None
     num = first if isinstance(first, (int, float)) else None
+    if isinstance(num, float) and not math.isfinite(num):
+        return None  # NaN or infinity from a faulty sender.
     pressed = num is None or num > 0.5
     simple = {"go": "nextCue", "back": "prevCue", "cut": "cutCue", "tap": "tap",
               "blackout": "blackout", "play": "togglePlay", "freeze": "freeze",
@@ -580,7 +588,8 @@ class Hub:
                     if cmd:
                         self.osc_received += 1
                         self.push(cmd, "osc")
-            except (ValueError, struct.error, IndexError):
+            except Exception:
+                # One malformed packet must never end the listener for the rest of the show.
                 continue
 
     def restart_remote(self):
@@ -864,6 +873,11 @@ class StudioApi:
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + host:
             return False
+        # Browsers label where a request comes from. Another site's page (an
+        # image tag or a no-cors fetch carries no Origin) is refused; the studio
+        # page, a typed address and tools outside a browser are not.
+        if self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+            return False
         if write and self.headers.get("X-Prism-Bridge") != "1":
             return False
         return True
@@ -968,14 +982,16 @@ class StudioApi:
                 else:
                     send_json(self, hub.send_dmx(frame))
         elif method == "POST" and path == "/api/tempo":
-            data = read_json(self) or {}
-            bpm = data.get("bpm")
+            data = read_json(self)
+            bpm = data.get("bpm") if isinstance(data, dict) else None
             ok = isinstance(bpm, (int, float)) and not isinstance(bpm, bool) and 20 <= bpm <= 300 and hub.tempo_sync.set_tempo(float(bpm))
             send_json(self, {"ok": bool(ok)})
         elif method == "POST" and path == "/api/frame":
             self.receive_frame(hub)
         elif method == "POST" and path == "/api/pjlink":
-            data = read_json(self) or {}
+            data = read_json(self)
+            if not isinstance(data, dict):
+                data = {}
             port = data.get("port", 4352)
             result = pjlink(data.get("host"), data.get("command"), data.get("password") or "",
                             port if isinstance(port, int) else 4352, value=data.get("value"))
@@ -997,6 +1013,9 @@ class StudioApi:
         if got is None:
             self.send_response(204)
             self.send_header("Cache-Control", "no-store")
+            # The newest sequence number here: a page that kept a higher one from
+            # before a launcher restart uses it to start over.
+            self.send_header("X-Frame-Seq", str(getattr(receiver, "seq", 0)))
             error_header = "X-Audio-Error" if receiver.audio else "X-Video-Error"
             self.send_header(error_header, receiver.error[:200].encode("ascii", "replace").decode())
             self.end_headers()
