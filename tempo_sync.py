@@ -511,6 +511,46 @@ def link_beat(peer, ghost_micros):
     return peer["beat_origin"] + (ghost_micros - peer["time_origin"]) / peer["micros_per_beat"]
 
 
+def local_ipv4_addresses():
+    """This machine's IPv4 addresses, one per network adapter where the OS says so."""
+    found = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_DGRAM):
+            found.append(info[4][0])
+    except OSError:
+        pass
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("192.0.2.1", 9))  # No packet is sent; this asks for the default route's address.
+        found.append(probe.getsockname()[0])
+    except OSError:
+        pass
+    finally:
+        probe.close()
+    return [a for i, a in enumerate(found) if a not in found[:i] and not a.startswith(("0.", "127."))]
+
+
+def join_link_group(sock, group, addresses=None):
+    """Join the Link multicast group on the default adapter and on every other one.
+
+    A plain join listens only on the adapter of the default route. On a PC with
+    a separate show network, VPN or virtual adapters, Link peers on the other
+    adapters would go unheard. Link itself announces on every adapter.
+    Returns the adapters joined besides the default one.
+    """
+    sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                    socket.inet_aton(group) + socket.inet_aton("0.0.0.0"))
+    joined = []
+    for address in local_ipv4_addresses() if addresses is None else addresses:
+        try:
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                            socket.inet_aton(group) + socket.inet_aton(address))
+            joined.append(address)
+        except OSError:
+            continue  # Already joined through the default adapter, or the adapter is down.
+    return joined
+
+
 class LinkListener:
     """Built-in Ableton Link follower: needs no extra install.
 
@@ -548,8 +588,7 @@ class LinkListener:
                 except OSError:
                     pass
             sock.bind(("", self.port))
-            membership = socket.inet_aton(self.group) + socket.inet_aton("0.0.0.0")
-            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
+            join_link_group(sock, self.group)
             sock.settimeout(0.25)
             measure = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             measure.bind(("0.0.0.0", 0))
