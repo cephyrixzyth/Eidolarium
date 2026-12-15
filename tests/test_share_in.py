@@ -14,15 +14,24 @@ import share_in  # noqa: E402
 
 
 class FakeSpoutReceiver:
-    """A 2x1 sender whose first receive reports a size change, like SpoutGL."""
+    """A 2x1 sender whose first receive reports a size change, like SpoutGL 0.1.2.
+
+    Like the real module, receiveImage answers True without touching the
+    buffer when the sender has not drawn a new frame (isFrameNew is then
+    False), getSenderName is bound to the sender width, and waitFrameSync
+    returns at once because frame sync is off.
+    """
 
     senders = ["Resolume Arena", "TouchDesigner"]
     released = 0
+    sender_fps = 200.0
 
     def __init__(self):
         self.name = ""
         self.updated = True
         self.shade = 0
+        self.new = False
+        self.started = time.monotonic()
 
     def getSenderList(self):
         return list(self.senders)
@@ -39,9 +48,15 @@ class FakeSpoutReceiver:
         assert gl_format == share_in.GL_RGBA
         if buffer is None:
             return True
-        self.shade += 1
-        buffer[:] = bytes([self.shade, 0, 0, 255, 0, self.shade, 0, 255])
+        drawn = int((time.monotonic() - self.started) * self.sender_fps)
+        self.new = drawn > self.shade
+        if self.new:
+            self.shade = drawn
+            buffer[:] = bytes([self.shade % 256, 0, 0, 255, 0, self.shade % 256, 0, 255])
         return True
+
+    def isFrameNew(self):
+        return self.new
 
     def isUpdated(self):
         updated, self.updated = self.updated, False
@@ -54,10 +69,12 @@ class FakeSpoutReceiver:
         return 1
 
     def getSenderName(self):
-        return self.name
+        return self.getSenderWidth()
 
-    def waitFrameSync(self, name, timeout_ms):
-        time.sleep(0.001)
+    def waitFrameSync(self, name, timeout_ms=0):
+        if not isinstance(name, str):
+            raise TypeError("waitFrameSync(): incompatible function arguments")
+        return False
 
     def releaseReceiver(self):
         FakeSpoutReceiver.released += 1
@@ -121,6 +138,26 @@ class ShareInputTests(unittest.TestCase):
             self.assertEqual(frame[3], 255)
             newer = receiver.latest("TouchDesigner", seq, wait=2)
             self.assertGreater(newer[0], seq)
+        finally:
+            receiver.close()
+
+    def test_spout_passes_on_only_new_frames(self):
+        class SlowSender(FakeSpoutReceiver):
+            sender_fps = 20.0
+
+        module = types.SimpleNamespace(SpoutReceiver=SlowSender)
+        receiver = share_in.ShareInput(share_in.SpoutReceive(module=module))
+        try:
+            got = receiver.latest("Resolume Arena", 0, wait=2)
+            self.assertIsNotNone(got)
+            first = got[0]
+            deadline = time.monotonic() + 0.5
+            while time.monotonic() < deadline:
+                receiver.latest("Resolume Arena", 0)
+                time.sleep(0.05)
+            # A 20 fps sender gives about 10 frames in half a second, not
+            # one per receive call.
+            self.assertLessEqual(receiver.seq - first, 13)
         finally:
             receiver.close()
 
