@@ -16,6 +16,7 @@ Both run on background threads and call ``report(dict)`` with
 ``{"source", "bpm", "beat", "at", "peers", "player", "playing"}``, where
 ``beat`` is the beat count at time ``at`` (``time.monotonic()``).
 """
+import math
 import re
 import socket
 import threading
@@ -306,12 +307,16 @@ class CarabinerClient:
         status = parse_carabiner(line)
         if not status:
             return None
+        bpm, beat, peers = status["bpm"], status.get("beat", 0.0), status.get("peers", 0.0)
+        # A garbled line (text or a non-finite number where a number belongs) is skipped.
+        if not all(isinstance(v, float) and math.isfinite(v) for v in (bpm, beat, peers)):
+            return None
         out = {
             "source": "link",
-            "bpm": round(status["bpm"], 3),
-            "beat": float(status.get("beat", 0.0)),
+            "bpm": round(bpm, 3),
+            "beat": beat,
             "at": time.monotonic() if now is None else now,
-            "peers": int(status.get("peers", 0)),
+            "peers": int(peers),
             "player": None,
             "playing": True,
             "via": "Carabiner",
@@ -677,9 +682,10 @@ class LinkListener:
         }
 
     def _listen(self):
-        while self.running:
+        sock = self.sock  # stop() clears the attribute while this thread may still be reading.
+        while self.running and sock is not None:
             try:
-                data, _ = self.sock.recvfrom(2048)
+                data, _ = sock.recvfrom(2048)
             except socket.timeout:
                 continue
             except OSError:
@@ -691,7 +697,8 @@ class LinkListener:
 
     def _measure(self):
         last = 0.0
-        while self.running:
+        measure_sock = self.measure_sock
+        while self.running and measure_sock is not None:
             peer, _ = self.session()
             now = time.monotonic()
             if peer is None or not peer.get("endpoint"):
@@ -705,8 +712,8 @@ class LinkListener:
             for _ in range(5):
                 sent = self.host_micros()
                 try:
-                    self.measure_sock.sendto(link_ping(sent), peer["endpoint"])
-                    data, _ = self.measure_sock.recvfrom(2048)
+                    measure_sock.sendto(link_ping(sent), peer["endpoint"])
+                    data, _ = measure_sock.recvfrom(2048)
                 except socket.timeout:
                     continue
                 except OSError:
@@ -772,9 +779,9 @@ class TempoSync:
         self.on_report(data)
 
     def configure(self, mode, player=0):
+        """Switches follower. Returns True when the follower changed."""
         mode = mode if mode in ("off", "link", "djlink") else "off"
         player = player if isinstance(player, int) and 0 <= player <= 6 else 0
-        """Switches follower. Returns True when the follower changed."""
         if mode == self.mode and player == self.player and (self.follower or mode == "off"):
             return False
         self.stop()
