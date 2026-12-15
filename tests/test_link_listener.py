@@ -135,6 +135,22 @@ class LinkListenerTests(unittest.TestCase):
             stop.set()
             measure.close()
 
+    def test_joins_the_link_group_on_every_adapter(self):
+        calls = []
+
+        class Recorder:
+            def setsockopt(self, level, option, value):
+                calls.append(socket.inet_ntoa(value[4:8]))
+                if value[4:8] == socket.inet_aton("10.0.0.5"):
+                    raise OSError("already joined")
+
+        joined = tempo_sync.join_link_group(Recorder(), tempo_sync.LINK_GROUP, ["192.168.50.10", "10.0.0.5"])
+        self.assertEqual(calls, ["0.0.0.0", "192.168.50.10", "10.0.0.5"])
+        self.assertEqual(joined, ["192.168.50.10"])
+        for address in tempo_sync.local_ipv4_addresses():
+            self.assertFalse(address.startswith("127."))
+            socket.inet_aton(address)
+
     def test_tempo_sync_uses_the_built_in_follower_without_linkpython_or_carabiner(self):
         closed = socket.socket()
         closed.bind(("127.0.0.1", 0))
