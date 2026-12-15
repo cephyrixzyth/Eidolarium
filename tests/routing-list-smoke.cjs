@@ -107,7 +107,13 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     await role('output').selectOption('3');
     const [reopened] = await Promise.all([page.waitForEvent('popup'), action('open').click()]);
     await checkPreflight(/2 of 4 local output windows open\. Closed: Output 02, Output 03\./);
-    await Promise.all([first.close(), reopened.close()]);
+    assert.match(await report.textContent(), /Rendering (steadily )?at \d+ fps/);
+    const [recovered] = await Promise.all([
+      page.waitForEvent('popup'),
+      report.getByRole('button', { name: 'Reopen Output 02' }).click(),
+    ]);
+    await report.getByText(/3 of 4 local output windows open\. Closed: Output 03\./).waitFor();
+    await Promise.all([first.close(), reopened.close(), recovered.close()]);
 
     await page.locator('[data-page=stage]').click();
     await page.locator('#resolution').selectOption('full');
