@@ -94,6 +94,8 @@ async function test() {
     const report = page.locator('#show-preflight-result');
     await report.getByText(/0 of \d+ local output windows open/).waitFor();
     assert.match(await report.textContent(), /Using the internal pulse/);
+    assert.match(await report.textContent(), /Tempo is tapped or typed \(\d/);
+    assert.match(await report.textContent(), /run on their own|waits for Go/);
     const grid = page.getByRole('button', { name: 'Local output test grid' });
     await grid.click();
     assert.equal(await grid.getAttribute('aria-pressed'), 'true');
