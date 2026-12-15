@@ -230,13 +230,15 @@ def handle(studio, message):
     method, mid = message.get("method"), message.get("id")
     if "id" not in message:
         return None
-    params = message.get("params") or {}
+    params = message.get("params")
+    if not isinstance(params, dict):
+        params = {}
 
     def ok(result):
         return {"jsonrpc": "2.0", "id": mid, "result": result}
 
     if method == "initialize":
-        asked = params.get("protocolVersion") if isinstance(params, dict) else None
+        asked = params.get("protocolVersion")
         return ok({
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
             "capabilities": {"tools": {"listChanged": False}},
@@ -248,7 +250,7 @@ def handle(studio, message):
     if method == "tools/list":
         return ok({"tools": TOOLS})
     if method == "tools/call":
-        name = params.get("name") if isinstance(params, dict) else None
+        name = params.get("name")
         try:
             text = run_tool(studio, name, params.get("arguments") or {})
             return ok({"content": [{"type": "text", "text": text}], "isError": False})

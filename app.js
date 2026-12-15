@@ -1658,6 +1658,35 @@ function resumeAfterCrash() {
     notify('Could not resume after the unexpected close. ' + e.message);
   }
 }
+// Everything that follows the program picture each frame. A fault in one of
+// these (a projector window, the lights, a controller, the recorder) is reported
+// once and that part is retried after a pause, while the program and the other
+// parts keep running: only a fault in the program itself pauses the show.
+let frameWork = 0;
+const sideParts = [
+  ['The performance display', (stamp) => hud?.frame(stamp, frameWork)],
+  ['The gamepad', () => gamepad?.poll()],
+  ['Local outputs', (stamp) => local.renderOutputs(stamp)],
+  ['Projection outputs', () => projection.renderFrame()],
+  ['Network outputs', () => remote?.renderFrame()],
+  ['Recording', () => recording?.render()],
+  ['Video sharing', (stamp) => videoShare?.frame(stamp)],
+  ['Lights', () => lights?.frame(performance.now())],
+  ['Body tracking', (stamp) => body?.tick(stamp)],
+].map(([name, run]) => ({ name, run, wait: 0, retryAt: 0 }));
+function runSideParts(stamp) {
+  for (const part of sideParts) {
+    if (stamp < part.retryAt) continue;
+    try {
+      part.run(stamp);
+      part.wait = 0;
+    } catch (e) {
+      if (!part.wait) notify(part.name + ' hit an error and will be retried. The show keeps playing. ' + (e?.message || ''));
+      part.wait = Math.min(30000, (part.wait || 1000) * 2);
+      part.retryAt = stamp + part.wait;
+    }
+  }
+}
 function animate(stamp) {
   const rawDelta = last ? Math.max(0, (stamp - last) / 1000) : 0;
   last = stamp;
@@ -1705,15 +1734,8 @@ function animate(stamp) {
       perf.limit(state.blackout, stamp);
       dirty = false;
     }
-    hud?.frame(stamp, performance.now() - workStart);
-    gamepad?.poll();
-    local.renderOutputs(stamp);
-    projection.renderFrame();
-    remote?.renderFrame();
-    recording?.render();
-    videoShare?.frame(stamp);
-    lights?.frame(performance.now());
-    body?.tick(stamp);
+    frameWork = performance.now() - workStart;
+    runSideParts(stamp);
     if (meterAge > 0.12) {
       warmNextCue();
       if (stamp - liveSavedAt > 2000) {
