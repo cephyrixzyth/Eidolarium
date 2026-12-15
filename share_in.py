@@ -91,6 +91,11 @@ class SpoutReceive:
                 return None
             handle["buffer"] = bytearray(width * height * 4)
             handle["size"] = (width, height)
+            # SpoutGL can report success on a receive into a new buffer
+            # before the picture is copied in, so reads stay dropped until
+            # the buffer holds something other than zeros.
+            handle["filled"] = False
+            handle["previous"] = None
             return None  # The next receive fills the resized buffer.
         if not ok:
             return None
@@ -100,14 +105,25 @@ class SpoutReceive:
         if is_new is not None and not is_new():
             time.sleep(SPOUT_POLL_SECONDS)
             return None
-        # Senders that turn frame counting off look new on every receive:
-        # read those no faster than MAX_SPOUT_FPS.
+        if not handle.get("filled"):
+            if buffer.count(0) == len(buffer):
+                time.sleep(SPOUT_POLL_SECONDS)
+                return None
+            handle["filled"] = True
+        # With frame counting off (as on the Windows PC this was tested on) isFrameNew
+        # is always true, so an unchanged picture is recognised by content.
+        frame = bytes(buffer)
+        if frame == handle.get("previous"):
+            time.sleep(SPOUT_POLL_SECONDS)
+            return None
+        handle["previous"] = frame
+        # Read senders without frame counting no faster than MAX_SPOUT_FPS.
         wait = handle.get("last", 0.0) + 1 / MAX_SPOUT_FPS - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         handle["last"] = time.monotonic()
         width, height = handle["size"]
-        return width, height, bytes(buffer)
+        return width, height, frame
 
     def close(self, handle):
         try:
