@@ -20,6 +20,8 @@ from video_out import GL_RGBA
 IDLE_SECONDS = 5.0
 MAX_SOURCES = 64
 FRAME_WAIT_SECONDS = 0.05
+SPOUT_POLL_SECONDS = 0.002
+MAX_SPOUT_FPS = 120
 
 
 class SpoutReceive:
@@ -92,15 +94,20 @@ class SpoutReceive:
             return None  # The next receive fills the resized buffer.
         if not ok:
             return None
+        # Spout answers true without touching the buffer when the sender has
+        # not drawn since the last receive, so only a new frame is passed on.
+        is_new = getattr(receiver, "isFrameNew", None)
+        if is_new is not None and not is_new():
+            time.sleep(SPOUT_POLL_SECONDS)
+            return None
+        # Senders that turn frame counting off look new on every receive:
+        # read those no faster than MAX_SPOUT_FPS.
+        wait = handle.get("last", 0.0) + 1 / MAX_SPOUT_FPS - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        handle["last"] = time.monotonic()
         width, height = handle["size"]
-        frame = bytes(buffer)
-        wait = getattr(receiver, "waitFrameSync", None)
-        if wait:
-            try:
-                wait(receiver.getSenderName(), int(FRAME_WAIT_SECONDS * 1000))
-            except Exception:
-                pass
-        return width, height, frame
+        return width, height, bytes(buffer)
 
     def close(self, handle):
         try:
