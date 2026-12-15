@@ -7,6 +7,7 @@ import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
 import { mountAudiothecaInput } from './audiotheca-input.js';
 import { runShowPreflight } from './show-preflight.js';
+import { createFrameHealth } from './frame-health.js';
 import { mountXrStage } from './xr-stage.js';
 import { isNdiChoice, listNdiSources, ndiChoice, NDI_PREFIX } from './ndi-input.js';
 import { makeDeck, createMixer } from './deck.js';
@@ -97,7 +98,11 @@ const rigImport = applyPendingRig();
 const settings = createSettings();
 const presence = createTabPresence();
 // Keeps rendering (and feeding projector windows) while the studio window is hidden.
-const frameClock = createFrameClock((stamp) => animate(stamp), {
+const frameHealth = createFrameHealth();
+const frameClock = createFrameClock((stamp) => {
+  frameHealth.record();
+  animate(stamp);
+}, {
   enabled: () => settings.get('playback.keepRendering'),
 });
 let ltcInput;
@@ -506,11 +511,28 @@ async function checkShow() {
       network: remote?.getConnectedCount() || 0,
       audioMode: signal.mode,
       audioPeak: lastAudioMode === signal.mode && performance.now() - lastAudioSignal < 2000 ? 1 : 0,
+      frames: frameHealth.summary(),
+      keepRendering: Boolean(settings.get('playback.keepRendering')),
+      hidden: document.hidden,
     });
-    for (const { state, message } of results) {
+    for (const { state, message, actions = [] } of results) {
       const item = document.createElement('li');
       item.dataset.state = state;
       item.textContent = (state === 'attention' ? 'Check: ' : '') + message;
+      for (const action of actions) {
+        const fix = document.createElement('button');
+        fix.type = 'button';
+        fix.className = 'secondary preflight-action';
+        fix.textContent = action.label;
+        fix.onclick = () => {
+          if (action.kind === 'reopen-output' && projection.openOutput(action.index)) {
+            outputSummary();
+            // Give the window a moment to load before checking again.
+            setTimeout(checkShow, 600);
+          }
+        };
+        item.append(' ', fix);
+      }
       report.append(item);
     }
   } finally {
