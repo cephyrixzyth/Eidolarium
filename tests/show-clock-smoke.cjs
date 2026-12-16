@@ -53,7 +53,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     await p('cue-clock-origin').fill('01:00:00:00');
     await p('cue-clock-origin').press('Tab');
     await page.locator('[data-page="stage"]').click();
-    await page.locator('#performance-midi summary').click();
+    await page.locator('#performance-midi .prism-midi > summary').click();
     await page.getByRole('button', { name: 'Connect MIDI', exact: true }).click();
     await page.getByLabel('MIDI input', { exact: true }).selectOption('test-mtc');
     await page.locator('[data-page="cues"]').click();

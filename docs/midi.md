@@ -8,6 +8,8 @@ A note triggers once on press. Note Off and Note On with velocity zero release i
 
 Mappings include the selected input's browser device ID, the MIDI channel, message kind and control or note number. Learning an address for a new action transfers that address to the new mapping. **Clear** removes one assignment. Learning can be canceled. Mappings and the selected input are stored in the browser on this origin. An unavailable browser store leaves them active for the current session.
 
+**Monitor incoming MIDI**, at the bottom of the panel, lists the last 40 messages from the selected input in words (for example *CC 7 = 100 · ch 1* or *Note 36 (C2) on, velocity 90 · ch 10*) with what each one did: the action or control it moved, *not mapped*, a Learn mapping on the Performance panel, or the clock and timecode readers. Repeated moves of one control within a quarter second fold into one line with a count. Use it to find which channel and number a controller sends, or why a pad does nothing. The list is only drawn while it is open.
+
 **Disconnect MIDI** releases the input. After reconnecting within a session, the selected device resumes when its original ID reappears. Another device with a different ID needs its own selection and mappings. Reloading the studio always requires a new Connect click. A browser with Web MIDI support and a secure context such as localhost or HTTPS is required. [W3C Web MIDI API](https://www.w3.org/TR/webmidi/)
 
 ## Verification

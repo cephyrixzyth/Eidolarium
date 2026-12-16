@@ -31,6 +31,8 @@ Without sign-in, anyone on the network who knows the PIN can run the show. Eight
 
 Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open Stage Control, QLab, Bitfocus Companion (Stream Deck), lighting desks and DAWs can then send these messages. Buttons act when their value is above 0.5, so a button that sends 1 on press and 0 on release fires once.
 
+**Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /prism address or a button value of 0.5 or less), or *not a /prism address*. The same list is in `GET /api/info` as `osc.recent`.
+
 | Address | What it does |
 | --- | --- |
 | `/prism/go` | Next cue with the crossfade |
