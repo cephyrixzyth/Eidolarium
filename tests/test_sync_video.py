@@ -194,6 +194,35 @@ class LightsAdapterTests(unittest.TestCase):
             self.assertEqual(output.sent[-1], (2, b"\0" * 3, ("239.255.0.2", 5568)))
             self.assertEqual(second, {"ok": True, "error": "", "sent": [2]})
 
+    def test_launcher_blacks_out_lit_universes_when_it_closes(self):
+        import bridge
+
+        class OutputSocket:
+            def __init__(self):
+                self.sent = []
+
+            def sendto(self, packet, target):
+                self.sent.append((packet[113] * 256 + packet[114], bytes(packet[126:])))
+
+        output = OutputSocket()
+        hub = bridge.Hub(4863)
+        hub.configure({"dmx": {"protocol": "sacn"}})
+        with patch.object(hub, "dmx_socket", return_value=(output, "")):
+            hub.send_dmx([(1, b"\xff" * 3), (2, b"\0" * 3), (3, b"\x10")])
+            output.sent.clear()
+            hub.close()
+        # Universe 2 was already dark, so only 1 and 3 get a zero frame.
+        self.assertEqual(output.sent, [(1, bytes(512)), (3, bytes(512))])
+
+        quiet = OutputSocket()
+        hub = bridge.Hub(4863)
+        hub.configure({"dmx": {"protocol": "sacn", "release": False}})
+        with patch.object(hub, "dmx_socket", return_value=(quiet, "")):
+            hub.send_dmx([(1, b"\xff")])
+            quiet.sent.clear()
+            hub.close()
+        self.assertEqual(quiet.sent, [], "lights hold their last look when release is off")
+
     def test_adapter_socket(self):
         import bridge
         hub = bridge.Hub(4863)

@@ -58,6 +58,7 @@ import { cueFade, createTakeScheduler, shouldAdvance } from './cue-timing.js';
 import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
+import { createNoticeLog, noticeTime } from './notice-log.js';
 import { createMasterFx } from './master-fx.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
 import { createPerfHud, scaledSize } from './perf-hud.js';
@@ -98,7 +99,7 @@ const state = {
   playing: true,
 };
 const preview = $('program'),
-  mixer = createMixer(preview);
+  mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
 const settings = createSettings();
 const presence = createTabPresence();
@@ -233,6 +234,9 @@ const takes = createTakeScheduler();
 const marks = createSceneMarks();
 let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, body, lights;
 let cueFadeSeconds = 0;
+// A scene that failed to draw in a running sequence (see sceneFailed).
+let skipFailedCue = false,
+  failedInRow = 0;
 // Media that finishes loading or seeking while paused needs one more program frame.
 onFrameRequest(() => {
   dirty = true;
@@ -300,8 +304,52 @@ $('notice').addEventListener('click', () => {
   clearTimeout(noticeTimer);
   $('notice').hidden = true;
 });
+// Every notice is also kept in the Recent messages list in the top bar.
+const noticeLog = createNoticeLog();
+function renderNoticeLog() {
+  const open = !$('notice-log').hidden;
+  const count = noticeLog.unread;
+  $('notice-log-count').hidden = !count || open;
+  $('notice-log-count').textContent = count > 9 ? '9+' : String(count);
+  const label = count ? 'Recent messages (' + count + ' new)' : 'Recent messages';
+  $('notice-log-button').title = label;
+  $('notice-log-button').setAttribute('aria-label', label);
+  if (!open) return;
+  const entries = noticeLog.entries();
+  $('notice-log-empty').hidden = entries.length > 0;
+  $('notice-log-list').replaceChildren(
+    ...entries.map((e) => {
+      const li = document.createElement('li');
+      li.dataset.unread = String(e.unread);
+      const time = document.createElement('time');
+      time.dateTime = new Date(e.at).toISOString();
+      time.textContent = noticeTime(e.at);
+      const text = document.createElement('span');
+      text.textContent = e.count > 1 ? e.message + ' (×' + e.count + ')' : e.message;
+      li.append(time, text);
+      return li;
+    }),
+  );
+}
+function setNoticeLogOpen(open) {
+  $('notice-log').hidden = !open;
+  $('notice-log-button').setAttribute('aria-expanded', String(open));
+  renderNoticeLog();
+  // Entries stay highlighted while the list is open and count as read once it closes.
+  if (!open) noticeLog.markRead();
+}
+noticeLog.subscribe(renderNoticeLog);
+$('notice-log-button').addEventListener('click', () => setNoticeLogOpen($('notice-log').hidden));
+$('notice-log-clear').addEventListener('click', () => noticeLog.clear());
+document.addEventListener('pointerdown', (e) => {
+  if (!$('notice-log').hidden && !e.target.closest('#notice-log, #notice-log-button')) setNoticeLogOpen(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('notice-log').hidden) setNoticeLogOpen(false);
+});
 function notify(message) {
   const el = $('notice');
+  noticeLog.add(message);
   el.textContent = message;
   el.hidden = false;
   clearTimeout(noticeTimer);
@@ -739,7 +787,20 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
     scene = sceneById(cue.scene);
   takes.cancel();
   fade = cueFade(cue, fade, state.fade);
-  selectScene(scene, cue.controls, fade, cue);
+  try {
+    selectScene(scene, cue.controls, fade, cue);
+  } catch (e) {
+    // Outside a running sequence the caller reports it, as before.
+    if (cueIndex < 0 || !state.playing) throw e;
+    // In a running show the failed cue counts as taken and the next one follows.
+    cueNavigation = navigation;
+    cueIndex = index;
+    cueElapsed = 0;
+    cueFadeSeconds = 0;
+    syncSequence();
+    sceneFailed(scene, e);
+    return;
+  }
   cueNavigation = navigation;
   cueIndex = index;
   cueElapsed = 0;
@@ -1617,6 +1678,7 @@ function bind() {
   window.addEventListener('pagehide', (e) => {
     saveLive(true);
     if (!e.persisted) {
+      lights?.dispose();
       persist();
       ltcInput?.stop();
       signal.dispose();
@@ -1729,6 +1791,22 @@ function runSideParts(stamp) {
     }
   }
 }
+// A scene that throws while drawing no longer pauses the show. In a running
+// cue sequence the next cue is taken at once; otherwise the program holds the
+// last good picture until another scene is chosen. If every cue in a row
+// fails, the sequence stops on the last picture instead of spinning.
+function sceneFailed(scene, error) {
+  const name = scene?.name || 'A scene';
+  const reason = error?.message ? ' (' + error.message + ')' : '';
+  failedInRow++;
+  if (cueIndex >= 0 && state.playing && state.cues.length > 1 && failedInRow < state.cues.length) {
+    skipFailedCue = true;
+    notify(name + ' could not be drawn' + reason + '. Skipped to the next cue; the show keeps playing.');
+  } else {
+    if (cueIndex >= 0) stopSequence();
+    notify(name + ' could not be drawn' + reason + '. Holding the last picture; choose another scene.');
+  }
+}
 function animate(stamp) {
   const rawDelta = last ? Math.max(0, (stamp - last) / 1000) : 0;
   last = stamp;
@@ -1776,6 +1854,10 @@ function animate(stamp) {
       perf.limit(state.blackout, stamp);
       dirty = false;
     }
+    if (skipFailedCue) {
+      skipFailedCue = false;
+      stepCue(1, 0, { immediate: true });
+    } else if (failedInRow && !mixer.active?.failed && (cueIndex < 0 || cueElapsed > 1)) failedInRow = 0;
     frameWork = performance.now() - workStart;
     runSideParts(stamp);
     if (meterAge > 0.12) {

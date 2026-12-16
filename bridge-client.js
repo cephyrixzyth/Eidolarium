@@ -21,7 +21,7 @@ export function bridgeConfig(v) {
     },
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'] },
     pin: v['bridge.pin'],
-    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '' },
+    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false },
     sync: {
       mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
@@ -260,6 +260,9 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     },
     // Raw access for the lights, projector and video panels.
     post,
+    // A small request that still goes out while the page is closing (bodies up to 64 KB).
+    postKeepalive: (path, body, type) =>
+      fetchImpl(path, { method: 'POST', headers: { ...HEADERS, 'Content-Type': type }, body, keepalive: true }),
     // Tells the Link session about a tempo set here (tap or typed).
     sendTempo(bpm) {
       if (canSend()) post('/api/tempo', JSON.stringify({ bpm }), 'application/json', {}, session.abort.signal).catch(() => {});
