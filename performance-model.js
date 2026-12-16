@@ -1,5 +1,7 @@
 // Pure logic for macros, LFOs, the A/B crossfader, strobe timing, the flash
 // limiter and Learn bindings. No DOM here so it can be unit tested in Node.
+import { cleanCurve, compileCurve } from './macro-curve.js';
+
 export const PERFORMANCE_KEY = 'prism-stage.performance.v1';
 
 // [id, label, min, max]. control.* are the live scene controls, perf.* live in
@@ -166,7 +168,13 @@ function sanitizeMacroTargets(list) {
   return (Array.isArray(list) ? list : [])
     .filter((t) => t && TARGET.has(t.target))
     .slice(0, 4)
-    .map((t) => ({ target: t.target, lo: num(t.lo, 0, 1, 0), hi: num(t.hi, 0, 1, 1) }));
+    .map((t) => {
+      const out = { target: t.target, lo: num(t.lo, 0, 1, 0), hi: num(t.hi, 0, 1, 1) };
+      // A response curve is kept only when it parses, so old shows read unchanged.
+      const curve = cleanCurve(t.curve);
+      if (curve) out.curve = curve;
+      return out;
+    });
 }
 function sanitizePresetList(raw, settings) {
   const seen = new Set();
@@ -323,7 +331,13 @@ export function applyOffset(id, base, offset) {
 // Value a macro position sends to one of its targets.
 export function macroValue(target, position) {
   const t = TARGET.get(target.target);
-  const fraction = target.lo + (target.hi - target.lo) * clamp(position, 0, 1);
+  let x = clamp(position, 0, 1);
+  if (target.curve) {
+    try {
+      x = compileCurve(target.curve)(x);
+    } catch {}
+  }
+  const fraction = target.lo + (target.hi - target.lo) * x;
   return t.min + (t.max - t.min) * fraction;
 }
 
