@@ -39,7 +39,7 @@ import {
   snapshotStore,
   storeClip,
 } from './media-assets.js';
-import { createClipPlayer, defaultClipGrid } from './clip-layers.js';
+import { CLIP_LAYERS, createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
@@ -2291,6 +2291,15 @@ function mountConnections() {
       if (settings.get('tempo.detect')) settings.set('tempo.detect', false);
     },
     beat: markBeat,
+    // Clip layers from OSC, REST or the MCP server; returns an error message or ''.
+    clip(layer, slot) {
+      if (layer === null) return clipPlayer.stopAll(), '';
+      if (!Number.isInteger(layer) || layer < 0 || layer >= CLIP_LAYERS) return 'There is no clip layer ' + (layer + 1) + '.';
+      if (slot === null) return clipPlayer.stop(layer), '';
+      if (!state.clipGrid.layers[layer].slots[slot]) return 'Layer ' + (layer + 1) + ' has no clip in slot ' + (slot + 1) + '.';
+      clipPlayer.trigger(state.clipGrid, layer, slot);
+      return '';
+    },
   };
   bridge = createBridge({
     settings,

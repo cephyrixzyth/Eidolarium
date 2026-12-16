@@ -58,6 +58,9 @@ export function routeCommand(cmd, api) {
       if (!api.setTempo || !(cmd.bpm >= 20 && cmd.bpm <= 300)) return 'Tempo must be 20 to 300 BPM.';
       api.setTempo(cmd.bpm);
       return '';
+    case 'clip':
+      if (!api.clip) return 'Unknown command.';
+      return api.clip(cmd.layer ?? null, cmd.slot ?? null);
     case 'beat':
       if (!api.beat) return 'Unknown command.';
       api.beat(Number.isInteger(cmd.beat) ? cmd.beat : null);

@@ -86,6 +86,19 @@ async function test() {
     assert.equal(await panel.locator('input[aria-label="Layer 1 opacity"]').inputValue(), '0.5');
     assert.equal(await panel.locator('.clip-trigger.playing').count(), 0, 'playing clips are not saved');
 
+    // OSC and REST reach the clips too (counting from 0 over REST).
+    const command = (body) =>
+      fetch(url + 'api/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Prism-Bridge': '1' },
+        body: JSON.stringify(body),
+      });
+    await panel.locator('#clip-launch').selectOption('now');
+    assert.equal((await command({ type: 'clip', layer: 0, slot: 0 })).status, 200);
+    await panel.locator('.clip-trigger.playing').waitFor();
+    assert.equal((await command({ type: 'clip', layer: null, slot: null })).status, 200);
+    await p.waitForFunction(() => !document.querySelector('.clip-trigger.playing'));
+
     // Removing the clip empties the slot.
     await panel.locator('.clip-slot').first().hover();
     await panel.locator('.clip-remove').first().click();
