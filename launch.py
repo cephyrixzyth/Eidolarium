@@ -2,15 +2,21 @@
 """Serve Prism Stage and open its local studio. Standard library only."""
 import argparse
 import functools
+import io
 import http.server
+import os
 import pathlib
+import socket
+import ssl
 import sys
+import tempfile
 import threading
 import urllib.parse
 import urllib.request
 import webbrowser
 
 from bridge import Hub, StudioApi
+import tls_cert
 
 ROOT = pathlib.Path(__file__).resolve().parent
 
@@ -70,6 +76,15 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
     server_version = "PrismStage/1"
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js":"text/javascript", ".mjs":"text/javascript", ".webp":"image/webp", ".wasm":"application/wasm", ".tflite":"application/octet-stream", ".task":"application/octet-stream"}
     def send_head(self):
+        ca = getattr(self.server, "ca_pem", None)
+        if ca and urllib.parse.urlsplit(self.path).path == "/" + tls_cert.CA_FILE:
+            # The self-signed CA, so phones and tablets can install it and trust the studio.
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-x509-ca-cert")
+            self.send_header("Content-Disposition", 'attachment; filename="%s"' % tls_cert.CA_FILE)
+            self.send_header("Content-Length", str(len(ca)))
+            self.end_headers()
+            return io.BytesIO(ca)
         if runtime_asset(self.path) is None:
             self.send_error(404, "Not found")
             return None
@@ -96,6 +111,86 @@ class LocalServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
     # Leave room for cold browser module loads while live inputs are polling.
     request_queue_size = 32
+    tls = None
+    ca_pem = None
+    # A client that never finishes its TLS hello must not hold a thread forever.
+    handshake_timeout = 10
+
+    def finish_request(self, request, client_address):
+        if self.tls is None:
+            return super().finish_request(request, client_address)
+        # Runs on the request's own thread, so a slow handshake never stalls accept().
+        try:
+            request.settimeout(self.handshake_timeout)
+            first = request.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return
+        if not first:
+            return
+        if first != b"\x16":
+            # Plain HTTP on the HTTPS port: send the browser to the https:// address.
+            return RedirectToHttps(request, client_address, self)
+        try:
+            conn = self.tls.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return
+        try:
+            conn.settimeout(None)
+            self.RequestHandlerClass(conn, client_address, self)
+        finally:
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+class RedirectToHttps(http.server.BaseHTTPRequestHandler):
+    server_version = "PrismStage/1"
+    def redirect(self):
+        host = self.headers.get("Host", "")
+        if not host or any(c in host for c in "/\\@ \r\n"):
+            host = "%s:%d" % (self.server.server_address[0] if self.server.server_address[0] not in ("0.0.0.0", "::") else "localhost", self.server.server_address[1])
+        self.send_response(308 if self.command not in ("GET", "HEAD") else 301)
+        self.send_header("Location", "https://%s%s" % (host, self.path if self.path.startswith("/") else "/"))
+        self.send_header("Content-Length", "0")
+        self.send_header("Connection", "close")
+        self.end_headers()
+    do_GET = do_HEAD = do_POST = redirect
+    def log_message(self, fmt, *args):
+        pass
+
+def tls_context(args, parser):
+    """The TLS server context the options ask for, or None for plain HTTP."""
+    mode = (args.tls or "").strip().lower()
+    if args.tls_cert or args.tls_key:
+        if not (args.tls_cert and args.tls_key):
+            parser.error("--tls-cert and --tls-key go together.")
+        if mode in ("", "on", "cert", "file"):
+            mode = "cert"
+        else:
+            parser.error("--tls %s cannot be used with --tls-cert/--tls-key." % args.tls)
+    if mode in ("", "off", "0", "false", "no", "none"):
+        return None, None
+    try:
+        if mode == "cert":
+            return tls_cert.server_context(args.tls_cert, args.tls_key), None
+        if mode not in ("self-signed", "selfsigned", "self", "on", "1", "true", "yes"):
+            parser.error("--tls is off, self-signed, or omitted with --tls-cert and --tls-key.")
+        names = [n for n in (args.tls_names or "").replace(",", " ").split() if n]
+        if args.host not in ("0.0.0.0", "::", "127.0.0.1"):
+            names.insert(0, args.host)
+        folder = args.tls_dir or tls_cert.default_folder()
+        try:
+            cert, key, ca = tls_cert.ensure_self_signed(folder, names)
+        except PermissionError:
+            # Usually a Docker volume the container user cannot write. Serve
+            # HTTPS anyway, with a certificate that lasts until the next restart.
+            folder = pathlib.Path(tempfile.gettempdir()) / ("prism-stage-tls-%d" % os.getpid())
+            print("Cannot write certificates to %s, so they last until a restart. Make that folder writable to keep them."
+                  % (args.tls_dir or tls_cert.default_folder()), file=sys.stderr, flush=True)
+            cert, key, ca = tls_cert.ensure_self_signed(folder, names)
+        return tls_cert.server_context(cert, key), ca.read_bytes()
+    except (OSError, ssl.SSLError, ValueError) as exc:
+        parser.exit(1, "Cannot start HTTPS (%s).\n" % exc)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -103,21 +198,34 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--web-only", action="store_true", help="Serve the browser studio without the hardware bridge.")
     parser.add_argument("--host", default="127.0.0.1")
+    env = os.environ.get
+    parser.add_argument("--tls", default=env("PRISM_TLS", ""), metavar="MODE",
+        help="HTTPS: 'self-signed' makes a local certificate authority and certificate; 'off' (default) serves plain HTTP. Env PRISM_TLS.")
+    parser.add_argument("--tls-cert", default=env("PRISM_TLS_CERT", ""), metavar="PEM", help="Certificate chain for HTTPS. Env PRISM_TLS_CERT.")
+    parser.add_argument("--tls-key", default=env("PRISM_TLS_KEY", ""), metavar="PEM", help="Private key for --tls-cert. Env PRISM_TLS_KEY.")
+    parser.add_argument("--tls-names", default=env("PRISM_TLS_NAMES", ""), metavar="NAMES",
+        help="Extra host names and IP addresses for the self-signed certificate, comma separated. Env PRISM_TLS_NAMES.")
+    parser.add_argument("--tls-dir", default="", metavar="DIR",
+        help="Where the self-signed files are kept. Default: $PRISM_DATA/tls or ~/.prism-stage/tls.")
     args=parser.parse_args()
     if not args.web_only and args.host != "127.0.0.1":
         parser.error("A non-loopback bind requires --web-only.")
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
-    url=f"http://{args.host}:{args.port}/"
+    tls, ca_pem = tls_context(args, parser)
+    scheme = "https" if tls else "http"
+    url=f"{scheme}://{args.host}:{args.port}/"
     handler=functools.partial(WebHandler if args.web_only else StudioHandler,directory=str(ROOT))
     try:
         server=LocalServer((args.host,args.port),handler)
+        server.tls, server.ca_pem = tls, ca_pem
     except OSError as exc:
         if args.web_only:
             print(f"Cannot serve {url} ({exc}).", file=sys.stderr)
             return 1
         try:
-            with urllib.request.urlopen(url,timeout=1) as response:
+            probe = ssl._create_unverified_context() if tls else None
+            with urllib.request.urlopen(url,timeout=1,context=probe) as response:
                 own = response.headers.get("Server","").startswith("PrismStage/1 ")
         except (OSError,ValueError):
             own = False
@@ -132,6 +240,8 @@ def main():
         StudioApi.hub = hub
     if not args.no_browser and not args.web_only:
         threading.Timer(.25,lambda:webbrowser.open(url)).start()
+    if ca_pem:
+        print("HTTPS uses a self-signed certificate. To trust it, install "+url+tls_cert.CA_FILE+" on each device.",flush=True)
     print("Prism Stage is ready at "+url+"  |  Ctrl+C stops the server.",flush=True)
     try:
         with server: server.serve_forever()

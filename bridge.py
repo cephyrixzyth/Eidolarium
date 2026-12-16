@@ -871,7 +871,8 @@ class StudioApi:
         if host not in ("127.0.0.1:%d" % port, "localhost:%d" % port, "[::1]:%d" % port):
             return False
         origin = self.headers.get("Origin")
-        if origin and origin != "http://" + host:
+        scheme = "https://" if getattr(self.server, "tls", None) else "http://"
+        if origin and origin != scheme + host:
             return False
         # Browsers label where a request comes from. Another site's page (an
         # image tag or a no-cors fetch carries no Origin) is refused; the studio
