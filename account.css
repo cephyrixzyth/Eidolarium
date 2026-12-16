@@ -1,0 +1,149 @@
+/* "My shows" dialog (account.js). Only appears when the server asks people to sign in. */
+.account-dialog button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--ink);
+  font: 13px var(--font);
+  cursor: pointer;
+}
+.account-dialog button:hover {
+  border-color: var(--accent);
+}
+.account-dialog input:not([type='checkbox']) {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--ink);
+  font: inherit;
+}
+.account-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 18px 20px;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.account-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.account-dialog header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-dialog h2 {
+  margin: 0;
+  font: 400 26px/1.1 var(--serif);
+}
+.account-dialog h3 {
+  margin: 18px 0 8px;
+  font-size: 14px;
+}
+.account-dialog header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.account-close {
+  font-size: 20px;
+  line-height: 1;
+  padding: 4px 10px;
+}
+.account-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 6px;
+}
+.account-dialog .account-primary {
+  font-weight: 600;
+  background: var(--accent);
+  color: #1b1710;
+  border-color: var(--accent);
+}
+.account-message {
+  min-height: 1.4em;
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--green);
+}
+.account-message.bad {
+  color: #e59a8c;
+}
+.account-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 42vh;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.account-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-name small {
+  color: var(--muted);
+}
+.account-meta {
+  grid-row: 2;
+  color: var(--muted);
+  font-size: 12px;
+}
+.account-actions {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  display: flex;
+  gap: 6px;
+}
+.account-empty {
+  display: block !important;
+  color: var(--muted);
+}
+.account-dialog .account-danger:hover {
+  border-color: #e59a8c;
+  color: #e59a8c;
+}
+.account-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.account-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 10px;
+  align-items: end;
+  margin-top: 12px;
+}
+.account-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.account-form label.account-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-form label.account-check input {
+  width: auto;
+}
