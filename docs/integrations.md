@@ -123,6 +123,17 @@ The same camera and video layers have **Depth effects**. They estimate how near 
 
 Depth runs on this computer with Depth Anything V2 Small (Apache-2.0) and ONNX Runtime Web, on the graphics card through WebGPU when the browser has it and on the processor otherwise. Release builds (the portable zip and the Docker image) include both, about 130 MB. A Git checkout doesn't: run `python3 tools/fetch-depth.py` once to download them into `vendor/`. Depth is relative within each frame, so it suits a performer in front of a room better than a flat wall. With WebGPU a recent graphics card makes 15 to 20 depth maps a second; on the processor alone it manages one or two, so the effect lags behind movement.
 
+## Camera face effects
+
+Camera and video layers also have **Face effects**, which find faces and follow them:
+
+- **Blur faces** and **Pixelate faces** hide who is in the picture, for audience cameras or streams.
+- **Cover faces** fills each face with the fill colour.
+- **Ring each face** draws an ellipse in the outline colour and width around it.
+- **Light only the faces** darkens everything else, like a follow spot.
+
+**Size around the face** grows or shrinks the area, and **Edge softness** under Person effects sets how smoothly the effect glides after a moving face. Up to eight faces are followed at once; a face that leaves the picture lets go after a second. The detector is MediaPipe's BlazeFace short-range model (Apache-2.0, about 230 KB), bundled with Prism Stage and run on this computer like the person effects. It works best on faces within two or three metres of the camera. Face effects apply after the person and depth effects.
+
 ## Body control
 
 **Settings → Camera effects and body control** lets the performer play the show with their body:

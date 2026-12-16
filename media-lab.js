@@ -15,6 +15,7 @@ import { isShareChoice, listShareSources, shareLabel } from './share-input.js';
 import { createMediaPlayer, prepareMedia } from './media-player.js';
 import { EFFECTS } from './camera-ai.js';
 import { DEPTH_EFFECTS } from './depth.js';
+import { FACE_EFFECTS } from './face.js';
 import {
   mediaDefaults,
   mediaLimits,
@@ -423,6 +424,15 @@ function mountEditor(host, settings, onEdit) {
   );
   depthHint.className = 'hint';
   depthGroup.append(depthHint);
+  const faceGroup = form.group('Face effects');
+  form.select(faceGroup, 'faceEffect', 'Effect', Object.fromEntries(FACE_EFFECTS));
+  form.range(faceGroup, 'faceSize', 'Size around the face', mediaLimits.faceSize, '×');
+  const faceHint = element(
+    'p',
+    'Finds faces in a camera or video layer on this computer, with no internet needed, and follows them. Cover uses the fill colour, Ring the outline colour and width. Edge softness under Person effects sets how smoothly the effect follows.',
+  );
+  faceHint.className = 'hint';
+  faceGroup.append(faceHint);
   const key = form.group('Chroma key');
   form.check(key, 'chroma', 'Enable chroma key');
   color(key, 'keyColor', 'Key color');
@@ -434,9 +444,11 @@ function mountEditor(host, settings, onEdit) {
     const moving = s.source === 'camera' || s.source === 'video';
     const personEffect = moving && s.effect !== 'none';
     const depthColours = moving && (s.depthEffect === 'fog' || s.depthEffect === 'map');
-    ink.hidden = shape.hidden && text.hidden && !personEffect && !depthColours;
+    const faceColours = moving && (s.faceEffect === 'cover' || s.faceEffect === 'ring');
+    ink.hidden = shape.hidden && text.hidden && !personEffect && !depthColours && !faceColours;
     people.hidden = !moving;
     depthGroup.hidden = !moving;
+    faceGroup.hidden = !moving;
     images.hidden = s.source !== 'image';
     videos.hidden = s.source !== 'video';
     cam.hidden = s.source !== 'camera';

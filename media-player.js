@@ -5,6 +5,7 @@ import { keepCamera } from './media-camera.js';
 import { requestFrame } from './frame-request.js';
 import { createOfflinePersonMask, createPersonMask, personEffect } from './camera-ai.js';
 import { createDepthMap, createOfflineDepthMap, depthEffect } from './depth.js';
+import { createFaceTracker, createOfflineFaceTracker, faceEffect } from './face.js';
 
 export async function prepareMedia(raw) {
   const s = validateMedia(raw);
@@ -118,12 +119,16 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     offlinePerson = null,
     depth = null,
     offlineDepth = null,
+    face = null,
+    offlineFace = null,
     preparingFrame = false;
   const personOut = document.createElement('canvas'),
     personState = {},
     offlinePersonState = {},
     depthOut = document.createElement('canvas'),
-    depthState = {};
+    depthState = {},
+    faceOut = document.createElement('canvas'),
+    faceState = {};
   const id = (o) =>
     o.source === 'image' ? o.image?.data : o.source === 'video' ? o.clip?.hash : o.source;
   function detach() {
@@ -132,6 +137,8 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     offlinePersonState.trail = null;
     offlineDepth?.dispose();
     offlineDepth = null;
+    offlineFace?.dispose();
+    offlineFace = null;
     clip?.dispose();
     clip = null;
     liveSeeking = false;
@@ -247,6 +254,18 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       depth.dispose();
       depth = null;
     }
+    if (p.faceEffect !== 'none' && (p.source === 'camera' || p.source === 'video')) {
+      // Face effects draw the picture unchanged until the detector is ready,
+      // except Light only the faces, which waits so no face shows unlit.
+      face ||= createFaceTracker();
+      if (raw) face.update(raw, performance.now(), 0.25 + p.effectSoftness * 0.5);
+      if (source && (face.ready || p.faceEffect !== 'spotlight')) source = faceEffect(faceOut, source, face.faces, p, faceState);
+      else source = null;
+      if (!face.ready && !face.error) requestFrame();
+    } else if (face) {
+      face.dispose();
+      face = null;
+    }
     return source;
   }
   function draw(time, animated, preparedFrame) {
@@ -257,6 +276,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     if (preparedFrame?.mask)
       source = personEffect(personOut, source, preparedFrame.mask, p, offlinePersonState);
     if (preparedFrame?.depth) source = depthEffect(depthOut, source, preparedFrame.depth, p, depthState);
+    if (preparedFrame?.faces) source = faceEffect(faceOut, source, preparedFrame.faces, p, faceState);
     const w = canvas.width,
       h = canvas.height;
     if (!p.chroma) {
@@ -290,7 +310,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       await loading;
       checkCurrent();
       const motion = withMotion(settings, mediaTargets, animated);
-      let source = null, mask = null, depthValues = null;
+      let source = null, mask = null, depthValues = null, faces = null;
       if (motion.source === 'camera')
         throw new Error(
           'Live cameras need a live output. Disable this layer or choose a saved clip for offline rendering.',
@@ -312,12 +332,17 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
           checkCurrent();
           depthValues = offlineDepth.values;
         }
+        if (motion.faceEffect !== 'none') {
+          offlineFace ||= createOfflineFaceTracker();
+          faces = await offlineFace.update(source, elapsed, 0.25 + motion.effectSoftness * 0.5, signal);
+          checkCurrent();
+        }
       }
       if (motion.source === 'image') {
         source = prepared.image;
         if (!source) throw new Error(error || 'Choose a local image before exporting offline frames.');
       }
-      return { generation: rev, settings, motion, source, mask, depth: depthValues };
+      return { generation: rev, settings, motion, source, mask, depth: depthValues, faces };
     } finally {
       preparingFrame = false;
     }
@@ -358,6 +383,9 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       person = null;
       depth?.dispose();
       depth = null;
+      face?.dispose();
+      face = null;
+      faceOut.width = faceOut.height = 1;
       personOut.width = personOut.height = 1;
       depthOut.width = depthOut.height = 1;
       scratch.width = 1;

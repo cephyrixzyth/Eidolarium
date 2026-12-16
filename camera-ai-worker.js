@@ -1,4 +1,4 @@
-// Runs MediaPipe person segmentation or pose tracking off the main thread, so
+// Runs MediaPipe person segmentation, pose tracking or face detection off the main thread, so
 // a 10 to 40 ms model never delays a program frame. Started by camera-ai.js.
 
 // The MediaPipe loader is a classic script that it fetches with importScripts,
@@ -31,6 +31,12 @@ async function load(which) {
       runningMode: 'VIDEO',
       outputConfidenceMasks: true,
       outputCategoryMask: false,
+    });
+  else if (which === 'face')
+    task = await vision.FaceDetector.createFromOptions(FILESET, {
+      baseOptions: { modelAssetPath: BASE + 'blaze_face_short_range.tflite', delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      minDetectionConfidence: 0.5,
     });
   else
     task = await vision.PoseLandmarker.createFromOptions(FILESET, {
@@ -71,6 +77,19 @@ self.onmessage = async (e) => {
       const ms = performance.now() - started;
       if (out) self.postMessage({ type: 'mask', id: msg.id, ms, ...out }, [out.data.buffer]);
       else self.postMessage({ type: 'mask', id: msg.id, ms, width: 0, height: 0, data: null });
+    } else if (kind === 'face') {
+      const result = task.detectForVideo(msg.bitmap, stamp);
+      const W = msg.bitmap.width,
+        H = msg.bitmap.height;
+      // Boxes as fractions of the picture, so they fit any drawing size.
+      const faces = (result.detections || []).slice(0, 8).map((d) => ({
+        x: d.boundingBox.originX / W,
+        y: d.boundingBox.originY / H,
+        w: d.boundingBox.width / W,
+        h: d.boundingBox.height / H,
+        score: d.categories?.[0]?.score ?? 0,
+      }));
+      self.postMessage({ type: 'faces', id: msg.id, ms: performance.now() - started, faces });
     } else {
       const result = task.detectForVideo(msg.bitmap, stamp);
       const landmarks = result.landmarks?.[0]?.map((l) => ({ x: l.x, y: l.y, z: l.z, visibility: l.visibility })) || null;

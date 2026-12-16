@@ -43,6 +43,8 @@ export const mediaDefaults = {
   depthEffect: 'none',
   depthCut: 0.5,
   depthSoftness: 0.2,
+  faceEffect: 'none',
+  faceSize: 1.3,
   loop: true,
   speed: 1,
   trimIn: 0,
@@ -63,6 +65,7 @@ export const mediaLimits = {
   effectSoftness: [0, 1, 0.01],
   depthCut: [0, 1, 0.01],
   depthSoftness: [0, 1, 0.01],
+  faceSize: [0.8, 3, 0.01],
   speed: [0.05, 4, 0.01],
   trimIn: [0, 86400, 0.001],
   trimOut: [0, 86400, 0.001],
@@ -76,6 +79,8 @@ const choices = {
   effect: ['none', 'cutout', 'silhouette', 'glow', 'outline', 'trails'],
   // Depth effects for camera and video layers (depth.js).
   depthEffect: ['none', 'near', 'far', 'fog', 'map'],
+  // Face effects for camera and video layers (face.js).
+  faceEffect: ['none', 'blur', 'pixelate', 'cover', 'ring', 'spotlight'],
 };
 export const mediaTargets = targets(
   {
@@ -86,6 +91,7 @@ export const mediaTargets = targets(
     keyTolerance: 'Key tolerance',
     keySoftness: 'Key softness',
     depthCut: 'Depth cut',
+    faceSize: 'Face effect size',
   },
   mediaLimits,
   mediaDefaults,
