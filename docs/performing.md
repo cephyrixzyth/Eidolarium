@@ -130,6 +130,12 @@ Each hand gets its own cursor on the panel: cyan for the left controller, amber 
 
 Handheld AR has no grip button, so moving the panel and undoing a pad move need a tracked controller.
 
+A second panel to the right of the program holds the cue strip and the live look sliders. It turns to face you, and you can carry it with the grip like the program panel; **Center** puts both back.
+
+- **Cue strip:** select a cue row to arm it (it turns blue), then select **Take cue N** at the top to fire it. The live cue has a red edge. **▲** and **▼** scroll a long cue list.
+- **Reorder:** hold the trigger on a cue row and point at the row where it should go, then let go. The move is a normal cue list edit, so **Undo** in the Cue list steps it back. Press the grip before letting go to leave the order as it was.
+- **Live look sliders:** hold the trigger on Intensity, Scale, Motion or Hue shift and point along the track. Press the grip while still holding the trigger to put the slider back where it was.
+
 ### Show preflight
 
 Open **Show preflight** on Stage and run the check. It reports missing stored clips, local output windows, connected network receivers, recent signal on the selected input, and how steadily the studio is rendering: frames per second and any stalls over 100 ms in the last 10 seconds. A closed output window gets a **Reopen** button next to the result; reopening it runs the check again. It also reads the cue list (timer cues that move on before their fade ends, cues whose scene is gone, and how long the show runs before a cue waits for Go) and whether the chosen tempo source is arriving. If MIDI clock, Link or Pro DJ Link has gone quiet while Go waits for the beat or bar, takes line up with the last tempo. Play the input before rerunning a check. A connected window or receiver still needs visual confirmation on the physical display.

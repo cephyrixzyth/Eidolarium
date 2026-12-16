@@ -2165,6 +2165,41 @@ async function start() {
     getMacro: (index) => perf.macros()[index]?.value ?? 0,
     takeCue: (direction) => cueAction(direction, state.fade),
     notify,
+    cues: {
+      list: () => state.cues.map((c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1)),
+      live: () => cueIndex,
+      take(index) {
+        if (!state.cues[index]) return;
+        try {
+          if (!state.playing) togglePlay();
+          takeCue(index);
+        } catch (e) {
+          notify(e.message);
+        }
+      },
+      move(from, to) {
+        if (!state.cues[from] || !state.cues[to] || from === to) return;
+        stopSequence();
+        const [cue] = state.cues.splice(from, 1);
+        state.cues.splice(to, 0, cue);
+        renderCues();
+        changed();
+      },
+      params: () =>
+        params.map(([key, label]) => {
+          const value = state.controls[key];
+          return { label, value, text: key === 'hue' ? Math.round(360 * value) + '°' : Math.round(100 * value) + '%' };
+        }),
+      setParam(index, value) {
+        const key = params[index]?.[0];
+        if (!key) return;
+        state.controls[key] = Math.round(value * 100) / 100;
+        mixer.active.controls = { ...state.controls };
+        dirty = true;
+        syncParameters();
+        changed({ live: true });
+      },
+    },
   });
   armPersistence();
   if (!location.hash.slice(1)) {
