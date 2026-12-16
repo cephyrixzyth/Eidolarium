@@ -117,6 +117,43 @@ class StudioRequestTests(unittest.TestCase):
         self.assertEqual(response.status, 204)
         self.assertEqual(response.getheader("X-Frame-Seq"), "7")
 
+    def test_program_snapshot_round_trip(self):
+        jpeg = b"\xff\xd8still\xff\xd9"
+        got = {}
+
+        def ask():
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            conn.request("GET", "/api/snapshot.jpg?width=640")
+            response = conn.getresponse()
+            got["status"], got["type"], got["body"] = response.status, response.getheader("Content-Type"), response.read()
+            conn.close()
+
+        asker = threading.Thread(target=ask)
+        asker.start()
+        command = None
+        for _ in range(100):
+            with self.hub.cond:
+                command = next((c for _, c in self.hub.commands if c.get("type") == "snapshot" and c["id"] in self.hub.snapshots), None)
+            if command:
+                break
+            time.sleep(0.02)
+        self.assertEqual(command["width"], 640)
+        path = "/api/snapshot?id=%d" % command["id"]
+        self.assertEqual(self.request("POST", path, {"Content-Type": "image/jpeg"}, jpeg).status, 403)
+        headers = {"Content-Type": "image/jpeg", "X-Prism-Bridge": "1"}
+        self.assertEqual(self.request("POST", path, headers, b"not a jpeg").status, 415)
+        self.assertEqual(self.request("POST", path, headers, jpeg).status, 200)
+        asker.join(5)
+        self.assertEqual((got["status"], got["type"], got["body"]), (200, "image/jpeg", jpeg))
+        self.assertEqual(self.hub.snapshots, {})
+        self.assertFalse(self.hub.set_snapshot(command["id"], jpeg))
+
+    def test_program_snapshot_needs_a_studio_and_a_sane_width(self):
+        self.assertEqual(self.request("GET", "/api/snapshot.jpg?width=10").status, 400)
+        self.assertEqual(self.request("GET", "/api/snapshot.jpg?width=x").status, 400)
+        self.assertIsNone(self.hub.request_snapshot(320, timeout=0.05))
+        self.assertEqual(self.hub.snapshots, {})
+
     def test_json_that_is_not_an_object_is_answered_not_crashed(self):
         headers = {"Content-Type": "application/json", "X-Prism-Bridge": "1"}
         self.assertEqual(self.request("POST", "/api/tempo", headers, b"[1]").status, 200)
