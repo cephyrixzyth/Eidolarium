@@ -244,6 +244,13 @@ test('remote commands route to the studio and refuse unknown ones', () => {
   assert.match(routeCommand({ type: 'set', target: 'nope', value: 1 }, api), /Unknown control/);
   assert.match(routeCommand({ type: 'scene', id: 'x' }, api), /not in this show/);
   assert.equal(routeCommand({ type: 'text', text: 'Hi' }, api), '');
+  assert.match(routeCommand({ type: 'clip', layer: 0, slot: 0 }, api), /Unknown/);
+  const clips = [];
+  const withClips = { ...api, clip: (layer, slot) => (clips.push([layer, slot]), slot === 7 ? 'Layer 1 has no clip in slot 8.' : '') };
+  assert.equal(routeCommand({ type: 'clip', layer: 0, slot: 2 }, withClips), '');
+  assert.equal(routeCommand({ type: 'clip', layer: null, slot: null }, withClips), '');
+  assert.match(routeCommand({ type: 'clip', layer: 0, slot: 7 }, withClips), /no clip in slot 8/);
+  assert.deepEqual(clips, [[0, 2], [null, null], [0, 7]]);
   assert.deepEqual(calls, [
     ['run', 'blackout'],
     ['set', 'look.hue', 90],

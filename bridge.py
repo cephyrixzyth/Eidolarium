@@ -77,6 +77,15 @@ def clean_command(cmd):
         return {"type": "text", "text": cmd["text"]}
     if kind == "tempo" and number(cmd.get("bpm")) and 20 <= cmd["bpm"] <= 300:
         return {"type": "tempo", "bpm": float(cmd["bpm"])}
+    if kind == "clip":
+        # Clip layers: play (or stop, if playing) a slot; slot None stops the
+        # layer; layer None stops every layer. Both count from 0.
+        layer, slot = cmd.get("layer"), cmd.get("slot")
+        def index(x, n):
+            return x is None or (isinstance(x, int) and not isinstance(x, bool) and 0 <= x < n)
+        if index(layer, 3) and index(slot, 8) and not (layer is None and slot is not None):
+            return {"type": "clip", "layer": layer, "slot": slot}
+        return None
     if kind == "beat":
         beat = cmd.get("beat")
         return {"type": "beat", "beat": int(beat) if number(beat) and 0 <= beat < 1e6 else None}
@@ -189,6 +198,18 @@ def osc_to_command(address, args):
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": False})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
+    # Clip layers: /prism/clip/2/5 plays layer 2 slot 5 (again stops it),
+    # /prism/clip/2/stop stops layer 2, /prism/clip/stop stops every layer.
+    if parts[:1] == ["clip"] and pressed:
+        if len(parts) == 2 and parts[1] == "stop":
+            return clean_command({"type": "clip", "layer": None, "slot": None})
+        if len(parts) == 3 and parts[1].isdigit():
+            layer = int(parts[1]) - 1
+            if parts[2] == "stop":
+                return clean_command({"type": "clip", "layer": layer, "slot": None})
+            if parts[2].isdigit():
+                return clean_command({"type": "clip", "layer": layer, "slot": int(parts[2]) - 1})
+        return None
     # Tempo from DJ software, beat-link-trigger, Mixxx or a DAW: /prism/bpm 128,
     # /prism/beat (a downbeat) or /prism/beat 3 (beat 3 of the bar, counting from 1).
     if len(parts) == 1 and parts[0] == "bpm" and num is not None:

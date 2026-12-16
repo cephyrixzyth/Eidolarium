@@ -71,6 +71,10 @@ Set **Send OSC feedback to** and its port to receive changes back: `/prism/scene
 | `strobe.rate` | Strobe rate | 0.5 to 20 |
 | `strobe.duty` | Strobe length | 0.05 to 0.9 |
 
+### Clip layers
+
+`/prism/clip/2/5` plays the clip in layer 2, slot 5 of the Live stage's clip layers (sending it again while it plays stops it), `/prism/clip/2/stop` stops layer 2 and `/prism/clip/stop` stops every layer. Over REST the command is `{"type":"clip","layer":1,"slot":4}`, counting from 0; `"slot":null` stops the layer and `"layer":null` stops them all.
+
 ### Actions for `/prism/action`
 
 Opening windows, presenting fullscreen, Learn, Settings and the help panel need a click in the studio, so remote controllers cannot run them.
