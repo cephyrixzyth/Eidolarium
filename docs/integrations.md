@@ -133,6 +133,18 @@ Depth runs on this computer with Depth Anything V2 Small (Apache-2.0) and ONNX R
 
 The meters in **Body tracking** move as you do, which makes it easy to set up. **Smoothing** steadies the values; **Mirror** should stay on when the camera faces the performer. Shoulders and hands need to be in the picture.
 
+## AI video round trip
+
+Prism Stage does not run image-generation models itself, but it can feed one and show what comes back. The usual setup is a second app on the same computer, or a GPU computer on the network, running a real-time diffusion pipeline such as StreamDiffusion inside TouchDesigner, or ComfyUI with NDI or Spout nodes.
+
+1. **Send the program out.** Turn on the NDI or Spout output above. Real-time diffusion models work on small pictures, so set **Picture size** to 640 × 360 or 960 × 540; a bigger picture only costs time.
+2. **Run the model.** In the other app, take the *Prism Stage* source as the input image (image-to-image), write the prompt, and share the result back as its own NDI or Spout source. A strength around half keeps the shapes and motion of the visuals and repaints their surface.
+3. **Bring the result back.** In the Workshop, add a media layer with **Camera** as its source and pick the returning source from the live video picker. Put it on top with a blend mode or opacity below 100% so the original visuals still carry the beat, or give it its own scene.
+4. **Drive it from the music.** With **Send OSC feedback to** pointed at the other app, it receives `/prism/audio/level`, `/prism/audio/bass`, `/prism/audio/mid`, `/prism/audio/treble`, `/prism/audio/hit`, `/prism/beat`, the scene name and the macros (see [control-bridge.md](control-bridge.md)). Map them to denoise strength, the prompt mix or a seed change on each bar, so the AI layer moves with the same music.
+5. **Keep the loop out of itself.** Do not send a program that already contains the AI layer back into the model, or the picture feeds back into mush within seconds. Either keep the AI layer in a scene that the model never sees, or lower its opacity before it reaches the output.
+
+Expect a delay of a few frames to a few hundred milliseconds, depending on the GPU and the model. Pick steady visuals for the input (slow generators, camera footage) rather than strobes, because most real-time models smooth over fast flashes. Most of these pipelines are built for NVIDIA GPUs; check the other app's own requirements.
+
 ## Not included
 
 Sending tempo to Ableton Link without LinkPython or Carabiner, and Pioneer CDJ status data such as track titles and waveforms are not built in.
