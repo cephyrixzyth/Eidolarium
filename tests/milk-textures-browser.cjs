@@ -14,8 +14,8 @@ const assert = require('node:assert/strict'),
     const { report, src, asset } = await p.evaluate(async () => {
       const { milkLab } = await import('./milk-lab.js'),
         { defaults } = await import('./milk-lab-format.js');
-      const { embedShaderTexture } = await import('./milk-textures.js'),
-        { parseMilk, createMilkPlayer } = await import('./milk.js');
+      const { embedShaderTexture } = await import('./milk-textures.js');
+      await import('./milk.js');
       const A = await import('./artwork.js');
       function canvas(w, h) {
         const c = document.createElement('canvas');

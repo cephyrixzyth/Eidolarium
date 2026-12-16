@@ -13,6 +13,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: ESLint
+        run: |
+          npm install --no-save --no-package-lock eslint@9 globals@16
+          npx eslint .
+      - name: Ruff
+        run: |
+          pip install ruff
+          ruff check .
+
   unit:
     runs-on: ubuntu-latest
     steps:
@@ -55,7 +74,7 @@ jobs:
         run: |
           for t in studio-smoke features-smoke compact-layout-smoke connections-smoke \
                    show-autosave-smoke routing-list-smoke review-fixes-smoke paused-redraw-smoke \
-                   receiver-lifecycle-smoke show-clock-smoke performance-smoke cue-undo-smoke mapping-undo-smoke ndi-input-smoke perf-presets-smoke xr-stage-smoke production-stage-smoke account-smoke; do
+                   receiver-lifecycle-smoke show-clock-smoke performance-smoke cue-undo-smoke mapping-undo-smoke ndi-input-smoke perf-presets-smoke xr-stage-smoke production-stage-smoke account-smoke show-safety-smoke; do
             echo "::group::$t"
             node "tests/$t.cjs"
             echo "::endgroup::"
