@@ -1,5 +1,6 @@
 import { feedbackLantern } from './feedback-lantern.js';
 import { fromShadertoy, isShadertoy } from './shadertoy-import.js';
+import { shadertoyReport } from './import-report.js';
 
 // ISF 2 generator/filter subset. Each offscreen pass owns two textures so it can
 // sample the previous frame while writing its next result.
@@ -420,12 +421,15 @@ function mount(host, initial, edit, context = {}) {
   function apply(src) {
     try {
       const converted = isShadertoy(src);
+      const report = converted ? shadertoyReport(src) : null;
       if (converted) src = fromShadertoy(src);
       const checked = validate({ source: src, values: {} });
       s = checked;
       edit(structuredClone(s));
       refresh();
-      q('status').textContent = converted ? 'Shadertoy code wrapped as ISF.' : '';
+      q('status').textContent = report
+        ? ['Shadertoy code wrapped as ISF.', ...report.changed, ...report.dropped].join(' ')
+        : '';
     } catch (e) {
       q('status').textContent = e.message;
     }

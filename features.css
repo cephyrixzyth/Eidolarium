@@ -275,3 +275,22 @@
   color: var(--ink);
   padding: 6px 0;
 }
+.import-report {
+  width: min(560px, calc(100vw - 32px));
+}
+.import-report-format {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+.import-report h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.import-report ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+.import-report [data-section='changed'] h3 {
+  color: var(--accent);
+}

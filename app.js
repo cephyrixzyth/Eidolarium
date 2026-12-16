@@ -59,6 +59,8 @@ import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
 import { createNoticeLog, noticeTime } from './notice-log.js';
+import { importReport, reportSummary } from './import-report.js';
+import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
 import { createPerfHud, scaledSize } from './perf-hud.js';
@@ -1357,12 +1359,19 @@ async function loadPreset(file, rev) {
   else entry = await imported(asset);
   if (rev !== showRevision) return;
   commitAsset(entry);
+  // What came through from the other tool; anything that differs opens the report.
+  const report = importReport(kind, raw);
   notify(
     'Imported ' +
       entry.name +
       '.' +
-      (entry.descriptor.warnings?.length ? ' ' + entry.descriptor.warnings.join(' ') : ''),
+      (report
+        ? ' ' + reportSummary(report)
+        : entry.descriptor.warnings?.length
+          ? ' ' + entry.descriptor.warnings.join(' ')
+          : ''),
   );
+  if (report && (report.changed.length || report.dropped.length)) showImportReport(entry.name, report);
 }
 function commitAsset(entry, { live = true, thumbnail } = {}) {
   if (entry.source.length > (entry.kind === 'artwork' ? MAX_SHOW : MAX_FILE))
