@@ -5,6 +5,7 @@ import { createWorkshop } from './workshop.js';
 import { createEditor } from './editor.js';
 import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
+import { onSharedAudio } from './media-camera.js';
 import { mountAudiothecaInput } from './audiotheca-input.js';
 import { runShowPreflight } from './show-preflight.js';
 import { createFrameHealth } from './frame-health.js';
@@ -1537,6 +1538,21 @@ function bind() {
     syncInput();
     dirty = true;
   };
+  // A screen or tab capture started as live video brings its tab's sound along
+  // when the picker's audio checkbox was on, so the show reacts to that audio.
+  onSharedAudio(async (next, previous) => {
+    if (!next) {
+      if (signal.releaseShared(previous)) syncInput();
+      return;
+    }
+    try {
+      if (await signal.useShared(next)) notify('Listening to the shared tab audio.');
+    } catch (e) {
+      notify('Audio input: ' + e.message);
+    }
+    syncInput();
+    dirty = true;
+  });
   mountAudiothecaInput($('audiotheca-input'), signal, syncInput);
   $('show-preflight-check').onclick = checkShow;
   $('show-preflight-grid').onclick = () => {

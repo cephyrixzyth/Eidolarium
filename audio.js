@@ -138,6 +138,27 @@ export function createInput(player, onEnded) {
     }
     return attachStream(next, token, 'system');
   }
+  // Audio that arrived with a screen or tab capture started as a live video source.
+  // The caller hands over its own copy of the audio track, so stopping it here
+  // leaves the video capture running.
+  async function useShared(next) {
+    const token = begin();
+    try {
+      await init();
+    } catch (e) {
+      next.getTracks().forEach((track) => track.stop());
+      if (token !== request) return false;
+      throw e;
+    }
+    return attachStream(next, token, 'system');
+  }
+  // The video capture that supplied shared audio has stopped.
+  function releaseShared(next) {
+    if (!next || stream !== next) return false;
+    set('off');
+    onEnded('Shared tab audio stopped.');
+    return true;
+  }
   function attachStream(next, token, kind) {
     if (token !== request) {
       next.getTracks().forEach((t) => t.stop());
@@ -291,6 +312,8 @@ export function createInput(player, onEnded) {
     set,
     useMic,
     useSystem,
+    useShared,
+    releaseShared,
     prepareAudiotheca,
     useNdi(name) { return useBridgeInput('ndi', name); },
     useDesktop() { return useBridgeInput('desktop'); },
