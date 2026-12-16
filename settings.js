@@ -257,6 +257,8 @@ export const SECTIONS = [
         help: 'Mark scenes with the stars, labels and playlist buttons under the program monitor.' },
       { key: 'tempo.fade', label: 'Autopilot crossfade', type: 'select', default: 'show',
         options: [['show', 'Show crossfade'], ['0', 'Cut'], ['beat', 'One beat'], ['bar', 'One bar']] },
+      { key: 'tempo.land', label: 'Autopilot crossfades finish on the beat', type: 'bool', default: false,
+        help: 'Starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat instead of starting there.' },
     ],
   },
   {
