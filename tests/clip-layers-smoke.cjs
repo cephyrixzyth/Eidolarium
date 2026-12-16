@@ -120,6 +120,36 @@ async function test() {
     await p.locator('#notice', { hasText: 'Layer 2, slot 1 is empty' }).waitFor();
     assert.equal(picker, false);
 
+    // Preflight names a clip that is missing on this computer, and Relink restores it.
+    await p.evaluate(async () => {
+      const hash = document.querySelector('#clip-1-1').closest('.clip-slot') && null;
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('prism-stage-local-media');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('clips', 'readwrite');
+        tx.objectStore('clips').clear();
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      return hash;
+    });
+    await p.locator('details:has(#show-preflight-check) > summary').click();
+    await p.locator('#show-preflight-check').click();
+    const missing = p.locator('#show-preflight-result li[data-state="attention"]', { hasText: 'magenta.webm (clip layer 1, slot 1)' });
+    await missing.waitFor();
+    const relinkChooser = p.waitForEvent('filechooser');
+    await missing.getByRole('button', { name: 'Relink magenta.webm' }).click();
+    await (await relinkChooser).setFiles({
+      name: 'magenta.webm',
+      mimeType: 'video/webm',
+      buffer: fs.readFileSync(path.join(__dirname, 'fixtures', 'clip-magenta.webm')),
+    });
+    await p.locator('#show-preflight-result li[data-state="ready"]', { hasText: 'referenced clip(s) are available' }).waitFor();
+
     // Removing the clip empties the slot.
     await panel.locator('.clip-slot').first().hover();
     await panel.locator('.clip-remove').first().click();

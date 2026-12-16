@@ -7,7 +7,7 @@ import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
 import { onSharedAudio } from './media-camera.js';
 import { mountAudiothecaInput } from './audiotheca-input.js';
-import { runShowPreflight } from './show-preflight.js';
+import { clipReferences, runShowPreflight } from './show-preflight.js';
 import { createFrameHealth } from './frame-health.js';
 import { mountXrStage } from './xr-stage.js';
 import { isNdiChoice, listNdiSources, ndiChoice, NDI_PREFIX } from './ndi-input.js';
@@ -36,6 +36,7 @@ import {
   scheduleClipGarbageCollection,
   openClip,
   prepareClip,
+  restoreClipFromAccount,
   snapshotStore,
   storeClip,
 } from './media-assets.js';
@@ -580,6 +581,50 @@ function outputSummary() {
   counter.parentElement.dataset.open = open + network > 0;
 }
 let lastAudioSignal = -Infinity, lastAudioMode;
+// Preflight Relink: the original file restores the clip as it was. A different
+// file is offered as a replacement for every place the missing clip is used.
+function relinkClip({ hash, name }, item) {
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'file', accept: 'video/*,.mp4,.webm,.ogv,.avi' });
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      await storeClip(file, hash);
+      notify(name + ' is relinked.');
+      checkShow();
+    } catch (error) {
+      if (!/differs from the saved clip/.test(error.message)) return notify(error.message);
+      const replace = document.createElement('button');
+      replace.type = 'button';
+      replace.className = 'secondary preflight-action';
+      replace.textContent = 'Use ' + file.name + ' instead of ' + name;
+      replace.onclick = () => replaceClip(hash, file);
+      item.append(' ', replace);
+      notify(file.name + ' is not the same file as ' + name + '. Choose the original, or use it in its place.');
+    }
+  };
+  input.click();
+}
+async function replaceClip(hash, file) {
+  try {
+    const asset = await storeClip(file);
+    const swap = (value) => {
+      if (!value || typeof value !== 'object') return;
+      if (Array.isArray(value)) return value.forEach(swap);
+      if (value.hash === hash && typeof value.name === 'string') Object.assign(value, asset);
+      Object.values(value).forEach(swap);
+    };
+    const show = showObject();
+    swap(show);
+    await restore(JSON.stringify(show), ++showRevision);
+    changed();
+    notify(asset.name + ' now plays wherever the missing clip was used.');
+    checkShow();
+  } catch (error) {
+    notify(error.message);
+  }
+}
 async function checkShow() {
   const button = $('show-preflight-check');
   const report = $('show-preflight-result');
@@ -587,8 +632,9 @@ async function checkShow() {
   report.replaceChildren();
   try {
     const results = await runShowPreflight({
-      hashes: [...collectHashes([JSON.stringify(showObject())])],
-      lookupClip: getClipRecord,
+      clips: clipReferences(showObject()),
+      // A clip missing here may still come back from the account when signed in.
+      lookupClip: async (hash) => (await getClipRecord(hash)) || (await restoreClipFromAccount({ hash, name: 'Video' })),
       outputs: projection.getSummary(),
       network: remote?.getConnectedCount() || 0,
       audioMode: signal.mode,
@@ -614,6 +660,7 @@ async function checkShow() {
         fix.className = 'secondary preflight-action';
         fix.textContent = action.label;
         fix.onclick = () => {
+          if (action.kind === 'relink-clip') return relinkClip(action, item);
           if (action.kind === 'reopen-output' && projection.openOutput(action.index)) {
             outputSummary();
             // Give the window a moment to load before checking again.
