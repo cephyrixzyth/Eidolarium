@@ -181,6 +181,22 @@ class StudioRequestTests(unittest.TestCase):
 
 
 class SmallRobustnessTests(unittest.TestCase):
+    def test_audio_levels_and_beat_are_sent_as_osc_feedback(self):
+        before = {"scene": "A", "audio": {"level": 0.2, "bass": 0.5}, "beat": 7}
+        after = {"scene": "A", "audio": {"level": 0.2, "bass": 0.75, "hit": True}, "beat": 8}
+        sent = bridge.state_messages(after, before)
+        self.assertEqual(sent, [bridge.osc_message("/prism/audio/bass", 0.75), bridge.osc_message("/prism/beat", 8)])
+
+    def test_audio_only_changes_do_not_wake_state_readers(self):
+        hub = bridge.Hub(0)
+        hub.set_state({"scene": "A", "audio": {"level": 0.1}, "beat": 1})
+        version = hub.state_version
+        hub.set_state({"scene": "A", "audio": {"level": 0.9}, "beat": 2})
+        self.assertEqual(hub.state_version, version)
+        self.assertEqual(hub.state["audio"]["level"], 0.9)
+        hub.set_state({"scene": "B", "audio": {"level": 0.9}, "beat": 2})
+        self.assertEqual(hub.state_version, version + 1)
+
     def test_mcp_call_with_malformed_params(self):
         reply = prism_mcp.handle(None, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["x"]})
         self.assertEqual(reply["error"]["code"], -32602)

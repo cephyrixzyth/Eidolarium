@@ -581,6 +581,8 @@ function outputSummary() {
   counter.parentElement.dataset.open = open + network > 0;
 }
 let lastAudioSignal = -Infinity, lastAudioMode;
+// The newest shaped audio frame, for OSC feedback (/prism/audio/*, /prism/beat).
+let lastAudio = null;
 // Preflight Relink: the original file restores the clip as it was. A different
 // file is offered as a replacement for every place the missing clip is used.
 function relinkClip({ hash, name }, item) {
@@ -1922,6 +1924,7 @@ function animate(stamp) {
     const workStart = performance.now();
     if (state.playing) takes.tick(stamp);
     const a = signal.sample(time);
+    lastAudio = a;
     perf.hear(a);
     followTempo(stamp, a);
     if ((state.playing || dirty) && local.shouldRender(stamp)) {
@@ -2324,6 +2327,7 @@ function remoteScenes() {
     .slice(0, 48)
     .map((p) => ({ id: p.id, name: p.name }));
 }
+const level2 = (x) => (Number.isFinite(x) ? Math.round(Math.min(1, Math.max(0, x)) * 100) / 100 : 0);
 function bridgeState() {
   const v = perf.values();
   return {
@@ -2343,6 +2347,10 @@ function bridgeState() {
     speed: v['playback.speed'],
     crossfader: Math.round(perf.crossfader() * 1000) / 1000,
     macros: perf.macros(),
+    audio: lastAudio
+      ? { level: level2(lastAudio.level), bass: level2(lastAudio.bass), mid: level2(lastAudio.mid), treble: level2(lastAudio.treble), hit: level2(lastAudio.hit) }
+      : null,
+    beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),
     actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })),
   };
