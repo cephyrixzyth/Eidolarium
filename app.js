@@ -65,9 +65,13 @@ import { mountLtcInput } from './ltc-input.js';
 import { createGamepad } from './gamepad.js';
 import { ACTIONS as KEY_ACTIONS, typingTarget } from './settings.js';
 import { createCueHistory } from './cue-history.js';
+import { personalKey } from './account-client.js';
+import { mountAccount } from './account.js';
 
 const $ = (id) => document.getElementById(id);
-const storageKey = 'prism-stage.show.v1';
+// With sign-in on, each person's in-browser copy is kept apart on a shared computer.
+const LEGACY_SHOW_KEY = 'prism-stage.show.v1';
+const storageKey = personalKey(LEGACY_SHOW_KEY);
 const autosave = createAutosave(storageKey, {
   overflow: snapshotStore,
   describe(raw) {
@@ -111,7 +115,7 @@ const PAGE_KEY = 'prism-stage.page';
 const tempoDetector = createTempoDetector();
 let tempoCheck = 0;
 // Crash-safe resume: the live position, written every couple of seconds.
-const LIVE_KEY = 'prism-stage.live.v1';
+const LIVE_KEY = personalKey('prism-stage.live.v1');
 let liveSavedAt = 0;
 const signal = createInput($('audio-player'), (message) => {
   syncInput();
@@ -1481,6 +1485,28 @@ function bind() {
     if (await isZip(file)) return openPackage(file, rev);
     if (file.size > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
     await openShow(await file.text(), rev);
+  });
+  mountAccount({
+    showText: () => JSON.stringify(showObject()),
+    showName: () => $('show-name').value.trim() || 'Studio session',
+    async openText(text) {
+      const rev = ++showRevision;
+      try {
+        return await openShow(text, rev);
+      } catch (e) {
+        if (rev === showRevision) notify('The show could not be opened. ' + e.message);
+        return false;
+      }
+    },
+    notify,
+    legacyText() {
+      if (storageKey === LEGACY_SHOW_KEY) return null;
+      try {
+        return localStorage.getItem(LEGACY_SHOW_KEY);
+      } catch {
+        return null;
+      }
+    },
   });
   $('recover').onclick = async () => {
     const copy = autosave.recovery();

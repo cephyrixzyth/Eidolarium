@@ -6,7 +6,7 @@ Docker Hub also publishes the same image as `cephyrixzyth/prism-stage:latest`, o
 
 The browser does the rendering and keeps shows, media, and settings in its own storage. Export shows with media for backup or transfer. Use one consistent browser address. A change of hostname, port, or protocol creates a separate storage origin.
 
-For camera, microphone, Web MIDI, WebRTC receivers, and local clip storage, the browser needs HTTPS (or localhost). There are two ways to get it: the server's built-in HTTPS, or a reverse proxy in front of plain HTTP. Use access control at a proxy before sharing the studio beyond a trusted network.
+For camera, microphone, Web MIDI, WebRTC receivers, and local clip storage, the browser needs HTTPS (or localhost). There are two ways to get it: the server's built-in HTTPS, or a reverse proxy in front of plain HTTP. Turn on [sign-in](#sign-in-and-saved-shows), or use access control at a proxy, before sharing the studio beyond a trusted network.
 
 ## Built-in HTTPS
 
@@ -39,6 +39,36 @@ In self-signed mode, Prism Stage makes a small certificate authority of its own 
 Only install it on devices you control. Anyone holding the `prism-stage-ca.key` file in the config folder could make certificates those devices trust, so keep that folder private. The authority lasts ten years. The server certificate lasts 397 days and is renewed automatically on a start within 30 days of expiry, or when `PRISM_TLS_NAMES` changes. Devices do not need to install anything again for either.
 
 Changing from `http://` to `https://` gives the browser a new storage origin, so export your shows first and import them at the new address.
+
+## Sign-in and saved shows
+
+Sign-in is off by default. Turn it on when several people use one server, or when the studio is reachable by people who should not use it. Every page then asks for a name and password, and each person gets **My shows** in the side bar: shows they save there are kept on the server, so they can open them again from any browser.
+
+| Variable | What it does |
+| --- | --- |
+| `PRISM_ACCOUNTS=on` | Ask everyone to sign in, and keep each person's shows on the server. |
+| `PRISM_ADMIN_USER` and `PRISM_ADMIN_PASSWORD` | Create the first administrator at startup, when nobody has an account yet. Ignored after that, so you can remove them once you have signed in. |
+
+Accounts and saved shows are kept in `/config/accounts.db`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back that file up with your appdata.
+
+If you do not set an administrator, the server log shows a setup code such as `Sign-in is on and nobody has an account yet. Open the studio and use setup code 4F2A-91C0-7B3E`. Open the studio, enter that code, and choose the administrator name and password.
+
+The administrator adds people under **My shows > Manage people**, and can give someone a new password or remove them (with their saved shows). Everyone can change their own password there. Passwords are stored as scrypt hashes, sign-ins last 30 days, and repeated wrong passwords make the server pause sign-ins for that name for 15 minutes. If the only administrator forgets their password, set a new one from the Unraid console:
+
+```
+docker exec -it prism-stage python accounts.py reset-password NAME
+```
+
+`python accounts.py create-user NAME --admin` and `python accounts.py list` work the same way.
+
+Things to know:
+
+- Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings. Local video clips stay in the browser that imported them. Use **Export show** with media to move clips between computers.
+- The studio still keeps a working copy in the browser as you edit, separately for each person, so two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.
+- Projector receivers, the phone remote and output windows on other devices are pages of the studio too, so each of those devices signs in once.
+- Use sign-in together with HTTPS (built-in or a proxy), so passwords are not sent in plain text.
+
+The workstation launcher takes `--accounts` and `--accounts-db FILE` (default `~/.prism-stage/accounts.db`).
 
 ## HTTPS through a reverse proxy
 

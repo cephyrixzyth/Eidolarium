@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#111412" />
+    <link rel="icon" href="mark.svg" />
+    <title>Prism Stage · Sign in</title>
+    <style>
+      @font-face {
+        font-family: DM Sans;
+        src: url(fonts/dm-sans.ttf);
+      }
+      @font-face {
+        font-family: Instrument Serif;
+        src: url(fonts/instrument-serif.ttf);
+      }
+      :root {
+        color-scheme: dark;
+        --bg: #111412;
+        --panel: #191d1a;
+        --input: #222723;
+        --line: #343a33;
+        --ink: #ecede4;
+        --muted: #a5ada1;
+        --accent: #e8ba7c;
+        --bad: #e59a8c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        color: var(--ink);
+        font: 15px/1.45 'DM Sans', system-ui, sans-serif;
+      }
+      main {
+        width: min(380px, calc(100vw - 32px));
+        padding: 32px 28px 28px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 22px;
+      }
+      h1 {
+        margin: 0;
+        font: 400 30px/1.1 'Instrument Serif', Georgia, serif;
+      }
+      p {
+        margin: 0 0 18px;
+        color: var(--muted);
+      }
+      label {
+        display: block;
+        margin: 0 0 14px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      input {
+        display: block;
+        width: 100%;
+        margin-top: 6px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--input);
+        color: var(--ink);
+        font: inherit;
+      }
+      input:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button {
+        width: 100%;
+        margin-top: 6px;
+        padding: 11px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--accent);
+        color: #1b1710;
+        font: 600 15px 'DM Sans', system-ui, sans-serif;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      #error {
+        min-height: 1.45em;
+        margin: 12px 0 0;
+        color: var(--bad);
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand"><img src="mark.svg" width="38" height="38" alt="" /><h1 id="title">Sign in</h1></div>
+      <p id="intro">Sign in to open the studio and your saved shows.</p>
+      <form id="form" novalidate>
+        <label id="code-field" hidden
+          >Setup code<input id="code" autocomplete="off" spellcheck="false" placeholder="From the server log"
+        /></label>
+        <label>Name<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required /></label>
+        <label id="confirm-field" hidden
+          >Password again<input id="confirm" type="password" autocomplete="new-password"
+        /></label>
+        <button id="submit" type="submit">Sign in</button>
+        <p id="error" role="alert"></p>
+      </form>
+    </main>
+    <script type="module" src="login.js"></script>
+  </body>
+</html>

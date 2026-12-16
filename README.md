@@ -24,7 +24,7 @@ Run `python launch.py` and open `http://127.0.0.1:4863/`. To run a show on one c
 
 Run the browser studio with `docker run -d --name prism-stage -p 4863:4863 ghcr.io/cephyrixzyth/prism-stage:latest` (also on Docker Hub as `cephyrixzyth/prism-stage`), then open port 4863. Images are built for Linux AMD64 and ARM64. An Unraid template is in [`unraid/`](unraid/prism-stage.xml).
 
-Camera, microphone, MIDI and network receivers need HTTPS. v0.3.1 and later have built-in HTTPS: set `PRISM_TLS=self-signed` (or `launch.py --tls self-signed`), or bring your own certificate with `PRISM_TLS_CERT` and `PRISM_TLS_KEY`. See [Docker and Unraid setup](docs/docker-unraid.md) for HTTPS, browser storage, and workstation integrations.
+Camera, microphone, MIDI and network receivers need HTTPS. v0.3.1 and later have built-in HTTPS: set `PRISM_TLS=self-signed` (or `launch.py --tls self-signed`), or bring your own certificate with `PRISM_TLS_CERT` and `PRISM_TLS_KEY`. To have people sign in and keep their shows on the server, set `PRISM_ACCOUNTS=on` (or `launch.py --accounts`). See [Docker and Unraid setup](docs/docker-unraid.md) for HTTPS, sign-in, browser storage, and workstation integrations.
 
 ## Verification
 
