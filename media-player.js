@@ -1,4 +1,4 @@
-import { clamp, withMotion } from './lab-form.js';
+import { withMotion } from './lab-form.js';
 import { mediaTargets, validateMedia, videoTime } from './media-model.js';
 import { prepareImage, prepareClip, onClipStored, openClip, seekVideo } from './media-assets.js';
 import { keepCamera } from './media-camera.js';

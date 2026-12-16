@@ -12,7 +12,6 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import video_in  # noqa: E402
-from video_out import NdiVideoFrame  # noqa: E402
 
 
 class FakeNdiReceive:
