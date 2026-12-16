@@ -221,9 +221,17 @@ def main():
         help="Ask everyone to sign in, and keep each person's shows on this server. Env PRISM_ACCOUNTS=on.")
     parser.add_argument("--accounts-db", default="", metavar="FILE",
         help="Where accounts and saved shows are kept. Default: $PRISM_DATA/accounts.db or ~/.prism-stage/accounts.db.")
+    parser.add_argument("--bridge-lan", action="store_true",
+        default=env("PRISM_BRIDGE", "").strip().lower() in ("lan", "on", "1", "true", "yes"),
+        help="Run the hardware bridge (lights, OSC, Link, NDI, projectors) for signed-in studio pages on "
+             "other computers too. Needs --accounts. Overrides --web-only. Env PRISM_BRIDGE=lan.")
     args=parser.parse_args()
-    if not args.web_only and args.host != "127.0.0.1":
-        parser.error("A non-loopback bind requires --web-only.")
+    if args.bridge_lan:
+        if not args.accounts:
+            parser.error("LAN bridge mode needs sign-in: add --accounts (Docker: PRISM_ACCOUNTS=on).")
+        args.web_only = False
+    elif not args.web_only and args.host != "127.0.0.1":
+        parser.error("A non-loopback bind requires --web-only, or --bridge-lan with --accounts.")
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     tls, ca_pem = tls_context(args, parser)
@@ -238,7 +246,10 @@ def main():
         except Exception as exc:  # A bad admin name or password, or an unwritable folder.
             parser.exit(1, "Cannot start sign-in (%s).\n" % exc)
     base = WebHandler if args.web_only else StudioHandler
-    handler_class = type(base.__name__, (base,), {"accounts": accounts}) if accounts else base
+    extra = {"accounts": accounts} if accounts else {}
+    if args.bridge_lan:
+        extra["lan"] = True
+    handler_class = type(base.__name__, (base,), extra) if extra else base
     handler=functools.partial(handler_class,directory=str(ROOT))
     try:
         server=LocalServer((args.host,args.port),handler)
@@ -262,10 +273,15 @@ def main():
     hub = None if args.web_only else Hub(args.port)
     if hub is not None:
         StudioApi.hub = hub
+        # With sign-in on, phones sign in to the remote with an account, not the PIN.
+        hub.accounts = accounts
     if not args.no_browser and not args.web_only:
         threading.Timer(.25,lambda:webbrowser.open(url)).start()
     if ca_pem:
         print("HTTPS uses a self-signed certificate. To trust it, install "+url+tls_cert.CA_FILE+" on each device.",flush=True)
+    if args.bridge_lan:
+        print("LAN bridge mode: signed-in studio pages on other computers can drive the lights, OSC, Link, NDI and projectors."
+              + ("" if tls else " Turn on HTTPS (PRISM_TLS) or use an HTTPS proxy so sign-in is not sent in plain text."), flush=True)
     print("Prism Stage is ready at "+url+"  |  Ctrl+C stops the server.",flush=True)
     try:
         with server: server.serve_forever()

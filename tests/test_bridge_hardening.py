@@ -1,15 +1,18 @@
 """A faulty packet, another site's page or a restarted launcher must not disturb the show."""
 import http.client
+import json
 import pathlib
 import socket
 import struct
 import sys
+import tempfile
 import threading
 import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+import accounts  # noqa: E402
 import bridge  # noqa: E402
 import launch  # noqa: E402
 import prism_mcp  # noqa: E402
@@ -117,6 +120,43 @@ class StudioRequestTests(unittest.TestCase):
         self.assertEqual(response.status, 204)
         self.assertEqual(response.getheader("X-Frame-Seq"), "7")
 
+    def test_program_snapshot_round_trip(self):
+        jpeg = b"\xff\xd8still\xff\xd9"
+        got = {}
+
+        def ask():
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            conn.request("GET", "/api/snapshot.jpg?width=640")
+            response = conn.getresponse()
+            got["status"], got["type"], got["body"] = response.status, response.getheader("Content-Type"), response.read()
+            conn.close()
+
+        asker = threading.Thread(target=ask)
+        asker.start()
+        command = None
+        for _ in range(100):
+            with self.hub.cond:
+                command = next((c for _, c in self.hub.commands if c.get("type") == "snapshot" and c["id"] in self.hub.snapshots), None)
+            if command:
+                break
+            time.sleep(0.02)
+        self.assertEqual(command["width"], 640)
+        path = "/api/snapshot?id=%d" % command["id"]
+        self.assertEqual(self.request("POST", path, {"Content-Type": "image/jpeg"}, jpeg).status, 403)
+        headers = {"Content-Type": "image/jpeg", "X-Prism-Bridge": "1"}
+        self.assertEqual(self.request("POST", path, headers, b"not a jpeg").status, 415)
+        self.assertEqual(self.request("POST", path, headers, jpeg).status, 200)
+        asker.join(5)
+        self.assertEqual((got["status"], got["type"], got["body"]), (200, "image/jpeg", jpeg))
+        self.assertEqual(self.hub.snapshots, {})
+        self.assertFalse(self.hub.set_snapshot(command["id"], jpeg))
+
+    def test_program_snapshot_needs_a_studio_and_a_sane_width(self):
+        self.assertEqual(self.request("GET", "/api/snapshot.jpg?width=10").status, 400)
+        self.assertEqual(self.request("GET", "/api/snapshot.jpg?width=x").status, 400)
+        self.assertIsNone(self.hub.request_snapshot(320, timeout=0.05))
+        self.assertEqual(self.hub.snapshots, {})
+
     def test_json_that_is_not_an_object_is_answered_not_crashed(self):
         headers = {"Content-Type": "application/json", "X-Prism-Bridge": "1"}
         self.assertEqual(self.request("POST", "/api/tempo", headers, b"[1]").status, 200)
@@ -153,5 +193,159 @@ class SmallRobustnessTests(unittest.TestCase):
         self.assertEqual(failures, [])
 
 
+class RemoteSignInTests(unittest.TestCase):
+    """With sign-in on, the phone remote takes a name and password, not the PIN."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.hub = bridge.Hub(0)
+        self.store = accounts.AccountStore(pathlib.Path(self.tmp.name) / "accounts.db")
+        self.store.create_user("operator", "correct horse 1")
+        self.server = None
+
+    def tearDown(self):
+        if self.server:
+            self.server.shutdown()
+            self.server.server_close()
+        self.hub.close()
+        self.store.close()
+        self.tmp.cleanup()
+
+    def start(self, with_accounts):
+        self.hub.accounts = self.store if with_accounts else None
+        self.server = bridge.RemoteServer(("127.0.0.1", 0), bridge.RemoteHandler, self.hub)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def request(self, method, path, headers=None, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            data = json.dumps(body).encode() if body is not None else None
+            hdrs = dict(headers or {})
+            if data is not None:
+                hdrs["Content-Type"] = "application/json"
+            conn.request(method, path, body=data, headers=hdrs)
+            response = conn.getresponse()
+            raw = response.read()
+            return response.status, json.loads(raw) if raw.startswith(b"{") else raw
+        finally:
+            conn.close()
+
+    def test_account_sign_in_replaces_the_pin(self):
+        self.start(True)
+        self.assertEqual(self.request("GET", "/api/sign-in-kind"), (200, {"signIn": "account"}))
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Pin": self.hub.pin})[0], 401)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": "made-up"})[0], 401)
+        status, body = self.request("POST", "/api/sign-in", body={"username": "operator", "password": "wrong password"})
+        self.assertEqual((status, body["error"]), (403, "Wrong name or password."))
+        self.assertEqual(self.request("POST", "/api/sign-in", body={"username": "operator"})[0], 400)
+        status, body = self.request("POST", "/api/sign-in", body={"username": "operator", "password": "correct horse 1"})
+        self.assertEqual((status, body["name"]), (200, "operator"))
+        token = body["token"]
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": token})[0], 200)
+        self.assertEqual(self.request("GET", "/api/state?token=" + token)[0], 200)
+        status, _ = self.request("POST", "/api/command", {"X-Prism-Token": token}, {"type": "action", "id": "tap"})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.hub.commands[-1][1]["source"], "remote")
+        self.assertIsNone(self.hub.info()["pin"])
+        self.assertEqual(self.hub.info()["remoteSignIn"], "account")
+        self.assertEqual(self.request("POST", "/api/sign-out", {"X-Prism-Token": token})[0], 200)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": token})[0], 401)
+
+    def test_too_many_wrong_passwords_are_slowed_down(self):
+        self.start(True)
+        for _ in range(accounts.FAIL_LIMIT):
+            self.request("POST", "/api/sign-in", body={"username": "operator", "password": "nope nope"})
+        status, _ = self.request("POST", "/api/sign-in", body={"username": "operator", "password": "correct horse 1"})
+        self.assertEqual(status, 429)
+
+    def test_pin_still_works_without_sign_in(self):
+        self.start(False)
+        self.assertEqual(self.request("GET", "/api/sign-in-kind"), (200, {"signIn": "pin"}))
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Pin": self.hub.pin})[0], 200)
+        self.assertEqual(self.request("POST", "/api/sign-in", body={"username": "operator", "password": "correct horse 1"})[0], 404)
+        self.assertEqual(self.hub.info()["pin"], self.hub.pin)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class LanBridgeTests(unittest.TestCase):
+    """LAN bridge mode: signed-in pages on other computers may use the bridge, nobody else."""
+
+    @classmethod
+    def setUpClass(cls):
+        import accounts
+        import subprocess
+        import tempfile
+        cls.subprocess = subprocess
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.store = accounts.open_store(pathlib.Path(cls.folder.name) / "accounts.db", "admin", "admin password",
+                                        log=lambda m: None)
+        cls.token = cls.store.start_session(cls.store.user("admin"))
+        cls.cookie = accounts.SESSION_COOKIE + "=" + cls.token
+        cls.hub = bridge.Hub(0)
+        cls.servers = {}
+        for lan in (False, True):
+            handler = type("StudioHandler", (launch.StudioHandler,),
+                           {"hub": cls.hub, "accounts": cls.store, "lan": lan, "log_message": lambda *a: None})
+            server = launch.LocalServer(("127.0.0.1", 0), handler)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            cls.servers[lan] = server
+
+    @classmethod
+    def tearDownClass(cls):
+        for server in cls.servers.values():
+            server.shutdown()
+            server.server_close()
+        cls.hub.close()
+        cls.store.close()
+        cls.folder.cleanup()
+
+    def request(self, lan, method, path, headers=None, body=None):
+        port = self.servers[lan].server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            # A Host other than loopback is what a page on another computer sends.
+            conn.request(method, path, body=body, headers={"Host": "studio.lan:%d" % port, **(headers or {})})
+            response = conn.getresponse()
+            response.read()
+            return response
+        finally:
+            conn.close()
+
+    def test_other_computers_are_refused_without_lan_mode(self):
+        self.assertEqual(self.request(False, "GET", "/api/info", {"Cookie": self.cookie}).status, 403)
+
+    def test_lan_mode_needs_a_signed_in_page(self):
+        self.assertEqual(self.request(True, "GET", "/api/info").status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {"Cookie": "prism_session=forged"}).status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {"Cookie": self.cookie}).status, 200)
+
+    def test_lan_mode_keeps_the_same_site_checks(self):
+        port = self.servers[True].server_address[1]
+        signed = {"Cookie": self.cookie}
+        self.assertEqual(self.request(True, "GET", "/api/info", {**signed, "Sec-Fetch-Site": "cross-site"}).status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {**signed, "Origin": "http://evil.example"}).status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {**signed, "Origin": "http://studio.lan:%d" % port}).status, 200)
+        write = {**signed, "Content-Type": "application/json"}
+        self.assertEqual(self.request(True, "POST", "/api/tempo", write, b"{}").status, 403, "writes need X-Prism-Bridge")
+        self.assertEqual(self.request(True, "POST", "/api/tempo", {**write, "X-Prism-Bridge": "1"}, b"{}").status, 200)
+
+    def test_requests_through_a_local_proxy_must_sign_in(self):
+        port = self.servers[True].server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            conn.request("GET", "/api/info", headers={"X-Forwarded-For": "192.0.2.7"})
+            self.assertEqual(conn.getresponse().status, 403)
+        finally:
+            conn.close()
+
+    def test_launcher_refuses_lan_mode_without_sign_in(self):
+        script = pathlib.Path(launch.__file__)
+        env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("PRISM_")}
+        result = self.subprocess.run([sys.executable, str(script), "--bridge-lan", "--no-browser", "--host", "0.0.0.0"],
+                                     capture_output=True, text=True, timeout=20, env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("needs sign-in", result.stderr)

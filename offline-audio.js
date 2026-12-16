@@ -2,7 +2,17 @@
 // mirrors what the live AnalyserNode path in audio.js reports (byte spectrum,
 // byte waveform, bass/mid/treble/level, hit and presence) so a scene reacts to
 // a song the same way whether it plays live or renders frame by frame.
-import { bandRanges, crossovers, createOnsetDetector } from './audio-analysis.js';
+import {
+  bandRanges,
+  crossovers,
+  createOnsetDetector,
+  EXTRA_BANDS,
+  bandLevel,
+  logSpectrum,
+  pushHistory,
+  LOG_BANDS,
+  HISTORY_ROWS,
+} from './audio-analysis.js';
 
 const MIN_DB = -100,
   MAX_DB = -30;
@@ -75,7 +85,23 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     waveform = new Uint8Array(fftSize);
   const ranges = bandRanges(crossovers(...edges, sampleRate / 2), fftSize, sampleRate);
   const onset = createOnsetDetector();
-  const signal = { bass: 0, mid: 0, treble: 0, level: 0, hit: 0, presence: 0, spectrum, waveform, sampleRate };
+  const signal = {
+    bass: 0,
+    mid: 0,
+    treble: 0,
+    level: 0,
+    hit: 0,
+    presence: 0,
+    sub: 0,
+    lowMid: 0,
+    highMid: 0,
+    air: 0,
+    spectrum,
+    waveform,
+    sampleRate,
+    logSpectrum: new Uint8Array(LOG_BANDS),
+    history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
+  };
   const avg = ([start, end]) => {
     let sum = 0;
     for (let i = start; i < end; i++) sum += spectrum[i];
@@ -102,6 +128,9 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     signal.bass = avg(ranges.bass);
     signal.mid = avg(ranges.mid);
     signal.treble = avg(ranges.treble);
+    for (const [name, [low, high]] of Object.entries(EXTRA_BANDS))
+      signal[name] = bandLevel(spectrum, low, high, fftSize, sampleRate);
+    pushHistory(signal.history, logSpectrum(spectrum, fftSize, sampleRate, signal.logSpectrum));
     let squares = 0;
     for (const x of waveform) squares += ((x - 128) / 128) ** 2;
     signal.level = Math.min(1, 2 * Math.sqrt(squares / waveform.length));

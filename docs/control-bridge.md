@@ -23,7 +23,9 @@ settings again on its own; there is no need to reload.
 
 The remote has Go, Back and Cut, blackout, fade, freeze, play, tap tempo, autopilot, strobe, scene stepping, the A/B decks, the master dimmer and crossfader, all eight macros, every cue, a scene grid and a text field for the lyrics overlay. **Every action** lists the remaining keyboard actions. The scene grid shows the active playlist, else scenes rated three stars or more, else the scenes in the cue list. A small picture of the program refreshes up to the rate set in **Picture on the remote**.
 
-Anyone on the network who knows the PIN can run the show. Eight wrong PINs from one device lock it out for a minute. The remote port serves only the remote page and its PIN-checked commands, never the studio, files or settings. Turn the remote off when you do not need it. Your computer's firewall may ask to allow Python on the network the first time.
+When sign-in is on (`--accounts`), the remote asks for a Prism Stage name and password instead of the PIN, and **Connection status** says so instead of showing a PIN. The phone stays signed in until you tap **Sign out** on it, and anyone with an account can run the show from it. Eight wrong passwords for one name pause sign-in for that name for up to 15 minutes. The remote port has no HTTPS, so the password crosses the network in plain text: use it on a network you trust, or through a VPN.
+
+Without sign-in, anyone on the network who knows the PIN can run the show. Eight wrong PINs from one device lock it out for a minute. The remote port serves only the remote page and its PIN-checked commands, never the studio, files or settings. Turn the remote off when you do not need it. Your computer's firewall may ask to allow Python on the network the first time.
 
 ## OSC
 
@@ -68,6 +70,10 @@ Set **Send OSC feedback to** and its port to receive changes back: `/prism/scene
 | `perf.crossfader` | A/B crossfader | 0 to 1 |
 | `strobe.rate` | Strobe rate | 0.5 to 20 |
 | `strobe.duty` | Strobe length | 0.05 to 0.9 |
+
+### Clip layers
+
+`/prism/clip/2/5` plays the clip in layer 2, slot 5 of the Live stage's clip layers (sending it again while it plays stops it), `/prism/clip/2/stop` stops layer 2 and `/prism/clip/stop` stops every layer. Over REST the command is `{"type":"clip","layer":1,"slot":4}`, counting from 0; `"slot":null` stops the layer and `"layer":null` stops them all.
 
 ### Actions for `/prism/action`
 
@@ -119,9 +125,10 @@ curl -X POST http://127.0.0.1:4863/api/command \
   -H 'Content-Type: application/json' -H 'X-Prism-Bridge: 1' \
   -d '{"type":"cue","index":0}'
 curl http://127.0.0.1:4863/api/state
+curl -o program.jpg 'http://127.0.0.1:4863/api/snapshot.jpg?width=1280'
 ```
 
-Command shapes: `{"type":"action","id":"blackout"}`, `{"type":"cue","index":0}` (cue 1), `{"type":"scene","id":"<scene id>"}`, `{"type":"macro","index":0,"value":0.5}`, `{"type":"set","target":"look.dimmer","value":0.8}` (add `"normalized":false` for the control's own units) and `{"type":"text","text":"Hello"}`. `GET /api/state` returns the show, scene, cue, cue names, tempo, dimmer, macros and the remote's scene grid. The studio must be open in a browser tab to act on commands.
+Command shapes: `{"type":"action","id":"blackout"}`, `{"type":"cue","index":0}` (cue 1), `{"type":"scene","id":"<scene id>"}`, `{"type":"macro","index":0,"value":0.5}`, `{"type":"set","target":"look.dimmer","value":0.8}` (add `"normalized":false` for the control's own units) and `{"type":"text","text":"Hello"}`. `GET /api/state` returns the show, scene, cue, cue names, tempo, dimmer, macros and the remote's scene grid. The studio must be open in a browser tab to act on commands. `GET /api/snapshot.jpg?width=1280` returns a JPEG still of the program output, 64 to 3840 pixels wide with the program's shape kept; it answers 503 when no studio tab replies within four seconds.
 
 ## AI assistants (MCP)
 
@@ -130,7 +137,7 @@ Command shapes: `{"type":"action","id":"blackout"}`, `{"type":"cue","index":0}` 
 - **Claude Code:** `claude mcp add prism-stage -- python3 /path/to/prism-stage/prism_mcp.py`
 - **Claude Desktop and other clients:** add a stdio server whose command is `python3` (on Windows `py`) with the argument `/path/to/prism-stage/prism_mcp.py`.
 
-The assistant can read the show state (scene, cue list, tempo, dimmer, macros and scene ids), take a cue by number, run the remote-safe actions listed above, set any control from the `/prism/set` table, move a macro, load a scene, show a line of text and set the tempo. It cannot open windows, present fullscreen, Learn, or open Settings, for the same reason a remote controller cannot. If the studio is on another port, set `PRISM_URL`, for example `PRISM_URL=http://127.0.0.1:4870/`. The Docker image is web-only and has no REST API, so run the launcher on the workstation.
+The assistant can read the show state (scene, cue list, tempo, dimmer, macros and scene ids), take a cue by number, run the remote-safe actions listed above, set any control from the `/prism/set` table, move a macro, load a scene, show a line of text, set the tempo, and look at a still of the program output to check the result of a change. It cannot open windows, present fullscreen, Learn, or open Settings, for the same reason a remote controller cannot. If the studio is on another port, set `PRISM_URL`, for example `PRISM_URL=http://127.0.0.1:4870/`. The Docker image is web-only and has no REST API, so run the launcher on the workstation.
 
 ## Lights (DMX)
 

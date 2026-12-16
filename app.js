@@ -32,10 +32,15 @@ import {
   addClipReferences,
   collectHashes,
   getClipRecord,
+  onClipServerError,
   scheduleClipGarbageCollection,
+  openClip,
+  prepareClip,
   snapshotStore,
   storeClip,
 } from './media-assets.js';
+import { CLIP_LAYERS, createClipPlayer, defaultClipGrid } from './clip-layers.js';
+import { mountClipGrid } from './clip-grid-ui.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
@@ -54,11 +59,14 @@ import { createFrameClock } from './frame-clock.js';
 import { createTempoDetector } from './tempo-detect.js';
 import { mountAudioControls } from './audio-controls.js';
 import { audioTempoActive, createMidiClock } from './tempo-clock.js';
-import { cueFade, createTakeScheduler, shouldAdvance } from './cue-timing.js';
+import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cue-timing.js';
 import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
 import { createNoticeLog, noticeTime } from './notice-log.js';
+import { importReport, reportSummary, shadertoyReport } from './import-report.js';
+import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js';
+import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
 import { createPerfHud, scaledSize } from './perf-hud.js';
@@ -94,6 +102,7 @@ const state = {
   cueOrder: 'ordered',
   clockOrigin: '00:00:00:00',
   network: defaultNetworkSettings(),
+  clipGrid: defaultClipGrid(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
   playing: true,
@@ -227,7 +236,21 @@ let time = 0,
   noticeTimer = 0,
   storageWarning = false,
   savedElsewhereNoted = false;
-let projection, remote, editor, workshop, recording, midi, presetBrowser, browserTask, local, settingsPage, perf;
+let projection, remote, editor, workshop, recording, midi, presetBrowser, browserTask, local, settingsPage, perf, clipUi;
+// Video loops played over the running scene (clip-layers.js), from the live stage's clip grid.
+const clipPlayer = createClipPlayer({
+  async load(asset) {
+    const source = await prepareClip(asset);
+    return source ? openClip(source.blob) : null;
+  },
+  delay: (mode) =>
+    quantizeDelay(local?.beatInfo(), mode, settings.get('tempo.beatsPerBar') || 4),
+  onError: (e) => notify('A clip could not play. ' + (e?.message || '')),
+  onChange: () => {
+    dirty = true;
+    clipUi?.render();
+  },
+});
 let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
@@ -372,6 +395,7 @@ function showObject() {
     assets: state.assets.map(packAsset),
     projection: projection.serialize(),
     network: { ...state.network },
+    clipGrid: state.clipGrid,
   };
 }
 // Writes only when this tab has its own edits, so an untouched or stale tab
@@ -1277,7 +1301,10 @@ function applyShow(show) {
     cueOrder: show.cueOrder,
     clockOrigin: show.clockOrigin,
     network: show.network,
+    clipGrid: show.clipGrid,
   });
+  clipPlayer.sync(state.clipGrid);
+  clipUi?.render();
   cueHistory.reset(state.cues);
   syncUndo();
   $('show-name').value = show.name;
@@ -1304,7 +1331,7 @@ function applyShow(show) {
 }
 async function loadPreset(file, rev) {
   const ext = file.name.split('.').pop().toLowerCase();
-  const kind = {
+  let kind = {
     milk: 'milk',
     milk2: 'milk2',
     flame: 'flame',
@@ -1314,18 +1341,25 @@ async function loadPreset(file, rev) {
     json: 'artwork',
     prismart: 'artwork',
   }[ext];
-  if (!kind) throw new Error('Choose a Prism artwork, MilkDrop, flame XML, or ISF fragment file.');
+  if (!kind) throw new Error('Choose a Prism artwork, MilkDrop, flame XML, ISF fragment or Shadertoy file.');
   const sizeLimit =
     kind === 'artwork' ? MAX_SHOW * 2 : kind === 'milk2' ? MAX_FILE * 2 + 32000 : MAX_FILE;
   if (file.size > sizeLimit) throw new Error('Preset exceeds the source size limit.');
   if (state.assets.length >= 64) throw new Error('A show can contain up to 64 imported scenes.');
-  const raw = await file.text(),
-    asset = {
-      kind,
-      source: raw,
-      id: 'user-' + studioId(),
-      name: file.name.replace(/\.[^.]+$/, '').slice(0, 96) || 'Imported preset',
-    };
+  const raw = await file.text();
+  // Shadertoy code in a .fs/.frag file, or a Shadertoy JSON export (with buffers),
+  // becomes an ISF shader scene.
+  const toy = (kind === 'shader' || kind === 'artwork') && isShadertoy(raw);
+  if (toy) kind = 'shader';
+  const asset = {
+    kind,
+    source: toy ? fromShadertoy(raw) : raw,
+    id: 'user-' + studioId(),
+    name:
+      (toy && String(shadertoyJson(raw)?.info?.name || '').slice(0, 96)) ||
+      file.name.replace(/\.[^.]+$/, '').slice(0, 96) ||
+      'Imported preset',
+  };
   let entry;
   const asArtwork = async (model) =>
     imported({ ...asset, kind: 'artwork', source: JSON.stringify(model) });
@@ -1357,12 +1391,19 @@ async function loadPreset(file, rev) {
   else entry = await imported(asset);
   if (rev !== showRevision) return;
   commitAsset(entry);
+  // What came through from the other tool; anything that differs opens the report.
+  const report = toy ? shadertoyReport(raw) : importReport(kind, raw);
   notify(
     'Imported ' +
       entry.name +
       '.' +
-      (entry.descriptor.warnings?.length ? ' ' + entry.descriptor.warnings.join(' ') : ''),
+      (report
+        ? ' ' + reportSummary(report)
+        : entry.descriptor.warnings?.length
+          ? ' ' + entry.descriptor.warnings.join(' ')
+          : ''),
   );
+  if (report && (report.changed.length || report.dropped.length)) showImportReport(entry.name, report);
 }
 function commitAsset(entry, { live = true, thumbnail } = {}) {
   if (entry.source.length > (entry.kind === 'artwork' ? MAX_SHOW : MAX_FILE))
@@ -1849,6 +1890,8 @@ function animate(stamp) {
       if (local.frozen) mixer.display(state.blackout);
       else mixer.render(time, dt, a, state.blackout);
       perf.composite(time, a, state.blackout, local.frozen, stamp);
+      clipPlayer.setFrozen(local.frozen);
+      clipPlayer.draw(preview, state.clipGrid, { black: state.blackout, now: stamp });
       masterFx?.apply(state.blackout, time, a);
       local.postProcess(state.blackout);
       perf.limit(state.blackout, stamp);
@@ -1929,6 +1972,21 @@ async function start() {
     .catch(() => {
       $('performance-midi').textContent = 'MIDI controls unavailable.';
     });
+  clipUi = mountClipGrid({
+    host: $('clip-grid-host'),
+    player: clipPlayer,
+    getGrid: () => state.clipGrid,
+    change(grid, options) {
+      state.clipGrid = grid;
+      changed(options);
+    },
+    store: (file) => storeClip(file),
+    async poster(asset) {
+      const source = await prepareClip(asset);
+      return source?.poster ? source.poster.toDataURL('image/jpeg', 0.7) : '';
+    },
+    notify,
+  });
   recording = createRecording({
     getCanvas: () => preview,
     input: signal,
@@ -2160,6 +2218,9 @@ async function start() {
   // has referenced for the grace period.
   addClipReferences(() => (projection ? showObject() : null));
   scheduleClipGarbageCollection();
+  onClipServerError(({ detail }) =>
+    notify('A video clip could not be copied to your account on the server. ' + detail.message),
+  );
   frameClock.start();
   if (rigImport === 'applied') notify('Rig file applied.');
   else if (rigImport === 'failed') notify('Could not apply the rig file. Check browser storage and try importing again.');
@@ -2230,6 +2291,15 @@ function mountConnections() {
       if (settings.get('tempo.detect')) settings.set('tempo.detect', false);
     },
     beat: markBeat,
+    // Clip layers from OSC, REST or the MCP server; returns an error message or ''.
+    clip(layer, slot) {
+      if (layer === null) return clipPlayer.stopAll(), '';
+      if (!Number.isInteger(layer) || layer < 0 || layer >= CLIP_LAYERS) return 'There is no clip layer ' + (layer + 1) + '.';
+      if (slot === null) return clipPlayer.stop(layer), '';
+      if (!state.clipGrid.layers[layer].slots[slot]) return 'Layer ' + (layer + 1) + ' has no clip in slot ' + (slot + 1) + '.';
+      clipPlayer.trigger(state.clipGrid, layer, slot);
+      return '';
+    },
   };
   bridge = createBridge({
     settings,

@@ -1,5 +1,7 @@
 import { feedbackLantern } from './feedback-lantern.js';
 import { fromShadertoy, isShadertoy } from './shadertoy-import.js';
+import { shadertoyReport } from './import-report.js';
+import { LOG_BANDS, HISTORY_ROWS } from './audio-analysis.js';
 
 // ISF 2 generator/filter subset. Each offscreen pass owns two textures so it can
 // sample the previous frame while writing its next result.
@@ -52,6 +54,9 @@ const reserved = new Set([
   'prismAudio',
   'prismControls',
   'prismBeat',
+  'prismSpectrum',
+  'prismSpectrumHistory',
+  'prismBlack',
   'main',
   'constructor',
   'prototype',
@@ -110,9 +115,10 @@ function schema(source) {
       !p ||
       typeof p !== 'object' ||
       Array.isArray(p) ||
-      Object.keys(p).some((key) => !['TARGET', 'PERSISTENT'].includes(key))
+      Object.keys(p).some((key) => !['TARGET', 'PERSISTENT', 'FLOAT'].includes(key)) ||
+      (p.FLOAT !== undefined && typeof p.FLOAT !== 'boolean')
     )
-      throw new Error('This renderer supports RGBA8 passes at the canvas resolution.');
+      throw new Error('This renderer supports RGBA8 and FLOAT passes at the canvas resolution.');
     if (k === passes.length - 1) {
       if (p.TARGET) throw new Error('The final pass must draw to the canvas.');
     } else addName(p.TARGET);
@@ -186,6 +192,7 @@ function player(canvas, s, prepared, options = {}) {
   let program,
     buffer,
     framebuffer,
+    spectrumTextures,
     lastTime = null,
     frame = 0;
   const textures = [],
@@ -209,7 +216,10 @@ function player(canvas, s, prepared, options = {}) {
       throw new Error(gl.getShaderInfoLog(sh).slice(0, 900));
     return sh;
   }
-  function texture(width, height) {
+  // FLOAT passes keep values outside 0..1 (simulations, Shadertoy buffers) where
+  // the GPU can render to half floats, and fall back to RGBA8 elsewhere.
+  const floatTargets = Boolean(gl.getExtension('EXT_color_buffer_float'));
+  function texture(width, height, float = false) {
     const t = gl.createTexture();
     textures.push(t);
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -217,7 +227,9 @@ function player(canvas, s, prepared, options = {}) {
       gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
       gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (float && floatTargets)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     return t;
   }
   const vertex =
@@ -228,7 +240,7 @@ function player(canvas, s, prepared, options = {}) {
       ...passes.filter((p) => p.TARGET).map((p) => 'uniform sampler2D ' + p.TARGET + ';'),
     ].join('\n');
     const frag =
-      '#version 300 es\nprecision highp float;precision highp int;in vec2 isf_FragNormCoord;out vec4 outColor;uniform vec2 RENDERSIZE;uniform float TIME,TIMEDELTA;uniform int FRAMEINDEX,PASSINDEX;uniform vec4 DATE,prismAudio,prismControls,prismBeat;\n#define gl_FragColor outColor\n#define IMG_NORM_PIXEL(s,p) texture(s,p)\n#define IMG_THIS_NORM_PIXEL(s) texture(s,isf_FragNormCoord)\n#define IMG_PIXEL(s,p) texture(s,(p)/vec2(textureSize(s,0)))\n#define IMG_SIZE(s) vec2(textureSize(s,0))\n' +
+      '#version 300 es\nprecision highp float;precision highp int;in vec2 isf_FragNormCoord;out vec4 outColor;uniform vec2 RENDERSIZE;uniform float TIME,TIMEDELTA;uniform int FRAMEINDEX,PASSINDEX;uniform vec4 DATE,prismAudio,prismControls,prismBeat;uniform sampler2D prismSpectrum,prismSpectrumHistory,prismBlack;\n#define gl_FragColor outColor\n#define IMG_NORM_PIXEL(s,p) texture(s,p)\n#define IMG_THIS_NORM_PIXEL(s) texture(s,isf_FragNormCoord)\n#define IMG_PIXEL(s,p) texture(s,(p)/vec2(textureSize(s,0)))\n#define IMG_SIZE(s) vec2(textureSize(s,0))\n' +
       uniforms +
       '\n#line 1\n' +
       body;
@@ -249,18 +261,20 @@ function player(canvas, s, prepared, options = {}) {
     for (const p of passes)
       if (p.TARGET)
         targets.set(p.TARGET, {
-          read: texture(w, h),
-          write: texture(w, h),
+          read: texture(w, h, p.FLOAT),
+          write: texture(w, h, p.FLOAT),
           persistent: !!p.PERSISTENT,
         });
     for (const i of inputs) if (types[i.TYPE] === 'sampler2D') sources.set(i.NAME, texture(1, 1));
+    spectrumTextures = { prismSpectrum: texture(1, 1), prismSpectrumHistory: texture(1, 1), prismBlack: texture(1, 1) };
   } catch (e) {
     dispose();
     throw e;
   }
   const ctx = canvas.getContext('2d', { alpha: true }),
     locations = new Map(),
-    bytes = new Uint8Array(512 * 4);
+    bytes = new Uint8Array(512 * 4),
+    silence = new Uint8Array(LOG_BANDS * HISTORY_ROWS);
   const u = (n) => {
     if (!locations.has(n)) locations.set(n, gl.getUniformLocation(program, n));
     return locations.get(n);
@@ -348,6 +362,37 @@ function player(canvas, s, prepared, options = {}) {
         else if (i.TYPE === 'bool' || i.TYPE === 'long') gl.uniform1i(loc, Number(v));
         else gl.uniform1f(loc, v);
       }
+      // Log-frequency spectrum (64 x 1) and its last 64 frames (64 x 64, newest
+      // row at the bottom, y = 0), bound only when the shader reads them.
+      // prismBlack is an empty texture for channels with nothing connected.
+      const black = u('prismBlack');
+      if (black) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, spectrumTextures.prismBlack);
+        gl.uniform1i(black, unit++);
+      }
+      for (const [name, data, rows] of [
+        ['prismSpectrum', a.logSpectrum, 1],
+        ['prismSpectrumHistory', a.history, HISTORY_ROWS],
+      ]) {
+        const loc = u(name);
+        if (!loc) continue;
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, spectrumTextures[name]);
+        const ok = data?.length === LOG_BANDS * rows;
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.LUMINANCE,
+          LOG_BANDS,
+          rows,
+          0,
+          gl.LUMINANCE,
+          gl.UNSIGNED_BYTE,
+          ok ? data : silence.subarray(0, LOG_BANDS * rows),
+        );
+        gl.uniform1i(loc, unit++);
+      }
       for (let k = 0; k < passes.length; k++) {
         const p = passes[k],
           tgt = targets.get(p.TARGET);
@@ -372,7 +417,7 @@ function player(canvas, s, prepared, options = {}) {
 function mount(host, initial, edit, context = {}) {
   let s = structuredClone(initial);
   host.innerHTML =
-    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option></select></label><label>Import ISF or Shadertoy file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt"></label></div><p class="ws-hint">Paste ISF source, or single-pass Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). prismBeat holds beat phase, bar phase, BPM and hit.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
+    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option></select></label><label>Import ISF or Shadertoy file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><p class="ws-hint">Paste ISF source, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. prismBeat holds beat phase, bar phase, BPM and hit. prismSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and prismSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
   const q = (k) => host.querySelector('[data-s="' + k + '"]');
   function refresh() {
     q('source').value = s.source;
@@ -420,12 +465,15 @@ function mount(host, initial, edit, context = {}) {
   function apply(src) {
     try {
       const converted = isShadertoy(src);
+      const report = converted ? shadertoyReport(src) : null;
       if (converted) src = fromShadertoy(src);
       const checked = validate({ source: src, values: {} });
       s = checked;
       edit(structuredClone(s));
       refresh();
-      q('status').textContent = converted ? 'Shadertoy code wrapped as ISF.' : '';
+      q('status').textContent = report
+        ? [report.format === 'Shadertoy multipass shader' ? 'Shadertoy export converted to a multipass ISF shader.' : 'Shadertoy code wrapped as ISF.', ...report.changed, ...report.dropped].join(' ')
+        : '';
     } catch (e) {
       q('status').textContent = e.message;
     }
@@ -442,8 +490,8 @@ function mount(host, initial, edit, context = {}) {
   };
   q('file').onchange = async () => {
     const f = q('file').files[0];
-    if (f && f.size <= 128000) apply(await f.text());
-    else q('status').textContent = 'Choose an ISF file under 128 KB.';
+    if (f && f.size <= 512000) apply(await f.text());
+    else q('status').textContent = 'Choose an ISF or Shadertoy file under 500 KB.';
   };
   q('download').onclick = () => {
     const a = document.createElement('a');

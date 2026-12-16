@@ -12,7 +12,13 @@ const el = (tag, props = {}, ...children) => {
 const when = (seconds) =>
   new Date(seconds * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const size = (bytes) =>
-  bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? Math.round(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB';
+  bytes < 1024
+    ? bytes + ' B'
+    : bytes < 1048576
+      ? Math.round(bytes / 1024) + ' KB'
+      : bytes < 1073741824
+        ? (bytes / 1048576).toFixed(1) + ' MB'
+        : (bytes / 1073741824).toFixed(1) + ' GB';
 
 /**
  * showText(): the current show as JSON text. showName(): its name.
@@ -42,6 +48,31 @@ export async function mountAccount({ showText, showName, openText, notify, legac
   const message = el('p', { className: 'account-message', role: 'status' });
   const saveButton = el('button', { type: 'button', className: 'account-primary' });
   const legacyButton = el('button', { type: 'button', className: 'account-legacy', hidden: true });
+  // Video clips are copied to the account as they are used (media-assets.js).
+  const clipLine = el('span', { className: 'account-meta' });
+  const pruneButton = el('button', { type: 'button', hidden: true }, 'Remove clips no saved show uses');
+  const clipsSection = el('p', { className: 'account-clips', hidden: true }, clipLine, ' ', pruneButton);
+  pruneButton.onclick = async () => {
+    const keep = [...new Set(showText().match(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g) || [])];
+    try {
+      const result = await request('clips/prune', { keep });
+      say(result.removed ? 'Removed ' + result.removed + ' unused clips (' + size(result.bytes) + ').' : 'Every clip is in use.');
+      refreshClips();
+    } catch (e) {
+      say(e.message, true);
+    }
+  };
+  async function refreshClips() {
+    try {
+      const { clips, bytes, quota } = await request('clips');
+      clipsSection.hidden = false;
+      clipLine.textContent =
+        'Video clips on the server: ' + clips.length + ' (' + size(bytes) + ' of ' + size(quota) + ')';
+      pruneButton.hidden = !clips.length;
+    } catch {
+      clipsSection.hidden = true;
+    }
+  }
   const say = (text, bad = false) => {
     message.textContent = text;
     message.classList.toggle('bad', bad);
@@ -166,6 +197,7 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     el('div', { className: 'account-save' }, saveButton, legacyButton),
     message,
     list,
+    clipsSection,
     el('footer', {}, passwordToggle, peopleToggle, signOut),
     passwordForm,
     peopleSection,
@@ -174,6 +206,7 @@ export async function mountAccount({ showText, showName, openText, notify, legac
   close.onclick = () => dialog.close();
 
   async function refresh() {
+    refreshClips();
     saveButton.textContent = 'Save “' + showName() + '” to my account';
     const legacy = legacyText();
     let legacyName = '';

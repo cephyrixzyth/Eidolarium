@@ -16,6 +16,15 @@ Choose the source under **Audio input** on the Live stage:
 
 Every scene receives two new values: `hit`, a pulse that jumps to 1 on each detected onset and decays, and `presence`, a slow average of how loud the music has been.
 
+LFOs can also follow four fixed bands that do not move with the crossovers: **sub bass** (20 to 60 Hz), **low mids** (250 to 500 Hz), **high mids** (2 to 4 kHz) and **air** (8 to 16 kHz). Pick them as the LFO shape, for example sub bass on scale and air on saturation.
+
+Shaders (ISF, Shadertoy and the Shader Lab) can read two more audio textures without declaring them:
+
+- `prismSpectrum`: 64 bands spaced evenly in pitch from 30 Hz to 16 kHz, so the low end gets as much room as the highs. Read it with `texture(prismSpectrum, vec2(x, 0.5)).r`.
+- `prismSpectrumHistory`: the same 64 bands for the last 64 frames, the newest at the bottom (`y = 0`) and older ones above it, for waterfalls and trails. `texture(prismSpectrumHistory, vec2(x, y)).r`.
+
+The older `audioFFT` inputs and Shadertoy's `iChannel0` still get the linear spectrum, so existing shaders look the same.
+
 ## Tempo
 
 Tap tempo, the BPM readout and the autopilot are on the Live stage. In *Settings › Tempo and autopilot*:
@@ -66,6 +75,16 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - CRT screen: a curved tube with scanlines, an RGB aperture mask and darker edges, from subtle to full
 
 **Shift X** turns every master effect off. Each slider has an id, so **Learn** can map them to MIDI knobs or keys.
+
+## Clip layers
+
+**Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
+
+- Tap a clip to play it on its layer, and tap it again to stop. A layer plays one clip at a time, so tapping another clip on the same layer replaces it. **Stop all** clears every layer.
+- Each layer has its own opacity and blend mode (Screen, Add, Normal, Multiply, Overlay, Difference, Lighten). Layer 3 is drawn on top.
+- **Start** sets when a tapped clip begins: at once, on the next beat or on the next bar of the current tempo source. A clip waiting for its beat flashes.
+- Clips fill the program without stretching, loop, and are drawn before the master effects, so blackout, the master look, outputs and recordings all include them. Freeze pauses them.
+- The grid is saved with the show and goes into exported show packages. Which clips are playing is not saved.
 
 ## Text and lyrics
 
@@ -132,7 +151,9 @@ Open **Show preflight** on Stage and run the check. It reports missing stored cl
 
 ## Shadertoy import
 
-In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Prism wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Multi-buffer shaders need converting by hand. Keep the original author's credit and licence.
+In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Prism wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Keep the original author's credit and licence: Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise.
+
+Shaders with buffers come in as a Shadertoy JSON export (the format the Shadertoy API returns, with `renderpass` listing Common, Buffers A to D and Image). Import the `.json` file with **Import preset** in the scene library, or load or paste it in the ISF shader layer. Each buffer becomes a render pass that keeps its last frame in a half-float texture at the output size, so feedback, particle and fluid shaders work. Each pass's channels follow the export: a buffer reads that buffer, music and microphone channels read the audio spectrum, webcam, video and texture channels read the layer below, and keyboard or empty channels read black. Filter, wrap and flip settings are not applied, cubemaps and the Sound pass are not supported, and `iMouse` stays at zero. The import report lists what changed.
 
 ## Prism into OBS, Zoom, streams and NDI
 
