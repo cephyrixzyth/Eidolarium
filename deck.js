@@ -44,7 +44,9 @@ export function makeDeck(scene, size, controls, liveMacros) {
   };
 }
 
-export function createMixer(program) {
+// onSceneError(deck, error) is called once when a scene throws while drawing.
+// The program then holds the last good picture instead of stopping the show.
+export function createMixer(program, { onSceneError } = {}) {
   const ctx = program.getContext('2d', { alpha: false });
   const mix = document.createElement('canvas');
   const brush = mix.getContext('2d', { alpha: false });
@@ -90,13 +92,29 @@ export function createMixer(program) {
   }
   function render(t, dt, audio, black) {
     if (!active) return;
-    active.render(t, audio);
+    if (!active.failed) {
+      try {
+        active.render(t, audio);
+      } catch (e) {
+        active.failed = e || new Error('Unknown error');
+        onSceneError?.(active, active.failed);
+      }
+    }
     elapsed += dt;
     if (elapsed >= fadeLength) clearOutgoing();
     if (outgoing) {
-      outgoing.render(t, audio);
+      try {
+        outgoing.render(t, audio);
+      } catch {
+        // The scene being faded out has nothing left to show; finish the fade at once.
+        clearOutgoing();
+      }
+    }
+    if (outgoing && active.failed) brush.drawImage(outgoing.canvas, 0, 0, mix.width, mix.height);
+    else if (outgoing)
       drawTransition(brush, outgoing.canvas, active.canvas, elapsed / fadeLength, style.transition, style.curve, mix.width, mix.height);
-    } else brush.drawImage(active.canvas, 0, 0, mix.width, mix.height);
+    else if (!active.failed) brush.drawImage(active.canvas, 0, 0, mix.width, mix.height);
+    // A failed scene leaves the last good picture in the mix.
     display(black);
   }
   function display(black) {

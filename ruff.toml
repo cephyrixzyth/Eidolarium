@@ -1,0 +1,8 @@
+# Lint for the launcher and tools. CI runs `ruff check .`.
+# Only checks that catch real faults: syntax errors, undefined names, unused
+# imports and variables (Pyflakes). Formatting is left alone.
+line-length = 140
+extend-exclude = ["vendor", "docs/history"]
+
+[lint]
+select = ["E9", "F"]

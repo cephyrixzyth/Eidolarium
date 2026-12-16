@@ -75,9 +75,29 @@
             >/</span
           ><span id="page-crumb">Live stage</span>
         </div>
-        <span class="connection"
-          ><span class="dot"></span><span id="output-count">0 outputs open</span></span
-        >
+        <div class="mast-tools">
+          <span class="connection"
+            ><span class="dot"></span><span id="output-count">0 outputs open</span></span
+          >
+          <button
+            id="notice-log-button"
+            class="icon-button notice-log-button"
+            title="Recent messages"
+            aria-label="Recent messages"
+            aria-expanded="false"
+            aria-controls="notice-log"
+          >
+            <i data-icon="bell"></i><span id="notice-log-count" class="notice-log-count" hidden></span>
+          </button>
+          <section id="notice-log" class="notice-log" aria-label="Recent messages" hidden>
+            <div class="notice-log-head">
+              <strong>Recent messages</strong>
+              <button id="notice-log-clear" class="secondary">Clear</button>
+            </div>
+            <ol id="notice-log-list"></ol>
+            <p id="notice-log-empty" class="notice-log-empty">No messages yet.</p>
+          </section>
+        </div>
       </header>
       <div class="content">
         <div class="view-header">
