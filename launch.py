@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
+from accounts import AccountApi, default_path as default_accounts_path, open_store
 from bridge import Hub, StudioApi
 import tls_cert
 
@@ -72,7 +73,7 @@ def runtime_asset(url_path):
         return None
     return resolved
 
-class WebHandler(http.server.SimpleHTTPRequestHandler):
+class WebHandler(AccountApi, http.server.SimpleHTTPRequestHandler):
     server_version = "PrismStage/1"
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js":"text/javascript", ".mjs":"text/javascript", ".webp":"image/webp", ".wasm":"application/wasm", ".tflite":"application/octet-stream", ".task":"application/octet-stream"}
     def send_head(self):
@@ -92,6 +93,15 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
     def list_directory(self, path):
         self.send_error(404, "Not found")
         return None
+    def do_GET(self):
+        if not self.handle_account("GET"):
+            super().do_GET()
+    def do_HEAD(self):
+        if not self.handle_account("HEAD"):
+            super().do_HEAD()
+    def do_POST(self):
+        if not self.handle_account("POST"):
+            self.send_error(404, "Not found")
     def end_headers(self):
         self.send_header("Cache-Control","no-cache")
         super().end_headers()
@@ -101,10 +111,10 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
 
 class StudioHandler(StudioApi, WebHandler):
     def do_GET(self):
-        if not self.handle_api("GET"):
-            super().do_GET()
+        if not (self.handle_account("GET") or self.handle_api("GET")):
+            http.server.SimpleHTTPRequestHandler.do_GET(self)
     def do_POST(self):
-        if not self.handle_api("POST"):
+        if not (self.handle_account("POST") or self.handle_api("POST")):
             self.send_error(404, "Not found")
 
 class LocalServer(http.server.ThreadingHTTPServer):
@@ -207,6 +217,10 @@ def main():
         help="Extra host names and IP addresses for the self-signed certificate, comma separated. Env PRISM_TLS_NAMES.")
     parser.add_argument("--tls-dir", default="", metavar="DIR",
         help="Where the self-signed files are kept. Default: $PRISM_DATA/tls or ~/.prism-stage/tls.")
+    parser.add_argument("--accounts", action="store_true", default=env("PRISM_ACCOUNTS", "").strip().lower() in ("1", "on", "true", "yes"),
+        help="Ask everyone to sign in, and keep each person's shows on this server. Env PRISM_ACCOUNTS=on.")
+    parser.add_argument("--accounts-db", default="", metavar="FILE",
+        help="Where accounts and saved shows are kept. Default: $PRISM_DATA/accounts.db or ~/.prism-stage/accounts.db.")
     args=parser.parse_args()
     if not args.web_only and args.host != "127.0.0.1":
         parser.error("A non-loopback bind requires --web-only.")
@@ -215,7 +229,17 @@ def main():
     tls, ca_pem = tls_context(args, parser)
     scheme = "https" if tls else "http"
     url=f"{scheme}://{args.host}:{args.port}/"
-    handler=functools.partial(WebHandler if args.web_only else StudioHandler,directory=str(ROOT))
+    accounts = None
+    if args.accounts:
+        try:
+            accounts = open_store(args.accounts_db or default_accounts_path(),
+                                  env("PRISM_ADMIN_USER", "").strip(), env("PRISM_ADMIN_PASSWORD", ""),
+                                  log=lambda m: print(m, flush=True))
+        except Exception as exc:  # A bad admin name or password, or an unwritable folder.
+            parser.exit(1, "Cannot start sign-in (%s).\n" % exc)
+    base = WebHandler if args.web_only else StudioHandler
+    handler_class = type(base.__name__, (base,), {"accounts": accounts}) if accounts else base
+    handler=functools.partial(handler_class,directory=str(ROOT))
     try:
         server=LocalServer((args.host,args.port),handler)
         server.tls, server.ca_pem = tls, ca_pem
