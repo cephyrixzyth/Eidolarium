@@ -71,7 +71,8 @@ import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js
 import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
-import { createPerfHud, scaledSize } from './perf-hud.js';
+import { createPerfHud, rendererName, scaledSize } from './perf-hud.js';
+import { mountBenchmark, pickScenes, runBenchmark } from './benchmark.js';
 import { mountLtcInput } from './ltc-input.js';
 import { createGamepad } from './gamepad.js';
 import { ACTIONS as KEY_ACTIONS, typingTarget } from './settings.js';
@@ -2209,6 +2210,7 @@ async function start() {
     },
   });
   mountConnections();
+  mountSceneBenchmark();
   mountTimeline();
   void mountXrStage($('xr-stage'), {
     getCanvas: () => $('program'),
@@ -2420,6 +2422,78 @@ function openSetting(item) {
     const field = document.getElementById('setting-' + item.key.replace('.', '-'));
     field?.scrollIntoView?.({ block: 'center' });
     field?.focus?.({ preventScroll: true });
+  });
+}
+// Settings › Performance benchmark: each scene for a few seconds at a chosen size.
+let benchmarking = false;
+async function benchmarkScenes({ size, mode, seconds, signal, onProgress }) {
+  if (benchmarking) return null;
+  if (cueIndex >= 0 && state.playing) throw new Error('Stop the cue list before running the benchmark.');
+  const scenes = pickScenes(mode, { cues: state.cues, catalog: catalog(), sceneById });
+  if (!scenes.length) throw new Error(mode === 'cues' ? 'The cue list is empty. Choose One scene of each family instead.' : 'No scenes to measure.');
+  const saved = {
+    scene: sceneById(state.scene),
+    controls: { ...state.controls },
+    resolution: state.resolution,
+    playing: state.playing,
+    autopilot: settings.get('tempo.autopilot'),
+  };
+  benchmarking = true;
+  if (saved.autopilot) settings.set('tempo.autopilot', false);
+  if (size !== 'current' && FORMATS[size]) {
+    state.resolution = size;
+    $('resolution').value = size;
+    workshop?.resize();
+  }
+  if (!state.playing) togglePlay();
+  const [width, height] = scaledSize(FORMATS[state.resolution], hud ? hud.scale : 1);
+  const cap = settings.get('playback.fpsCap');
+  try {
+    const rows = await runBenchmark(scenes, {
+      show: (scene) => selectScene(scene, DEFAULTS, 0),
+      listen: (fn) => hud.listen(fn),
+      seconds,
+      targetFps: Number(cap) || 60,
+      signal,
+      onProgress,
+    });
+    return {
+      rows,
+      meta: {
+        width,
+        height,
+        graphics: rendererName(),
+        'frame rate limit': cap === '0' ? 'display rate' : cap + ' fps',
+        'render scale': Math.round(settings.get('quality.renderScale') * 100) + '%',
+        date: new Date().toISOString(),
+      },
+    };
+  } finally {
+    state.resolution = saved.resolution;
+    $('resolution').value = saved.resolution;
+    workshop?.resize();
+    try {
+      if (saved.scene) selectScene(saved.scene, saved.controls, 0);
+    } catch (e) {
+      notify(e.message);
+    }
+    if (state.playing !== saved.playing) togglePlay();
+    if (saved.autopilot) settings.set('tempo.autopilot', true);
+    benchmarking = false;
+  }
+}
+function mountSceneBenchmark() {
+  const panel = addSettingsPanel($('settings-page'), {
+    id: 'benchmark',
+    title: 'Performance benchmark',
+    description:
+      'Plays each scene for a few seconds and measures the frame rate, so you can check a show at 4K before the gig. Outputs, projectors and the recorder stay as they are, so run it with the rig you will play on. Your scene, size and autopilot come back when it ends.',
+    before: 'playback',
+  });
+  mountBenchmark(panel.content, {
+    run: benchmarkScenes,
+    formats: [...$('resolution').options].map((o) => [o.value, o.textContent]),
+    download,
   });
 }
 function mountConnections() {
