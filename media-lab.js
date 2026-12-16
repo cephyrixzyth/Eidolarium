@@ -14,6 +14,7 @@ import { isNdiChoice, listNdiSources, NDI_PREFIX, ndiChoice } from './ndi-input.
 import { isShareChoice, listShareSources, shareLabel } from './share-input.js';
 import { createMediaPlayer, prepareMedia } from './media-player.js';
 import { EFFECTS } from './camera-ai.js';
+import { DEPTH_EFFECTS } from './depth.js';
 import {
   mediaDefaults,
   mediaLimits,
@@ -412,6 +413,16 @@ function mountEditor(host, settings, onEdit) {
   );
   peopleHint.className = 'hint';
   people.append(peopleHint);
+  const depthGroup = form.group('Depth effects');
+  form.select(depthGroup, 'depthEffect', 'Effect', Object.fromEntries(DEPTH_EFFECTS));
+  form.range(depthGroup, 'depthCut', 'Depth cut', mediaLimits.depthCut);
+  form.range(depthGroup, 'depthSoftness', 'Edge softness', mediaLimits.depthSoftness);
+  const depthHint = element(
+    'p',
+    'Estimates how near each part of a camera or video layer is, on this computer, with no internet needed. Depth cut sets where near ends and far begins; fog and the depth picture use the fill and outline colours.',
+  );
+  depthHint.className = 'hint';
+  depthGroup.append(depthHint);
   const key = form.group('Chroma key');
   form.check(key, 'chroma', 'Enable chroma key');
   color(key, 'keyColor', 'Key color');
@@ -420,9 +431,12 @@ function mountEditor(host, settings, onEdit) {
   form.bindings.push((s) => {
     shape.hidden = s.source !== 'sprite';
     text.hidden = s.source !== 'text';
-    const personEffect = (s.source === 'camera' || s.source === 'video') && s.effect !== 'none';
-    ink.hidden = shape.hidden && text.hidden && !personEffect;
-    people.hidden = s.source !== 'camera' && s.source !== 'video';
+    const moving = s.source === 'camera' || s.source === 'video';
+    const personEffect = moving && s.effect !== 'none';
+    const depthColours = moving && (s.depthEffect === 'fog' || s.depthEffect === 'map');
+    ink.hidden = shape.hidden && text.hidden && !personEffect && !depthColours;
+    people.hidden = !moving;
+    depthGroup.hidden = !moving;
     images.hidden = s.source !== 'image';
     videos.hidden = s.source !== 'video';
     cam.hidden = s.source !== 'camera';
