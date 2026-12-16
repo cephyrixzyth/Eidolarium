@@ -195,9 +195,28 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       }
       if (msg?.kind === 'tempo') return onTempo(msg);
       if (msg?.kind !== 'command' || !lead) return;
+      if (msg.type === 'snapshot') return sendSnapshot(msg);
       const error = onCommand(msg);
       if (error) notify('Remote: ' + error);
     };
+  }
+  // A full-size still of the program for GET /api/snapshot.jpg and the MCP server.
+  function sendSnapshot({ id, width }) {
+    const current = session;
+    if (!Number.isInteger(id) || !program?.width || !canSend()) return;
+    const w = Math.max(64, Math.min(3840, Number(width) || program.width));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = Math.max(1, Math.round((w * program.height) / program.width));
+    c.getContext('2d').drawImage(program, 0, 0, c.width, c.height);
+    c.toBlob(
+      (blob) => {
+        if (blob && session === current && canSend())
+          post('/api/snapshot?id=' + id, blob, 'image/jpeg', {}, current.abort.signal).catch(() => {});
+      },
+      'image/jpeg',
+      0.88,
+    );
   }
   async function sendState() {
     if (!canSend()) return;

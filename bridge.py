@@ -375,6 +375,9 @@ class Hub:
         self.state_version = 0
         self.preview = b""
         self.preview_version = 0
+        # Full-size program snapshots asked for over REST or MCP, by request id.
+        self.snapshot_seq = 0
+        self.snapshots = {}
         self.studio_seen = 0.0
         self.studio_streams = 0
         self.remote_streams = 0
@@ -475,6 +478,32 @@ class Hub:
             self.commands.append((self.seq, dict(cmd, source=source)))
             self.cond.notify_all()
         return True
+
+    def request_snapshot(self, width, timeout=4.0):
+        """Ask the studio in charge for a JPEG of the program, `width` pixels wide.
+        Returns the JPEG bytes, or None when no studio answers in time."""
+        with self.cond:
+            self.snapshot_seq += 1
+            sid = self.snapshot_seq
+            self.snapshots[sid] = None
+            self.seq += 1
+            self.commands.append((self.seq, {"type": "snapshot", "id": sid, "width": width, "source": "rest"}))
+            self.cond.notify_all()
+            deadline = time.monotonic() + timeout
+            while self.snapshots.get(sid) is None and not self.closed:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self.cond.wait(left)
+            return self.snapshots.pop(sid, None)
+
+    def set_snapshot(self, sid, data):
+        with self.cond:
+            if sid not in self.snapshots:
+                return False
+            self.snapshots[sid] = data
+            self.cond.notify_all()
+            return True
 
     def set_state(self, state):
         with self.cond:
@@ -1006,6 +1035,36 @@ class StudioApi:
                     send_json(self, {"error": "This studio tab is not in charge of the bridge."}, code)
                 else:
                     send_json(self, {"error": "A newer bridge configuration is already active."}, code)
+        elif method == "GET" and path == "/api/snapshot.jpg":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                width = int((query.get("width") or ["1280"])[0])
+            except ValueError:
+                width = 0
+            if not 64 <= width <= 3840:
+                send_json(self, {"error": "width must be from 64 to 3840 pixels."}, 400)
+            else:
+                data = hub.request_snapshot(width)
+                if not data:
+                    send_json(self, {"error": "No studio tab answered. Open the studio in a browser."}, 503)
+                else:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(data)
+        elif method == "POST" and path == "/api/snapshot":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                sid = int((query.get("id") or [""])[0])
+            except ValueError:
+                sid = -1
+            data = read_body(self, 8 * 1048576) if self.headers.get("Content-Type") == "image/jpeg" else None
+            if data is None or not data.startswith(b"\xff\xd8"):
+                send_json(self, {"error": "Expected a JPEG of at most 8 MiB."}, 415)
+            else:
+                send_json(self, {"ok": hub.set_snapshot(sid, data)})
         elif method == "POST" and path == "/api/preview":
             if self.headers.get("Content-Type") != "image/jpeg":
                 send_json(self, {"error": "Expected image/jpeg."}, 415)
