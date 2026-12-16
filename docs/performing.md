@@ -141,7 +141,9 @@ Open **Show preflight** on Stage and run the check. It reports missing stored cl
 
 ## Shadertoy import
 
-In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Prism wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Multi-buffer shaders need converting by hand. Keep the original author's credit and licence.
+In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Prism wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Keep the original author's credit and licence: Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise.
+
+Shaders with buffers come in as a Shadertoy JSON export (the format the Shadertoy API returns, with `renderpass` listing Common, Buffers A to D and Image). Import the `.json` file with **Import preset** in the scene library, or load or paste it in the ISF shader layer. Each buffer becomes a render pass that keeps its last frame in a half-float texture at the output size, so feedback, particle and fluid shaders work. Each pass's channels follow the export: a buffer reads that buffer, music and microphone channels read the audio spectrum, webcam, video and texture channels read the layer below, and keyboard or empty channels read black. Filter, wrap and flip settings are not applied, cubemaps and the Sound pass are not supported, and `iMouse` stays at zero. The import report lists what changed.
 
 ## Prism into OBS, Zoom, streams and NDI
 

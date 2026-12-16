@@ -5,6 +5,7 @@
 // whether the preset became a classic scene or a layered composition.
 // Plain string parsing keeps it free of DOM APIs, so it is unit tested in Node.
 import { namedTextureRefs } from './milk-texture-source.js';
+import { shadertoyJson } from './shadertoy-import.js';
 
 const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 
@@ -151,6 +152,8 @@ function isfReport(text) {
 
 // From Shadertoy code pasted into the shader editor (shadertoy-import.js).
 export function shadertoyReport(source) {
+  const json = shadertoyJson(source);
+  if (json) return shadertoyJsonReport(json);
   const kept = ['The mainImage function and its helper functions'],
     changed = [],
     dropped = [];
@@ -165,6 +168,44 @@ export function shadertoyReport(source) {
   if (/\bmainSound\b/.test(source)) dropped.push('The mainSound function is not used.');
   changed.push('Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise; keep their credit and licence.');
   return { format: 'Shadertoy shader', kept, changed, dropped };
+}
+
+const CHANNEL_ROLES = {
+  buffer: 'its buffer',
+  music: 'the audio spectrum',
+  musicstream: 'the audio spectrum',
+  mic: 'the audio spectrum',
+  webcam: 'the layer below',
+  video: 'the layer below',
+  texture: 'the layer below',
+  keyboard: 'black (no keyboard)',
+};
+
+function shadertoyJsonReport(shader) {
+  const passes = shader.renderpass.filter((p) => p && typeof p === 'object');
+  const kept = [],
+    changed = [],
+    dropped = [];
+  const names = passes.filter((p) => ['buffer', 'image', 'common'].includes(p.type)).map((p) => p.name || p.type);
+  kept.push('Passes: ' + names.join(', '));
+  const swaps = new Set(),
+    samplers = new Set();
+  for (const p of passes)
+    for (const input of p.inputs || []) {
+      if (CHANNEL_ROLES[input.ctype] && input.ctype !== 'buffer') swaps.add(input.ctype + ' reads ' + CHANNEL_ROLES[input.ctype]);
+      const sm = input.sampler || {};
+      if ((sm.filter && sm.filter !== 'linear') || (sm.wrap && sm.wrap !== 'clamp') || sm.vflip === 'true')
+        samplers.add((p.name || p.type) + ' iChannel' + input.channel);
+    }
+  if (passes.some((p) => p.type === 'buffer'))
+    changed.push('Buffers are kept between frames as half-float textures at the output size.');
+  if (swaps.size) changed.push('Channels the studio supplies: ' + [...swaps].join(', ') + '.');
+  if (samplers.size)
+    changed.push('Filter, wrap and flip settings are not applied (linear, clamp) on ' + [...samplers].join(', ') + '.');
+  if (passes.some((p) => /\biMouse\b/.test(p.code || ''))) dropped.push('iMouse is always zero; the mouse does not drive the shader.');
+  if (passes.some((p) => p.type === 'sound')) dropped.push('The Sound pass is not used.');
+  changed.push('Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise; keep their credit and licence.');
+  return { format: 'Shadertoy multipass shader', kept, changed, dropped };
 }
 
 export function importReport(kind, text) {
