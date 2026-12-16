@@ -7,7 +7,7 @@ Prism Stage is a browser studio for audio-reactive visuals, live cue lists and p
 ## Quick start
 
 ```sh
-docker run -d --name prism-stage --restart unless-stopped -p 4863:4863 cephyrixzyth/prism-stage:0.3.0
+docker run -d --name prism-stage --restart unless-stopped -p 4863:4863 cephyrixzyth/prism-stage:0.3.1
 ```
 
 Open `http://SERVER:4863/` from your workstation. In Unraid, use bridge networking and map host TCP port 4863 to container TCP port 4863. Export shows with their media for backups. Browser storage is scoped to the address, port, and protocol you use to open the studio.
@@ -21,7 +21,7 @@ Open `http://SERVER:4863/` from your workstation. In Unraid, use bridge networki
 
 ## HTTPS
 
-Camera, microphone, Web MIDI and WebRTC need HTTPS or workstation localhost. Put an HTTPS reverse proxy (Nginx Proxy Manager, Caddy, Tailscale Serve) in front of port 4863. The next release adds built-in HTTPS: set `PRISM_TLS=self-signed` and map `/config` to keep the certificate.
+Camera, microphone, Web MIDI and WebRTC need HTTPS or workstation localhost. Turn on built-in HTTPS by setting `PRISM_TLS=self-signed`, and map `/config` to keep the certificate. Or put an HTTPS reverse proxy (Nginx Proxy Manager, Caddy, Tailscale Serve) in front of port 4863.
 
 ## Workstation features
 
@@ -29,6 +29,6 @@ Run the workstation launcher from the portable download for hardware bridge feat
 
 ## Tags
 
-`latest` is the newest release. Pin a version such as `0.3.0` for repeatable installs. The same images are on `ghcr.io/cephyrixzyth/prism-stage`.
+`latest` is the newest release. Pin a version such as `0.3.1` for repeatable installs. The same images are on `ghcr.io/cephyrixzyth/prism-stage`.
 
 [Docker and Unraid guide](https://github.com/cephyrixzyth/Prism-Stage/blob/main/docs/docker-unraid.md) · [Release notes and portable download](https://github.com/cephyrixzyth/Prism-Stage/releases/latest) · [Source](https://github.com/cephyrixzyth/Prism-Stage) · [MIT license](https://github.com/cephyrixzyth/Prism-Stage/blob/main/LICENSE) · [Report an issue](https://github.com/cephyrixzyth/Prism-Stage/issues)
