@@ -1183,3 +1183,67 @@ input[type='range'] {
   gap: 8px;
   margin-bottom: 10px;
 }
+
+/* Quick find (Ctrl+K) */
+.quick-find {
+  width: min(620px, calc(100vw - 32px));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+}
+.quick-find::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+.quick-find input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: var(--input);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  outline: none;
+}
+.quick-find ul {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.quick-find li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.quick-find li[aria-selected='true'] {
+  background: #2b322b;
+  outline: 1px solid var(--accent);
+}
+.quick-find li small,
+.quick-find .quick-find-kind {
+  color: var(--muted);
+  font-size: 12px;
+}
+.quick-find .quick-find-none {
+  display: block;
+  color: var(--muted);
+  cursor: default;
+}
+.quick-find-hint {
+  margin: 0;
+  padding: 8px 16px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}

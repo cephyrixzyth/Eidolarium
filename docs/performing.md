@@ -43,7 +43,7 @@ Each row in the **Cue list** has a gear button. Open it to set:
 | --- | --- |
 | Fade time | This cue's own crossfade, from 0 to 60 s. Empty uses the show crossfade. **Cut next** still cuts. |
 | Fade curve | Linear, smooth S-curve, slow start or slow end. |
-| Transition | Crossfade, dip to black, dip to white, wipe left, right or down, iris open, or push. |
+| Transition | Crossfade, dip to black, dip to white, wipe left, right or down, iris open, push, or a blend: additive, screen, multiply, difference or overlay. A blend mixes the new look over the old one with that blend mode until half way, then lets the old look go the same way, so both are fully mixed at the midpoint. |
 | Moves on | After the hold time (as before), straight after its fade (auto-follow), or wait for Go. |
 | Pre-wait | Seconds between Go and the take. The status line counts it down. |
 | Notes | Operator notes, shown under the cue controls while the cue runs. |

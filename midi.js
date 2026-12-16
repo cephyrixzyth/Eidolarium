@@ -2,6 +2,7 @@
 // loads or while the panel mounts. Device IDs scope each set of mappings.
 import { createQuarterFrameDecoder } from './show-clock.js';
 import { claimedElsewhere, claimMidi, midiSource, registerMidiOwner } from './midi-claims.js';
+import { createSignalLog, describeMidi, midiKey } from './signal-monitor.js';
 const STORE_KEY = 'prism-stage.midi.v1';
 const TARGETS = Object.freeze({
   intensity: 'Intensity',
@@ -125,9 +126,10 @@ export function createMidiRouter(actions, onBinding = () => {}) {
       learning = null;
       onBinding(structuredClone(map));
     },
+    // Returns what the message did, in words, for the MIDI monitor.
     receive(bytes) {
       const m = decodeMidi(bytes);
-      if (!m) return;
+      if (!m) return 'not used by Prism';
       if (m.kind === 'reset') {
         for (const [key, held] of down)
           if (
@@ -135,14 +137,14 @@ export function createMidiRouter(actions, onBinding = () => {}) {
             (m.address === 121 ? held.kind === 'cc' : held.kind === 'note')
           )
             down.delete(key);
-        return;
+        return 'releases held ' + (m.address === 121 ? 'controls' : 'notes');
       }
       const key = stamp(m),
         wasDown = down.has(key);
       if (m.pressed) down.set(key, m);
       else down.delete(key);
       if (learning) {
-        if (MACROS.has(learning) ? m.kind !== 'cc' : !m.pressed || wasDown) return;
+        if (MACROS.has(learning) ? m.kind !== 'cc' : !m.pressed || wasDown) return 'Learn is waiting';
         const target = learning;
         learning = null;
         const previous = Object.keys(map).find((t) => stamp(map[t]) === key);
@@ -150,16 +152,23 @@ export function createMidiRouter(actions, onBinding = () => {}) {
         map[target] = { kind: m.kind, channel: m.channel, address: m.address };
         const elsewhere = claimMidi(midiSource(m), 'panel');
         onBinding(structuredClone(map), target, previous === target ? null : previous, elsewhere);
-        return;
+        return 'learned for ' + TARGETS[target];
       }
       // A Learn mapping on the Performance panel takes precedence over this panel.
-      if (claimedElsewhere(midiSource(m), 'panel')) return;
+      if (claimedElsewhere(midiSource(m), 'panel')) return '→ a Learn mapping on the Performance panel';
       for (const target of Object.keys(map))
         if (stamp(map[target]) === key) {
-          if (MACROS.has(target)) actions.setControl?.(target, m.value / 127);
-          else if (m.pressed && !wasDown) actions[target]?.();
-          break;
+          if (MACROS.has(target)) {
+            actions.setControl?.(target, m.value / 127);
+            return '→ ' + TARGETS[target] + ' ' + Math.round((m.value / 127) * 100) + '%';
+          }
+          if (m.pressed && !wasDown) {
+            actions[target]?.();
+            return '→ ' + TARGETS[target];
+          }
+          return TARGETS[target] + (m.pressed ? ' (already held)' : ' (release)');
         }
+      return 'not mapped';
     },
   };
 }
@@ -318,7 +327,7 @@ function style(doc) {
   if (doc.getElementById('prism-midi-style')) return;
   const css = doc.createElement('style');
   css.id = 'prism-midi-style';
-  css.textContent = `.prism-midi{color:inherit;border-top:1px solid #374036;padding:10px 0;font:inherit}.prism-midi summary{cursor:pointer;font-weight:600}.prism-midi .midi-status{font-size:.76rem;color:#bdc7b4;margin:6px 0;line-height:1.4}.prism-midi .midi-bar,.prism-midi .midi-device{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.prism-midi label{font-size:.75rem}.prism-midi button,.prism-midi select{font:inherit;font-size:.75rem;color:inherit;border:1px solid #444d40;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px}.prism-midi button{cursor:pointer}.prism-midi button:disabled{opacity:.45;cursor:default}.prism-midi button[aria-pressed=true]{border-color:#e1bb7c;color:#f3d39f}.prism-midi .midi-mapping{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 0}.prism-midi .midi-mapping span{font-size:.78rem}.prism-midi .midi-mapping small{display:block;font-size:.68rem;color:#a9b29f}.prism-midi select{max-width:100%}`;
+  css.textContent = `.prism-midi{color:inherit;border-top:1px solid #374036;padding:10px 0;font:inherit}.prism-midi summary{cursor:pointer;font-weight:600}.prism-midi .midi-status{font-size:.76rem;color:#bdc7b4;margin:6px 0;line-height:1.4}.prism-midi .midi-bar,.prism-midi .midi-device{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.prism-midi label{font-size:.75rem}.prism-midi button,.prism-midi select{font:inherit;font-size:.75rem;color:inherit;border:1px solid #444d40;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px}.prism-midi button{cursor:pointer}.prism-midi button:disabled{opacity:.45;cursor:default}.prism-midi button[aria-pressed=true]{border-color:#e1bb7c;color:#f3d39f}.prism-midi .midi-mapping{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 0}.prism-midi .midi-mapping span{font-size:.78rem}.prism-midi .midi-mapping small{display:block;font-size:.68rem;color:#a9b29f}.prism-midi select{max-width:100%}.prism-midi .signal-monitor{margin-top:8px}.prism-midi .signal-monitor summary{font-weight:500;font-size:.8rem}.signal-list{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto;font-size:.72rem;font-variant-numeric:tabular-nums}.signal-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 0;border-top:1px solid #2c332a}.signal-list li small{grid-column:1/-1;color:#a9b29f}.signal-list .signal-count{color:#e1bb7c}.signal-empty{font-size:.72rem;color:#a9b29f;margin:6px 0 0}`;
   doc.head.append(css);
 }
 
@@ -359,7 +368,18 @@ export function mountMidi(host, actions = {}) {
   device.setAttribute('aria-label', 'MIDI input');
   deviceRow.append(create('span', 'MIDI input'), device);
   bar.append(connect, retry);
-  details.append(summary, status, bar, deviceRow, rows);
+  // Monitor: every incoming message and what it did, while it is open.
+  const monitor = create('details'),
+    monitorList = create('ol'),
+    monitorEmpty = create('p', 'Nothing received yet. Move a control on the selected input.'),
+    monitorClear = create('button', 'Clear');
+  monitor.className = 'signal-monitor';
+  monitorList.className = 'signal-list';
+  monitorList.setAttribute('aria-live', 'off');
+  monitorEmpty.className = 'signal-empty';
+  monitorClear.type = 'button';
+  monitor.append(create('summary', 'Monitor incoming MIDI'), monitorClear, monitorEmpty, monitorList);
+  details.append(summary, status, bar, deviceRow, rows, monitor);
   host.append(details);
   const known = () => settings.devices.find((d) => d.id === settings.selected);
   const save = () => {
@@ -407,6 +427,34 @@ export function mountMidi(host, actions = {}) {
       return TARGETS[target] + ' (MIDI panel)';
     },
   });
+  const signals = createSignalLog();
+  let monitorFrame = 0,
+    shownRevision = -1;
+  const paintMonitor = () => {
+    monitorFrame = 0;
+    if (disposed || !monitor.open || shownRevision === signals.revision) return;
+    shownRevision = signals.revision;
+    monitorEmpty.hidden = signals.entries.length > 0;
+    monitorList.replaceChildren(
+      ...signals.entries.map((entry) => {
+        const line = create('li');
+        const what = create('span', entry.text);
+        const when = create('span', new Date(entry.time).toLocaleTimeString([], { hour12: false }));
+        if (entry.count > 1) what.append(' ', Object.assign(create('span', '×' + entry.count), { className: 'signal-count' }));
+        line.append(what, when, create('small', entry.result));
+        return line;
+      }),
+    );
+  };
+  const logMidi = (bytes, result) => {
+    signals.push(describeMidi(bytes), result, Date.now(), midiKey(bytes));
+    if (monitor.open && !monitorFrame) monitorFrame = requestAnimationFrame(paintMonitor);
+  };
+  monitor.addEventListener('toggle', paintMonitor);
+  monitorClear.onclick = () => {
+    signals.clear();
+    paintMonitor();
+  };
   const timecode = createQuarterFrameDecoder();
   const connection = createMidiConnection({
     initialId: settings.selected,
@@ -425,8 +473,11 @@ export function mountMidi(host, actions = {}) {
       if (bytes[0] === 0xf1) {
         const clock = timecode.read(bytes);
         if (clock) actions.onTimecode?.(clock);
-      } else if (bytes[0] >= 0xf8) actions.onRealtime?.(bytes[0], performance.now());
-      else router.receive(bytes);
+        logMidi(bytes, 'MIDI timecode (Cue list › Show clock)');
+      } else if (bytes[0] >= 0xf8) {
+        actions.onRealtime?.(bytes[0], performance.now());
+        logMidi(bytes, 'MIDI clock and transport (tempo source)');
+      } else logMidi(bytes, router.receive(bytes));
     },
   });
   const supports = typeof nav?.requestMIDIAccess === 'function';
@@ -540,6 +591,7 @@ export function mountMidi(host, actions = {}) {
   return {
     dispose() {
       disposed = true;
+      if (monitorFrame) cancelAnimationFrame(monitorFrame);
       releaseOwner();
       connection.dispose();
       details.remove();

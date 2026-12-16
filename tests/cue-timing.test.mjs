@@ -77,3 +77,16 @@ test('Go takes at pre-wait end if it lands on a beat, and a new Go cancels the o
   scheduler.tick(1500);
   assert.deepEqual(taken, ['aligned']);
 });
+
+test('blend transitions are cue options and hand over at the midpoint', async () => {
+  const { BLEND_MODES, blendStep } = await import('../transitions.js');
+  const { TRANSITIONS } = await import('../cue-timing.js');
+  for (const id of Object.keys(BLEND_MODES)) {
+    assert.ok(TRANSITIONS.some(([t]) => t === id), id);
+    assert.equal(readCueOptions({ transition: id }).transition, id);
+  }
+  assert.deepEqual(blendStep(0), { base: 'from', over: 'to', amount: 0 });
+  assert.deepEqual(blendStep(0.25), { base: 'from', over: 'to', amount: 0.5 });
+  assert.deepEqual(blendStep(0.5), { base: 'to', over: 'from', amount: 1 });
+  assert.deepEqual(blendStep(1), { base: 'to', over: 'from', amount: 0 });
+});

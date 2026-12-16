@@ -62,6 +62,23 @@ class OscListenerTests(unittest.TestCase):
         finally:
             hub.close()
 
+    def test_monitor_logs_matched_and_unmatched_messages(self):
+        hub = bridge.Hub(4863)
+        try:
+            for i in range(bridge.OSC_LOG_SIZE + 3):
+                hub.log_osc("/other/%d" % i, ["x" * 60, 1.23456789, b"\0\0"], None)
+            hub.log_osc("/prism/macro/1", [0.5], {"type": "macro"})
+            recent = hub.info()["osc"]["recent"]
+            self.assertEqual(len(recent), bridge.OSC_LOG_SIZE)
+            self.assertEqual(recent[-1]["address"], "/prism/macro/1")
+            self.assertEqual(recent[-1]["command"], "macro")
+            self.assertEqual(recent[0]["args"], ["x" * 39 + "…", "1.235", "<2 bytes>"])
+            self.assertIsNone(recent[0]["command"])
+            self.assertEqual([r["seq"] for r in recent], sorted(r["seq"] for r in recent))
+            json.dumps(hub.info())
+        finally:
+            hub.close()
+
 
 class FakeReceiver:
     audio = False
