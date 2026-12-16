@@ -44,3 +44,72 @@ test('shared audio opens its picker immediately and retains the display track un
   assert.equal(video.stopped, true);
   assert.equal(ended, true);
 });
+
+test('a screen or tab capture started as live video hands its sound to the audio input', async (t) => {
+  class Track extends EventTarget {
+    constructor(kind) { super(); this.kind = kind; }
+    stop() { this.stopped = true; }
+    clone() { const copy = new Track(this.kind); copy.original = this; return copy; }
+  }
+  class Stream {
+    constructor(tracks) { this.tracks = tracks; }
+    getTracks() { return this.tracks; }
+    getAudioTracks() { return this.tracks.filter((x) => x.kind === 'audio'); }
+    getVideoTracks() { return this.tracks.filter((x) => x.kind === 'video'); }
+  }
+  const audio = new Track('audio'), video = new Track('video');
+  let asked;
+  const saved = {
+    window: globalThis.window,
+    MediaStream: globalThis.MediaStream,
+    media: Object.getOwnPropertyDescriptor(navigator, 'mediaDevices'),
+  };
+  t.after(() => {
+    for (const key of ['window', 'MediaStream'])
+      if (saved[key] === undefined) delete globalThis[key];
+      else globalThis[key] = saved[key];
+    if (saved.media) Object.defineProperty(navigator, 'mediaDevices', saved.media);
+    else delete navigator.mediaDevices;
+  });
+  globalThis.MediaStream = Stream;
+  globalThis.window = {
+    addEventListener() {},
+    AudioContext: class {
+      createAnalyser() { return { connect() {}, disconnect() {} }; }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      async resume() {}
+    },
+  };
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
+    async getUserMedia() { throw new Error('unexpected camera'); },
+    async getDisplayMedia(options) {
+      asked = options;
+      return new Stream([video, audio]);
+    },
+  } });
+  const { enableCamera, keepCamera, onSharedAudio, stopCamera } = await import('../media-camera.js');
+  const input = createInput({ pause() {}, removeAttribute() {} }, () => {});
+  const handed = [];
+  onSharedAudio(async (next, previous) => {
+    handed.push(next);
+    if (next) await input.useShared(next);
+    else input.releaseShared(previous);
+  });
+  const release = keepCamera(() => {});
+  await enableCamera('screen');
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.equal(asked.audio, true);
+  assert.equal(handed.length, 1);
+  assert.equal(handed[0].getAudioTracks()[0].original, audio);
+  assert.equal(input.mode, 'system');
+  // Choosing another audio source stops only the copy, never the video capture.
+  input.set('pulse');
+  assert.equal(handed[0].getAudioTracks()[0].stopped, true);
+  assert.equal(audio.stopped, undefined);
+  assert.equal(video.stopped, undefined);
+  await input.useShared(new Stream([audio.clone()]));
+  stopCamera();
+  assert.equal(handed.at(-1), null);
+  assert.equal(video.stopped, true);
+  release();
+});
