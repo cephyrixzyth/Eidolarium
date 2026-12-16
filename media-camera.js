@@ -1,6 +1,8 @@
 import { isNdiChoice, NDI_PREFIX, openNdiStream } from './ndi-input.js';
 import { isShareChoice, openShareStream } from './share-input.js';
 const subscribers = new Set();
+const audioListeners = new Set();
+let sharedAudio = null;
 let stream = null,
   owners = 0,
   generation = 0,
@@ -11,9 +13,26 @@ function emit() {
 export function cameraStatus() {
   return { stream, requesting };
 }
+// A screen or tab capture can carry the shared tab's sound. Listeners receive
+// a stream holding a copy of that audio, then (null, thatStream) once the capture stops.
+export function onSharedAudio(listener) {
+  audioListeners.add(listener);
+  return () => audioListeners.delete(listener);
+}
+function emitSharedAudio(next, previous = null) {
+  for (const listener of audioListeners) listener(next, previous);
+}
+function releaseSharedAudio() {
+  const old = sharedAudio;
+  sharedAudio = null;
+  if (!old) return;
+  emitSharedAudio(null, old);
+  for (const track of old.getTracks()) track.stop();
+}
 export function stopCamera() {
   generation++;
   requesting = false;
+  releaseSharedAudio();
   const old = stream;
   stream = null;
   for (const track of old?.getTracks() || []) {
@@ -68,7 +87,13 @@ function requestVideo(choice) {
   if (choice === 'screen') {
     if (!navigator.mediaDevices?.getDisplayMedia)
       throw new Error('Screen capture is not available in this browser.');
-    return navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60 }, audio: false, selfBrowserSurface: 'exclude' });
+    // Ask for the tab's sound too. Chrome and Edge offer a "Share tab audio"
+    // checkbox in the picker; browsers without display audio return video only.
+    const options = { video: { frameRate: 60 }, audio: true, systemAudio: 'include', selfBrowserSurface: 'exclude' };
+    return navigator.mediaDevices.getDisplayMedia(options).catch((e) => {
+      if (e?.name !== 'TypeError') throw e;
+      return navigator.mediaDevices.getDisplayMedia({ ...options, audio: false, systemAudio: undefined });
+    });
   }
   const video = choice ? { deviceId: { exact: choice } } : true;
   return navigator.mediaDevices.getUserMedia({ video, audio: false }).catch((e) => {
@@ -94,6 +119,12 @@ export async function enableCamera(choice = liveVideoChoice()) {
     }
     stream = obtained;
     for (const track of stream.getVideoTracks()) track.onended = stopCamera;
+    const sound = choice === 'screen' ? stream.getAudioTracks() : [];
+    if (sound.length && audioListeners.size) {
+      // The audio input owns a copy, so switching audio sources never stops the video.
+      sharedAudio = new MediaStream(sound.map((track) => track.clone()));
+      emitSharedAudio(sharedAudio);
+    }
   } catch (e) {
     if (ticket !== generation) return;
     if (isNdiChoice(choice)) throw new Error(e.message || 'NDI input could not start.');
