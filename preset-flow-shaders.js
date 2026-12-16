@@ -59,6 +59,14 @@ export const FLOW_INPUTS = {
     scalar('glow', 'Glow', 0, 1.5, 0.6),
     scalar('travel', 'Travel speed', 0.05, 2.5, 0.6),
   ],
+  grain: [
+    scalar('density', 'Density', 2, 24, 8),
+    scalar('warp', 'Domain warp', 0, 1.5, 0.4),
+    scalar('edge', 'Edge sharpness', 0.05, 1, 0.5),
+    scalar('lift', 'Audio lift', 0, 1.5, 0.6),
+    scalar('glow', 'Glow', 0, 1.5, 0.5),
+    scalar('travel', 'Travel speed', 0.05, 2.5, 0.6),
+  ],
 };
 
 function makeShader(kind, description, passes, body) {
@@ -286,6 +294,99 @@ void main(){
   float halo=glow*exp(-best*best/(0.0009*(1.0+weight)));
   vec3 col=paper(p)+ramp(0.35+0.5*energy(band(along)))*halo*0.6;
   col=mix(col,ramp(0.6+0.4*sin(along*TAU+t)),core);
+  gl_FragColor=vec4(col,1.0);
+}
+`,
+);
+
+// Procedural noise fields: Worley cells, layered simplex noise, stacked ridgelines
+// and a triangle mosaic. All are computed per pixel from hashes, with no history.
+export const grain = makeShader(
+  'grain',
+  'Procedural cells and noise: Worley cells, simplex flow, ridgelines and a triangle mosaic. Bass lifts the brightest features.',
+  null,
+  `
+vec2 hash2(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
+// Simplex noise in 2D, after the published skewed-grid construction.
+vec3 permute(vec3 x){return mod(((x*34.0)+1.0)*x,289.0);}
+float simplex(vec2 v){
+  const vec4 C=vec4(0.211324865405187,0.366025403784439,-0.577350269189626,0.024390243902439);
+  vec2 i=floor(v+dot(v,C.yy));
+  vec2 x0=v-i+dot(i,C.xx);
+  vec2 i1=x0.x>x0.y?vec2(1.0,0.0):vec2(0.0,1.0);
+  vec4 x12=x0.xyxy+C.xxzz;x12.xy-=i1;
+  i=mod(i,289.0);
+  vec3 p=permute(permute(i.y+vec3(0.0,i1.y,1.0))+i.x+vec3(0.0,i1.x,1.0));
+  vec3 m=max(0.5-vec3(dot(x0,x0),dot(x12.xy,x12.xy),dot(x12.zw,x12.zw)),0.0);
+  m=m*m;m=m*m;
+  vec3 x=2.0*fract(p*C.www)-1.0;
+  vec3 h=abs(x)-0.5;
+  vec3 a0=x-floor(x+0.5);
+  m*=1.79284291400159-0.85373472095314*(a0*a0+h*h);
+  vec3 g;
+  g.x=a0.x*x0.x+h.x*x0.y;
+  g.yz=a0.yz*x12.xz+h.yz*x12.yw;
+  return 130.0*dot(m,g);
+}
+float fbm(vec2 p){float s=0.0,a=0.5;for(int i=0;i<5;i++){s+=a*simplex(p);p=turn(p,0.6)*2.03;a*=0.5;}return s;}
+// Distance to the nearest and second-nearest moving feature point.
+vec2 worley(vec2 p,float t){
+  vec2 cell=floor(p),f=fract(p);
+  float d1=8.0,d2=8.0;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+    vec2 g=vec2(float(x),float(y));
+    vec2 o=hash2(cell+g);
+    o=0.5+0.45*sin(t+TAU*o);
+    float d=length(g+o-f);
+    if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;
+  }
+  return vec2(d1,d2);
+}
+void main(){
+  vec2 uv=isf_FragNormCoord;
+  vec2 p=(uv-0.5)*vec2(RENDERSIZE.x/RENDERSIZE.y,1.0);
+  float t=TIME*travel;
+  float bass=energy(0.07),mid=energy(0.35),hi=energy(0.75);
+  vec2 q=p*density;
+  q+=(form==3?0.15:1.0)*warp*vec2(fbm(q*0.25+t*0.2),fbm(q*0.25-t*0.17+4.0));
+  float v=0.0,line=0.0;
+  if(form==0){
+    vec2 w=worley(q,t);
+    v=1.0-w.x;
+    line=1.0-smoothstep(0.0,0.02+0.3*(1.0-edge),w.y-w.x);
+  }else if(form==1){
+    float n=fbm(q*0.35+vec2(t*0.3,-t*0.2));
+    v=0.5+0.5*n;
+    line=1.0-smoothstep(0.0,0.03+0.25*(1.0-edge),abs(fract(n*4.0+t*0.1)-0.5));
+  }else if(form==2){
+    // Ridgelines: rows drawn back to front; each filled ridge hides the lines behind it.
+    float rows=density*1.5;
+    float r=floor((p.y+0.5)*rows);
+    float edgeDist=1.0;
+    for(int k=1;k>=-8;k--){
+      float row=r+float(k);
+      float base=(row+0.5)/rows-0.5;
+      float spec=energy(fract(abs(p.x)*0.9+row*0.031));
+      float h=(0.5+0.5*fbm(vec2(p.x*density*0.35,row*0.7+t*0.25)))*exp(-5.0*p.x*p.x)*(0.5+lift*spec)*3.5/rows;
+      float d=base+h-p.y;
+      if(d>0.0)edgeDist=d;
+    }
+    v=0.12;
+    line=1.0-smoothstep(0.002,0.005+0.006*(1.0-edge),edgeDist);
+  }else{
+    // Equilateral triangles from a skewed lattice; each triangle takes one noise value.
+    vec2 g=vec2(q.x-q.y*0.57735,q.y*1.1547);
+    vec2 c=floor(g),f=fract(g);
+    float up=step(1.0,f.x+f.y);
+    float n=fbm((c+up*0.5)*0.15+vec2(t*0.25,t*0.1));
+    v=0.5+0.5*n;
+    float e=min(min(f.x,f.y),abs(1.0-f.x-f.y));
+    line=1.0-smoothstep(0.0,0.02+0.08*(1.0-edge),e);
+  }
+  v=clamp(v+lift*bass*v*v*0.6,0.0,1.0);
+  vec3 col=mix(paper(p),ramp(0.2+0.75*v),smoothstep(0.05,0.5,v));
+  col=mix(col,ramp(0.75+0.25*hi),line*(0.4+0.6*edge));
+  col+=highlight.rgb*glow*0.35*pow(v,4.0)*(0.5+mid);
   gl_FragColor=vec4(col,1.0);
 }
 `,
