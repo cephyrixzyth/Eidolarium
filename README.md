@@ -2,7 +2,7 @@
 
 Prism Stage is a browser studio for audio-reactive visuals, live cue lists and projection mapping. It runs on your own computer with `python launch.py`, or on a server or NAS from a Docker image, and renders in the browser with WebGL.
 
-**Latest release: [v0.3.0](https://github.com/cephyrixzyth/Prism-Stage/releases/tag/v0.3.0)** (portable zip, plus Docker images on GHCR and Docker Hub).
+**Latest release: [v0.3.1](https://github.com/cephyrixzyth/Prism-Stage/releases/tag/v0.3.1)** (portable zip, plus Docker images on GHCR and Docker Hub).
 
 ![Prism Stage Workshop](docs/workshop-container.webp)
 
@@ -24,7 +24,7 @@ Run `python launch.py` and open `http://127.0.0.1:4863/`. To run a show on one c
 
 Run the browser studio with `docker run -d --name prism-stage -p 4863:4863 ghcr.io/cephyrixzyth/prism-stage:latest` (also on Docker Hub as `cephyrixzyth/prism-stage`), then open port 4863. Images are built for Linux AMD64 and ARM64. An Unraid template is in [`unraid/`](unraid/prism-stage.xml).
 
-Camera, microphone, MIDI and network receivers need HTTPS. Since v0.3.0, `main` has built-in HTTPS: set `PRISM_TLS=self-signed` (or `launch.py --tls self-signed`), or bring your own certificate with `PRISM_TLS_CERT` and `PRISM_TLS_KEY`. It ships in the next release; until then use a reverse proxy. See [Docker and Unraid setup](docs/docker-unraid.md) for HTTPS, browser storage, and workstation integrations.
+Camera, microphone, MIDI and network receivers need HTTPS. v0.3.1 and later have built-in HTTPS: set `PRISM_TLS=self-signed` (or `launch.py --tls self-signed`), or bring your own certificate with `PRISM_TLS_CERT` and `PRISM_TLS_KEY`. See [Docker and Unraid setup](docs/docker-unraid.md) for HTTPS, browser storage, and workstation integrations.
 
 ## Verification
 
