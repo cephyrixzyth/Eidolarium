@@ -196,6 +196,84 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/account/users/delete", {"username": "guest"}, admin)[0].status, 200)
         self.assertEqual(self.request("GET", "/account/shows", cookie=guest)[0].status, 401)
 
+    def upload(self, cookie, data, digest=None, headers=None):
+        digest = digest or accounts.clip_digest(__import__("io").BytesIO(data).read, len(data))
+        h = {"Content-Type": "application/octet-stream", "X-Prism-Account": "1", **(headers or {})}
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        conn.request("POST", "/account/clips/upload?hash=" + digest, data,
+                     {"Host": "127.0.0.1:%d" % self.port, "Cookie": cookie, **h})
+        response = conn.getresponse()
+        body = response.read()
+        conn.close()
+        return response, body, digest
+
+    def test_clips_are_kept_on_the_server_for_each_person(self):
+        admin = self.sign_in()
+        clip = bytes(range(256)) * 20000 + b"tail"  # just over 4 MiB, so two hash chunks
+        response, body, digest = self.upload(admin, clip)
+        self.assertEqual(response.status, 200, body)
+        self.assertEqual(json.loads(body), {"hash": digest, "bytes": len(clip), "stored": True})
+        # A clip already on the server is answered at once, without reading it again
+        # (the studio asks /account/clips/has first, so it never sends one).
+        small = b"x" * 1000
+        self.upload(admin, small)
+        self.assertEqual(json.loads(self.upload(admin, small)[1])["stored"], False)
+        self.request("POST", "/account/clips/delete", {"hash": accounts.clip_digest(__import__("io").BytesIO(small).read, 1000)}, admin)
+        has = json.loads(self.request("GET", "/account/clips/has?hash=" + digest, cookie=admin)[1])
+        self.assertEqual(has, {"exists": True})
+        response, data = self.request("GET", "/account/clips/get?hash=" + digest, cookie=admin)
+        self.assertEqual((response.status, data), (200, clip))
+        listing = json.loads(self.request("GET", "/account/clips", cookie=admin)[1])
+        self.assertEqual([c["hash"] for c in listing["clips"]], [digest])
+        self.assertEqual(listing["bytes"], len(clip))
+
+        # Another person cannot see it, and signed-out visitors get nothing.
+        self.request("POST", "/account/users/create", {"username": "viewer", "password": "viewer password"}, admin)
+        viewer = self.sign_in("viewer", "viewer password")
+        self.assertEqual(self.request("GET", "/account/clips/get?hash=" + digest, cookie=viewer)[0].status, 404)
+        self.assertEqual(self.request("GET", "/account/clips/get?hash=" + digest)[0].status, 401)
+        self.request("POST", "/account/users/delete", {"username": "viewer"}, admin)
+
+        response, _ = self.request("POST", "/account/clips/delete", {"hash": digest}, admin)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(self.request("GET", "/account/clips/get?hash=" + digest, cookie=admin)[0].status, 404)
+
+    def test_unused_clips_can_be_pruned(self):
+        admin = self.sign_in()
+        kept, current, unused = (b"kept clip" * 50, b"current clip" * 50, b"unused clip" * 50)
+        digests = [self.upload(admin, data)[2] for data in (kept, current, unused)]
+        show = json.dumps({"format": "prism-stage", "version": 1, "name": "Clips",
+                           "assets": [{"source": json.dumps({"clip": {"hash": digests[0]}})}]})
+        self.request("POST", "/account/shows/save", {"name": "Clips", "show": show}, admin)
+        response, body = self.request("POST", "/account/clips/prune", {"keep": [digests[1]]}, admin)
+        self.assertEqual(json.loads(body), {"removed": 1, "bytes": len(unused)})
+        left = {c["hash"] for c in json.loads(self.request("GET", "/account/clips", cookie=admin)[1])["clips"]}
+        self.assertEqual(left, set(digests[:2]))
+        self.request("POST", "/account/shows/delete", {"name": "Clips"}, admin)
+        self.request("POST", "/account/clips/prune", {}, admin)
+
+    def test_clip_uploads_are_checked(self):
+        admin = self.sign_in()
+        clip = b"not really a video" * 100
+        response, body, _ = self.upload(admin, clip, digest="0" * 64)
+        self.assertEqual(response.status, 422, "a clip whose bytes do not match its hash is refused")
+        self.assertEqual(self.upload(admin, clip, digest="../../etc")[0].status, 400)
+        self.assertEqual(self.upload(admin, clip, headers={"X-Prism-Account": "0"})[0].status, 403)
+        self.assertEqual(self.upload(admin, clip, headers={"Origin": "https://evil.example"})[0].status, 403)
+        limit = accounts.MAX_CLIP_BYTES
+        accounts.MAX_CLIP_BYTES = 100
+        try:
+            self.assertEqual(self.upload(admin, clip)[0].status, 413)
+        finally:
+            accounts.MAX_CLIP_BYTES = limit
+        quota = accounts.MAX_USER_CLIP_BYTES
+        accounts.MAX_USER_CLIP_BYTES = 100
+        try:
+            self.assertEqual(self.upload(admin, clip)[0].status, 413)
+        finally:
+            accounts.MAX_USER_CLIP_BYTES = quota
+        self.assertEqual(json.loads(self.request("GET", "/account/clips", cookie=admin)[1])["clips"], [])
+
     def test_sign_out_ends_the_session(self):
         cookie = self.sign_in()
         response, _ = self.request("POST", "/account/logout", {}, cookie)

@@ -49,7 +49,7 @@ Sign-in is off by default. Turn it on when several people use one server, or whe
 | `PRISM_ACCOUNTS=on` | Ask everyone to sign in, and keep each person's shows on the server. |
 | `PRISM_ADMIN_USER` and `PRISM_ADMIN_PASSWORD` | Create the first administrator at startup, when nobody has an account yet. Ignored after that, so you can remove them once you have signed in. |
 
-Accounts and saved shows are kept in `/config/accounts.db`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back that file up with your appdata.
+Accounts and saved shows are kept in `/config/accounts.db`, and video clips in `/config/clips`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back them up with your appdata.
 
 If you do not set an administrator, the server log shows a setup code such as `Sign-in is on and nobody has an account yet. Open the studio and use setup code 4F2A-91C0-7B3E`. Open the studio, enter that code, and choose the administrator name and password.
 
@@ -63,7 +63,8 @@ docker exec -it prism-stage python accounts.py reset-password NAME
 
 Things to know:
 
-- Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings. Local video clips stay in the browser that imported them. Use **Export show** with media to move clips between computers.
+- Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings.
+- Video clips are copied to your account as you import or use them, and kept in `/config/clips`. Open a saved show in another browser and its clips download from the server the first time they play. **My shows** lists how much clip space you use and can remove clips that none of your saved shows use. One clip can be up to 2 GB and each person can keep 20 GB; change these with `PRISM_CLIP_MAX_MB` and `PRISM_CLIP_QUOTA_MB` (sizes in MB).
 - The studio still keeps a working copy in the browser as you edit, separately for each person, so two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.
 - Projector receivers, the phone remote and output windows on other devices are pages of the studio too, so each of those devices signs in once.
 - Use sign-in together with HTTPS (built-in or a proxy), so passwords are not sent in plain text.
@@ -104,7 +105,7 @@ The workstation launcher takes `--bridge-lan` (with `--accounts` and `--host 0.0
 
 ## HTTPS through a reverse proxy
 
-Leave `PRISM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
+Leave `PRISM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. With sign-in on, raise the proxy's upload limit so video clips can reach the server: in Nginx Proxy Manager add `client_max_body_size 2048m;` under the host's **Advanced** tab. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
 
 ## Workstation launcher
 

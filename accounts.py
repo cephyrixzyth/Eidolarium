@@ -7,7 +7,8 @@ example). Then every page asks for a sign-in, and each person keeps their own
 shows on the server.
 
 Accounts and shows are kept in one SQLite file, $PRISM_DATA/accounts.db
-(or ~/.prism-stage/accounts.db).
+(or ~/.prism-stage/accounts.db). Each person's video clips are kept beside it,
+in clips/<person id>/<clip hash>, so they follow the person to any browser.
 
     python accounts.py create-user NAME [--admin]   add a person (asks for a password)
     python accounts.py reset-password NAME          set a new password, signs them out
@@ -21,6 +22,8 @@ import os
 import pathlib
 import re
 import secrets
+import shutil
+import tempfile
 import sqlite3
 import sys
 import threading
@@ -40,6 +43,24 @@ MAX_SHOW_BODY = 4 * MAX_SHOW_TEXT + 4096  # bytes on the wire
 MAX_SMALL_BODY = 16384
 MAX_SHOWS = 500
 MAX_USER_BYTES = 512 * 1048576
+# Video clips kept on the server for each person. Sizes in MiB can be set with
+# PRISM_CLIP_MAX_MB (one clip) and PRISM_CLIP_QUOTA_MB (all of one person's clips).
+CLIP_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+# Any 64-digit hex run in a saved show counts as a use, as in the browser's clip sweep.
+HASH_RUN_RE = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
+CLIP_CHUNK = 4 * 1048576  # must match clipDigest() in media-assets.js
+
+
+def _mib_setting(name, default):
+    try:
+        value = int(os.environ.get(name, "") or default)
+    except ValueError:
+        value = default
+    return max(1, value) * 1048576
+
+
+MAX_CLIP_BYTES = _mib_setting("PRISM_CLIP_MAX_MB", 2048)
+MAX_USER_CLIP_BYTES = _mib_setting("PRISM_CLIP_QUOTA_MB", 20480)
 # Failed sign-ins: this many per name, or per address, within the window, then a pause.
 FAIL_LIMIT = 8
 FAIL_WINDOW = 15 * 60
@@ -118,6 +139,25 @@ def valid_show(name, text):
     return name.strip()
 
 
+def clip_digest(read, size):
+    """The studio's clip hash (clipDigest in media-assets.js): SHA-256 over a
+    size prefix and the SHA-256 of each 4 MiB chunk. `read(n)` returns bytes."""
+    outer = hashlib.sha256(b"prism-stage-video-tree-v1:%d:" % size)
+    left = size
+    while left > 0:
+        chunk = hashlib.sha256()
+        want = min(CLIP_CHUNK, left)
+        while want:
+            data = read(min(want, 1048576))
+            if not data:
+                raise AccountError("The upload ended early.")
+            chunk.update(data)
+            want -= len(data)
+            left -= len(data)
+        outer.update(chunk.digest())
+    return outer.hexdigest()
+
+
 class AccountStore:
     """People, their sign-in sessions and their saved shows, in one SQLite file."""
 
@@ -156,7 +196,16 @@ class AccountStore:
                 updated REAL NOT NULL,
                 UNIQUE (user_id, name)
             );
+            CREATE TABLE IF NOT EXISTS clips (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                hash TEXT NOT NULL,
+                bytes INTEGER NOT NULL,
+                created REAL NOT NULL,
+                PRIMARY KEY (user_id, hash)
+            );
         """)
+        self.clip_root = (pathlib.Path(tempfile.mkdtemp(prefix="prism-clips-")) if self.path == ":memory:"
+                          else pathlib.Path(self.path).parent / "clips")
         self.failures = {}
         self.setup_code = None
 
@@ -216,6 +265,7 @@ class AccountStore:
         if user["admin"] and self._q("SELECT COUNT(*) FROM users WHERE admin = 1")[0][0] <= 1:
             raise AccountError("Keep at least one administrator.", 409)
         self._q("DELETE FROM users WHERE id = ?", (user["id"],))
+        shutil.rmtree(self.clip_root / str(user["id"]), ignore_errors=True)
 
     def verify(self, name, password):
         rows = self._q("SELECT hash FROM users WHERE name = ?", (name,)) if isinstance(name, str) else []
@@ -335,6 +385,83 @@ class AccountStore:
             gone = self.db.execute("DELETE FROM shows WHERE user_id = ? AND name = ?", (user["id"], name)).rowcount
         if not gone:
             raise AccountError("That show is not saved in your account.", 404)
+
+
+    # Video clips
+
+    def clip_file(self, user, digest):
+        if not isinstance(digest, str) or not CLIP_HASH_RE.match(digest):
+            raise AccountError("Not a clip.", 400)
+        return self.clip_root / str(user["id"]) / digest
+
+    def has_clip(self, user, digest):
+        path = self.clip_file(user, digest)
+        return bool(self._q("SELECT 1 FROM clips WHERE user_id = ? AND hash = ?", (user["id"], digest))) and path.is_file()
+
+    def clips(self, user):
+        rows = self._q("SELECT hash, bytes, created FROM clips WHERE user_id = ? ORDER BY created DESC", (user["id"],))
+        return [{"hash": h, "bytes": b, "created": c} for h, b, c in rows]
+
+    def clip_usage(self, user):
+        return self._q("SELECT COALESCE(SUM(bytes), 0) FROM clips WHERE user_id = ?", (user["id"],))[0][0]
+
+    def add_clip(self, user, digest, read, size):
+        """Store a clip read from `read`, checking its hash as it arrives. Returns its record."""
+        target = self.clip_file(user, digest)
+        if not isinstance(size, int) or size <= 0:
+            raise AccountError("Send the clip with its length.", 411)
+        if size > MAX_CLIP_BYTES:
+            raise AccountError("Clips on this server can be up to %d MB." % (MAX_CLIP_BYTES // 1048576), 413)
+        if self.has_clip(user, digest):
+            return {"hash": digest, "bytes": size, "stored": False}
+        if self.clip_usage(user) + size > MAX_USER_CLIP_BYTES:
+            raise AccountError("Your clip storage on this server is full. Remove clips you no longer use.", 413)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, temp = tempfile.mkstemp(dir=target.parent, prefix=".upload-")
+        try:
+            with os.fdopen(fd, "wb") as out:
+                def tee(n):
+                    data = read(n)
+                    out.write(data)
+                    return data
+                got = clip_digest(tee, size)
+            if got != digest:
+                raise AccountError("The clip did not arrive intact. Try again.", 422)
+            os.replace(temp, target)
+        except BaseException:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+            raise
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO clips (user_id, hash, bytes, created) VALUES (?, ?, ?, ?)",
+                            (user["id"], digest, size, self.now()))
+        return {"hash": digest, "bytes": size, "stored": True}
+
+    def prune_clips(self, user, keep=()):
+        """Remove this person's clips that none of their saved shows, nor `keep`, mention."""
+        used = {h for h in keep if isinstance(h, str) and CLIP_HASH_RE.match(h)}
+        for (body,) in self._q("SELECT body FROM shows WHERE user_id = ?", (user["id"],)):
+            used.update(HASH_RUN_RE.findall(body))
+        removed, freed = [], 0
+        for clip in self.clips(user):
+            if clip["hash"] not in used:
+                self.delete_clip(user, clip["hash"])
+                removed.append(clip["hash"])
+                freed += clip["bytes"]
+        return {"removed": len(removed), "bytes": freed}
+
+    def delete_clip(self, user, digest):
+        path = self.clip_file(user, digest)
+        with self.lock:
+            gone = self.db.execute("DELETE FROM clips WHERE user_id = ? AND hash = ?", (user["id"], digest)).rowcount
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        if not gone:
+            raise AccountError("That clip is not on the server.", 404)
 
 
 def parse_cookies(header):
@@ -470,6 +597,13 @@ class AccountApi:
             if path == "/account/users":
                 self._admin(user)
                 return self._send({"users": store.users()})
+            if path == "/account/clips":
+                return self._send({"clips": store.clips(user), "bytes": store.clip_usage(user),
+                                   "quota": MAX_USER_CLIP_BYTES, "maxClip": MAX_CLIP_BYTES})
+            if path == "/account/clips/has":
+                return self._send({"exists": store.has_clip(user, self._query("hash"))})
+            if path == "/account/clips/get":
+                return self._send_clip(method, store.clip_file(user, self._query("hash")))
             raise AccountError("Not found.", 404)
         if method != "POST":
             raise AccountError("Not found.", 404)
@@ -492,6 +626,23 @@ class AccountApi:
             data = self._body(MAX_SHOW_BODY)
             saved = store.save_show(user, data.get("name"), data.get("show"), bool(data.get("overwrite")))
             return self._send(saved)
+        if path == "/account/clips/upload":
+            try:
+                size = int(self.headers.get("Content-Length", ""))
+            except ValueError:
+                size = -1
+            if size <= 0:
+                raise AccountError("Send the clip with its length.", 411)
+            # A refused upload is not read to the end, so never reuse this connection.
+            self.close_connection = True
+            saved = store.add_clip(user, self._query("hash"), self.rfile.read, size)
+            return self._send(saved)
+        if path == "/account/clips/prune":
+            keep = self._body(MAX_SMALL_BODY * 4).get("keep")
+            return self._send(store.prune_clips(user, keep if isinstance(keep, list) else []))
+        if path == "/account/clips/delete":
+            store.delete_clip(user, self._body().get("hash"))
+            return self._send({"ok": True})
         if path == "/account/shows/delete":
             store.delete_show(user, self._body().get("name"))
             return self._send({"ok": True})
@@ -518,6 +669,23 @@ class AccountApi:
                 return self._send({"ok": True}, cookies=self._cookies("", "", 0))
             return self._send({"ok": True})
         raise AccountError("Not found.", 404)
+
+    def _query(self, key):
+        return (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get(key) or [""])[0]
+
+    def _send_clip(self, method, path):
+        try:
+            size = path.stat().st_size
+            handle = open(path, "rb") if method != "HEAD" else None
+        except OSError:
+            raise AccountError("That clip is not on the server.", 404)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(size))
+        self.end_headers()
+        if handle:
+            with handle:
+                shutil.copyfileobj(handle, self.wfile, 1048576)
 
     def _admin(self, user):
         if not user["admin"]:
