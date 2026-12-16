@@ -74,6 +74,8 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - RGB split, fixed or driven by the bass
 - Pixelate, trails and zoom
 - CRT screen: a curved tube with scanlines, an RGB aperture mask and darker edges, from subtle to full
+- Glitch slices (bands of the picture slide sideways) and glitch blocks (squares jump out of place and lose colour depth), steady or fired by **Glitch on hits** on each hit in the music
+- Colour theme: Ember, Ice, Acid, Mono, Sunset, Ultraviolet or Teal recolour the program from shadows to highlights, so scenes from different collections share one palette. **Colour theme amount** blends it with the original colours.
 
 **Shift X** turns every master effect off. Each slider has an id, so **Learn** can map them to MIDI knobs or keys.
 

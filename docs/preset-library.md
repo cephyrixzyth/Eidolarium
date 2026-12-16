@@ -1,6 +1,6 @@
 # Performing with the preset library
 
-Open the [Preset library](../index.html#presets) to audition 3,614 animated artworks. Selecting a card runs the same layered composition in the audition monitor and leaves the live program playing. Use **Take live** when the audience should see the change.
+Open the [Preset library](../index.html#presets) to audition 3,742 animated artworks. Selecting a card runs the same layered composition in the audition monitor and leaves the live program playing. Use **Take live** when the audience should see the change.
 
 The **Engine** filter finds compositions that use a particular renderer, including mixed-engine pieces. Combine it with collection, motion, palette, or search.
 
