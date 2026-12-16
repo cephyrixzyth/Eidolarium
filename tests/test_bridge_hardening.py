@@ -155,3 +155,83 @@ class SmallRobustnessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LanBridgeTests(unittest.TestCase):
+    """LAN bridge mode: signed-in pages on other computers may use the bridge, nobody else."""
+
+    @classmethod
+    def setUpClass(cls):
+        import accounts
+        import subprocess
+        import tempfile
+        cls.subprocess = subprocess
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.store = accounts.open_store(pathlib.Path(cls.folder.name) / "accounts.db", "admin", "admin password",
+                                        log=lambda m: None)
+        cls.token = cls.store.start_session(cls.store.user("admin"))
+        cls.cookie = accounts.SESSION_COOKIE + "=" + cls.token
+        cls.hub = bridge.Hub(0)
+        cls.servers = {}
+        for lan in (False, True):
+            handler = type("StudioHandler", (launch.StudioHandler,),
+                           {"hub": cls.hub, "accounts": cls.store, "lan": lan, "log_message": lambda *a: None})
+            server = launch.LocalServer(("127.0.0.1", 0), handler)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            cls.servers[lan] = server
+
+    @classmethod
+    def tearDownClass(cls):
+        for server in cls.servers.values():
+            server.shutdown()
+            server.server_close()
+        cls.hub.close()
+        cls.store.close()
+        cls.folder.cleanup()
+
+    def request(self, lan, method, path, headers=None, body=None):
+        port = self.servers[lan].server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            # A Host other than loopback is what a page on another computer sends.
+            conn.request(method, path, body=body, headers={"Host": "studio.lan:%d" % port, **(headers or {})})
+            response = conn.getresponse()
+            response.read()
+            return response
+        finally:
+            conn.close()
+
+    def test_other_computers_are_refused_without_lan_mode(self):
+        self.assertEqual(self.request(False, "GET", "/api/info", {"Cookie": self.cookie}).status, 403)
+
+    def test_lan_mode_needs_a_signed_in_page(self):
+        self.assertEqual(self.request(True, "GET", "/api/info").status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {"Cookie": "prism_session=forged"}).status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {"Cookie": self.cookie}).status, 200)
+
+    def test_lan_mode_keeps_the_same_site_checks(self):
+        port = self.servers[True].server_address[1]
+        signed = {"Cookie": self.cookie}
+        self.assertEqual(self.request(True, "GET", "/api/info", {**signed, "Sec-Fetch-Site": "cross-site"}).status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {**signed, "Origin": "http://evil.example"}).status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {**signed, "Origin": "http://studio.lan:%d" % port}).status, 200)
+        write = {**signed, "Content-Type": "application/json"}
+        self.assertEqual(self.request(True, "POST", "/api/tempo", write, b"{}").status, 403, "writes need X-Prism-Bridge")
+        self.assertEqual(self.request(True, "POST", "/api/tempo", {**write, "X-Prism-Bridge": "1"}, b"{}").status, 200)
+
+    def test_requests_through_a_local_proxy_must_sign_in(self):
+        port = self.servers[True].server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            conn.request("GET", "/api/info", headers={"X-Forwarded-For": "192.0.2.7"})
+            self.assertEqual(conn.getresponse().status, 403)
+        finally:
+            conn.close()
+
+    def test_launcher_refuses_lan_mode_without_sign_in(self):
+        script = pathlib.Path(launch.__file__)
+        env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("PRISM_")}
+        result = self.subprocess.run([sys.executable, str(script), "--bridge-lan", "--no-browser", "--host", "0.0.0.0"],
+                                     capture_output=True, text=True, timeout=20, env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("needs sign-in", result.stderr)
