@@ -76,6 +76,16 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 
 **Shift X** turns every master effect off. Each slider has an id, so **Learn** can map them to MIDI knobs or keys.
 
+## Clip layers
+
+**Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
+
+- Tap a clip to play it on its layer, and tap it again to stop. A layer plays one clip at a time, so tapping another clip on the same layer replaces it. **Stop all** clears every layer.
+- Each layer has its own opacity and blend mode (Screen, Add, Normal, Multiply, Overlay, Difference, Lighten). Layer 3 is drawn on top.
+- **Start** sets when a tapped clip begins: at once, on the next beat or on the next bar of the current tempo source. A clip waiting for its beat flashes.
+- Clips fill the program without stretching, loop, and are drawn before the master effects, so blackout, the master look, outputs and recordings all include them. Freeze pauses them.
+- The grid is saved with the show and goes into exported show packages. Which clips are playing is not saved.
+
 ## Text and lyrics
 
 Open **Text and lyrics** under the performance panel on the Live stage. Type a line and press Enter to show it, or paste lyrics with one line per row and step through them with **N** (next), **Shift N** (previous) and **H** (hide). Click a line in the list to jump to it. Typeface, size, colour, position, alignment, a dark band and the fade time are in *Settings › Text and lyrics overlay*.
