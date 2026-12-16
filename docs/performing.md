@@ -152,6 +152,7 @@ Open **Show preflight** on Stage and run the check. It reports missing stored cl
 
 - *Settings › Interface › Performance HUD* (**Shift H**) shows frames per second, render time per frame with a graph, slow frames, program size, render scale and the graphics card.
 - *Settings › Playback* has **Quality presets** (Low, Medium, High, Show), a **Render scale** from 25 to 200%, **adaptive scaling** that steps down 10% at a time when frames run long, and a **battery saver** that caps to 30 fps while a laptop is unplugged. Scale changes apply from the next scene change, so the picture never jumps mid-scene.
+- *Settings › Performance benchmark* plays each scene in the cue list (or one scene of each family) for a few seconds at a chosen size, 2160p by default, and lists frames per second, the 95th-percentile and worst frame time, stutters (frames slower than 30 fps) and a verdict: smooth, usable or too slow. Run it on the show computer with the outputs and projectors you will use, since they share the graphics card. **Save results (CSV)** keeps a copy with the graphics card, frame rate limit and render scale. Stop the cue list first; the benchmark puts your scene, size and autopilot back when it ends or when you press **Stop**.
 
 ## Recording
 
