@@ -273,6 +273,8 @@ def main():
     hub = None if args.web_only else Hub(args.port)
     if hub is not None:
         StudioApi.hub = hub
+        # With sign-in on, phones sign in to the remote with an account, not the PIN.
+        hub.accounts = accounts
     if not args.no_browser and not args.web_only:
         threading.Timer(.25,lambda:webbrowser.open(url)).start()
     if ca_pem:

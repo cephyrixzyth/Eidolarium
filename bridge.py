@@ -38,6 +38,7 @@ from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from share_in import share_inputs
 from desktop_audio import DesktopAudio
+from accounts import AccountError
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MAX_BODY = 1 << 20
@@ -389,6 +390,9 @@ class Hub:
         self.config_revision = 0
         self.pin = "%06d" % secrets.randbelow(1000000)
         self.generated_pin = self.pin
+        # Sign-in store (accounts.AccountStore), set by launch.py when sign-in is on.
+        # The phone remote then signs in with a name and password instead of the PIN.
+        self.accounts = None
         self.failures = {}
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
         self.remote = {"enabled": False, "port": 4864, "error": "", "addresses": []}
@@ -722,7 +726,8 @@ class Hub:
             "bridge": 1,
             "studioConnected": self.studio_streams > 0,
             "remoteClients": self.remote_streams,
-            "pin": self.pin,
+            "pin": None if self.accounts else self.pin,
+            "remoteSignIn": "account" if self.accounts else "pin",
             "osc": {k: self.osc[k] for k in ("enabled", "port", "outHost", "outPort", "error")} | {"received": self.osc_received},
             "remote": dict(self.remote),
             "dmx": dict(self.dmx),
@@ -1183,10 +1188,37 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def pin_ok(self):
+    def credential(self, header, name):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-        pin = self.headers.get("X-Prism-Pin") or (query.get("pin") or [""])[0]
-        return self.server.hub.check_pin(self.client_address[0], pin)
+        return self.headers.get(header) or (query.get(name) or [""])[0]
+
+    def pin_ok(self):
+        """With sign-in on, a session token from /api/sign-in; otherwise the PIN."""
+        hub = self.server.hub
+        if hub.accounts is not None:
+            return hub.accounts.session_user(self.credential("X-Prism-Token", "token")) is not None
+        return hub.check_pin(self.client_address[0], self.credential("X-Prism-Pin", "pin"))
+
+    def refused(self):
+        hub = self.server.hub
+        if hub.accounts is not None:
+            return send_json(self, {"error": "Sign in again.", "signIn": "account"}, 401)
+        return send_json(self, {"error": "Wrong PIN.", "signIn": "pin"}, 401)
+
+    def sign_in(self):
+        store = self.server.hub.accounts
+        if store is None:
+            return send_json(self, {"error": "This remote uses a PIN."}, 404)
+        data = read_json(self)
+        data = data if isinstance(data, dict) else {}
+        name, password = data.get("username"), data.get("password")
+        if not isinstance(name, str) or not isinstance(password, str) or len(name) > 64 or len(password) > 1024:
+            return send_json(self, {"error": "Enter your name and password."}, 400)
+        try:
+            user = store.login(name, password, client="remote:" + self.client_address[0])
+        except AccountError as e:
+            return send_json(self, {"error": str(e)}, e.status)
+        return send_json(self, {"token": store.start_session(user), "name": user["name"]})
 
     def static(self, name):
         target = ROOT / name
@@ -1211,19 +1243,29 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return self.static(path.lstrip("/"))
         if not path.startswith("/api/"):
             return self.send_error(404, "Not found")
+        if path == "/api/sign-in-kind":
+            return send_json(self, {"signIn": "account" if hub.accounts is not None else "pin"})
         if not self.pin_ok():
-            return send_json(self, {"error": "Wrong PIN."}, 401)
+            return self.refused()
         if path == "/api/state":
             return send_json(self, hub.state)
         if path == "/api/stream":
-            server, pin = self.server, hub.pin
+            server, pin, store = self.server, hub.pin, hub.accounts
+            token = self.credential("X-Prism-Token", "token")
+            checked = [time.monotonic()]
             def opened():
                 hub.count_remote(1)
             def closed():
                 hub.count_remote(-1)
             def alive():
-                # Turning the remote off or changing the PIN signs phones out.
-                return hub.remote_server is server and hub.pin == pin
+                # Turning the remote off, changing the PIN, or signing out (or
+                # removing the person) signs phones out.
+                if hub.remote_server is not server or hub.pin != pin or hub.accounts is not store:
+                    return False
+                if store is not None and time.monotonic() - checked[0] > 5:
+                    checked[0] = time.monotonic()
+                    return store.session_user(token) is not None
+                return True
             return stream(self, hub, state_stream(hub), on_open=opened, on_close=closed, alive=alive)
         if path == "/api/preview.jpg":
             data = hub.preview
@@ -1239,9 +1281,16 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/sign-in":
+            return self.sign_in()
+        if path == "/api/sign-out":
+            store = self.server.hub.accounts
+            if store is not None:
+                store.end_session(self.credential("X-Prism-Token", "token"))
+            return send_json(self, {"ok": True})
         if path != "/api/command":
             return self.send_error(404, "Not found")
         if not self.pin_ok():
-            return send_json(self, {"error": "Wrong PIN."}, 401)
+            return self.refused()
         ok = self.server.hub.push(read_json(self), "remote")
         return send_json(self, {"ok": ok}, 200 if ok else 400)
