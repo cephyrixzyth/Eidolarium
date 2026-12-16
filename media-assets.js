@@ -1,3 +1,4 @@
+import { signedInName } from './account-client.js';
 const STORE = 'clips';
 // Version 2 adds a store for large show snapshots (recovery copies that do not
 // fit in localStorage), so the two can share one database connection.
@@ -270,6 +271,72 @@ async function describe(blob) {
     clip.dispose();
   }
 }
+// ── Clips on the server ─────────────────────────────────────────────────
+// With sign-in on, each clip is also kept in the person's account on the
+// server (accounts.py), so a show opened in another browser finds its videos.
+// The browser copy stays the working copy; the server copy is filled in the
+// background and fetched when a clip is missing here.
+const uploads = new Map();
+const synced = new Set();
+const serverOn = () => Boolean(signedInName());
+async function serverError(response) {
+  let message = '';
+  try {
+    message = (await response.json()).error;
+  } catch {}
+  return new Error(message || 'The server answered ' + response.status + '.');
+}
+export function uploadClip(hash, blob) {
+  if (!serverOn() || synced.has(hash)) return Promise.resolve(false);
+  if (uploads.has(hash)) return uploads.get(hash);
+  const task = (async () => {
+    const has = await fetch('/account/clips/has?hash=' + hash, { credentials: 'same-origin', cache: 'no-store' });
+    if (!has.ok) throw await serverError(has);
+    if (!(await has.json()).exists) {
+      const sent = await fetch('/account/clips/upload?hash=' + hash, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Prism-Account': '1' },
+        body: blob,
+      });
+      if (!sent.ok) throw await serverError(sent);
+    }
+    synced.add(hash);
+    events.dispatchEvent(new CustomEvent('uploaded', { detail: hash }));
+    return true;
+  })().finally(() => uploads.delete(hash));
+  uploads.set(hash, task);
+  return task;
+}
+// A clip the server refused (full, too large) is not tried again until the page reloads.
+const refused = new Set();
+function uploadInBackground(hash, blob) {
+  if (refused.has(hash)) return;
+  uploadClip(hash, blob).catch((error) => {
+    refused.add(hash);
+    events.dispatchEvent(new CustomEvent('server-error', { detail: { hash, message: error.message } }));
+  });
+}
+// Fetch a clip this browser does not have from the person's account.
+async function downloadClip(asset) {
+  if (!serverOn()) return null;
+  let response;
+  try {
+    response = await fetch('/account/clips/get?hash=' + asset.hash, { credentials: 'same-origin' });
+  } catch {
+    return null;
+  }
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  synced.add(asset.hash);
+  await storeClip(new File([blob], asset.name || 'Video'), asset.hash, { fromServer: true });
+  return cache.get(asset.hash) || null;
+}
+/** Calls handler({ detail: { hash, message } }) when a clip could not be copied to the server. */
+export function onClipServerError(handler) {
+  events.addEventListener('server-error', handler);
+  return () => events.removeEventListener('server-error', handler);
+}
 function keep(hash, value) {
   cache.set(hash, value);
   if (cache.size > 3) cache.delete(cache.keys().next().value);
@@ -311,13 +378,16 @@ export async function storeClip(file, expectedHash, options = {}) {
   options.onCreated?.(!existed);
   keep(hash, { blob, poster: info.poster });
   events.dispatchEvent(new CustomEvent('stored', { detail: hash }));
+  if (!options.fromServer) uploadInBackground(hash, blob);
   return asset;
 }
 export async function prepareClip(asset) {
   if (!asset) return null;
   if (cache.has(asset.hash)) return cache.get(asset.hash);
   const record = await storage('readonly', (store) => store.get(asset.hash));
-  if (!record) return null;
+  if (!record) return downloadClip(asset);
+  // Clips stored here before sign-in was turned on reach the server too.
+  uploadInBackground(asset.hash, record.blob);
   const info = await describe(record.blob);
   const source = { blob: record.blob, poster: info.poster };
   keep(asset.hash, source);

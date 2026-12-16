@@ -32,6 +32,7 @@ import {
   addClipReferences,
   collectHashes,
   getClipRecord,
+  onClipServerError,
   scheduleClipGarbageCollection,
   snapshotStore,
   storeClip,
@@ -2169,6 +2170,9 @@ async function start() {
   // has referenced for the grace period.
   addClipReferences(() => (projection ? showObject() : null));
   scheduleClipGarbageCollection();
+  onClipServerError(({ detail }) =>
+    notify('A video clip could not be copied to your account on the server. ' + detail.message),
+  );
   frameClock.start();
   if (rigImport === 'applied') notify('Rig file applied.');
   else if (rigImport === 'failed') notify('Could not apply the rig file. Check browser storage and try importing again.');
