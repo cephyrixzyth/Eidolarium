@@ -85,6 +85,7 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - **Start** sets when a tapped clip begins: at once, on the next beat or on the next bar of the current tempo source. A clip waiting for its beat flashes.
 - Clips fill the program without stretching, loop, and are drawn before the master effects, so blackout, the master look, outputs and recordings all include them. Freeze pauses them.
 - The grid is saved with the show and goes into exported show packages. Which clips are playing is not saved.
+- **MIDI and keys:** press **Learn** on the Performance panel, click a slot, a layer's opacity fader, blend menu or **Stop**, then hit a pad, move a knob or press a key. A learned pad starts and stops that slot just as a tap does; a fader learned to opacity follows the knob. A pad learned to an empty slot only reports that it is empty. Slots are learned by position (layer and slot), so the mapping keeps working when you put a different clip in the slot. OSC and the REST API reach clips too: see [OSC](control-bridge.md#osc).
 
 ## Text and lyrics
 
