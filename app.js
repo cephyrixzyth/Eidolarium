@@ -60,7 +60,8 @@ import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
 import { createNoticeLog, noticeTime } from './notice-log.js';
-import { importReport, reportSummary } from './import-report.js';
+import { importReport, reportSummary, shadertoyReport } from './import-report.js';
+import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
@@ -1307,7 +1308,7 @@ function applyShow(show) {
 }
 async function loadPreset(file, rev) {
   const ext = file.name.split('.').pop().toLowerCase();
-  const kind = {
+  let kind = {
     milk: 'milk',
     milk2: 'milk2',
     flame: 'flame',
@@ -1317,18 +1318,25 @@ async function loadPreset(file, rev) {
     json: 'artwork',
     prismart: 'artwork',
   }[ext];
-  if (!kind) throw new Error('Choose a Prism artwork, MilkDrop, flame XML, or ISF fragment file.');
+  if (!kind) throw new Error('Choose a Prism artwork, MilkDrop, flame XML, ISF fragment or Shadertoy file.');
   const sizeLimit =
     kind === 'artwork' ? MAX_SHOW * 2 : kind === 'milk2' ? MAX_FILE * 2 + 32000 : MAX_FILE;
   if (file.size > sizeLimit) throw new Error('Preset exceeds the source size limit.');
   if (state.assets.length >= 64) throw new Error('A show can contain up to 64 imported scenes.');
-  const raw = await file.text(),
-    asset = {
-      kind,
-      source: raw,
-      id: 'user-' + studioId(),
-      name: file.name.replace(/\.[^.]+$/, '').slice(0, 96) || 'Imported preset',
-    };
+  const raw = await file.text();
+  // Shadertoy code in a .fs/.frag file, or a Shadertoy JSON export (with buffers),
+  // becomes an ISF shader scene.
+  const toy = (kind === 'shader' || kind === 'artwork') && isShadertoy(raw);
+  if (toy) kind = 'shader';
+  const asset = {
+    kind,
+    source: toy ? fromShadertoy(raw) : raw,
+    id: 'user-' + studioId(),
+    name:
+      (toy && String(shadertoyJson(raw)?.info?.name || '').slice(0, 96)) ||
+      file.name.replace(/\.[^.]+$/, '').slice(0, 96) ||
+      'Imported preset',
+  };
   let entry;
   const asArtwork = async (model) =>
     imported({ ...asset, kind: 'artwork', source: JSON.stringify(model) });
@@ -1361,7 +1369,7 @@ async function loadPreset(file, rev) {
   if (rev !== showRevision) return;
   commitAsset(entry);
   // What came through from the other tool; anything that differs opens the report.
-  const report = importReport(kind, raw);
+  const report = toy ? shadertoyReport(raw) : importReport(kind, raw);
   notify(
     'Imported ' +
       entry.name +
