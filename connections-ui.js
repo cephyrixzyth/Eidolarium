@@ -164,7 +164,9 @@ export function mountLights(content, { settings, bridge, program, notify }) {
     timer = 0,
     sending = false,
     lastTick = -1e9,
-    lastError = '';
+    lastError = '',
+    releaseAfterSend = false,
+    blackedOut = false;
   const save = () => write(FIXTURES_KEY, fixtures);
 
   const toolbar = el('div', 'cx-toolbar');
@@ -363,7 +365,7 @@ export function mountLights(content, { settings, bridge, program, notify }) {
       }
     if (!v['dmx.enabled'] || !bridge.available || !bridge.lead || sending) {
       status.textContent = !v['dmx.enabled']
-        ? 'Sending is off.'
+        ? 'Sending is off.' + (blackedOut ? ' The lights were blacked out.' : '')
         : !bridge.available
           ? 'Bridge not running.'
           : !bridge.lead
@@ -372,6 +374,7 @@ export function mountLights(content, { settings, bridge, program, notify }) {
       return;
     }
     sending = true;
+    blackedOut = false;
     try {
       const universes = buildUniverses(fixtures, colours, v['dmx.master'], identify);
       // Receivers can hold their last values after a universe stops arriving.
@@ -401,6 +404,33 @@ export function mountLights(content, { settings, bridge, program, notify }) {
       status.textContent = 'Could not reach the bridge.';
     }
     sending = false;
+    if (releaseAfterSend) release();
+  }
+  // DMX receivers hold the last frame they got, so stopping the stream would
+  // leave every fixture on its last colours. When sending is switched off or
+  // the studio closes, one all-zero frame goes to each universe this tab lit.
+  function release({ closing = false } = {}) {
+    releaseAfterSend = false;
+    if (!settings.get('dmx.releaseOnStop')) {
+      sentUniverses.clear();
+      return false;
+    }
+    if (!sentUniverses.size || !bridge.available || !bridge.lead) return false;
+    if (sending && !closing) {
+      // A frame already on its way would light them again; clear after it lands.
+      releaseAfterSend = true;
+      return false;
+    }
+    const all = [...sentUniverses].sort((a, b) => a - b);
+    sentUniverses.clear();
+    // Keep-alive requests are limited to 64 KB, so send at most 100 universes in each.
+    for (let i = 0; i < all.length; i += 100) {
+      const zeros = new Map(all.slice(i, i + 100).map((u) => [u, new Uint8Array(512)]));
+      bridge.postKeepalive('/api/dmx', encodeUniverses(zeros), 'application/octet-stream').catch(() => {});
+    }
+    blackedOut = true;
+    if (!closing) status.textContent = 'Sending is off. The lights were blacked out.';
+    return true;
   }
   // Lights follow the studio's frame clock, which keeps running (in a worker)
   // while the studio window is hidden behind a full-screen output. The timer
@@ -418,16 +448,23 @@ export function mountLights(content, { settings, bridge, program, notify }) {
     clearInterval(timer);
     timer = setInterval(() => frame(performance.now()), 1000 / settings.get('dmx.fps'));
   }
-  settings.subscribe((keys) => keys.includes('dmx.fps') && schedule());
+  settings.subscribe((keys) => {
+    if (keys.includes('dmx.fps')) schedule();
+    if (keys.includes('dmx.enabled') && !settings.get('dmx.enabled')) release();
+  });
   schedule();
   render();
   return {
     frame,
+    release,
     reload() {
       fixtures = sanitizeFixtures(read(FIXTURES_KEY, []));
       render();
     },
-    dispose: () => clearInterval(timer),
+    dispose() {
+      clearInterval(timer);
+      release({ closing: true });
+    },
   };
 }
 

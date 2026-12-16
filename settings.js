@@ -426,6 +426,8 @@ export const SECTIONS = [
       'Send colours from the picture to DMX lights and LED strips over Art-Net or sACN. Add fixtures below and choose where on the picture each one takes its colour from.',
     items: [
       { key: 'dmx.enabled', label: 'Send to lights', type: 'bool', default: false },
+      { key: 'dmx.releaseOnStop', label: 'Black out the lights when sending stops', type: 'bool', default: true,
+        help: 'DMX lights keep their last colours when frames stop arriving. With this on, switching off Send to lights or closing the studio sends one all-dark frame first. Turn it off to let the lights hold their last look.' },
       { key: 'dmx.protocol', label: 'Protocol', type: 'select', default: 'artnet',
         options: [['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)']] },
       { key: 'dmx.host', label: 'Send to address', type: 'text', default: '', max: 120, pattern: HOST,
