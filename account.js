@@ -1,0 +1,259 @@
+// "My shows": the signed-in person's shows kept on the server, plus their
+// password, sign-out and (for administrators) the people who can sign in.
+// Shows nothing when the server runs without sign-in.
+import { accountRequest } from './account-client.js';
+import { icon } from './icons.js';
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c != null && c !== false));
+  return node;
+};
+const when = (seconds) =>
+  new Date(seconds * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const size = (bytes) =>
+  bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? Math.round(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB';
+
+/**
+ * showText(): the current show as JSON text. showName(): its name.
+ * openText(text): opens a show (resolves true when opened). notify(message).
+ * legacyText(): the show this browser kept before sign-in was turned on, or null.
+ */
+export async function mountAccount({ showText, showName, openText, notify, legacyText = () => null, request = accountRequest }) {
+  let status;
+  try {
+    status = await request('status');
+  } catch {
+    return null;
+  }
+  if (!status.enabled || !status.user) return null;
+  const user = status.user;
+
+  const openButton = el('button', { id: 'account-shows', type: 'button', title: 'Shows saved in your account' });
+  openButton.setAttribute('aria-label', 'My shows');
+  openButton.innerHTML = icon('cloud');
+  openButton.append(el('span', { textContent: 'My shows' }));
+  const foot = document.querySelector('.rail-foot');
+  foot?.insertBefore(openButton, foot.firstChild);
+  const status$ = document.querySelector('.workspace-status');
+  if (status$) status$.lastChild.textContent = ' Signed in as ' + user.name;
+
+  const list = el('ul', { className: 'account-list' });
+  const message = el('p', { className: 'account-message', role: 'status' });
+  const saveButton = el('button', { type: 'button', className: 'account-primary' });
+  const legacyButton = el('button', { type: 'button', className: 'account-legacy', hidden: true });
+  const say = (text, bad = false) => {
+    message.textContent = text;
+    message.classList.toggle('bad', bad);
+  };
+
+  // Password change
+  const current = el('input', { type: 'password', autocomplete: 'current-password' });
+  const fresh = el('input', { type: 'password', autocomplete: 'new-password', minLength: 8 });
+  const again = el('input', { type: 'password', autocomplete: 'new-password' });
+  const passwordForm = el(
+    'form',
+    { className: 'account-form', hidden: true },
+    el('label', {}, 'Current password', current),
+    el('label', {}, 'New password', fresh),
+    el('label', {}, 'New password again', again),
+    el('button', { type: 'submit' }, 'Change password'),
+  );
+  passwordForm.onsubmit = async (event) => {
+    event.preventDefault();
+    if (fresh.value !== again.value) return say('The new passwords differ.', true);
+    try {
+      await request('password', { current: current.value, password: fresh.value });
+      passwordForm.reset();
+      passwordForm.hidden = true;
+      say('Password changed. Other devices are signed out.');
+    } catch (e) {
+      say(e.message, true);
+    }
+  };
+
+  // People (administrators)
+  const people = el('ul', { className: 'account-list' });
+  const newName = el('input', { autocomplete: 'off', spellcheck: false, autocapitalize: 'none' });
+  const newPassword = el('input', { type: 'password', autocomplete: 'new-password' });
+  const newAdmin = el('input', { type: 'checkbox' });
+  const addForm = el(
+    'form',
+    { className: 'account-form' },
+    el('label', {}, 'Name', newName),
+    el('label', {}, 'Password', newPassword),
+    el('label', { className: 'account-check' }, newAdmin, ' Administrator'),
+    el('button', { type: 'submit' }, 'Add person'),
+  );
+  addForm.onsubmit = async (event) => {
+    event.preventDefault();
+    try {
+      await request('users/create', { username: newName.value.trim(), password: newPassword.value, admin: newAdmin.checked });
+      say('Added ' + newName.value.trim() + '. Give them their name and password.');
+      addForm.reset();
+      refreshPeople();
+    } catch (e) {
+      say(e.message, true);
+    }
+  };
+  const peopleSection = el('section', { className: 'account-people', hidden: true }, el('h3', {}, 'People'), people, addForm);
+  async function refreshPeople() {
+    try {
+      const { users } = await request('users');
+      people.replaceChildren(
+        ...users.map((u) => {
+          const reset = el('button', { type: 'button' }, 'New password');
+          reset.onclick = async () => {
+            const password = prompt('New password for ' + u.name + ' (at least 8 characters):');
+            if (!password) return;
+            try {
+              await request('users/password', { username: u.name, password });
+              say('Changed the password for ' + u.name + '. They are signed out everywhere.');
+            } catch (e) {
+              say(e.message, true);
+            }
+          };
+          const remove = el('button', { type: 'button', className: 'account-danger' }, 'Remove');
+          remove.onclick = async () => {
+            if (!confirm('Remove ' + u.name + ' and all ' + u.shows + ' of their saved shows? This cannot be undone.')) return;
+            try {
+              await request('users/delete', { username: u.name });
+              if (u.name.toLowerCase() === user.name.toLowerCase()) return location.assign('/login.html');
+              say('Removed ' + u.name + '.');
+              refreshPeople();
+            } catch (e) {
+              say(e.message, true);
+            }
+          };
+          return el(
+            'li',
+            {},
+            el('span', { className: 'account-name' }, u.name, u.admin ? el('small', {}, ' administrator') : null),
+            el('span', { className: 'account-meta' }, u.shows + (u.shows === 1 ? ' show' : ' shows') + ' · ' + size(u.bytes)),
+            el('span', { className: 'account-actions' }, reset, remove),
+          );
+        }),
+      );
+    } catch (e) {
+      say(e.message, true);
+    }
+  }
+
+  const passwordToggle = el('button', { type: 'button' }, 'Change password');
+  passwordToggle.onclick = () => {
+    passwordForm.hidden = !passwordForm.hidden;
+    if (!passwordForm.hidden) current.focus();
+  };
+  const peopleToggle = user.admin ? el('button', { type: 'button' }, 'Manage people') : null;
+  if (peopleToggle)
+    peopleToggle.onclick = () => {
+      peopleSection.hidden = !peopleSection.hidden;
+      if (!peopleSection.hidden) refreshPeople();
+    };
+  const signOut = el('button', { type: 'button' }, 'Sign out');
+  signOut.onclick = async () => {
+    try {
+      await request('logout', {});
+    } catch {}
+    location.assign('/login.html');
+  };
+  const close = el('button', { type: 'button', className: 'account-close', ariaLabel: 'Close', textContent: '×' });
+
+  const dialog = el(
+    'dialog',
+    { id: 'account-dialog', className: 'account-dialog' },
+    el('header', {}, el('div', {}, el('h2', {}, 'My shows'), el('p', {}, 'Signed in as ' + user.name + (user.admin ? ' · administrator' : ''))), close),
+    el('div', { className: 'account-save' }, saveButton, legacyButton),
+    message,
+    list,
+    el('footer', {}, passwordToggle, peopleToggle, signOut),
+    passwordForm,
+    peopleSection,
+  );
+  document.body.append(dialog);
+  close.onclick = () => dialog.close();
+
+  async function refresh() {
+    saveButton.textContent = 'Save “' + showName() + '” to my account';
+    const legacy = legacyText();
+    let legacyName = '';
+    try {
+      legacyName = legacy ? JSON.parse(legacy).name || 'Studio session' : '';
+    } catch {}
+    legacyButton.hidden = !legacyName || legacy === showText();
+    legacyButton.textContent = 'Open “' + legacyName + '”, kept in this browser before sign-in';
+    try {
+      const { shows } = await request('shows');
+      if (!shows.length) {
+        list.replaceChildren(el('li', { className: 'account-empty' }, 'No shows saved yet. Save the current show to keep it on the server.'));
+        return;
+      }
+      list.replaceChildren(
+        ...shows.map((s) => {
+          const open = el('button', { type: 'button' }, 'Open');
+          open.onclick = async () => {
+            try {
+              const text = await request('shows/open?name=' + encodeURIComponent(s.name));
+              if (await openText(text)) dialog.close();
+            } catch (e) {
+              say('Could not open ' + s.name + '. ' + e.message, true);
+            }
+          };
+          const remove = el('button', { type: 'button', className: 'account-danger' }, 'Delete');
+          remove.onclick = async () => {
+            if (!confirm('Delete “' + s.name + '” from your account? This cannot be undone.')) return;
+            try {
+              await request('shows/delete', { name: s.name });
+              say('Deleted ' + s.name + '.');
+              refresh();
+            } catch (e) {
+              say(e.message, true);
+            }
+          };
+          return el(
+            'li',
+            {},
+            el('span', { className: 'account-name' }, s.name),
+            el('span', { className: 'account-meta' }, when(s.updated) + ' · ' + size(s.bytes)),
+            el('span', { className: 'account-actions' }, open, remove),
+          );
+        }),
+      );
+    } catch (e) {
+      if (e.status === 401) return location.assign('/login.html?next=' + encodeURIComponent(location.pathname + location.hash));
+      say(e.message, true);
+    }
+  }
+
+  async function save() {
+    const name = showName();
+    const body = { name, show: showText() };
+    try {
+      try {
+        await request('shows/save', body);
+      } catch (e) {
+        if (e.status !== 409 || !confirm('“' + name + '” is already saved in your account. Replace it?')) throw e;
+        await request('shows/save', { ...body, overwrite: true });
+      }
+      say('Saved “' + name + '” to your account.');
+      notify?.('Saved ' + name + ' to your account.');
+      refresh();
+      return true;
+    } catch (e) {
+      say(e.message, true);
+      return false;
+    }
+  }
+  saveButton.onclick = save;
+  legacyButton.onclick = async () => {
+    const text = legacyText();
+    if (text && (await openText(text))) dialog.close();
+  };
+
+  openButton.onclick = () => {
+    say('');
+    refresh();
+    dialog.showModal();
+  };
+  return { dialog, refresh, save, user };
+}
