@@ -46,13 +46,16 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4863/api/info)" = 404
       - name: Test built-in HTTPS with a self-signed certificate
         run: |
-          mkdir -m 777 tls-config
-          docker run -d --name prism-tls --read-only -v "$PWD/tls-config:/config" \
+          # Outside the workspace: the container user owns these files, so the
+          # publish build could not read them as part of its context.
+          work="$RUNNER_TEMP/prism-tls"
+          mkdir -p "$work" && mkdir -m 777 "$work/config"
+          docker run -d --name prism-tls --read-only -v "$work/config:/config" \
             -e PRISM_TLS=self-signed -e PRISM_TLS_NAMES=prism.test -p 127.0.0.1:4864:4863 prism-stage:smoke
           trap 'docker logs prism-tls; docker rm -f prism-tls' EXIT
           curl -fsSk --retry 20 --retry-delay 1 --retry-max-time 40 --retry-all-errors --max-time 3 \
-            https://127.0.0.1:4864/prism-stage-ca.crt -o ca.crt
-          curl -fsS --max-time 3 --cacert ca.crt --resolve prism.test:4864:127.0.0.1 https://prism.test:4864/ -o /dev/null
+            https://127.0.0.1:4864/prism-stage-ca.crt -o "$work/ca.crt"
+          curl -fsS --max-time 3 --cacert "$work/ca.crt" --resolve prism.test:4864:127.0.0.1 https://prism.test:4864/ -o /dev/null
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4864/)" = 301
           for i in $(seq 1 40); do
             status=$(docker inspect -f '{{.State.Health.Status}}' prism-tls)
