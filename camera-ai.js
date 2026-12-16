@@ -35,7 +35,8 @@ function shrinker(max = 320) {
   };
 }
 
-const labelOf = (kind) => (kind === 'pose' ? 'Body tracking' : kind === 'depth' ? 'Depth' : 'Person detection');
+const labelOf = (kind) =>
+  kind === 'pose' ? 'Body tracking' : kind === 'depth' ? 'Depth' : kind === 'face' ? 'Face detection' : 'Person detection';
 
 // One worker running one model. send() skips frames while the last one is busy.
 // load adds fields to the worker's load message (the depth model's location).
