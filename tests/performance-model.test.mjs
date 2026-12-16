@@ -61,6 +61,9 @@ test('audio LFOs follow their band and stay put in silence', () => {
     const quiet = modulation(lfos, 1, 120, audio);
     assert.equal(quiet.get('control.intensity'), 0);
   }
+  const air = modulation([{ on: true, target: 'look.hue', shape: 'audio-air', sync: '0', rate: 1, depth: 1 }], 1, 120, { air: 0.5, treble: 1 });
+  assert.equal(air.get('look.hue'), 180, 'the fixed bands are followed by name');
+  assert.equal(sanitizePerformance({ lfos: [{ on: true, target: 'control.hue', shape: 'audio-sub', sync: '0', rate: 1, depth: 1 }] }).lfos[0].shape, 'audio-sub');
   assert.ok(isAudioShape('audio-mid'));
   assert.ok(!isAudioShape('sine'));
   const clean = sanitizePerformance({ lfos: [{ on: true, target: 'control.hue', shape: 'audio-level', sync: '0', rate: 1, depth: 1 }] });
