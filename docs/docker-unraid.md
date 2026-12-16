@@ -49,7 +49,7 @@ Sign-in is off by default. Turn it on when several people use one server, or whe
 | `PRISM_ACCOUNTS=on` | Ask everyone to sign in, and keep each person's shows on the server. |
 | `PRISM_ADMIN_USER` and `PRISM_ADMIN_PASSWORD` | Create the first administrator at startup, when nobody has an account yet. Ignored after that, so you can remove them once you have signed in. |
 
-Accounts and saved shows are kept in `/config/accounts.db`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back that file up with your appdata.
+Accounts and saved shows are kept in `/config/accounts.db`, and video clips in `/config/clips`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back them up with your appdata.
 
 If you do not set an administrator, the server log shows a setup code such as `Sign-in is on and nobody has an account yet. Open the studio and use setup code 4F2A-91C0-7B3E`. Open the studio, enter that code, and choose the administrator name and password.
 
@@ -63,16 +63,50 @@ docker exec -it prism-stage python accounts.py reset-password NAME
 
 Things to know:
 
-- Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings. Local video clips stay in the browser that imported them. Use **Export show** with media to move clips between computers.
+- Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings.
+- Video clips are copied to your account as you import or use them, and kept in `/config/clips`. Open a saved show in another browser and its clips download from the server the first time they play. **My shows** lists how much clip space you use and can remove clips that none of your saved shows use. One clip can be up to 2 GB and each person can keep 20 GB; change these with `PRISM_CLIP_MAX_MB` and `PRISM_CLIP_QUOTA_MB` (sizes in MB).
 - The studio still keeps a working copy in the browser as you edit, separately for each person, so two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.
-- Projector receivers, the phone remote and output windows on other devices are pages of the studio too, so each of those devices signs in once.
+- Projector receivers and output windows on other devices are pages of the studio too, so each of those devices signs in once.
+- The phone remote (bridge mode only) asks for a name and password instead of the PIN. It stays signed in until you tap **Sign out** on the phone. Its own port has no HTTPS, so on an untrusted network use it only through a VPN such as Tailscale.
 - Use sign-in together with HTTPS (built-in or a proxy), so passwords are not sent in plain text.
 
 The workstation launcher takes `--accounts` and `--accounts-db FILE` (default `~/.prism-stage/accounts.db`).
 
+## Lights, OSC, Link and NDI from Docker (LAN bridge mode)
+
+By default the image serves only the browser studio. The hardware bridge, which sends DMX lights, talks OSC and PJ-Link, follows Ableton Link or Pro DJ Link, runs the phone remote and moves NDI video, is off, because it lets a page drive equipment on your network.
+
+LAN bridge mode turns the bridge on for signed-in studio pages on any computer. It needs sign-in, and the container should use host networking so Art-Net and sACN broadcasts, OSC, Link and NDI reach your show network directly.
+
+| Variable | What it does |
+| --- | --- |
+| `PRISM_BRIDGE=lan` | Run the bridge for signed-in studio pages on other computers. The server refuses to start in this mode unless `PRISM_ACCOUNTS=on`. |
+| `PRISM_NDI_LIBRARY` | Path inside the container to the NDI runtime (`libndi.so.6`), for NDI output and input. The image does not include it; mount it from the host. |
+
+```
+docker run -d --name prism-stage --restart unless-stopped --network host \
+  -e PRISM_BRIDGE=lan -e PRISM_ACCOUNTS=on \
+  -e PRISM_ADMIN_USER=admin -e PRISM_ADMIN_PASSWORD='choose a password' \
+  -e PRISM_TLS=self-signed -e PRISM_TLS_NAMES=192.168.1.20 \
+  -v /srv/prism-stage:/config ghcr.io/cephyrixzyth/prism-stage:latest
+```
+
+On Unraid, set **Network Type** to **Host** in the template, set **Bridge mode** to `lan`, and turn on sign-in. With host networking the port mapping is ignored and the studio is at port 4863 of the server itself; the phone remote uses 4864, OSC listens on 9000, and Pro DJ Link uses 50000 to 50002, so keep those ports free on the server.
+
+How it behaves:
+
+- Every request to the bridge from another computer must carry a valid sign-in, come from the studio's own address, and pass the same same-site checks as on a workstation. A page on another website gets nothing.
+- Requests that arrive through a reverse proxy on the same server must sign in too, even though they come from the server itself.
+- One studio tab at a time is in charge of the lights and outputs, as on a workstation. Another signed-in tab shows "Another studio tab is sending the lights".
+- Use HTTPS (built-in or a proxy) so passwords and the session cookie are not sent in plain text.
+
+What works from Docker on Linux: DMX over Art-Net and sACN, OSC in and out, PJ-Link, the phone remote, Pro DJ Link, and following an Ableton Link session with the built-in listener. NDI works once the runtime is mounted and `PRISM_NDI_LIBRARY` points at it; if sources do not appear, give NDI the senders' addresses with an `ndi-config.v1.json` in a folder named by `NDI_CONFIG_DIR`. Spout, Syphon and desktop audio capture need the Windows or macOS launcher.
+
+The workstation launcher takes `--bridge-lan` (with `--accounts` and `--host 0.0.0.0`) for the same mode.
+
 ## HTTPS through a reverse proxy
 
-Leave `PRISM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
+Leave `PRISM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. With sign-in on, raise the proxy's upload limit so video clips can reach the server: in Nginx Proxy Manager add `client_max_body_size 2048m;` under the host's **Advanced** tab. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
 
 ## Workstation launcher
 

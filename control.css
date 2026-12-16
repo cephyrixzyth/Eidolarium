@@ -109,6 +109,12 @@ button.link {
   background: var(--input);
   color: var(--ink);
 }
+.login #username,
+.login #password {
+  font: 500 18px system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+}
 .login button {
   width: 100%;
 }

@@ -11,8 +11,10 @@ The studio page stays in charge of the show. This module relays:
   * Spout and Syphon video from other apps on this machine (share_in.py).
 
 Only the studio page on this computer (loopback, same origin) may change the
-configuration, send lights or talk to projectors. The phone remote is off until
-the operator turns it on, listens on its own port and needs the PIN.
+configuration, send lights or talk to projectors. In LAN bridge mode (Docker
+with host networking, see docs/docker-unraid.md) a signed-in studio page on
+another computer may too; sign-in must be on for that mode. The phone remote is
+off until the operator turns it on, listens on its own port and needs the PIN.
 """
 import collections
 import hashlib
@@ -36,6 +38,7 @@ from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from share_in import share_inputs
 from desktop_audio import DesktopAudio
+from accounts import AccountError
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MAX_BODY = 1 << 20
@@ -74,6 +77,15 @@ def clean_command(cmd):
         return {"type": "text", "text": cmd["text"]}
     if kind == "tempo" and number(cmd.get("bpm")) and 20 <= cmd["bpm"] <= 300:
         return {"type": "tempo", "bpm": float(cmd["bpm"])}
+    if kind == "clip":
+        # Clip layers: play (or stop, if playing) a slot; slot None stops the
+        # layer; layer None stops every layer. Both count from 0.
+        layer, slot = cmd.get("layer"), cmd.get("slot")
+        def index(x, n):
+            return x is None or (isinstance(x, int) and not isinstance(x, bool) and 0 <= x < n)
+        if index(layer, 3) and index(slot, 8) and not (layer is None and slot is not None):
+            return {"type": "clip", "layer": layer, "slot": slot}
+        return None
     if kind == "beat":
         beat = cmd.get("beat")
         return {"type": "beat", "beat": int(beat) if number(beat) and 0 <= beat < 1e6 else None}
@@ -186,6 +198,18 @@ def osc_to_command(address, args):
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": False})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
+    # Clip layers: /prism/clip/2/5 plays layer 2 slot 5 (again stops it),
+    # /prism/clip/2/stop stops layer 2, /prism/clip/stop stops every layer.
+    if parts[:1] == ["clip"] and pressed:
+        if len(parts) == 2 and parts[1] == "stop":
+            return clean_command({"type": "clip", "layer": None, "slot": None})
+        if len(parts) == 3 and parts[1].isdigit():
+            layer = int(parts[1]) - 1
+            if parts[2] == "stop":
+                return clean_command({"type": "clip", "layer": layer, "slot": None})
+            if parts[2].isdigit():
+                return clean_command({"type": "clip", "layer": layer, "slot": int(parts[2]) - 1})
+        return None
     # Tempo from DJ software, beat-link-trigger, Mixxx or a DAW: /prism/bpm 128,
     # /prism/beat (a downbeat) or /prism/beat 3 (beat 3 of the bar, counting from 1).
     if len(parts) == 1 and parts[0] == "bpm" and num is not None:
@@ -373,6 +397,9 @@ class Hub:
         self.state_version = 0
         self.preview = b""
         self.preview_version = 0
+        # Full-size program snapshots asked for over REST or MCP, by request id.
+        self.snapshot_seq = 0
+        self.snapshots = {}
         self.studio_seen = 0.0
         self.studio_streams = 0
         self.remote_streams = 0
@@ -384,6 +411,9 @@ class Hub:
         self.config_revision = 0
         self.pin = "%06d" % secrets.randbelow(1000000)
         self.generated_pin = self.pin
+        # Sign-in store (accounts.AccountStore), set by launch.py when sign-in is on.
+        # The phone remote then signs in with a name and password instead of the PIN.
+        self.accounts = None
         self.failures = {}
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
         self.remote = {"enabled": False, "port": 4864, "error": "", "addresses": []}
@@ -473,6 +503,32 @@ class Hub:
             self.commands.append((self.seq, dict(cmd, source=source)))
             self.cond.notify_all()
         return True
+
+    def request_snapshot(self, width, timeout=4.0):
+        """Ask the studio in charge for a JPEG of the program, `width` pixels wide.
+        Returns the JPEG bytes, or None when no studio answers in time."""
+        with self.cond:
+            self.snapshot_seq += 1
+            sid = self.snapshot_seq
+            self.snapshots[sid] = None
+            self.seq += 1
+            self.commands.append((self.seq, {"type": "snapshot", "id": sid, "width": width, "source": "rest"}))
+            self.cond.notify_all()
+            deadline = time.monotonic() + timeout
+            while self.snapshots.get(sid) is None and not self.closed:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self.cond.wait(left)
+            return self.snapshots.pop(sid, None)
+
+    def set_snapshot(self, sid, data):
+        with self.cond:
+            if sid not in self.snapshots:
+                return False
+            self.snapshots[sid] = data
+            self.cond.notify_all()
+            return True
 
     def set_state(self, state):
         with self.cond:
@@ -691,7 +747,8 @@ class Hub:
             "bridge": 1,
             "studioConnected": self.studio_streams > 0,
             "remoteClients": self.remote_streams,
-            "pin": self.pin,
+            "pin": None if self.accounts else self.pin,
+            "remoteSignIn": "account" if self.accounts else "pin",
             "osc": {k: self.osc[k] for k in ("enabled", "port", "outHost", "outPort", "error")} | {"received": self.osc_received},
             "remote": dict(self.remote),
             "dmx": dict(self.dmx),
@@ -873,24 +930,47 @@ def state_stream(hub):
 
 
 class StudioApi:
-    """Mixed into the studio's request handler. Only this computer's studio page may call it."""
+    """Mixed into the studio's request handler. Only this computer's studio page may
+    call it, or in LAN bridge mode a signed-in studio page on another computer."""
 
     hub = None
+    # LAN bridge mode: set by launch.py only when sign-in is on.
+    lan = False
+
+    def lan_studio(self):
+        """A signed-in page on another computer, in LAN bridge mode. The session
+        cookie is bound to the studio's own address, so a page that reaches this
+        server under another name (DNS rebinding) carries no session."""
+        store = getattr(self, "accounts", None)
+        if not self.lan or store is None:
+            return False
+        if not store.session_user(self._token()):
+            return False
+        origin = self.headers.get("Origin")
+        if origin:
+            host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host", "")
+            if urllib.parse.urlsplit(origin).netloc.lower() != host.split(",")[0].strip().lower():
+                return False
+        return True
 
     def local_studio(self, write=False):
         try:
             ip = ipaddress.ip_address(self.client_address[0])
         except ValueError:
             return False
-        if not ip.is_loopback:
-            return False
         port = self.server.server_address[1]
         host = self.headers.get("Host", "")
-        if host not in ("127.0.0.1:%d" % port, "localhost:%d" % port, "[::1]:%d" % port):
-            return False
-        origin = self.headers.get("Origin")
-        scheme = "https://" if getattr(self.server, "tls", None) else "http://"
-        if origin and origin != scheme + host:
+        loopback = ip.is_loopback and host in ("127.0.0.1:%d" % port, "localhost:%d" % port, "[::1]:%d" % port)
+        # A reverse proxy on this machine forwards other people's requests from
+        # loopback; those must sign in like any other computer.
+        if any(self.headers.get(h) for h in ("X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-IP")):
+            loopback = False
+        if loopback:
+            origin = self.headers.get("Origin")
+            scheme = "https://" if getattr(self.server, "tls", None) else "http://"
+            if origin and origin != scheme + host:
+                return False
+        elif not self.lan_studio():
             return False
         # Browsers label where a request comes from. Another site's page (an
         # image tag or a no-cors fetch carries no Origin) is refused; the studio
@@ -981,6 +1061,36 @@ class StudioApi:
                     send_json(self, {"error": "This studio tab is not in charge of the bridge."}, code)
                 else:
                     send_json(self, {"error": "A newer bridge configuration is already active."}, code)
+        elif method == "GET" and path == "/api/snapshot.jpg":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                width = int((query.get("width") or ["1280"])[0])
+            except ValueError:
+                width = 0
+            if not 64 <= width <= 3840:
+                send_json(self, {"error": "width must be from 64 to 3840 pixels."}, 400)
+            else:
+                data = hub.request_snapshot(width)
+                if not data:
+                    send_json(self, {"error": "No studio tab answered. Open the studio in a browser."}, 503)
+                else:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(data)
+        elif method == "POST" and path == "/api/snapshot":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                sid = int((query.get("id") or [""])[0])
+            except ValueError:
+                sid = -1
+            data = read_body(self, 8 * 1048576) if self.headers.get("Content-Type") == "image/jpeg" else None
+            if data is None or not data.startswith(b"\xff\xd8"):
+                send_json(self, {"error": "Expected a JPEG of at most 8 MiB."}, 415)
+            else:
+                send_json(self, {"ok": hub.set_snapshot(sid, data)})
         elif method == "POST" and path == "/api/preview":
             if self.headers.get("Content-Type") != "image/jpeg":
                 send_json(self, {"error": "Expected image/jpeg."}, 415)
@@ -1099,10 +1209,37 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def pin_ok(self):
+    def credential(self, header, name):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-        pin = self.headers.get("X-Prism-Pin") or (query.get("pin") or [""])[0]
-        return self.server.hub.check_pin(self.client_address[0], pin)
+        return self.headers.get(header) or (query.get(name) or [""])[0]
+
+    def pin_ok(self):
+        """With sign-in on, a session token from /api/sign-in; otherwise the PIN."""
+        hub = self.server.hub
+        if hub.accounts is not None:
+            return hub.accounts.session_user(self.credential("X-Prism-Token", "token")) is not None
+        return hub.check_pin(self.client_address[0], self.credential("X-Prism-Pin", "pin"))
+
+    def refused(self):
+        hub = self.server.hub
+        if hub.accounts is not None:
+            return send_json(self, {"error": "Sign in again.", "signIn": "account"}, 401)
+        return send_json(self, {"error": "Wrong PIN.", "signIn": "pin"}, 401)
+
+    def sign_in(self):
+        store = self.server.hub.accounts
+        if store is None:
+            return send_json(self, {"error": "This remote uses a PIN."}, 404)
+        data = read_json(self)
+        data = data if isinstance(data, dict) else {}
+        name, password = data.get("username"), data.get("password")
+        if not isinstance(name, str) or not isinstance(password, str) or len(name) > 64 or len(password) > 1024:
+            return send_json(self, {"error": "Enter your name and password."}, 400)
+        try:
+            user = store.login(name, password, client="remote:" + self.client_address[0])
+        except AccountError as e:
+            return send_json(self, {"error": str(e)}, e.status)
+        return send_json(self, {"token": store.start_session(user), "name": user["name"]})
 
     def static(self, name):
         target = ROOT / name
@@ -1127,19 +1264,29 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return self.static(path.lstrip("/"))
         if not path.startswith("/api/"):
             return self.send_error(404, "Not found")
+        if path == "/api/sign-in-kind":
+            return send_json(self, {"signIn": "account" if hub.accounts is not None else "pin"})
         if not self.pin_ok():
-            return send_json(self, {"error": "Wrong PIN."}, 401)
+            return self.refused()
         if path == "/api/state":
             return send_json(self, hub.state)
         if path == "/api/stream":
-            server, pin = self.server, hub.pin
+            server, pin, store = self.server, hub.pin, hub.accounts
+            token = self.credential("X-Prism-Token", "token")
+            checked = [time.monotonic()]
             def opened():
                 hub.count_remote(1)
             def closed():
                 hub.count_remote(-1)
             def alive():
-                # Turning the remote off or changing the PIN signs phones out.
-                return hub.remote_server is server and hub.pin == pin
+                # Turning the remote off, changing the PIN, or signing out (or
+                # removing the person) signs phones out.
+                if hub.remote_server is not server or hub.pin != pin or hub.accounts is not store:
+                    return False
+                if store is not None and time.monotonic() - checked[0] > 5:
+                    checked[0] = time.monotonic()
+                    return store.session_user(token) is not None
+                return True
             return stream(self, hub, state_stream(hub), on_open=opened, on_close=closed, alive=alive)
         if path == "/api/preview.jpg":
             data = hub.preview
@@ -1155,9 +1302,16 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/sign-in":
+            return self.sign_in()
+        if path == "/api/sign-out":
+            store = self.server.hub.accounts
+            if store is not None:
+                store.end_session(self.credential("X-Prism-Token", "token"))
+            return send_json(self, {"ok": True})
         if path != "/api/command":
             return self.send_error(404, "Not found")
         if not self.pin_ok():
-            return send_json(self, {"error": "Wrong PIN."}, 401)
+            return self.refused()
         ok = self.server.hub.push(read_json(self), "remote")
         return send_json(self, {"ok": ok}, 200 if ok else 400)

@@ -12,6 +12,7 @@ Python standard library, and forwards each tool call to the launcher's local RES
 http://127.0.0.1:4863/.
 """
 
+import base64
 import json
 import os
 import sys
@@ -117,6 +118,14 @@ TOOLS = [
         "inputSchema": _schema({"text": {"type": "string", "maxLength": 400}}, ["text"]),
     },
     {
+        "name": "get_program_snapshot",
+        "title": "See the program",
+        "description": "Take a JPEG still of what the program output shows right now, to check the look before or after a change.",
+        "inputSchema": _schema({"width": {"type": "integer", "minimum": 64, "maximum": 1920,
+                                          "description": "Image width in pixels. Default 960."}}),
+        "annotations": {"readOnlyHint": True},
+    },
+    {
         "name": "set_tempo",
         "title": "Set the tempo",
         "description": "Set the show tempo in beats per minute, from 20 to 300.",
@@ -150,6 +159,20 @@ class Studio:
                     "Prism Stage at %s refused the request (HTTP %d). Start it with python launch.py, "
                     "not in Docker or with --web-only, and use a 127.0.0.1 or localhost PRISM_URL." % (self.base, e.code)
                 )
+            raise ToolError("Prism Stage answered HTTP %d." % e.code)
+        except (urllib.error.URLError, OSError) as e:
+            raise ToolError("Prism Stage is not running at %s (%s). Start it with python launch.py." % (self.base, getattr(e, "reason", e)))
+
+    def snapshot(self, width):
+        req = urllib.request.Request(self.base + "api/snapshot.jpg?width=%d" % width)
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT + 2) as res:
+                return res.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 503:
+                raise ToolError("No studio tab answered. Open the studio in a browser.")
+            if e.code in (403, 404):
+                raise ToolError("Prism Stage at %s refused the request (HTTP %d)." % (self.base, e.code))
             raise ToolError("Prism Stage answered HTTP %d." % e.code)
         except (urllib.error.URLError, OSError) as e:
             raise ToolError("Prism Stage is not running at %s (%s). Start it with python launch.py." % (self.base, getattr(e, "reason", e)))
@@ -218,6 +241,10 @@ def run_tool(studio, name, args):
         if not isinstance(text, str) or len(text) > 400:
             raise ToolError("text must be a string of up to 400 characters.")
         return studio.send({"type": "text", "text": text})
+    if name == "get_program_snapshot":
+        width = 960 if args.get("width") is None else _integer(args, "width", 64, 1920)
+        jpeg = studio.snapshot(width)
+        return [{"type": "image", "data": base64.b64encode(jpeg).decode("ascii"), "mimeType": "image/jpeg"}]
     if name == "set_tempo":
         return studio.send({"type": "tempo", "bpm": _number(args, "bpm", 20, 300)})
     raise KeyError(name)
@@ -252,8 +279,9 @@ def handle(studio, message):
     if method == "tools/call":
         name = params.get("name")
         try:
-            text = run_tool(studio, name, params.get("arguments") or {})
-            return ok({"content": [{"type": "text", "text": text}], "isError": False})
+            result = run_tool(studio, name, params.get("arguments") or {})
+            content = result if isinstance(result, list) else [{"type": "text", "text": result}]
+            return ok({"content": content, "isError": False})
         except ToolError as e:
             return ok({"content": [{"type": "text", "text": str(e)}], "isError": True})
         except KeyError:

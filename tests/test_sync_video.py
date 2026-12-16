@@ -387,6 +387,17 @@ class OscTempoTests(unittest.TestCase):
         self.assertIsNone(osc_to_command("/prism/beat", [0.0]))
         self.assertIsNone(clean_command({"type": "tempo", "bpm": "fast"}))
 
+    def test_osc_clip_layers(self):
+        self.assertEqual(osc_to_command("/prism/clip/2/5", []), {"type": "clip", "layer": 1, "slot": 4})
+        self.assertEqual(osc_to_command("/prism/clip/2/5", [1.0]), {"type": "clip", "layer": 1, "slot": 4})
+        self.assertIsNone(osc_to_command("/prism/clip/2/5", [0.0]), "a button release does nothing")
+        self.assertEqual(osc_to_command("/prism/clip/3/stop", []), {"type": "clip", "layer": 2, "slot": None})
+        self.assertEqual(osc_to_command("/prism/clip/stop", []), {"type": "clip", "layer": None, "slot": None})
+        for bad in ("/prism/clip/4/1", "/prism/clip/1/9", "/prism/clip/0/1", "/prism/clip/x/1", "/prism/clip"):
+            self.assertIsNone(osc_to_command(bad, []), bad)
+        self.assertIsNone(clean_command({"type": "clip", "layer": None, "slot": 2}))
+        self.assertIsNone(clean_command({"type": "clip", "layer": True, "slot": 0}))
+
 
 class FakeNdi:
     def __init__(self):

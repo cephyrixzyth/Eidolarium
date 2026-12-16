@@ -2,6 +2,7 @@ import { readCueOptions } from './cue-timing.js';
 import { readClockOrigin } from './show-clock.js';
 import { prepareArtwork } from './artwork.js';
 import { validateNetworkSettings } from './network-stream.js';
+import { validateClipGrid } from './clip-layers.js';
 import { PRESETS } from './synth.js';
 import { DISTANCE_PRESET } from './distance-field.js';
 export const BUILTINS = [...PRESETS, DISTANCE_PRESET];
@@ -103,6 +104,7 @@ export async function readShow(text) {
   const clockOrigin = readClockOrigin(data.clockOrigin);
   const projection = validateProjection(data.projection);
   const network = validateNetworkSettings(data.network);
+  const clipGrid = validateClipGrid(data.clipGrid);
   const cues = data.cues.map((c) => {
     if (!c || !known(c.scene) || !Number.isInteger(c.seconds) || c.seconds < 1 || c.seconds > 3600)
       throw new Error('Invalid cue or duration.');
@@ -133,6 +135,7 @@ export async function readShow(text) {
     factoryScenes,
     projection,
     network,
+    clipGrid,
     clockOrigin,
     assets,
   };

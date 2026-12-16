@@ -1,5 +1,6 @@
 """prism_mcp.py: the MCP handshake, tool calls forwarded to a stand-in control bridge, and errors."""
 
+import base64
 import json
 import os
 import pathlib
@@ -15,6 +16,7 @@ SERVER = ROOT / "prism_mcp.py"
 
 class FakeBridge(BaseHTTPRequestHandler):
     commands = []
+    snapshot_paths = []
     connected = True
 
     def log_message(self, *args):
@@ -31,6 +33,16 @@ class FakeBridge(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/info":
             self.reply({"bridge": 1, "studioConnected": FakeBridge.connected, "pin": "123456"})
+        elif self.path.startswith("/api/snapshot.jpg"):
+            FakeBridge.snapshot_paths.append(self.path)
+            if not FakeBridge.connected:
+                return self.reply({"error": "no studio"}, 503)
+            data = b"\xff\xd8fake-jpeg\xff\xd9"
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
         elif self.path == "/api/state":
             self.reply({"show": "Rehearsal", "cue": 2, "cues": ["Open", "Verse", "Drop"]})
         else:
@@ -86,6 +98,7 @@ class PrismMcpTest(unittest.TestCase):
 
     def setUp(self):
         FakeBridge.commands = []
+        FakeBridge.snapshot_paths = []
         FakeBridge.connected = True
         self.mcp = McpSession(self.url)
 
@@ -101,7 +114,7 @@ class PrismMcpTest(unittest.TestCase):
         unknown = self.mcp.call("initialize", {"protocolVersion": "1999-01-01"})
         self.assertEqual(unknown["result"]["protocolVersion"], "2025-11-25")
         names = [t["name"] for t in self.mcp.call("tools/list")["result"]["tools"]]
-        self.assertEqual(names, ["get_show_state", "go_to_cue", "run_action", "set_control", "set_macro", "load_scene", "show_text", "set_tempo"])
+        self.assertEqual(names, ["get_show_state", "go_to_cue", "run_action", "set_control", "set_macro", "load_scene", "show_text", "get_program_snapshot", "set_tempo"])
         self.assertEqual(self.mcp.call("nope")["error"]["code"], -32601)
 
     def test_tools_send_bridge_commands(self):
@@ -146,6 +159,26 @@ class PrismMcpTest(unittest.TestCase):
             self.assertTrue(error, name + " " + json.dumps(args))
         self.assertEqual(FakeBridge.commands, [])
         self.assertEqual(self.mcp.call("tools/call", {"name": "format_disk", "arguments": {}})["error"]["code"], -32602)
+
+    def test_program_snapshot_returns_an_image(self):
+        result = self.mcp.call("tools/call", {"name": "get_program_snapshot", "arguments": {"width": 640}})["result"]
+        self.assertFalse(result["isError"])
+        image = result["content"][0]
+        self.assertEqual(image["type"], "image")
+        self.assertEqual(image["mimeType"], "image/jpeg")
+        self.assertEqual(base64.b64decode(image["data"]), b"\xff\xd8fake-jpeg\xff\xd9")
+        self.mcp.call("tools/call", {"name": "get_program_snapshot", "arguments": {}})
+        self.assertEqual(FakeBridge.snapshot_paths, ["/api/snapshot.jpg?width=640", "/api/snapshot.jpg?width=960"])
+        error, _ = self.mcp.tool("get_program_snapshot", {"width": 5000})
+        self.assertTrue(error)
+        self.assertEqual(len(FakeBridge.snapshot_paths), 2)
+        self.assertEqual(FakeBridge.commands, [])
+
+    def test_program_snapshot_without_a_studio(self):
+        FakeBridge.connected = False
+        error, text = self.mcp.tool("get_program_snapshot", {})
+        self.assertTrue(error)
+        self.assertIn("No studio tab answered", text)
 
     def test_warns_when_no_studio_is_open(self):
         FakeBridge.connected = False

@@ -625,13 +625,15 @@ export function lookFilter(v) {
   return parts.join(' ');
 }
 
-const BANDS = ['bass', 'mid', 'treble', 'level'];
+// The fixed LFO bands (sub, lowMid, highMid, air) take the gain, gate and
+// smoothing too, with no weight of their own.
+const BANDS = ['bass', 'mid', 'treble', 'level', 'sub', 'lowMid', 'highMid', 'air'];
 // Returns a function that scales an analysed audio frame in place. Spectrum and
 // waveform stay raw so presets that read them see the true input. Smoothing
 // advances once per distinct time value, however many readers sample a frame.
 export function createAudioShaper() {
-  const held = { bass: 0, mid: 0, treble: 0, level: 0 };
-  const shaped = { bass: 0, mid: 0, treble: 0, level: 0 };
+  const held = Object.fromEntries(BANDS.map((b) => [b, 0]));
+  const shaped = { ...held };
   let lastT = NaN;
   return function shapeAudio(signal, v, t) {
     const gain = v['audio.gain'],
@@ -639,7 +641,7 @@ export function createAudioShaper() {
       smooth = v['audio.smoothing'],
       rise = Math.max(smooth, v['audio.attack'] || 0),
       fall = Math.max(smooth, v['audio.release'] || 0);
-    const weight = { bass: v['audio.bass'], mid: v['audio.mid'], treble: v['audio.treble'], level: 1 };
+    const weight = { bass: v['audio.bass'], mid: v['audio.mid'], treble: v['audio.treble'], level: 1, sub: 1, lowMid: 1, highMid: 1, air: 1 };
     if (gain === 1 && !gate && !rise && !fall && weight.bass === 1 && weight.mid === 1 && weight.treble === 1) {
       lastT = NaN;
       return signal;
@@ -648,7 +650,7 @@ export function createAudioShaper() {
     lastT = t;
     for (const band of BANDS) {
       if (fresh) {
-        const x = signal[band];
+        const x = signal[band] || 0;
         const g = x <= gate ? 0 : gate ? (x - gate) / (1 - gate) : x;
         const target = Math.min(1, Math.max(0, g * gain * weight[band]));
         const k = target > held[band] ? rise : fall;
