@@ -71,6 +71,7 @@ import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js
 import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
 import { mountFxLooks } from './fx-looks.js';
+import { cuesFromMarkers, readMarkerFile } from './marker-import.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
 import { createPerfHud, rendererName, scaledSize } from './perf-hud.js';
 import { mountBenchmark, pickScenes, runBenchmark } from './benchmark.js';
@@ -1578,6 +1579,29 @@ function bind() {
     state.cues.push({ scene: state.scene, seconds: 20, controls: { ...state.controls } });
     renderCues();
     changed();
+  };
+  $('import-markers').onclick = () => {
+    if (cueIndex >= 0 && state.playing) return notify('Stop the cue list before importing markers.');
+    $('import-markers-file').value = '';
+    $('import-markers-file').click();
+  };
+  $('import-markers-file').onchange = async () => {
+    const file = $('import-markers-file').files[0];
+    if (!file) return;
+    try {
+      // Timecode frames in a marker list are read at 30 fps.
+      const { markers, source, detail } = await readMarkerFile(file, 30);
+      const cues = cuesFromMarkers(state.cues, markers, { fallbackScene: state.scene });
+      state.cues = cues;
+      renderCues();
+      changed();
+      notify(
+        'Imported ' + markers.length + ' marker' + (markers.length === 1 ? '' : 's') + ' from ' + source + (detail ? ' (' + detail + ')' : '') +
+          ': the cue list now has ' + cues.length + ' cues timed to the song. Undo brings back the old list.',
+      );
+    } catch (e) {
+      notify('Marker import: ' + e.message);
+    }
   };
   $('sequence').onclick = () => {
     try {
