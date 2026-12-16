@@ -12,6 +12,6 @@ docker run -d --name prism-stage --restart unless-stopped -p 4863:4863 cephyrixz
 
 Open `http://SERVER:4863/` from your workstation. In Unraid, use bridge networking and map host TCP port 4863 to container TCP port 4863. Export shows with their media for backups. Browser storage is scoped to the address, port, and protocol you use to open the studio.
 
-Use trusted HTTPS or workstation localhost for browser features such as camera, microphone, Web MIDI, and WebRTC. Run the workstation launcher for hardware bridge features such as OSC, Art-Net, sACN, PJ-Link, and native video sharing.
+Browser features such as camera, microphone, Web MIDI, and WebRTC need HTTPS or workstation localhost. Set `PRISM_TLS=self-signed` for built-in HTTPS, or put an HTTPS reverse proxy in front. Run the workstation launcher for hardware bridge features such as OSC, Art-Net, sACN, PJ-Link, and native video sharing.
 
 [Docker and Unraid guide](https://github.com/cephyrixzyth/Prism-Stage/blob/main/docs/docker-unraid.md) · [Portable workstation download](https://github.com/cephyrixzyth/Prism-Stage/releases/latest) · [MIT license](https://github.com/cephyrixzyth/Prism-Stage/blob/main/LICENSE) · [Report an issue](https://github.com/cephyrixzyth/Prism-Stage/issues)
