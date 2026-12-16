@@ -35,30 +35,38 @@ function shrinker(max = 320) {
   };
 }
 
+const labelOf = (kind) => (kind === 'pose' ? 'Body tracking' : kind === 'depth' ? 'Depth' : 'Person detection');
+
 // One worker running one model. send() skips frames while the last one is busy.
-export function createModelRunner(kind, onResult, { workerUrl = WORKER } = {}) {
+// load adds fields to the worker's load message (the depth model's location).
+export function createModelRunner(kind, onResult, { workerUrl = WORKER, size, load = {} } = {}) {
+  const label = labelOf(kind);
   let worker = null,
     state = 'idle',
     error = '',
     busy = false,
     id = 0,
-    ms = 0;
-  const shrink = shrinker(kind === 'pose' ? 256 : 320);
+    ms = 0,
+    provider = '';
+  const shrink = shrinker(size ?? (kind === 'pose' ? 256 : 320));
   function start() {
     if (worker || error) return;
     try {
       worker = new Worker(workerUrl, { type: 'module' });
     } catch (e) {
-      error = 'Person detection needs a newer browser (' + e.message + ').';
+      error = label + ' needs a newer browser (' + e.message + ').';
       return;
     }
     state = 'loading';
     worker.onmessage = (e) => {
       const msg = e.data;
-      if (msg.type === 'ready') state = 'ready';
+      if (msg.type === 'ready') {
+        state = 'ready';
+        provider = msg.provider || '';
+      }
       else if (msg.type === 'error') {
         busy = false;
-        if (state !== 'ready') error = (kind === 'pose' ? 'Body tracking' : 'Person detection') + ' could not start: ' + msg.message;
+        if (state !== 'ready') error = label + ' could not start: ' + msg.message;
       } else {
         busy = false;
         ms = msg.ms;
@@ -66,10 +74,10 @@ export function createModelRunner(kind, onResult, { workerUrl = WORKER } = {}) {
       }
     };
     worker.onerror = (e) => {
-      error = (kind === 'pose' ? 'Body tracking' : 'Person detection') + ' stopped: ' + (e.message || 'worker error');
+      error = label + ' stopped: ' + (e.message || 'worker error');
       e.preventDefault?.();
     };
-    worker.postMessage({ type: 'load', kind });
+    worker.postMessage({ type: 'load', kind, ...load });
   }
   return {
     send(source, now) {
@@ -94,6 +102,10 @@ export function createModelRunner(kind, onResult, { workerUrl = WORKER } = {}) {
     },
     get ms() {
       return ms;
+    },
+    // Where the model runs, when the worker says (the depth worker: webgpu or wasm).
+    get provider() {
+      return provider;
     },
     dispose() {
       worker?.terminate();
@@ -137,6 +149,10 @@ function maskCanvas() {
     get canvas() {
       return canvas;
     },
+    // The smoothed values (0 to 1) behind the canvas, for effects that read them.
+    get values() {
+      return canvas && smooth ? { width: canvas.width, height: canvas.height, data: smooth } : null;
+    },
     dispose() {
       if (canvas) canvas.width = canvas.height = 1;
       canvas = ctx = image = smooth = null;
@@ -146,16 +162,19 @@ function maskCanvas() {
 
 // Person mask for one camera or clip layer. Live drawing can reuse the most
 // recent mask while the worker is still computing a newer one.
-export function createPersonMask({ maxRate = 30 } = {}) {
+// model ({ kind, workerUrl, size, load }) swaps in another per-pixel model:
+// depth.js runs the depth model through the same path.
+export function createPersonMask({ maxRate = 30, model = {} } = {}) {
   const mask = maskCanvas();
   let ease = 0.35,
     lastFrame = NaN,
     lastRun = -1e9;
-  const runner = createModelRunner('segment', (msg) => {
+  const { kind = 'segment', ...options } = model;
+  const runner = createModelRunner(kind, (msg) => {
     mask.write(msg, ease);
     // Draw again now the mask for this frame has arrived (also while paused).
     globalThis.dispatchEvent?.(new Event('prism-person-mask'));
-  });
+  }, options);
   return {
     // Returns the mask canvas, or null while the model loads or before the first mask.
     update(source, now = performance.now(), smoothing = 0.35) {
@@ -176,6 +195,15 @@ export function createPersonMask({ maxRate = 30 } = {}) {
     get ready() {
       return runner.status === 'ready' && Boolean(mask.canvas);
     },
+    get values() {
+      return mask.values;
+    },
+    get ms() {
+      return runner.ms;
+    },
+    get provider() {
+      return runner.provider;
+    },
     get status() {
       const s = runner.status;
       return s === 'ready' && !mask.canvas ? 'loading' : s;
@@ -192,13 +220,13 @@ export function createPersonMask({ maxRate = 30 } = {}) {
 
 // Offline renders have their own worker and smoothing history. Every decoded
 // frame gets a matching result before drawing, including the first frame.
-export function createOfflinePersonMask() {
+export function createOfflinePersonMask({ kind = 'segment', workerUrl = WORKER, size, load = {} } = {}) {
   const mask = maskCanvas(),
-    shrink = shrinker();
+    shrink = shrinker(size);
   let worker = null,
     pending = null,
     id = 0;
-  const failed = (reason) => new Error('Person detection for the saved clip failed: ' + reason);
+  const failed = (reason) => new Error(labelOf(kind) + ' for the saved clip failed: ' + reason);
   function dispose(reason = new Error('The offline person mask was closed.')) {
     worker?.terminate();
     worker = null;
@@ -206,7 +234,7 @@ export function createOfflinePersonMask() {
     mask.dispose();
   }
   function start() {
-    const active = new Worker(WORKER, { type: 'module' });
+    const active = new Worker(workerUrl, { type: 'module' });
     active.onmessage = ({ data }) => {
       if (worker !== active || !pending || data?.id !== pending.id) return;
       if (data.type === 'error') pending.finish(failed(data.message));
@@ -252,7 +280,7 @@ export function createOfflinePersonMask() {
           } catch (error) {
             throw failed(error.message);
           }
-          await request({ type: 'load', kind: 'segment' }, 'ready', signal);
+          await request({ type: 'load', kind, ...load }, 'ready', signal);
         }
         signal?.throwIfAborted();
         const active = worker;
@@ -275,7 +303,7 @@ export function createOfflinePersonMask() {
           );
           signal?.throwIfAborted();
           if (!result.width || !result.height || result.data?.length !== result.width * result.height)
-            throw failed('the worker returned no person mask');
+            throw failed('the worker returned no ' + (kind === 'depth' ? 'depth map' : 'person mask'));
           mask.write(result, smoothing);
           return mask.canvas;
         } finally {
@@ -285,6 +313,9 @@ export function createOfflinePersonMask() {
         dispose();
         throw error;
       }
+    },
+    get values() {
+      return mask.values;
     },
     dispose,
   };

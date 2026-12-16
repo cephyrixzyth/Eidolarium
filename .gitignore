@@ -5,3 +5,7 @@ dist/
 *.log
 __pycache__/
 docs/history/
+# Depth effect runtime and model: downloaded by tools/fetch-depth.py.
+/vendor/onnxruntime/*.mjs
+/vendor/onnxruntime/*.wasm
+/vendor/depth-anything/*.onnx

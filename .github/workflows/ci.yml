@@ -64,6 +64,8 @@ jobs:
         run: |
           npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT_VERSION"
           npx playwright install --with-deps chromium
+      - name: Download the depth effect runtime
+        run: python tools/fetch-depth.py --runtime-only
       - name: Start the studio
         run: |
           python launch.py --no-browser > launcher.log 2>&1 &
@@ -74,7 +76,7 @@ jobs:
         run: |
           for t in studio-smoke features-smoke compact-layout-smoke connections-smoke \
                    show-autosave-smoke routing-list-smoke review-fixes-smoke paused-redraw-smoke \
-                   receiver-lifecycle-smoke show-clock-smoke performance-smoke cue-undo-smoke mapping-undo-smoke ndi-input-smoke perf-presets-smoke xr-stage-smoke production-stage-smoke account-smoke show-safety-smoke import-report-smoke account-clips-smoke program-snapshot-smoke remote-signin-smoke audio-textures-smoke shadertoy-multipass-smoke clip-layers-smoke; do
+                   receiver-lifecycle-smoke show-clock-smoke performance-smoke cue-undo-smoke mapping-undo-smoke ndi-input-smoke perf-presets-smoke xr-stage-smoke production-stage-smoke account-smoke show-safety-smoke import-report-smoke account-clips-smoke program-snapshot-smoke remote-signin-smoke audio-textures-smoke shadertoy-multipass-smoke clip-layers-smoke depth-smoke; do
             echo "::group::$t"
             node "tests/$t.cjs"
             echo "::endgroup::"
