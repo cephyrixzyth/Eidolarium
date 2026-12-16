@@ -16,6 +16,15 @@ Choose the source under **Audio input** on the Live stage:
 
 Every scene receives two new values: `hit`, a pulse that jumps to 1 on each detected onset and decays, and `presence`, a slow average of how loud the music has been.
 
+LFOs can also follow four fixed bands that do not move with the crossovers: **sub bass** (20 to 60 Hz), **low mids** (250 to 500 Hz), **high mids** (2 to 4 kHz) and **air** (8 to 16 kHz). Pick them as the LFO shape, for example sub bass on scale and air on saturation.
+
+Shaders (ISF, Shadertoy and the Shader Lab) can read two more audio textures without declaring them:
+
+- `prismSpectrum`: 64 bands spaced evenly in pitch from 30 Hz to 16 kHz, so the low end gets as much room as the highs. Read it with `texture(prismSpectrum, vec2(x, 0.5)).r`.
+- `prismSpectrumHistory`: the same 64 bands for the last 64 frames, the newest at the bottom (`y = 0`) and older ones above it, for waterfalls and trails. `texture(prismSpectrumHistory, vec2(x, y)).r`.
+
+The older `audioFFT` inputs and Shadertoy's `iChannel0` still get the linear spectrum, so existing shaders look the same.
+
 ## Tempo
 
 Tap tempo, the BPM readout and the autopilot are on the Live stage. In *Settings › Tempo and autopilot*:

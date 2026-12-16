@@ -1,4 +1,15 @@
-import { FFT_SIZES, bandRanges, crossovers, createOnsetDetector } from './audio-analysis.js';
+import {
+  FFT_SIZES,
+  bandRanges,
+  crossovers,
+  createOnsetDetector,
+  EXTRA_BANDS,
+  bandLevel,
+  logSpectrum,
+  pushHistory,
+  LOG_BANDS,
+  HISTORY_ROWS,
+} from './audio-analysis.js';
 import { openBridgeAudio } from './ndi-audio.js';
 
 // Microphone audio is analyzed locally. Only an explicitly selected track is routed to speakers.
@@ -25,6 +36,14 @@ export function createInput(player, onEnded) {
     spectrum: bins,
     sampleRate: 44100,
     waveform,
+    // Fixed bands for LFOs (see EXTRA_BANDS), a log-frequency spectrum and its
+    // scrolling history for shaders (prismSpectrum, prismSpectrumHistory).
+    sub: 0,
+    lowMid: 0,
+    highMid: 0,
+    air: 0,
+    logSpectrum: new Uint8Array(LOG_BANDS),
+    history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
   };
   // Analysis options from Settings; configure() applies them live.
   const options = { fftSize: 1024, smoothing: 0.68, edges: [250, 2500, 12000], hitSensitivity: 1.5 };
@@ -300,8 +319,13 @@ export function createInput(player, onEnded) {
       for (const x of waveform) squares += ((x - 128) / 128) ** 2;
       signal.level = Math.min(1, 2 * Math.sqrt(squares / waveform.length));
     }
+    const fft = bins.length * 2;
+    for (const [name, [low, high]] of Object.entries(EXTRA_BANDS))
+      signal[name] = bandLevel(bins, low, high, fft, signal.sampleRate);
     // Hits follow the bass-weighted level; several readers in one frame share one update.
     if (fresh) {
+      logSpectrum(bins, fft, signal.sampleRate, signal.logSpectrum);
+      pushHistory(signal.history, signal.logSpectrum);
       const o = onset(Math.max(signal.bass, signal.level), t, { sensitivity: options.hitSensitivity });
       signal.hit = o.hit;
       signal.presence = o.presence;

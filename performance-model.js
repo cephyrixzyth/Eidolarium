@@ -34,6 +34,10 @@ export const SHAPES = [
   ['audio-bass', 'Follow bass'],
   ['audio-mid', 'Follow mids'],
   ['audio-treble', 'Follow treble'],
+  ['audio-sub', 'Follow sub bass (20-60 Hz)'],
+  ['audio-lowMid', 'Follow low mids (250-500 Hz)'],
+  ['audio-highMid', 'Follow high mids (2-4 kHz)'],
+  ['audio-air', 'Follow air (8-16 kHz)'],
   ['audio-hit', 'Follow beat hits'],
 ];
 // Audio shapes push the target up from its set value as the band gets louder,
