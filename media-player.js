@@ -4,6 +4,7 @@ import { prepareImage, prepareClip, onClipStored, openClip, seekVideo } from './
 import { keepCamera } from './media-camera.js';
 import { requestFrame } from './frame-request.js';
 import { createOfflinePersonMask, createPersonMask, personEffect } from './camera-ai.js';
+import { createDepthMap, createOfflineDepthMap, depthEffect } from './depth.js';
 
 export async function prepareMedia(raw) {
   const s = validateMedia(raw);
@@ -115,16 +116,22 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     lastTime = 0,
     person = null,
     offlinePerson = null,
+    depth = null,
+    offlineDepth = null,
     preparingFrame = false;
   const personOut = document.createElement('canvas'),
     personState = {},
-    offlinePersonState = {};
+    offlinePersonState = {},
+    depthOut = document.createElement('canvas'),
+    depthState = {};
   const id = (o) =>
     o.source === 'image' ? o.image?.data : o.source === 'video' ? o.clip?.hash : o.source;
   function detach() {
     offlinePerson?.dispose();
     offlinePerson = null;
     offlinePersonState.trail = null;
+    offlineDepth?.dispose();
+    offlineDepth = null;
     clip?.dispose();
     clip = null;
     liveSeeking = false;
@@ -178,7 +185,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
   }
   loading = attach(initial);
   const maskArrived = () => {
-    if (person && !disposed) requestFrame();
+    if ((person || depth) && !disposed) requestFrame();
   };
   if (!offline) globalThis.addEventListener?.('prism-person-mask', maskArrived);
   const unsubscribe = offline ? null : onClipStored((e) => {
@@ -215,6 +222,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       }
     }
     if (p.source === 'camera' && live?.srcObject && live.readyState >= 2) source = live;
+    const raw = source instanceof HTMLVideoElement ? source : null;
     if (p.effect !== 'none' && (p.source === 'camera' || p.source === 'video')) {
       // Person effects: nothing is drawn until the person mask is ready, so the
       // background never flashes up while the model loads.
@@ -228,6 +236,17 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       person.dispose();
       person = null;
     }
+    if (p.depthEffect !== 'none' && (p.source === 'camera' || p.source === 'video')) {
+      // Depth effects, like person effects, draw nothing until the first depth map.
+      depth ||= createDepthMap();
+      if (raw) depth.update(raw, performance.now(), 0.2 + p.depthSoftness * 0.3);
+      const values = depth.values;
+      source = values && source ? depthEffect(depthOut, source, values, p, depthState) : null;
+      if (!values && !depth.error) requestFrame();
+    } else if (depth) {
+      depth.dispose();
+      depth = null;
+    }
     return source;
   }
   function draw(time, animated, preparedFrame) {
@@ -237,6 +256,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     let source = preparedFrame ? preparedFrame.source : liveSource(p, time);
     if (preparedFrame?.mask)
       source = personEffect(personOut, source, preparedFrame.mask, p, offlinePersonState);
+    if (preparedFrame?.depth) source = depthEffect(depthOut, source, preparedFrame.depth, p, depthState);
     const w = canvas.width,
       h = canvas.height;
     if (!p.chroma) {
@@ -270,7 +290,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       await loading;
       checkCurrent();
       const motion = withMotion(settings, mediaTargets, animated);
-      let source = null, mask = null;
+      let source = null, mask = null, depthValues = null;
       if (motion.source === 'camera')
         throw new Error(
           'Live cameras need a live output. Disable this layer or choose a saved clip for offline rendering.',
@@ -286,12 +306,18 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
           mask = await offlinePerson.update(source, elapsed, 0.2 + motion.effectSoftness * 0.5, signal);
           checkCurrent();
         }
+        if (motion.depthEffect !== 'none') {
+          offlineDepth ||= createOfflineDepthMap();
+          await offlineDepth.update(source, elapsed, 0.2 + motion.depthSoftness * 0.3, signal);
+          checkCurrent();
+          depthValues = offlineDepth.values;
+        }
       }
       if (motion.source === 'image') {
         source = prepared.image;
         if (!source) throw new Error(error || 'Choose a local image before exporting offline frames.');
       }
-      return { generation: rev, settings, motion, source, mask };
+      return { generation: rev, settings, motion, source, mask, depth: depthValues };
     } finally {
       preparingFrame = false;
     }
@@ -316,8 +342,9 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     getTelemetry() {
       return {
         source: s.source,
-        error: error || person?.error || '',
+        error: error || person?.error || depth?.error || '',
         person: person ? person.status : null,
+        depth: depth ? depth.status : null,
         clipTime: s.source === 'video' ? videoTime(s, lastTime) : null,
       };
     },
@@ -329,7 +356,10 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       globalThis.removeEventListener?.('prism-person-mask', maskArrived);
       person?.dispose();
       person = null;
+      depth?.dispose();
+      depth = null;
       personOut.width = personOut.height = 1;
+      depthOut.width = depthOut.height = 1;
       scratch.width = 1;
       scratch.height = 1;
     },

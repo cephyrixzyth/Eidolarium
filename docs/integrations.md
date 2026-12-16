@@ -110,6 +110,19 @@ In the **Workshop**, add a media layer, choose **Camera** (or a **Video** clip) 
 
 Works best with one or two people, lit from the front, against a background that is not the same colour as their clothes.
 
+## Camera depth effects
+
+The same camera and video layers have **Depth effects**. They estimate how near each part of the picture is, so they work on anything in the frame, not only people:
+
+- **Keep what is near** hides everything beyond the **Depth cut**: a performer, a hand or a prop in front of the camera stays, the room behind disappears.
+- **Keep what is far** is the opposite, and leaves a hole where the near things are.
+- **Fog** fades the far part into the fill colour.
+- **Depth picture** replaces the image with its depth, from the fill colour (far) to the outline colour (near).
+
+**Depth cut** sets where near ends and far begins, and it can be animated or bound to a macro like other layer settings. **Edge softness** widens the blend at the cut and steadies the map from frame to frame. Depth works together with the person effects: the person effect applies first.
+
+Depth runs on this computer with Depth Anything V2 Small (Apache-2.0) and ONNX Runtime Web, on the graphics card through WebGPU when the browser has it and on the processor otherwise. Release builds (the portable zip and the Docker image) include both, about 130 MB. A Git checkout doesn't: run `python3 tools/fetch-depth.py` once to download them into `vendor/`. Depth is relative within each frame, so it suits a performer in front of a room better than a flat wall. With WebGPU a recent graphics card makes 15 to 20 depth maps a second; on the processor alone it manages one or two, so the effect lags behind movement.
+
 ## Body control
 
 **Settings → Camera effects and body control** lets the performer play the show with their body:
