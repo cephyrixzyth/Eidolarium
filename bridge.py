@@ -11,8 +11,10 @@ The studio page stays in charge of the show. This module relays:
   * Spout and Syphon video from other apps on this machine (share_in.py).
 
 Only the studio page on this computer (loopback, same origin) may change the
-configuration, send lights or talk to projectors. The phone remote is off until
-the operator turns it on, listens on its own port and needs the PIN.
+configuration, send lights or talk to projectors. In LAN bridge mode (Docker
+with host networking, see docs/docker-unraid.md) a signed-in studio page on
+another computer may too; sign-in must be on for that mode. The phone remote is
+off until the operator turns it on, listens on its own port and needs the PIN.
 """
 import collections
 import hashlib
@@ -873,24 +875,47 @@ def state_stream(hub):
 
 
 class StudioApi:
-    """Mixed into the studio's request handler. Only this computer's studio page may call it."""
+    """Mixed into the studio's request handler. Only this computer's studio page may
+    call it, or in LAN bridge mode a signed-in studio page on another computer."""
 
     hub = None
+    # LAN bridge mode: set by launch.py only when sign-in is on.
+    lan = False
+
+    def lan_studio(self):
+        """A signed-in page on another computer, in LAN bridge mode. The session
+        cookie is bound to the studio's own address, so a page that reaches this
+        server under another name (DNS rebinding) carries no session."""
+        store = getattr(self, "accounts", None)
+        if not self.lan or store is None:
+            return False
+        if not store.session_user(self._token()):
+            return False
+        origin = self.headers.get("Origin")
+        if origin:
+            host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host", "")
+            if urllib.parse.urlsplit(origin).netloc.lower() != host.split(",")[0].strip().lower():
+                return False
+        return True
 
     def local_studio(self, write=False):
         try:
             ip = ipaddress.ip_address(self.client_address[0])
         except ValueError:
             return False
-        if not ip.is_loopback:
-            return False
         port = self.server.server_address[1]
         host = self.headers.get("Host", "")
-        if host not in ("127.0.0.1:%d" % port, "localhost:%d" % port, "[::1]:%d" % port):
-            return False
-        origin = self.headers.get("Origin")
-        scheme = "https://" if getattr(self.server, "tls", None) else "http://"
-        if origin and origin != scheme + host:
+        loopback = ip.is_loopback and host in ("127.0.0.1:%d" % port, "localhost:%d" % port, "[::1]:%d" % port)
+        # A reverse proxy on this machine forwards other people's requests from
+        # loopback; those must sign in like any other computer.
+        if any(self.headers.get(h) for h in ("X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-IP")):
+            loopback = False
+        if loopback:
+            origin = self.headers.get("Origin")
+            scheme = "https://" if getattr(self.server, "tls", None) else "http://"
+            if origin and origin != scheme + host:
+                return False
+        elif not self.lan_studio():
             return False
         # Browsers label where a request comes from. Another site's page (an
         # image tag or a no-cors fetch carries no Origin) is refused; the studio

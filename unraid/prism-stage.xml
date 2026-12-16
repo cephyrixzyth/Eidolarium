@@ -9,7 +9,7 @@
   <Support>https://github.com/cephyrixzyth/Prism-Stage/issues</Support>
   <Project>https://github.com/cephyrixzyth/Prism-Stage</Project>
   <ReadMe>https://github.com/cephyrixzyth/Prism-Stage/blob/main/docs/docker-unraid.md</ReadMe>
-  <Overview>Browser studio for audio-reactive artwork, live cue lists, and projection mapping. Shows and media live in the browser. Turn on Built-in HTTPS, or use an HTTPS reverse proxy, for camera, microphone, MIDI, and network receivers. Run the desktop launcher for native show-control integrations.</Overview>
+  <Overview>Browser studio for audio-reactive artwork, live cue lists, and projection mapping. Shows and media live in the browser. Turn on Built-in HTTPS, or use an HTTPS reverse proxy, for camera, microphone, MIDI, and network receivers. Set Bridge mode to lan, with sign-in on and Host networking, to drive DMX lights, OSC, Link and NDI from the server.</Overview>
   <Category>MediaApp:Other: Tools:Utilities:</Category>
   <WebUI>http://[IP]:[PORT:4863]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/cephyrixzyth/unraid-templates/main/prism-stage/prism-stage.xml</TemplateURL>
@@ -20,5 +20,7 @@
   <Config Name="Sign-in" Target="PRISM_ACCOUNTS" Default="off|on" Mode="" Description="on: everyone signs in, and each person's saved shows are kept on the server in /config/accounts.db." Type="Variable" Display="always" Required="false" Mask="false">off</Config>
   <Config Name="Administrator name" Target="PRISM_ADMIN_USER" Default="" Mode="" Description="With sign-in on, creates this administrator at first start. Leave empty to use the setup code from the log instead." Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="Administrator password" Target="PRISM_ADMIN_PASSWORD" Default="" Mode="" Description="Password for that administrator, at least 8 characters. Only used when nobody has an account yet." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Bridge mode" Target="PRISM_BRIDGE" Default="off|lan" Mode="" Description="lan: drive DMX lights, OSC, PJ-Link, Pro DJ Link, Ableton Link and NDI from the studio. Needs Sign-in on, and set Network Type to Host so broadcasts reach the show network." Type="Variable" Display="always" Required="false" Mask="false">off</Config>
+  <Config Name="NDI runtime" Target="PRISM_NDI_LIBRARY" Default="" Mode="" Description="With Bridge mode lan: path inside the container to libndi.so.6, mounted from the host, for NDI output and input. Leave empty without NDI." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
   <Config Name="Config" Target="/config" Default="/mnt/user/appdata/prism-stage" Mode="rw" Description="Keeps the self-signed certificate, accounts and saved shows across updates. Make it writable for UID 10001." Type="Path" Display="always" Required="false" Mask="false">/mnt/user/appdata/prism-stage</Config>
 </Container>

@@ -70,6 +70,38 @@ Things to know:
 
 The workstation launcher takes `--accounts` and `--accounts-db FILE` (default `~/.prism-stage/accounts.db`).
 
+## Lights, OSC, Link and NDI from Docker (LAN bridge mode)
+
+By default the image serves only the browser studio. The hardware bridge, which sends DMX lights, talks OSC and PJ-Link, follows Ableton Link or Pro DJ Link, runs the phone remote and moves NDI video, is off, because it lets a page drive equipment on your network.
+
+LAN bridge mode turns the bridge on for signed-in studio pages on any computer. It needs sign-in, and the container should use host networking so Art-Net and sACN broadcasts, OSC, Link and NDI reach your show network directly.
+
+| Variable | What it does |
+| --- | --- |
+| `PRISM_BRIDGE=lan` | Run the bridge for signed-in studio pages on other computers. The server refuses to start in this mode unless `PRISM_ACCOUNTS=on`. |
+| `PRISM_NDI_LIBRARY` | Path inside the container to the NDI runtime (`libndi.so.6`), for NDI output and input. The image does not include it; mount it from the host. |
+
+```
+docker run -d --name prism-stage --restart unless-stopped --network host \
+  -e PRISM_BRIDGE=lan -e PRISM_ACCOUNTS=on \
+  -e PRISM_ADMIN_USER=admin -e PRISM_ADMIN_PASSWORD='choose a password' \
+  -e PRISM_TLS=self-signed -e PRISM_TLS_NAMES=192.168.1.20 \
+  -v /srv/prism-stage:/config ghcr.io/cephyrixzyth/prism-stage:latest
+```
+
+On Unraid, set **Network Type** to **Host** in the template, set **Bridge mode** to `lan`, and turn on sign-in. With host networking the port mapping is ignored and the studio is at port 4863 of the server itself; the phone remote uses 4864, OSC listens on 9000, and Pro DJ Link uses 50000 to 50002, so keep those ports free on the server.
+
+How it behaves:
+
+- Every request to the bridge from another computer must carry a valid sign-in, come from the studio's own address, and pass the same same-site checks as on a workstation. A page on another website gets nothing.
+- Requests that arrive through a reverse proxy on the same server must sign in too, even though they come from the server itself.
+- One studio tab at a time is in charge of the lights and outputs, as on a workstation. Another signed-in tab shows "Another studio tab is sending the lights".
+- Use HTTPS (built-in or a proxy) so passwords and the session cookie are not sent in plain text.
+
+What works from Docker on Linux: DMX over Art-Net and sACN, OSC in and out, PJ-Link, the phone remote, Pro DJ Link, and following an Ableton Link session with the built-in listener. NDI works once the runtime is mounted and `PRISM_NDI_LIBRARY` points at it; if sources do not appear, give NDI the senders' addresses with an `ndi-config.v1.json` in a folder named by `NDI_CONFIG_DIR`. Spout, Syphon and desktop audio capture need the Windows or macOS launcher.
+
+The workstation launcher takes `--bridge-lan` (with `--accounts` and `--host 0.0.0.0`) for the same mode.
+
 ## HTTPS through a reverse proxy
 
 Leave `PRISM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
