@@ -70,6 +70,7 @@ import { importReport, reportSummary, shadertoyReport } from './import-report.js
 import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
+import { mountFxLooks } from './fx-looks.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
 import { createPerfHud, rendererName, scaledSize } from './perf-hud.js';
 import { mountBenchmark, pickScenes, runBenchmark } from './benchmark.js';
@@ -2133,6 +2134,12 @@ async function start() {
     invalidate: () => {
       dirty = true;
     },
+  });
+  mountFxLooks($('fx-looks-host'), {
+    settings,
+    program: preview,
+    notify,
+    getAudio: () => lastAudio,
   });
   textUi = mountTextOverlay($('text-overlay-host'), {
     fx: masterFx,
