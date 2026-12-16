@@ -391,6 +391,9 @@ class Hub:
         self.dmx_lock = threading.Lock()
         self.dmx_sock = None
         self.dmx_sock_for = None
+        # Universes whose last frame had light in it, blacked out when the launcher stops.
+        self.dmx_lit = set()
+        self.dmx_release = True
         self.osc_sock = None
         self.osc_thread = None
         self.out_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -546,6 +549,7 @@ class Hub:
             with self.dmx_lock:
                 self.dmx.update(protocol="sacn" if dmx.get("protocol") == "sacn" else "artnet",
                                 host=host if host == "" or valid_host(host) else "", adapter=adapter)
+                self.dmx_release = dmx.get("release") is not False
         sync = cfg.get("sync")
         if isinstance(sync, dict):
             changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0)
@@ -657,6 +661,10 @@ class Hub:
                         failures.setdefault(exc.strerror or str(exc), []).append(universe)
                     else:
                         sent.append(universe)
+                        if any(data):
+                            self.dmx_lit.add(universe)
+                        else:
+                            self.dmx_lit.discard(universe)
                 if sent:
                     self.dmx["frames"] += 1
             problems = [problem] if problem else []
@@ -668,6 +676,15 @@ class Hub:
             error = " ".join(problems)
             self.dmx["error"] = error
             return {"ok": not error, "error": error, "sent": sent}
+
+    def release_dmx(self):
+        """Send one all-zero frame to every universe still lit, so fixtures go dark
+        instead of holding their last colours after the launcher stops."""
+        with self.dmx_lock:
+            lit, release = sorted(self.dmx_lit), self.dmx_release
+        if not lit or not release:
+            return None
+        return self.send_dmx([(universe, bytes(512)) for universe in lit])
 
     def info(self):
         return {
@@ -711,6 +728,7 @@ class Hub:
         self.remote["enabled"] = False
         self.restart_remote()
         self.out_sock.close()
+        self.release_dmx()
         if self.dmx_sock:
             self.dmx_sock.close()
             self.dmx_sock = None
