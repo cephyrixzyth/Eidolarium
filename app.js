@@ -34,9 +34,13 @@ import {
   getClipRecord,
   onClipServerError,
   scheduleClipGarbageCollection,
+  openClip,
+  prepareClip,
   snapshotStore,
   storeClip,
 } from './media-assets.js';
+import { createClipPlayer, defaultClipGrid } from './clip-layers.js';
+import { mountClipGrid } from './clip-grid-ui.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
@@ -55,7 +59,7 @@ import { createFrameClock } from './frame-clock.js';
 import { createTempoDetector } from './tempo-detect.js';
 import { mountAudioControls } from './audio-controls.js';
 import { audioTempoActive, createMidiClock } from './tempo-clock.js';
-import { cueFade, createTakeScheduler, shouldAdvance } from './cue-timing.js';
+import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cue-timing.js';
 import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
@@ -98,6 +102,7 @@ const state = {
   cueOrder: 'ordered',
   clockOrigin: '00:00:00:00',
   network: defaultNetworkSettings(),
+  clipGrid: defaultClipGrid(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
   playing: true,
@@ -231,7 +236,21 @@ let time = 0,
   noticeTimer = 0,
   storageWarning = false,
   savedElsewhereNoted = false;
-let projection, remote, editor, workshop, recording, midi, presetBrowser, browserTask, local, settingsPage, perf;
+let projection, remote, editor, workshop, recording, midi, presetBrowser, browserTask, local, settingsPage, perf, clipUi;
+// Video loops played over the running scene (clip-layers.js), from the live stage's clip grid.
+const clipPlayer = createClipPlayer({
+  async load(asset) {
+    const source = await prepareClip(asset);
+    return source ? openClip(source.blob) : null;
+  },
+  delay: (mode) =>
+    quantizeDelay(local?.beatInfo(), mode, settings.get('tempo.beatsPerBar') || 4),
+  onError: (e) => notify('A clip could not play. ' + (e?.message || '')),
+  onChange: () => {
+    dirty = true;
+    clipUi?.render();
+  },
+});
 let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
@@ -376,6 +395,7 @@ function showObject() {
     assets: state.assets.map(packAsset),
     projection: projection.serialize(),
     network: { ...state.network },
+    clipGrid: state.clipGrid,
   };
 }
 // Writes only when this tab has its own edits, so an untouched or stale tab
@@ -1281,7 +1301,10 @@ function applyShow(show) {
     cueOrder: show.cueOrder,
     clockOrigin: show.clockOrigin,
     network: show.network,
+    clipGrid: show.clipGrid,
   });
+  clipPlayer.sync(state.clipGrid);
+  clipUi?.render();
   cueHistory.reset(state.cues);
   syncUndo();
   $('show-name').value = show.name;
@@ -1867,6 +1890,8 @@ function animate(stamp) {
       if (local.frozen) mixer.display(state.blackout);
       else mixer.render(time, dt, a, state.blackout);
       perf.composite(time, a, state.blackout, local.frozen, stamp);
+      clipPlayer.setFrozen(local.frozen);
+      clipPlayer.draw(preview, state.clipGrid, { black: state.blackout, now: stamp });
       masterFx?.apply(state.blackout, time, a);
       local.postProcess(state.blackout);
       perf.limit(state.blackout, stamp);
@@ -1947,6 +1972,21 @@ async function start() {
     .catch(() => {
       $('performance-midi').textContent = 'MIDI controls unavailable.';
     });
+  clipUi = mountClipGrid({
+    host: $('clip-grid-host'),
+    player: clipPlayer,
+    getGrid: () => state.clipGrid,
+    change(grid, options) {
+      state.clipGrid = grid;
+      changed(options);
+    },
+    store: (file) => storeClip(file),
+    async poster(asset) {
+      const source = await prepareClip(asset);
+      return source?.poster ? source.poster.toDataURL('image/jpeg', 0.7) : '';
+    },
+    notify,
+  });
   recording = createRecording({
     getCanvas: () => preview,
     input: signal,
