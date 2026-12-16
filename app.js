@@ -45,7 +45,8 @@ import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
 import { createAutosave } from './autosave.js';
-import { createSettings, createAudioShaper, SETTINGS_KEY } from './settings.js';
+import { createSettings, createAudioShaper, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
+import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
 import { createBridge, routeCommand } from './bridge-client.js';
@@ -2201,6 +2202,7 @@ async function start() {
       },
     },
   });
+  mountQuickFind({ sources: quickFindEntries, notify, openButton: $('quick-find-open') });
   armPersistence();
   if (!location.hash.slice(1)) {
     // A reloaded tab returns to its own page. A new tab only reopens the last page
@@ -2297,6 +2299,73 @@ function bridgeState() {
     scenes: remoteScenes(),
     actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })),
   };
+}
+// Everything Quick find can reach, read fresh each time it opens.
+function quickFindEntries() {
+  const go = (page) => () => {
+    location.hash = '#' + page;
+  };
+  const pages = [...document.querySelectorAll('.rail nav a[data-page]')].map((link) => ({
+    kind: 'page',
+    label: link.getAttribute('aria-label'),
+    weight: 2,
+    run: go(link.dataset.page),
+  }));
+  const actions = KEY_ACTIONS.map(([id, label]) => ({ kind: 'action', label, weight: 1, run: () => local.run(id) }));
+  const settingsRows = SETTING_SECTIONS.flatMap((section) =>
+    section.items
+      .filter((item) => item.type !== 'hidden')
+      .map((item) => ({
+        kind: 'setting',
+        label: item.label,
+        detail: section.title,
+        search: section.title + ' ' + (item.help || ''),
+        run: () => openSetting(item),
+      })),
+  );
+  const cues = state.cues.map((c, i) => {
+    const name = c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
+    return {
+      kind: 'cue',
+      label: 'Cue ' + (i + 1) + ': ' + name,
+      search: sceneById(c.scene)?.name || '',
+      run: () => {
+        if (!state.playing) togglePlay();
+        takeCue(i);
+      },
+    };
+  });
+  const scenes = catalog().map((scene) => ({
+    kind: 'scene',
+    label: scene.name,
+    detail: scene.family,
+    search: scene.family || '',
+    weight: -1.5,
+    run: () => {
+      selectScene(scene, DEFAULTS, state.fade);
+      stopSequence();
+    },
+  }));
+  return [...pages, ...actions, ...cues, ...settingsRows, ...scenes];
+}
+// Opens Settings filtered to one setting and puts the cursor on it.
+function openSetting(item) {
+  // The page shows on hashchange, so the field can take focus only after it.
+  if (location.hash !== '#settings') {
+    window.addEventListener('hashchange', () => openSetting(item), { once: true });
+    location.hash = '#settings';
+    return;
+  }
+  requestAnimationFrame(() => {
+    const search = $('settings-search');
+    if (search) {
+      search.value = item.label;
+      search.dispatchEvent(new Event('input'));
+    }
+    const field = document.getElementById('setting-' + item.key.replace('.', '-'));
+    field?.scrollIntoView?.({ block: 'center' });
+    field?.focus?.({ preventScroll: true });
+  });
 }
 function mountConnections() {
   const host = $('settings-page');
