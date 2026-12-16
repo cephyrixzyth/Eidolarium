@@ -15,6 +15,10 @@ A composition contains up to twelve layers. Each has its own visual engine, sett
 
 Choose an engine next to **Add layer** and click **New** to start with that engine. **Add layer** adds it over the current stack using Screen by default. Choose Normal for opaque imagery or an ISF filter that fully replaces the image below it. Each engine supplies a different editor and set of numeric animation targets. The layer's rotation, position, size and opacity can be animated across engines. Guide travel and stamp size become visible in the image when the guide is enabled in Compositing.
 
+## Reuse a layer as a template
+
+On a layer's **Compositing** tab, **Save as template** keeps that layer: its engine settings, blend, opacity, placement and animation. It then appears under **Visual engine** as *Your layer templates*; choose it and press **Add layer** to put a copy into any composition, or **New** to start one from it. **Forget template** removes the selected template. Templates are kept in this browser on this computer, up to 40, and a layer with a large embedded picture (over about 400 KB) is refused: export the artwork instead.
+
 ## Animate parameters
 
 Each parameter supports up to 120 keys. Time is measured in seconds from the start of the composition. Smooth uses smoothstep, Hold keeps the first key's value until the next, and Cubic Bézier uses the two editable normalized control points. The curve applies to the segment leaving the key. Clicking the graph sets a key at that time and value. Drag the playhead to audition a frame. A feedback loop or simulation carries prior frames, so scrubbing its live preview can differ from rendering the interval from its start.
