@@ -33,9 +33,9 @@ RUNTIME_SHA512 = "5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7V
 RUNTIME_FILES = ("ort.webgpu.bundle.min.mjs", "ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm")
 
 MODEL_REPO = "onnx-community/depth-anything-v2-small"
-MODEL_REVISION = "main"
+MODEL_REVISION = "4472b7362082ad9968fee890ca0f1e5aca36b93d"
 MODEL_URL = f"https://huggingface.co/{MODEL_REPO}/resolve/{MODEL_REVISION}/onnx/model.onnx"
-MODEL_SHA256 = ""
+MODEL_SHA256 = "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c"
 MODEL_FILE = "model.onnx"
 
 
