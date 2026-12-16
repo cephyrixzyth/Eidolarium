@@ -8,6 +8,12 @@
 //   { type: 'macro', value: [x, y], hand }  the pad moved
 //   { type: 'macro-end', hand }             the pad was let go (values hold)
 //   { type: 'macro-cancel', hand }          squeeze during a pad drag: undo it
+//   { type: 'drag-begin', drag, hit, hand } a hand took a control (a cue row or
+//                                           slider); drag is what the target named
+//   { type: 'drag-move', drag, hit, hand }  the held control's ray moved; hit is
+//                                           wherever it now points, any panel
+//   { type: 'drag-end', drag, hand }        the control was let go: commit it
+//   { type: 'drag-cancel', drag, hand }     squeeze during a control drag: undo it
 //   { type: 'grab-start', hand, hit }       squeeze on the panel picks it up
 //   { type: 'grab-move', hand, ray }        the grabbing ray moved
 //   { type: 'grab-end', hand }              the panel was put down
@@ -20,11 +26,15 @@ export function handOf(source) {
 
 // hit is a panel position [x, y] in [0, 1], or an object carrying it as uv
 // plus whatever else a grab needs (it is handed back on grab-start).
+// targetOf(uv, hit) names what is under it: { tool }, { macros: [x, y] },
+// { drag } for another held control, or {} for nothing.
 const uvOf = (hit) => hit.uv ?? hit;
 
 export function createXrIntents(targetOf) {
   const sources = new Map();
+  // One hand at a time holds the pointer: the macro pad or a drag control.
   let padOwner = null;
+  let held = null;
   let grabOwner = null;
   const entry = (id, hand) => {
     let e = sources.get(id);
@@ -41,7 +51,8 @@ export function createXrIntents(targetOf) {
       if (padOwner === id) {
         padOwner = null;
         e.cancelled = true;
-        out.push({ type: 'macro-cancel', hand: e.hand });
+        out.push(held.drag ? { type: 'drag-cancel', drag: held.drag, hand: e.hand } : { type: 'macro-cancel', hand: e.hand });
+        held = null;
       } else if (hit && grabOwner === null) {
         grabOwner = id;
         out.push({ type: 'grab-start', hand: e.hand, hit });
@@ -51,11 +62,16 @@ export function createXrIntents(targetOf) {
     e.select = true;
     e.cancelled = false;
     if (!hit || grabOwner === id) return out;
-    const target = targetOf(uvOf(hit));
+    const target = targetOf(uvOf(hit), hit);
     if (target.tool) out.push({ type: 'tool', name: target.tool, hand: e.hand });
     else if (target.macros && padOwner === null) {
       padOwner = id;
+      held = target;
       out.push({ type: 'macro-begin', hand: e.hand }, { type: 'macro', value: target.macros, hand: e.hand });
+    } else if (target.drag && padOwner === null) {
+      padOwner = id;
+      held = target;
+      out.push({ type: 'drag-begin', drag: target.drag, hit, hand: e.hand });
     }
     return out;
   }
@@ -75,7 +91,8 @@ export function createXrIntents(targetOf) {
       e.cancelled = false;
       if (padOwner === id) {
         padOwner = null;
-        out.push({ type: 'macro-end', hand: e.hand });
+        out.push(held.drag ? { type: 'drag-end', drag: held.drag, hand: e.hand } : { type: 'macro-end', hand: e.hand });
+        held = null;
       }
     }
     return out;
@@ -99,11 +116,13 @@ export function createXrIntents(targetOf) {
       const e = entry(id, hand);
       if (grabOwner === id && ray) intents.push({ type: 'grab-move', hand: e.hand, ray });
       if (!hit) continue;
-      const target = targetOf(uvOf(hit));
-      if (padOwner === id && target.macros) intents.push({ type: 'macro', value: target.macros, hand: e.hand });
+      const target = targetOf(uvOf(hit), hit);
+      if (padOwner === id && held.drag) intents.push({ type: 'drag-move', drag: held.drag, hit, hand: e.hand });
+      else if (padOwner === id && target.macros) intents.push({ type: 'macro', value: target.macros, hand: e.hand });
       cursors.push({
         hand: e.hand,
         at: uvOf(hit),
+        ...(hit.panel ? { panel: hit.panel } : {}),
         tool: target.tool ?? null,
         active: padOwner === id || grabOwner === id,
       });
@@ -117,6 +136,7 @@ export function createXrIntents(targetOf) {
     remove,
     frame,
     get padOwner() { return padOwner; },
+    get held() { return held; },
     get grabOwner() { return grabOwner; },
   };
 }

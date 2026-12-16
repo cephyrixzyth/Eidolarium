@@ -94,8 +94,68 @@ async function test() {
         const settled = red(15, 75);
         return { dragged, cancelled, before, after, settled };
       };
+      // The control panel: arm a cue, take it, drag it to a new place, and move
+      // a slider then squeeze to cancel it. Rays aim straight at panel points.
+      const { homeControls, panelPoint } = await import('./xr-stage.js');
+      const { CONTROLS_HALF_HEIGHT, CONTROLS_HALF_WIDTH, CONTROLS_SIZE } = await import('./xr-controls.js');
+      const units = CONTROLS_SIZE[1] / 60;
+      const show = { names: ['Intro', 'Verse', 'Drop', 'Outro'], live: -1, taken: [], moves: [], params: [0.4, 0.5, 0.6, 0.7] };
+      const cueApi = {
+        list: () => show.names.slice(),
+        live: () => show.live,
+        take: (i) => { show.taken.push(i); show.live = i; },
+        move: (from, to) => {
+          show.moves.push([from, to]);
+          const [name] = show.names.splice(from, 1);
+          show.names.splice(to, 0, name);
+        },
+        params: () => show.params.map((value, i) => ({ label: 'P' + i, value, text: Math.round(value * 100) + '%' })),
+        setParam: (i, value) => { show.params[i] = value; },
+      };
+      window.xrTestControls = () => {
+        const session = window.xrTestSession;
+        const gl = session.state.baseLayer.gl;
+        const aim = (u, rowUnits) => {
+          const p = panelPoint(homeControls(), CONTROLS_HALF_WIDTH, CONTROLS_HALF_HEIGHT, [u, 1 - rowUnits / units]);
+          ray[12] = p[0];
+          ray[13] = p[1];
+          ray[14] = p[2] + 1;
+        };
+        const send = (type) => session.dispatchEvent(Object.assign(new Event(type), { inputSource: source, frame }));
+        const tap = () => { send('selectstart'); session.tick(0, frame); send('selectend'); };
+        aim(0.5, 1 + 1.5);
+        tap();
+        aim(0.9, 0.5);
+        tap();
+        const taken = show.taken.slice();
+        aim(0.5, 1 + 0.5);
+        send('selectstart');
+        aim(0.5, 1 + 2.5);
+        session.tick(0, frame);
+        send('selectend');
+        const order = show.names.slice();
+        aim(0.94, 1 + 6 + 0.7 + 1.5);
+        send('selectstart');
+        session.tick(0, frame);
+        const dragged = show.params[1];
+        send('squeezestart');
+        send('squeezeend');
+        send('selectend');
+        const cancelled = show.params[1];
+        // Carry the control panel to the middle of the view and read its colour.
+        aim(0.5, units / 2);
+        send('squeezestart');
+        ray[12] = ray[13] = 0;
+        ray[14] = -1.2;
+        session.tick(0, frame);
+        send('squeezeend');
+        const pixel = new Uint8Array(4);
+        gl.readPixels(110, 100, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        ray[14] = 0;
+        return { taken, order, moves: show.moves.slice(), dragged, cancelled, pixel: [...pixel] };
+      };
       await mountXrStage(host, { getCanvas: () => canvas, setMacro: (i, value) => { macros[i] = value; },
-        getMacro: (i) => macros[i] ?? 0,
+        getMacro: (i) => macros[i] ?? 0, cues: cueApi,
         takeCue: (direction) => cues.push(direction), notify: (message) => { throw Error(message); } });
     });
     for (const [name, alpha] of [['VR', false], ['AR', true]]) {
@@ -116,10 +176,19 @@ async function test() {
       assert.deepEqual(edit.before, [true, false], 'the panel starts centred');
       assert.deepEqual(edit.after, [false, true], 'a squeeze grab carries the panel right');
       assert.equal(edit.settled, false, 'the panel stays where it was put down');
+      if (name === 'VR') {
+        const controls = await page.evaluate(() => window.xrTestControls());
+        assert.deepEqual(controls.taken, [1], 'pointing arms cue 2 and Take fires it');
+        assert.deepEqual(controls.moves, [[0, 2]], 'a select drag moves cue 1 to row 3');
+        assert.deepEqual(controls.order, ['Verse', 'Drop', 'Intro', 'Outro']);
+        assert.equal(controls.dragged, 1, 'the slider follows the ray');
+        assert.equal(controls.cancelled, 0.5, 'squeeze restores the slider');
+        assert.ok(controls.pixel[0] < 60 && controls.pixel[2] > controls.pixel[0], 'the carried control panel is drawn: ' + controls.pixel);
+      }
       await exit.click();
       await page.getByRole('button', { name: 'Enter ' + name }).waitFor();
     }
-    console.log('Simulated VR and AR sessions rendered the live frame, mapped a controller ray, cancelled a pad drag and moved the panel.');
+    console.log('Simulated VR and AR sessions rendered the live frame, mapped a controller ray, cancelled a pad drag, moved the panel, and drove the cue strip and sliders.');
   } finally {
     await browser.close();
   }
