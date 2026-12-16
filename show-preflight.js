@@ -80,17 +80,54 @@ export function tempoCheck({ source = 'tap', bpm = 120, lastSeenMs = Infinity, q
   return { state: 'attention', message: 'No ' + name + ' in the last 3 s. ' + hint + go };
 }
 
-export async function runShowPreflight({ hashes, lookupClip, outputs, network, audioMode, audioPeak, frames, keepRendering, hidden, cues, tempo }) {
-  let media;
+const CLIP_HASH = /^[0-9a-f]{64}$/;
+
+// Every video clip a show refers to, once per clip, with its name and where it
+// is used: a clip layer slot, a scene (artwork) by name, or elsewhere in the show.
+export function clipReferences(show) {
+  const found = new Map();
+  const add = (clip, where) => {
+    let entry = found.get(clip.hash);
+    if (!entry) found.set(clip.hash, (entry = { hash: clip.hash, name: clip.name || 'Video clip', where: [] }));
+    if (!entry.where.includes(where)) entry.where.push(where);
+  };
+  const walk = (value, where) => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) return value.forEach((item) => walk(item, where));
+    if (typeof value.hash === 'string' && CLIP_HASH.test(value.hash) && typeof value.name === 'string') add(value, where);
+    for (const item of Object.values(value)) walk(item, where);
+  };
+  (show?.clipGrid?.layers || []).forEach((layer, l) =>
+    (layer?.slots || []).forEach((slot, s) => walk(slot, 'clip layer ' + (l + 1) + ', slot ' + (s + 1))));
+  for (const asset of show?.assets || []) walk(asset, 'scene ' + (asset?.name || asset?.id || 'without a name'));
+  const rest = { ...show, clipGrid: undefined, assets: undefined };
+  walk(rest, 'the show');
+  return [...found.values()];
+}
+
+// The media line of the preflight: every referenced clip must be in this
+// browser (or come back from the account). Missing ones are named, with where
+// they are used and a Relink action each.
+export async function mediaCheck(clips, lookupClip, limit = 6) {
   try {
-    let missing = 0;
-    for (const hash of hashes) if (!await lookupClip(hash)) missing++;
-    media = missing
-      ? { state: 'attention', message: missing + ' referenced video clip(s) are missing from this browser.' }
-      : { state: 'ready', message: hashes.length ? 'All referenced clips are available.' : 'No stored video clips are referenced.' };
+    const missing = [];
+    for (const clip of clips) if (!(await lookupClip(clip.hash))) missing.push(clip);
+    if (!missing.length)
+      return { state: 'ready', message: clips.length ? 'All ' + clips.length + ' referenced clip(s) are available.' : 'No stored video clips are referenced.' };
+    const named = missing.slice(0, limit).map((clip) => clip.name + ' (' + clip.where.join(', ') + ')');
+    const more = missing.length > limit ? ' and ' + (missing.length - limit) + ' more' : '';
+    return {
+      state: 'attention',
+      message: missing.length + ' video clip(s) are missing on this computer: ' + named.join('; ') + more + '. Relink each to the original file.',
+      actions: missing.slice(0, limit).map((clip) => ({ kind: 'relink-clip', hash: clip.hash, name: clip.name, label: 'Relink ' + clip.name })),
+    };
   } catch {
-    media = { state: 'attention', message: 'Browser storage could not be checked for video clips.' };
+    return { state: 'attention', message: 'Browser storage could not be checked for video clips.' };
   }
+}
+
+export async function runShowPreflight({ hashes, clips, lookupClip, outputs, network, audioMode, audioPeak, frames, keepRendering, hidden, cues, tempo }) {
+  const media = await mediaCheck(clips || (hashes || []).map((hash) => ({ hash, name: 'Clip ' + String(hash).slice(0, 8), where: ['the show'] })), lookupClip);
   const closed = outputs.closedIndexes || [];
   const routings = {
     state: outputs.open === outputs.total ? 'ready' : 'attention',

@@ -78,3 +78,24 @@ test('tempo check knows when a followed source has gone quiet', () => {
   assert.match(quiet.message, /No Pioneer Pro DJ Link in the last 3 s\..*next bar on the last tempo \(126 BPM\)/);
   assert.match(tempoCheck({ source: 'midi', lastSeenMs: 5000 }).message, /MIDI input/);
 });
+
+test('clip references name each clip once with where it is used', async () => {
+  const { clipReferences, mediaCheck } = await import('../show-preflight.js');
+  const a = { name: 'loop.mp4', hash: 'a'.repeat(64), bytes: 1 };
+  const b = { name: 'intro.webm', hash: 'b'.repeat(64), bytes: 1 };
+  const show = {
+    clipGrid: { layers: [{ slots: [null, a] }, { slots: [] }] },
+    assets: [{ id: 'x', name: 'Neon', model: { layers: [{ media: { clip: a } }, { media: { clip: b } }] } }],
+    scene: 'x',
+  };
+  const refs = clipReferences(show);
+  assert.deepEqual(refs.map((r) => [r.name, r.where]), [
+    ['loop.mp4', ['clip layer 1, slot 2', 'scene Neon']],
+    ['intro.webm', ['scene Neon']],
+  ]);
+  const result = await mediaCheck(refs, async (hash) => (hash === a.hash ? {} : null));
+  assert.equal(result.state, 'attention');
+  assert.match(result.message, /1 video clip\(s\) are missing on this computer: intro\.webm \(scene Neon\)/);
+  assert.deepEqual(result.actions, [{ kind: 'relink-clip', hash: b.hash, name: 'intro.webm', label: 'Relink intro.webm' }]);
+  assert.equal((await mediaCheck(refs, async () => ({}))).message, 'All 2 referenced clip(s) are available.');
+});

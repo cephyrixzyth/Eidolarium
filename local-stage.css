@@ -1012,3 +1012,9 @@ html.learning .learn-pending {
     animation: none;
   }
 }
+#show-preflight-result li[data-state='attention'] {
+  color: #ff9a8a;
+}
+#show-preflight-result li[data-state='ready'] {
+  color: #b9dcae;
+}
