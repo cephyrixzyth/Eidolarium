@@ -53,6 +53,17 @@ Each row in the **Cue list** has a gear button. Open it to set:
 
 The gear turns gold when a cue has its own settings. Older show files open unchanged.
 
+### Cues from song markers
+
+**Import markers** on the Cue list turns a song's sections into timed cues: each marker starts a cue that lasts until the next one, named after the marker. It reads:
+
+- a CSV or text file with one marker per line: a time (seconds, `m:ss`, `h:mm:ss` or timecode `hh:mm:ss:ff` at 30 fps) and a name, with or without a header row; REAPER marker lists export this way
+- Audacity label tracks (*File › Export › Export Labels*)
+- an Ableton Live set (`.als`): its arrangement locators, converted at the set's tempo
+- a rekordbox XML export: memory and hot cues of the track with the most cue points
+
+Existing cues keep their scenes and settings in order; extra markers reuse the same scenes in turn. A first marker after 0:00 gets an *Intro* cue before it. Cue holds are whole seconds, so each boundary lands within half a second of its marker and the errors never add up. Press **Undo** to get the old list back. With the show clock chasing timecode, the imported cues follow the song wherever it is played from.
+
 ## Scene marks and playlists
 
 Under the program monitor there is a marks bar for the scene on air:
