@@ -1,10 +1,30 @@
 # Prism Stage
 
-Prism Stage is a local visual authoring, performance, and projection studio. Start with `python launch.py` and open `http://127.0.0.1:4863/`. To run a show on one computer, press **Present here** (or **P**); see [`docs/single-machine.md`](docs/single-machine.md). Cue timing, scene ratings and playlists, master effects, lyrics, gamepads, LTC and the OBS/NDI route are in [`docs/performing.md`](docs/performing.md). Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon output, camera person effects and body control are in [`docs/integrations.md`](docs/integrations.md). AI assistants that speak MCP can run a show through `prism_mcp.py`; see [AI assistants](docs/control-bridge.md#ai-assistants-mcp). The **Settings** page holds every preference for this machine. See `docs/` for artist and operator guides and `tests/` for automated checks.
+Prism Stage is a browser studio for audio-reactive visuals, live cue lists and projection mapping. It runs on your own computer with `python launch.py`, or on a server or NAS from a Docker image, and renders in the browser with WebGL.
+
+**Latest release: [v0.3.0](https://github.com/cephyrixzyth/Prism-Stage/releases/tag/v0.3.0)** (portable zip, plus Docker images on GHCR and Docker Hub).
+
+![Prism Stage Workshop](docs/workshop-container.webp)
+
+## What it does
+
+- **Artwork.** A preset library of thousands of audio-reactive presets across MilkDrop-style, shader, flame, field and kinetic engines, plus the Flow & form families (Ink Currents, Feedback Halls, Lathe Forms, Resonant Knots). Import MilkDrop, ISF and Shadertoy material, or build your own in the labs.
+- **Performance.** Cue lists with timing, transitions and undo, A/B decks with a preview monitor, macros and snapshots, audio-following LFOs, master effects, lyrics, an XY pad and a phone remote. **Show preflight** checks outputs, render health, cue timing and the tempo source before a show and reopens closed outputs.
+- **Projection.** Output windows with projection mapping, a calibration grid and undo.
+- **Inputs.** Microphone, Windows computer audio, browser-tab audio, an Audiotheca feed, NDI video and audio, Spout (Windows) and Syphon (macOS) video, cameras with person segmentation, chroma key and body control.
+- **Sync and control.** Ableton Link (follow a session with nothing extra installed), Pioneer Pro DJ Link, LTC and MTC timecode, MIDI, gamepads, OSC in and out, and an MCP server so AI assistants can run a show.
+- **Outputs.** NDI, Spout and Syphon video out, DMX pixel strips over Art-Net or sACN, PJ-Link projector control, and A/V recording.
+- **VR and AR.** Control the program from a WebXR panel (early: not yet tried on a headset).
+
+## Getting started
+
+Run `python launch.py` and open `http://127.0.0.1:4863/`. To run a show on one computer, press **Present here** (or **P**); see [`docs/single-machine.md`](docs/single-machine.md). Cue timing, scene ratings and playlists, master effects, lyrics, gamepads, LTC and the OBS/NDI route are in [`docs/performing.md`](docs/performing.md). Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon, camera person effects and body control are in [`docs/integrations.md`](docs/integrations.md). AI assistants that speak MCP can run a show through `prism_mcp.py`; see [AI assistants](docs/control-bridge.md#ai-assistants-mcp). The **Settings** page holds every preference for this machine. See `docs/` for artist and operator guides and `tests/` for automated checks.
 
 ## Docker and Unraid
 
-Run the browser studio with `docker run -d --name prism-stage -p 4863:4863 ghcr.io/cephyrixzyth/prism-stage:latest`, then open port 4863. See [Docker and Unraid setup](docs/docker-unraid.md) for HTTPS, browser storage, and workstation integrations.
+Run the browser studio with `docker run -d --name prism-stage -p 4863:4863 ghcr.io/cephyrixzyth/prism-stage:latest` (also on Docker Hub as `cephyrixzyth/prism-stage`), then open port 4863. Images are built for Linux AMD64 and ARM64. An Unraid template is in [`unraid/`](unraid/prism-stage.xml).
+
+Camera, microphone, MIDI and network receivers need HTTPS. Since v0.3.0, `main` has built-in HTTPS: set `PRISM_TLS=self-signed` (or `launch.py --tls self-signed`), or bring your own certificate with `PRISM_TLS_CERT` and `PRISM_TLS_KEY`. It ships in the next release; until then use a reverse proxy. See [Docker and Unraid setup](docs/docker-unraid.md) for HTTPS, browser storage, and workstation integrations.
 
 ## Verification
 

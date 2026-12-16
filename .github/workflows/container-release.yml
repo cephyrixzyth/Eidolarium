@@ -82,6 +82,11 @@ jobs:
           tags: |
             ghcr.io/cephyrixzyth/prism-stage:${{ steps.version.outputs.tag }}
             ghcr.io/cephyrixzyth/prism-stage:latest
+          # GHCR shows the multi-arch index's description on the package page.
+          annotations: |
+            index:org.opencontainers.image.description=Browser studio for audio-reactive visuals, live cue lists and projection mapping
+            index:org.opencontainers.image.source=https://github.com/cephyrixzyth/Prism-Stage
+            index:org.opencontainers.image.licenses=MIT
 
   mirror:
     needs: publish
@@ -90,7 +95,8 @@ jobs:
       ((needs.publish.result == 'success' && needs.publish.outputs.version != '') ||
        (needs.publish.result == 'skipped' && inputs.mirror_version != '')) }}
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     environment: DOCKERHUB
     env:
       SOURCE: ghcr.io/cephyrixzyth/prism-stage
@@ -124,3 +130,18 @@ jobs:
             docker buildx imagetools create --tag "$DESTINATION:latest" "$DESTINATION@$DIGEST"
             verify_digest "$DESTINATION:latest"
           fi
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/dockerhub-overview.md
+          sparse-checkout-cone-mode: false
+      # Needs an access token with read, write and delete scope. A failure here
+      # leaves the published images untouched.
+      - name: Update the Docker Hub overview
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: cephyrixzyth
+          password: ${{ secrets.DOCKERHUB_TOKEN || secrets.PRISM_STAGE_DH }}
+          repository: cephyrixzyth/prism-stage
+          short-description: Browser studio for audio-reactive visuals, live cue lists and projection mapping
+          readme-filepath: docs/dockerhub-overview.md
