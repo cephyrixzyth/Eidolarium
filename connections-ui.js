@@ -100,7 +100,8 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
         remote.append(a);
       }
       const pin = el('span', 'cx-pin');
-      pin.append('PIN ', el('strong', null, info.pin));
+      if (info.remoteSignIn === 'account') pin.append('Sign in with a Prism Stage name and password');
+      else pin.append('PIN ', el('strong', null, info.pin));
       const copy = button('Copy address');
       copy.onclick = async () => {
         try {
@@ -111,7 +112,7 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
         }
       };
       remote.append(pin, copy);
-      if (!settings.get('bridge.pin'))
+      if (info.remoteSignIn !== 'account' && !settings.get('bridge.pin'))
         remote.append(el('small', null, 'This PIN changes each time Prism Stage starts. Set your own above to keep it.'));
     }
     const video = info.video || {};

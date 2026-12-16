@@ -66,7 +66,8 @@ Things to know:
 - Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings.
 - Video clips are copied to your account as you import or use them, and kept in `/config/clips`. Open a saved show in another browser and its clips download from the server the first time they play. **My shows** lists how much clip space you use and can remove clips that none of your saved shows use. One clip can be up to 2 GB and each person can keep 20 GB; change these with `PRISM_CLIP_MAX_MB` and `PRISM_CLIP_QUOTA_MB` (sizes in MB).
 - The studio still keeps a working copy in the browser as you edit, separately for each person, so two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.
-- Projector receivers, the phone remote and output windows on other devices are pages of the studio too, so each of those devices signs in once.
+- Projector receivers and output windows on other devices are pages of the studio too, so each of those devices signs in once.
+- The phone remote (bridge mode only) asks for a name and password instead of the PIN. It stays signed in until you tap **Sign out** on the phone. Its own port has no HTTPS, so on an untrusted network use it only through a VPN such as Tailscale.
 - Use sign-in together with HTTPS (built-in or a proxy), so passwords are not sent in plain text.
 
 The workstation launcher takes `--accounts` and `--accounts-db FILE` (default `~/.prism-stage/accounts.db`).

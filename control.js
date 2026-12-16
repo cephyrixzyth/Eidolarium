@@ -1,11 +1,15 @@
 // Phone and tablet remote for Prism Stage. Served by the launcher's remote
-// port only; every request carries the PIN.
+// port only; every request carries the PIN, or with sign-in on a session token.
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const PIN_KEY = 'prism-remote-pin';
+  const TOKEN_KEY = 'prism-remote-token';
   const BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'miniMonitor', 'hud']);
   let pin = '';
+  // 'pin' or 'account'; the remote port says which on load.
+  let kind = 'pin';
+  let token = '';
   let events = null;
   let state = {};
   let previewTimer = 0;
@@ -13,7 +17,12 @@
 
   try {
     pin = localStorage.getItem(PIN_KEY) || '';
+    token = localStorage.getItem(TOKEN_KEY) || '';
   } catch {}
+  const auth = () => (kind === 'account' ? { 'X-Prism-Token': token } : { 'X-Prism-Pin': pin });
+  const authQuery = () => (kind === 'account' ? 'token=' + encodeURIComponent(token) : 'pin=' + encodeURIComponent(pin));
+  const refusedText = () =>
+    kind === 'account' ? 'You were signed out. Sign in again.' : 'The PIN was not accepted. Check it in Prism Stage.';
 
   function toast(text) {
     const t = $('toast');
@@ -27,10 +36,10 @@
     try {
       const r = await fetch('/api/command', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Prism-Pin': pin },
+        headers: { 'Content-Type': 'application/json', ...auth() },
         body: JSON.stringify(cmd),
       });
-      if (r.status === 401) return logout('The PIN was not accepted. Check it in Prism Stage.');
+      if (r.status === 401) return logout(refusedText());
       if (!r.ok) toast('Prism Stage did not accept that.');
     } catch {
       toast('No connection to Prism Stage.');
@@ -149,14 +158,14 @@
 
   function connect() {
     events?.close();
-    events = new EventSource('/api/stream?pin=' + encodeURIComponent(pin));
+    events = new EventSource('/api/stream?' + authQuery());
     events.onopen = () => $('link').classList.add('on');
     events.onerror = async () => {
       $('link').classList.remove('on');
-      // A wrong PIN closes the stream; find out whether that is why.
+      // A wrong PIN or an ended sign-in closes the stream; find out whether that is why.
       try {
-        const r = await fetch('/api/state', { headers: { 'X-Prism-Pin': pin } });
-        if (r.status === 401) logout('The PIN was not accepted. Check it in Prism Stage.');
+        const r = await fetch('/api/state', { headers: auth() });
+        if (r.status === 401) logout(refusedText());
       } catch {}
     };
     events.onmessage = (e) => {
@@ -174,23 +183,34 @@
     img.onerror = () => (img.hidden = true);
     previewTimer = setInterval(() => {
       if (document.hidden) return;
-      img.src = '/api/preview.jpg?pin=' + encodeURIComponent(pin) + '&t=' + Date.now();
+      img.src = '/api/preview.jpg?' + authQuery() + '&t=' + Date.now();
     }, 600);
   }
 
-  async function login(candidate) {
+  // Switch the form between the PIN and a name and password.
+  function showKind() {
+    const account = kind === 'account';
+    $('pin').hidden = $('pin').disabled = account;
+    for (const id of ['username', 'password']) {
+      $(id).hidden = $(id).disabled = !account;
+      $(id).required = account;
+    }
+    $('login-hint').textContent = account
+      ? 'Sign in with your Prism Stage name and password.'
+      : 'Enter the PIN shown in Prism Stage under Settings › Connection status.';
+    $('logout').textContent = account ? 'Sign out' : 'Forget PIN';
+  }
+
+  // Open the remote with the saved PIN or token.
+  async function openRemote() {
     login.refused = false;
-    const r = await fetch('/api/state', { headers: { 'X-Prism-Pin': candidate } }).catch(() => null);
+    const r = await fetch('/api/state', { headers: auth() }).catch(() => null);
     if (!r) return 'No connection to Prism Stage.';
     if (r.status === 401) {
       login.refused = true;
-      return 'That PIN is not right, or too many tries: wait a minute.';
+      return kind === 'account' ? '' : 'That PIN is not right, or too many tries: wait a minute.';
     }
     if (!r.ok) return 'Prism Stage answered with an error.';
-    pin = candidate;
-    try {
-      localStorage.setItem(PIN_KEY, pin);
-    } catch {}
     state = await r.json();
     $('login').hidden = true;
     $('app').hidden = false;
@@ -198,15 +218,45 @@
     connect();
     return '';
   }
-  // forget: drop the saved PIN. It is kept when Prism Stage could not be reached,
-  // so the phone signs in by itself once the studio is back.
+
+  async function login() {
+    if (kind === 'account') {
+      const r = await fetch('/api/sign-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: $('username').value.trim(), password: $('password').value }),
+      }).catch(() => null);
+      if (!r) return 'No connection to Prism Stage.';
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) return body.error || 'Prism Stage did not accept that.';
+      token = body.token;
+      $('password').value = '';
+      try {
+        localStorage.setItem(TOKEN_KEY, token);
+      } catch {}
+    } else {
+      pin = $('pin').value.trim();
+    }
+    const error = await openRemote();
+    if (!error && kind === 'pin') {
+      try {
+        localStorage.setItem(PIN_KEY, pin);
+      } catch {}
+    }
+    return error || (login.refused ? 'Prism Stage did not accept that sign-in.' : '');
+  }
+  // forget: drop the saved PIN or token. They are kept when Prism Stage could not
+  // be reached, so the phone signs in by itself once the studio is back.
   function logout(message, forget = true) {
     events?.close();
     clearInterval(previewTimer);
     if (forget) {
-      pin = '';
+      if (kind === 'account' && token)
+        fetch('/api/sign-out', { method: 'POST', headers: auth() }).catch(() => {});
+      pin = token = '';
       try {
         localStorage.removeItem(PIN_KEY);
+        localStorage.removeItem(TOKEN_KEY);
       } catch {}
     }
     $('app').hidden = true;
@@ -216,12 +266,18 @@
   $('logout').addEventListener('click', () => logout(''));
   $('login').addEventListener('submit', async (e) => {
     e.preventDefault();
-    $('login-error').textContent = (await login($('pin').value.trim())) || '';
+    $('login-error').textContent = (await login()) || '';
   });
-  if (pin) {
-    $('pin').value = pin;
-    login(pin).then((error) => {
-      if (error) logout(error, login.refused === true);
-    });
-  }
+  (async () => {
+    try {
+      const r = await fetch('/api/sign-in-kind');
+      if (r.ok) kind = (await r.json()).signIn === 'account' ? 'account' : 'pin';
+    } catch {}
+    showKind();
+    if (kind === 'account' ? token : pin) {
+      if (kind === 'pin') $('pin').value = pin;
+      const error = await openRemote();
+      if (error || login.refused) logout(error, login.refused === true);
+    }
+  })();
 })();

@@ -1,15 +1,18 @@
 """A faulty packet, another site's page or a restarted launcher must not disturb the show."""
 import http.client
+import json
 import pathlib
 import socket
 import struct
 import sys
+import tempfile
 import threading
 import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+import accounts  # noqa: E402
 import bridge  # noqa: E402
 import launch  # noqa: E402
 import prism_mcp  # noqa: E402
@@ -188,6 +191,80 @@ class SmallRobustnessTests(unittest.TestCase):
         finally:
             threading.excepthook = previous
         self.assertEqual(failures, [])
+
+
+class RemoteSignInTests(unittest.TestCase):
+    """With sign-in on, the phone remote takes a name and password, not the PIN."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.hub = bridge.Hub(0)
+        self.store = accounts.AccountStore(pathlib.Path(self.tmp.name) / "accounts.db")
+        self.store.create_user("operator", "correct horse 1")
+        self.server = None
+
+    def tearDown(self):
+        if self.server:
+            self.server.shutdown()
+            self.server.server_close()
+        self.hub.close()
+        self.store.close()
+        self.tmp.cleanup()
+
+    def start(self, with_accounts):
+        self.hub.accounts = self.store if with_accounts else None
+        self.server = bridge.RemoteServer(("127.0.0.1", 0), bridge.RemoteHandler, self.hub)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def request(self, method, path, headers=None, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            data = json.dumps(body).encode() if body is not None else None
+            hdrs = dict(headers or {})
+            if data is not None:
+                hdrs["Content-Type"] = "application/json"
+            conn.request(method, path, body=data, headers=hdrs)
+            response = conn.getresponse()
+            raw = response.read()
+            return response.status, json.loads(raw) if raw.startswith(b"{") else raw
+        finally:
+            conn.close()
+
+    def test_account_sign_in_replaces_the_pin(self):
+        self.start(True)
+        self.assertEqual(self.request("GET", "/api/sign-in-kind"), (200, {"signIn": "account"}))
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Pin": self.hub.pin})[0], 401)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": "made-up"})[0], 401)
+        status, body = self.request("POST", "/api/sign-in", body={"username": "operator", "password": "wrong password"})
+        self.assertEqual((status, body["error"]), (403, "Wrong name or password."))
+        self.assertEqual(self.request("POST", "/api/sign-in", body={"username": "operator"})[0], 400)
+        status, body = self.request("POST", "/api/sign-in", body={"username": "operator", "password": "correct horse 1"})
+        self.assertEqual((status, body["name"]), (200, "operator"))
+        token = body["token"]
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": token})[0], 200)
+        self.assertEqual(self.request("GET", "/api/state?token=" + token)[0], 200)
+        status, _ = self.request("POST", "/api/command", {"X-Prism-Token": token}, {"type": "action", "id": "tap"})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.hub.commands[-1][1]["source"], "remote")
+        self.assertIsNone(self.hub.info()["pin"])
+        self.assertEqual(self.hub.info()["remoteSignIn"], "account")
+        self.assertEqual(self.request("POST", "/api/sign-out", {"X-Prism-Token": token})[0], 200)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": token})[0], 401)
+
+    def test_too_many_wrong_passwords_are_slowed_down(self):
+        self.start(True)
+        for _ in range(accounts.FAIL_LIMIT):
+            self.request("POST", "/api/sign-in", body={"username": "operator", "password": "nope nope"})
+        status, _ = self.request("POST", "/api/sign-in", body={"username": "operator", "password": "correct horse 1"})
+        self.assertEqual(status, 429)
+
+    def test_pin_still_works_without_sign_in(self):
+        self.start(False)
+        self.assertEqual(self.request("GET", "/api/sign-in-kind"), (200, {"signIn": "pin"}))
+        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Pin": self.hub.pin})[0], 200)
+        self.assertEqual(self.request("POST", "/api/sign-in", body={"username": "operator", "password": "correct horse 1"})[0], 404)
+        self.assertEqual(self.hub.info()["pin"], self.hub.pin)
 
 
 if __name__ == "__main__":

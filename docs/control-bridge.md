@@ -23,7 +23,9 @@ settings again on its own; there is no need to reload.
 
 The remote has Go, Back and Cut, blackout, fade, freeze, play, tap tempo, autopilot, strobe, scene stepping, the A/B decks, the master dimmer and crossfader, all eight macros, every cue, a scene grid and a text field for the lyrics overlay. **Every action** lists the remaining keyboard actions. The scene grid shows the active playlist, else scenes rated three stars or more, else the scenes in the cue list. A small picture of the program refreshes up to the rate set in **Picture on the remote**.
 
-Anyone on the network who knows the PIN can run the show. Eight wrong PINs from one device lock it out for a minute. The remote port serves only the remote page and its PIN-checked commands, never the studio, files or settings. Turn the remote off when you do not need it. Your computer's firewall may ask to allow Python on the network the first time.
+When sign-in is on (`--accounts`), the remote asks for a Prism Stage name and password instead of the PIN, and **Connection status** says so instead of showing a PIN. The phone stays signed in until you tap **Sign out** on it, and anyone with an account can run the show from it. Eight wrong passwords for one name pause sign-in for that name for up to 15 minutes. The remote port has no HTTPS, so the password crosses the network in plain text: use it on a network you trust, or through a VPN.
+
+Without sign-in, anyone on the network who knows the PIN can run the show. Eight wrong PINs from one device lock it out for a minute. The remote port serves only the remote page and its PIN-checked commands, never the studio, files or settings. Turn the remote off when you do not need it. Your computer's firewall may ask to allow Python on the network the first time.
 
 ## OSC
 
