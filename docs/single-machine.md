@@ -33,7 +33,7 @@ Under *Scene controls* on the Live stage:
 
 Below the monitor on the Live stage:
 
-- **Macros**: eight faders. Open *Assign macros* to point each one at up to two targets (scene controls, speed, dimmer, look, audio sensitivity, crossfader, strobe) with the range it sweeps.
+- **Macros**: eight faders. Open *Assign macros* to point each one at up to two targets (scene controls, speed, dimmer, look, audio sensitivity, crossfader, strobe) with the range it sweeps. The box after each range is an optional response curve, an expression in `x` (the fader from 0 to 1) whose result is kept between 0 and 1 and then spread across the range: `x*x` eases in, `1 - x` turns the fader around for that target, `step(x, 0.5)` switches at half way, `sin(x * pi)` rises and falls back, `smooth(x)` is an S-curve. It knows `pi`, `+ - * /` and `sin`, `cos`, `abs`, `sqrt`, `floor`, `fract`, `smooth`, `min`, `max`, `pow` and `step`. Empty is a straight line. One fader can so drive two targets in different ways, for example fading the dimmer up early while the blur only arrives at the top.
 - **A/B decks**: deck A is the live program; choose a scene for deck B and blend with the crossfader. Deck B has its own intensity, scale, motion and hue. *Auto* fades across over the time set in Settings, *Take B* finishes the fade and hands the running deck B to the program (no restart, no cut) and resets the fader, *A → B* copies the live scene into B. *Preview* shows deck B in a small monitor while the fader is still on A, and keeps it updating through a blackout, so the next look can be checked before anyone sees it. It renders deck B all the time, so leave it off on a slow computer.
 - **Snapshots**: eight slots. Press *Store* then a slot to save macro positions, LFO switches, the crossfader and deck B; press a slot to recall it. Slots can be learned to pads.
 - **LFOs**: four oscillators (sine, triangle, ramps, square, random steps, smooth random), free-running in hertz or locked to the tempo, each modulating any target. The *Follow* shapes track the audio input instead: level, bass, mids, treble or beat hits push the target up from its set value as that part of the music gets louder, and *Depth* sets how far. In silence the target sits at its set value. Modulation never changes your saved values.
@@ -95,3 +95,7 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 | Shift / | Shortcut help |
 
 Shortcuts are ignored while you type in a field.
+
+## Quick find
+
+Press **Ctrl+K** (**Cmd+K** on a Mac) or **Quick find** in the side rail and type a few letters. One list searches the pages, every keyboard action, every setting, the cues in this show and the scene library; each word you type must match. Use the arrow keys and **Enter**, or click. A page opens, an action runs as if you pressed its key, a cue is taken, a scene goes live with the current fade, and a setting opens Settings filtered to it with the cursor in its field. **Esc** closes the box without doing anything.

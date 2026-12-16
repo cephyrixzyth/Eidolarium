@@ -628,6 +628,13 @@ html.ls-presenting body {
 .perf-assign-row input[type='number'] {
   width: 54px;
 }
+.perf-assign-row input.perf-curve {
+  width: 92px;
+  font-family: ui-monospace, monospace;
+}
+.perf-assign-row input.perf-curve:invalid {
+  border-color: #d06a5a;
+}
 .perf-assign-target {
   display: inline-flex;
   gap: 4px;

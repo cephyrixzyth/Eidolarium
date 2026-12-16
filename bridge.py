@@ -163,6 +163,21 @@ def osc_message(address, *args):
     return _pad(address.encode("utf-8")) + _pad(tags.encode()) + body
 
 
+OSC_LOG_SIZE = 12
+
+
+def osc_arg_text(value):
+    """A short printable form of one OSC argument for the monitor."""
+    if isinstance(value, bool) or value is None:
+        return str(value).lower()
+    if isinstance(value, float):
+        return ("%.4g" % value) if math.isfinite(value) else str(value)
+    if isinstance(value, (bytes, bytearray)):
+        return "<%d bytes>" % len(value)
+    text = str(value)
+    return text if len(text) <= 40 else text[:39] + "…"
+
+
 def osc_to_command(address, args):
     """Map an OSC address to a studio command. Buttons fire on values above 0.5."""
     parts = [p for p in address.split("/") if p]
@@ -432,6 +447,9 @@ class Hub:
         self.remote_server = None
         self.dmx_seq = 0
         self.osc_received = 0
+        # The last OSC messages, matched or not, for the monitor on Connections.
+        self.osc_log = collections.deque(maxlen=OSC_LOG_SIZE)
+        self.osc_seq = 0
         self.closed = False
         self.tempo = None
         self.tempo_version = 0
@@ -645,12 +663,23 @@ class Hub:
             try:
                 for address, args in osc_parse(data):
                     cmd = osc_to_command(address, args)
+                    self.log_osc(address, args, cmd)
                     if cmd:
                         self.osc_received += 1
                         self.push(cmd, "osc")
             except Exception:
                 # One malformed packet must never end the listener for the rest of the show.
                 continue
+
+    def log_osc(self, address, args, cmd):
+        self.osc_seq += 1
+        self.osc_log.append({
+            "seq": self.osc_seq,
+            "time": round(time.time(), 3),
+            "address": str(address)[:120],
+            "args": [osc_arg_text(a) for a in list(args)[:4]],
+            "command": cmd.get("type") if cmd else None,
+        })
 
     def restart_remote(self):
         if self.remote_server:
@@ -749,7 +778,8 @@ class Hub:
             "remoteClients": self.remote_streams,
             "pin": None if self.accounts else self.pin,
             "remoteSignIn": "account" if self.accounts else "pin",
-            "osc": {k: self.osc[k] for k in ("enabled", "port", "outHost", "outPort", "error")} | {"received": self.osc_received},
+            "osc": {k: self.osc[k] for k in ("enabled", "port", "outHost", "outPort", "error")}
+            | {"received": self.osc_received, "recent": list(self.osc_log)},
             "remote": dict(self.remote),
             "dmx": dict(self.dmx),
             "addresses": lan_addresses(),

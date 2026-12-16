@@ -17,6 +17,13 @@ export const TRANSITIONS = [
   ['wipe-down', 'Wipe down'],
   ['iris', 'Iris open'],
   ['slide', 'Push left'],
+  // Blend transitions: the incoming look is mixed over the outgoing one with a
+  // blend mode up to the midpoint, then the outgoing look leaves the same way.
+  ['blend-add', 'Additive blend'],
+  ['blend-screen', 'Screen blend'],
+  ['blend-multiply', 'Multiply blend'],
+  ['blend-difference', 'Difference blend'],
+  ['blend-overlay', 'Overlay blend'],
 ];
 export const ADVANCE = [
   ['timer', 'After the hold time'],

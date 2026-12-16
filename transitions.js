@@ -1,5 +1,22 @@
 import { curveAt } from './cue-timing.js';
 
+// 2D canvas composite operations for the blend transitions.
+export const BLEND_MODES = {
+  'blend-add': 'lighter',
+  'blend-screen': 'screen',
+  'blend-multiply': 'multiply',
+  'blend-difference': 'difference',
+  'blend-overlay': 'overlay',
+};
+
+// For a blend transition at eased progress k: which image is the base, which
+// is blended over it, and how strongly. Up to half way the incoming image
+// rises over the outgoing one; after it, the outgoing one sinks out of the
+// incoming one. Both images are fully present at the midpoint.
+export function blendStep(k) {
+  return k < 0.5 ? { base: 'from', over: 'to', amount: k * 2 } : { base: 'to', over: 'from', amount: (1 - k) * 2 };
+}
+
 // Draws one transition frame into `brush` (a 2D context of size w×h):
 // `from` is the outgoing image, `to` the incoming one, p runs 0 → 1.
 export function drawTransition(brush, from, to, p, type = 'fade', curve = 'linear', w, h) {
@@ -37,6 +54,19 @@ export function drawTransition(brush, from, to, p, type = 'fade', curve = 'linea
     case 'slide': {
       brush.drawImage(from, -w * k, 0, w, h);
       brush.drawImage(to, w * (1 - k), 0, w, h);
+      break;
+    }
+    case 'blend-add':
+    case 'blend-screen':
+    case 'blend-multiply':
+    case 'blend-difference':
+    case 'blend-overlay': {
+      const step = blendStep(k);
+      const image = { from, to };
+      brush.drawImage(image[step.base], 0, 0, w, h);
+      brush.globalCompositeOperation = BLEND_MODES[type];
+      brush.globalAlpha = step.amount;
+      brush.drawImage(image[step.over], 0, 0, w, h);
       break;
     }
     default: {
