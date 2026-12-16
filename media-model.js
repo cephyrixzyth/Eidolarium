@@ -40,6 +40,9 @@ export const mediaDefaults = {
   keySoftness: 0.09,
   effect: 'none',
   effectSoftness: 0.3,
+  depthEffect: 'none',
+  depthCut: 0.5,
+  depthSoftness: 0.2,
   loop: true,
   speed: 1,
   trimIn: 0,
@@ -58,6 +61,8 @@ export const mediaLimits = {
   keyTolerance: [0, 0.75, 0.005],
   keySoftness: [0, 0.5, 0.005],
   effectSoftness: [0, 1, 0.01],
+  depthCut: [0, 1, 0.01],
+  depthSoftness: [0, 1, 0.01],
   speed: [0.05, 4, 0.01],
   trimIn: [0, 86400, 0.001],
   trimOut: [0, 86400, 0.001],
@@ -69,6 +74,8 @@ const choices = {
   fit: ['contain', 'cover', 'stretch'],
   // Person effects for camera and video layers (camera-ai.js).
   effect: ['none', 'cutout', 'silhouette', 'glow', 'outline', 'trails'],
+  // Depth effects for camera and video layers (depth.js).
+  depthEffect: ['none', 'near', 'far', 'fog', 'map'],
 };
 export const mediaTargets = targets(
   {
@@ -78,6 +85,7 @@ export const mediaTargets = targets(
     opacity: 'Media opacity',
     keyTolerance: 'Key tolerance',
     keySoftness: 'Key softness',
+    depthCut: 'Depth cut',
   },
   mediaLimits,
   mediaDefaults,

@@ -35,6 +35,14 @@ EXCLUDED_PREFIXES = (".git", "docs/history/")
 JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 EXECUTABLE_SUFFIXES = (".command", ".py")
+# Depth effects: not in Git (about 130 MB), downloaded by tools/fetch-depth.py
+# and shipped in every release.
+DEPTH_FILES = (
+    "vendor/onnxruntime/ort.webgpu.bundle.min.mjs",
+    "vendor/onnxruntime/ort-wasm-simd-threaded.asyncify.mjs",
+    "vendor/onnxruntime/ort-wasm-simd-threaded.asyncify.wasm",
+    "vendor/depth-anything/model.onnx",
+)
 
 
 def executable(rel):
@@ -207,6 +215,7 @@ def main():
     parser.add_argument("release", type=pathlib.Path, help="the release folder that holds START HERE.html")
     parser.add_argument("--check", action="store_true", help="verify only, change nothing")
     parser.add_argument("--allow-dirty", action="store_true", help="build even with uncommitted changes")
+    parser.add_argument("--without-depth", action="store_true", help="leave out the depth effect runtime and model")
     args = parser.parse_args()
     release = args.release.resolve()
     if not (release / START).exists():
@@ -216,6 +225,14 @@ def main():
     files = None
     if not args.check:
         files = studio_files(args.allow_dirty)
+        if not args.without_depth:
+            missing = [rel for rel in DEPTH_FILES if not (REPO / rel).is_file()]
+            if missing:
+                raise SystemExit(
+                    "Depth effects are not downloaded yet:\n  " + "\n  ".join(missing)
+                    + "\nRun tools/fetch-depth.py first, or pass --without-depth."
+                )
+            files = sorted(files + list(DEPTH_FILES))
         copy_studio(release, files)
         write_zip(release, files)
         count = write_manifest(release)
