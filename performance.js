@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { eventCode, ACTIONS, typingTarget, SLIDER_KEYS } from './settings.js';
 import { decodeMidi } from './midi.js';
 import { claimMidi, registerMidiOwner } from './midi-claims.js';
+import { CURVE_MAX, cleanCurve, compileCurve } from './macro-curve.js';
 import {
   PERFORMANCE_KEY,
   TARGETS,
@@ -299,28 +300,52 @@ export function createPerformance({
         const target = select('macro-' + (i + 1) + '-target-' + (t + 1), targetOptions, 'Macro ' + (i + 1) + ' target ' + (t + 1));
         target.value = slot.target;
         const lo = el('input'),
-          hi = el('input');
+          hi = el('input'),
+          curve = el('input');
+        Object.assign(curve, {
+          type: 'text',
+          maxLength: CURVE_MAX,
+          value: slot.curve || '',
+          placeholder: 'x',
+          spellcheck: false,
+          className: 'perf-curve',
+          title: 'Response curve in x (0 to 1), for example x*x, 1 - x, step(x, 0.5) or sin(x * pi). Empty is a straight line.',
+        });
+        curve.setAttribute('aria-label', 'Macro ' + (i + 1) + ' target ' + (t + 1) + ' curve');
         for (const [f, v, label] of [[lo, slot.lo, 'from'], [hi, slot.hi, 'to']]) {
           Object.assign(f, { type: 'number', min: 0, max: 100, step: 1, value: Math.round(v * 100) });
           f.setAttribute('aria-label', 'Macro ' + (i + 1) + ' target ' + (t + 1) + ' ' + label + ' percent');
         }
         const commit = () => {
           const list = [...m.targets];
+          const text = curve.value.trim();
+          if (text && text !== 'x') {
+            try {
+              compileCurve(text);
+            } catch (error) {
+              curve.setCustomValidity(error.message);
+              curve.reportValidity();
+              notify?.('Macro curve: ' + error.message);
+              return;
+            }
+          }
+          curve.setCustomValidity('');
           if (!target.value) list.splice(t, 1);
           else
             list[t] = {
               target: target.value,
               lo: Math.min(1, Math.max(0, (lo.valueAsNumber || 0) / 100)),
               hi: Math.min(1, Math.max(0, (Number.isFinite(hi.valueAsNumber) ? hi.valueAsNumber : 100) / 100)),
+              ...(cleanCurve(text) ? { curve: cleanCurve(text) } : {}),
             };
           m.targets = list.filter(Boolean);
           save();
           renderAssign();
           syncMacro(i);
         };
-        target.onchange = lo.onchange = hi.onchange = commit;
+        target.onchange = lo.onchange = hi.onchange = curve.onchange = commit;
         const group = el('span', 'perf-assign-target');
-        group.append(target, lo, el('span', null, '→'), hi, el('span', null, '%'));
+        group.append(target, lo, el('span', null, '→'), hi, el('span', null, '%'), curve);
         row.append(group);
         if (!m.targets[t]) break;
       }
@@ -330,7 +355,7 @@ export function createPerformance({
       el(
         'p',
         'perf-hint',
-        'Each macro can drive two targets. Set the range it sweeps as a percentage of the target, or start from a preset.',
+        'Each macro can drive two targets. Set the range it sweeps as a percentage of the target, or start from a preset. The last box is an optional response curve in x: x*x eases in, 1 - x reverses, step(x, 0.5) switches half way.',
       ),
       ...rows,
     );
