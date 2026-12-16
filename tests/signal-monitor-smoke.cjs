@@ -48,6 +48,8 @@ function osc(address, value) {
     await page.getByRole('button', { name: 'Learn Intensity MIDI mapping' }).click();
     await page.evaluate(() => window.sendMidi(0xb0, 7, 10));
     await page.locator('.signal-monitor summary').click();
+    // More than the fold window, so the learning move keeps its own line.
+    await page.waitForTimeout(400);
     await page.evaluate(() => {
       for (let v = 20; v <= 100; v += 20) window.sendMidi(0xb0, 7, v);
       window.sendMidi(0x99, 36, 90);
