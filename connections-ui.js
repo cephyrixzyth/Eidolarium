@@ -1,5 +1,6 @@
 // Settings panels for the control bridge: connection status and the phone
 // remote address, DMX light fixtures, and PJ-Link projectors.
+import { describeOsc } from './signal-monitor.js';
 import {
   FIXTURES_KEY,
   FIXTURE_TYPES,
@@ -76,7 +77,39 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
     'Every key action also works as /prism/action/<id>; the ids are listed in docs/control-bridge.md. The REST API takes the same commands as JSON at POST /api/command from this computer.',
   );
   details.append(dl, rest);
-  content.append(state, remote, errors, details);
+  // The last OSC messages the bridge heard, matched or not.
+  const monitor = el('details', 'cx-help cx-osc-monitor');
+  const monitorList = el('ol', 'signal-list');
+  const monitorEmpty = el('p', 'signal-empty', 'No OSC messages yet. Send one to the port above.');
+  monitor.append(el('summary', null, 'Monitor incoming OSC'), monitorEmpty, monitorList);
+  let shownSeq = -1;
+  const paintMonitor = (recent = []) => {
+    const last = recent.at(-1)?.seq ?? 0;
+    if (!monitor.open || last === shownSeq) return;
+    shownSeq = last;
+    monitorEmpty.hidden = recent.length > 0;
+    monitorList.replaceChildren(
+      ...recent
+        .slice()
+        .reverse()
+        .map((entry) => {
+          const { text, result } = describeOsc(entry);
+          const line = el('li');
+          line.append(
+            el('span', null, text),
+            el('span', null, new Date(entry.time * 1000).toLocaleTimeString([], { hour12: false })),
+            el('small', null, result),
+          );
+          return line;
+        }),
+    );
+  };
+  let latest = [];
+  monitor.addEventListener('toggle', () => {
+    shownSeq = -1;
+    paintMonitor(latest);
+  });
+  content.append(state, remote, errors, details, monitor);
 
   bridge.subscribe(({ available, info, remoteClients, lead }) => {
     if (!available) {
@@ -84,9 +117,13 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
       state.dataset.tone = 'warn';
       remote.replaceChildren();
       errors.hidden = true;
+      monitor.hidden = true;
       return;
     }
     state.dataset.tone = 'ok';
+    monitor.hidden = !info.osc.enabled;
+    latest = info.osc.recent || [];
+    paintMonitor(latest);
     const parts = [lead === false ? 'Bridge running, but another studio tab is in charge of it' : 'Bridge running'];
     if (info.osc.enabled) parts.push('OSC on port ' + info.osc.port + ' (' + info.osc.received + ' messages received)');
     if (info.remote.enabled) parts.push(remoteClients + (remoteClients === 1 ? ' remote connected' : ' remotes connected'));
