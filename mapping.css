@@ -610,3 +610,32 @@ html:has(.prism-output),
 .plan-note {
   color: #f2c94c;
 }
+
+/* Camera auto-calibration */
+.mp-autocal {
+  margin-top: 0.6rem;
+}
+.mp-autocal-hint,
+.mp-autocal-status {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.mp-autocal-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.4rem 0;
+}
+.mp-autocal-row input[type='number'] {
+  width: 5rem;
+}
+.mp-autocal-view canvas {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}

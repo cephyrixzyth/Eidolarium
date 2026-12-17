@@ -2,6 +2,24 @@
 
 This guide covers the performance tools added after the November 2026 review of other VJ and show tools: audio tuning, tempo, cue timing, scene marks, master effects, text overlays, timecode, gamepads, recording options and getting Prism into OBS, Zoom or NDI. For presenting on one computer, macros, LFOs and A/B decks, see [single-machine.md](single-machine.md).
 
+## Sliders
+
+Every slider in the studio follows the same rules:
+
+- **Right-click** a slider (or focus it and press Shift+F10 or the menu key) for its menu. Type a value or a sum there (`40+10`, `*2`, `/2`, `+-10` from the current value) and press Enter. The menu also has *Reset to default*, *Learn a MIDI control or key*, *Lock against stray clicks*, and one *Remove* line for each mapping that drives the slider. A knob or key that drives more than one control is shown in red.
+- **Shift-drag** moves the slider a tenth as far as a normal drag, starting from where it is instead of jumping to the pointer.
+- **Shift+arrow keys** step ten times further; Page Up and Page Down do the same.
+- **Middle-click** resets a slider that has a default.
+- While you drag, a bubble shows the value.
+- A slider driven by a mapping has a coloured edge: blue for MIDI, purple for a key, green for an LFO or the beat, amber for audio. Its tooltip names the source. In Learn mode a tag above each mapped control names its binding.
+- Screen readers hear each slider's value as it is shown, with its unit.
+
+**Undo for controls.** On the Live stage and in Settings, Ctrl+Z (Cmd+Z on a Mac) undoes the last slider, switch or menu you changed by hand, and Ctrl+Shift+Z or Ctrl+Y redoes it. The message names the control and the values, for example “Undid: Saturation 1.4 → 1.0”, and the control is highlighted. Quick moves of one slider within two seconds count as one step. Changes made by MIDI, LFOs, audio, OSC or the show itself are not undone. The cue list and projection pages keep their own undo.
+
+## Live stage layout
+
+**Layout** at the top right of the Live stage lists every panel: clear a box to hide one, and use the arrows to move it up or down. The ▾ button on a panel's title bar collapses it to the title; ▸ opens it again. Pick a built-in layout (*Perform* shows everything, *Compact* keeps the monitor, clips, macros and library, *Clips first* puts the clip layers under the monitor) or type a name and press *Save* to keep your own; *Delete* removes the selected one. The layout is kept on this computer.
+
 ## Audio input
 
 Choose the source under **Audio input** on the Live stage:
@@ -119,6 +137,18 @@ The **Data Looper** card on the Performance panel records a slider move and repe
 - The grid is saved with the show and goes into exported show packages. Which clips are playing is not saved.
 - **MIDI and keys:** press **Learn** on the Performance panel, click a slot, a layer's opacity fader, blend menu or **Stop**, then hit a pad, move a knob or press a key. A learned pad starts and stops that slot just as a tap does; a fader learned to opacity follows the knob. A pad learned to an empty slot only reports that it is empty. Slots are learned by position (layer and slot), so the mapping keeps working when you put a different clip in the slot. OSC and the REST API reach clips too: see [OSC](control-bridge.md#osc).
 - **Seamless loops:** hover a clip and press **⟳** to make a version that loops without a jump. The end of the clip blends into its start over *Settings › Cues › Clip loop crossfade* (1 s by default, at most a third of the clip), so the loop is that much shorter. The new clip, named *… loop.webm*, replaces the original in every slot that held it; the original stays stored, so you can add it back. Clips longer than two minutes are cut to two minutes, and pictures larger than 1920 pixels are scaled down. To remove a clip's background, use a media layer with the person effect **Cut out the person** in the workshop instead.
+
+
+**Clip settings.** Hover a filled slot and click **⋯** to open its settings under the grid:
+
+- **Trigger**: *Toggle* (tap again to stop, the default), *Normal* (tap again to start over) or *Piano* (plays while you hold the pointer down; a learned MIDI pad or key toggles it).
+- **Start**: as the grid's *Start* setting, or at once, next beat or next bar for this clip only.
+- **Speed** from 0.1× to 4×, and **Fit**: fill (crop to cover), fit (show all), stretch, or original size.
+- **At the end**: loop, ping-pong (forwards then backwards; best with short clips), play once and hold the last frame, play once and stop, or play once and then the next filled slot on the layer.
+- **Opacity** (multiplied by the layer's) and **Blend** (the layer's or its own).
+- **In** and **Out** points in seconds trim the clip; *Set in here* and *Set out here* take the playing position. Out at 0 plays to the end.
+
+The panel shows the playing time. Settings are saved with the show and apply at once to a playing clip.
 
 ## Text and lyrics
 
