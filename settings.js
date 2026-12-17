@@ -2,6 +2,7 @@ import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
 import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
+import { WEIGHTINGS } from './audio-weighting.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -254,6 +255,8 @@ export const SECTIONS = [
     items: [
       { key: 'audio.fftSize', label: 'FFT size', type: 'select', default: '1024',
         options: [['512', '512 (fastest)'], ['1024', '1024'], ['2048', '2048'], ['4096', '4096'], ['8192', '8192 (most detail)']] },
+      { key: 'audio.weighting', label: 'Frequency weighting', type: 'select', default: 'none', options: WEIGHTINGS,
+        help: 'Makes bands follow how loud sounds seem. A tames rumble and boosts the presence range; C is flatter for loud rooms.' },
       { key: 'audio.analyserSmoothing', label: 'Analyser smoothing', type: 'range', min: 0, max: 0.95, step: 0.01, default: 0.68, unit: '%' },
       { key: 'audio.lowCut', label: 'Bass / mid crossover', type: 'number', unit: 'Hz', min: 40, max: 1000, step: 5, default: 250 },
       { key: 'audio.highCut', label: 'Mid / treble crossover', type: 'number', unit: 'Hz', min: 500, max: 8000, step: 50, default: 2500 },
