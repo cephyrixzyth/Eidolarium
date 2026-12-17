@@ -3,7 +3,7 @@
 // and say so. Pure watcher here; app.js does the switching.
 
 // Inputs that can go quiet on their own; a file, the pulse or Silent never fail over.
-export const LIVE_AUDIO = new Set(['mic', 'system', 'desktop', 'ndi', 'audiotheca', 'shared']);
+export const LIVE_AUDIO = new Set(['mic', 'system', 'desktop', 'ndi', 'audiotheca', 'shared', 'url']);
 export const SILENT_LEVEL = 0.012;
 
 export function createSilenceWatch() {
