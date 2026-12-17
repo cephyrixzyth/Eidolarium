@@ -1,5 +1,5 @@
 // Hive: three collections of honeycombs, swarms and stage light, written for
-// Prism Stage in the spirit of festival LED content. Each draws procedurally in
+// Eidolarium in the spirit of festival LED content. Each draws procedurally in
 // one pass, so it scales to any output, including wide strips such as 3200x1080.
 import { flowBank } from './preset-flow.js';
 import { cells, swarm, beams, HIVE_INPUTS } from './preset-hive-shaders.js';

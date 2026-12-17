@@ -1,7 +1,7 @@
 """OSCQuery for the OSC listener: a JSON description of every /prism address,
 served over HTTP on the same port number as OSC (TCP instead of UDP), so
 TouchDesigner, Chataigne, Vezér and Open Stage Control can list and browse
-Prism's controls without typing addresses. Spec:
+Eidolarium's controls without typing addresses. Spec:
 https://github.com/Vidvox/OSCQueryProposal
 
 Optional: when the `zeroconf` package is installed, the service is also
