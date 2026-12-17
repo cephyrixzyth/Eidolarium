@@ -300,6 +300,8 @@ export const SECTIONS = [
       { key: 'cues.quantize', label: 'Go waits for', type: 'select', default: 'off',
         options: [['off', 'Nothing (take immediately)'], ['beat', 'The next beat'], ['bar', 'The next bar']],
         help: 'Lines manual Go presses up with the tempo on the Live stage.' },
+      { key: 'clips.loopFade', label: 'Clip loop crossfade', type: 'number', unit: 's', min: 0.2, max: 5, step: 0.1, default: 1,
+        help: 'How long the end of a clip blends into its start when you press ⟳ on a clip layer slot.' },
     ],
   },
   {

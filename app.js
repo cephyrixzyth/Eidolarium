@@ -72,6 +72,7 @@ import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
 import { mountFxLooks } from './fx-looks.js';
 import { cuesFromMarkers, readMarkerFile } from './marker-import.js';
+import { makeSeamlessLoop } from './loop-prep.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
 import { createPerfHud, rendererName, scaledSize } from './perf-hud.js';
 import { mountBenchmark, pickScenes, runBenchmark } from './benchmark.js';
@@ -2061,6 +2062,23 @@ async function start() {
     async poster(asset) {
       const source = await prepareClip(asset);
       return source?.poster ? source.poster.toDataURL('image/jpeg', 0.7) : '';
+    },
+    async loop(asset) {
+      const source = await prepareClip(asset);
+      if (!source?.blob) throw new Error('The clip is not on this computer.');
+      let shown = -1;
+      const out = await makeSeamlessLoop(source.blob, {
+        fade: Number(settings.get('clips.loopFade')) || 1,
+        name: asset.name,
+        progress(p) {
+          const step = Math.floor(p * 4);
+          if (step > shown) {
+            shown = step;
+            notify('Making ' + asset.name + ' loop… ' + Math.round(p * 100) + '%');
+          }
+        },
+      });
+      return storeClip(out.file);
     },
     notify,
   });

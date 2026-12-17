@@ -102,6 +102,7 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - Clips fill the program without stretching, loop, and are drawn before the master effects, so blackout, the master look, outputs and recordings all include them. Freeze pauses them.
 - The grid is saved with the show and goes into exported show packages. Which clips are playing is not saved.
 - **MIDI and keys:** press **Learn** on the Performance panel, click a slot, a layer's opacity fader, blend menu or **Stop**, then hit a pad, move a knob or press a key. A learned pad starts and stops that slot just as a tap does; a fader learned to opacity follows the knob. A pad learned to an empty slot only reports that it is empty. Slots are learned by position (layer and slot), so the mapping keeps working when you put a different clip in the slot. OSC and the REST API reach clips too: see [OSC](control-bridge.md#osc).
+- **Seamless loops:** hover a clip and press **⟳** to make a version that loops without a jump. The end of the clip blends into its start over *Settings › Cues › Clip loop crossfade* (1 s by default, at most a third of the clip), so the loop is that much shorter. The new clip, named *… loop.webm*, replaces the original in every slot that held it; the original stays stored, so you can add it back. Clips longer than two minutes are cut to two minutes, and pictures larger than 1920 pixels are scaled down. To remove a clip's background, use a media layer with the person effect **Cut out the person** in the workshop instead.
 
 ## Text and lyrics
 
