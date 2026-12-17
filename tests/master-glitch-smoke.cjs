@@ -15,7 +15,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await page.goto(url + '#stage');
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('prism-stage.settings.v1') || '{}');
-      Object.assign(s, { 'fx.theme': 'mono', 'fx.themeMix': 1, 'fx.slice': 0.6, 'fx.blocks': 0.6 });
+      Object.assign(s, { 'fx.theme': 'mono', 'fx.themeMix': 1, 'fx.slice': 0.6, 'fx.blocks': 0.6, 'fx.vhs': 0.7 });
       localStorage.setItem('prism-stage.settings.v1', JSON.stringify(s));
     });
     await page.reload();
@@ -34,7 +34,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     }, null, { timeout: 15000 });
     // The settings page lists the new controls, and Shift+X turns them off.
     await page.evaluate(() => (location.hash = '#settings'));
-    for (const id of ['setting-fx-slice', 'setting-fx-blocks', 'setting-fx-glitchHit', 'setting-fx-theme', 'setting-fx-themeMix'])
+    for (const id of ['setting-fx-slice', 'setting-fx-vhs', 'setting-fx-blocks', 'setting-fx-glitchHit', 'setting-fx-theme', 'setting-fx-themeMix'])
       assert.equal(await page.locator('#' + id).count(), 1, id);
     await page.evaluate(() => (location.hash = '#stage'));
     await page.click('body', { position: { x: 600, y: 20 } });

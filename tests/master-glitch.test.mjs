@@ -8,6 +8,7 @@ test('glitch and colour theme switch the master effect pass on', () => {
   assert.equal(fxActive(off), false);
   assert.equal(fxActive({ ...off, 'fx.slice': 0.2 }), true);
   assert.equal(fxActive({ ...off, 'fx.blocks': 0.2 }), true);
+  assert.equal(fxActive({ ...off, 'fx.vhs': 0.2 }), true);
   assert.equal(fxActive({ ...off, 'fx.glitchHit': 0.5 }), true);
   assert.equal(fxActive({ ...off, 'fx.theme': 'ice' }), true);
   assert.equal(fxActive({ ...off, 'fx.theme': 'ice', 'fx.themeMix': 0 }), false);
