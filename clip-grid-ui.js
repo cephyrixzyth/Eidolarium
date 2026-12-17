@@ -7,6 +7,7 @@ import { SAMPLE_LENGTHS, firstEmptySlot } from './live-sampler.js';
 import { labelTarget, applyLabelColor, openLabelMenu } from './labels.js';
 import {
   CLIP_BLENDS,
+  CLIP_PLACES,
   CLIP_LAUNCH,
   CLIP_TRIGGERS,
   CLIP_FITS,
@@ -494,6 +495,12 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         flashBtn.disabled = false;
       }
     };
+    const size = numberOf('clip-opt-size', Math.round(o.size * 100), 10, 100, 5);
+    size.title = '100% fills the frame; smaller makes a picture-in-picture box';
+    size.onchange = () => set({ size: Number(size.value) / 100 });
+    const place = selectOf('clip-opt-place', CLIP_PLACES, o.place);
+    place.disabled = o.size >= 1;
+    place.onchange = () => set({ place: place.value });
     const column = el('input');
     Object.assign(column, { type: 'checkbox', id: 'clip-opt-column', checked: o.column });
     column.onchange = () => set({ column: column.checked });
@@ -510,6 +517,8 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       field('Blend', blend),
       field('In (s)', tin),
       field('Out (s)', tout),
+      field('Size %', size),
+      field('Place', place),
       field('Starts with its column', column),
     );
     const marks = el('div', 'clip-inspector-marks');
