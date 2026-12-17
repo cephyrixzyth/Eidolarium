@@ -28,8 +28,11 @@ async function test() {
         requests++;
         wake?.();
       });
-      // A loaded CI runner can take several seconds to store and decode the clip.
-      const nextRequest = (ms = 10000) =>
+      // The player waits up to 12 s for a clip's first decoded frame (waitMedia in
+      // media-assets.js), and a busy CI runner can take several seconds right after
+      // the browser starts. Wait just past that budget: a load that times out still
+      // requests a frame, and the colour checks below then fail as they should.
+      const nextRequest = (ms = 13000) =>
         new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error('No frame request')), ms);
           wake = () => {
