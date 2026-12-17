@@ -5,6 +5,8 @@
 // blend mode. A clip can start at once or on the next beat or bar. The grid is
 // part of the show; which clips are playing is not.
 
+import { validLabelColor } from './labels.js';
+
 export const CLIP_LAYERS = 3; // a new grid's layers
 export const CLIP_SLOTS = 8; // a new grid's columns
 export const MAX_CLIP_LAYERS = 32;
@@ -134,6 +136,7 @@ function clipAsset(a) {
     duration: num(a.duration),
     bytes: num(a.bytes),
   };
+  if (validLabelColor(a.color)) asset.color = a.color;
   const opts = a.opts && typeof a.opts === 'object' ? compactClipOptions(a.opts) : undefined;
   if (opts) asset.opts = opts;
   return asset;
@@ -154,6 +157,7 @@ export function validateClipGrid(data) {
     if (Number.isFinite(saved.opacity)) layer.opacity = Math.min(1, Math.max(0, saved.opacity));
     if (CLIP_BLENDS.some(([id]) => id === saved.blend)) layer.blend = saved.blend;
     if (typeof saved.name === 'string' && saved.name.trim()) layer.name = saved.name.trim().slice(0, 48);
+    if (validLabelColor(saved.color)) layer.color = saved.color;
     const slots = Array.isArray(saved.slots) ? saved.slots : [];
     for (let k = 0; k < columns; k++) layer.slots[k] = clipAsset(slots[k]);
   });
