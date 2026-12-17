@@ -2,6 +2,7 @@
 // strobe with a photosensitive flash limiter, and MIDI / keyboard Learn for
 // any control in the studio that has an id.
 import { icon } from './icons.js';
+import { verdict as flashVerdict } from './flash-scan.js';
 import { eventCode, ACTIONS, typingTarget, SLIDER_KEYS } from './settings.js';
 import { decodeMidi } from './midi.js';
 import { claimMidi, registerMidiOwner } from './midi-claims.js';
@@ -21,6 +22,8 @@ import {
   strobeRate,
   strobeLit,
   createFlashGuard,
+  createFlashMeter,
+  frameCells,
   describeSource,
   takeSnapshot,
   DECK_DEFAULTS,
@@ -69,6 +72,8 @@ const NOT_LEARNABLE = '#learn-toggle,#learn-clear,.st-key,.ls-help,.perf-mapping
 export function createPerformance({
   settings,
   program,
+  badgeHost = null,
+  flashScans = null,
   host,
   notify,
   invalidate,
@@ -720,7 +725,32 @@ export function createPerformance({
   row1.append(strobeBtn, holdBtn, style);
   const row2 = el('div', 'perf-row');
   row2.append(el('span', null, 'Rate'), strobeRateInput, rateOut);
-  strobeCard.append(row1, row2, limiter);
+  // Flash check: measures the running scene for 10 seconds, before softening.
+  const checkBtn = el('button', 'secondary', 'Check scene for flashes');
+  checkBtn.type = 'button';
+  checkBtn.id = 'flash-check';
+  checkBtn.title = 'Measures the program for 10 seconds and marks the scene in the library if it flashes more than allowed';
+  const checkOut = el('p', 'perf-hint');
+  checkOut.id = 'flash-check-result';
+  checkOut.setAttribute('role', 'status');
+  checkBtn.onclick = async () => {
+    const id = currentScene();
+    checkBtn.disabled = true;
+    checkBtn.textContent = 'Checking for 10 s…';
+    try {
+      const r = await scanProgram(10);
+      flashScans?.set('scene:' + id, r);
+      const text = (sceneName(id) || 'This scene') + ': ' + flashVerdict(r, values()['safety.maxFlashes']);
+      checkOut.textContent = text;
+      notify(text);
+    } finally {
+      checkBtn.disabled = false;
+      checkBtn.textContent = 'Check scene for flashes';
+    }
+  };
+  const row3 = el('div', 'perf-row');
+  row3.append(checkBtn);
+  strobeCard.append(row1, row2, limiter, row3, checkOut);
   grid.append(strobeCard);
   let strobeOn = false,
     holding = false;
@@ -757,7 +787,7 @@ export function createPerformance({
     const hz = strobeRate(v, v['tempo.bpm']);
     rateOut.textContent = (Math.round(hz * 10) / 10) + ' Hz';
     limiter.textContent = v['safety.limiter']
-      ? 'Flash limiter on · at most ' + v['safety.maxFlashes'] + ' flashes per second. It reads overall brightness, so it cannot catch every flash.'
+      ? 'Flash limiter on · at most ' + v['safety.maxFlashes'] + ' flashes per second, including flashing areas and red. An aid, not a guarantee.'
       : 'Flash limiter is off. Fast strobes can trigger seizures in people with photosensitive epilepsy.';
     limiter.classList.toggle('warn', !v['safety.limiter']);
   }
@@ -787,17 +817,40 @@ export function createPerformance({
   const held = document.createElement('canvas');
   const heldCtx = held.getContext('2d', { alpha: false });
   let limited = 0;
-  function luminance() {
+  // 32 x 18 cells: enough to see a flashing quarter of the picture and red.
+  function cells() {
     probeCtx.drawImage(program, 0, 0, 32, 18);
-    const d = probeCtx.getImageData(0, 0, 32, 18).data;
-    let sum = 0;
-    for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-    return sum / (255 * (d.length / 4));
+    return frameCells(probeCtx.getImageData(0, 0, 32, 18).data);
   }
   let lastProbe = -Infinity,
     heldFresh = false;
+  // A flash check measures the program as it is, before any softening.
+  let scan = null;
+  function scanProgram(seconds = 10) {
+    if (scan) return scan.promise;
+    const meter = createFlashMeter({ threshold: values()['safety.threshold'] });
+    let resolve;
+    const promise = new Promise((r) => (resolve = r));
+    const mine = { meter, until: performance.now() + seconds * 1000, resolve, promise };
+    scan = mine;
+    // A paused studio draws no frames: finish on time anyway.
+    setTimeout(() => {
+      if (scan !== mine) return;
+      scan = null;
+      resolve(meter.result(values()['safety.maxFlashes']));
+    }, seconds * 1000 + 1500);
+    return promise;
+  }
   function limit(black, now) {
     const v = values();
+    if (scan) {
+      if (!black) scan.meter.add(cells(), now);
+      if (now >= scan.until) {
+        const done = scan;
+        scan = null;
+        done.resolve(done.meter.result(v['safety.maxFlashes']));
+      }
+    }
     if (!v['safety.limiter']) return;
     const { width, height } = program;
     if (held.width !== width || held.height !== height) {
@@ -821,13 +874,14 @@ export function createPerformance({
     // flash pattern fast enough to matter (3 per second).
     if (!armed && now - lastProbe < 32) return;
     lastProbe = now;
-    const k = guard.check(luminance(), now, { maxFlashes: max, threshold: v['safety.threshold'] });
+    const k = guard.check(cells(), now, { maxFlashes: max, threshold: v['safety.threshold'] });
     const ctx = program.getContext('2d');
     if (k < 1 && heldFresh) {
       ctx.save();
       ctx.globalAlpha = 1 - k;
       ctx.drawImage(held, 0, 0);
       ctx.restore();
+      showBadge(guard.lastKind);
       if (now - limited > 4000) {
         limited = now;
         limitNote.hidden = false;
@@ -843,6 +897,21 @@ export function createPerformance({
   const limitNote = el('p', 'perf-hint perf-limiting', 'Flash limiter is softening rapid flashes.');
   limitNote.hidden = true;
   strobeCard.append(limitNote);
+  // On the program monitor while the limiter is acting, with the kind of flash.
+  const badge = el('span', 'flash-badge');
+  badge.id = 'flash-badge';
+  badge.setAttribute('role', 'status');
+  badge.hidden = true;
+  badgeHost?.append(badge);
+  let badgeTimer = 0;
+  const KIND_TEXT = { general: 'bright flashes', area: 'flashing area', red: 'red flashes' };
+  function showBadge(kind) {
+    badge.textContent = 'Flash limiter: ' + (KIND_TEXT[kind] || 'flashes');
+    badge.dataset.kind = kind || '';
+    badge.hidden = false;
+    clearTimeout(badgeTimer);
+    badgeTimer = setTimeout(() => (badge.hidden = true), 1500);
+  }
 
   // ── Snapshots ─────────────────────────────────────────────────────────
   // Eight slots that store and recall macro positions, LFO switches, the
@@ -1531,6 +1600,8 @@ export function createPerformance({
     },
     // After the master look: the last step before the frame leaves the studio.
     limit,
+    // Measures flashes in the live program for a few seconds (flash-scan.js).
+    scanProgram,
     sync: syncAB,
     handlers: {
       strobe: () => setStrobe(!strobeOn),
