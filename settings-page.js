@@ -175,6 +175,13 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
       const text = el('div', 'st-text');
       text.append(label);
       if (item.help) text.append(el('small', null, item.help));
+      let warn = null;
+      if (item.check) {
+        warn = el('small', 'st-warn');
+        warn.id = 'setting-' + item.key.replace('.', '-') + '-warn';
+        warn.setAttribute('role', 'status');
+        text.append(warn);
+      }
       const field = el('div', 'st-field');
       let input,
         readout = null;
@@ -276,7 +283,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
       text.prepend(mark);
       row.append(text, field);
       list.append(row);
-      controls.set(item.key, { item, input, readout, row, mark });
+      controls.set(item.key, { item, input, readout, row, mark, warn });
     }
     panel.append(list);
     body.append(panel);
@@ -322,9 +329,13 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   }
   function sync(keys) {
     const values = settings.values();
-    for (const [key, { item, input, readout }] of controls) {
+    for (const [key, { item, input, readout, warn }] of controls) {
       if (keys && !keys.includes(key)) continue;
       const value = values[key];
+      if (warn) {
+        warn.textContent = item.check(value) || '';
+        warn.hidden = !warn.textContent;
+      }
       if (item.type === 'bool') input.checked = value;
       else if (item.type === 'key') {
         if (!input.classList.contains('listening')) input.textContent = keyLabel(value);

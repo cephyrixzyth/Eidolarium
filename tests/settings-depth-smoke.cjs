@@ -80,6 +80,13 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.selectOption('#settings-profile', 'High contrast rig');
     await p.click('#profile-delete');
     assert.equal(await p.locator('#settings-profile option').count(), 1);
+    // A dark accent colour warns about contrast; the default does not.
+    assert.equal(await p.isHidden('#setting-ui-accent-warn'), true);
+    const accent = (v) => p.$eval('#setting-ui-accent', (i, v) => ((i.value = v), i.dispatchEvent(new Event('input'))), v);
+    await accent('#2a2f2b');
+    assert.match(await p.textContent('#setting-ui-accent-warn'), /Contrast 1\.\d:1/);
+    await accent('#e8ba7c');
+    assert.equal(await p.isHidden('#setting-ui-accent-warn'), true);
     // Add a cue: 42 s long.
     await p.evaluate(() => (location.hash = '#cues'));
     await p.click('#add-cue');

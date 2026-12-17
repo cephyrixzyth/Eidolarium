@@ -1,5 +1,6 @@
 import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
+import { accentWarning } from './contrast.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -375,7 +376,8 @@ export const SECTIONS = [
     id: 'interface',
     title: 'Interface',
     items: [
-      { key: 'ui.accent', label: 'Accent colour', type: 'color', default: '#e8ba7c' },
+      { key: 'ui.accent', label: 'Accent colour', type: 'color', default: '#e8ba7c', check: accentWarning,
+        help: 'Used for focus rings, selections and sliders. A warning shows when it is too dark to see.' },
       { key: 'ui.noticeSeconds', label: 'Keep messages on screen for', type: 'number', unit: 's', min: 1, max: 60, step: 0.5, default: 5.2 },
       { key: 'ui.showFps', label: 'Show frame rate', type: 'bool', default: true },
       { key: 'ui.hud', label: 'Performance HUD on the program monitor', type: 'bool', default: false,

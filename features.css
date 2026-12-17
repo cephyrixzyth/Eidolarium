@@ -798,3 +798,62 @@ input[type='range'][data-locked='true'] {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Contrast and target sizes (WCAG 1.4.11, 2.5.8): field outlines at 3:1 or
+   more against the panels, and controls at least 24 px to hit (44 px on touch). */
+:root {
+  --control-line: #717a6f;
+}
+.high-contrast {
+  --control-line: #b5b5b5;
+}
+input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']),
+select,
+textarea,
+button.secondary {
+  border-color: var(--control-line);
+}
+.st-warn {
+  color: #f0a35c;
+}
+.icon-button,
+.text-button {
+  min-width: 24px;
+  min-height: 24px;
+}
+.parameter input {
+  height: 24px;
+  margin: 0;
+  background-size: 100% 3px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.parameter input::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+}
+.parameter input::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+@media (pointer: coarse) {
+  .icon-button,
+  .text-button,
+  button.secondary,
+  select,
+  .clip-trigger {
+    min-height: 44px;
+  }
+  .icon-button {
+    min-width: 44px;
+  }
+  .parameter input,
+  input[type='range'] {
+    height: 44px;
+  }
+  .parameter input::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+  }
+}
