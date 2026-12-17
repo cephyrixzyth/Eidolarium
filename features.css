@@ -720,3 +720,31 @@ input[type='range'][data-locked='true'] {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* Settings › Action log */
+.action-log-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 17px 0;
+}
+.action-log-count {
+  color: var(--muted);
+  font-size: 12.5px;
+  min-width: 9ch;
+}
+.action-log-view {
+  margin: 8px 17px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--input);
+  font: 12px/1.5 ui-monospace, monospace;
+  white-space: pre-wrap;
+}
+#action-log-status {
+  padding-bottom: 12px;
+}
