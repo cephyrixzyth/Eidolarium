@@ -28,7 +28,8 @@ async function test() {
         requests++;
         wake?.();
       });
-      const nextRequest = (ms = 4000) =>
+      // A loaded CI runner can take several seconds to store and decode the clip.
+      const nextRequest = (ms = 10000) =>
         new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error('No frame request')), ms);
           wake = () => {

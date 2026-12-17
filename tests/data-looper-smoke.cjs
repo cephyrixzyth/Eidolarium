@@ -18,7 +18,9 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     });
     await p.reload();
     await p.waitForSelector('#perf-panel');
-    await p.selectOption('#loop-bars', '1');
+    // Two bars (4 s at 120 BPM): the whole sweep fits even when a slow CI runner
+    // takes longer than one bar to perform the drag.
+    await p.selectOption('#loop-bars', '2');
     await p.click('#loop-record');
     const knob = p.locator('#macro-3');
     await knob.scrollIntoViewIfNeeded();
@@ -32,9 +34,10 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
       await p.waitForTimeout(40);
     }
     await p.mouse.up();
-    await p.waitForFunction(() => /looping/.test(document.querySelector('.perf-loops li')?.textContent || ''), null, { timeout: 5000 });
+    await p.waitForFunction(() => /looping/.test(document.querySelector('.perf-loops li')?.textContent || ''), null, { timeout: 8000 });
     const seen = [];
-    for (let i = 0; i < 20; i++) {
+    // Watch a little more than one full loop.
+    for (let i = 0; i < 45; i++) {
       seen.push(Number(await p.inputValue('#macro-3')));
       await p.waitForTimeout(100);
     }
