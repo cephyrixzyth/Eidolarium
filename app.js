@@ -191,6 +191,21 @@ setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
 createUiPrefs(settings);
+// The rail's Simple view switch (Settings › Interface › View).
+function syncDepthButton() {
+  const simple = settings.get('ui.depth') === 'simple';
+  const b = $('ui-depth');
+  b.setAttribute('aria-pressed', String(simple));
+  b.querySelector('span').textContent = simple ? 'Full view' : 'Simple view';
+  b.setAttribute('aria-label', simple ? 'Show the full view' : 'Show the simple view');
+}
+$('ui-depth').onclick = () => {
+  const simple = settings.get('ui.depth') !== 'simple';
+  settings.set('ui.depth', simple ? 'simple' : 'full');
+  notify(simple ? 'Simple view: advanced pages, panels and settings are hidden, not turned off.' : 'Full view: every page, panel and setting is shown.');
+};
+settings.subscribe((keys) => keys.includes('ui.depth') && syncDepthButton());
+syncDepthButton();
 const gpuPower = powerPreference(settings.values());
 preferWebGpuPower(gpuPower);
 const titleStatus = createTitleStatus({
