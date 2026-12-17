@@ -19,6 +19,10 @@ export const TRANSITIONS = [
   ['wipe-down', 'Wipe down'],
   ['iris', 'Iris open'],
   ['slide', 'Push left'],
+  // Staggered wipes: the picture is cut into bands that change one after another.
+  ['blinds', 'Blinds: vertical bands, left to right'],
+  ['bars', 'Bars: horizontal bands, top to bottom'],
+  ['checker', 'Checkerboard'],
   // Blend transitions: the incoming look is mixed over the outgoing one with a
   // blend mode up to the midpoint, then the outgoing look leaves the same way.
   ['blend-add', 'Additive blend'],
