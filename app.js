@@ -41,7 +41,7 @@ import {
   snapshotStore,
   storeClip,
 } from './media-assets.js';
-import { CLIP_LAYERS, createClipPlayer, defaultClipGrid } from './clip-layers.js';
+import { createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
 import { enhanceControls } from './param-controls.js';
@@ -2656,6 +2656,8 @@ function bridgeState() {
       : null,
     beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),
+    clipLayers: state.clipGrid.layers.length,
+    clipColumns: state.clipGrid.layers[0]?.slots.length || 0,
     actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })),
   };
 }
@@ -2829,7 +2831,7 @@ function mountConnections() {
     // Clip layers from OSC, REST or the MCP server; returns an error message or ''.
     clip(layer, slot) {
       if (layer === null) return clipPlayer.stopAll(), '';
-      if (!Number.isInteger(layer) || layer < 0 || layer >= CLIP_LAYERS) return 'There is no clip layer ' + (layer + 1) + '.';
+      if (!Number.isInteger(layer) || layer < 0 || layer >= state.clipGrid.layers.length) return 'There is no clip layer ' + (layer + 1) + '.';
       if (slot === null) return clipPlayer.stop(layer), '';
       if (!state.clipGrid.layers[layer].slots[slot]) return 'Layer ' + (layer + 1) + ' has no clip in slot ' + (slot + 1) + '.';
       clipPlayer.trigger(state.clipGrid, layer, slot);

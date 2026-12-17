@@ -932,6 +932,9 @@ html.learning .learn-pending {
   display: grid;
   gap: 10px;
   padding: 10px 15px 14px;
+  /* A big imported grid scrolls instead of pushing the cue list away. */
+  max-height: 70vh;
+  overflow: auto;
 }
 .clip-row {
   display: grid;
@@ -944,13 +947,18 @@ html.learning .learn-pending {
   gap: 5px;
   font-size: 12px;
 }
+.clip-layer strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .clip-layer input[type='range'] {
   width: 100%;
   accent-color: var(--accent);
 }
 .clip-slots {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--clip-columns, 8), minmax(48px, 1fr));
   gap: 6px;
 }
 .clip-slot {

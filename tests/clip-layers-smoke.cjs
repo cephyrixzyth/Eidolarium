@@ -172,6 +172,18 @@ async function test() {
     await panel.locator('.clip-slot').first().hover();
     await panel.locator('.clip-remove').first().click();
     await panel.locator('.clip-trigger[data-layer="0"][data-slot="0"].empty').waitFor();
+
+    // The grid grows by a layer and a column, and shrinks back.
+    const size = p.locator('#clip-grid-size');
+    await size.selectOption('add-layer');
+    await size.selectOption('add-column');
+    await panel.locator('#clip-4-9').waitFor();
+    assert.equal(await panel.locator('.clip-row').count(), 4);
+    assert.match(await size.locator('option').first().textContent(), /4 layers × 9 columns/);
+    await size.selectOption('remove-column');
+    await size.selectOption('remove-layer');
+    assert.equal(await panel.locator('.clip-row').count(), 3);
+    assert.equal(await panel.locator('#clip-3-9').count(), 0);
     assert.deepEqual(errors, []);
     console.log('clip-layers-smoke: ok');
   } finally {

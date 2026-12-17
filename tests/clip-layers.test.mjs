@@ -12,6 +12,12 @@ import {
   clipStep,
   cleanClipOptions,
   compactClipOptions,
+  addClipLayer,
+  addClipColumn,
+  removeClipLayer,
+  removeClipColumn,
+  MAX_CLIP_LAYERS,
+  MAX_CLIP_SLOTS,
 } from '../clip-layers.js';
 
 const hash = (c) => c.repeat(64);
@@ -195,4 +201,61 @@ test('normal clips restart, piano clips stop on release, once-then-next moves on
   player.draw(fakeCanvas(), grid, { now: 70 });
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(player.state()[0].slot, 0);
+});
+
+test('the grid grows to an imported composition and back', () => {
+  // An imported 22 x 10 grid with layer names survives a save and reload.
+  const saved = {
+    launch: 'now',
+    columns: 10,
+    layers: Array.from({ length: 22 }, (_, i) => ({
+      opacity: 0.5,
+      blend: 'lighter',
+      name: i === 0 ? '  BACKGROUND 2  ' : undefined,
+      slots: i === 21 ? [...Array(9).fill(null), asset('c')] : [],
+    })),
+  };
+  const grid = validateClipGrid(JSON.parse(JSON.stringify(saved)));
+  assert.equal(grid.layers.length, 22);
+  assert.ok(grid.layers.every((l) => l.slots.length === 10));
+  assert.equal(grid.layers[0].name, 'BACKGROUND 2');
+  assert.equal(grid.layers[1].name, undefined);
+  assert.deepEqual(grid.layers[21].slots[9], asset('c'));
+  // Limits: never more than 32 x 32, never fewer than one column.
+  const huge = validateClipGrid({ columns: 500, layers: Array(80).fill({}) });
+  assert.equal(huge.layers.length, MAX_CLIP_LAYERS);
+  assert.equal(huge.layers[0].slots.length, MAX_CLIP_SLOTS);
+  assert.equal(validateClipGrid({ columns: 0, layers: [] }).layers[0].slots.length, 1);
+  assert.equal(validateClipGrid({ layers: [] }).layers.length, CLIP_LAYERS);
+
+  let g = defaultClipGrid();
+  g = addClipLayer(g);
+  g = addClipColumn(g);
+  assert.equal(g.layers.length, 4);
+  assert.ok(g.layers.every((l) => l.slots.length === 9));
+  g.layers[1].slots[8] = asset('d');
+  assert.equal(removeClipColumn(g), null, 'a column with a clip in it stays');
+  assert.equal(removeClipLayer(g, 1), null, 'a layer with a clip in it stays');
+  const fewer = removeClipLayer(g, 3);
+  assert.equal(fewer.layers.length, 3);
+  assert.equal(g.layers.length, 4, 'the original is not changed');
+  assert.equal(removeClipLayer(validateClipGrid({ layers: [{}] }), 0), null, 'the last layer stays');
+  const full = defaultClipGrid(MAX_CLIP_LAYERS, MAX_CLIP_SLOTS);
+  assert.equal(addClipLayer(full), null);
+  assert.equal(addClipColumn(full), null);
+});
+
+test('a clip on a high layer of a wide grid plays', async () => {
+  const player = createClipPlayer({ load: async () => fakeClip() });
+  const grid = defaultClipGrid(22, 12);
+  grid.layers[20].slots[11] = asset('e');
+  assert.equal(await player.trigger(grid, 20, 11, 0), true);
+  const state = player.state();
+  assert.equal(state.length, 21);
+  assert.equal(state[20].slot, 11);
+  assert.equal(state[0], null);
+  const canvas = fakeCanvas();
+  assert.equal(player.draw(canvas, grid, { now: 1 }), true);
+  player.stopAll();
+  assert.equal(player.active(), false);
 });

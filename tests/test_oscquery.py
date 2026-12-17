@@ -50,6 +50,16 @@ class OscQueryTest(unittest.TestCase):
         self.assertEqual(oscquery.find(tree, "/prism/audio/bass")["VALUE"], [0.5])
         self.assertIsNone(oscquery.find(tree, "/prism/nope"))
 
+    def test_clip_addresses_follow_the_grid_size(self):
+        self.assertIsNotNone(oscquery.find(oscquery.build_tree({}), "/prism/clip/3/8"))
+        self.assertIsNone(oscquery.find(oscquery.build_tree({}), "/prism/clip/4/1"))
+        tree = oscquery.build_tree({"clipLayers": 22, "clipColumns": 10})
+        self.assertIsNotNone(oscquery.find(tree, "/prism/clip/22/10"))
+        self.assertIsNone(oscquery.find(tree, "/prism/clip/22/11"))
+        self.assertIsNotNone(osc_to_command("/prism/clip/22/10", [1]))
+        tree = oscquery.build_tree({"clipLayers": 99, "clipColumns": True})
+        self.assertIsNone(oscquery.find(tree, "/prism/clip/4/1"), "an impossible size falls back to 3 x 8")
+
     def test_server_answers_tree_attributes_and_host_info(self):
         server = oscquery.OscQueryServer(0, lambda: oscquery.build_tree({"bpm": 120.0}), osc_port=9000)
         try:
