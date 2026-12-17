@@ -34,6 +34,10 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.equal(await p.getAttribute('#metronome', 'aria-pressed'), 'true');
     await p.locator('#beat-sync').click();
     await p.waitForFunction(() => window.clicks.length >= 3, null, { timeout: 10000 });
+    // Just after a sync the phrase counter is near the start of bar 1.
+    const step = Number(await p.getAttribute('#phrase-counter', 'data-step'));
+    assert.ok(step >= 1 && step <= 16, 'phrase step ' + step);
+    assert.match(await p.getAttribute('#phrase-counter', 'aria-label'), /^Bar [1-4] of 4, beat [1-4]$/);
     const clicks = await p.evaluate(() => window.clicks);
     assert.ok(clicks.some((c) => c.hz === 1760), 'a downbeat click');
     assert.ok(clicks.some((c) => c.hz !== 1760), 'and plain beats');
