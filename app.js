@@ -70,6 +70,7 @@ import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
+import { mountMultiview } from './multiview.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
 import { createActionLog } from './action-log.js';
@@ -2556,6 +2557,24 @@ async function start() {
   });
   showOutputNotes();
   mountScopes($('scopes-host'), { source: () => preview });
+  mountMultiview($('multiview-host'), {
+    sources() {
+      const b = perf?.deckB?.();
+      return [
+        { id: 'program', label: 'Program', image: preview },
+        { id: 'deck-b', label: b ? 'Deck B: ' + (sceneById(b.scene)?.name || '') : 'Deck B (empty)', image: b?.canvas || null },
+        ...state.clipGrid.layers.map((layer, i) => {
+          const now = clipPlayer.state()[i];
+          const clip = now && !now.waiting ? layer.slots[now.slot] : null;
+          return {
+            id: 'clip-' + i,
+            label: 'Layer ' + (i + 1) + (layer.name ? ' ' + layer.name : '') + (clip ? ': ' + clip.name : ' (idle)'),
+            image: clipPlayer.layerVideo(i),
+          };
+        }),
+      ];
+    },
+  });
   seqUi = mountSequencer({
     host: $('seq-host'),
     getSequencer: () => state.sequencer,
