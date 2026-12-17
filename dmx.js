@@ -37,6 +37,31 @@ export function channelCount(f) {
   return f.type === 'strip' ? f.count * 3 : TYPE.get(f.type).channels;
 }
 
+// Long LED strips run on into the next universes, 170 pixels (510 channels)
+// to a universe, the way pixel controllers and WLED expect. Returns where
+// each part lands: [{ universe, address, pixels, first }], first being the
+// strip's first pixel in that part.
+export const PIXELS_PER_UNIVERSE = 170;
+export const MAX_STRIP = 1020;
+export function stripParts(f) {
+  if (f.type !== 'strip') return [{ universe: f.universe, address: f.address, pixels: 0, first: 0, channels: channelCount(f) }];
+  const parts = [];
+  let left = f.count,
+    first = 0,
+    universe = f.universe,
+    address = f.address;
+  while (left > 0) {
+    const room = Math.floor((513 - address) / 3);
+    const pixels = Math.min(left, Math.max(0, room));
+    if (pixels) parts.push({ universe, address, pixels, first, channels: pixels * 3 });
+    left -= pixels;
+    first += pixels;
+    universe += 1;
+    address = 1;
+  }
+  return parts;
+}
+
 export function defaultFixture(i = 0, previous = null) {
   const address = previous ? previous.address + channelCount(previous) : 1;
   const fits = address + 2 <= 512;
@@ -64,7 +89,7 @@ export function sanitizeFixtures(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 128).flatMap((f, i) => {
     if (!f || typeof f !== 'object' || !TYPE.has(f.type)) return [];
-    const count = int(f.count, 1, 170, 30);
+    const count = int(f.count, 1, MAX_STRIP, 30);
     const fixture = {
       name: typeof f.name === 'string' && f.name.trim() ? f.name.slice(0, 60) : 'Light ' + (i + 1),
       type: f.type,
@@ -86,7 +111,7 @@ export function sanitizeFixtures(raw) {
         tiltMin: num(f.tiltMin, 0, 1, 0.2),
         tiltMax: num(f.tiltMax, 0, 1, 0.6),
       });
-    fixture.address = int(f.address, 1, 513 - channelCount(fixture), 1);
+    fixture.address = int(f.address, 1, fixture.type === 'strip' ? 510 : 513 - channelCount(fixture), 1);
     return [fixture];
   });
 }
@@ -221,7 +246,15 @@ export function buildUniverses(fixtures, colours, master = 1, identify = -1, aim
         put(0, Math.max(r, g, b) * m);
         break;
       case 'strip':
-        list.forEach((rgb, p) => order.forEach((c, k) => put(p * 3 + k, rgb[c] * m)));
+        for (const part of stripParts(f)) {
+          let out = universes.get(part.universe);
+          if (!out) universes.set(part.universe, (out = new Uint8Array(512)));
+          for (let p = 0; p < part.pixels; p++) {
+            const rgb = list[part.first + p];
+            if (!rgb) break;
+            order.forEach((c, k) => (out[part.address - 1 + p * 3 + k] = clamp(Math.round(rgb[c] * m), 0, 255)));
+          }
+        }
         break;
       case 'mover':
       case 'mover16': {
@@ -263,10 +296,12 @@ export function addressClashes(fixtures) {
   const clashes = [];
   fixtures.forEach((a, i) =>
     fixtures.slice(i + 1).forEach((b) => {
-      if (a.universe !== b.universe) return;
-      const aEnd = a.address + channelCount(a) - 1,
-        bEnd = b.address + channelCount(b) - 1;
-      if (a.address <= bEnd && b.address <= aEnd) clashes.push([a.name, b.name]);
+      const hit = stripParts(a).some((pa) =>
+        stripParts(b).some(
+          (pb) => pa.universe === pb.universe && pa.address <= pb.address + pb.channels - 1 && pb.address <= pa.address + pa.channels - 1,
+        ),
+      );
+      if (hit) clashes.push([a.name, b.name]);
     }),
   );
   return clashes;

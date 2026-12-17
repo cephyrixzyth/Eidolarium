@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {
   addressClashes,
   buildUniverses,
-  channelCount,
   defaultFixture,
   encodeUniverses,
   sampleFixtures,
   sampleRegion,
   sanitizeFixtures,
   smoothColours,
+  stripParts,
 } from '../dmx.js';
 
 const frame = (w, h, fn) => {
@@ -18,13 +18,23 @@ const frame = (w, h, fn) => {
   return px;
 };
 
-test('fixtures are cleaned and kept inside 512 channels', () => {
-  const [f] = sanitizeFixtures([{ type: 'strip', count: 500, address: 500, universe: -3, x: 2 }]);
-  assert.equal(f.count, 170);
-  assert.equal(channelCount(f), 510);
-  assert.equal(f.address, 3);
+test('fixtures are cleaned; long strips run on into the next universes', () => {
+  const [f] = sanitizeFixtures([{ type: 'strip', count: 5000, address: 600, universe: -3, x: 2 }]);
+  assert.equal(f.count, 1020);
+  assert.equal(f.address, 510);
   assert.equal(f.universe, 0);
   assert.equal(f.x, 1);
+  const [g] = sanitizeFixtures([{ type: 'rgbw', address: 600 }]);
+  assert.equal(g.address, 509, 'a fixed fixture stays inside its universe');
+  // 300 LEDs from address 4: 169 pixels fit the first universe, then 131 in the next.
+  const strip = { type: 'strip', count: 300, address: 4, universe: 2, order: 'rgb' };
+  assert.deepEqual(stripParts(strip).map((p) => [p.universe, p.address, p.pixels, p.first]), [[2, 4, 169, 0], [3, 1, 131, 169]]);
+  const colours = [Array.from({ length: 300 }, (_, p) => [p % 256, 1, 2])];
+  const u = buildUniverses([strip], colours);
+  assert.deepEqual([...u.get(2).slice(3, 6)], [0, 1, 2]);
+  assert.deepEqual([...u.get(3).slice(0, 3)], [169, 1, 2]);
+  assert.deepEqual(addressClashes([strip, { name: 'b', type: 'rgb', universe: 3, address: 300, order: 'rgb' }]).length, 1);
+  assert.deepEqual(addressClashes([strip, { name: 'b', type: 'rgb', universe: 3, address: 400, order: 'rgb' }]).length, 0);
   assert.deepEqual(sanitizeFixtures([{ type: 'laser' }, null]), []);
 });
 
