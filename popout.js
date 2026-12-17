@@ -58,7 +58,7 @@ export function popOut(el, { title, width = 900, height = 640, doc = document, o
   pd.open();
   pd.write('<!doctype html><html><head><meta charset="utf-8"><title></title></head><body class="popout-body"></body></html>');
   pd.close();
-  pd.title = title + ' · Prism Stage';
+  pd.title = title + ' · Eidolarium';
   copyStyles(doc, pd);
   syncLook(doc, pd);
   const watch = new MutationObserver(() => syncLook(doc, pd));

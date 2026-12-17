@@ -84,7 +84,7 @@ export function layoutsFile(saved) {
 }
 export function readLayoutsFile(data) {
   if (!data || data.format !== LAYOUT_FILE_FORMAT || !data.layouts || typeof data.layouts !== 'object')
-    throw new Error('That file is not a Prism Stage layouts file.');
+    throw new Error('That file is not a Eidolarium layouts file.');
   const out = {};
   for (const [name, layout] of Object.entries(data.layouts)) {
     const n = String(name).trim().slice(0, 32);
@@ -367,7 +367,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
       const blob = new Blob([JSON.stringify(layoutsFile(saved), null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'prism-stage-layouts.json';
+      a.download = 'eidolarium-layouts.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
@@ -389,7 +389,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
         renderMenu();
         notify('Added ' + Object.keys(added).length + ' layout' + (Object.keys(added).length === 1 ? '' : 's') + ': ' + Object.keys(added).join(', ') + '.');
       } catch (e) {
-        notify(e instanceof SyntaxError ? 'That file is not a Prism Stage layouts file.' : e.message);
+        notify(e instanceof SyntaxError ? 'That file is not a Eidolarium layouts file.' : e.message);
       }
     };
     const importBtn = arrow('Import…', 'Add layouts from a file', false, () => file.click());
