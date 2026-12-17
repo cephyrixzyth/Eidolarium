@@ -6,6 +6,7 @@ The runtime uses the published browser distributions. Both are loaded from the l
 | --- | --- | --- |
 | butterchurn-2.6.7.min.js | [Butterchurn](https://github.com/jberg/butterchurn) | [npm 2.6.7 browser build](https://cdn.jsdelivr.net/npm/butterchurn@2.6.7/lib/butterchurn.min.js) |
 | milkdrop-preset-converter-0.1.2.min.js | [MilkDrop Preset Converter](https://github.com/jberg/milkdrop-preset-converter) | [npm 0.1.2 browser build](https://cdn.jsdelivr.net/npm/milkdrop-preset-converter@0.1.2/dist/milkdrop-preset-converter.min.js) |
+| qrcode-generator-2.0.4.js | [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase, MIT (see `qrcode-generator.LICENSE`) | npm qrcode-generator 2.0.4, `dist/qrcode.mjs` unchanged (sha256 ea91d711…b7c0). Draws the phone remote pairing code |
 
 | mediapipe/vision_bundle.mjs, mediapipe/vision_wasm_internal.js, mediapipe/vision_wasm_internal.wasm | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Tasks Vision | npm @mediapipe/tasks-vision 0.10.21 (source map comment removed; the no-SIMD build is not shipped) |
 | mediapipe/selfie_segmenter.tflite | MediaPipe Selfie Segmenter (square, float16) | storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/ |

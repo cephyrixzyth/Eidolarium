@@ -39,6 +39,7 @@ from video_in import NdiInput
 from share_in import share_inputs
 from desktop_audio import DesktopAudio
 from accounts import AccountError
+from oscquery import OscQueryServer, build_tree
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MAX_BODY = 1 << 20
@@ -460,6 +461,7 @@ class Hub:
         self.dmx_release = True
         self.osc_sock = None
         self.osc_thread = None
+        self.oscquery = None
         self.out_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.out_sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self.last_sent_state = {}
@@ -655,6 +657,9 @@ class Hub:
             self.video.configure(video)
 
     def restart_osc(self):
+        if self.oscquery:
+            self.oscquery.close()
+            self.oscquery = None
         if self.osc_sock:
             try:
                 self.osc_sock.close()
@@ -673,6 +678,11 @@ class Hub:
         self.osc_sock = sock
         self.osc_thread = threading.Thread(target=self._osc_loop, args=(sock,), daemon=True)
         self.osc_thread.start()
+        # OSCQuery on the same port number over TCP, so control apps can browse the addresses.
+        try:
+            self.oscquery = OscQueryServer(self.osc["port"], lambda: build_tree(self.state))
+        except OSError:
+            self.oscquery = None
 
     def _osc_loop(self, sock):
         while self.osc_sock is sock:
@@ -799,7 +809,8 @@ class Hub:
             "pin": None if self.accounts else self.pin,
             "remoteSignIn": "account" if self.accounts else "pin",
             "osc": {k: self.osc[k] for k in ("enabled", "port", "outHost", "outPort", "error")}
-            | {"received": self.osc_received, "recent": list(self.osc_log)},
+            | {"received": self.osc_received, "recent": list(self.osc_log),
+               "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
             "dmx": dict(self.dmx),
             "addresses": lan_addresses(),

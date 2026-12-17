@@ -19,7 +19,7 @@ settings again on its own; there is no need to reload.
 
 1. Turn on **Phone and tablet remote**. The default port is 4864.
 2. **Connection status** shows the address to open, such as `http://192.168.1.20:4864/`, and the PIN. The PIN changes each time Prism Stage starts unless you set your own **Remote PIN** (4 to 12 digits).
-3. On the phone, open the address on the same Wi-Fi network and enter the PIN.
+3. On the phone, open the address on the same Wi-Fi network and enter the PIN, or scan the **QR code** under the address with the phone's camera: it opens the remote already paired with the current PIN (the PIN travels in the part of the address after `#`, which the phone keeps to itself and clears once read). With sign-in on, the code opens the sign-in page.
 
 The remote has Go, Back and Cut, blackout, fade, freeze, play, tap tempo, autopilot, strobe, scene stepping, the A/B decks, the master dimmer and crossfader, all eight macros, every cue, a scene grid and a text field for the lyrics overlay. **Every action** lists the remaining keyboard actions. The scene grid shows the active playlist, else scenes rated three stars or more, else the scenes in the cue list. A small picture of the program refreshes up to the rate set in **Picture on the remote**.
 
@@ -30,6 +30,8 @@ Without sign-in, anyone on the network who knows the PIN can run the show. Eight
 ## OSC
 
 Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open Stage Control, QLab, Bitfocus Companion (Stream Deck), lighting desks and DAWs can then send these messages. Buttons act when their value is above 0.5, so a button that sends 1 on press and 0 on release fires once.
+
+**OSCQuery:** while OSC is listening, the same port number also answers [OSCQuery](https://github.com/Vidvox/OSCQueryProposal) over TCP (for example `http://127.0.0.1:9000/`). TouchDesigner's OSCQuery components, Chataigne, Vezér, Open Stage Control and other OSCQuery clients can browse every `/prism` address with its type, range, a description and the current value (scene, tempo, macros, cues by name, clip slots, audio levels, every action), instead of typing addresses. With the optional `zeroconf` Python package installed, the launcher also announces it on the network as `_oscjson._tcp` so those tools list Prism on their own. **Connection status** shows the OSCQuery port when it is up.
 
 **Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /prism address or a button value of 0.5 or less), or *not a /prism address*. The same list is in `GET /api/info` as `osc.recent`.
 

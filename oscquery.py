@@ -1,0 +1,220 @@
+"""OSCQuery for the OSC listener: a JSON description of every /prism address,
+served over HTTP on the same port number as OSC (TCP instead of UDP), so
+TouchDesigner, Chataigne, Vezér and Open Stage Control can list and browse
+Prism's controls without typing addresses. Spec:
+https://github.com/Vidvox/OSCQueryProposal
+
+Optional: when the `zeroconf` package is installed, the service is also
+announced on the network as _oscjson._tcp so tools find it on their own.
+"""
+
+import http.server
+import json
+import threading
+import urllib.parse
+
+# Mirrors TARGETS in performance-model.js; tests/test_oscquery.py keeps them in step.
+SET_TARGETS = (
+    ("control.intensity", "Intensity", 0, 1),
+    ("control.scale", "Scale", 0, 1),
+    ("control.motion", "Motion", 0, 1),
+    ("control.hue", "Hue shift", 0, 1),
+    ("playback.speed", "Speed", 0.1, 4),
+    ("look.dimmer", "Master dimmer", 0, 1),
+    ("look.brightness", "Brightness", 0, 2),
+    ("look.contrast", "Contrast", 0, 2),
+    ("look.saturation", "Saturation", 0, 3),
+    ("look.hue", "Hue rotate", -180, 180),
+    ("look.blur", "Soften", 0, 12),
+    ("audio.gain", "Audio sensitivity", 0, 4),
+    ("perf.crossfader", "A/B crossfader", 0, 1),
+    ("strobe.rate", "Strobe rate", 0.5, 20),
+    ("strobe.duty", "Strobe length", 0.05, 0.9),
+)
+BUTTONS = (
+    ("go", "Next cue with the crossfade"), ("cut", "Cut to the next cue"), ("back", "Previous cue"),
+    ("blackout", "Blackout on or off"), ("play", "Pause or resume"), ("freeze", "Freeze frame"),
+    ("fade", "Fade to black and back"), ("strobe", "Strobe on or off"), ("autopilot", "Autopilot on or off"),
+    ("tap", "Tap tempo"),
+)
+AUDIO = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat")
+READ, WRITE, READ_WRITE = 1, 2, 3
+
+
+def _node(path, kind=None, access=None, description=None, value=None, lo=None, hi=None):
+    node = {"FULL_PATH": path}
+    if kind:
+        node["TYPE"] = kind
+    if access is not None:
+        node["ACCESS"] = access
+    if description:
+        node["DESCRIPTION"] = description
+    if value is not None:
+        node["VALUE"] = [value]
+    if lo is not None:
+        node["RANGE"] = [{"MIN": lo, "MAX": hi}]
+    return node
+
+
+def _container(path, description, contents):
+    return {"FULL_PATH": path, "DESCRIPTION": description, "CONTENTS": contents}
+
+
+def build_tree(state=None, actions=None):
+    """The whole /prism namespace, with current values from the studio state."""
+    state = state if isinstance(state, dict) else {}
+    num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    flag = lambda k: (1 if state.get(k) else 0) if k in state else None
+    feedback = {"blackout": "blackout", "play": "playing", "freeze": "frozen", "strobe": "strobe", "autopilot": "autopilot"}
+    prism = {}
+    for name, text in BUTTONS:
+        prism[name] = _node("/prism/" + name, "i", READ_WRITE if name in feedback else WRITE, text,
+                            flag(feedback[name]) if name in feedback else None, 0, 1)
+    prism["bpm"] = _node("/prism/bpm", "f", READ_WRITE, "Tempo in BPM", num(state.get("bpm")), 20, 300)
+    prism["beat"] = _node("/prism/beat", "i", READ_WRITE, "Beat count (send to mark a downbeat, or 1-12 for a beat of the bar)",
+                          num(state.get("beat")))
+    prism["text"] = _node("/prism/text", "s", WRITE, "Show a line on the text overlay")
+    for key in ("scene", "cue"):
+        value = state.get(key)
+        prism[key] = _node("/prism/" + key, "s", READ, "Current " + key, value if isinstance(value, str) else None)
+    for key, text in (("dimmer", "Master dimmer"), ("crossfader", "A/B crossfader"), ("speed", "Speed")):
+        prism[key] = _node("/prism/" + key, "f", READ, text, num(state.get(key)))
+    macros = state.get("macros") if isinstance(state.get("macros"), list) else []
+    prism["macro"] = _container("/prism/macro", "Macros", {
+        str(i + 1): _node("/prism/macro/%d" % (i + 1), "f", READ_WRITE,
+                          (macros[i].get("name") if i < len(macros) and isinstance(macros[i], dict) else None) or "Macro %d" % (i + 1),
+                          num(macros[i].get("value")) if i < len(macros) and isinstance(macros[i], dict) else None, 0, 1)
+        for i in range(8)
+    })
+    prism["set"] = _container("/prism/set", "Controls, 0 to 1 across their range", {
+        key: _node("/prism/set/" + key, "f", WRITE, label + " (0 to 1)", None, 0, 1) for key, label, _, _ in SET_TARGETS
+    })
+    prism["raw"] = _container("/prism/raw", "Controls in their own units", {
+        key: _node("/prism/raw/" + key, "f", WRITE, label, None, lo, hi) for key, label, lo, hi in SET_TARGETS
+    })
+    prism["scene"] = dict(prism["scene"], CONTENTS={
+        name: _node("/prism/scene/" + name, "i", WRITE, text, None, 0, 1)
+        for name, text in (("next", "Next scene in the library"), ("prev", "Previous scene"), ("random", "Random scene"))
+    })
+    cues = state.get("cues") if isinstance(state.get("cues"), list) else []
+    prism["cue"] = dict(prism["cue"], CONTENTS={
+        str(i + 1): _node("/prism/cue/%d" % (i + 1), "i", WRITE, "Take cue %d%s" % (i + 1, ": " + c if isinstance(c, str) and c else ""), None, 0, 1)
+        for i, c in enumerate(cues[:99])
+    })
+    clips = {}
+    for layer in range(1, 4):
+        slots = {str(s): _node("/prism/clip/%d/%d" % (layer, s), "i", WRITE, "Play layer %d slot %d" % (layer, s), None, 0, 1) for s in range(1, 9)}
+        slots["stop"] = _node("/prism/clip/%d/stop" % layer, "i", WRITE, "Stop layer %d" % layer, None, 0, 1)
+        clips[str(layer)] = _container("/prism/clip/%d" % layer, "Clip layer %d" % layer, slots)
+    clips["stop"] = _node("/prism/clip/stop", "i", WRITE, "Stop every clip layer", None, 0, 1)
+    prism["clip"] = _container("/prism/clip", "Clip layers", clips)
+    audio = state.get("audio") if isinstance(state.get("audio"), dict) else {}
+    prism["audio"] = _container("/prism/audio", "What the studio hears (sent as feedback)", {
+        key: _node("/prism/audio/" + key, "f", READ, key, num(audio.get(key)), 0, 1) for key in AUDIO
+    })
+    action_list = actions if actions is not None else state.get("actions")
+    if isinstance(action_list, list):
+        prism["action"] = _container("/prism/action", "Studio actions", {
+            a["id"]: _node("/prism/action/" + a["id"], "i", WRITE, a.get("label") or a["id"], None, 0, 1)
+            for a in action_list if isinstance(a, dict) and isinstance(a.get("id"), str) and a["id"].isidentifier()
+        })
+    return _container("/", "Prism Stage", {"prism": _container("/prism", "Prism Stage controls", prism)})
+
+
+def host_info(osc_port, name="Prism Stage"):
+    return {
+        "NAME": name,
+        "OSC_PORT": osc_port,
+        "OSC_TRANSPORT": "UDP",
+        "EXTENSIONS": {"ACCESS": True, "VALUE": True, "RANGE": True, "DESCRIPTION": True, "TYPE": True,
+                       "CLIPMODE": False, "UNIT": False, "TAGS": False, "LISTEN": False, "PATH_CHANGED": False},
+    }
+
+
+def find(tree, path):
+    """The node at an OSC path, or None."""
+    node = tree
+    for part in [p for p in path.split("/") if p]:
+        node = (node.get("CONTENTS") or {}).get(part)
+        if node is None:
+            return None
+    return node
+
+
+def answer(tree, path, query, osc_port):
+    """(status, body) for an OSCQuery GET."""
+    if "HOST_INFO" in query:
+        return 200, host_info(osc_port)
+    node = find(tree, urllib.parse.unquote(path))
+    if node is None:
+        return 404, None
+    attr = next((q for q in query if q in ("VALUE", "TYPE", "RANGE", "ACCESS", "DESCRIPTION", "FULL_PATH", "CONTENTS")), None)
+    if attr:
+        if attr not in node:
+            return 204, None
+        return 200, {attr: node[attr]}
+    return 200, node
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    server_version = "PrismOSCQuery/1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def do_GET(self):  # noqa: N802 (http.server naming)
+        parts = urllib.parse.urlsplit(self.path)
+        query = [q.split("=")[0] for q in parts.query.split("&") if q]
+        status, body = answer(self.server.tree(), parts.path or "/", query, self.server.osc_port)
+        self.send_response(status)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        if body is None:
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        data = json.dumps(body).encode()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class OscQueryServer:
+    """Serves the tree on TCP `port`; `tree` is a function returning it fresh."""
+
+    def __init__(self, port, tree, osc_port=None):
+        self.httpd = http.server.ThreadingHTTPServer(("0.0.0.0", port), _Handler)
+        self.httpd.daemon_threads = True
+        self.httpd.tree = tree
+        self.httpd.osc_port = osc_port or port
+        self.port = self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+        self.zeroconf = None
+        self._announce()
+
+    def _announce(self):
+        try:
+            import socket
+            from zeroconf import ServiceInfo, Zeroconf
+        except ImportError:
+            return
+        try:
+            address = socket.gethostbyname(socket.gethostname())
+            info = ServiceInfo("_oscjson._tcp.local.", "Prism Stage._oscjson._tcp.local.",
+                               addresses=[socket.inet_aton(address)], port=self.port)
+            self.zeroconf = Zeroconf()
+            self.zeroconf.register_service(info)
+            self.info = info
+        except Exception:
+            self.zeroconf = None
+
+    def close(self):
+        if self.zeroconf:
+            try:
+                self.zeroconf.unregister_service(self.info)
+                self.zeroconf.close()
+            except Exception:
+                pass
+        self.httpd.shutdown()
+        self.httpd.server_close()
