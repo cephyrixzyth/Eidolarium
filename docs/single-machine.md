@@ -77,6 +77,8 @@ Use the search box to find a setting, *Reset section* to restore one group, and 
 
 If the studio closes unexpectedly during a show, reopening it within 15 minutes goes back to the same cue, time in the cue, play and blackout state (*Settings → Startup → Resume the show after a crash*).
 
+**Input failover** (*Settings → Input failover*): if a live audio input (microphone, tab or system audio, computer audio, NDI audio or Audiotheca) stays silent for the chosen time, the studio switches to the backup input you picked, notes when and why beside the audio source menu, and offers *Back to …*. For live video, choose *If it drops, switch to* beside the live video source in the Media workshop: an unplugged camera or a stopped capture switches at once, and an NDI, Spout or Syphon source that stops sending switches after the set time.
+
 If the graphics card drops the scene's drawing context (a driver reset or running out of graphics memory), the studio rebuilds the scene on its own and says so. If that happens more than three times in a minute it lowers the output size one step (2160p to 1080p to 720p, Dome 4K to Dome 2K) to keep the show running, and after six it holds the last picture and asks you to save and reload.
 
 If the studio fails to finish starting three times in a row, the next start opens in **safe mode**: your saved show is not opened, but stays stored. Click *Open my saved show* when you are ready, or keep the blank show. Add `?safe` to the address to start in safe mode on purpose.

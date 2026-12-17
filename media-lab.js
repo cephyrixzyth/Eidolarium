@@ -8,6 +8,8 @@ import {
   listCameras,
   liveVideoChoice,
   setLiveVideoChoice,
+  liveVideoBackup,
+  setLiveVideoBackup,
   stopCamera,
 } from './media-camera.js';
 import { isNdiChoice, listNdiSources, NDI_PREFIX, ndiChoice } from './ndi-input.js';
@@ -339,6 +341,14 @@ function mountEditor(host, settings, onEdit) {
   // Camera picker, plus screen, window or tab capture as a live source.
   const pick = document.createElement('select');
   pick.setAttribute('aria-label', 'Live video source');
+  const backupPick = document.createElement('select');
+  backupPick.id = 'live-video-backup';
+  backupPick.setAttribute('aria-label', 'If the live video drops, switch to');
+  backupPick.title = 'If the live video drops (unplugged, or a network source stops sending), switch to this input';
+  backupPick.onchange = () => setLiveVideoBackup(backupPick.value);
+  const backupLabel = document.createElement('label');
+  backupLabel.className = 'live-backup';
+  backupLabel.append('If it drops, switch to ', backupPick);
   async function fillPick() {
     let cams = [];
     try {
@@ -360,6 +370,15 @@ function mountEditor(host, settings, onEdit) {
     if (isShareChoice(choice) && !shared.includes(choice)) shared.push(choice);
     for (const value of shared) pick.append(new Option(shareLabel(value), value));
     pick.value = [...pick.options].some((o) => o.value === choice) ? choice : '';
+    // Backup: every source except screen capture, which needs a click to start.
+    const backup = liveVideoBackup();
+    backupPick.replaceChildren(
+      new Option('No backup', 'none'),
+      ...[...pick.options].filter((o) => o.value !== 'screen').map((o) => new Option(o.text, o.value)),
+    );
+    if (backup !== 'none' && ![...backupPick.options].some((o) => o.value === backup))
+      backupPick.append(new Option('Saved backup (not found now)', backup));
+    backupPick.value = backup;
   }
   const enableLabel = () =>
     pick.value === 'screen'
@@ -381,7 +400,7 @@ function mountEditor(host, settings, onEdit) {
   fillPick().then(() => {
     enable.textContent = enableLabel();
   });
-  cam.append(pick, enable, disable, cameraHint);
+  cam.append(pick, enable, disable, backupLabel, cameraHint);
   enable.onclick = async () => {
     try {
       await enableCamera(pick.value);
