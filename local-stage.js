@@ -163,6 +163,7 @@ export function createLocalStage({
   dimRow.append(dimLabel, dim);
   speed.addEventListener('input', () => settings.set('playback.speed', speed.valueAsNumber));
   speed.addEventListener('dblclick', () => settings.set('playback.speed', 1));
+  speed.dataset.reset = dim.dataset.reset = 'dblclick';
   dim.addEventListener('input', () => settings.set('look.dimmer', dim.valueAsNumber / 100));
   dim.addEventListener('dblclick', () => settings.set('look.dimmer', 1));
   // Tempo: tap button, BPM readout, beat light and autopilot switch.

@@ -44,6 +44,7 @@ import {
 import { CLIP_LAYERS, createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
+import { enhanceControls } from './param-controls.js';
 import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
@@ -127,6 +128,7 @@ const state = {
   playing: true,
 };
 let planUi = null;
+const paramControls = enhanceControls({ perf: () => perf, notify: (m) => notify(m) });
 const wake = createWakeLock();
 const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
@@ -1260,6 +1262,7 @@ function initParams() {
     range.max = 100;
     range.step = 1;
     range.id = 'param-' + key;
+    range.dataset.default = Math.round(DEFAULTS[key] * 100);
     title.htmlFor = range.id;
     value.id = 'value-' + key;
     value.setAttribute('for', range.id);
@@ -2349,6 +2352,7 @@ async function start() {
     sceneName: (id) => sceneById(id)?.name || '',
     setControl,
   });
+  paramControls.attach();
   local = createLocalStage({
     settings,
     values: perf.values,

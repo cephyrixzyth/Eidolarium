@@ -122,6 +122,8 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
         readout = el('output');
         input.oninput = () => settings.set(item.key, input.valueAsNumber);
         input.ondblclick = () => settings.set(item.key, item.default);
+        input.dataset.reset = 'dblclick';
+        if (item.unit) input.dataset.unit = item.unit;
         input.title = 'Double-click to reset';
       } else if (item.type === 'number') {
         input = el('input');
