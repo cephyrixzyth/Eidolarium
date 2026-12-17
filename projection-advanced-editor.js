@@ -12,6 +12,10 @@ import {
   MAX_MESH_NODES,
   MASK_SHAPES,
   maskOutline,
+  isFramedShape,
+  BENDS,
+  bendMesh,
+  snapPoint,
 } from './projection-advanced.js';
 
 const asPercent = (x) => Math.round(x * 1000) / 10;
@@ -26,9 +30,10 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
     <label>Output test pattern<select data-extra="pattern"></select></label></div>
     <div class="mp-extra-sub" data-extra="mesh-tools"><label class="mp-check"><input type="checkbox" data-extra="use-mesh">Enable mesh</label>
     <label>Horizontal nodes<select data-extra="mesh-columns"></select></label><label>Vertical nodes<select data-extra="mesh-rows"></select></label>
-    <button data-extra="resize-mesh" type="button">Resize mesh</button><button data-extra="reset-mesh" type="button">Reset mesh</button></div>
+    <button data-extra="resize-mesh" type="button">Resize mesh</button><button data-extra="reset-mesh" type="button">Reset mesh</button>
+    <label>Bend<select data-extra="bend-mode"></select></label><label>Amount %<input data-extra="bend-amount" type="number" min="-50" max="50" step="1" value="10"></label><button data-extra="bend" type="button">Bend mesh</button></div>
     <div class="mp-extra-sub" data-extra="mask-tools"><label>Mask<select data-extra="mask"></select></label><label>Mode<select data-extra="type"><option value="exclude">Exclude area</option><option value="include">Include area</option></select></label>
-    <label>Shape<select data-extra="shape"></select></label><label>Soft edge %<input data-extra="feather" type="number" min="0" max="25" step="0.5"></label>
+    <label>Shape<select data-extra="shape"></select></label><label>Soft edge %<input data-extra="feather" type="number" min="0" max="25" step="0.5"></label><label data-radius-row>Corner radius %<input data-extra="radius" type="number" min="0" max="50" step="1"></label>
     <button type="button" data-extra="new-mask">Add mask</button><button type="button" data-extra="delete-mask">Remove mask</button></div>
     <div class="mp-extra-sub" data-extra="point-tools"><label>Point<select data-extra="point"></select></label><label>X %<input data-extra="x" type="number" step=".1" min="0" max="100"></label><label>Y %<input data-extra="y" type="number" step=".1" min="0" max="100"></label>
     <button type="button" data-extra="insert">Insert point</button><button type="button" data-extra="remove">Remove point</button></div>
@@ -136,7 +141,8 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
     if (s.length && tool.value === 'mesh')
       for (const line of meshLines(...meshDimensions(output()))) drawLine(line);
     else if (s.length && tool.value === 'mask' && output().masks?.[maskIndex]?.shape) {
-      const outline = maskOutline(p, output().masks[maskIndex].shape).map((point) =>
+      const mask = output().masks[maskIndex];
+      const outline = maskOutline(p, mask.shape, 64, mask.radius).map((point) =>
         screen(point, matrix),
       );
       lineCtx.beginPath();
@@ -191,7 +197,9 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
     if (o.masks.length) {
       get('shape').value = o.masks[maskIndex].shape || 'polygon';
       get('feather').value = Math.round((o.masks[maskIndex].feather || 0) * 1000) / 10;
+      get('radius').value = Math.round((o.masks[maskIndex].radius ?? 0.15) * 100);
     }
+    get('radius').closest('label').hidden = o.masks[maskIndex]?.shape !== 'rounded';
     get('delete-mask').disabled = !o.masks.length;
     get('new-mask').disabled = o.masks.length >= 4;
     if (o.masks.length) get('type').value = o.masks[maskIndex].type;
@@ -205,8 +213,8 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
       ]),
     );
     get('insert').hidden = get('remove').hidden = tool.value !== 'mask';
-    get('insert').disabled = p.length >= 12 || o.masks[maskIndex]?.shape === 'ellipse';
-    get('remove').disabled = p.length <= 3 || o.masks[maskIndex]?.shape === 'ellipse';
+    get('insert').disabled = p.length >= 12 || isFramedShape(o.masks[maskIndex]?.shape);
+    get('remove').disabled = p.length <= 3 || isFramedShape(o.masks[maskIndex]?.shape);
     tone.querySelectorAll('[data-tone]').forEach((input) => {
       input.value = o.tone[input.dataset.tone];
       input.nextElementSibling.value = input.value;
@@ -245,6 +253,20 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
   };
   get('pattern').onchange = (e) => {
     output().pattern = e.target.value;
+    changed();
+  };
+  options(get('bend-mode'), BENDS);
+  get('bend').onclick = () => {
+    const o = output(),
+      size = meshDimensions(o);
+    try {
+      o.mesh = bendMesh(o.mesh ?? regularMesh(...size), ...size, get('bend-mode').value, (Number(get('bend-amount').value) || 0) / 100);
+    } catch (error) {
+      onStatus(error.message);
+      return;
+    }
+    delete o.meshBypassed;
+    sync();
     changed();
   };
   get('use-mesh').onchange = (e) => {
@@ -305,8 +327,8 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
   options(get('shape'), MASK_SHAPES);
   get('shape').onchange = (e) => {
     const m = output().masks[maskIndex];
-    if (e.target.value === 'ellipse' && m.points.length !== 4) {
-      // An ellipse sits in a four-corner frame: take the mask's bounding box.
+    if (isFramedShape(e.target.value) && m.points.length !== 4) {
+      // An ellipse or rounded rectangle sits in a four-corner frame: take the mask's bounding box.
       const xs = m.points.map((p) => p[0]),
         ys = m.points.map((p) => p[1]);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -320,6 +342,13 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
     }
     if (e.target.value === 'polygon') delete m.shape;
     else m.shape = e.target.value;
+    if (m.shape !== 'rounded') delete m.radius;
+    sync();
+    changed();
+  };
+  get('radius').onchange = (e) => {
+    const m = output().masks[maskIndex];
+    m.radius = Math.min(50, Math.max(0, Number(e.target.value) || 0)) / 100;
     sync();
     changed();
   };
@@ -404,7 +433,9 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
   handles.onpointermove = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const rect = stage.getBoundingClientRect();
-    move(drag.i, undo((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height));
+    const p = undo((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    // Snap to edges, centre lines and the other points; hold Alt to place freely.
+    move(drag.i, e.altKey ? p : snapPoint(p, points().filter((_, i) => i !== drag.i)));
   };
   handles.onpointerup = handles.onpointercancel = () => {
     drag = null;
