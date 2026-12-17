@@ -43,9 +43,28 @@ function cleanMap(source) {
   return map;
 }
 export const MAX_MIDI_PRESETS = 30;
+export const MAX_SCENE_LINKS = 200;
+/** Scene mappings win: every overlay binding, then base bindings whose target and control are free. */
+export function overlayMappings(base, overlay) {
+  const top = cleanMap(overlay);
+  const taken = new Set(Object.values(top).map(stamp));
+  const merged = { ...top };
+  for (const [target, b] of Object.entries(cleanMap(base)))
+    if (!merged[target] && !taken.has(stamp(b))) {
+      merged[target] = b;
+      taken.add(stamp(b));
+    }
+  return merged;
+}
+const cleanSceneLinks = (links, presets) => {
+  const out = {};
+  for (const [id, name] of Object.entries(links && typeof links === 'object' ? links : {}).slice(0, MAX_SCENE_LINKS))
+    if (typeof id === 'string' && id && id.length <= 200 && has(presets, name)) out[id] = name;
+  return out;
+};
 export const cleanPresetName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
 export function readMidiSettings(storage) {
-  const fallback = { version: 1, selected: '', devices: [], presets: {} };
+  const fallback = { version: 1, selected: '', devices: [], presets: {}, sceneLinks: {} };
   try {
     const raw = storage?.getItem(STORE_KEY);
     if (!raw || raw.length > 262144) return fallback;
@@ -70,7 +89,9 @@ export function readMidiSettings(storage) {
       const n = cleanPresetName(name);
       if (n) presets[n] = cleanMap(mappings);
     }
-    return { version: 1, selected: ids.has(s.selected) ? s.selected : '', devices, presets };
+    // A scene can switch to a preset while it is live ("scene id" → preset name).
+    const sceneLinks = cleanSceneLinks(s.sceneLinks, presets);
+    return { version: 1, selected: ids.has(s.selected) ? s.selected : '', devices, presets, sceneLinks };
   } catch {
     return fallback;
   }
@@ -102,7 +123,12 @@ export function decodeMidi(bytes) {
 
 export function createMidiRouter(actions, onBinding = () => {}) {
   let map = {},
+    overlay = {},
+    live = {},
     learning = null;
+  const refresh = () => {
+    live = overlayMappings(map, overlay);
+  };
   const down = new Map();
   const clearState = () => {
     learning = null;
@@ -115,9 +141,20 @@ export function createMidiRouter(actions, onBinding = () => {}) {
     get mappings() {
       return structuredClone(map);
     },
+    /** The mappings in force: scene mappings over this input's own. */
+    get live() {
+      return structuredClone(live);
+    },
     use(source) {
       map = cleanMap(source);
+      refresh();
       clearState();
+    },
+    /** Scene-specific mappings that override the input's own while a scene is live. */
+    overlay(source) {
+      overlay = cleanMap(source);
+      refresh();
+      down.clear();
     },
     reset: clearState,
     learn(target) {
@@ -126,11 +163,12 @@ export function createMidiRouter(actions, onBinding = () => {}) {
     },
     /** The target mapped to a Learn-style source ('cc:1:7'), or ''. */
     targetFor(source) {
-      return Object.keys(map).find((t) => midiSource(map[t]) === source) || '';
+      return Object.keys(live).find((t) => midiSource(live[t]) === source) || '';
     },
     clear(target) {
       if (!has(TARGETS, target)) return;
       delete map[target];
+      refresh();
       learning = null;
       onBinding(structuredClone(map));
     },
@@ -158,14 +196,15 @@ export function createMidiRouter(actions, onBinding = () => {}) {
         const previous = Object.keys(map).find((t) => stamp(map[t]) === key);
         if (previous) delete map[previous];
         map[target] = { kind: m.kind, channel: m.channel, address: m.address };
+        refresh();
         const elsewhere = claimMidi(midiSource(m), 'panel');
         onBinding(structuredClone(map), target, previous === target ? null : previous, elsewhere);
         return 'learned for ' + TARGETS[target];
       }
       // A Learn mapping on the Performance panel takes precedence over this panel.
       if (claimedElsewhere(midiSource(m), 'panel')) return '→ a Learn mapping on the Performance panel';
-      for (const target of Object.keys(map))
-        if (stamp(map[target]) === key) {
+      for (const target of Object.keys(live))
+        if (stamp(live[target]) === key) {
           if (MACROS.has(target)) {
             actions.setControl?.(target, m.value / 127);
             return '→ ' + TARGETS[target] + ' ' + Math.round((m.value / 127) * 100) + '%';
@@ -335,7 +374,7 @@ function style(doc) {
   if (doc.getElementById('prism-midi-style')) return;
   const css = doc.createElement('style');
   css.id = 'prism-midi-style';
-  css.textContent = `.prism-midi{color:inherit;border-top:1px solid #374036;padding:10px 0;font:inherit}.prism-midi summary{cursor:pointer;font-weight:600}.prism-midi .midi-status{font-size:.76rem;color:#bdc7b4;margin:6px 0;line-height:1.4}.prism-midi .midi-bar,.prism-midi .midi-device{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.prism-midi label{font-size:.75rem}.prism-midi button,.prism-midi select{font:inherit;font-size:.75rem;color:inherit;border:1px solid #444d40;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px}.prism-midi button{cursor:pointer}.prism-midi button:disabled{opacity:.45;cursor:default}.prism-midi button[aria-pressed=true]{border-color:#e1bb7c;color:#f3d39f}.prism-midi .midi-mapping{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 0}.prism-midi .midi-mapping span{font-size:.78rem}.prism-midi .midi-mapping small{display:block;font-size:.68rem;color:#a9b29f}.prism-midi select{max-width:100%}.prism-midi .midi-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}.prism-midi .midi-presets input{font:inherit;font-size:.75rem;color:inherit;border:1px solid #6e776c;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px;width:9rem}.prism-midi .signal-monitor{margin-top:8px}.prism-midi .signal-monitor summary{font-weight:500;font-size:.8rem}.signal-list{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto;font-size:.72rem;font-variant-numeric:tabular-nums}.signal-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 0;border-top:1px solid #2c332a}.signal-list li small{grid-column:1/-1;color:#a9b29f}.signal-list .signal-count{color:#e1bb7c}.signal-empty{font-size:.72rem;color:#a9b29f;margin:6px 0 0}`;
+  css.textContent = `.prism-midi{color:inherit;border-top:1px solid #374036;padding:10px 0;font:inherit}.prism-midi summary{cursor:pointer;font-weight:600}.prism-midi .midi-status{font-size:.76rem;color:#bdc7b4;margin:6px 0;line-height:1.4}.prism-midi .midi-bar,.prism-midi .midi-device{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.prism-midi label{font-size:.75rem}.prism-midi button,.prism-midi select{font:inherit;font-size:.75rem;color:inherit;border:1px solid #444d40;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px}.prism-midi button{cursor:pointer}.prism-midi button:disabled{opacity:.45;cursor:default}.prism-midi button[aria-pressed=true]{border-color:#e1bb7c;color:#f3d39f}.prism-midi .midi-mapping{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 0}.prism-midi .midi-mapping span{font-size:.78rem}.prism-midi .midi-mapping small{display:block;font-size:.68rem;color:#a9b29f}.prism-midi select{max-width:100%}.prism-midi .midi-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}.prism-midi .midi-presets input{font:inherit;font-size:.75rem;color:inherit;border:1px solid #6e776c;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px;width:9rem}.prism-midi .midi-scene-link{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.prism-midi .midi-mapping small.midi-scene-binding{color:#f3d39f}.prism-midi .signal-monitor{margin-top:8px}.prism-midi .signal-monitor summary{font-weight:500;font-size:.8rem}.signal-list{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto;font-size:.72rem;font-variant-numeric:tabular-nums}.signal-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 0;border-top:1px solid #2c332a}.signal-list li small{grid-column:1/-1;color:#a9b29f}.signal-list .signal-count{color:#e1bb7c}.signal-empty{font-size:.72rem;color:#a9b29f;margin:6px 0 0}`;
   doc.head.append(css);
 }
 
@@ -525,6 +564,9 @@ export function mountMidi(host, actions = {}) {
     save();
     presetName.value = '';
     fillPresets(name);
+    fillSceneLink();
+    router.overlay(sceneOverlay());
+    paint();
     actions.notify?.('Saved the MIDI mappings as “' + name + '”.');
   };
   presetLoad.onclick = () => {
@@ -542,10 +584,56 @@ export function mountMidi(host, actions = {}) {
     const name = presetPick.value;
     if (!name) return;
     delete settings.presets[name];
+    for (const [id, linked] of Object.entries(settings.sceneLinks)) if (linked === name) delete settings.sceneLinks[id];
     save();
+    router.overlay(sceneOverlay());
     fillPresets('');
+    fillSceneLink();
+    paint();
     actions.notify?.('Deleted the “' + name + '” MIDI preset.');
   };
+  // Scene mappings: while a linked scene is live, its preset overrides the bindings it sets.
+  const sceneRow = create('label'),
+    scenePick = create('select');
+  sceneRow.className = 'midi-scene-link';
+  scenePick.id = 'midi-scene-link';
+  scenePick.setAttribute('aria-label', 'MIDI preset for the live scene');
+  const sceneCaption = create('span', 'While this scene is live');
+  sceneRow.append(sceneCaption, scenePick);
+  rows.append(sceneRow);
+  let liveScene = actions.currentScene?.() ?? null;
+  const sceneOverlay = () => {
+    const name = liveScene && settings.sceneLinks[liveScene.id];
+    return name ? settings.presets[name] : {};
+  };
+  function fillSceneLink() {
+    const names = Object.keys(settings.presets || {});
+    const linked = (liveScene && settings.sceneLinks[liveScene.id]) || '';
+    scenePick.replaceChildren(
+      Object.assign(create('option', 'Use this input’s mappings'), { value: '' }),
+      ...names.map((n) => Object.assign(create('option', 'Use preset “' + n + '”'), { value: n })),
+    );
+    scenePick.value = names.includes(linked) ? linked : '';
+    scenePick.disabled = !liveScene || !names.length;
+    sceneCaption.textContent = liveScene ? 'While “' + liveScene.name + '” is live' : 'While this scene is live';
+    sceneRow.title = names.length ? '' : 'Save a mapping preset first.';
+  }
+  scenePick.onchange = () => {
+    if (!liveScene) return;
+    const name = scenePick.value;
+    if (name) {
+      if (!settings.sceneLinks[liveScene.id] && Object.keys(settings.sceneLinks).length >= MAX_SCENE_LINKS)
+        return actions.notify?.('Up to ' + MAX_SCENE_LINKS + ' scenes can have their own mappings.');
+      settings.sceneLinks[liveScene.id] = name;
+    } else delete settings.sceneLinks[liveScene.id];
+    save();
+    router.overlay(sceneOverlay());
+    tip = name ? '“' + liveScene.name + '” uses the “' + name + '” mappings while it is live.' : '“' + liveScene.name + '” uses this input’s mappings.';
+    actions.notify?.(tip);
+    paint();
+  };
+  router.overlay(sceneOverlay());
+  fillSceneLink();
   fillPresets();
   const entries = new Map();
   for (const [target, title] of Object.entries(TARGETS)) {
@@ -581,7 +669,9 @@ export function mountMidi(host, actions = {}) {
   function paint() {
     if (disposed || !lastState) return;
     const s = lastState,
-      mapped = known()?.mappings ?? {};
+      mapped = known()?.mappings ?? {},
+      live = router.live,
+      scene = sceneOverlay();
     connect.textContent = s.authorized ? 'Disconnect MIDI' : s.pending ? 'Connecting…' : 'Connect MIDI';
     connect.disabled = !supports || s.pending;
     retry.hidden = !(s.authorized && s.error && s.id);
@@ -603,7 +693,9 @@ export function mountMidi(host, actions = {}) {
       option(s.id, (known()?.name || s.id) + ' (disconnected)');
     device.value = s.id;
     for (const [target, { binding, learn, clear }] of entries) {
-      binding.textContent = bindingName(mapped[target]);
+      const fromScene = !!scene[target] && !!live[target];
+      binding.textContent = bindingName(live[target] || mapped[target]) + (fromScene ? ' · scene' : '');
+      binding.classList.toggle('midi-scene-binding', fromScene);
       learn.textContent = router.learning === target ? 'Cancel' : 'Learn';
       learn.setAttribute(
         'aria-label',
@@ -655,6 +747,17 @@ export function mountMidi(host, actions = {}) {
   lastState = connection.snapshot();
   paint();
   return {
+    /** Call when the live scene changes ({ id, name } or null). */
+    sceneChanged(scene) {
+      if (disposed || (scene?.id === liveScene?.id && scene?.name === liveScene?.name)) return;
+      const before = liveScene && settings.sceneLinks[liveScene.id];
+      liveScene = scene ? { id: scene.id, name: scene.name } : null;
+      const now = liveScene && settings.sceneLinks[liveScene.id];
+      router.overlay(sceneOverlay());
+      if (before !== now) tip = now ? 'Scene mappings: “' + now + '”.' : '';
+      fillSceneLink();
+      paint();
+    },
     dispose() {
       disposed = true;
       if (monitorFrame) cancelAnimationFrame(monitorFrame);

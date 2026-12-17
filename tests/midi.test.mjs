@@ -159,6 +159,10 @@ test('stored profiles keep valid known target fields and tolerate invalid/unavai
   });
   assert.deepEqual(Object.keys(withPresets.presets), ['Festival APC']);
   assert.deepEqual(Object.keys(withPresets.presets['Festival APC']), ['intensity']);
+  const linked = readMidiSettings({
+    getItem: () => JSON.stringify({ ...settings, presets: { Drop: { intensity: valid } }, sceneLinks: { 'scene-a': 'Drop', 'scene-b': 'Gone', '': 'Drop' } }),
+  });
+  assert.deepEqual(linked.sceneLinks, { 'scene-a': 'Drop' });
   for (const unavailable of [
     null,
     {
@@ -168,7 +172,7 @@ test('stored profiles keep valid known target fields and tolerate invalid/unavai
     },
     { getItem: () => '{' },
   ]) {
-    assert.deepEqual(readMidiSettings(unavailable), { version: 1, selected: '', devices: [], presets: {} });
+    assert.deepEqual(readMidiSettings(unavailable), { version: 1, selected: '', devices: [], presets: {}, sceneLinks: {} });
   }
 });
 
@@ -319,4 +323,21 @@ test('multiple available inputs wait for operator selection and permission failu
   await link.select('b');
   assert.equal(link.snapshot().attached, true);
   link.dispose();
+});
+
+test('scene mappings override the input mappings while their scene is live', async () => {
+  const { overlayMappings, createMidiRouter: router } = await import('../midi.js');
+  const cc = (address) => ({ kind: 'cc', channel: 1, address });
+  const merged = overlayMappings({ intensity: cc(1), scale: cc(2), hue: cc(3) }, { intensity: cc(9), motion: cc(2) });
+  assert.deepEqual(merged, { intensity: cc(9), motion: cc(2), hue: cc(3) });
+  const calls = [];
+  const r = router({ setControl: (t, v) => calls.push([t, v]) });
+  r.use({ intensity: cc(1), scale: cc(2) });
+  r.overlay({ motion: cc(2) });
+  assert.match(r.receive([176, 2, 127]), /Motion/);
+  assert.match(r.receive([176, 1, 0]), /Intensity/);
+  assert.deepEqual(r.mappings, { intensity: cc(1), scale: cc(2) });
+  r.overlay({});
+  assert.match(r.receive([176, 2, 64]), /Scale/);
+  assert.deepEqual(calls.map((c) => c[0]), ['motion', 'intensity', 'scale']);
 });

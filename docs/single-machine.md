@@ -111,6 +111,8 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **MIDI mapping presets.** In the *MIDI controller* panel, *Save as* keeps the selected input's mappings under a name ("Festival APC", "Club laptop") and *Load* puts a saved set back on whichever input is selected, so you can switch rigs live without importing a rig file.
 
+**Scene mappings.** Below the presets, *While “scene” is live* links the live scene to a saved preset. Whenever that scene is on screen (by a cue, the library or the remote), the preset's bindings take over and every other control keeps the input's own mapping; bindings that come from the scene are marked *scene*. Learn always edits the input's own mappings. Links are kept in this browser with the MIDI settings.
+
 **Control hotkeys.** With a slider focused, *D* resets it to its default, *R* sets a random value and *L* locks or unlocks it. The same actions are in its right-click menu. Undo brings back the value before a random pick.
 
 **Multiview** (a Live stage panel, off until you tick *Show*): small live monitors of the program, deck B and every clip layer, at 5, 10 or 15 fps of their own, so one glance shows what each source is doing. Idle sources are dimmed. It pauses while the panel is collapsed, hidden or scrolled away, and can pop out to a second screen.
