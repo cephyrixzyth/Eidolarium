@@ -35,7 +35,7 @@ const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
         const s = frame.getContext('2d').getImageData(0, 0, 320, 240).data;
         const at = (x, y) => (y * 320 + x) * 4;
         const diff = (x, y) => Math.abs(d[at(x, y)] - s[at(x, y)]) + Math.abs(d[at(x, y) + 1] - s[at(x, y) + 1]) + Math.abs(d[at(x, y) + 2] - s[at(x, y) + 2]);
-        changed[effect] = { inside: diff(160, 108) + diff(162, 108) + diff(150, 120), outside: diff(20, 200) };
+        changed[effect] = { inside: diff(160, 108) + diff(162, 108) + diff(150, 120), outside: diff(22, 200) }; // the middle of a grey stripe, away from its edges
       }
       return { found, changed };
     });

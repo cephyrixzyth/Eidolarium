@@ -167,6 +167,8 @@ export function faceEffect(out, source, faces, s, state = {}) {
   const regions = faceRegions(faces, w, h, s.faceSize ?? 1.3);
   ctx.save();
   ctx.globalCompositeOperation = 'copy';
+  // At full size the frame is copied exactly; GPU canvases otherwise resample it slightly.
+  ctx.imageSmoothingEnabled = scale < 1;
   ctx.drawImage(source, 0, 0, w, h);
   ctx.restore();
   const effect = s.faceEffect;
