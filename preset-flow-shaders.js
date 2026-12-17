@@ -2,7 +2,7 @@
 // rendering rule: advected dye, recursive feedback, raymarched solids or projected
 // 3D curves. Palettes, structure and controls are stored as ordinary shader inputs.
 const scalar = (NAME, LABEL, MIN, MAX, DEFAULT) => ({ NAME, LABEL, TYPE: 'float', MIN, MAX, DEFAULT });
-const colors = [
+export const FLOW_COLORS = [
   ['ground', 'Ground', [0.025, 0.04, 0.07, 1]],
   ['shade', 'Shadow pigment', [0.07, 0.16, 0.22, 1]],
   ['bodyInk', 'Body pigment', [0.15, 0.55, 0.57, 1]],
@@ -10,7 +10,7 @@ const colors = [
   ['highlight', 'Highlight', [1, 0.91, 0.64, 1]],
 ].map(([NAME, LABEL, DEFAULT]) => ({ NAME, LABEL, DEFAULT, TYPE: 'color' }));
 
-const shared = `
+export const FLOW_SHARED = `
 const float TAU=6.28318530718;
 vec2 turn(vec2 p,float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c)*p;}
 float energy(float u){u=clamp(u,0.0,1.0);return sqrt(IMG_NORM_PIXEL(bins,vec2(0.004+0.90*u*u,0.5)).r);}
@@ -69,17 +69,20 @@ export const FLOW_INPUTS = {
   ],
 };
 
-function makeShader(kind, description, passes, body) {
+// An ISF source: spectrum, structure selector, the collection's controls and
+// the palette, then the shared helpers and the body.
+export function flowShader(controls, description, passes, body, helpers = '') {
   const inputs = [
     { NAME: 'bins', LABEL: 'Spectrum', TYPE: 'audioFFT' },
     { NAME: 'form', LABEL: 'Structure (0–3)', TYPE: 'long', MIN: 0, MAX: 3, DEFAULT: 0 },
-    ...FLOW_INPUTS[kind],
-    ...colors,
+    ...controls,
+    ...FLOW_COLORS,
   ];
   const header = { ISFVSN: '2', DESCRIPTION: description, INPUTS: inputs };
   if (passes) header.PASSES = passes;
-  return '/*' + JSON.stringify(header, null, 2) + '*/\n' + shared + body;
+  return '/*' + JSON.stringify(header, null, 2) + '*/\n' + FLOW_SHARED + helpers + body;
 }
+const makeShader = (kind, description, passes, body) => flowShader(FLOW_INPUTS[kind], description, passes, body);
 
 // Semi-Lagrangian dye transport through a divergence-free velocity field. The
 // stream function changes with the structure, so each form stirs differently.
