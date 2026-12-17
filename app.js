@@ -45,6 +45,7 @@ import { CLIP_LAYERS, createClipPlayer, defaultClipGrid } from './clip-layers.js
 import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
 import { enhanceControls } from './param-controls.js';
+import { createControlHistory } from './control-history.js';
 import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
@@ -128,6 +129,7 @@ const state = {
   playing: true,
 };
 let planUi = null;
+const controlHistory = createControlHistory({ notify: (m) => notify(m) });
 const paramControls = enhanceControls({ perf: () => perf, notify: (m) => notify(m) });
 const wake = createWakeLock();
 const preview = $('program'),
@@ -1754,7 +1756,15 @@ function bind() {
   $('cue-redo').onclick = () => stepCueHistory(1);
   // Ctrl+Z / Ctrl+Shift+Z (Cmd on a Mac) on the Cue list page, outside text fields.
   window.addEventListener('keydown', (e) => {
-    const page = !$('cues-page').hidden ? stepCueHistory : !$('mapping-page').hidden ? stepMappingHistory : null;
+    // The Live stage and Settings undo control changes (scene controls, macros,
+    // master look, settings); the editors keep their own text undo.
+    const page = !$('cues-page').hidden
+      ? stepCueHistory
+      : !$('mapping-page').hidden
+        ? stepMappingHistory
+        : !$('stage-page').hidden || !$('settings-page').hidden
+          ? (direction) => (direction < 0 ? controlHistory.undo() : controlHistory.redo())
+          : null;
     if (!(e.ctrlKey || e.metaKey) || e.altKey || !page || typingTarget(e.target)) return;
     const redo = (e.code === 'KeyZ' && e.shiftKey) || (e.code === 'KeyY' && !e.shiftKey);
     if (!redo && !(e.code === 'KeyZ' && !e.shiftKey)) return;

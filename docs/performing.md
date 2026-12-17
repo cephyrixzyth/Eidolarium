@@ -14,6 +14,8 @@ Every slider in the studio follows the same rules:
 - A slider driven by a mapping has a coloured edge: blue for MIDI, purple for a key, green for an LFO or the beat, amber for audio. Its tooltip names the source. In Learn mode a tag above each mapped control names its binding.
 - Screen readers hear each slider's value as it is shown, with its unit.
 
+**Undo for controls.** On the Live stage and in Settings, Ctrl+Z (Cmd+Z on a Mac) undoes the last slider, switch or menu you changed by hand, and Ctrl+Shift+Z or Ctrl+Y redoes it. The message names the control and the values, for example “Undid: Saturation 1.4 → 1.0”, and the control is highlighted. Quick moves of one slider within two seconds count as one step. Changes made by MIDI, LFOs, audio, OSC or the show itself are not undone. The cue list and projection pages keep their own undo.
+
 ## Audio input
 
 Choose the source under **Audio input** on the Live stage:
