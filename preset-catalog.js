@@ -3,6 +3,7 @@ import { collections as spatial } from './preset-spatial.js';
 import { collections as audio } from './preset-audio.js';
 import { kineticCollection } from './preset-kinetic.js';
 import { collections as flow } from './preset-flow.js';
+import { collections as hive } from './preset-hive.js';
 import { prepareArtwork } from './artwork.js';
 import { bankSize, buildPresetModel, presetId, presetDetails } from './preset-recipe.js';
 
@@ -13,6 +14,7 @@ export const SECTIONS = [
   { id: 'studies', name: 'Kinetic studies', banks: [kineticCollection] },
   // Not yet in factory-presets-v1.zip: the downloadable pack is rebuilt after its licensing review.
   { id: 'flow', name: 'Flow & form', banks: flow, packed: false },
+  { id: 'hive', name: 'Hive', banks: hive, packed: false },
 ];
 export const BANKS = SECTIONS.flatMap((group) =>
   group.banks.map((b) => ({ ...b, section: group.id, packed: group.packed !== false })),
