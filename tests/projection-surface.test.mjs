@@ -9,6 +9,8 @@ import {
   meshDimensions,
   meshActive,
   resampleMesh,
+  maskOutline,
+  MAX_MASK_FEATHER,
 } from '../projection-advanced.js';
 test('legacy v1 outputs gain neutral mapping and calibration fields', () => {
   const saved = layoutConfig('pair');
@@ -146,4 +148,35 @@ test('calibration rejects foldovers, intersecting/degenerate mask polygons and i
     s.outputs[0][k] = v;
     assert.throws(() => validateProjection(s));
   }
+});
+
+test('mask shapes: ellipse fills its four-corner frame, curve passes through its points, feather is bounded', () => {
+  const box = [
+    [0.2, 0.2],
+    [0.6, 0.2],
+    [0.6, 0.8],
+    [0.2, 0.8],
+  ];
+  const ring = maskOutline(box, 'ellipse', 32);
+  assert.equal(ring.length, 32);
+  for (const [x, y] of ring) {
+    const dx = (x - 0.4) / 0.2,
+      dy = (y - 0.5) / 0.3;
+    assert.ok(Math.abs(dx * dx + dy * dy - 1) < 1e-9);
+  }
+  const curve = maskOutline(box, 'curve', 32);
+  for (const corner of box) assert.ok(curve.some((p) => p[0] === corner[0] && p[1] === corner[1]));
+  assert.deepEqual(maskOutline(box), box);
+  const show = (mask) => {
+    const s = layoutConfig();
+    s.outputs[0].masks = [{ type: 'exclude', points: box, ...mask }];
+    return s;
+  };
+  assert.doesNotThrow(() => validateProjection(show({ shape: 'ellipse', feather: 0.1 })));
+  assert.equal(JSON.parse(JSON.stringify(validateProjection(show({ shape: 'curve' })))).outputs[0].masks[0].shape, 'curve');
+  for (const bad of [{ shape: 'star' }, { feather: MAX_MASK_FEATHER + 0.01 }, { feather: -1 }])
+    assert.throws(() => validateProjection(show(bad)));
+  const five = show({ shape: 'ellipse' });
+  five.outputs[0].masks[0].points = [...box, [0.4, 0.1]];
+  assert.throws(() => validateProjection(five));
 });
