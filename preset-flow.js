@@ -19,8 +19,9 @@ function colorInputs(palette) {
 // Orbit, Pulse, Surge), the control that moves, its swing and the audio band
 // that can push it further, as a fraction of the control's full range.
 // warmup: contact-sheet frames needed before a feedback history looks like the live piece.
-function flowBank({ slug, title, description, tags, forms, kind, source, ranges, animate, warmup }) {
-  const limits = new Map(FLOW_INPUTS[kind].map((i) => [i.NAME, [i.MIN, i.MAX]]));
+// inputs: the collection's controls (default: Flow & form's for its kind).
+export function flowBank({ slug, title, description, tags, forms, kind, inputs = FLOW_INPUTS[kind], source, ranges, animate, warmup }) {
+  const limits = new Map(inputs.map((i) => [i.NAME, [i.MIN, i.MAX]]));
   for (const name of [...Object.keys(ranges), ...animate.map((a) => a[0])])
     if (!limits.has(name)) throw new Error(title + ' names an unknown control ' + name + '.');
   const clamp = (name, v) => {
