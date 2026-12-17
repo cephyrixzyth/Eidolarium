@@ -29,6 +29,7 @@ export function audioUrl(link) {
 export function createInput(player, onEnded) {
   let context,
     analyser,
+    monitor,
     source,
     trackNode,
     stream,
@@ -64,7 +65,7 @@ export function createInput(player, onEnded) {
     history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
   };
   // Analysis options from Settings; configure() applies them live.
-  const options = { fftSize: 1024, smoothing: 0.68, edges: [250, 2500, 12000], hitSensitivity: 1.5, weighting: 'none' };
+  const options = { fftSize: 1024, smoothing: 0.68, edges: [250, 2500, 12000], hitSensitivity: 1.5, weighting: 'none', monitor: 0 };
   const onset = createOnsetDetector();
   const drums = createDrumDetector();
   let lastSampleT = NaN;
@@ -117,6 +118,12 @@ export function createInput(player, onEnded) {
     if (!analyser) {
       analyser = context.createAnalyser();
       applyAnalyser();
+    }
+    // Play-through: live inputs (microphone, tab, NDI, computer audio) to the speakers.
+    if (!monitor && context.createGain) {
+      monitor = context.createGain();
+      monitor.gain.value = options.monitor;
+      monitor.connect(context.destination);
     }
     await context.resume();
   }
@@ -206,6 +213,8 @@ export function createInput(player, onEnded) {
     stream = next;
     source = context.createMediaStreamSource(next);
     source.connect(analyser);
+    // Shared tab and system audio already play where they come from.
+    if (monitor && kind !== 'shared' && kind !== 'system') source.connect(monitor);
     mode = kind;
     const onTrackEnded = () => {
       if (stream === next) {
@@ -251,6 +260,8 @@ export function createInput(player, onEnded) {
       disconnect();
       source = node;
       source.connect(analyser);
+      // Computer audio already plays on this computer; NDI audio does not.
+      if (monitor && kind === 'ndi') source.connect(monitor);
       activeNdi = controller;
       ndiName = name;
       mode = kind;
@@ -425,6 +436,10 @@ export function createInput(player, onEnded) {
         options.edges = next.edges.slice();
       if (Number.isFinite(next.hitSensitivity)) options.hitSensitivity = next.hitSensitivity;
       if (WEIGHTINGS.some(([w]) => w === next.weighting)) options.weighting = next.weighting;
+      if (Number.isFinite(next.monitor)) {
+        options.monitor = Math.min(1, Math.max(0, next.monitor));
+        if (monitor) monitor.gain.value = options.monitor;
+      }
       applyAnalyser();
     },
     // Audio inputs the browser can name (labels appear once microphone access was granted).
