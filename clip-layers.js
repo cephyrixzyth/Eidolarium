@@ -23,6 +23,61 @@ export const CLIP_LAUNCH = [
 ];
 const HASH = /^[0-9a-f]{64}$/;
 
+// Per-clip settings, edited in the clip inspector. Missing fields mean the default.
+export const CLIP_TRIGGERS = [
+  ['toggle', 'Toggle: tap again to stop'],
+  ['normal', 'Normal: tap again to restart'],
+  ['piano', 'Piano: plays while held'],
+];
+export const CLIP_FITS = [
+  ['fill', 'Fill (crop to cover)'],
+  ['fit', 'Fit (show all)'],
+  ['stretch', 'Stretch'],
+  ['original', 'Original size'],
+];
+export const CLIP_ENDS = [
+  ['loop', 'Loop'],
+  ['pingpong', 'Ping-pong'],
+  ['hold', 'Play once, hold last frame'],
+  ['stop', 'Play once, then stop'],
+  ['next', 'Play once, then the next clip'],
+];
+export const CLIP_DEFAULTS = {
+  trigger: 'toggle',
+  launch: 'grid',
+  speed: 1,
+  fit: 'fill',
+  end: 'loop',
+  opacity: 1,
+  blend: 'layer',
+  in: 0,
+  out: 0, // 0 = the clip's end
+};
+const one = (list, v, fallback) => (list.some(([id]) => id === v) ? v : fallback);
+export function cleanClipOptions(o = {}) {
+  const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  const out = {
+    trigger: one(CLIP_TRIGGERS, o.trigger, CLIP_DEFAULTS.trigger),
+    launch: o.launch === 'grid' ? 'grid' : one(CLIP_LAUNCH, o.launch, 'grid'),
+    speed: num(o.speed, 0.1, 4, 1),
+    fit: one(CLIP_FITS, o.fit, CLIP_DEFAULTS.fit),
+    end: one(CLIP_ENDS, o.end, CLIP_DEFAULTS.end),
+    opacity: num(o.opacity, 0, 1, 1),
+    blend: o.blend === 'layer' ? 'layer' : one(CLIP_BLENDS, o.blend, 'layer'),
+    in: num(o.in, 0, 86400, 0),
+    out: num(o.out, 0, 86400, 0),
+  };
+  if (out.out && out.out <= out.in) out.out = 0;
+  return out;
+}
+// Only what differs from the defaults is saved with the show.
+export function compactClipOptions(o) {
+  const clean = cleanClipOptions(o),
+    kept = {};
+  for (const [k, v] of Object.entries(clean)) if (v !== CLIP_DEFAULTS[k]) kept[k] = v;
+  return Object.keys(kept).length ? kept : undefined;
+}
+
 export function defaultClipGrid() {
   return {
     launch: 'now',
@@ -38,7 +93,7 @@ export function defaultClipGrid() {
 function clipAsset(a) {
   if (!a || typeof a !== 'object' || typeof a.hash !== 'string' || !HASH.test(a.hash)) return null;
   const num = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
-  return {
+  const asset = {
     name: String(a.name || 'Video').slice(0, 128),
     hash: a.hash,
     width: num(a.width),
@@ -46,6 +101,9 @@ function clipAsset(a) {
     duration: num(a.duration),
     bytes: num(a.bytes),
   };
+  const opts = a.opts && typeof a.opts === 'object' ? compactClipOptions(a.opts) : undefined;
+  if (opts) asset.opts = opts;
+  return asset;
 }
 
 // Reads a saved grid, keeping what is valid and filling the rest with defaults,
@@ -70,11 +128,27 @@ export const gridIsEmpty = (grid) => grid.layers.every((l) => l.slots.every((s) 
 
 // Where a clip of size (w, h) lands to cover a W x H canvas.
 export function coverRect(w, h, W, H) {
-  if (!w || !h) return [0, 0, W, H];
-  const scale = Math.max(W / w, H / h);
+  return fitRect('fill', w, h, W, H);
+}
+export function fitRect(fit, w, h, W, H) {
+  if (!w || !h || fit === 'stretch') return [0, 0, W, H];
+  const scale = fit === 'fit' ? Math.min(W / w, H / h) : fit === 'original' ? 1 : Math.max(W / w, H / h);
   const dw = w * scale,
     dh = h * scale;
   return [(W - dw) / 2, (H - dh) / 2, dw, dh];
+}
+// What a playing clip should do at time t (seconds into the video) given its
+// window [start, end) and end action. Returns { time, action } where action is
+// 'play', 'hold', 'stop', 'next' or 'reverse'/'forward' for ping-pong turns.
+export function clipStep(t, { start, end, mode, backward = false }) {
+  if (mode === 'pingpong') {
+    if (!backward && t >= end) return { time: end, action: 'reverse' };
+    if (backward && t <= start) return { time: start, action: 'forward' };
+    return { time: t, action: 'play' };
+  }
+  if (t < end) return { time: t, action: 'play' };
+  if (mode === 'loop') return { time: start, action: 'loop' };
+  return { time: end, action: mode };
 }
 
 // The playing side. `load(asset)` resolves to { video, ready, dispose } (see
@@ -90,16 +164,33 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     p?.clip?.dispose();
   }
 
-  // Starts a clip on a layer, or stops the layer when that clip is already playing.
+  // Starts a clip on a layer. Tapping the playing clip again stops it (Toggle)
+  // or starts it over (Normal); a Piano clip stops when released (see release).
   async function trigger(grid, layer, slot, now = performance.now()) {
     const asset = grid.layers[layer]?.slots[slot];
     if (!asset) return false;
+    const opts = cleanClipOptions(asset.opts);
     const current = playing[layer];
     if (current && current.slot === slot) {
-      stop(layer);
-      return false;
+      if (opts.trigger !== 'normal' || !current.clip) {
+        stop(layer);
+        return false;
+      }
+      current.started = false;
+      current.startAt = now + delay(opts.launch === 'grid' ? grid.launch : opts.launch);
+      current.backward = false;
+      onChange();
+      return true;
     }
-    const entry = { slot, asset, clip: null, startAt: now + delay(grid.launch), started: false };
+    const entry = {
+      slot,
+      asset,
+      opts,
+      clip: null,
+      startAt: now + delay(opts.launch === 'grid' ? grid.launch : opts.launch),
+      started: false,
+      backward: false,
+    };
     release(layer);
     playing[layer] = entry;
     onChange();
@@ -107,7 +198,10 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
       const clip = await load(asset);
       if (playing[layer] !== entry) return clip?.dispose(), false;
       if (!clip) throw new Error(asset.name + ' is not stored in this browser.');
-      clip.video.loop = true;
+      // A plain loop of the whole clip uses the browser's own seamless loop;
+      // trims and other end actions are handled while drawing.
+      clip.video.loop = opts.end === 'loop' && !opts.in && !opts.out;
+      clip.video.playbackRate = opts.speed;
       await clip.ready;
       if (playing[layer] !== entry) return clip.dispose(), false;
       entry.clip = clip;
@@ -125,6 +219,18 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   function stop(layer) {
     release(layer);
     onChange();
+  }
+  // Releasing a Piano clip's pad stops it.
+  function release_(layer, slot) {
+    const p = playing[layer];
+    if (p && p.slot === slot && p.opts.trigger === 'piano') stop(layer);
+  }
+  function nextSlot(grid, layer, slot) {
+    for (let k = 1; k <= CLIP_SLOTS; k++) {
+      const s = (slot + k) % CLIP_SLOTS;
+      if (grid.layers[layer].slots[s]) return s;
+    }
+    return -1;
   }
   function stopAll() {
     for (let i = 0; i < CLIP_LAYERS; i++) release(i);
@@ -146,19 +252,53 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
       const p = playing[i];
       if (!p?.clip) continue;
       const video = p.clip.video;
+      const o = p.opts;
       if (!p.started) {
         if (now < p.startAt) continue;
         p.started = true;
-        video.currentTime = 0;
+        p.last = now;
+        video.currentTime = o.in;
         if (!frozen) video.play().catch(() => {});
         onChange();
       }
+      const dt = Math.min(0.25, Math.max(0, (now - (p.last ?? now)) / 1000));
+      p.last = now;
+      if (!video.loop && !frozen) {
+        const end = o.out || video.duration || Infinity;
+        if (p.backward) {
+          // Ping-pong backwards: browsers only play forwards, so step by seeking.
+          video.currentTime = Math.max(o.in, video.currentTime - dt * o.speed);
+        }
+        const step = clipStep(video.currentTime, { start: o.in, end, mode: o.end, backward: p.backward });
+        if (step.action === 'loop') video.currentTime = step.time;
+        else if (step.action === 'reverse') {
+          p.backward = true;
+          video.pause();
+        } else if (step.action === 'forward') {
+          p.backward = false;
+          video.currentTime = o.in;
+          video.play().catch(() => {});
+        } else if (step.action === 'hold') {
+          if (!video.paused) video.pause();
+        } else if (step.action === 'stop') {
+          release(i);
+          onChange();
+          continue;
+        } else if (step.action === 'next') {
+          const next = nextSlot(grid, i, p.slot);
+          release(i);
+          if (next >= 0) trigger(grid, i, next, now);
+          else onChange();
+          continue;
+        }
+      }
       const layer = grid.layers[i];
-      if (black || !layer.opacity || video.readyState < 2) continue;
+      const alpha = layer.opacity * o.opacity;
+      if (black || !alpha || video.readyState < 2) continue;
       ctx.save();
-      ctx.globalAlpha = layer.opacity;
-      ctx.globalCompositeOperation = layer.blend;
-      ctx.drawImage(video, ...coverRect(video.videoWidth, video.videoHeight, canvas.width, canvas.height));
+      ctx.globalAlpha = alpha;
+      ctx.globalCompositeOperation = o.blend === 'layer' ? layer.blend : o.blend;
+      ctx.drawImage(video, ...fitRect(o.fit, video.videoWidth, video.videoHeight, canvas.width, canvas.height));
       ctx.restore();
       drew = true;
     }
@@ -177,13 +317,34 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
 
   return {
     trigger,
+    release: release_,
     stop,
     stopAll,
     draw,
     sync,
     setFrozen,
     // { slot, waiting } per layer, or null when the layer is empty.
-    state: () => playing.map((p) => (p ? { slot: p.slot, waiting: !p.started } : null)),
+    state: () =>
+      playing.map((p) =>
+        p
+          ? {
+              slot: p.slot,
+              waiting: !p.started,
+              time: p.clip?.video.currentTime || 0,
+              duration: p.clip?.video.duration || 0,
+            }
+          : null,
+      ),
+    // Settings changed in the inspector apply to the playing clip at once.
+    retune(grid) {
+      playing.forEach((p, i) => {
+        const asset = p && grid.layers[i]?.slots[p.slot];
+        if (!asset || !p.clip) return;
+        p.opts = cleanClipOptions(asset.opts);
+        p.clip.video.playbackRate = p.opts.speed;
+        p.clip.video.loop = p.opts.end === 'loop' && !p.opts.in && !p.opts.out;
+      });
+    },
     active: () => playing.some(Boolean),
     dispose: () => {
       for (let i = 0; i < CLIP_LAYERS; i++) release(i);

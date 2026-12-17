@@ -11,6 +11,9 @@ import {
   resampleMesh,
   maskOutline,
   MAX_MASK_FEATHER,
+  bendMesh,
+  snapPoint,
+  regularMesh as grid,
 } from '../projection-advanced.js';
 test('legacy v1 outputs gain neutral mapping and calibration fields', () => {
   const saved = layoutConfig('pair');
@@ -179,4 +182,37 @@ test('mask shapes: ellipse fills its four-corner frame, curve passes through its
   const five = show({ shape: 'ellipse' });
   five.outputs[0].masks[0].points = [...box, [0.4, 0.1]];
   assert.throws(() => validateProjection(five));
+});
+
+test('rounded masks, bent meshes and snapping', () => {
+  const box = [
+    [0.2, 0.2],
+    [0.6, 0.2],
+    [0.6, 0.8],
+    [0.2, 0.8],
+  ];
+  const rounded = maskOutline(box, 'rounded', 32, 0.25);
+  // Every point stays inside the frame and the corners are cut.
+  assert.ok(rounded.every(([x, y]) => x >= 0.2 - 1e-9 && x <= 0.6 + 1e-9 && y >= 0.2 - 1e-9 && y <= 0.8 + 1e-9));
+  assert.ok(!rounded.some(([x, y]) => Math.abs(x - 0.2) < 1e-6 && Math.abs(y - 0.2) < 1e-6));
+  const show = (mask) => {
+    const s = layoutConfig();
+    s.outputs[0].masks = [{ type: 'exclude', points: box, ...mask }];
+    return s;
+  };
+  assert.equal(validateProjection(show({ shape: 'rounded', radius: 0.3 })).outputs[0].masks[0].radius, 0.3);
+  assert.throws(() => validateProjection(show({ shape: 'rounded', radius: 0.9 })));
+  assert.throws(() => validateProjection(show({ shape: 'ellipse', radius: 0.1 })));
+  const mesh = grid(5, 3);
+  const arc = bendMesh(mesh, 5, 3, 'arc', 0.1);
+  // The middle column rises by the amount; the edge columns stay put.
+  assert.ok(Math.abs(arc[2][1] - (mesh[2][1] - 0.1)) < 1e-9 || arc[2][1] === 0);
+  assert.equal(arc[0][1], mesh[0][1]);
+  assert.ok(Math.abs(arc[7][1] - (mesh[7][1] - 0.1)) < 1e-9);
+  const bulge = bendMesh(mesh, 5, 3, 'bulge', 0.2);
+  assert.ok(bulge[6][0] < mesh[6][0]);
+  assert.throws(() => bendMesh(grid(3, 3), 3, 3, 'arc', 0.5), /fold/);
+  assert.deepEqual(snapPoint([0.505, 0.991], [[0.3, 0.2]]), [0.5, 1]);
+  assert.deepEqual(snapPoint([0.31, 0.7], [[0.3, 0.2]]), [0.3, 0.7]);
+  assert.deepEqual(snapPoint([0.4, 0.4], []), [0.4, 0.4]);
 });

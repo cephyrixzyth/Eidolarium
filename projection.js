@@ -6,8 +6,10 @@ import {
   finishMapping,
   releaseSurface,
   fillPattern,
+  snapPoint,
 } from './projection-advanced.js';
 import { advancedEditor } from './projection-advanced-editor.js';
+import { mountAutoCalibration } from './auto-calibrate.js';
 const LAYOUTS = [
   ['solo', 'Single projector', 1, 1],
   ['pair', 'Panorama · 2 × 1', 2, 1],
@@ -321,6 +323,22 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
   finishMapping(target, config, pixelW, pixelH);
 }
 
+// A calibration pattern fills the window as it is: no crop, warp, mask or colour.
+function paintRaw(target, source, width, height, dpr) {
+  const { canvas, ctx } = target;
+  const pw = Math.max(1, Math.round(width * dpr)),
+    ph = Math.max(1, Math.round(height * dpr));
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
+  }
+  target.geometry = '';
+  target.toneKey = '';
+  canvas.style.transform = 'none';
+  canvas.style.filter = '';
+  ctx.drawImage(source, 0, 0, pw, ph);
+}
+
 // The receiver applies the same source crop, color ramps and perspective used by local windows.
 // A destination canvas fills its output element and transforms from the top left corner.
 export function createMappedOutput(canvas) {
@@ -440,6 +458,8 @@ export function createProjection({
     closeButton = root.querySelector('[data-act="close"]');
   const prefix = 'prismstage_' + Math.random().toString(36).slice(2) + '_';
   const windows = new Map();
+  // Output windows showing a calibration pattern instead of the show.
+  const overrides = new Map();
   let conf = layoutConfig(),
     selectedCorner = 0,
     disposed = false;
@@ -528,6 +548,35 @@ export function createProjection({
   });
 
   const advanced = advancedEditor(root, stage, output, changed, onStatus, cornerMatrix);
+  mountAutoCalibration(root.querySelector('.mp-advanced'), {
+    selected: () => conf.selected,
+    name: (i) => outputName(i),
+    window: (i) => {
+      const entry = windows.get(i);
+      if (!entry || entry.win.closed) return null;
+      return { width: entry.win.innerWidth, height: entry.win.innerHeight, dpr: entry.win.devicePixelRatio || 1 };
+    },
+    show(i, canvas) {
+      if (canvas) overrides.set(i, canvas);
+      else overrides.delete(i);
+      renderFrame();
+    },
+    apply(i, { mesh, columns, rows }) {
+      const o = conf.outputs[i];
+      o.corners = [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ];
+      o.mesh = mesh;
+      o.meshSize = [columns, rows];
+      delete o.meshBypassed;
+      syncForm();
+      changed();
+    },
+    onStatus,
+  });
   function syncCorners() {
     advanced.draw();
     const c = output().corners;
@@ -796,7 +845,10 @@ export function createProjection({
     pin.addEventListener('pointermove', (e) => {
       if (!pin.hasPointerCapture(e.pointerId)) return;
       const box = stage.getBoundingClientRect();
-      editCorner(i, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+      const p = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
+      // Snap to the edges, centre lines and the other corners; Alt places freely.
+      const [x, y] = e.altKey ? p : snapPoint(p, output().corners.filter((_, k) => k !== i));
+      editCorner(i, x, y);
     });
     pin.addEventListener('keydown', (e) => {
       const offset = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
@@ -855,6 +907,10 @@ export function createProjection({
       entry.win.prismFrameAt = Date.now();
       const w = entry.win.innerWidth,
         h = entry.win.innerHeight;
+      if (overrides.has(index)) {
+        paintRaw(entry.target, overrides.get(index), w, h, entry.win.devicePixelRatio || 1);
+        continue;
+      }
       paint(
         entry.target,
         frame,

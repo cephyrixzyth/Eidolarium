@@ -8,6 +8,10 @@ import {
   defaultClipGrid,
   gridIsEmpty,
   validateClipGrid,
+  fitRect,
+  clipStep,
+  cleanClipOptions,
+  compactClipOptions,
 } from '../clip-layers.js';
 
 const hash = (c) => c.repeat(64);
@@ -92,7 +96,7 @@ test('a layer plays one clip at a time, starts on the beat and stops on a second
 
   wait = 500;
   assert.equal(await player.trigger(grid, 0, 0, 1000), true);
-  assert.deepEqual(player.state()[0], { slot: 0, waiting: true });
+  assert.deepEqual((({ slot, waiting }) => ({ slot, waiting }))(player.state()[0]), { slot: 0, waiting: true });
   const canvas = fakeCanvas();
   player.draw(canvas, grid, { now: 1200 });
   assert.equal(canvas.calls.length, 0, 'waits for the next beat');
@@ -103,7 +107,7 @@ test('a layer plays one clip at a time, starts on the beat and stops on a second
   assert.deepEqual(canvas.calls[0].args.slice(1), [0, 0, 640, 360]);
   assert.equal(canvas.calls[0].alpha, 0.5);
   assert.equal(canvas.calls[0].blend, 'lighter');
-  assert.deepEqual(player.state()[0], { slot: 0, waiting: false });
+  assert.deepEqual((({ slot, waiting }) => ({ slot, waiting }))(player.state()[0]), { slot: 0, waiting: false });
 
   // Another clip on the same layer replaces it; blackout draws nothing.
   wait = 0;
@@ -137,4 +141,58 @@ test('a clip removed from its slot stops, and a missing clip is reported', async
   assert.equal(await player.trigger(grid, 2, 0), false);
   assert.match(errors[0], /gone\.webm is not stored in this browser/);
   assert.equal(player.active(), false);
+});
+
+test('clip settings are cleaned, saved only when they differ, and kept by a saved grid', () => {
+  assert.deepEqual(cleanClipOptions({ speed: 9, fit: 'zoom', in: 3, out: 2, trigger: 'piano' }).speed, 4);
+  const o = cleanClipOptions({ speed: 9, fit: 'zoom', in: 3, out: 2, trigger: 'piano' });
+  assert.equal(o.fit, 'fill');
+  assert.equal(o.out, 0);
+  assert.equal(o.trigger, 'piano');
+  assert.deepEqual(compactClipOptions({ speed: 1, fit: 'fit' }), { fit: 'fit' });
+  assert.equal(compactClipOptions({}), undefined);
+  const grid = validateClipGrid({ layers: [{ slots: [{ ...asset('a'), opts: { end: 'next', speed: 0.5, bogus: 1 } }] }] });
+  assert.deepEqual(grid.layers[0].slots[0].opts, { speed: 0.5, end: 'next' });
+});
+
+test('fit modes and end actions', () => {
+  assert.deepEqual(fitRect('fit', 100, 100, 200, 100), [50, 0, 100, 100]);
+  assert.deepEqual(fitRect('stretch', 100, 100, 200, 100), [0, 0, 200, 100]);
+  assert.deepEqual(fitRect('original', 100, 50, 200, 100), [50, 25, 100, 50]);
+  const w = { start: 1, end: 3 };
+  assert.deepEqual(clipStep(2, { ...w, mode: 'loop' }), { time: 2, action: 'play' });
+  assert.deepEqual(clipStep(3.1, { ...w, mode: 'loop' }), { time: 1, action: 'loop' });
+  assert.equal(clipStep(3, { ...w, mode: 'hold' }).action, 'hold');
+  assert.equal(clipStep(3, { ...w, mode: 'next' }).action, 'next');
+  assert.equal(clipStep(3, { ...w, mode: 'pingpong' }).action, 'reverse');
+  assert.equal(clipStep(0.9, { ...w, mode: 'pingpong', backward: true }).action, 'forward');
+});
+
+test('normal clips restart, piano clips stop on release, once-then-next moves on', async () => {
+  const clips = [];
+  const player = createClipPlayer({ load: async () => (clips.push(fakeClip()), clips[clips.length - 1]) });
+  const grid = defaultClipGrid();
+  grid.layers[0].slots[0] = { ...asset('a'), opts: { trigger: 'normal', in: 0.5 } };
+  grid.layers[0].slots[3] = { ...asset('b'), opts: { trigger: 'piano', end: 'next', speed: 2 } };
+  await player.trigger(grid, 0, 0, 0);
+  player.draw(fakeCanvas(), grid, { now: 10 });
+  assert.equal(clips[0].video.currentTime, 0.5);
+  clips[0].video.currentTime = 1.5;
+  assert.equal(await player.trigger(grid, 0, 0, 20), true);
+  player.draw(fakeCanvas(), grid, { now: 30 });
+  assert.equal(clips[0].video.currentTime, 0.5);
+  assert.equal(player.state()[0].slot, 0);
+  await player.trigger(grid, 0, 3, 40);
+  assert.equal(clips[1].video.playbackRate, 2);
+  player.release(0, 3);
+  assert.equal(player.state()[0], null);
+  // Play once then next: at the end of slot 3 the layer moves to slot 0.
+  await player.trigger(grid, 0, 3, 50);
+  const c = clips[2];
+  c.video.duration = 2;
+  player.draw(fakeCanvas(), grid, { now: 60 });
+  c.video.currentTime = 2;
+  player.draw(fakeCanvas(), grid, { now: 70 });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(player.state()[0].slot, 0);
 });

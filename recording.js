@@ -461,6 +461,9 @@ export function createRecording({ getCanvas, input, download, name, notify, getO
     }
   };
   return {
+    get active() {
+      return live?.state === 'recording' || recorder?.state === 'recording';
+    },
     render() {
       if (live?.state === 'recording') {
         const now = performance.now();

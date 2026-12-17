@@ -1,0 +1,61 @@
+// Live stage layout: hide, reorder, collapse, saved layouts, kept after reload.
+// Start `python3 launch.py --no-browser` first.
+const assert = require('node:assert/strict');
+const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { waitForStudio } = require('./readiness.cjs');
+const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const p = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(url + '#stage');
+    await p.evaluate(() => localStorage.clear());
+    await p.reload();
+    await waitForStudio(p);
+    await p.waitForSelector('#clip-panel .layout-collapse');
+    const order = () =>
+      p.evaluate(() =>
+        [...document.getElementById('stage-page').children]
+          .map((c) => c.id || c.className.split(' ')[0])
+          .filter((x) => x && x !== 'stage-layout-bar'),
+      );
+    assert.equal((await order())[0], 'workbench');
+    await p.click('#layout-toggle');
+    // Hide the clip layers and move the library up.
+    await p.uncheck('#layout-show-clips');
+    assert.ok(await p.locator('#clip-grid-host').evaluate((e) => e.classList.contains('layout-hidden')));
+    for (let i = 0; i < 8; i++) {
+      const up = p.locator('button[aria-label="Move Scene library up"]');
+      if (await up.isDisabled()) break;
+      await up.click();
+    }
+    assert.equal((await order())[0], 'library');
+    // Collapse the performance panel from its title bar.
+    await p.click('#perf-panel .layout-collapse');
+    assert.ok(await p.locator('#perf-panel').evaluate((e) => e.classList.contains('layout-collapsed')));
+    assert.equal(await p.locator('.perf-grid').isVisible(), false);
+    // Save as a named layout, switch to Compact, then back.
+    await p.fill('#layout-name', 'Gig');
+    await p.click('.layout-save button:has-text("Save")');
+    await p.selectOption('#layout-pick', 'Compact');
+    assert.ok(await p.locator('#text-overlay-host').evaluate((e) => e.classList.contains('layout-hidden')));
+    await p.selectOption('#layout-pick', 'Gig');
+    assert.equal((await order())[0], 'library');
+    // Kept after a reload.
+    await p.reload();
+    await waitForStudio(p);
+    await p.waitForSelector('#perf-panel.layout-collapsed');
+    assert.equal((await order())[0], 'library');
+    assert.equal(await p.inputValue('#layout-pick'), 'Gig');
+    assert.deepEqual(errors, []);
+    console.log('stage layout smoke passed');
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

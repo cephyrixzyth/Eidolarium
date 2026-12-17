@@ -1,7 +1,17 @@
 // The clip layers panel on the live stage: three rows of eight video slots. Tap a
 // filled slot to play it over the scene (tap again to stop), tap an empty slot or
 // drop a video on any slot to fill it.
-import { CLIP_BLENDS, CLIP_LAUNCH, CLIP_LAYERS, CLIP_SLOTS } from './clip-layers.js';
+import {
+  CLIP_BLENDS,
+  CLIP_LAUNCH,
+  CLIP_LAYERS,
+  CLIP_SLOTS,
+  CLIP_TRIGGERS,
+  CLIP_FITS,
+  CLIP_ENDS,
+  cleanClipOptions,
+  compactClipOptions,
+} from './clip-layers.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -33,17 +43,22 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   const file = el('input');
   Object.assign(file, { type: 'file', accept: 'video/*,.mp4,.webm,.ogv,.avi', hidden: true });
   const rows = el('div', 'clip-rows');
-  panel.append(title, hint, rows, file);
+  const inspector = el('div', 'clip-inspector');
+  inspector.id = 'clip-inspector';
+  inspector.hidden = true;
+  panel.append(title, hint, rows, inspector, file);
   host.append(panel);
 
   const posters = new Map();
   const busy = new Set();
+  let selected = null; // [layer, slot] shown in the inspector
   let fillTarget = null;
   const edit = (mutate) => {
     const grid = structuredClone(getGrid());
     mutate(grid);
     change(grid);
     player.sync(grid);
+    player.retune?.(grid);
     render();
   };
 
@@ -92,7 +107,31 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         b.classList.add(now.waiting ? 'waiting' : 'playing');
         b.setAttribute('aria-pressed', 'true');
       } else b.setAttribute('aria-pressed', 'false');
-      b.onclick = () => player.trigger(getGrid(), layer, slot);
+      const piano = cleanClipOptions(asset.opts).trigger === 'piano';
+      if (piano) {
+        // Held with the pointer: play on press, stop on release.
+        b.onpointerdown = (e) => {
+          if (e.button !== 0) return;
+          b.setPointerCapture?.(e.pointerId);
+          player.trigger(getGrid(), layer, slot);
+        };
+        b.onpointerup = b.onpointercancel = () => player.release(layer, slot);
+      }
+      // A learned MIDI pad or key arrives as a click; a Piano pad then toggles.
+      b.onclick = (e) => {
+        if (piano && e.isTrusted) return;
+        player.trigger(getGrid(), layer, slot);
+      };
+      const more = el('button', 'clip-edit', '⋯');
+      more.id = 'clip-edit-' + (layer + 1) + '-' + (slot + 1);
+      more.title = 'Clip settings for ' + asset.name;
+      more.setAttribute('aria-label', more.title);
+      more.setAttribute('aria-expanded', String(selected?.[0] === layer && selected?.[1] === slot));
+      more.onclick = () => {
+        selected = selected?.[0] === layer && selected?.[1] === slot ? null : [layer, slot];
+        render();
+      };
+      cell.append(more);
       const remove = el('button', 'clip-remove', '×');
       remove.title = 'Remove ' + asset.name + ' from this slot';
       remove.setAttribute('aria-label', remove.title);
@@ -189,7 +228,115 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         return row;
       }),
     );
+    renderInspector(grid, now);
   }
+  // ── Clip inspector ─────────────────────────────────────────────────
+  const field = (label, input) => {
+    const l = el('label', 'clip-field');
+    l.append(el('span', null, label), input);
+    return l;
+  };
+  const selectOf = (id, list, value) => {
+    const s = el('select');
+    s.id = id;
+    s.append(...list.map(([v, label]) => new Option(label, v)));
+    s.value = value;
+    return s;
+  };
+  const numberOf = (id, value, min, max, step) => {
+    const n = el('input');
+    Object.assign(n, { type: 'number', id, min, max, step, value });
+    return n;
+  };
+  const clock = (t) => (Number.isFinite(t) ? Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0') : '–');
+  let timeText = null;
+  function renderInspector(grid, now) {
+    const asset = selected && grid.layers[selected[0]]?.slots[selected[1]];
+    if (!asset) {
+      selected = null;
+      inspector.hidden = true;
+      inspector.replaceChildren();
+      timeText = null;
+      return;
+    }
+    const [layer, slot] = selected;
+    const o = cleanClipOptions(asset.opts);
+    const set = (patch) =>
+      edit((g) => {
+        const a = g.layers[layer].slots[slot];
+        const opts = compactClipOptions({ ...cleanClipOptions(a.opts), ...patch });
+        if (opts) a.opts = opts;
+        else delete a.opts;
+      });
+    const head = el('div', 'clip-inspector-head');
+    head.append(el('strong', null, 'Layer ' + (layer + 1) + ', slot ' + (slot + 1) + ': ' + asset.name));
+    timeText = el('span', 'clip-time');
+    timeText.id = 'clip-time';
+    const close = el('button', 'icon-button', '×');
+    close.title = close.ariaLabel = 'Close clip settings';
+    close.onclick = () => {
+      selected = null;
+      render();
+    };
+    head.append(timeText, close);
+    const trig = selectOf('clip-opt-trigger', CLIP_TRIGGERS, o.trigger);
+    trig.onchange = () => set({ trigger: trig.value });
+    const start = selectOf('clip-opt-launch', [['grid', 'As the grid'], ...CLIP_LAUNCH], o.launch);
+    start.onchange = () => set({ launch: start.value });
+    const speed = numberOf('clip-opt-speed', o.speed, 0.1, 4, 0.05);
+    speed.onchange = () => set({ speed: Number(speed.value) });
+    const fit = selectOf('clip-opt-fit', CLIP_FITS, o.fit);
+    fit.onchange = () => set({ fit: fit.value });
+    const end = selectOf('clip-opt-end', CLIP_ENDS, o.end);
+    end.onchange = () => set({ end: end.value });
+    const opacity = el('input');
+    Object.assign(opacity, { type: 'range', id: 'clip-opt-opacity', min: 0, max: 1, step: 0.01, value: o.opacity });
+    opacity.dataset.default = 1;
+    opacity.onchange = () => set({ opacity: Number(opacity.value) });
+    const blend = selectOf('clip-opt-blend', [['layer', "Layer's blend"], ...CLIP_BLENDS], o.blend);
+    blend.onchange = () => set({ blend: blend.value });
+    const max = asset.duration || 86400;
+    const tin = numberOf('clip-opt-in', o.in, 0, max, 0.1);
+    tin.onchange = () => set({ in: Number(tin.value) });
+    const tout = numberOf('clip-opt-out', o.out, 0, max, 0.1);
+    tout.title = '0 plays to the end of the clip';
+    tout.onchange = () => set({ out: Number(tout.value) });
+    const markIn = el('button', 'secondary', 'Set in here');
+    markIn.title = 'Use the playing position as the in point';
+    const markOut = el('button', 'secondary', 'Set out here');
+    markOut.title = 'Use the playing position as the out point';
+    const playingHere = now[layer]?.slot === slot ? now[layer] : null;
+    markIn.disabled = markOut.disabled = !playingHere;
+    markIn.onclick = () => set({ in: Math.round((player.state()[layer]?.time || 0) * 10) / 10 });
+    markOut.onclick = () => set({ out: Math.round((player.state()[layer]?.time || 0) * 10) / 10 });
+    const reset = el('button', 'text-button', 'Reset clip settings');
+    reset.onclick = () => set({ ...cleanClipOptions({}) });
+    const grid2 = el('div', 'clip-inspector-grid');
+    grid2.append(
+      field('Trigger', trig),
+      field('Start', start),
+      field('Speed ×', speed),
+      field('Fit', fit),
+      field('At the end', end),
+      field('Opacity', opacity),
+      field('Blend', blend),
+      field('In (s)', tin),
+      field('Out (s)', tout),
+    );
+    const marks = el('div', 'clip-inspector-marks');
+    marks.append(markIn, markOut, reset);
+    inspector.replaceChildren(head, grid2, marks);
+    inspector.hidden = false;
+    tick();
+  }
+  function tick() {
+    if (!timeText || !selected) return;
+    const p = player.state()[selected[0]];
+    timeText.textContent =
+      p && p.slot === selected[1] ? (p.waiting ? 'Waiting to start' : clock(p.time) + ' / ' + clock(p.duration)) : 'Not playing';
+  }
+  setInterval(tick, 250);
+
   launch.onchange = () => edit((g) => (g.launch = launch.value));
   stopAll.onclick = () => player.stopAll();
   render();
