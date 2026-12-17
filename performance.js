@@ -87,6 +87,8 @@ export function createPerformance({
   sceneName,
   beatInfo = null,
   extraMods = null,
+  // Control-source priorities (control-priority.js): may this source move this control now?
+  claim = () => true,
   storage = globalThis.localStorage,
 }) {
   let store;
@@ -1307,9 +1309,12 @@ export function createPerformance({
     if (node.tagName === 'SELECT') {
       const n = node.options.length;
       if (!n) return;
-      if (m.kind === 'cc') node.selectedIndex = Math.round(shapeInput(b, m.value / 127) * (n - 1));
-      else if (m.pressed) node.selectedIndex = (node.selectedIndex + 1) % n;
+      let index;
+      if (m.kind === 'cc') index = Math.round(shapeInput(b, m.value / 127) * (n - 1));
+      else if (m.pressed) index = (node.selectedIndex + 1) % n;
       else return;
+      if (!claim(m.kind === 'key' ? 'studio' : 'midi', node.id)) return;
+      node.selectedIndex = index;
       emit(node);
       return;
     }
@@ -1335,6 +1340,7 @@ export function createPerformance({
       value = Number(node.value) + (max - min) / 10;
       if (value > max + 1e-9) value = min;
     }
+    if (!claim(m.kind === 'key' ? 'studio' : 'midi', node.id)) return;
     node.value = value;
     emit(node);
   }
@@ -1651,6 +1657,8 @@ export function createPerformance({
     },
     macros: () => store.macros.map((m) => ({ name: m.name, value: m.value })),
     crossfader: () => store.crossfader,
+    // Deck B's own canvas while it is loaded, for the multiview.
+    deckB: () => (bDeck && store.sceneB ? { canvas: bDeck.canvas, scene: store.sceneB } : null),
     strobing: () => strobeOn,
     dispose() {
       flush();

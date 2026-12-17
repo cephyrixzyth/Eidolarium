@@ -259,3 +259,22 @@ test('a clip on a high layer of a wide grid plays', async () => {
   player.stopAll();
   assert.equal(player.active(), false);
 });
+
+test('a column launch starts that slot on every layer that takes part', async () => {
+  const player = createClipPlayer({ load: async () => fakeClip() });
+  const grid = defaultClipGrid();
+  grid.layers[0].slots[2] = asset('a');
+  grid.layers[1].slots[2] = { ...asset('b'), opts: { column: false } };
+  grid.layers[2].slots[2] = asset('c');
+  grid.layers[2].slots[5] = asset('d');
+  assert.equal(cleanClipOptions({}).column, true);
+  assert.deepEqual(compactClipOptions({ column: false }), { column: false });
+  await player.trigger(grid, 2, 2, 0);
+  assert.equal(player.triggerColumn(grid, 2, 0), 1, 'layer 3 already plays it, layer 2 ignores columns');
+  await new Promise((r) => setTimeout(r, 0));
+  const now = player.state();
+  assert.equal(now[0].slot, 2);
+  assert.equal(now[1], null);
+  assert.equal(now[2].slot, 2, 'a playing clip keeps playing');
+  assert.equal(player.triggerColumn(grid, 7, 0), 0);
+});

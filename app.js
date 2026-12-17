@@ -70,6 +70,8 @@ import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
+import { mountMultiview } from './multiview.js';
+import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
 import { createActionLog } from './action-log.js';
@@ -79,6 +81,7 @@ import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
 import { createBridge, routeCommand } from './bridge-client.js';
+import { PRIORITY_ORDERS, SOURCE_LABELS, controlKey, createArbiter, mountOwnerBadge } from './control-priority.js';
 import { createVideoShare } from './video-share.js';
 import { createBodyControl } from './body-control.js';
 import { mountBridgeStatus, mountLights, mountProjectors } from './connections-ui.js';
@@ -221,6 +224,14 @@ const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
 const settings = createSettings();
+// Control-source priorities: which of studio, MIDI, OSC, phone and REST/MCP keeps a control.
+let ownerBadge = null;
+const arbiter = createArbiter({
+  order: () => PRIORITY_ORDERS[settings.get('control.priority')] || [],
+  holdSeconds: () => settings.get('control.hold'),
+  onChange: () => ownerBadge?.refresh(),
+});
+const claimControl = (source, id) => arbiter.claim(source, controlKey(id));
 const flashScans = createFlashScans();
 const clipboard = createClipboard();
 const actionLog = createActionLog();
@@ -1079,6 +1090,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
   perf?.sync();
   marksUi?.sync();
   showSceneNote();
+  midi?.sceneChanged?.({ id: scene.id, name: scene.name });
   changed();
 }
 function stopSequence() {
@@ -1607,6 +1619,7 @@ function stepScene(direction, fade) {
 function syncInput() {
   $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode;
   $('track-tools').hidden = signal.mode !== 'track';
+  if (signal.mode !== 'url' && $('audio-source').value !== 'url') $('audio-url-input').hidden = true;
   audioControls?.sync();
 }
 async function visitPresetLibrary() {
@@ -2179,6 +2192,14 @@ function bind() {
       $('audio-file').click();
       return;
     }
+    if (next === 'url') {
+      $('audio-url-input').hidden = false;
+      try {
+        $('audio-url').value ||= localStorage.getItem('prism-stage.audio-url.v1') || '';
+      } catch {}
+      $('audio-url').focus();
+      return;
+    }
     try {
       if (isNdiChoice(next)) await signal.useNdi(next.slice(NDI_PREFIX.length));
       else if (next === 'mic') await signal.useMic(settings.get('audio.device'));
@@ -2211,6 +2232,21 @@ function bind() {
     dirty = true;
   });
   mountAudiothecaInput($('audiotheca-input'), signal, syncInput);
+  $('audio-url-input').onsubmit = async (e) => {
+    e.preventDefault();
+    const link = $('audio-url').value.trim();
+    try {
+      await signal.useUrl(link);
+      try {
+        localStorage.setItem('prism-stage.audio-url.v1', link);
+      } catch {}
+      notify('Listening to the stream.');
+    } catch (err) {
+      notify('Audio input: ' + err.message);
+    }
+    syncInput();
+    dirty = true;
+  };
   $('show-preflight-check').onclick = checkShow;
   $('show-preflight-grid').onclick = () => {
     projection.setGrid(!projection.getSummary().grid);
@@ -2523,12 +2559,16 @@ async function start() {
         onTimecode: (clock) => showClock.receive(clock),
         onClockPortChange: () => showClock.portChanged(),
         onRealtime: receiveMidiRealtime,
-        setControl,
+        setControl: (name, value) => claimControl('midi', 'control.' + name) && setControl(name, value),
         nextCue: () => jump(1),
         previousCue: () => jump(-1),
         toggleBlackout: blackout,
         togglePlay,
         notify,
+        currentScene: () => {
+          const scene = sceneById(state.scene);
+          return scene ? { id: scene.id, name: scene.name } : null;
+        },
       });
     })
     .catch(() => {
@@ -2556,6 +2596,24 @@ async function start() {
   });
   showOutputNotes();
   mountScopes($('scopes-host'), { source: () => preview });
+  mountMultiview($('multiview-host'), {
+    sources() {
+      const b = perf?.deckB?.();
+      return [
+        { id: 'program', label: 'Program', image: preview },
+        { id: 'deck-b', label: b ? 'Deck B: ' + (sceneById(b.scene)?.name || '') : 'Deck B (empty)', image: b?.canvas || null },
+        ...state.clipGrid.layers.map((layer, i) => {
+          const now = clipPlayer.state()[i];
+          const clip = now && !now.waiting ? layer.slots[now.slot] : null;
+          return {
+            id: 'clip-' + i,
+            label: 'Layer ' + (i + 1) + (layer.name ? ' ' + layer.name : '') + (clip ? ': ' + clip.name : ' (idle)'),
+            image: clipPlayer.layerVideo(i),
+          };
+        }),
+      ];
+    },
+  });
   seqUi = mountSequencer({
     host: $('seq-host'),
     getSequencer: () => state.sequencer,
@@ -2578,6 +2636,12 @@ async function start() {
   });
   clipUi = mountClipGrid({
     host: $('clip-grid-host'),
+    sample(bars, onProgress) {
+      const seconds = sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4);
+      const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '.');
+      notify('Sampling ' + bars + (bars === 1 ? ' bar' : ' bars') + ' of the program (' + seconds.toFixed(1) + ' s)…');
+      return recordCanvas(preview, seconds, { name: 'Sample ' + stamp, onProgress });
+    },
     player: clipPlayer,
     getGrid: () => state.clipGrid,
     change(grid, options) {
@@ -2645,6 +2709,7 @@ async function start() {
     settings,
     beatInfo: () => local?.beatInfo(),
     extraMods: sequencerMods,
+    claim: claimControl,
     program: preview,
     badgeHost: $('monitor-screen'),
     flashScans,
@@ -2670,6 +2735,21 @@ async function start() {
     setControl,
   });
   paramControls.attach();
+  // Your own hands on a slider always win and take the control over.
+  document.addEventListener(
+    'input',
+    (e) => {
+      if (!e.isTrusted || !e.target?.id) return;
+      const key = controlKey(e.target.id);
+      if (PERF_TARGET.has(key) || key.startsWith('macro.')) arbiter.take('studio', key);
+    },
+    true,
+  );
+  ownerBadge = mountOwnerBadge($('performance-host'), {
+    arbiter,
+    enabled: () => settings.get('control.priority') !== 'off',
+    label: (key) => (key.startsWith('macro.') ? perf.macros()[Number(key.slice(6)) - 1]?.name || 'Macro ' + key.slice(6) : PERF_TARGET.get(key)?.label || key),
+  });
   local = createLocalStage({
     settings,
     values: perf.values,
@@ -2679,7 +2759,7 @@ async function start() {
       textPrev: () => textUi?.prev(),
       textClear: () => textUi?.clear(),
       fxReset: () => {
-        for (const [k, v] of Object.entries({ 'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1, 'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.dome': 'off' }))
+        for (const [k, v] of Object.entries({ 'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1, 'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.vhs': 0, 'fx.scope': 'off', 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.dome': 'off' }))
           settings.set(k, v);
         notify('Master effects off.');
       },
@@ -3158,13 +3238,23 @@ function mountConnections() {
       clipPlayer.trigger(state.clipGrid, layer, slot);
       return '';
     },
+    clipColumn(column) {
+      if (!Number.isInteger(column) || column < 0 || column >= (state.clipGrid.layers[0]?.slots.length || 0)) return 'There is no clip column ' + (column + 1) + '.';
+      return clipPlayer.triggerColumn(state.clipGrid, column) ? '' : 'Column ' + (column + 1) + ' has nothing to start.';
+    },
   };
   bridge = createBridge({
     settings,
     program: preview,
     notify,
     getState: bridgeState,
-    onCommand: (cmd) => routeCommand(cmd, api),
+    onCommand(cmd) {
+      // A phone, OSC or REST change to a control another source is holding is ignored.
+      const key = cmd?.type === 'macro' ? 'macro.' + (cmd.index + 1) : cmd?.type === 'set' ? cmd.target : '';
+      if (key && ['osc', 'remote', 'api'].includes(cmd.source) && !arbiter.claim(cmd.source, key))
+        return 'Held by ' + (SOURCE_LABELS[arbiter.lastHeld?.owner] || 'another source') + '.';
+      return routeCommand(cmd, api);
+    },
     onTempo: receiveExternalTempo,
   });
   settings.subscribe(sendTempoToLink);

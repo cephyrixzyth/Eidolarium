@@ -98,6 +98,16 @@ async function test() {
     await panel.locator('.clip-trigger.playing').waitFor();
     assert.equal((await command({ type: 'clip', layer: null, slot: null })).status, 200);
     await p.waitForFunction(() => !document.querySelector('.clip-trigger.playing'));
+    // Column launch: the button and REST start slot 1 on every layer that has it.
+    assert.equal(await panel.locator('#clip-column-2').isDisabled(), true, 'an empty column cannot launch');
+    await panel.locator('#clip-column-1').click();
+    await panel.locator('.clip-trigger.playing').waitFor();
+    assert.equal((await command({ type: 'clip', layer: null, slot: null })).status, 200);
+    await p.waitForFunction(() => !document.querySelector('.clip-trigger.playing'));
+    assert.equal((await command({ type: 'clip', column: 0 })).status, 200);
+    await panel.locator('.clip-trigger.playing').waitFor();
+    assert.equal((await command({ type: 'clip', layer: null, slot: null })).status, 200);
+    await p.waitForFunction(() => !document.querySelector('.clip-trigger.playing'));
 
     // Learn maps a key to the slot: the key starts and stops the clip.
     await p.locator('#learn-toggle').click();

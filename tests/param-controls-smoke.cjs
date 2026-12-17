@@ -42,6 +42,22 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.equal(Number(await slider.inputValue()), start);
     await slider.click({ button: 'right' });
     await p.click('.pc-menu button:has-text("Unlock")');
+    // Hotkeys on the focused slider: R random, D default, L lock.
+    await slider.focus();
+    let moved = false;
+    for (let i = 0; i < 5 && !moved; i++) {
+      await p.keyboard.press('r');
+      moved = Number(await slider.inputValue()) !== start;
+    }
+    assert.ok(moved, 'R picks a random value');
+    await p.keyboard.press('d');
+    assert.equal(Number(await slider.inputValue()), start);
+    await p.keyboard.press('l');
+    assert.equal(await slider.getAttribute('data-locked'), 'true');
+    await p.keyboard.press('r');
+    assert.equal(Number(await slider.inputValue()), start);
+    await p.keyboard.press('l');
+    assert.equal(await slider.getAttribute('data-locked'), null);
     // Learn from the menu, then press a key to bind it.
     await slider.click({ button: 'right' });
     await p.click('.pc-menu button:has-text("Learn")');

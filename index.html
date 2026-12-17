@@ -205,6 +205,7 @@
                   <option value="desktop">Computer audio (Windows launcher)</option>
                   <option value="audiotheca">Audiotheca master…</option>
                   <option value="track">Local audio file…</option>
+                  <option value="url">Internet radio or stream address…</option>
                   <option value="off">Silent</option>
                   <optgroup id="audio-ndi-sources" label="NDI audio" hidden></optgroup>
                 </select>
@@ -220,6 +221,11 @@
                   <button data-audiotheca-stop type="button" class="secondary" disabled>Disconnect</button>
                   <p role="status">Generate an offer in Audiotheca Studio or DJ.</p>
                 </details>
+                <form id="audio-url-input" class="audio-url" hidden>
+                  <input id="audio-url" type="url" maxlength="2000" placeholder="https://… stream address" aria-label="Audio stream address" required
+                  /><button id="audio-url-listen" type="submit" class="secondary">Listen</button>
+                  <small>The station must allow web players (CORS); if the level stays flat, play it in a tab and use Tab or system audio.</small>
+                </form>
                 <label id="audio-device-row" class="audio-device" hidden
                   ><span>Input device</span><select id="audio-device"></select
                 ></label>
@@ -237,6 +243,7 @@
           <div data-advanced="true" id="fx-looks-host"></div>
           <div id="notes-host"></div>
           <div data-advanced="true" id="scopes-host"></div>
+          <div data-advanced="true" id="multiview-host"></div>
           <div data-advanced="true" id="triggers-host"></div>
           <div data-advanced="true" id="seq-host"></div>
           <div id="xr-stage" class="xr-stage" hidden></div>

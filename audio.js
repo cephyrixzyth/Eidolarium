@@ -16,6 +16,16 @@ import { createDrumDetector } from './drum-triggers.js';
 import { openBridgeAudio } from './ndi-audio.js';
 
 // Microphone audio is analyzed locally. Only an explicitly selected track is routed to speakers.
+/** A playable audio address (http or https only), or ''. */
+export function audioUrl(link) {
+  try {
+    const u = new URL(String(link ?? '').trim());
+    return ['http:', 'https:'].includes(u.protocol) && u.href.length <= 2000 ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export function createInput(player, onEnded) {
   let context,
     analyser,
@@ -24,6 +34,7 @@ export function createInput(player, onEnded) {
     stream,
     url,
     mode = 'pulse',
+    streamUrl = '',
     request = 0,
     recordModule = null;
   let pendingNdi, activeNdi, releasePeer, ndiName = '';
@@ -280,13 +291,53 @@ export function createInput(player, onEnded) {
     }
     return token === request;
   }
+  // An internet radio stream or any audio URL. The server must allow
+  // cross-origin reads (CORS), or the browser hands the analyser silence.
+  async function useUrl(link) {
+    const clean = audioUrl(link);
+    if (!clean) throw new Error('Enter an http or https address of an audio stream.');
+    const token = begin();
+    try {
+      await init();
+    } catch (e) {
+      if (token !== request) return false;
+      throw e;
+    }
+    if (token !== request) return false;
+    disconnect();
+    player.crossOrigin = 'anonymous';
+    trackNode ||= context.createMediaElementSource(player);
+    source = trackNode;
+    source.connect(analyser);
+    source.connect(context.destination);
+    player.src = clean;
+    player.loop = false;
+    mode = 'url';
+    streamUrl = clean;
+    const stopped = () => {
+      if (token === request && mode === 'url') {
+        set('off');
+        onEnded('The audio stream stopped.');
+      }
+    };
+    player.addEventListener('ended', stopped, { once: true });
+    player.addEventListener('error', stopped, { once: true });
+    try {
+      await player.play();
+    } catch (e) {
+      if (token !== request) return false;
+      set('off');
+      throw new Error('That address did not play: ' + (e.message || 'no audio') + '.');
+    }
+    return token === request;
+  }
   function avg([start, end]) {
     let sum = 0;
     for (let i = start; i < end; i++) sum += bins[i];
     return sum / ((end - start) * 255);
   }
   function sample(t) {
-    const live = ['mic', 'track', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode);
+    const live = ['mic', 'track', 'url', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode);
     signal.sampleRate = live ? context.sampleRate : 44100;
     const fresh = t !== lastSampleT;
     lastSampleT = t;
@@ -361,6 +412,10 @@ export function createInput(player, onEnded) {
     useNdi(name) { return useBridgeInput('ndi', name); },
     useDesktop() { return useBridgeInput('desktop'); },
     useTrack,
+    useUrl,
+    get streamUrl() {
+      return mode === 'url' ? streamUrl : '';
+    },
     sample,
     // Applies analysis settings: FFT size, analyser smoothing, crossovers, hit sensitivity.
     configure(next = {}) {
@@ -399,7 +454,7 @@ export function createInput(player, onEnded) {
       });
     },
     async recordPcm(onChunk) {
-      if (!['mic', 'track', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
+      if (!['mic', 'track', 'url', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
         throw new Error('Select a live audio input or local audio file to record its sound.');
       if (!context.audioWorklet || typeof AudioWorkletNode === 'undefined') return null;
       recordModule ||= context.audioWorklet.addModule(new URL('./record-worklet.js', import.meta.url));
@@ -428,7 +483,7 @@ export function createInput(player, onEnded) {
       };
     },
     recordTrack() {
-      if (!['mic', 'track', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
+      if (!['mic', 'track', 'url', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
         throw new Error('Select a live audio input or local audio file to record its sound.');
       const destination = context.createMediaStreamDestination();
       analyser.connect(destination);

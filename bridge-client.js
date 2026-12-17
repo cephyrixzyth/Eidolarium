@@ -60,6 +60,7 @@ export function routeCommand(cmd, api) {
       return '';
     case 'clip':
       if (!api.clip) return 'Unknown command.';
+      if (Number.isInteger(cmd.column)) return api.clipColumn ? api.clipColumn(cmd.column) : 'Unknown command.';
       return api.clip(cmd.layer ?? null, cmd.slot ?? null);
     case 'beat':
       if (!api.beat) return 'Unknown command.';
