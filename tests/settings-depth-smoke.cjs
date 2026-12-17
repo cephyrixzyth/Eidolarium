@@ -19,6 +19,20 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.reload();
     await waitForStudio(p);
     const root = (fn) => p.evaluate(fn);
+    // Skip link: first Tab stop, jumps to the main area without changing page.
+    await p.evaluate(() => document.activeElement?.blur());
+    await p.keyboard.press('Tab');
+    assert.equal(await p.evaluate(() => document.activeElement.className), 'skip-link');
+    await p.keyboard.press('Enter');
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'main');
+    assert.equal(await p.evaluate(() => location.hash), '#stage');
+    // Shortcut help is a modal dialog that hands focus back when closed.
+    await p.focus('#play');
+    await p.keyboard.press('Shift+Slash');
+    assert.ok(await p.evaluate(() => document.querySelector('dialog.ls-help').open));
+    await p.keyboard.press('Escape');
+    assert.equal(await p.evaluate(() => document.querySelector('dialog.ls-help').open), false);
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'play');
     // Reduce motion follows the computer by default.
     assert.ok(await root(() => document.documentElement.classList.contains('reduce-motion')));
     // Save status in the tab title.
