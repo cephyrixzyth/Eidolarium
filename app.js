@@ -46,6 +46,7 @@ import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
 import { enhanceControls } from './param-controls.js';
 import { createControlHistory } from './control-history.js';
+import { mountStageLayout } from './stage-layout.js';
 import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
@@ -2614,6 +2615,7 @@ async function start() {
   if (rigImport === 'applied') notify('Rig file applied.');
   else if (rigImport === 'failed') notify('Could not apply the rig file. Check browser storage and try importing again.');
   else if (rigImport === 'partial') notify('Rig import failed and some previous settings could not be restored. Check the rig before going live.');
+  mountStageLayout({ page: $('stage-page'), notify });
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
 }

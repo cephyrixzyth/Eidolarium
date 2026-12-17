@@ -16,6 +16,10 @@ Every slider in the studio follows the same rules:
 
 **Undo for controls.** On the Live stage and in Settings, Ctrl+Z (Cmd+Z on a Mac) undoes the last slider, switch or menu you changed by hand, and Ctrl+Shift+Z or Ctrl+Y redoes it. The message names the control and the values, for example “Undid: Saturation 1.4 → 1.0”, and the control is highlighted. Quick moves of one slider within two seconds count as one step. Changes made by MIDI, LFOs, audio, OSC or the show itself are not undone. The cue list and projection pages keep their own undo.
 
+## Live stage layout
+
+**Layout** at the top right of the Live stage lists every panel: clear a box to hide one, and use the arrows to move it up or down. The ▾ button on a panel's title bar collapses it to the title; ▸ opens it again. Pick a built-in layout (*Perform* shows everything, *Compact* keeps the monitor, clips, macros and library, *Clips first* puts the clip layers under the monitor) or type a name and press *Save* to keep your own; *Delete* removes the selected one. The layout is kept on this computer.
+
 ## Audio input
 
 Choose the source under **Audio input** on the Live stage:
