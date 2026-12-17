@@ -18,6 +18,7 @@ import {
   removeClipColumn,
   MAX_CLIP_LAYERS,
   MAX_CLIP_SLOTS,
+  CLIP_BLENDS as CLIP_BLENDS_LIST,
 } from '../clip-layers.js';
 
 const hash = (c) => c.repeat(64);
@@ -277,4 +278,13 @@ test('a column launch starts that slot on every layer that takes part', async ()
   assert.equal(now[1], null);
   assert.equal(now[2].slot, 2, 'a playing clip keeps playing');
   assert.equal(player.triggerColumn(grid, 7, 0), 0);
+});
+
+test('clip layers offer every canvas blend mode and keep the old ones', () => {
+  const ids = () => CLIP_BLENDS_LIST.map(([id]) => id);
+  assert.ok(ids().length >= 17);
+  for (const old of ['screen', 'lighter', 'source-over', 'multiply', 'overlay', 'difference', 'lighten']) assert.ok(ids().includes(old));
+  const grid = defaultClipGrid();
+  grid.layers[0].blend = 'soft-light';
+  assert.equal(validateClipGrid(JSON.parse(JSON.stringify(grid))).layers[0].blend, 'soft-light');
 });
