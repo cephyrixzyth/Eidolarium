@@ -153,6 +153,12 @@ test('stored profiles keep valid known target fields and tolerate invalid/unavai
     ['pad', 'other'],
   );
   assert.deepEqual(Object.keys(clean.devices[0].mappings), ['intensity', 'togglePlay']);
+  assert.deepEqual(clean.presets, {});
+  const withPresets = readMidiSettings({
+    getItem: () => JSON.stringify({ ...settings, presets: { '  Festival   APC ': { intensity: valid, bad: valid }, '': {} } }),
+  });
+  assert.deepEqual(Object.keys(withPresets.presets), ['Festival APC']);
+  assert.deepEqual(Object.keys(withPresets.presets['Festival APC']), ['intensity']);
   for (const unavailable of [
     null,
     {
@@ -162,7 +168,7 @@ test('stored profiles keep valid known target fields and tolerate invalid/unavai
     },
     { getItem: () => '{' },
   ]) {
-    assert.deepEqual(readMidiSettings(unavailable), { version: 1, selected: '', devices: [] });
+    assert.deepEqual(readMidiSettings(unavailable), { version: 1, selected: '', devices: [], presets: {} });
   }
 });
 
