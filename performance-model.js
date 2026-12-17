@@ -2,6 +2,7 @@
 // limiter and Learn bindings. No DOM here so it can be unit tested in Node.
 import { cleanCurve, compileCurve } from './macro-curve.js';
 import { cleanBinding, continuousLabel, isContinuous } from './modulation.js';
+import { cleanLoops } from './data-looper.js';
 
 export const PERFORMANCE_KEY = 'prism-stage.performance.v1';
 
@@ -93,6 +94,7 @@ export function defaultPerformance() {
     controlsB: { ...DECK_DEFAULTS },
     snapshots: Array.from({ length: SNAPSHOT_COUNT }, () => null),
     bindings: [],
+    loops: [],
     presets: { lfo: [], macro: [] },
   };
 }
@@ -265,6 +267,7 @@ export function sanitizePerformance(raw) {
       lfo: sanitizePresetList(raw.presets.lfo, (r) => sanitizeLfoSettings(r)),
       macro: sanitizePresetList(raw.presets.macro, sanitizeMacroPreset),
     };
+  base.loops = cleanLoops(raw.loops);
   if (Array.isArray(raw.bindings)) {
     const seen = new Set();
     base.bindings = raw.bindings

@@ -6,6 +6,7 @@ import { eventCode, ACTIONS, typingTarget, SLIDER_KEYS } from './settings.js';
 import { decodeMidi } from './midi.js';
 import { claimMidi, registerMidiOwner } from './midi-claims.js';
 import { CURVE_MAX, cleanCurve, compileCurve } from './macro-curve.js';
+import { LOOP_BARS, LOOP_COUNT, startLoop, recordMove, stepLoop, loopValue } from './data-looper.js';
 import { MOD_SOURCES, isContinuous, isShaped, cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge } from './modulation.js';
 import {
   PERFORMANCE_KEY,
@@ -63,7 +64,7 @@ const paint = (input, fraction) => input.style.setProperty('--value', Math.round
 
 const LEARNABLE =
   'input[type=range][id],input[type=checkbox][id],input[type=number][id],select[id],button[id]';
-const NOT_LEARNABLE = '#learn-toggle,#learn-clear,.st-key,.ls-help,.perf-mappings,.perf-preset,[type=file]';
+const NOT_LEARNABLE = '#learn-toggle,#learn-clear,.st-key,.ls-help,.perf-mappings,.perf-loops,.perf-preset,[type=file]';
 
 export function createPerformance({
   settings,
@@ -932,6 +933,102 @@ export function createPerformance({
   linkRow.append(el('span', null, 'Drive a control from'), linkPick, linkBtn);
   mapCard.append(mapHead, mapHint, linkRow, mapList);
   grid.append(mapCard);
+  // Data Looper card: pick a length, press Record, then grab any slider and move it.
+  const loopCard = el('div', 'perf-card perf-loops');
+  const loopHead = el('div', 'perf-row');
+  loopHead.append(el('h3', null, 'Data Looper'));
+  const loopBars = el('select');
+  loopBars.id = 'loop-bars';
+  loopBars.setAttribute('aria-label', 'Loop length');
+  for (const n of LOOP_BARS) loopBars.append(new Option(n + (n > 1 ? ' bars' : ' bar'), String(n)));
+  loopBars.value = '2';
+  const loopRec = btn('loop-record', 'Record a slider move and loop it on the bar', 'Record a move', 'text-button');
+  loopRec.setAttribute('aria-pressed', 'false');
+  loopHead.append(loopBars, loopRec);
+  const loopHint = el('p', 'perf-hint', 'Press Record a move, then grab any slider in the studio and move it. The move repeats every loop, locked to the bar. Grab the slider again to stop its loop.');
+  const loopList = el('ul');
+  loopCard.append(loopHead, loopHint, loopList);
+  grid.append(loopCard);
+  let loopArmed = false;
+  function armLoop(value) {
+    loopArmed = value;
+    loopRec.setAttribute('aria-pressed', String(value));
+    loopRec.textContent = value ? 'Grab a slider…' : 'Record a move';
+  }
+  function renderLoops() {
+    loopList.replaceChildren(
+      ...store.loops.map((loop) => {
+        const li = el('li', 'perf-map-row');
+        const state = loop.state === 'recording' ? 'recording…' : loop.state === 'playing' ? 'looping' : 'stopped';
+        const toggle = el('button', 'text-button', loop.state === 'playing' ? 'Stop' : 'Play');
+        toggle.type = 'button';
+        toggle.disabled = loop.state === 'recording';
+        toggle.onclick = () => {
+          loop.state = loop.state === 'playing' ? 'stopped' : 'playing';
+          save();
+          renderLoops();
+        };
+        const remove = el('button', 'icon-button');
+        remove.type = 'button';
+        remove.innerHTML = icon('trash');
+        remove.title = remove.ariaLabel = 'Remove loop';
+        remove.onclick = () => {
+          store.loops = store.loops.filter((x) => x !== loop);
+          save();
+          renderLoops();
+        };
+        li.append(
+          el('code', null, loop.bars + (loop.bars > 1 ? ' bars' : ' bar')),
+          el('span', null, labelFor(loop.target) + ' · ' + state),
+          toggle,
+          remove,
+        );
+        return li;
+      }),
+    );
+    loopCard.classList.toggle('empty', !store.loops.length);
+  }
+  on(loopRec, 'click', () => armLoop(!loopArmed));
+  on(
+    document,
+    'pointerdown',
+    (e) => {
+      const node = e.target?.closest?.('input[type=range][id]');
+      if (!node || node.closest('.perf-loops') || learning) return;
+      if (loopArmed) {
+        armLoop(false);
+        store.loops = store.loops.filter((l) => l.target !== node.id);
+        if (store.loops.length >= LOOP_COUNT) store.loops.shift();
+        store.loops.push(startLoop(node.id, Number(loopBars.value), beatsNow(performance.now()), settings.values()['tempo.beatsPerBar'] || 4, positionOf(node)));
+        save();
+        renderLoops();
+        notify('Recording ' + labelFor(node.id) + ' for ' + loopBars.selectedOptions[0].textContent + '. Move it now.');
+        return;
+      }
+      // Grabbing a looping slider takes it back.
+      const loop = store.loops.find((l) => l.target === node.id && l.state === 'playing');
+      if (loop) {
+        loop.state = 'stopped';
+        save();
+        renderLoops();
+      }
+    },
+    true,
+  );
+  on(
+    document,
+    'input',
+    (e) => {
+      if (!e.isTrusted) return;
+      const loop = store.loops.find((l) => l.state === 'recording' && l.target === e.target?.id);
+      if (!loop) return;
+      if (!recordMove(loop, beatsNow(performance.now()), positionOf(e.target))) {
+        save();
+        renderLoops();
+      }
+    },
+    true,
+  );
   let learning = false,
     pending = null,
     midi = null;
@@ -1163,7 +1260,12 @@ export function createPerformance({
     emit(node);
   }
   // Audio bands, LFOs and the beat drive their controls about 30 times a second.
+  function beatsNow(now) {
+    const info = beatInfo?.();
+    return Number.isFinite(info?.beats) ? info.beats : ((now / 1000) * bpm()) / 60;
+  }
   function driveContinuous(now) {
+    if (store.loops.length) driveLoops(now);
     let ctx = null;
     for (const b of store.bindings) {
       if (!isContinuous(b.source)) continue;
@@ -1207,6 +1309,44 @@ export function createPerformance({
       if (Math.abs(Number(node.value) - value) < step / 2) continue;
       node.value = value;
       emit(node);
+    }
+  }
+  // ── Data Looper ───────────────────────────────────────────────────────
+  function rangeOf(node) {
+    const min = Number(node.min || 0),
+      max = Number(node.max || 1);
+    return [min, max];
+  }
+  function positionOf(node) {
+    const [min, max] = rangeOf(node);
+    return max > min ? (Number(node.value) - min) / (max - min) : 0;
+  }
+  function driveLoops(now) {
+    const beats = beatsNow(now);
+    let changed = false;
+    for (const loop of store.loops) {
+      if (loop.state === 'recording') {
+        if (stepLoop(loop, beats) === 'playing') {
+          changed = true;
+          notify('Loop recorded: ' + labelFor(loop.target) + ' now repeats every ' + loop.bars + (loop.bars > 1 ? ' bars.' : ' bar.'));
+        }
+        continue;
+      }
+      if (loop.state !== 'playing') continue;
+      const node = document.getElementById(loop.target);
+      if (!node || node.disabled) continue;
+      const x = loopValue(loop, beats);
+      if (x === null) continue;
+      const [min, max] = rangeOf(node);
+      const value = min + (max - min) * x;
+      const step = Number(node.step) || (max - min) / 1000;
+      if (Math.abs(Number(node.value) - value) < step / 2) continue;
+      node.value = value;
+      emit(node);
+    }
+    if (changed) {
+      save();
+      renderLoops();
     }
   }
   function dispatch(source, m) {
@@ -1370,6 +1510,7 @@ export function createPerformance({
   renderAssign();
   fillScenes();
   renderMappings();
+  renderLoops();
   sync();
 
   return {
