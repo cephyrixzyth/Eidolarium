@@ -318,6 +318,20 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'failover',
+    title: 'Input failover',
+    description:
+      'Keeps the show reacting when an input drops. The live video backup is chosen beside the live video source in the Media workshop.',
+    items: [
+      { key: 'failover.audio', label: 'If the audio input goes silent, switch to', type: 'select', default: 'off',
+        options: [['off', 'Nothing (stay on it)'], ['pulse', 'Internal pulse'], ['mic', 'Microphone / line in'], ['desktop', 'Computer audio (Windows launcher)']],
+        help: 'Applies to live inputs: microphone, tab or system audio, computer audio, NDI audio and Audiotheca.' },
+      { key: 'failover.audioSeconds', label: 'Silent for', type: 'number', unit: 's', min: 2, max: 300, step: 1, default: 15 },
+      { key: 'failover.videoSeconds', label: 'Switch live video when NDI, Spout or Syphon stops sending for', type: 'number', unit: 's',
+        min: 0, max: 30, step: 0.5, default: 3, help: 'Plus one second to notice. An unplugged camera switches at once.' },
+    ],
+  },
+  {
     id: 'defaults',
     title: 'Defaults',
     description:

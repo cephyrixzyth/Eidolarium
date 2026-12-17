@@ -31,6 +31,8 @@ function releaseSharedAudio() {
 }
 export function stopCamera() {
   generation++;
+  clearTimeout(stallTimer);
+  activeChoice = null;
   requesting = false;
   releaseSharedAudio();
   const old = stream;
@@ -40,6 +42,58 @@ export function stopCamera() {
     track.stop();
   }
   emit();
+}
+// Backup live video: used when the running input ends (a camera unplugged, a
+// capture stopped) or a network source stops sending frames for a while.
+// 'none' means no backup; '' is the default camera.
+const BACKUP_KEY = 'prism-stage.live-video-backup.v1';
+export function liveVideoBackup() {
+  try {
+    return localStorage.getItem(BACKUP_KEY) ?? 'none';
+  } catch {
+    return 'none';
+  }
+}
+export function setLiveVideoBackup(value) {
+  try {
+    localStorage.setItem(BACKUP_KEY, String(value ?? 'none').slice(0, 200));
+  } catch {
+    /* optional */
+  }
+}
+let activeChoice = null,
+  failoverMs = 3000,
+  stallTimer = 0;
+const failoverListeners = new Set();
+export function setVideoFailoverSeconds(seconds) {
+  failoverMs = Math.max(0, Number(seconds) || 0) * 1000;
+}
+// Listeners get { from, to, ok, error } after the live video drops.
+export function onVideoFailover(listener) {
+  failoverListeners.add(listener);
+  return () => failoverListeners.delete(listener);
+}
+// Which input should take over when `current` drops, or null for none.
+export function backupFor(current, backup) {
+  if (backup === 'none' || backup == null || backup === current || backup === 'screen') return null;
+  return backup;
+}
+async function dropped(reason) {
+  clearTimeout(stallTimer);
+  const from = activeChoice;
+  const to = backupFor(from, liveVideoBackup());
+  if (to === null) {
+    if (reason === 'ended') stopCamera();
+    for (const fn of failoverListeners) fn({ from, to: null, ok: false });
+    return;
+  }
+  stopCamera();
+  try {
+    await enableCamera(to);
+    for (const fn of failoverListeners) fn({ from, to, ok: true });
+  } catch (e) {
+    for (const fn of failoverListeners) fn({ from, to, ok: false, error: e.message });
+  }
 }
 export function keepCamera(listener) {
   owners++;
@@ -118,7 +172,15 @@ export async function enableCamera(choice = liveVideoChoice()) {
       return;
     }
     stream = obtained;
-    for (const track of stream.getVideoTracks()) track.onended = stopCamera;
+    activeChoice = choice;
+    for (const track of stream.getVideoTracks()) {
+      track.onended = () => dropped('ended');
+      track.addEventListener?.('prism-stalled', () => {
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => dropped('stalled'), failoverMs);
+      });
+      track.addEventListener?.('prism-resumed', () => clearTimeout(stallTimer));
+    }
     const sound = choice === 'screen' ? stream.getAudioTracks() : [];
     if (sound.length && audioListeners.size) {
       // The audio input owns a copy, so switching audio sources never stops the video.

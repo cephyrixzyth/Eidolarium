@@ -58,6 +58,8 @@ export function openNdiStream(name, options) {
 // Pulls raw frames from a launcher endpoint into a canvas and returns its
 // live video stream. urlFor(after) builds the request for frames newer than
 // the given sequence number. Shared by NDI, Spout and Syphon input.
+// No new frame for this long marks a frame-stream input as stalled.
+export const STALL_MS = 1000;
 export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document } = {}) {
   const canvas = doc.createElement('canvas');
   canvas.width = 16;
@@ -94,13 +96,28 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
     throw e;
   }
   (async () => {
-    let misses = 0;
+    let misses = 0,
+      lastFrame = performance.now(),
+      stalled = false;
     while (!ended()) {
       try {
         // The launcher holds each request briefly until a newer frame arrives.
         misses = (await pull()) ? 0 : misses + 1;
       } catch {
         misses++;
+      }
+      // A sender that disappears leaves the track live but frozen: say so, so
+      // the live video can switch to its backup (media-camera.js).
+      const now = performance.now();
+      if (!misses) {
+        lastFrame = now;
+        if (stalled) {
+          stalled = false;
+          track.dispatchEvent?.(new Event('prism-resumed'));
+        }
+      } else if (!stalled && now - lastFrame > STALL_MS) {
+        stalled = true;
+        track.dispatchEvent?.(new Event('prism-stalled'));
       }
       if (misses > 2) await new Promise((r) => setTimeout(r, Math.min(1000, misses * 50)));
     }

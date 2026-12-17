@@ -635,3 +635,14 @@ input[type='range'][data-locked='true'] {
   color: var(--muted);
 }
 .flash-mark { font-style: normal; }
+.failover-note {
+  margin: 4px 0;
+  font-size: 12px;
+  color: #f3d39f;
+}
+.live-backup {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}

@@ -5,7 +5,8 @@ import { createWorkshop } from './workshop.js';
 import { createEditor } from './editor.js';
 import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
-import { onSharedAudio } from './media-camera.js';
+import { onSharedAudio, setVideoFailoverSeconds, onVideoFailover } from './media-camera.js';
+import { createSilenceWatch } from './input-failover.js';
 import { mountAudiothecaInput } from './audiotheca-input.js';
 import { clipReferences, runShowPreflight } from './show-preflight.js';
 import { createFrameHealth } from './frame-health.js';
@@ -140,6 +141,9 @@ const preview = $('program'),
 const rigImport = applyPendingRig();
 const settings = createSettings();
 const flashScans = createFlashScans();
+const silenceWatch = createSilenceWatch();
+setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
+settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
 createUiPrefs(settings);
 const gpuPower = powerPreference(settings.values());
@@ -646,6 +650,7 @@ function outputSummary() {
   counter.parentElement.dataset.open = open + network > 0;
 }
 let lastAudioSignal = -Infinity, lastAudioMode;
+let audioFailover = null;
 // The newest shaped audio frame, for OSC feedback (/prism/audio/*, /prism/beat).
 let lastAudio = null;
 // Preflight Relink: the original file restores the clip as it was. A different
@@ -1959,7 +1964,42 @@ function bind() {
   audioSource.addEventListener('focus', refreshNdiAudio);
   audioSource.addEventListener('pointerdown', refreshNdiAudio);
   refreshNdiAudio();
+  // Audio failover: a silent live input hands over to the backup, with a note
+  // beside the source menu and a button to go back.
+  const failNote = document.createElement('p');
+  failNote.id = 'audio-failover';
+  failNote.className = 'failover-note';
+  failNote.setAttribute('role', 'status');
+  failNote.hidden = true;
+  (audioSource.closest('label') || audioSource).after(failNote);
+  const sourceText = (value) => [...audioSource.options].find((o) => o.value === value)?.text || value;
+  audioFailover = async (backup) => {
+    const from = audioSource.value;
+    audioSource.value = backup;
+    await audioSource.onchange();
+    if (audioSource.value !== backup) return;
+    const when = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    failNote.textContent = sourceText(from) + ' went silent at ' + when + '. Now on ' + sourceText(backup) + '. ';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'text-button';
+    back.id = 'audio-failover-back';
+    back.textContent = 'Back to ' + sourceText(from);
+    back.onclick = async () => {
+      audioSource.value = from;
+      await audioSource.onchange();
+    };
+    failNote.append(back);
+    failNote.hidden = false;
+    notify('Audio input was silent: switched to ' + sourceText(backup) + '.');
+  };
+  onVideoFailover(({ to, ok, error }) => {
+    if (ok) notify('Live video dropped: switched to the backup input.');
+    else if (to) notify('Live video dropped and the backup could not start. ' + (error || ''));
+    else notify('Live video dropped. Choose a backup beside the live video source to switch automatically.');
+  });
   audioSource.onchange = async () => {
+    failNote.hidden = true;
     const next = audioSource.value;
     if (next === 'audiotheca') {
       $('audiotheca-input').open = true;
@@ -2235,6 +2275,8 @@ function animate(stamp) {
         lastAudioSignal = -Infinity;
       }
       if (a.level > 0.012) lastAudioSignal = performance.now();
+      if (silenceWatch.observe(signal.mode, a.level, performance.now(), settings.get('failover.audioSeconds'), settings.get('failover.audio')))
+        audioFailover?.(settings.get('failover.audio'));
       $('clock').textContent = clockString(time);
       updateCountdown();
       meterAge = 0;
