@@ -62,6 +62,7 @@ import {
   closeWarning,
   createWakeLock,
 } from './reliability.js';
+import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
@@ -137,6 +138,14 @@ const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
 const settings = createSettings();
+createUiPrefs(settings);
+const gpuPower = powerPreference(settings.values());
+preferWebGpuPower(gpuPower);
+const titleStatus = createTitleStatus({
+  name: () => document.getElementById('show-name')?.value,
+  enabled: () => settings.get('ui.titleStatus'),
+});
+settings.subscribe((keys) => keys.includes('ui.titleStatus') && titleStatus.sync());
 const presence = createTabPresence();
 // Keeps rendering (and feeding projector windows) while the studio window is hidden.
 const frameHealth = createFrameHealth();
@@ -434,6 +443,7 @@ function persist(options, { quiet = false } = {}) {
   clearTimeout(saveTimer);
   if (!projection) return 'failed';
   const failed = () => {
+    titleStatus.set('failed');
     if (!quiet && !storageWarning) {
       notify('Local storage is full or unavailable. Export the show to keep these changes.');
       storageWarning = true;
@@ -444,6 +454,7 @@ function persist(options, { quiet = false } = {}) {
   const finish = (result) => {
     if (result === 'failed') return failed();
     if (result === 'stale') return result;
+    titleStatus.set('saved');
     storageWarning = false;
     if (result === 'saved-kept' && !quiet) {
       notify('The previous saved version was kept. Use Restore previous to switch back.');
@@ -456,7 +467,9 @@ function persist(options, { quiet = false } = {}) {
   };
   try {
     const result = autosave.save(JSON.stringify(showObject()), options);
-    return typeof result === 'string' ? finish(result) : result.then(finish, failed);
+    if (typeof result === 'string') return finish(result);
+    titleStatus.set('saving');
+    return result.then(finish, failed);
   } catch {
     return failed();
   }
@@ -466,6 +479,7 @@ function persist(options, { quiet = false } = {}) {
 function changed({ live = false } = {}) {
   if (cueHistory.track(state.cues)) syncUndo();
   autosave.touch();
+  if (titleStatus.status !== 'failed') titleStatus.set('pending');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(
     () => (live && window.requestIdleCallback ? requestIdleCallback(() => persist(), { timeout: 2000 }) : persist()),
@@ -591,6 +605,7 @@ async function openPackage(file, rev) {
 }
 function syncName() {
   $('show-name').style.width = Math.max(5, Math.min(30, $('show-name').value.length + 1)) + 'ch';
+  titleStatus.sync();
 }
 // The close guard is attached only while something live would stop, so an idle
 // studio closes and reloads without a prompt (and keeps the back/forward cache).
@@ -849,6 +864,7 @@ let buildingDeck = null,
   healTimer = 0;
 const healer = createContextHealer();
 trackGlContexts({
+  power: gpuPower,
   owner: () => buildingDeck,
   onLost(canvas) {
     if (!canvas.prismOwner || canvas.prismOwner !== mixer.active?.glOwner || healTimer) return;
@@ -1793,7 +1809,7 @@ function bind() {
   };
   $('add-cue').onclick = () => {
     if (state.cues.length >= 256) return notify('The cue list holds up to 256 entries.');
-    state.cues.push({ scene: state.scene, seconds: 20, controls: { ...state.controls } });
+    state.cues.push({ scene: state.scene, seconds: settings.get('defaults.cueSeconds'), controls: { ...state.controls } });
     renderCues();
     changed();
   };
@@ -2302,6 +2318,11 @@ async function start() {
       changed(options);
     },
     store: (file) => storeClip(file),
+    newOptions: () => ({
+      trigger: settings.get('defaults.clipTrigger'),
+      fit: settings.get('defaults.clipFit'),
+      end: settings.get('defaults.clipEnd'),
+    }),
     async poster(asset) {
       const source = await prepareClip(asset);
       return source?.poster ? source.poster.toDataURL('image/jpeg', 0.7) : '';
@@ -2476,7 +2497,7 @@ async function start() {
     },
     addVariantCue(controls) {
       if (state.cues.length >= 256) throw new Error('The cue list holds up to 256 entries.');
-      state.cues.push({ scene: state.scene, seconds: 20, controls: { ...controls } });
+      state.cues.push({ scene: state.scene, seconds: settings.get('defaults.cueSeconds'), controls: { ...controls } });
       renderCues();
       changed();
     },

@@ -117,10 +117,12 @@ export function createWakeLock({ wakeLock = globalThis.navigator?.wakeLock, doc 
 // when it belongs to the scene on air (an old deck's context being reclaimed
 // by the browser needs nothing). Contexts released on purpose through
 // WEBGL_lose_context are ignored.
-export function trackGlContexts({ owner, onLost, proto = globalThis.HTMLCanvasElement?.prototype }) {
+export function trackGlContexts({ owner, onLost, power = null, proto = globalThis.HTMLCanvasElement?.prototype }) {
   if (!proto || proto.getContext.prismTracked) return;
   const original = proto.getContext;
   function getContext(type, options) {
+    // The graphics-chip setting goes to every new WebGL context.
+    if (power && /webgl/.test(type)) options = { ...(options || {}), powerPreference: power };
     const ctx = original.call(this, type, options);
     if (!ctx || !/webgl/.test(type) || this.prismOwner !== undefined) return ctx;
     const canvas = this;

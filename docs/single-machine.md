@@ -55,13 +55,20 @@ The **Settings** page in the sidebar holds every preference. They are saved on t
 | Master look | Dimmer, brightness, contrast, saturation, hue, soften, invert, monochrome, mirror (rear projection), flip (ceiling mount) |
 | Audio response | Sensitivity, noise gate, bass / mid / treble weight, smoothing |
 | Tempo and autopilot | BPM, tempo source (tap, MIDI clock, Ableton Link, Pro DJ Link), autopilot, interval, what it picks, crossfade |
-| Strobe, flash safety and crossfader | Limiter, max flashes, flash threshold, strobe style, colour, timing, rate, length, auto crossfade time |
-| Startup | Page to open, start paused, start in blackout |
-| Interface | Accent colour, message duration, frame-rate readout, mini monitor position and size, reduced motion |
+| Strobe, flash safety and crossfader | Limiter, max flashes, flash threshold, strobe style, colour, timing, rate, length |
+| Defaults | What new things start with: cue length, deck A/B Auto crossfade time, and the trigger, fit and ending of clips added to the clip layers |
+| Startup | Page to open, start paused, start in blackout, graphics chip (fastest or battery saver, on laptops with two; applies after a reload) |
+| Interface | Accent colour, message duration, frame-rate readout, mini monitor position and size, reduced motion and contrast (both can follow the computer's own setting), interface size, save status in the tab title |
 | Stills and recording | Image format and quality, recording frame rate and bit rate |
 | Keyboard shortcuts | Every shortcut is rebindable; clashes are refused |
 | Video sharing | NDI, Spout and Syphon output, source name, picture size and frame rate ([integrations.md](integrations.md)) |
 | Camera effects and body control | Hands, position and movement driving macros and controls, plus a gesture action ([integrations.md](integrations.md)) |
+
+A dot beside a setting means it differs from the default; click the dot to reset just that one. The count at the top says how many are changed, each section link shows its own count, and *Changed only* hides everything still at its default.
+
+**Profiles** are named sets of settings on this computer, for example one for a club rig and one for rehearsing on a laptop. Type a name and choose *Save as profile*; pick a profile from the menu to switch to it (*Undo switch* goes back), or select one and *Delete profile*. A profile stores only the settings you changed, so later improvements to defaults still reach it.
+
+While edits wait to be saved, the browser tab shows a dot before the show name; it shows *Saving…* while a large show is written and *Not saved* if the browser refused to store it.
 
 Use the search box to find a setting, *Reset section* to restore one group, and *Export / Import rig file* to copy your whole setup (settings, shortcuts, macros, LFOs, saved presets, snapshots and every MIDI mapping) to another computer.
 

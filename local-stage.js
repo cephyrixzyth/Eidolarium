@@ -692,7 +692,6 @@ export function createLocalStage({
     infoCue.textContent = state.cue;
     layer.classList.toggle('ls-hide-cursor', values['present.hideCursor']);
     document.documentElement.style.setProperty('--accent', values['ui.accent']);
-    document.documentElement.classList.toggle('reduce-motion', values['ui.reduceMotion']);
     mini.dataset.corner = values['ui.miniCorner'];
     mini.style.width = values['ui.miniSize'] + 'px';
     const shortcut = shortcutFor;
