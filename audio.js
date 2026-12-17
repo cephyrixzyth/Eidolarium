@@ -1,3 +1,4 @@
+import { renderTestSignal } from './test-signal.js';
 import { WEIGHTINGS, applyWeighting, weightingTable } from './audio-weighting.js';
 import {
   FFT_SIZES,
@@ -307,6 +308,12 @@ export function createInput(player, onEnded) {
           Math.round(
             45 * signal.bass * Math.sin(i * 0.043 + t * 2.7) + 26 * signal.mid * Math.sin(i * 0.13 + t),
           );
+    } else if (mode === 'test') {
+      signal.level = renderTestSignal(t, bins, waveform, signal.sampleRate);
+      const ranges = bandRanges(crossovers(...options.edges, signal.sampleRate / 2), bins.length * 2, signal.sampleRate);
+      signal.bass = avg(ranges.bass);
+      signal.mid = avg(ranges.mid);
+      signal.treble = avg(ranges.treble);
     } else if (mode === 'off') {
       Object.assign(signal, { bass: 0, mid: 0, treble: 0, level: 0 });
       waveform.fill(128);

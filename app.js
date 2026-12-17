@@ -2166,7 +2166,10 @@ function bind() {
       else if (next === 'desktop') await signal.useDesktop();
       else if (next === 'system') {
         if (await signal.useSystem()) notify('Listening to shared audio.');
-      } else signal.set(next);
+      } else {
+        signal.set(next);
+        if (next === 'test') notify('Test signal: a 24 s loop of kick, then snare, then hats, a frequency sweep, a full groove and 4 s of silence.');
+      }
     } catch (e) {
       notify('Audio input: ' + e.message);
     }
