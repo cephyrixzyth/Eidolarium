@@ -138,6 +138,18 @@ The **Data Looper** card on the Performance panel records a slider move and repe
 - **MIDI and keys:** press **Learn** on the Performance panel, click a slot, a layer's opacity fader, blend menu or **Stop**, then hit a pad, move a knob or press a key. A learned pad starts and stops that slot just as a tap does; a fader learned to opacity follows the knob. A pad learned to an empty slot only reports that it is empty. Slots are learned by position (layer and slot), so the mapping keeps working when you put a different clip in the slot. OSC and the REST API reach clips too: see [OSC](control-bridge.md#osc).
 - **Seamless loops:** hover a clip and press **⟳** to make a version that loops without a jump. The end of the clip blends into its start over *Settings › Cues › Clip loop crossfade* (1 s by default, at most a third of the clip), so the loop is that much shorter. The new clip, named *… loop.webm*, replaces the original in every slot that held it; the original stays stored, so you can add it back. Clips longer than two minutes are cut to two minutes, and pictures larger than 1920 pixels are scaled down. To remove a clip's background, use a media layer with the person effect **Cut out the person** in the workshop instead.
 
+
+**Clip settings.** Hover a filled slot and click **⋯** to open its settings under the grid:
+
+- **Trigger**: *Toggle* (tap again to stop, the default), *Normal* (tap again to start over) or *Piano* (plays while you hold the pointer down; a learned MIDI pad or key toggles it).
+- **Start**: as the grid's *Start* setting, or at once, next beat or next bar for this clip only.
+- **Speed** from 0.1× to 4×, and **Fit**: fill (crop to cover), fit (show all), stretch, or original size.
+- **At the end**: loop, ping-pong (forwards then backwards; best with short clips), play once and hold the last frame, play once and stop, or play once and then the next filled slot on the layer.
+- **Opacity** (multiplied by the layer's) and **Blend** (the layer's or its own).
+- **In** and **Out** points in seconds trim the clip; *Set in here* and *Set out here* take the playing position. Out at 0 plays to the end.
+
+The panel shows the playing time. Settings are saved with the show and apply at once to a playing clip.
+
 ## Text and lyrics
 
 Open **Text and lyrics** under the performance panel on the Live stage. Type a line and press Enter to show it, or paste lyrics with one line per row and step through them with **N** (next), **Shift N** (previous) and **H** (hide). Click a line in the list to jump to it. Typeface, size, colour, position, alignment, a dark band and the fade time are in *Settings › Text and lyrics overlay*.

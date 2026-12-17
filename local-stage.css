@@ -1082,3 +1082,71 @@ html.learning .learn-pending {
 #show-preflight-result li[data-state='ready'] {
   color: #b9dcae;
 }
+.clip-edit {
+  position: absolute;
+  z-index: 3;
+  bottom: 2px;
+  right: 2px;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  opacity: 0;
+}
+.clip-slot:hover .clip-edit,
+.clip-edit:focus-visible,
+.clip-edit[aria-expanded='true'] {
+  opacity: 1;
+}
+.clip-inspector {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: grid;
+  gap: 8px;
+}
+.clip-inspector-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.clip-inspector-head strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clip-time {
+  font-family: var(--mono, monospace);
+  color: var(--muted);
+  font-size: 12px;
+}
+.clip-inspector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 6px 14px;
+}
+.clip-field {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.clip-field input[type='number'] {
+  width: 6rem;
+}
+.clip-inspector-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}

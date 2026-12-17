@@ -120,7 +120,25 @@ async function test() {
     await p.locator('#notice', { hasText: 'Layer 2, slot 1 is empty' }).waitFor();
     assert.equal(picker, false);
 
-    // Preflight names a clip that is missing on this computer, and Relink restores it.
+    // Clip inspector: Normal trigger restarts instead of stopping; settings are saved.
+    await panel.locator('#clip-edit-1-1').click();
+    await panel.locator('#clip-inspector').waitFor();
+    await panel.locator('#clip-opt-trigger').selectOption('normal');
+    await panel.locator('#clip-opt-fit').selectOption('fit');
+    await panel.locator('#clip-opt-speed').fill('1.5');
+    await panel.locator('#clip-opt-speed').press('Enter');
+    await panel.locator('#clip-1-1').click();
+    await panel.locator('#clip-1-1.playing').waitFor();
+    await p.waitForFunction(() => /\d+:\d/.test(document.getElementById('clip-time')?.textContent || ''));
+    await panel.locator('#clip-1-1').click();
+    await p.waitForTimeout(300);
+    assert.equal(await panel.locator('#clip-1-1.playing, #clip-1-1.waiting').count(), 1, 'a Normal clip restarts');
+    await panel.locator('#clip-stop-all').click();
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('prism-stage.show.v1'))?.clipGrid?.layers[0].slots[0]?.opts?.fit === 'fit');
+    const opts = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).clipGrid.layers[0].slots[0].opts);
+    assert.deepEqual(opts, { trigger: 'normal', speed: 1.5, fit: 'fit' });
+
+        // Preflight names a clip that is missing on this computer, and Relink restores it.
     await p.evaluate(async () => {
       const hash = document.querySelector('#clip-1-1').closest('.clip-slot') && null;
       const db = await new Promise((resolve, reject) => {
