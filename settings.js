@@ -3,6 +3,7 @@ import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
 import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { WEIGHTINGS } from './audio-weighting.js';
+import { PRIORITY_OPTIONS } from './control-priority.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -481,6 +482,9 @@ export const SECTIONS = [
         placeholder: 'Blank uses a new PIN each launch', invalid: 'Use 4 to 12 digits.' },
       { key: 'bridge.previewFps', label: 'Picture on the remote', type: 'select', default: '2',
         options: [['0', 'Off'], ['1', '1 frame a second'], ['2', '2 frames a second'], ['5', '5 frames a second']] },
+      { key: 'control.priority', label: 'When two sources move the same control', type: 'select', default: 'off', options: PRIORITY_OPTIONS,
+        help: 'The source earlier in the list keeps a control while it is moving it. A lower one takes over once the control has been still for the hold time. Your own hands on the studio always win. Audio and LFO modulation are not sources.' },
+      { key: 'control.hold', label: 'Hold a control for', type: 'number', unit: 's', min: 0.2, max: 30, step: 0.1, default: 2 },
     ],
   },
   {
