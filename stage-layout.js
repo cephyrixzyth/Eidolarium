@@ -1,6 +1,9 @@
 // Live stage layout: show, hide, reorder and collapse the panels, and keep
 // named layouts ("Perform", "Compact" and your own). Saved on this computer.
 
+import { icon } from './icons.js';
+import { bringBack, isPoppedOut, popOut } from './popout.js';
+
 export const LAYOUT_KEY = 'prism-stage.layout.v1';
 // [block id, label, selector of the top-level element on the Live stage]
 export const BLOCKS = [
@@ -16,6 +19,27 @@ export const BLOCKS = [
   ['library', 'Scene library', 'section.library'],
 ];
 const IDS = BLOCKS.map(([id]) => id);
+// Blocks that can move into their own window (popout.js).
+export const POP_OUT = ['performance', 'clips', 'looks', 'notes', 'text'];
+
+// A title-bar button that moves `el` into its own window and back.
+export function popOutButton(el, title, notify = () => {}) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'icon-button popout-toggle';
+  b.innerHTML = icon('external');
+  const label = () => (isPoppedOut(el) ? 'Bring ' + title + ' back' : 'Open ' + title + ' in its own window');
+  b.title = b.ariaLabel = label();
+  b.onclick = () => {
+    try {
+      if (isPoppedOut(el)) bringBack(el);
+      else popOut(el, { title, onChange: () => (b.title = b.ariaLabel = label()) });
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  return b;
+}
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
@@ -121,6 +145,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
         };
         bar.append(b);
         panel.dataset.layoutPanel = id;
+        if (POP_OUT.includes(id)) bar.append(popOutButton(el, BLOCKS.find(([x]) => x === id)[1], notify));
       }
       // A <details> block collapses by itself; keep its open state in the layout.
       if (el.tagName === 'DETAILS' && !el.dataset.layoutWatched) {

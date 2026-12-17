@@ -259,7 +259,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         labelTarget(head, layerMenu);
         label.ondblclick = () => {
           const r = label.getBoundingClientRect();
-          openLabelMenu(r.left, r.bottom, layerMenu());
+          openLabelMenu(r.left, r.bottom, layerMenu(), label.ownerDocument);
         };
         label.onkeydown = (e) => {
           if (e.key !== 'Enter' && e.key !== 'F2') return;
