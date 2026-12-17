@@ -160,6 +160,27 @@ void main() {
   color = vec4(c, 1.0);
 }`;
 
+// Oscilloscope points [x0, y0, x1, y1, …] for a byte waveform (128 = silence),
+// at most 512 points. 'line' runs across the middle; 'circle' rings the centre.
+export function scopePoints(wave, mode, w, h, size = 0.3) {
+  const n = Math.min(512, wave.length);
+  const step = wave.length / n;
+  const out = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const s = (wave[Math.floor(i * step)] - 128) / 128;
+    if (mode === 'circle') {
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+      const r = h * size * 0.5 * (1 + s * 0.5);
+      out[i * 2] = w / 2 + Math.cos(a) * r;
+      out[i * 2 + 1] = h / 2 + Math.sin(a) * r;
+    } else {
+      out[i * 2] = (i / (n - 1)) * w;
+      out[i * 2 + 1] = h / 2 - s * h * size * 0.5;
+    }
+  }
+  return out;
+}
+
 export function fxActive(v) {
   return (
     v['fx.mirror'] !== 'off' ||
@@ -374,12 +395,31 @@ export function createMasterFx({ program, values, invalidate }) {
     lines.forEach((line, i) => ctx.fillText(line, x, y0 + i * lh));
     ctx.restore();
   }
+  // Oscilloscope: the audio waveform drawn over the program, as a line or a ring.
+  function drawScope(v, audio) {
+    const mode = v['fx.scope'];
+    const wave = audio?.waveform;
+    if (!mode || mode === 'off' || !wave?.length) return;
+    const pts = scopePoints(wave, mode, program.width, program.height, v['fx.scopeSize'] ?? 0.3);
+    ctx.save();
+    ctx.strokeStyle = v['fx.scopeColor'] || '#ffffff';
+    ctx.lineWidth = Math.max(1, (v['fx.scopeWidth'] || 2) * (program.height / 1080));
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = ctx.lineWidth * 3;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i += 2) (i ? ctx.lineTo : ctx.moveTo).call(ctx, pts[i], pts[i + 1]);
+    if (mode === 'circle') ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
   return {
     // Called after the program composite and before the master look.
     apply(black, time, audio, now = performance.now()) {
       if (black) return;
       const v = values();
       if (fxActive(v)) effects(v, time, audio);
+      drawScope(v, audio);
       drawText(v, now);
     },
     // Shows a line of text (empty clears it) with the configured fade.
