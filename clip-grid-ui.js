@@ -2,6 +2,7 @@
 // eight to begin with. Tap a filled slot to play it over the scene (tap again to
 // stop), tap an empty slot or drop a video on any slot to fill it.
 import { verdict as flashVerdict } from './flash-scan.js';
+import { labelTarget, applyLabelColor, openLabelMenu } from './labels.js';
 import {
   CLIP_BLENDS,
   CLIP_LAUNCH,
@@ -46,7 +47,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   sizeMenu.title = 'Add or remove layers and columns';
   tools.append(launchLabel, sizeMenu, stopAll);
   title.append(heading, tools);
-  const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it.');
+  const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it. Right-click a clip or layer name to rename it or give it a colour.');
   const file = el('input');
   Object.assign(file, { type: 'file', accept: 'video/*,.mp4,.webm,.ogv,.avi', hidden: true });
   const rows = el('div', 'clip-rows');
@@ -96,6 +97,21 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     b.dataset.layer = layer;
     b.dataset.slot = slot;
     if (asset) {
+      if (asset.color) cell.dataset.color = asset.color;
+      labelTarget(cell, () => ({
+        title: 'Layer ' + (layer + 1) + ', slot ' + (slot + 1),
+        name: asset.name,
+        maxName: 128,
+        placeholder: 'Video',
+        color: asset.color,
+        onApply: (next) =>
+          edit((g) => {
+            const a = g.layers[layer].slots[slot];
+            if (!a) return;
+            if (next.name) a.name = next.name;
+            applyLabelColor(a, next.color);
+          }),
+      }));
       b.title = asset.name;
       b.setAttribute('aria-label', 'Layer ' + (layer + 1) + ': ' + asset.name);
       const img = el('img');
@@ -222,6 +238,34 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
           label.textContent = layer + 1 + ' ' + settings.name;
           label.title = 'Layer ' + (layer + 1) + ': ' + settings.name;
         }
+        if (settings.color) row.dataset.color = settings.color;
+        label.tabIndex = 0;
+        label.classList.add('clip-layer-name');
+        label.title = (label.title || 'Layer ' + (layer + 1)) + ' (double-click or right-click to rename and colour)';
+        const layerMenu = () => ({
+          title: 'Layer ' + (layer + 1),
+          name: settings.name || '',
+          maxName: 48,
+          placeholder: 'Layer ' + (layer + 1),
+          color: settings.color,
+          onApply: (next) =>
+            edit((g) => {
+              const l = g.layers[layer];
+              if (next.name) l.name = next.name;
+              else delete l.name;
+              applyLabelColor(l, next.color);
+            }),
+        });
+        labelTarget(head, layerMenu);
+        label.ondblclick = () => {
+          const r = label.getBoundingClientRect();
+          openLabelMenu(r.left, r.bottom, layerMenu());
+        };
+        label.onkeydown = (e) => {
+          if (e.key !== 'Enter' && e.key !== 'F2') return;
+          e.preventDefault();
+          label.ondblclick();
+        };
         head.append(label);
         const opacity = el('input');
         Object.assign(opacity, { type: 'range', min: 0, max: 1, step: 0.01, value: settings.opacity, id: 'clip-opacity-' + (layer + 1) });

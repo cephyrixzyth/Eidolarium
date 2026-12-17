@@ -66,6 +66,7 @@ import {
 import { createFlashScans, decorateGallery as markFlashRisks, scanVideo } from './flash-scan.js';
 import { createRevisions, mountRevisions } from './revisions.js';
 import { createClipboard, applyCueTiming } from './clipboard.js';
+import { labelTarget, applyLabelColor } from './labels.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -1140,6 +1141,24 @@ function renderCues() {
   const rows = state.cues.map((c, i) => {
     const row = node('li', 'cue-row'),
       name = sceneById(c.scene).name;
+    if (c.color) row.dataset.color = c.color;
+    labelTarget(row, () => ({
+      title: 'Cue ' + (i + 1),
+      name: c.label || '',
+      maxName: 72,
+      placeholder: name,
+      color: c.color,
+      onApply(next) {
+        if (next.name) c.label = next.name;
+        else delete c.label;
+        applyLabelColor(c, next.color);
+        if (c.color) row.dataset.color = c.color;
+        else delete row.dataset.color;
+        label.value = c.label || '';
+        describeLook();
+        changed();
+      },
+    }));
     const identity = node('div', 'cue-name');
     const label = node('input', 'cue-label');
     label.type = 'text';
