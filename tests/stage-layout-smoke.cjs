@@ -50,6 +50,38 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.waitForSelector('#perf-panel.layout-collapsed');
     assert.equal((await order())[0], 'library');
     assert.equal(await p.inputValue('#layout-pick'), 'Gig');
+
+    // Drag the splitter left: the scene controls get wider and the layout keeps it.
+    const inspectorWidth = () => p.locator('.workbench > .inspector').evaluate((e) => Math.round(e.getBoundingClientRect().width));
+    const before = await inspectorWidth();
+    const box = await p.locator('#workbench-splitter').boundingBox();
+    await p.mouse.move(box.x + 3, box.y + 100);
+    await p.mouse.down();
+    await p.mouse.move(box.x - 80, box.y + 100, { steps: 5 });
+    await p.mouse.up();
+    const wider = await inspectorWidth();
+    assert.ok(wider > before + 60, before + ' -> ' + wider);
+    assert.equal(await p.inputValue('#layout-pick'), '');
+    await p.focus('#workbench-splitter');
+    await p.keyboard.press('ArrowRight');
+    assert.ok((await inspectorWidth()) < wider);
+    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.layout.v1')).current.inspector);
+    assert.ok(stored > before);
+    await p.dblclick('#workbench-splitter');
+    assert.equal(await inspectorWidth(), before);
+
+    // Export the saved layouts, then import them as a file.
+    await p.click('#layout-toggle');
+    const download = p.waitForEvent('download');
+    await p.click('#layout-export');
+    const file = await (await download).path();
+    const data = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+    assert.ok(data.layouts.Gig);
+    data.layouts = { Build: data.layouts.Gig };
+    const chooser = p.waitForEvent('filechooser');
+    await p.click('#layout-import');
+    await (await chooser).setFiles({ name: 'layouts.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+    await p.locator('#layout-pick option[value="Build"]').waitFor({ state: 'attached' });
     assert.deepEqual(errors, []);
     console.log('stage layout smoke passed');
   } finally {
