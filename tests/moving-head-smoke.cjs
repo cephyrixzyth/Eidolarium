@@ -25,13 +25,16 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.equal(stored.type, 'mover');
     assert.equal(stored.move, 'sweep');
     const frames = [];
+    let collecting = true;
     await p.route('**/api/dmx', async (route) => {
       const body = route.request().postDataBuffer();
-      if (body.length >= 10) frames.push([...body.subarray(4, 10)]);
+      if (collecting && body.length >= 10) frames.push([...body.subarray(4, 10)]);
       await route.continue();
     });
     await p.check('#setting-dmx-enabled');
     for (let i = 0; i < 50 && frames.length < 20; i++) await p.waitForTimeout(100);
+    // Turning DMX off sends a blackout frame (dmx.releaseOnStop); that is not movement.
+    collecting = false;
     await p.uncheck('#setting-dmx-enabled');
     assert.ok(frames.length >= 5, 'only ' + frames.length + ' DMX frames');
     const pans = new Set(frames.map((f) => f[0])),

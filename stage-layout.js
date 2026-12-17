@@ -156,6 +156,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
   toggle.onclick = () => {
     menu.hidden = !menu.hidden;
     toggle.setAttribute('aria-expanded', String(!menu.hidden));
+    renderMenu();
   };
   pick.onchange = () => {
     const name = pick.value;
@@ -177,6 +178,9 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
   }
   function renderMenu() {
     renderPick();
+    // The list exists only while the menu is open, so its panel names never
+    // duplicate the panels' own titles on the page.
+    if (menu.hidden) return menu.replaceChildren();
     const rows = current.order.map((id, i) => {
       const [, label] = BLOCKS.find(([x]) => x === id);
       const row = document.createElement('div');
@@ -251,6 +255,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !menu.hidden) {
       menu.hidden = true;
+      menu.replaceChildren();
       toggle.setAttribute('aria-expanded', 'false');
       toggle.focus();
     }
