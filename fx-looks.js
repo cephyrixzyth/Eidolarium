@@ -60,18 +60,72 @@ function writeLooks(looks) {
   }
 }
 
+// Pulse: a look comes in for the first half of every period (in beats).
+export const PULSE_RATES = [
+  ['1', 'Every beat'],
+  ['2', 'Every 2 beats'],
+  ['4', 'Every bar (4 beats)'],
+  ['8', 'Every 2 bars'],
+];
+export function pulseOn(beats, period) {
+  if (!Number.isFinite(beats) || !(period > 0)) return false;
+  return ((beats % period) + period) % period < period / 2;
+}
+
 // The Live stage panel.
-export function mountFxLooks(host, { settings, program, notify, getAudio = () => null }) {
+export function mountFxLooks(host, { settings, program, notify, getAudio = () => null, getBeats = () => NaN }) {
   const box = document.createElement('details');
   box.className = 'fx-looks';
   box.id = 'fx-looks';
   box.innerHTML = `<summary>Effect looks</summary><div class="fx-looks-body">
 <p class="fx-looks-hint">Each card shows the current picture through that look. Click one to apply it, then tweak the sliders under Settings › Master effects.</p>
 <div class="fx-looks-tools"><input type="text" id="fx-look-name" maxlength="48" placeholder="Name" aria-label="Name for the saved look"><button type="button" class="secondary" id="fx-look-save">Save current effects</button><button type="button" class="secondary" id="fx-look-refresh">Refresh previews</button><button type="button" class="secondary" id="fx-look-off">All effects off</button></div>
+<div class="fx-looks-tools fx-pulse-tools"><label>Pulse <select id="fx-pulse-look" aria-label="Look to pulse or hold"></select></label><select id="fx-pulse-rate" aria-label="Pulse rate"></select><button type="button" class="secondary" id="fx-pulse" aria-pressed="false">Pulse</button><button type="button" class="secondary" id="fx-hold" title="Hold to show the look, release to go back">Hold</button></div>
 <div class="fx-looks-grid" id="fx-looks-grid"></div></div>`;
   host.append(box);
   const grid = box.querySelector('#fx-looks-grid');
   let mine = readLooks();
+  // Pulse and Hold lay a look over the current effects for a moment without saving it.
+  const pulseLook = box.querySelector('#fx-pulse-look'),
+    pulseRate = box.querySelector('#fx-pulse-rate'),
+    pulseBtn = box.querySelector('#fx-pulse'),
+    holdBtn = box.querySelector('#fx-hold');
+  pulseRate.append(...PULSE_RATES.map(([v, t]) => new Option(t, v)));
+  pulseRate.value = '4';
+  let pulsing = false,
+    holding = false;
+  const chosen = () => [...STARTER_LOOKS, ...mine][Number(pulseLook.value)] || null;
+  function fillPulseLooks() {
+    const keep = pulseLook.value;
+    pulseLook.replaceChildren(...[...STARTER_LOOKS, ...mine].map((l, i) => new Option(l.name, String(i))));
+    pulseLook.value = keep && Number(keep) < pulseLook.options.length ? keep : '1';
+  }
+  fillPulseLooks();
+  pulseBtn.onclick = () => {
+    pulsing = !pulsing;
+    pulseBtn.setAttribute('aria-pressed', String(pulsing));
+    if (pulsing) notify('Pulsing ' + (chosen()?.name || 'the look') + ' ' + pulseRate.selectedOptions[0].text.toLowerCase() + '.');
+  };
+  holdBtn.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    holdBtn.setPointerCapture?.(e.pointerId);
+    holding = true;
+    holdBtn.classList.add('held');
+  });
+  const release = () => {
+    holding = false;
+    holdBtn.classList.remove('held');
+  };
+  holdBtn.addEventListener('pointerup', release);
+  holdBtn.addEventListener('pointercancel', release);
+  holdBtn.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      holding = true;
+      holdBtn.classList.add('held');
+    }
+  });
+  holdBtn.addEventListener('keyup', release);
   // One offscreen effect pass renders every preview from a small copy of the program.
   const still = document.createElement('canvas');
   let previewValues = { ...FX_OFF };
@@ -145,6 +199,7 @@ export function mountFxLooks(host, { settings, program, notify, getAudio = () =>
           remove.onclick = () => {
             mine = mine.filter((l) => l !== look);
             writeLooks(mine);
+            fillPulseLooks();
             render();
           };
           card.append(remove);
@@ -158,6 +213,7 @@ export function mountFxLooks(host, { settings, program, notify, getAudio = () =>
     mine = saveLook(mine, field.value || 'My look ' + (mine.length + 1), settings.values());
     field.value = '';
     writeLooks(mine);
+    fillPulseLooks();
     renderThumbs();
     render();
     notify('Saved effect look ' + mine[0].name + '.');
@@ -176,7 +232,16 @@ export function mountFxLooks(host, { settings, program, notify, getAudio = () =>
     if (box.open && keys.some((k) => k.startsWith('fx.'))) render();
   });
   render();
-  return { render, apply: applyLook, get looks() {
+  return { render, apply: applyLook,
+    /** The look's values while it is held or on the pulse, else null (performance.js extraValues). */
+    overrides() {
+      if (!holding && !pulsing) return null;
+      const look = chosen();
+      if (!look) return null;
+      if (holding || pulseOn(getBeats(), Number(pulseRate.value))) return look.fx;
+      return null;
+    },
+    get looks() {
     return [...STARTER_LOOKS, ...mine];
   } };
 }

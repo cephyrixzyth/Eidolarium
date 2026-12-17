@@ -36,3 +36,14 @@ test('stored looks are read defensively', () => {
   assert.deepEqual(readLooks(store('{"a":1}')), []);
   assert.deepEqual(readLooks(store(JSON.stringify([{ name: 'A', fx: { 'fx.crt': 1 } }, { name: 5 }]))), [{ name: 'A', fx: { ...FX_OFF, 'fx.crt': 1 } }]);
 });
+
+test('a pulsed look is on for the first half of every period', async () => {
+  const { pulseOn, PULSE_RATES } = await import('../fx-looks.js');
+  assert.equal(pulseOn(0, 4), true);
+  assert.equal(pulseOn(1.9, 4), true);
+  assert.equal(pulseOn(2, 4), false);
+  assert.equal(pulseOn(5, 4), true);
+  assert.equal(pulseOn(-1, 4), false);
+  assert.equal(pulseOn(NaN, 4), false);
+  assert.deepEqual(PULSE_RATES.map(([v]) => Number(v)), [1, 2, 4, 8]);
+});
