@@ -149,6 +149,11 @@ async function test() {
     await p.goto(url + '#stage');
     assert.equal(await p.locator('#tempo-detect').isDisabled(), false);
     assert.equal(await p.locator('#tempo-detect').getAttribute('aria-pressed'), 'true');
+    // While following the audio, the tempo row shows the detector's reading.
+    await p.waitForFunction(() => {
+      const t = document.getElementById('tempo-detect-info');
+      return t && !t.hidden && /Listening for a beat|BPM, \d+% sure/.test(t.textContent);
+    }, null, { timeout: 15000 });
 
     // LTC follow row is in the show clock.
     await p.goto(url + '#cues');

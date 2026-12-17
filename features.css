@@ -720,3 +720,375 @@ input[type='range'][data-locked='true'] {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* Settings › Action log */
+.action-log-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 17px 0;
+}
+.action-log-count {
+  color: var(--muted);
+  font-size: 12.5px;
+  min-width: 9ch;
+}
+.action-log-view {
+  margin: 8px 17px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--input);
+  font: 12px/1.5 ui-monospace, monospace;
+  white-space: pre-wrap;
+}
+#action-log-status {
+  padding-bottom: 12px;
+}
+
+/* Colour labels and rename menu (labels.js) */
+.cue-row[data-color] {
+  box-shadow: inset 4px 0 0 var(--sm-label);
+  padding-left: 8px;
+}
+.clip-slot[data-color] .clip-trigger {
+  box-shadow: inset 0 -4px 0 var(--sm-label);
+}
+.clip-row[data-color] .clip-layer {
+  box-shadow: inset 3px 0 0 var(--sm-label);
+  padding-left: 6px;
+}
+.clip-layer-name {
+  cursor: text;
+}
+.label-menu {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  min-width: 200px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px #0008;
+}
+.label-menu strong {
+  font-size: 12px;
+}
+.label-swatches {
+  display: flex;
+  gap: 6px;
+}
+.label-swatch {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--sm-label, transparent);
+  padding: 0;
+}
+.label-swatch[data-color=''] {
+  background: linear-gradient(135deg, transparent 45%, var(--line) 45% 55%, transparent 55%);
+}
+.label-swatch[aria-checked='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Contrast and target sizes (WCAG 1.4.11, 2.5.8): field outlines at 3:1 or
+   more against the panels, and controls at least 24 px to hit (44 px on touch). */
+:root {
+  --control-line: #717a6f;
+}
+.high-contrast {
+  --control-line: #b5b5b5;
+}
+input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']),
+select,
+textarea,
+button.secondary {
+  border-color: var(--control-line);
+}
+.st-warn {
+  color: #f0a35c;
+}
+.icon-button,
+.text-button {
+  min-width: 24px;
+  min-height: 24px;
+}
+.parameter input {
+  height: 24px;
+  margin: 0;
+  background-size: 100% 3px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.parameter input::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+}
+.parameter input::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+@media (pointer: coarse) {
+  .icon-button,
+  .text-button,
+  button.secondary,
+  select,
+  .clip-trigger {
+    min-height: 44px;
+  }
+  .icon-button {
+    min-width: 44px;
+  }
+  .parameter input,
+  input[type='range'] {
+    height: 44px;
+  }
+  .parameter input::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* Operator notes (notes.js) */
+.notes-panel .panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.notes-tools {
+  display: flex;
+  gap: 6px;
+}
+.notes-empty {
+  margin: 0 15px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.notes-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  padding: 0 15px 15px;
+}
+.note-card {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+}
+.note-card[data-color] {
+  box-shadow: inset 0 4px 0 var(--sm-label);
+  padding-top: 12px;
+}
+.note-card textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  padding: 6px;
+  font: inherit;
+  font-size: 13px;
+}
+.note-card.locked textarea {
+  border-style: dashed;
+}
+.note-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.note-bar select {
+  min-width: 0;
+  flex: 1;
+}
+.mapping-notes {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.mapping-notes .cue-note {
+  margin: 0;
+}
+
+/* Simple view (Settings › Interface › View): hides, never disables. */
+.simple-ui [data-advanced] {
+  display: none !important;
+}
+#ui-depth[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+/* Splitter between the monitor and the scene controls (stage-layout.js) */
+.workbench {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) var(--inspector-width, clamp(214px, 21vw, 316px));
+}
+.workbench-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  border-radius: 3px;
+  touch-action: none;
+}
+.workbench-splitter:hover,
+.workbench-splitter:focus-visible {
+  background: var(--accent);
+  opacity: 0.6;
+}
+@media (max-width: 1120px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr) var(--inspector-width, 214px);
+  }
+}
+@media (max-width: 700px) {
+  .workbench {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Pop-out panels (popout.js) */
+.popout-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border: 1px dashed var(--control-line);
+  border-radius: 8px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.popout-placeholder span {
+  flex: 1;
+}
+.popout-body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+}
+.popout-main > * {
+  margin: 0;
+}
+
+/* Screen-reader only text (announce.js) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Video scopes (scopes.js) */
+.scopes-panel .panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.scopes-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 15px 15px;
+  align-items: flex-start;
+}
+.scope {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.scope canvas {
+  height: 128px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #000;
+}
+.scopes-readout {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Audio triggers (audio-triggers.js) */
+.triggers-panel .panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.triggers-tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.triggers-panel.armed .triggers-arm {
+  color: var(--accent);
+  font-weight: 600;
+}
+.triggers-list {
+  display: grid;
+  gap: 6px;
+  padding: 0 15px 15px;
+}
+.trigger-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.trigger-row input[type='range'] {
+  width: 120px;
+}
+.trigger-row meter {
+  width: 60px;
+}
+.trigger-row input[type='number'] {
+  width: 64px;
+}
+.trigger-row .trigger-slot {
+  width: 52px;
+}
+.trigger-row.fired {
+  animation: trigger-fired 0.5s ease-out;
+}
+@keyframes trigger-fired {
+  from {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+.reduce-motion .trigger-row.fired {
+  animation: none;
+  outline: 2px solid var(--accent);
+}
+
+/* Auto tempo reading (tempo-detect.js) */
+.ls-tempo {
+  flex-wrap: wrap;
+}
+.ls-detect-info {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 11px;
+}

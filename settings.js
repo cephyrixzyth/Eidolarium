@@ -1,5 +1,8 @@
 import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
+import { accentWarning } from './contrast.js';
+import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
+import { WEIGHTINGS } from './audio-weighting.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -77,6 +80,8 @@ const BODY_TARGETS = [
 // Gestures cannot open windows, go fullscreen or enter Learn (they need a click).
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
+// Sections hidden in the Simple view (Settings › Interface › View).
+export const ADVANCED_SECTIONS = ['fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'video', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -118,6 +123,12 @@ export const SECTIONS = [
     title: 'Playback',
     description: 'How the program animates. Speed and dimmer are also on the Live stage.',
     items: [
+      { key: 'xfade.curve', label: 'A/B crossfader curve', type: 'select', default: 'linear', options: XFADE_CURVES,
+        help: 'How deck B rises as the fader moves. Smooth eases both ends; Cut switches at the middle.' },
+      { key: 'xfade.deadZone', label: 'A/B crossfader end dead zone', type: 'range', min: 0, max: 0.2, step: 0.01, default: 0.02, unit: '%',
+        help: 'Near either end the fader snaps to fully A or fully B, so a worn fader still reaches the end.' },
+      { key: 'xfade.blend', label: 'A/B crossfade blend', type: 'select', default: 'source-over', options: XFADE_BLENDS,
+        help: 'How deck B mixes over deck A as it fades in.' },
       { key: 'playback.speed', label: 'Animation speed', type: 'range', min: 0.1, max: 4, step: 0.05, default: 1, unit: '×' },
       { key: 'fx.crt', label: 'CRT screen', type: 'range', min: 0, max: 1, step: 0.01, default: 0, unit: '%' },
       { key: 'playback.fpsCap', label: 'Frame rate limit', type: 'select', default: '0',
@@ -244,6 +255,8 @@ export const SECTIONS = [
     items: [
       { key: 'audio.fftSize', label: 'FFT size', type: 'select', default: '1024',
         options: [['512', '512 (fastest)'], ['1024', '1024'], ['2048', '2048'], ['4096', '4096'], ['8192', '8192 (most detail)']] },
+      { key: 'audio.weighting', label: 'Frequency weighting', type: 'select', default: 'none', options: WEIGHTINGS,
+        help: 'Makes bands follow how loud sounds seem. A tames rumble and boosts the presence range; C is flatter for loud rooms.' },
       { key: 'audio.analyserSmoothing', label: 'Analyser smoothing', type: 'range', min: 0, max: 0.95, step: 0.01, default: 0.68, unit: '%' },
       { key: 'audio.lowCut', label: 'Bass / mid crossover', type: 'number', unit: 'Hz', min: 40, max: 1000, step: 5, default: 250 },
       { key: 'audio.highCut', label: 'Mid / treble crossover', type: 'number', unit: 'Hz', min: 500, max: 8000, step: 50, default: 2500 },
@@ -268,6 +281,10 @@ export const SECTIONS = [
         help: 'Tapping or typing a tempo changes it for every app in the Link session.' },
       { key: 'tempo.detect', label: 'Follow the audio tempo automatically', type: 'bool', default: false,
         help: 'Listens to the audio input when Tap or typed tempo is selected. External clocks take precedence. Tapping a tempo turns detection off.' },
+      { key: 'tempo.detectMin', label: 'Detected tempo at least', type: 'number', unit: 'BPM', min: 40, max: 200, step: 1, default: 70,
+        help: 'Narrow the range when the detector reads half or double time: drum and bass at 170-180, say, or hip-hop at 80-100.' },
+      { key: 'tempo.detectMax', label: 'Detected tempo at most', type: 'number', unit: 'BPM', min: 60, max: 300, step: 1, default: 180 },
+      { key: 'tempo.detectConfidence', label: 'Follow only when at least this sure', type: 'range', min: 0.1, max: 0.9, step: 0.05, default: 0.35, unit: '%' },
       { key: 'tempo.lead', label: 'Picture runs late by', type: 'range', min: 0, max: 300, step: 5, default: 0, unit: 'ms',
         help: 'Projector or LED processor delay. Beat-synced cue changes, autopilot, clip launches and beat ramps run this much early, so they land on the beat in the room.' },
       { key: 'tempo.beatsPerBar', label: 'Beats per bar', type: 'number', min: 2, max: 12, step: 1, default: 4 },
@@ -375,7 +392,11 @@ export const SECTIONS = [
     id: 'interface',
     title: 'Interface',
     items: [
-      { key: 'ui.accent', label: 'Accent colour', type: 'color', default: '#e8ba7c' },
+      { key: 'ui.depth', label: 'View', type: 'select', default: 'full',
+        options: [['full', 'Full: every page and setting'], ['simple', 'Simple: play, cue and present']],
+        help: 'Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the rail.' },
+      { key: 'ui.accent', label: 'Accent colour', type: 'color', default: '#e8ba7c', check: accentWarning,
+        help: 'Used for focus rings, selections and sliders. A warning shows when it is too dark to see.' },
       { key: 'ui.noticeSeconds', label: 'Keep messages on screen for', type: 'number', unit: 's', min: 1, max: 60, step: 0.5, default: 5.2 },
       { key: 'ui.showFps', label: 'Show frame rate', type: 'bool', default: true },
       { key: 'ui.hud', label: 'Performance HUD on the program monitor', type: 'bool', default: false,

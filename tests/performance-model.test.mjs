@@ -194,3 +194,17 @@ test('saved presets get unique readable names and survive sanitizing', async () 
   assert.equal(m.sanitizePerformance({ presets: { lfo: many } }).presets.lfo.length, m.PRESET_LIMIT);
   assert.deepEqual(m.sanitizePerformance(null).presets, { lfo: [], macro: [] });
 });
+
+test('crossfader curves and dead zone', async () => {
+  const { crossfadeLevel, SYNCS } = await import('../performance-model.js');
+  assert.equal(crossfadeLevel(0.5), 0.5);
+  assert.equal(crossfadeLevel(0.01, 'linear', 0.02), 0);
+  assert.equal(crossfadeLevel(0.99, 'linear', 0.02), 1);
+  assert.equal(crossfadeLevel(0.5, 'linear', 0.1), 0.5);
+  assert.equal(crossfadeLevel(0.5, 'smooth'), 0.5);
+  assert.ok(crossfadeLevel(0.25, 'fast') > 0.25 && crossfadeLevel(0.25, 'slow') < 0.25);
+  assert.equal(crossfadeLevel(0.49, 'cut'), 0);
+  assert.equal(crossfadeLevel(0.51, 'cut'), 1);
+  assert.equal(crossfadeLevel(NaN), 0);
+  assert.ok(SYNCS.some(([v]) => v === '0.3333'), 'triplet divisions');
+});
