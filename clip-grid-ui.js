@@ -13,7 +13,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, notify }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null }) {
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -37,6 +37,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   host.append(panel);
 
   const posters = new Map();
+  const busy = new Set();
   let fillTarget = null;
   const edit = (mutate) => {
     const grid = structuredClone(getGrid());
@@ -97,6 +98,31 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       remove.setAttribute('aria-label', remove.title);
       remove.onclick = () => edit((g) => (g.layers[layer].slots[slot] = null));
       cell.append(b, remove);
+      if (loop) {
+        const prep = el('button', 'clip-loop', '⟳');
+        prep.id = 'clip-loop-' + (layer + 1) + '-' + (slot + 1);
+        prep.title = 'Make ' + asset.name + ' a seamless loop';
+        prep.setAttribute('aria-label', prep.title);
+        prep.disabled = busy.has(asset.hash);
+        prep.onclick = async () => {
+          busy.add(asset.hash);
+          render();
+          try {
+            const looped = await loop(asset);
+            // Every slot that held the original now plays the loop.
+            edit((g) => {
+              for (const l of g.layers) l.slots = l.slots.map((a) => (a?.hash === asset.hash ? looped : a));
+            });
+            notify(looped.name + ' replaces ' + asset.name + '. Remove it and add the original again to undo.');
+          } catch (e) {
+            notify('Loop prep: ' + e.message);
+          } finally {
+            busy.delete(asset.hash);
+            render();
+          }
+        };
+        cell.append(prep);
+      }
     } else {
       b.classList.add('empty');
       b.append(el('span', null, '+'));
