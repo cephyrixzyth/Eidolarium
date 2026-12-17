@@ -2,6 +2,7 @@
 // pre-wait and operator notes. Folded away under a gear button on each row.
 import { icon } from './icons.js';
 import { ADVANCE, CURVES, TRANSITIONS } from './cue-timing.js';
+import { GL_TRANSITION_NAMES } from './gl-transition-names.js';
 
 let ids = 0;
 function field(labelText, control) {
@@ -57,6 +58,30 @@ export function cueOptionsEditor(cue, index, { showFade, onChange }) {
   };
   const curve = select(CURVES, cue.curve || 'linear');
   const transition = select(TRANSITIONS, cue.transition || 'fade');
+  // The 478 GL Transitions join the menu when it is first opened, so long cue lists stay light.
+  const glGroup = document.createElement('optgroup');
+  glGroup.label = 'GL Transitions (gl-transitions.com)';
+  if (cue.transition?.startsWith('gl:')) {
+    glGroup.append(new Option(cue.transition.slice(3), cue.transition));
+    transition.append(glGroup);
+    transition.value = cue.transition;
+  }
+  const fillGl = () => {
+    if (glGroup.childElementCount > 1) return;
+    const current = transition.value;
+    glGroup.replaceChildren(
+      ...GL_TRANSITION_NAMES.map(([name, description, author]) => {
+        const o = new Option(name.replace(/([a-z])([A-Z])/g, '$1 $2'), 'gl:' + name);
+        o.title = [description, author && 'by ' + author].filter(Boolean).join(' · ');
+        return o;
+      }),
+    );
+    if (!glGroup.parentNode) transition.append(glGroup);
+    transition.value = current;
+  };
+  transition.addEventListener('pointerdown', fillGl);
+  transition.addEventListener('focus', fillGl);
+  transition.addEventListener('keydown', fillGl);
   const advance = select(ADVANCE, cue.advance || 'timer');
   const pre = document.createElement('input');
   pre.type = 'number';

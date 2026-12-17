@@ -1,4 +1,9 @@
 import { curveAt } from './cue-timing.js';
+import { createGlTransitions } from './gl-transition.js';
+
+// One shared WebGL canvas runs GL Transitions and luma wipes for every deck.
+let shaderTransitions = null;
+const usesShader = (type) => typeof type === 'string' && (type.startsWith('gl:') || type.startsWith('luma-'));
 
 // 2D canvas composite operations for the blend transitions.
 export const BLEND_MODES = {
@@ -21,6 +26,11 @@ export function blendStep(k) {
 // `from` is the outgoing image, `to` the incoming one, p runs 0 → 1.
 export function drawTransition(brush, from, to, p, type = 'fade', curve = 'linear', w, h) {
   const k = curveAt(curve, p);
+  if (usesShader(type) && typeof document !== 'undefined') {
+    shaderTransitions ||= createGlTransitions();
+    if (shaderTransitions.draw(brush, from, to, k, type, w, h)) return;
+    type = 'fade'; // still loading or unavailable: crossfade instead
+  }
   brush.save();
   switch (type) {
     case 'dip-black':
