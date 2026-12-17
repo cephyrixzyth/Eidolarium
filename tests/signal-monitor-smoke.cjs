@@ -63,6 +63,17 @@ function osc(address, value) {
     assert.match(midi[2], /CC 7 = 100 · ch 1 ×5[\s\S]*→ Intensity 79%/, 'fader moves fold into one line');
     assert.match(midi.at(-1), /learned for Intensity/);
 
+    // Mapping presets: save, clear, load back.
+    await page.fill('#midi-preset-name', 'Club laptop');
+    await page.click('#midi-preset-save');
+    assert.equal(await page.inputValue('#midi-preset'), 'Club laptop');
+    await page.getByRole('button', { name: 'Clear Intensity MIDI mapping' }).click();
+    await page.locator('.midi-mapping', { hasText: 'Intensity' }).getByText('Unassigned').waitFor();
+    await page.click('#midi-preset-load');
+    await page.locator('.midi-mapping', { hasText: 'Intensity' }).getByText('CC 7 · Ch 1').waitFor();
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.midi.v1')).presets);
+    assert.deepEqual(Object.keys(stored), ['Club laptop']);
+
     // OSC: turn the listener on, send one Prism command and one foreign address.
     await page.goto(url + '#settings');
     await page.locator('#settings-bridge-status .cx-status[data-tone="ok"]').waitFor();

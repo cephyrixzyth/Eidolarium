@@ -42,8 +42,10 @@ function cleanMap(source) {
   }
   return map;
 }
+export const MAX_MIDI_PRESETS = 30;
+export const cleanPresetName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
 export function readMidiSettings(storage) {
-  const fallback = { version: 1, selected: '', devices: [] };
+  const fallback = { version: 1, selected: '', devices: [], presets: {} };
   try {
     const raw = storage?.getItem(STORE_KEY);
     if (!raw || raw.length > 262144) return fallback;
@@ -62,7 +64,13 @@ export function readMidiSettings(storage) {
         },
       ];
     });
-    return { version: 1, selected: ids.has(s.selected) ? s.selected : '', devices };
+    // Named mapping sets ("Festival APC", "Club laptop") to switch between live.
+    const presets = {};
+    for (const [name, mappings] of Object.entries(s.presets && typeof s.presets === 'object' ? s.presets : {}).slice(0, MAX_MIDI_PRESETS)) {
+      const n = cleanPresetName(name);
+      if (n) presets[n] = cleanMap(mappings);
+    }
+    return { version: 1, selected: ids.has(s.selected) ? s.selected : '', devices, presets };
   } catch {
     return fallback;
   }
@@ -327,7 +335,7 @@ function style(doc) {
   if (doc.getElementById('prism-midi-style')) return;
   const css = doc.createElement('style');
   css.id = 'prism-midi-style';
-  css.textContent = `.prism-midi{color:inherit;border-top:1px solid #374036;padding:10px 0;font:inherit}.prism-midi summary{cursor:pointer;font-weight:600}.prism-midi .midi-status{font-size:.76rem;color:#bdc7b4;margin:6px 0;line-height:1.4}.prism-midi .midi-bar,.prism-midi .midi-device{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.prism-midi label{font-size:.75rem}.prism-midi button,.prism-midi select{font:inherit;font-size:.75rem;color:inherit;border:1px solid #444d40;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px}.prism-midi button{cursor:pointer}.prism-midi button:disabled{opacity:.45;cursor:default}.prism-midi button[aria-pressed=true]{border-color:#e1bb7c;color:#f3d39f}.prism-midi .midi-mapping{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 0}.prism-midi .midi-mapping span{font-size:.78rem}.prism-midi .midi-mapping small{display:block;font-size:.68rem;color:#a9b29f}.prism-midi select{max-width:100%}.prism-midi .signal-monitor{margin-top:8px}.prism-midi .signal-monitor summary{font-weight:500;font-size:.8rem}.signal-list{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto;font-size:.72rem;font-variant-numeric:tabular-nums}.signal-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 0;border-top:1px solid #2c332a}.signal-list li small{grid-column:1/-1;color:#a9b29f}.signal-list .signal-count{color:#e1bb7c}.signal-empty{font-size:.72rem;color:#a9b29f;margin:6px 0 0}`;
+  css.textContent = `.prism-midi{color:inherit;border-top:1px solid #374036;padding:10px 0;font:inherit}.prism-midi summary{cursor:pointer;font-weight:600}.prism-midi .midi-status{font-size:.76rem;color:#bdc7b4;margin:6px 0;line-height:1.4}.prism-midi .midi-bar,.prism-midi .midi-device{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.prism-midi label{font-size:.75rem}.prism-midi button,.prism-midi select{font:inherit;font-size:.75rem;color:inherit;border:1px solid #444d40;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px}.prism-midi button{cursor:pointer}.prism-midi button:disabled{opacity:.45;cursor:default}.prism-midi button[aria-pressed=true]{border-color:#e1bb7c;color:#f3d39f}.prism-midi .midi-mapping{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 0}.prism-midi .midi-mapping span{font-size:.78rem}.prism-midi .midi-mapping small{display:block;font-size:.68rem;color:#a9b29f}.prism-midi select{max-width:100%}.prism-midi .midi-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}.prism-midi .midi-presets input{font:inherit;font-size:.75rem;color:inherit;border:1px solid #6e776c;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px;width:9rem}.prism-midi .signal-monitor{margin-top:8px}.prism-midi .signal-monitor summary{font-weight:500;font-size:.8rem}.signal-list{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto;font-size:.72rem;font-variant-numeric:tabular-nums}.signal-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 0;border-top:1px solid #2c332a}.signal-list li small{grid-column:1/-1;color:#a9b29f}.signal-list .signal-count{color:#e1bb7c}.signal-empty{font-size:.72rem;color:#a9b29f;margin:6px 0 0}`;
   doc.head.append(css);
 }
 
@@ -481,6 +489,64 @@ export function mountMidi(host, actions = {}) {
     },
   });
   const supports = typeof nav?.requestMIDIAccess === 'function';
+  // Mapping presets: save this input's mappings under a name and load them back.
+  const presetRow = create('div'),
+    presetPick = create('select'),
+    presetName = create('input'),
+    presetSave = create('button', 'Save as'),
+    presetLoad = create('button', 'Load'),
+    presetDelete = create('button', 'Delete');
+  presetRow.className = 'midi-presets';
+  presetPick.id = 'midi-preset';
+  presetPick.setAttribute('aria-label', 'MIDI mapping preset');
+  presetName.id = 'midi-preset-name';
+  presetName.maxLength = 40;
+  presetName.placeholder = 'Preset name';
+  presetName.setAttribute('aria-label', 'Name for these mappings');
+  presetSave.id = 'midi-preset-save';
+  presetLoad.id = 'midi-preset-load';
+  presetDelete.id = 'midi-preset-delete';
+  presetSave.type = presetLoad.type = presetDelete.type = 'button';
+  presetRow.append(presetPick, presetLoad, presetDelete, presetName, presetSave);
+  rows.append(presetRow);
+  function fillPresets(pick = presetPick.value) {
+    const names = Object.keys(settings.presets || {});
+    presetPick.replaceChildren(create('option', names.length ? 'Mapping presets…' : 'No saved presets'), ...names.map((n) => Object.assign(create('option', n), { value: n })));
+    presetPick.firstChild.value = '';
+    presetPick.value = names.includes(pick) ? pick : '';
+    presetLoad.disabled = presetDelete.disabled = !presetPick.value;
+  }
+  presetPick.onchange = () => fillPresets();
+  presetSave.onclick = () => {
+    const name = cleanPresetName(presetName.value || presetPick.value);
+    if (!name) return actions.notify?.('Type a name for these mappings.');
+    if (!settings.presets[name] && Object.keys(settings.presets).length >= MAX_MIDI_PRESETS) return actions.notify?.('Up to ' + MAX_MIDI_PRESETS + ' presets can be saved.');
+    settings.presets[name] = cleanMap(known()?.mappings);
+    save();
+    presetName.value = '';
+    fillPresets(name);
+    actions.notify?.('Saved the MIDI mappings as “' + name + '”.');
+  };
+  presetLoad.onclick = () => {
+    const name = presetPick.value,
+      current = known();
+    if (!name || !current) return;
+    current.mappings = cleanMap(settings.presets[name]);
+    router.use(current.mappings);
+    save();
+    tip = 'Loaded the “' + name + '” mappings.';
+    actions.notify?.(tip);
+    paint();
+  };
+  presetDelete.onclick = () => {
+    const name = presetPick.value;
+    if (!name) return;
+    delete settings.presets[name];
+    save();
+    fillPresets('');
+    actions.notify?.('Deleted the “' + name + '” MIDI preset.');
+  };
+  fillPresets();
   const entries = new Map();
   for (const [target, title] of Object.entries(TARGETS)) {
     const line = create('div'),
