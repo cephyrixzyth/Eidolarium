@@ -70,6 +70,7 @@ import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
+import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -136,6 +137,7 @@ const state = {
   network: defaultNetworkSettings(),
   clipGrid: defaultClipGrid(),
   notes: [],
+  audioTriggers: validateTriggers(null),
   plan: defaultPlan(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
@@ -143,6 +145,24 @@ const state = {
 };
 let planUi = null;
 let notesUi = null;
+let triggersUi = null;
+const triggerWatch = createTriggerWatch();
+// Audio threshold triggers (audio-triggers.js) acting on the show.
+function runAudioTriggers(audio, stamp) {
+  triggersUi?.paint(stamp);
+  for (const t of triggerWatch(state.audioTriggers, audio, stamp / 1000)) {
+    triggersUi?.flash(t);
+    try {
+      if (t.action === 'go') {
+        if (state.cues.length && state.playing) stepCue(1, state.fade, { manual: true });
+      } else if (t.action === 'clip') {
+        if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
+      } else if (t.action === 'stop-clips') clipPlayer.stopAll();
+    } catch (e) {
+      notify('Audio trigger: ' + e.message);
+    }
+  }
+}
 // Notes pinned to projector outputs, at the top of the Projection page.
 function showOutputNotes() {
   const page = $('mapping-page');
@@ -504,6 +524,7 @@ function showObject() {
     network: { ...state.network },
     clipGrid: state.clipGrid,
     notes: state.notes,
+    audioTriggers: { list: state.audioTriggers.list },
     plan: state.plan,
   };
 }
@@ -1670,8 +1691,10 @@ function applyShow(show) {
     network: show.network,
     clipGrid: show.clipGrid,
     notes: show.notes || [],
+    audioTriggers: show.audioTriggers || validateTriggers(null),
     plan: show.plan,
   });
+  triggersUi?.render();
   planUi?.render();
   notesUi?.render();
   showSceneNote();
@@ -2355,6 +2378,7 @@ function animate(stamp) {
     if (state.playing) takes.tick(stamp);
     const a = signal.sample(time);
     lastAudio = a;
+    runAudioTriggers(a, stamp);
     perf.hear(a);
     followTempo(stamp, a);
     if ((state.playing || dirty) && local.shouldRender(stamp)) {
@@ -2504,6 +2528,16 @@ async function start() {
   });
   showOutputNotes();
   mountScopes($('scopes-host'), { source: () => preview });
+  triggersUi = mountTriggers({
+    host: $('triggers-host'),
+    getTriggers: () => state.audioTriggers,
+    change(next) {
+      const listChanged = JSON.stringify(next.list) !== JSON.stringify(state.audioTriggers.list);
+      state.audioTriggers = next;
+      if (listChanged) changed();
+    },
+    level: (source) => lastAudio?.[source],
+  });
   clipUi = mountClipGrid({
     host: $('clip-grid-host'),
     player: clipPlayer,

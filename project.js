@@ -4,6 +4,7 @@ import { prepareArtwork } from './artwork.js';
 import { validateNetworkSettings } from './network-stream.js';
 import { validateClipGrid } from './clip-layers.js';
 import { validateNotes } from './notes.js';
+import { validateTriggers } from './audio-triggers.js';
 import { validatePlan } from './plan-model.js';
 import { PRESETS } from './synth.js';
 import { DISTANCE_PRESET } from './distance-field.js';
@@ -110,6 +111,7 @@ export async function readShow(text) {
   const network = validateNetworkSettings(data.network);
   const clipGrid = validateClipGrid(data.clipGrid);
   const notes = validateNotes(data.notes);
+  const audioTriggers = validateTriggers(data.audioTriggers);
   const plan = validatePlan(data.plan);
   const cues = data.cues.map((c) => {
     if (!c || !known(c.scene) || !Number.isInteger(c.seconds) || c.seconds < 1 || c.seconds > 3600)
@@ -143,6 +145,7 @@ export async function readShow(text) {
     network,
     clipGrid,
     notes,
+    audioTriggers,
     plan,
     clockOrigin,
     assets,
