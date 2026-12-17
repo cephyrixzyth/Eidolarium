@@ -1,4 +1,4 @@
-# Expanded Prism Stage software harvest
+# Expanded Eidolarium software harvest
 
 This pass adds **47 project entries** to the [original register](competitor-review.md) for **252 total**. It covers one-purpose instruments, reusable libraries, full VJ and mapping applications, and containerized production services. The comparison points come from repository READMEs, author pages, documentation or registry listings. I did not run new competitor apps or pull their images. A registry listing establishes a distribution channel. It does not establish security, performance, upstream publisher ownership or hardware access.
 
@@ -15,7 +15,7 @@ This pass adds **47 project entries** to the [original register](competitor-revi
 
 ## Opportunities supported by this pass
 
-| Prism Stage opportunity | What the source suggests testing |
+| Eidolarium opportunity | What the source suggests testing |
 | --- | --- |
 | **Recording diagnostics** | Compare Liquid LSD's published asynchronous readback design and MIDNOX’s render queue. Baseline dropped frames, encoder startup, elapsed output time and failure recovery before adding a heavier renderer. [Liquid LSD](https://github.com/greenjon/liquid-lsd) · [MIDNOX](https://hub.docker.com/r/midnox1/midnox-studio) |
 | **Audiotheca source isolation** | Treat the existing Windows loopback separately from a first-party master send. Compare published application-scoped capture in CaYaDev and OBS as general alternatives. Use a known master tone, a different headphone cue tone and unrelated playback to test isolation. [CaYaDev](https://github.com/CaYatur/SoundVisualizer) · [OBS](https://obsproject.com/kb/application-audio-capture-guide) |
@@ -33,7 +33,7 @@ Use an explicit Start/Stop send and a named input in Prism. The smallest testabl
 
 ### Live VJ, mapping and archiving (16)
 
-| # | Project | Scope | Prism Stage comparison | Evidence |
+| # | Project | Scope | Eidolarium comparison | Evidence |
 | ---: | --- | --- | --- | --- |
 | 206 | Ghost Arcade | Full application | Compare 3D venue rehearsal, surface editing and beat-synced look recall. | [Source](https://github.com/riskcapital/ghost-arcade) |
 | 207 | Varda | Full application | Benchmark broadcast-style preview routing, polygon warps, calibration cards and dome output. | [Source](https://github.com/im-knots/varda) |
@@ -54,7 +54,7 @@ Use an explicit Start/Stop send and a named input in Prism. The smallest testabl
 
 ### Small instruments, artist tools and libraries (22)
 
-| # | Project | Scope | Prism Stage comparison | Evidence |
+| # | Project | Scope | Eidolarium comparison | Evidence |
 | ---: | --- | --- | --- | --- |
 | 222 | mumux | Instrument | Study how a compact shader assembly workflow serves both live coders and a mixer interface. | [Source](https://gitlab.com/unlessgames/mumux) |
 | 223 | Visual Fiha | Instrument | Check whether its browser performance format provides a smaller embeddable model for preset controls. | [Source](https://gitlab.com/zeropaper/fiha) |
@@ -81,7 +81,7 @@ Use an explicit Start/Stop send and a named input in Prism. The smallest testabl
 
 ### Server, capture and deployment references (9)
 
-| # | Project | Scope | Prism Stage comparison | Evidence |
+| # | Project | Scope | Eidolarium comparison | Evidence |
 | ---: | --- | --- | --- | --- |
 | 244 | MIDNOX Visualizer Studio | NAS rendering application | Compare browser render-queue progress, hardware fallback and export formats. | [Source](https://hub.docker.com/r/midnox1/midnox-studio) |
 | 245 | Owncast | Production service | Study the operator experience for a self-hosted stream and browser playback. | [Source](https://hub.docker.com/r/owncast/owncast) |

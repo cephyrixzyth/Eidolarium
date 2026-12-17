@@ -1,6 +1,6 @@
 # Rendering references
 
-These notes connect the source of each visual technique to the design of Prism Stage. The evidence includes original release material, pinned source files, a creator manual and a browser test of the new flame importer.
+These notes connect the source of each visual technique to the design of Eidolarium. The evidence includes original release material, pinned source files, a creator manual and a browser test of the new flame importer.
 
 The [Mac trial and installation study](docs/local-reference-lab.md) adds measurements from local visualizers, a JWildfire rendering comparison and observations from native stage and cue interfaces. The [build record](evidence/local-reference-lab.json) identifies the packages and measurements used for the new Prism controls.
 
@@ -50,7 +50,7 @@ The inner source ZIP has SHA-256 `6a4dafc869fe55e85952943512ffdf8a5d1681005712ad
 
 The flame importer reads a single planar scene, packed or indexed RGB colors, 1–64 weighted transforms, optional chaos weights and one final transform. It implements linear, planar linear3D, sinusoidal, spherical, swirl, horseshoe, polar, disc, bubble, planar hemisphere and blur. Imported work uses a bounded live sampling grid, studio tone mapping and live motion controls. That first single-layer playback check excluded native sampling settings, advanced materials, 3D camera moves, additional variations, motion curves and multilayer composition. The current workshop adds XYZ transforms, depth projection, layering and animation. Unsupported transform fields raise a named error.
 
-Headless Chrome loaded the original TINA0002 XML, serialized and restored the parsed scene, and rendered it to a 540 × 340 canvas. Of 183,600 pixels, 59,756 had an RGB sum above 20. A separate single-layer fixture exercised indexed colors and final-transform parsing. Six negative cases covered unsupported variations, multiple flames, 3D geometry, XML declarations with a DTD, invalid numbers and a missing transform. This tests input and rendering through Prism Stage. Visual equivalence to a JWildfire reference render remains unmeasured.
+Headless Chrome loaded the original TINA0002 XML, serialized and restored the parsed scene, and rendered it to a 540 × 340 canvas. Of 183,600 pixels, 59,756 had an RGB sum above 20. A separate single-layer fixture exercised indexed colors and final-transform parsing. Six negative cases covered unsupported variations, multiple flames, 3D geometry, XML declarations with a DTD, invalid numbers and a missing transform. This tests input and rendering through Eidolarium. Visual equivalence to a JWildfire reference render remains unmeasured.
 
 The Swan 4.0 manual examined here has SHA-256 `7a84e4d757e9bdccc458a870f21af2d06595aeedf86965ec3b9d6e3baf3e4648`. Swan observations about rendering come from the creator's description. The Linux archive inspection covered its directory and excluded executable contents. The research provides no native GPU benchmark, projector photometry or venue-specific frame-rate result.
 
@@ -68,4 +68,4 @@ Three unmodified presets from projectM’s archived original collection were imp
 | Airhandler (Kali Mix), Painterly Kaleidoscope 2 | 21,973 |
 | Bow To Gravity | 36,818 |
 
-The Painterly Kaleidoscope preset exposed a shader translation issue with fragment-local radius and angle expressions. Prism Stage now translates simple floating-point shader bodies directly into Butterchurn’s fragment scope and checks that the warp and composition programs link before taking a preset live. The bundled Chromatic Relay example exercises this path. [Original collection at the tested revision](https://github.com/projectM-visualizer/presets-milkdrop-original/tree/e03b83e3338d8f1ed6cbcf908c719f249ef24288/Milkdrop-Original)
+The Painterly Kaleidoscope preset exposed a shader translation issue with fragment-local radius and angle expressions. Eidolarium now translates simple floating-point shader bodies directly into Butterchurn’s fragment scope and checks that the warp and composition programs link before taking a preset live. The bundled Chromatic Relay example exercises this path. [Original collection at the tested revision](https://github.com/projectM-visualizer/presets-milkdrop-original/tree/e03b83e3338d8f1ed6cbcf908c719f249ef24288/Milkdrop-Original)

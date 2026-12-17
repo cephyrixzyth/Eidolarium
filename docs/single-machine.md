@@ -1,6 +1,6 @@
-# Running Prism Stage on one computer
+# Running Eidolarium on one computer
 
-Prism Stage no longer needs a second computer, a receiver or even a projector window. Everything below works in the studio tab on the machine you are using.
+Eidolarium no longer needs a second computer, a receiver or even a projector window. Everything below works in the studio tab on the machine you are using.
 
 ## Present here
 
@@ -73,7 +73,7 @@ While edits wait to be saved, the browser tab shows a dot before the show name; 
 
 Use the search box to find a setting, *Reset section* to restore one group, and *Export / Import rig file* to copy your whole setup (settings, shortcuts, macros, LFOs, saved presets, snapshots and every MIDI mapping) to another computer.
 
-**Storage & backup** at the end of the page shows whether the browser has agreed to keep Prism Stage data when the disk is nearly full (*Keep my data* asks again), how much of the roughly 5-million-character local space each record uses, and how much the clip database holds. *Export show with media* saves a `.prismshow.zip` with the show and every video clip it uses; *Open show* reads it back on any computer. Export does the same automatically for shows that use local clips.
+**Storage & backup** at the end of the page shows whether the browser has agreed to keep Eidolarium data when the disk is nearly full (*Keep my data* asks again), how much of the roughly 5-million-character local space each record uses, and how much the clip database holds. *Export show with media* saves a `.prismshow.zip` with the show and every video clip it uses; *Open show* reads it back on any computer. Export does the same automatically for shows that use local clips.
 
 If the studio closes unexpectedly during a show, reopening it within 15 minutes goes back to the same cue, time in the cue, play and blackout state (*Settings → Startup → Resume the show after a crash*).
 

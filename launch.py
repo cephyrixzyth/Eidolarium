@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve Prism Stage and open its local studio. Standard library only."""
+"""Serve Eidolarium and open its local studio. Standard library only."""
 import argparse
 import functools
 import io
@@ -272,7 +272,7 @@ def main():
             own = False
         if own:
             if not args.no_browser: webbrowser.open(url)
-            print("Prism Stage is already running at "+url)
+            print("Eidolarium is already running at "+url)
             return 0
         print(f"Cannot serve {url} ({exc}). Choose another port using --port.",file=sys.stderr)
         return 1
@@ -288,7 +288,7 @@ def main():
     if args.bridge_lan:
         print("LAN bridge mode: signed-in studio pages on other computers can drive the lights, OSC, Link, NDI and projectors."
               + ("" if tls else " Turn on HTTPS (PRISM_TLS) or use an HTTPS proxy so sign-in is not sent in plain text."), flush=True)
-    print("Prism Stage is ready at "+url+"  |  Ctrl+C stops the server.",flush=True)
+    print("Eidolarium is ready at "+url+"  |  Ctrl+C stops the server.",flush=True)
     try:
         with server: server.serve_forever()
     except KeyboardInterrupt:

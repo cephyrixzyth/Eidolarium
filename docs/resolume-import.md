@@ -1,7 +1,7 @@
 # Importing a Resolume composition
 
 `tools/import_resolume.py` turns a Resolume Arena or Avenue composition (`.avc`)
-into a Prism Stage show package. The clips land in the **Clip layers** panel
+into a Eidolarium show package. The clips land in the **Clip layers** panel
 on the Live stage, in the same layers and columns, with the layer names,
 opacity and blend modes.
 
@@ -20,7 +20,7 @@ repository or share the package.
 python tools/import_resolume.py "E:\Packs\My Pack\My Pack.avc" -o "E:\Prism\my-pack.prism.zip"
 ```
 
-Then in Prism Stage choose **Open show** and pick the `.prism.zip`. Opening it
+Then in Eidolarium choose **Open show** and pick the `.prism.zip`. Opening it
 replaces the current show, so export that first if you want to keep it.
 
 Resolume's DXV clips can't play in a browser, so every clip is converted:

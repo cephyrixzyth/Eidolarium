@@ -12,7 +12,7 @@ Preset equations expose per-frame and per-pixel EEL. The latter runs on the rend
 
 The crossfader runs from A at zero to B at one. Crossfade, additive, screen and difference use both full images. Linear wipe, circular iris, square iris, spiral, wave curtain and checker dissolve reveal different regions of B. Set mask feather, angle and direction to change the transition. Select **Pulse toward B** for a short beat envelope, or **Alternate A / B** for a switch every chosen number of detected onsets. Modulation depth sets the distance moved. Sensitivity adjusts the onset threshold against a recent bass-weighted average. The preview displays the measured bass, midrange, treble, onset envelope and resulting fader.
 
-Butterchurn evaluates the deck’s equations and custom spectral waves using the input waveform. Compatible fragment shaders may call `get_fft(pos)` with a normalized frequency or `get_fft_hz(hz)` with a frequency in hertz. Prism Stage uses a Hann-windowed 256-sample transform and 64 interpolated linear bands for these two functions. This transfer function and the event detector are studio design choices.
+Butterchurn evaluates the deck’s equations and custom spectral waves using the input waveform. Compatible fragment shaders may call `get_fft(pos)` with a normalized frequency or `get_fft_hz(hz)` with a frequency in hertz. Eidolarium uses a Hann-windowed 256-sample transform and 64 interpolated linear bands for these two functions. This transfer function and the event detector are studio design choices.
 
 ## Double presets
 

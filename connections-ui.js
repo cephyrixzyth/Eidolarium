@@ -50,7 +50,7 @@ const write = (key, value) => {
 };
 
 const NOT_RUNNING =
-  'The control bridge is not running. Start Prism Stage with launch.py (or the Launch Prism Stage shortcut) on this computer, then reload.';
+  'The control bridge is not running. Start Eidolarium with launch.py (or the Launch Eidolarium shortcut) on this computer, then reload.';
 
 // The phone remote's address with the PIN in the hash, so scanning pairs it.
 export function pairingUrl(address, pin) {
@@ -164,7 +164,7 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
         remote.append(a);
       }
       const pin = el('span', 'cx-pin');
-      if (info.remoteSignIn === 'account') pin.append('Sign in with a Prism Stage name and password');
+      if (info.remoteSignIn === 'account') pin.append('Sign in with a Eidolarium name and password');
       else pin.append('PIN ', el('strong', null, info.pin));
       const copy = button('Copy address');
       copy.onclick = async () => {
@@ -183,7 +183,7 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
       });
       remote.append(pin, copy, qr);
       if (info.remoteSignIn !== 'account' && !settings.get('bridge.pin'))
-        remote.append(el('small', null, 'This PIN changes each time Prism Stage starts. Set your own above to keep it.'));
+        remote.append(el('small', null, 'This PIN changes each time Eidolarium starts. Set your own above to keep it.'));
     }
     const video = info.video || {};
     const problems = [

@@ -35,7 +35,7 @@ export function fromShadertoy(source, name = 'Shadertoy import') {
   if (json) return fromShadertoyJson(json);
   if (!isShadertoy(source)) throw new Error('Paste Shadertoy code that defines mainImage.');
   if (/\bvoid\s+main\s*\(\s*(void)?\s*\)/.test(source))
-    throw new Error('Remove the main() function; Prism Stage supplies one.');
+    throw new Error('Remove the main() function; Eidolarium supplies one.');
   const header = {
     ISFVSN: '2',
     DESCRIPTION: String(name).slice(0, 80),

@@ -66,18 +66,18 @@ test('graphics chip preference reaches WebGPU adapters', async () => {
 });
 
 test('tab title shows save status', () => {
-  assert.equal(titleText('Gig', 'saved'), 'Gig · Prism Stage');
-  assert.equal(titleText('Gig', 'pending'), '\u2022 Gig · Prism Stage');
-  assert.equal(titleText('', 'saving'), 'Saving\u2026 Studio session · Prism Stage');
+  assert.equal(titleText('Gig', 'saved'), 'Gig · Eidolarium');
+  assert.equal(titleText('Gig', 'pending'), '\u2022 Gig · Eidolarium');
+  assert.equal(titleText('', 'saving'), 'Saving\u2026 Studio session · Eidolarium');
   assert.match(titleText('Gig', 'failed'), /^\u26a0 Not saved/);
   const doc = { title: '' };
   let on = true;
   const t = createTitleStatus({ name: () => 'Gig', enabled: () => on, doc });
   t.set('pending');
-  assert.equal(doc.title, '\u2022 Gig · Prism Stage');
+  assert.equal(doc.title, '\u2022 Gig · Eidolarium');
   on = false;
   t.sync();
-  assert.equal(doc.title, 'Prism Stage');
+  assert.equal(doc.title, 'Eidolarium');
 });
 
 test('profiles keep only changed keys and come back whole', () => {

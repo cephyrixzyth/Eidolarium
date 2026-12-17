@@ -356,7 +356,7 @@ export function encodeDouble(raw) {
   const randoms = s.milk3?.randoms ?? Array(5).fill(0.5);
 
   const lines = [
-    'Created with Prism Stage',
+    'Created with Eidolarium',
     '',
     'blending_pattern=' + pattern,
     'blending_progress=' + s.mix,
