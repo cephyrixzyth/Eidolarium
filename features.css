@@ -1234,3 +1234,30 @@ button.secondary {
   max-width: 10rem;
   font-size: 11px;
 }
+
+/* Phrase counter and the Tap button's beat flash. */
+.ls-phrase {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.ls-phrase-step {
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  background: #343d34;
+}
+.ls-phrase-step.bar {
+  margin-left: 3px;
+}
+.ls-phrase-step.on {
+  background: var(--accent);
+}
+.ls-tempo .ls-tap.on-beat {
+  border-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-tempo .ls-tap.on-beat {
+    border-color: inherit;
+  }
+}

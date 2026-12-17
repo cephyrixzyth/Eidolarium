@@ -117,7 +117,7 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Column launch.** The row of ▶ buttons above the clip grid starts one column: every layer with a clip in that slot starts it, following each clip's start setting. A clip already playing keeps playing, and layers with an empty slot are left as they are. Untick *Starts with its column* in a clip's settings to leave it out. OSC `/prism/clip/column/3` and REST `{"type": "clip", "column": 2}` (counting from 0) do the same.
 
-**Beat nudge, downbeat sync and metronome.** Beside the tempo on the Live stage, hold *−* or *+* to run the beat 5% late or early until it lines up with the music, without changing the BPM (a keyboard press nudges a twentieth of a beat). *1* makes now the first beat of the bar. *Click* plays a metronome, higher on the downbeat; pick its output (headphones, say) in the menu beside it, and in Settings › Tempo choose one channel only and its level.
+**Beat nudge, downbeat sync and metronome.** Beside the tempo on the Live stage, hold *−* or *+* to run the beat 5% late or early until it lines up with the music, without changing the BPM (a keyboard press nudges a twentieth of a beat). *1* makes now the first beat of the bar. *Click* plays a metronome, higher on the downbeat; pick its output (headphones, say) in the menu beside it, and in Settings › Tempo choose one channel only and its level. Under them a 16-step phrase counter (four bars) lights the current beat, and the Tap button flashes in tempo.
 
 **Control hotkeys.** With a slider focused, *D* resets it to its default, *R* sets a random value and *L* locks or unlocks it. The same actions are in its right-click menu. Undo brings back the value before a random pick.
 

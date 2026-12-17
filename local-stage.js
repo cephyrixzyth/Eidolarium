@@ -282,7 +282,17 @@ export function createLocalStage({
     clickOut,
   );
   clickOut.hidden = true;
-  tempoRow.append(tapBtn, bpmOut, detectBtn, beatLight, autoBtn, beatTools, detectInfo);
+  // Phrase counter: 16 steps (four bars of four), the current one lit.
+  const phrase = el('div', 'ls-phrase');
+  phrase.id = 'phrase-counter';
+  phrase.setAttribute('role', 'img');
+  const phraseSteps = Array.from({ length: 16 }, (_, i) => {
+    const step = el('span', 'ls-phrase-step' + (i % 4 === 0 ? ' bar' : ''));
+    phrase.append(step);
+    return step;
+  });
+  let phraseShown = -1;
+  tempoRow.append(tapBtn, bpmOut, detectBtn, beatLight, autoBtn, beatTools, phrase, detectInfo);
   function tap() {
     const now = performance.now();
     const result = tapTempo(taps, now);
@@ -326,6 +336,21 @@ export function createLocalStage({
     const beat = Math.floor((now - anchor) / beatMs);
     const phase = ((now - anchor) % beatMs) / beatMs;
     beatLight.classList.toggle('on', phase < 0.18);
+    // The Tap button flashes in tempo too, so the beat is where your finger is.
+    tapBtn.classList.toggle('on-beat', phase < 0.18);
+    const perBar = values['tempo.beatsPerBar'] || 4;
+    const steps = perBar * 4;
+    const step = ((beat % steps) + steps) % steps;
+    if (step !== phraseShown) {
+      phraseShown = step;
+      phraseSteps.forEach((n, i) => {
+        n.hidden = i >= steps;
+        n.classList.toggle('bar', i % perBar === 0);
+        n.classList.toggle('on', i === step);
+      });
+      phrase.setAttribute('aria-label', 'Bar ' + (Math.floor(step / perBar) + 1) + ' of 4, beat ' + ((step % perBar) + 1));
+      phrase.dataset.step = step + 1;
+    }
     if (beat === lastBeat) return;
     lastBeat = beat;
     const every = Number(values['tempo.beats']);
