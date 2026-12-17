@@ -1,10 +1,12 @@
-# Prism Stage
+# Eidolarium
 
-Prism Stage is a browser studio for audio-reactive visuals, live cue lists and projection mapping. It runs on your own computer with `python launch.py`, or on a server or NAS from a Docker image, and renders in the browser with WebGL.
+_Formerly Prism Stage. The Docker image, environment variables (`PRISM_*`) and saved-show files keep their old names, so existing installs keep working._
+
+Eidolarium is a browser studio for audio-reactive visuals, live cue lists and projection mapping. It runs on your own computer with `python launch.py`, or on a server or NAS from a Docker image, and renders in the browser with WebGL.
 
 **Latest release: [v0.3.1](https://github.com/cephyrixzyth/Prism-Stage/releases/tag/v0.3.1)** (portable zip, plus Docker images on GHCR and Docker Hub).
 
-![Prism Stage Workshop](docs/workshop-container.webp)
+![Eidolarium Workshop](docs/workshop-container.webp)
 
 ## What it does
 
@@ -42,16 +44,16 @@ The [CI workflow](.github/workflows/ci.yml) runs the unit tests and a core set o
 
 ## Portable release
 
-The portable release folder holds `START HERE.html`, `SHA256SUMS.txt`, `Documentation/`, `Reference Apps/`, the editable `prism-stage/` folder and `Prism Stage.zip`. From an up-to-date, clean checkout, rebuild and verify it with:
+The portable release folder holds `START HERE.html`, `SHA256SUMS.txt`, `Documentation/`, `Reference Apps/`, the editable `prism-stage/` folder and `Eidolarium.zip`. From an up-to-date, clean checkout, rebuild and verify it with:
 
 ```sh
-python3 tools/build-portable.py "/path/to/Prism Stage"      # Windows: py -3 tools\build-portable.py "C:\Apps\Prism Stage"
+python3 tools/build-portable.py "/path/to/Eidolarium"      # Windows: py -3 tools\build-portable.py "C:\Apps\Eidolarium"
 ```
 
-This replaces `prism-stage/` with the committed files (without `docs/history/`), writes `Prism Stage.zip`, regenerates `SHA256SUMS.txt` (skipping macOS `._*` files and any Git working copy inside the folder) and checks every checksum and every local link in `START HERE.html`. Add `--check` to verify an existing copy without changing it; the shipped `prism-stage/tools/build-portable.py` can verify the release it sits in.
+This replaces `prism-stage/` with the committed files (without `docs/history/`), writes `Eidolarium.zip`, regenerates `SHA256SUMS.txt` (skipping macOS `._*` files and any Git working copy inside the folder) and checks every checksum and every local link in `START HERE.html`. Add `--check` to verify an existing copy without changing it; the shipped `prism-stage/tools/build-portable.py` can verify the release it sits in.
 
 ## Third-party materials and licensing
 
-Original Prism Stage code and artwork are available under the [MIT License](LICENSE). Third-party material retains its own terms. This repository includes bundled playback libraries with their upstream MIT notices in `vendor/`, and the MediaPipe Tasks Vision runtime and two models (Apache License 2.0) in `vendor/mediapipe/`. Factory artwork, example presets, fonts, and imported format samples may have separate authorship or license terms. Review `RESEARCH.md`, `docs/`, and source attribution before redistribution. No blanket license is granted for third-party materials by this project README.
+Original Eidolarium code and artwork are available under the [MIT License](LICENSE). Third-party material retains its own terms. This repository includes bundled playback libraries with their upstream MIT notices in `vendor/`, and the MediaPipe Tasks Vision runtime and two models (Apache License 2.0) in `vendor/mediapipe/`. Factory artwork, example presets, fonts, and imported format samples may have separate authorship or license terms. Review `RESEARCH.md`, `docs/`, and source attribution before redistribution. No blanket license is granted for third-party materials by this project README.
 
 The comparison with the earlier Zonefire project and its preserved scaffold are kept in local copies under `docs/history/zonefire/`, which Git ignores and this repository does not publish.

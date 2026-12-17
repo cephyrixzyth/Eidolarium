@@ -94,8 +94,8 @@ export function createWebmMuxer({ video, audio = null }) {
       ]);
       const info = element(0x1549a966, [
         uint(0x2ad7b1, 1000000),
-        str(0x4d80, 'Prism Stage'),
-        str(0x5741, 'Prism Stage'),
+        str(0x4d80, 'Eidolarium'),
+        str(0x5741, 'Eidolarium'),
         float(0x4489, durationMs),
       ]);
       const tracks = [

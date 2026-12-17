@@ -110,7 +110,7 @@ def load_ndi():
         except AttributeError:
             continue
         return lib, ""
-    return None, "NDI runtime not found. Install NDI Tools (ndi.video/tools) and restart Prism Stage."
+    return None, "NDI runtime not found. Install NDI Tools (ndi.video/tools) and restart Eidolarium."
 
 
 class NdiOutput:
@@ -188,7 +188,7 @@ class SpoutOutput:
                 import SpoutGL  # type: ignore
                 self.module = SpoutGL
             except Exception:
-                self.error = "Spout needs the SpoutGL module: run  py -3 -m pip install SpoutGL glfw  and restart Prism Stage."
+                self.error = "Spout needs the SpoutGL module: run  py -3 -m pip install SpoutGL glfw  and restart Eidolarium."
                 return False
         return True
 
@@ -209,7 +209,7 @@ class SpoutOutput:
                     import glfw  # type: ignore  # noqa: F401
                 except ImportError:
                     self.error = ("Spout needs an OpenGL window from the glfw module: run  "
-                                  "py -3 -m pip install glfw  and restart Prism Stage.")
+                                  "py -3 -m pip install glfw  and restart Eidolarium.")
                     return False
                 self.window = hidden_gl_window()
             sender.setSenderName(name)
@@ -248,7 +248,7 @@ def hidden_gl_window():
     if not glfw.init():
         raise RuntimeError("OpenGL is not available")
     glfw.window_hint(glfw.VISIBLE, False)
-    window = glfw.create_window(16, 16, "Prism Stage Spout", None, None)
+    window = glfw.create_window(16, 16, "Eidolarium Spout", None, None)
     glfw.make_context_current(window)
     return window
 
@@ -278,7 +278,7 @@ class SyphonOutput:
                 import syphon.utils.raw  # type: ignore
                 self.module, self.np = syphon, numpy
             except Exception:
-                self.error = "Syphon needs the syphon-python module: run  python3 -m pip install syphon-python  and restart Prism Stage."
+                self.error = "Syphon needs the syphon-python module: run  python3 -m pip install syphon-python  and restart Eidolarium."
                 return False
         return True
 
@@ -328,7 +328,7 @@ class VideoOut:
     def __init__(self, outputs=None):
         self.outputs = outputs or {"ndi": NdiOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput()}
         self.enabled = {k: False for k in self.outputs}
-        self.name = "Prism Stage"
+        self.name = "Eidolarium"
         self.cond = threading.Condition()
         self.frame = None
         self.size = (0, 0)
@@ -345,7 +345,7 @@ class VideoOut:
             return
         name = cfg.get("name")
         if isinstance(name, str) and name.strip():
-            self.name = "".join(c for c in name.strip() if c.isprintable())[:63] or "Prism Stage"
+            self.name = "".join(c for c in name.strip() if c.isprintable())[:63] or "Eidolarium"
         with self.cond:
             for key in self.outputs:
                 if key in cfg:

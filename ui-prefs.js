@@ -62,9 +62,9 @@ export function preferWebGpuPower(power, gpu = globalThis.navigator?.gpu) {
   gpu.requestAdapter = wrapped;
 }
 
-// "• Show · Prism Stage" while edits wait to be saved; "Saving…" while a large
+// "• Show · Eidolarium" while edits wait to be saved; "Saving…" while a large
 // show writes; a warning when the last save failed.
-export function titleText(name, status, base = 'Prism Stage') {
+export function titleText(name, status, base = 'Eidolarium') {
   const show = (name || '').trim() || 'Studio session';
   if (status === 'pending') return '\u2022 ' + show + ' \u00b7 ' + base;
   if (status === 'saving') return 'Saving\u2026 ' + show + ' \u00b7 ' + base;
@@ -72,7 +72,7 @@ export function titleText(name, status, base = 'Prism Stage') {
   if (status === 'opening') return 'Opening\u2026 \u00b7 ' + base;
   return show + ' \u00b7 ' + base;
 }
-export function createTitleStatus({ name, enabled, doc = globalThis.document, base = 'Prism Stage' }) {
+export function createTitleStatus({ name, enabled, doc = globalThis.document, base = 'Eidolarium' }) {
   let status = 'saved';
   const sync = () => {
     if (!doc) return;

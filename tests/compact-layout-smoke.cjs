@@ -27,7 +27,7 @@ async function test() {
     await workspace.waitFor();
     assert.equal(await workspace.textContent(), 'Settings');
     await withinViewport(page.getByRole('link', { name: 'Operator guide' }));
-    await page.getByRole('link', { name: 'Prism Stage', exact: true }).click();
+    await page.getByRole('link', { name: 'Eidolarium', exact: true }).click();
     await page.getByRole('heading', { name: 'Live stage', exact: true }).waitFor();
     let allowPresetModule;
     const presetModuleReady = new Promise((resolve) => {

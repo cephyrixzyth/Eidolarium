@@ -120,7 +120,7 @@ export function createRemote({
   const sources = sourcePool(getFrame);
   let defaults = validateNetworkSettings(settings);
   container.innerHTML = `<details class="lan-panel"><summary>Network projectors</summary>
-    <p>On the projector computer, run Prism Stage locally and open <a href="receiver.html" target="_blank" rel="noopener">the receiver</a> at the same local address. Both computers must be on the same reachable network.</p>
+    <p>On the projector computer, run Eidolarium locally and open <a href="receiver.html" target="_blank" rel="noopener">the receiver</a> at the same local address. Both computers must be on the same reachable network.</p>
     <p>Select a projector in the mapping controls above, create its offer, then exchange the two pairing codes. Repeat for each computer.</p>
     <fieldset class="lan-settings"><legend>Stream settings</legend>
     <label>Profile<select data-lan="profile"></select></label>

@@ -26,7 +26,7 @@ export function bridgeConfig(v) {
       mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
     },
-    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], name: v['video.name'] || 'Prism Stage' },
+    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], name: v['video.name'] || 'Eidolarium' },
   };
 }
 

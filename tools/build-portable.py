@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Build or verify the portable Prism Stage release folder. Standard library only.
+"""Build or verify the portable Eidolarium release folder. Standard library only.
 
 The release folder holds START HERE.html, SHA256SUMS.txt, Documentation/,
-Reference Apps/, the editable prism-stage/ folder and Prism Stage.zip.
+Reference Apps/, the editable prism-stage/ folder and Eidolarium.zip.
 
-    py -3 tools/build-portable.py "C:\\Apps\\Prism Stage"          (Windows)
-    python3 tools/build-portable.py "/Volumes/USB/Prism Stage"    (macOS, Linux)
+    py -3 tools/build-portable.py "C:\\Apps\\Eidolarium"          (Windows)
+    python3 tools/build-portable.py "/Volumes/USB/Eidolarium"    (macOS, Linux)
 
 A build copies the committed files of this Git checkout into prism-stage/,
-writes Prism Stage.zip from that folder, regenerates SHA256SUMS.txt for the
+writes Eidolarium.zip from that folder, regenerates SHA256SUMS.txt for the
 whole release and then verifies it. --check only verifies: every manifest entry
 exists and matches, no release file is missing from the manifest, and every
 local link in START HERE.html resolves.
@@ -26,7 +26,7 @@ from html.parser import HTMLParser
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 STUDIO = "prism-stage"
-ZIP_NAME = "Prism Stage.zip"
+ZIP_NAME = "Eidolarium.zip"
 MANIFEST = "SHA256SUMS.txt"
 START = "START HERE.html"
 # Repository files that are not part of the portable studio.

@@ -1,6 +1,6 @@
 # Remote control, lights and projectors
 
-Prism Stage can be driven from other devices and can drive lights and projectors. All of this goes through the small control bridge built into `launch.py`, so start the studio with `python launch.py` (or the launch shortcut) on the computer running the show. Without the launcher, for example when the files are opened from another web server, the panels say the bridge is not running and nothing else changes.
+Eidolarium can be driven from other devices and can drive lights and projectors. All of this goes through the small control bridge built into `launch.py`, so start the studio with `python launch.py` (or the launch shortcut) on the computer running the show. Without the launcher, for example when the files are opened from another web server, the panels say the bridge is not running and nothing else changes.
 
 Open **Settings** and scroll to **Connection status**, **Remote control and OSC**, **Projectors (PJ-Link)**, **Light fixtures** and **Lights (DMX)**. Every option is saved on this computer and travels in an exported rig file.
 
@@ -18,12 +18,12 @@ settings again on its own; there is no need to reload.
 ## Phone and tablet remote
 
 1. Turn on **Phone and tablet remote**. The default port is 4864.
-2. **Connection status** shows the address to open, such as `http://192.168.1.20:4864/`, and the PIN. The PIN changes each time Prism Stage starts unless you set your own **Remote PIN** (4 to 12 digits).
+2. **Connection status** shows the address to open, such as `http://192.168.1.20:4864/`, and the PIN. The PIN changes each time Eidolarium starts unless you set your own **Remote PIN** (4 to 12 digits).
 3. On the phone, open the address on the same Wi-Fi network and enter the PIN, or scan the **QR code** under the address with the phone's camera: it opens the remote already paired with the current PIN (the PIN travels in the part of the address after `#`, which the phone keeps to itself and clears once read). With sign-in on, the code opens the sign-in page.
 
 The remote has Go, Back and Cut, blackout, fade, freeze, play, tap tempo, autopilot, strobe, scene stepping, the A/B decks, the master dimmer and crossfader, all eight macros, every cue, a scene grid and a text field for the lyrics overlay. **Every action** lists the remaining keyboard actions. The scene grid shows the active playlist, else scenes rated three stars or more, else the scenes in the cue list. A small picture of the program refreshes up to the rate set in **Picture on the remote**.
 
-When sign-in is on (`--accounts`), the remote asks for a Prism Stage name and password instead of the PIN, and **Connection status** says so instead of showing a PIN. The phone stays signed in until you tap **Sign out** on it, and anyone with an account can run the show from it. Eight wrong passwords for one name pause sign-in for that name for up to 15 minutes. The remote port has no HTTPS, so the password crosses the network in plain text: use it on a network you trust, or through a VPN.
+When sign-in is on (`--accounts`), the remote asks for a Eidolarium name and password instead of the PIN, and **Connection status** says so instead of showing a PIN. The phone stays signed in until you tap **Sign out** on it, and anyone with an account can run the show from it. Eight wrong passwords for one name pause sign-in for that name for up to 15 minutes. The remote port has no HTTPS, so the password crosses the network in plain text: use it on a network you trust, or through a VPN.
 
 Without sign-in, anyone on the network who knows the PIN can run the show. Eight wrong PINs from one device lock it out for a minute. The remote port serves only the remote page and its PIN-checked commands, never the studio, files or settings. Turn the remote off when you do not need it. Your computer's firewall may ask to allow Python on the network the first time.
 
@@ -147,7 +147,7 @@ The assistant can read the show state (scene, cue list, tempo, dimmer, macros an
 
 ## Lights (DMX)
 
-Prism Stage sends colour taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, to lights and LED controllers that receive either protocol directly, or over DDP to WLED and other pixel controllers.
+Eidolarium sends colour taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, to lights and LED controllers that receive either protocol directly, or over DDP to WLED and other pixel controllers.
 
 1. In **Light fixtures**, choose **Add light**, **Add LED strip** or **Add moving head**.
 2. Set the type, universe and start address to match the fixture's DMX mode. Types are RGB, RGBW (white is taken from the colour), Dimmer + RGB, RGB + dimmer, dimmer only, and LED strips of up to 1,020 RGB pixels. A strip longer than its universe has room for runs on into the next universes, 170 pixels to a universe, the way pixel controllers number them; the card lists where each part lands. Change **Colour order** for strips wired GRB and similar.

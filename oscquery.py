@@ -1,7 +1,7 @@
 """OSCQuery for the OSC listener: a JSON description of every /prism address,
 served over HTTP on the same port number as OSC (TCP instead of UDP), so
 TouchDesigner, Chataigne, Vezér and Open Stage Control can list and browse
-Prism's controls without typing addresses. Spec:
+Eidolarium's controls without typing addresses. Spec:
 https://github.com/Vidvox/OSCQueryProposal
 
 Optional: when the `zeroconf` package is installed, the service is also
@@ -123,10 +123,10 @@ def build_tree(state=None, actions=None):
             a["id"]: _node("/prism/action/" + a["id"], "i", WRITE, a.get("label") or a["id"], None, 0, 1)
             for a in action_list if isinstance(a, dict) and isinstance(a.get("id"), str) and a["id"].isidentifier()
         })
-    return _container("/", "Prism Stage", {"prism": _container("/prism", "Prism Stage controls", prism)})
+    return _container("/", "Eidolarium", {"prism": _container("/prism", "Eidolarium controls", prism)})
 
 
-def host_info(osc_port, name="Prism Stage"):
+def host_info(osc_port, name="Eidolarium"):
     return {
         "NAME": name,
         "OSC_PORT": osc_port,
@@ -206,7 +206,7 @@ class OscQueryServer:
             return
         try:
             address = socket.gethostbyname(socket.gethostname())
-            info = ServiceInfo("_oscjson._tcp.local.", "Prism Stage._oscjson._tcp.local.",
+            info = ServiceInfo("_oscjson._tcp.local.", "Eidolarium._oscjson._tcp.local.",
                                addresses=[socket.inet_aton(address)], port=self.port)
             self.zeroconf = Zeroconf()
             self.zeroconf.register_service(info)

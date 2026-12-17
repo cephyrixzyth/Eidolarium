@@ -1,4 +1,4 @@
-# Performing with Prism Stage
+# Performing with Eidolarium
 
 This guide covers the performance tools added after the November 2026 review of other VJ and show tools: audio tuning, tempo, cue timing, scene marks, master effects, text overlays, timecode, gamepads, recording options and getting Prism into OBS, Zoom or NDI. For presenting on one computer, macros, LFOs and A/B decks, see [single-machine.md](single-machine.md).
 
@@ -228,7 +228,7 @@ Shaders with buffers come in as a Shadertoy JSON export (the format the Shaderto
 
 ## Prism into OBS, Zoom, streams and NDI
 
-Prism Stage can send NDI, Spout and Syphon itself through the launcher; see [Sharing the picture with other video software](integrations.md#sharing-the-picture-with-other-video-software). OBS is still the route into Zoom, Teams, Meet and streams, and works without installing anything in Prism:
+Eidolarium can send NDI, Spout and Syphon itself through the launcher; see [Sharing the picture with other video software](integrations.md#sharing-the-picture-with-other-video-software). OBS is still the route into Zoom, Teams, Meet and streams, and works without installing anything in Prism:
 
 1. Open a projector window (**O**) or use **Present here** in a browser window without fullscreen.
 2. In OBS, add a **Window Capture** (macOS: *macOS Screen Capture* with the window) of that projector window. Crop the title bar if needed.

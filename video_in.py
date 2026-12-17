@@ -92,7 +92,7 @@ def load_ndi_receive():
             free_audio.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiAudioFrame)]
             free_audio.restype = None
         return lib, ""
-    return None, "NDI runtime not found. Install NDI Tools (ndi.video/tools) and restart Prism Stage."
+    return None, "NDI runtime not found. Install NDI Tools (ndi.video/tools) and restart Eidolarium."
 
 
 def copy_rows(data, width, height, stride):
@@ -256,7 +256,7 @@ class NdiInput:
                     if self.audio:
                         bandwidth = NDI_BANDWIDTH_AUDIO_ONLY
                     create = NdiRecvCreate(NdiSource(want[0].encode("utf-8"), None), NDI_COLOR_RGBX_RGBA,
-                                           bandwidth, False, b"Prism Stage")
+                                           bandwidth, False, b"Eidolarium")
                     recv = lib.NDIlib_recv_create_v3(ctypes.byref(create))
                     watching = want
                     if not recv:

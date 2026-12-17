@@ -568,7 +568,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
     actions.append(file);
     button(actions, 'Download pair .milk2', () => {
       try {
-        download(encodeDouble(conf), 'Prism pair.milk2');
+        download(encodeDouble(conf), 'Eidolarium pair.milk2');
         status.textContent = conf.spriteSource
           ? 'Pair exported with its sprite reference. Supply its image beside the MilkDrop installation under the referenced path.'
           : 'Exported both decks and the spatial blend.';

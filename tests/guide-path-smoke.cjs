@@ -1,4 +1,4 @@
-// Run against a locally served Prism Stage with Playwright available.
+// Run against a locally served Eidolarium with Playwright available.
 const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 (async () => {

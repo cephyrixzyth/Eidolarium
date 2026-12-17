@@ -46,7 +46,7 @@ async function test() {
     await p.fill('#setting-bridge-remotePort', String(remotePort));
     await p.press('#setting-bridge-remotePort', 'Tab');
     await p.check('#setting-bridge-remoteEnabled');
-    await p.locator('.cx-pin', { hasText: 'Sign in with a Prism Stage name and password' }).waitFor();
+    await p.locator('.cx-pin', { hasText: 'Sign in with a Eidolarium name and password' }).waitFor();
     const pin = await p.evaluate(async () => (await (await fetch('/api/info')).json()).pin);
     assert.equal(pin, null, 'the PIN is not shown when it is not used');
 

@@ -46,7 +46,7 @@ test('the MIDI router reports what each message did', () => {
   assert.equal(router.receive([0x90, 36, 100]), 'Next cue (already held)', 'a held note fires once');
   assert.equal(router.receive([0x80, 36, 0]), 'Next cue (release)');
   assert.equal(router.receive([0xb0, 8, 1]), 'not mapped');
-  assert.equal(router.receive([0xc0, 1]), 'not used by Prism');
+  assert.equal(router.receive([0xc0, 1]), 'not used by Eidolarium');
   router.learn('hue');
   assert.equal(router.receive([0x90, 40, 1]), 'Learn is waiting', 'a macro learns only from a CC');
   assert.equal(router.receive([0xb0, 9, 64]), 'learned for Hue');

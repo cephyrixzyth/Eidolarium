@@ -492,7 +492,7 @@ export const SECTIONS = [
       { key: 'video.ndi', label: 'Share over NDI', type: 'bool', default: false },
       { key: 'video.spout', label: 'Share over Spout (Windows)', type: 'bool', default: false },
       { key: 'video.syphon', label: 'Share over Syphon (macOS)', type: 'bool', default: false },
-      { key: 'video.name', label: 'Source name', type: 'text', default: 'Prism Stage', max: 63,
+      { key: 'video.name', label: 'Source name', type: 'text', default: 'Eidolarium', max: 63,
         help: 'The name other apps list for this picture.' },
       { key: 'video.size', label: 'Picture size', type: 'select', default: '1280',
         options: [['640', '640 × 360'], ['960', '960 × 540'], ['1280', '1280 × 720'], ['1920', '1920 × 1080']],
@@ -628,7 +628,7 @@ export function readSettingsImport(text) {
   const data = JSON.parse(text);
   if (data?.format !== 'prism-stage-settings' || !data.settings ||
       typeof data.settings !== 'object' || Array.isArray(data.settings))
-    throw new Error('This is not a Prism Stage settings file.');
+    throw new Error('This is not a Eidolarium settings file.');
   return data;
 }
 
