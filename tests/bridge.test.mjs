@@ -251,6 +251,10 @@ test('remote commands route to the studio and refuse unknown ones', () => {
   assert.equal(routeCommand({ type: 'clip', layer: null, slot: null }, withClips), '');
   assert.match(routeCommand({ type: 'clip', layer: 0, slot: 7 }, withClips), /no clip in slot 8/);
   assert.deepEqual(clips, [[0, 2], [null, null], [0, 7]]);
+  const columns = [];
+  const withColumns = { ...withClips, clipColumn: (c) => (columns.push(c), '') };
+  assert.equal(routeCommand({ type: 'clip', column: 2 }, withColumns), '');
+  assert.deepEqual(columns, [2]);
   assert.deepEqual(calls, [
     ['run', 'blackout'],
     ['set', 'look.hue', 90],

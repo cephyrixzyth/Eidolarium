@@ -57,6 +57,8 @@ class OscQueryTest(unittest.TestCase):
         self.assertIsNotNone(oscquery.find(tree, "/prism/clip/22/10"))
         self.assertIsNone(oscquery.find(tree, "/prism/clip/22/11"))
         self.assertIsNotNone(osc_to_command("/prism/clip/22/10", [1]))
+        self.assertEqual(osc_to_command("/prism/clip/column/3", [1]), {"type": "clip", "column": 2})
+        self.assertIsNone(osc_to_command("/prism/clip/column/0", [1]))
         tree = oscquery.build_tree({"clipLayers": 99, "clipColumns": True})
         self.assertIsNone(oscquery.find(tree, "/prism/clip/4/1"), "an impossible size falls back to 3 x 8")
 

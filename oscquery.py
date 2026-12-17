@@ -112,6 +112,9 @@ def build_tree(state=None, actions=None):
         slots["stop"] = _node("/prism/clip/%d/stop" % layer, "i", WRITE, "Stop layer %d" % layer, None, 0, 1)
         clips[str(layer)] = _container("/prism/clip/%d" % layer, "Clip layer %d" % layer, slots)
     clips["stop"] = _node("/prism/clip/stop", "i", WRITE, "Stop every clip layer", None, 0, 1)
+    clips["column"] = _container("/prism/clip/column", "Launch a whole column", {
+        str(c): _node("/prism/clip/column/%d" % c, "i", WRITE, "Launch column %d on every layer" % c, None, 0, 1)
+        for c in range(1, columns + 1)})
     prism["clip"] = _container("/prism/clip", "Clip layers", clips)
     audio = state.get("audio") if isinstance(state.get("audio"), dict) else {}
     prism["audio"] = _container("/prism/audio", "What the studio hears (sent as feedback)", {

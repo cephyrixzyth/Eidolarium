@@ -115,6 +115,8 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Control-source priorities.** Settings › Remote control and OSC › *When two sources move the same control* picks an order for the studio, MIDI, OSC, the phone remote and REST/MCP. The source earlier in the order keeps a control (a macro, a scene control, the crossfader or a look slider) while it is moving it; a lower source's changes to that control are ignored until it has been still for *Hold a control for*. Your own hands on the studio always win. A line under the performance panel shows who holds which control and the last change that was ignored. Off (the default) means the last change wins, as before.
 
+**Column launch.** The row of ▶ buttons above the clip grid starts one column: every layer with a clip in that slot starts it, following each clip's start setting. A clip already playing keeps playing, and layers with an empty slot are left as they are. Untick *Starts with its column* in a clip's settings to leave it out. OSC `/prism/clip/column/3` and REST `{"type": "clip", "column": 2}` (counting from 0) do the same.
+
 **Control hotkeys.** With a slider focused, *D* resets it to its default, *R* sets a random value and *L* locks or unlocks it. The same actions are in its right-click menu. Undo brings back the value before a random pick.
 
 **Multiview** (a Live stage panel, off until you tick *Show*): small live monitors of the program, deck B and every clip layer, at 5, 10 or 15 fps of their own, so one glance shows what each source is doing. Idle sources are dimmed. It pauses while the panel is collapsed, hidden or scrolled away, and can pop out to a second screen.

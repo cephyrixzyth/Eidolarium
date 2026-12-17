@@ -85,6 +85,10 @@ def clean_command(cmd):
         layer, slot = cmd.get("layer"), cmd.get("slot")
         def index(x, n):
             return x is None or (isinstance(x, int) and not isinstance(x, bool) and 0 <= x < n)
+        # Column launch: {"type": "clip", "column": 2} starts slot 3 on every layer.
+        column = cmd.get("column")
+        if column is not None:
+            return {"type": "clip", "column": column} if index(column, MAX_CLIP_SLOTS) else None
         if index(layer, MAX_CLIP_LAYERS) and index(slot, MAX_CLIP_SLOTS) and not (layer is None and slot is not None):
             return {"type": "clip", "layer": layer, "slot": slot}
         return None
@@ -216,10 +220,13 @@ def osc_to_command(address, args):
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
     # Clip layers: /prism/clip/2/5 plays layer 2 slot 5 (again stops it),
-    # /prism/clip/2/stop stops layer 2, /prism/clip/stop stops every layer.
+    # /prism/clip/2/stop stops layer 2, /prism/clip/stop stops every layer,
+    # /prism/clip/column/3 launches column 3.
     if parts[:1] == ["clip"] and pressed:
         if len(parts) == 2 and parts[1] == "stop":
             return clean_command({"type": "clip", "layer": None, "slot": None})
+        if len(parts) == 3 and parts[1] == "column" and parts[2].isdigit():
+            return clean_command({"type": "clip", "column": int(parts[2]) - 1})
         if len(parts) == 3 and parts[1].isdigit():
             layer = int(parts[1]) - 1
             if parts[2] == "stop":
