@@ -5,6 +5,7 @@ import { createMappedOutput } from './projection.js';
 import { icon } from './icons.js';
 import { ACTIONS, eventCode, keyLabel, lookFilter, tapTempo, typingTarget, SLIDER_KEYS } from './settings.js';
 import { audioTempoActive, autopilotStep, beatInfo } from './tempo-clock.js';
+import { audioOutputs, createMetronome, nudgeAnchor } from './metronome.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -195,13 +196,100 @@ export function createLocalStage({
   const detectInfo = el('small', 'ls-detect-info');
   detectInfo.id = 'tempo-detect-info';
   detectInfo.hidden = true;
-  tempoRow.append(tapBtn, bpmOut, detectBtn, beatLight, autoBtn, detectInfo);
+  // Beat tools: hold a nudge to run the beat 5% early or late, sync the
+  // downbeat to now, and a metronome click on its own output.
+  const beatTools = el('div', 'ls-beat-tools');
+  let nudging = 0,
+    nudgeAt = 0;
+  const nudgeBtn = (id, text, label, direction) => {
+    const b = el('button', 'secondary ls-nudge', text);
+    b.type = 'button';
+    b.id = id;
+    b.title = label + ' (hold)';
+    b.setAttribute('aria-label', label);
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      b.setPointerCapture?.(e.pointerId);
+      nudging = direction;
+      nudgeAt = performance.now();
+    });
+    const end = () => {
+      if (!nudging) return;
+      anchor = nudgeAnchor(anchor, nudging, performance.now() - nudgeAt);
+      nudging = 0;
+      metronome?.resync();
+    };
+    b.addEventListener('pointerup', end);
+    b.addEventListener('pointercancel', end);
+    // A keyboard press nudges by a twentieth of a beat.
+    b.addEventListener('click', (e) => {
+      if (e.detail) return;
+      anchor -= (direction * 60000) / v()['tempo.bpm'] / 20;
+      metronome?.resync();
+    });
+    return b;
+  };
+  const syncBtn = el('button', 'secondary ls-sync', '1');
+  syncBtn.type = 'button';
+  syncBtn.id = 'beat-sync';
+  syncBtn.title = 'Make now the first beat of the bar';
+  syncBtn.setAttribute('aria-label', 'Sync the downbeat to now');
+  syncBtn.addEventListener('click', () => {
+    anchor = performance.now();
+    lastBeat = 0;
+    metronome?.resync();
+  });
+  const clickBtn = el('button', 'secondary ls-click', 'Click');
+  clickBtn.type = 'button';
+  clickBtn.id = 'metronome';
+  clickBtn.title = 'Metronome click on every beat (accented on the downbeat)';
+  const clickOut = el('select', 'ls-click-output');
+  clickOut.id = 'metronome-output';
+  clickOut.setAttribute('aria-label', 'Metronome output');
+  const OUTPUT_KEY = 'prism-stage.metronome-output.v1';
+  let metronome = null;
+  const savedOutput = () => {
+    try {
+      return localStorage.getItem(OUTPUT_KEY) || '';
+    } catch {
+      return '';
+    }
+  };
+  async function fillOutputs() {
+    const outs = await audioOutputs();
+    const keep = savedOutput();
+    clickOut.replaceChildren(new Option('Default output', ''), ...outs.filter((o) => o.id !== 'default').map((o) => new Option(o.label, o.id)));
+    clickOut.value = outs.some((o) => o.id === keep) ? keep : '';
+    clickOut.hidden = !outs.length;
+  }
+  clickOut.addEventListener('change', () => {
+    try {
+      localStorage.setItem(OUTPUT_KEY, clickOut.value);
+    } catch {}
+    metronome?.configure({ sink: clickOut.value });
+  });
+  clickBtn.addEventListener('click', () => {
+    const next = !v()['tempo.click'];
+    settings.set('tempo.click', next);
+    if (next) void fillOutputs();
+    sync();
+  });
+  beatTools.append(
+    nudgeBtn('beat-nudge-back', '−', 'Nudge the beat later', -1),
+    syncBtn,
+    nudgeBtn('beat-nudge-fwd', '+', 'Nudge the beat earlier', 1),
+    clickBtn,
+    clickOut,
+  );
+  clickOut.hidden = true;
+  tempoRow.append(tapBtn, bpmOut, detectBtn, beatLight, autoBtn, beatTools, detectInfo);
   function tap() {
     const now = performance.now();
     const result = tapTempo(taps, now);
     taps = result.taps;
     anchor = now;
     lastBeat = 0;
+    metronome?.resync();
     if (result.bpm) {
       settings.set('tempo.bpm', result.bpm);
       // A tapped tempo is a deliberate override of automatic detection.
@@ -226,6 +314,15 @@ export function createLocalStage({
   function tickTempo(now) {
     const values = v();
     const beatMs = 60000 / values['tempo.bpm'];
+    if (nudging) {
+      anchor = nudgeAnchor(anchor, nudging, now - nudgeAt);
+      nudgeAt = now;
+    }
+    if (values['tempo.click']) {
+      metronome ??= createMetronome();
+      metronome.configure({ sink: savedOutput(), pan: values['tempo.clickPan'], level: values['tempo.clickLevel'] });
+      metronome.tick(now, anchor, beatMs, values['tempo.beatsPerBar'] || 4);
+    } else if (metronome?.running) metronome.stop();
     const beat = Math.floor((now - anchor) / beatMs);
     const phase = ((now - anchor) % beatMs) / beatMs;
     beatLight.classList.toggle('on', phase < 0.18);
@@ -679,6 +776,8 @@ export function createLocalStage({
     speedOut.textContent = hudSpeed.textContent = speedText;
     bpmOut.textContent = (Math.round(values['tempo.bpm'] * 10) / 10) + ' BPM';
     autoBtn.setAttribute('aria-pressed', String(values['tempo.autopilot']));
+    clickBtn.setAttribute('aria-pressed', String(!!values['tempo.click']));
+    if (!values['tempo.click']) clickOut.hidden = true;
     detectBtn.disabled = !audioTempoActive(values['tempo.source'], true);
     detectBtn.setAttribute('aria-pressed', String(audioTempoActive(values['tempo.source'], values['tempo.detect'])));
     tapBtn.title = 'Tap tempo' + shortcutFor('tap');

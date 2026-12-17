@@ -4,6 +4,7 @@ import { accentWarning } from './contrast.js';
 import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { WEIGHTINGS } from './audio-weighting.js';
 import { PRIORITY_OPTIONS } from './control-priority.js';
+import { CLICK_PANS } from './metronome.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -289,6 +290,11 @@ export const SECTIONS = [
       { key: 'tempo.lead', label: 'Picture runs late by', type: 'range', min: 0, max: 300, step: 5, default: 0, unit: 'ms',
         help: 'Projector or LED processor delay. Beat-synced cue changes, autopilot, clip launches and beat ramps run this much early, so they land on the beat in the room.' },
       { key: 'tempo.beatsPerBar', label: 'Beats per bar', type: 'number', min: 2, max: 12, step: 1, default: 4 },
+      { key: 'tempo.click', label: 'Metronome click', type: 'bool', default: false,
+        help: 'Clicks on every beat, higher on the downbeat. Choose its output beside the Click button on the Live stage (headphones, say).' },
+      { key: 'tempo.clickPan', label: 'Click plays on', type: 'select', default: 'both', options: CLICK_PANS,
+        help: 'One channel only lets you keep the click in one ear of a cue mix.' },
+      { key: 'tempo.clickLevel', label: 'Click level', type: 'range', min: 0, max: 1, step: 0.05, default: 0.6, unit: '%' },
       { key: 'tempo.autopilot', label: 'Autopilot changes scenes on the beat', type: 'bool', default: false },
       { key: 'tempo.beats', label: 'Change every', type: 'select', default: '32',
         options: [['4', '4 beats (1 bar)'], ['8', '8 beats (2 bars)'], ['16', '16 beats (4 bars)'], ['32', '32 beats (8 bars)'], ['64', '64 beats (16 bars)']] },

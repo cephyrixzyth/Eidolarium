@@ -1214,3 +1214,23 @@ button.secondary {
   padding: 2px 4px;
   font-size: 11px;
 }
+
+/* Beat nudge, downbeat sync and metronome click (metronome.js). */
+.ls-beat-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ls-beat-tools .ls-nudge,
+.ls-beat-tools .ls-sync {
+  min-width: 28px;
+  padding-inline: 6px;
+}
+.ls-beat-tools .ls-click[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ls-click-output {
+  max-width: 10rem;
+  font-size: 11px;
+}
