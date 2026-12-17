@@ -123,6 +123,8 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Picture-in-picture.** In a clip's settings, *Size %* below 100 shrinks the clip into a box over the program and *Place* puts it in a corner, along an edge or in the centre (with a small margin). Fit applies inside the box. Use it for a camera or a logo box over the show, with a clip layer as the downstream key.
 
+**Spatial mix.** Open *Spatial mix* under the clip grid to see each clip layer as a numbered dot on a circle. Drag a dot toward the centre to bring the layer up and out to the edge to take it away; the small inner ring is full strength. It moves the same opacity as the layer's slider, and arrow keys step it by 5%.
+
 **Beat nudge, downbeat sync and metronome.** Beside the tempo on the Live stage, hold *−* or *+* to run the beat 5% late or early until it lines up with the music, without changing the BPM (a keyboard press nudges a twentieth of a beat). *1* makes now the first beat of the bar. *Click* plays a metronome, higher on the downbeat; pick its output (headphones, say) in the menu beside it, and in Settings › Tempo choose one channel only and its level. Under them a 16-step phrase counter (four bars) lights the current beat, and the Tap button flashes in tempo.
 
 **Control hotkeys.** With a slider focused, *D* resets it to its default, *R* sets a random value and *L* locks or unlocks it. The same actions are in its right-click menu. Undo brings back the value before a random pick.

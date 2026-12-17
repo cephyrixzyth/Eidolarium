@@ -4,6 +4,7 @@
 import { verdict as flashVerdict } from './flash-scan.js';
 import { announce } from './announce.js';
 import { SAMPLE_LENGTHS, firstEmptySlot } from './live-sampler.js';
+import { mountSpatialMix } from './spatial-mix.js';
 import { labelTarget, applyLabelColor, openLabelMenu } from './labels.js';
 import {
   CLIP_BLENDS,
@@ -82,6 +83,20 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   inspector.id = 'clip-inspector';
   inspector.hidden = true;
   panel.append(title, hint, rows, inspector, file);
+  const spatialHost = el('div', 'clip-spatial-host');
+  panel.insertBefore(spatialHost, inspector);
+  const spatial = mountSpatialMix(spatialHost, {
+    getGrid,
+    label: (i) => getGrid().layers[i]?.name || 'Layer ' + (i + 1),
+    setOpacity(i, value) {
+      const grid = getGrid();
+      if (!grid.layers[i]) return;
+      grid.layers[i].opacity = value;
+      const slider = rows.querySelector('#clip-opacity-' + (i + 1));
+      if (slider) slider.value = value;
+      change(grid, { live: true });
+    },
+  });
   host.append(panel);
 
   const posters = new Map();
@@ -356,6 +371,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     );
     renderSizeMenu(grid);
     renderInspector(grid, now);
+    spatial.render();
   }
   // One menu for the grid's size: the options that cannot apply are disabled.
   function renderSizeMenu(grid) {
