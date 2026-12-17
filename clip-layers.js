@@ -1,11 +1,14 @@
 // Clip layers: a grid of video loops beside the cue list that play over the
-// running scene. Each of the three layers holds up to eight clips and plays one
-// at a time, drawn over the program with its own opacity and blend mode. A clip
-// can start at once or on the next beat or bar. The grid is part of the show;
-// which clips are playing is not.
+// running scene. A new grid has three layers of eight slots; layers and columns
+// can be added (an imported Resolume composition brings its own). Each layer
+// plays one clip at a time, drawn over the program with its own opacity and
+// blend mode. A clip can start at once or on the next beat or bar. The grid is
+// part of the show; which clips are playing is not.
 
-export const CLIP_LAYERS = 3;
-export const CLIP_SLOTS = 8;
+export const CLIP_LAYERS = 3; // a new grid's layers
+export const CLIP_SLOTS = 8; // a new grid's columns
+export const MAX_CLIP_LAYERS = 32;
+export const MAX_CLIP_SLOTS = 32;
 // Canvas blend modes, with the names the panel shows.
 export const CLIP_BLENDS = [
   ['screen', 'Screen'],
@@ -78,15 +81,45 @@ export function compactClipOptions(o) {
   return Object.keys(kept).length ? kept : undefined;
 }
 
-export function defaultClipGrid() {
+export const emptyClipLayer = (columns = CLIP_SLOTS) => ({ opacity: 1, blend: 'screen', slots: Array(columns).fill(null) });
+export function defaultClipGrid(layers = CLIP_LAYERS, columns = CLIP_SLOTS) {
   return {
     launch: 'now',
-    layers: Array.from({ length: CLIP_LAYERS }, () => ({
-      opacity: 1,
-      blend: 'screen',
-      slots: Array(CLIP_SLOTS).fill(null),
-    })),
+    columns,
+    layers: Array.from({ length: layers }, () => emptyClipLayer(columns)),
   };
+}
+export const gridColumns = (grid) => grid.layers[0]?.slots.length || CLIP_SLOTS;
+// A copy of the grid with one more layer on top or one more column on the
+// right, or null at the limit.
+export function addClipLayer(grid) {
+  if (grid.layers.length >= MAX_CLIP_LAYERS) return null;
+  const next = structuredClone(grid);
+  next.layers.push(emptyClipLayer(gridColumns(grid)));
+  return next;
+}
+export function addClipColumn(grid) {
+  if (gridColumns(grid) >= MAX_CLIP_SLOTS) return null;
+  const next = structuredClone(grid);
+  for (const layer of next.layers) layer.slots.push(null);
+  next.columns = gridColumns(next);
+  return next;
+}
+// Removes an empty layer (never the last one), or returns null.
+export function removeClipLayer(grid, index) {
+  if (grid.layers.length <= 1 || grid.layers[index]?.slots.some(Boolean)) return null;
+  const next = structuredClone(grid);
+  next.layers.splice(index, 1);
+  return next;
+}
+// Removes the rightmost column when every layer has it empty, or returns null.
+export function removeClipColumn(grid) {
+  const n = gridColumns(grid);
+  if (n <= 1 || grid.layers.some((l) => l.slots[n - 1])) return null;
+  const next = structuredClone(grid);
+  for (const layer of next.layers) layer.slots.pop();
+  next.columns = n - 1;
+  return next;
 }
 
 // A clip asset as stored by media-assets.storeClip, or null.
@@ -109,17 +142,20 @@ function clipAsset(a) {
 // Reads a saved grid, keeping what is valid and filling the rest with defaults,
 // so an old show or a damaged entry never stops a show from opening.
 export function validateClipGrid(data) {
-  const grid = defaultClipGrid();
-  if (!data || typeof data !== 'object') return grid;
+  if (!data || typeof data !== 'object') return defaultClipGrid();
+  const layers = Array.isArray(data.layers) ? data.layers.slice(0, MAX_CLIP_LAYERS) : [];
+  // Shows saved before the grid could grow have no column count: eight.
+  const columns = Number.isInteger(data.columns) ? Math.min(MAX_CLIP_SLOTS, Math.max(1, data.columns)) : CLIP_SLOTS;
+  const grid = defaultClipGrid(layers.length || CLIP_LAYERS, columns);
   if (CLIP_LAUNCH.some(([id]) => id === data.launch)) grid.launch = data.launch;
-  const layers = Array.isArray(data.layers) ? data.layers : [];
   grid.layers.forEach((layer, i) => {
     const saved = layers[i];
     if (!saved || typeof saved !== 'object') return;
     if (Number.isFinite(saved.opacity)) layer.opacity = Math.min(1, Math.max(0, saved.opacity));
     if (CLIP_BLENDS.some(([id]) => id === saved.blend)) layer.blend = saved.blend;
+    if (typeof saved.name === 'string' && saved.name.trim()) layer.name = saved.name.trim().slice(0, 48);
     const slots = Array.isArray(saved.slots) ? saved.slots : [];
-    for (let k = 0; k < CLIP_SLOTS; k++) layer.slots[k] = clipAsset(slots[k]);
+    for (let k = 0; k < columns; k++) layer.slots[k] = clipAsset(slots[k]);
   });
   return grid;
 }
@@ -155,7 +191,8 @@ export function clipStep(t, { start, end, mode, backward = false }) {
 // media-assets.js); `delay(mode)` gives milliseconds to the next beat or bar.
 export function createClipPlayer({ load, delay = () => 0, onError = () => {}, onChange = () => {} }) {
   // Per layer: { slot, asset, clip, startAt, started }
-  const playing = Array(CLIP_LAYERS).fill(null);
+  // Grows with the grid; an empty entry means the layer is not playing.
+  const playing = [];
   let frozen = false;
 
   function release(i) {
@@ -226,14 +263,15 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     if (p && p.slot === slot && p.opts.trigger === 'piano') stop(layer);
   }
   function nextSlot(grid, layer, slot) {
-    for (let k = 1; k <= CLIP_SLOTS; k++) {
-      const s = (slot + k) % CLIP_SLOTS;
+    const n = grid.layers[layer].slots.length;
+    for (let k = 1; k <= n; k++) {
+      const s = (slot + k) % n;
       if (grid.layers[layer].slots[s]) return s;
     }
     return -1;
   }
   function stopAll() {
-    for (let i = 0; i < CLIP_LAYERS; i++) release(i);
+    for (let i = 0; i < playing.length; i++) release(i);
     onChange();
   }
 
@@ -248,7 +286,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   function draw(canvas, grid, { black = false, now = performance.now() } = {}) {
     let drew = false;
     const ctx = canvas.getContext('2d');
-    for (let i = 0; i < CLIP_LAYERS; i++) {
+    for (let i = 0; i < playing.length; i++) {
       const p = playing[i];
       if (!p?.clip) continue;
       const video = p.clip.video;
@@ -293,6 +331,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
         }
       }
       const layer = grid.layers[i];
+      if (!layer) continue;
       const alpha = layer.opacity * o.opacity;
       if (black || !alpha || video.readyState < 2) continue;
       ctx.save();
@@ -308,7 +347,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   // When the grid changes (a slot cleared or replaced, a new show), stop any
   // layer whose clip is no longer in its slot.
   function sync(grid) {
-    for (let i = 0; i < CLIP_LAYERS; i++) {
+    for (let i = 0; i < playing.length; i++) {
       const p = playing[i];
       if (p && grid.layers[i]?.slots[p.slot]?.hash !== p.asset.hash) release(i);
     }
@@ -325,7 +364,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     setFrozen,
     // { slot, waiting } per layer, or null when the layer is empty.
     state: () =>
-      playing.map((p) =>
+      Array.from(playing, (p) =>
         p
           ? {
               slot: p.slot,
@@ -347,7 +386,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     },
     active: () => playing.some(Boolean),
     dispose: () => {
-      for (let i = 0; i < CLIP_LAYERS; i++) release(i);
+      for (let i = 0; i < playing.length; i++) release(i);
     },
   };
 }

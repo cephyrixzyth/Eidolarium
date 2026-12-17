@@ -393,7 +393,10 @@ class OscTempoTests(unittest.TestCase):
         self.assertIsNone(osc_to_command("/prism/clip/2/5", [0.0]), "a button release does nothing")
         self.assertEqual(osc_to_command("/prism/clip/3/stop", []), {"type": "clip", "layer": 2, "slot": None})
         self.assertEqual(osc_to_command("/prism/clip/stop", []), {"type": "clip", "layer": None, "slot": None})
-        for bad in ("/prism/clip/4/1", "/prism/clip/1/9", "/prism/clip/0/1", "/prism/clip/x/1", "/prism/clip"):
+        # A grown grid: up to 32 layers of 32 slots.
+        self.assertEqual(osc_to_command("/prism/clip/22/8", []), {"type": "clip", "layer": 21, "slot": 7})
+        self.assertEqual(osc_to_command("/prism/clip/4/12", []), {"type": "clip", "layer": 3, "slot": 11})
+        for bad in ("/prism/clip/33/1", "/prism/clip/1/33", "/prism/clip/0/1", "/prism/clip/x/1", "/prism/clip"):
             self.assertIsNone(osc_to_command(bad, []), bad)
         self.assertIsNone(clean_command({"type": "clip", "layer": None, "slot": 2}))
         self.assertIsNone(clean_command({"type": "clip", "layer": True, "slot": 0}))
