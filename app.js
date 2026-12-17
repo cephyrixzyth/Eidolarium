@@ -47,6 +47,7 @@ import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
 import { createAutosave } from './autosave.js';
 import { createSettings, createAudioShaper, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
+import { createAudioDelay } from './drum-triggers.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
@@ -139,9 +140,11 @@ const signal = createInput($('audio-player'), (message) => {
 });
 // Sensitivity, gate and band weights from Settings apply to every consumer of the input.
 const rawSample = signal.sample,
-  shapeAudio = createAudioShaper();
+  shapeAudio = createAudioShaper(),
+  delayAudio = createAudioDelay();
 signal.sample = (t) => {
-  const shaped = shapeAudio(rawSample(t), perf ? perf.values() : settings.values(), t);
+  const v = perf ? perf.values() : settings.values();
+  const shaped = delayAudio(shapeAudio(rawSample(t), v, t), performance.now(), v['audio.delay'], t);
   // Tempo position for scenes and shaders (prismBeat): beat and bar phase, BPM.
   if (local) {
     const b = local.beatInfo();
@@ -2400,7 +2403,7 @@ function bridgeState() {
     crossfader: Math.round(perf.crossfader() * 1000) / 1000,
     macros: perf.macros(),
     audio: lastAudio
-      ? { level: level2(lastAudio.level), bass: level2(lastAudio.bass), mid: level2(lastAudio.mid), treble: level2(lastAudio.treble), hit: level2(lastAudio.hit) }
+      ? { level: level2(lastAudio.level), bass: level2(lastAudio.bass), mid: level2(lastAudio.mid), treble: level2(lastAudio.treble), hit: level2(lastAudio.hit), kick: level2(lastAudio.kick), snare: level2(lastAudio.snare), hat: level2(lastAudio.hat) }
       : null,
     beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),

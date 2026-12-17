@@ -42,6 +42,9 @@ export const SHAPES = [
   ['audio-highMid', 'Follow high mids (2-4 kHz)'],
   ['audio-air', 'Follow air (8-16 kHz)'],
   ['audio-hit', 'Follow beat hits'],
+  ['audio-kick', 'Follow kick drum'],
+  ['audio-snare', 'Follow snare'],
+  ['audio-hat', 'Follow hi-hat'],
 ];
 // Audio shapes push the target up from its set value as the band gets louder,
 // and leave it alone in silence. Rate and tempo sync do not apply to them.

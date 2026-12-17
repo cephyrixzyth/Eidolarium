@@ -269,7 +269,7 @@ def state_messages(state, previous):
     return out
 
 
-AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit")
+AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat")
 # Keys that change many times a second; a change in only these does not wake state readers.
 LIVE_KEYS = ("audio", "beat")
 

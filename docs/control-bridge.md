@@ -53,7 +53,7 @@ Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon are in [integrations.md
 
 Set **Send OSC feedback to** and its port to receive changes back: `/prism/scene`, `/prism/cue`, `/prism/bpm`, `/prism/dimmer`, `/prism/crossfader`, `/prism/speed`, `/prism/playing`, `/prism/blackout`, `/prism/autopilot`, `/prism/strobe`, `/prism/frozen` and `/prism/macro/1` to `/prism/macro/8`. Use them to light buttons and move faders on a control surface.
 
-The studio also sends the music it hears, five times a second while it changes: `/prism/audio/level`, `/prism/audio/bass`, `/prism/audio/mid`, `/prism/audio/treble` and `/prism/audio/hit` (0 to 1, after the gain and gate in Settings › Audio) and `/prism/beat` (the beat count, an integer). Lighting desks, TouchDesigner or an AI video setup can follow the same music as the visuals without a second audio input. For tight beat sync use Ableton Link instead; OSC feedback is only as fresh as its last update.
+The studio also sends the music it hears, five times a second while it changes: `/prism/audio/level`, `/prism/audio/bass`, `/prism/audio/mid`, `/prism/audio/treble`, `/prism/audio/hit`, and the drum triggers `/prism/audio/kick`, `/prism/audio/snare` and `/prism/audio/hat` (0 to 1, after the gain and gate in Settings › Audio) and `/prism/beat` (the beat count, an integer). Lighting desks, TouchDesigner or an AI video setup can follow the same music as the visuals without a second audio input. For tight beat sync use Ableton Link instead; OSC feedback is only as fresh as its last update.
 
 ### Controls for `/prism/set`
 

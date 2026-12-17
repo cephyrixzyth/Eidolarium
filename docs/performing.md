@@ -18,6 +18,10 @@ Every scene receives two new values: `hit`, a pulse that jumps to 1 on each dete
 
 LFOs can also follow four fixed bands that do not move with the crossovers: **sub bass** (20 to 60 Hz), **low mids** (250 to 500 Hz), **high mids** (2 to 4 kHz) and **air** (8 to 16 kHz). Pick them as the LFO shape, for example sub bass on scale and air on saturation.
 
+**Drum triggers:** besides the general hit, the studio listens for the **kick** (40 to 120 Hz), the **snare** (its 180 to 280 Hz body together with its 1.5 to 5 kHz crack) and the **hi-hat** (7 to 14 kHz). Each jumps to 1 on a hit and decays. Use them as LFO shapes (*Follow kick drum*), as sources on the Performance panel (link **Kick drum** to *Next cue* to change on every kick, or **Hi-hat** to a strobe), and over OSC (`/prism/audio/kick`, `snare`, `hat`). They share the **hit detection** threshold. They are estimates from the mixed signal, so a busy mix with a lot of low synth can fire the kick between drum hits; raise the threshold if it does.
+
+**Delay audio reactions** (*Settings › Audio response*, 0 to 500 ms) makes the visuals react later, for rooms where the sound is heard after the picture is seen (delay towers, a long wireless chain, a delayed stream). For the opposite case, a projector or LED processor that shows the picture late, use **Picture runs late by** under *Tempo*: beat-synced cue changes, the autopilot, clip launches on the beat and the beat ramps run that much early, so they land on the beat in the room.
+
 Shaders (ISF, Shadertoy and the Shader Lab) can read two more audio textures without declaring them:
 
 - `prismSpectrum`: 64 bands spaced evenly in pitch from 30 Hz to 16 kHz, so the low end gets as much room as the highs. Read it with `texture(prismSpectrum, vec2(x, 0.5)).r`.
