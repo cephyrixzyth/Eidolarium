@@ -80,11 +80,12 @@ def clean_command(cmd):
         return {"type": "tempo", "bpm": float(cmd["bpm"])}
     if kind == "clip":
         # Clip layers: play (or stop, if playing) a slot; slot None stops the
-        # layer; layer None stops every layer. Both count from 0.
+        # layer; layer None stops every layer. Both count from 0. The grid can
+        # grow to 32 x 32; the studio reports a layer or slot it does not have.
         layer, slot = cmd.get("layer"), cmd.get("slot")
         def index(x, n):
             return x is None or (isinstance(x, int) and not isinstance(x, bool) and 0 <= x < n)
-        if index(layer, 3) and index(slot, 8) and not (layer is None and slot is not None):
+        if index(layer, MAX_CLIP_LAYERS) and index(slot, MAX_CLIP_SLOTS) and not (layer is None and slot is not None):
             return {"type": "clip", "layer": layer, "slot": slot}
         return None
     if kind == "beat":
@@ -270,6 +271,9 @@ def state_messages(state, previous):
     return out
 
 
+# The largest clip grid (clip-layers.js MAX_CLIP_LAYERS / MAX_CLIP_SLOTS).
+MAX_CLIP_LAYERS = 32
+MAX_CLIP_SLOTS = 32
 AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat")
 # Keys that change many times a second; a change in only these does not wake state readers.
 LIVE_KEYS = ("audio", "beat")
