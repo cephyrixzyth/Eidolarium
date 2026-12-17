@@ -13,6 +13,7 @@ const paths = {
   controls:
     '<path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
   reset: '<path d="M4 10a8 8 0 1 1 .5 6M4 4v6h6"/>',
+  history: '<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5"/><path d="M12 8v4l3 2"/>',
   wave: '<path d="M2 12h3l2-6 3 13 3-16 3 14 2-7 2 2h2"/>',
   pause: '<path stroke-width="3" d="M8 5v14m8-14v14"/>',
   play: '<path d="m7 4 13 8-13 8z"/>',
