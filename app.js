@@ -5,7 +5,8 @@ import { createWorkshop } from './workshop.js';
 import { createEditor } from './editor.js';
 import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
-import { onSharedAudio } from './media-camera.js';
+import { onSharedAudio, setVideoFailoverSeconds, onVideoFailover } from './media-camera.js';
+import { createSilenceWatch } from './input-failover.js';
 import { mountAudiothecaInput } from './audiotheca-input.js';
 import { clipReferences, runShowPreflight } from './show-preflight.js';
 import { createFrameHealth } from './frame-health.js';
@@ -62,6 +63,9 @@ import {
   closeWarning,
   createWakeLock,
 } from './reliability.js';
+import { createFlashScans, decorateGallery as markFlashRisks, scanVideo } from './flash-scan.js';
+import { createRevisions, mountRevisions } from './revisions.js';
+import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
@@ -137,6 +141,19 @@ const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
 const settings = createSettings();
+const flashScans = createFlashScans();
+const silenceWatch = createSilenceWatch();
+setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
+settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
+flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
+createUiPrefs(settings);
+const gpuPower = powerPreference(settings.values());
+preferWebGpuPower(gpuPower);
+const titleStatus = createTitleStatus({
+  name: () => document.getElementById('show-name')?.value,
+  enabled: () => settings.get('ui.titleStatus'),
+});
+settings.subscribe((keys) => keys.includes('ui.titleStatus') && titleStatus.sync());
 const presence = createTabPresence();
 // Keeps rendering (and feeding projector windows) while the studio window is hidden.
 const frameHealth = createFrameHealth();
@@ -434,6 +451,7 @@ function persist(options, { quiet = false } = {}) {
   clearTimeout(saveTimer);
   if (!projection) return 'failed';
   const failed = () => {
+    titleStatus.set('failed');
     if (!quiet && !storageWarning) {
       notify('Local storage is full or unavailable. Export the show to keep these changes.');
       storageWarning = true;
@@ -444,6 +462,7 @@ function persist(options, { quiet = false } = {}) {
   const finish = (result) => {
     if (result === 'failed') return failed();
     if (result === 'stale') return result;
+    titleStatus.set('saved');
     storageWarning = false;
     if (result === 'saved-kept' && !quiet) {
       notify('The previous saved version was kept. Use Restore previous to switch back.');
@@ -456,7 +475,9 @@ function persist(options, { quiet = false } = {}) {
   };
   try {
     const result = autosave.save(JSON.stringify(showObject()), options);
-    return typeof result === 'string' ? finish(result) : result.then(finish, failed);
+    if (typeof result === 'string') return finish(result);
+    titleStatus.set('saving');
+    return result.then(finish, failed);
   } catch {
     return failed();
   }
@@ -466,6 +487,7 @@ function persist(options, { quiet = false } = {}) {
 function changed({ live = false } = {}) {
   if (cueHistory.track(state.cues)) syncUndo();
   autosave.touch();
+  if (titleStatus.status !== 'failed') titleStatus.set('pending');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(
     () => (live && window.requestIdleCallback ? requestIdleCallback(() => persist(), { timeout: 2000 }) : persist()),
@@ -591,6 +613,7 @@ async function openPackage(file, rev) {
 }
 function syncName() {
   $('show-name').style.width = Math.max(5, Math.min(30, $('show-name').value.length + 1)) + 'ch';
+  titleStatus.sync();
 }
 // The close guard is attached only while something live would stop, so an idle
 // studio closes and reloads without a prompt (and keeps the back/forward cache).
@@ -628,6 +651,7 @@ function outputSummary() {
   counter.parentElement.dataset.open = open + network > 0;
 }
 let lastAudioSignal = -Infinity, lastAudioMode;
+let audioFailover = null;
 // The newest shaped audio frame, for OSC feedback (/prism/audio/*, /prism/beat).
 let lastAudio = null;
 // Preflight Relink: the original file restores the clip as it was. A different
@@ -849,6 +873,7 @@ let buildingDeck = null,
   healTimer = 0;
 const healer = createContextHealer();
 trackGlContexts({
+  power: gpuPower,
   owner: () => buildingDeck,
   onLost(canvas) {
     if (!canvas.prismOwner || canvas.prismOwner !== mixer.active?.glOwner || healTimer) return;
@@ -1374,6 +1399,7 @@ function renderGallery() {
   });
   $('gallery').replaceChildren(...cards);
   marksUi?.decorate($('gallery'));
+  markFlashRisks($('gallery'), flashScans);
   highlight();
 }
 function refreshFamilies() {
@@ -1703,6 +1729,11 @@ function levelMeter(level) {
   }
 }
 function bind() {
+  // The skip link must not change the address: the hash picks the page.
+  document.querySelector('.skip-link')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    document.getElementById('main')?.focus();
+  });
   $('show-name').oninput = () => {
     syncName();
     changed();
@@ -1793,7 +1824,7 @@ function bind() {
   };
   $('add-cue').onclick = () => {
     if (state.cues.length >= 256) return notify('The cue list holds up to 256 entries.');
-    state.cues.push({ scene: state.scene, seconds: 20, controls: { ...state.controls } });
+    state.cues.push({ scene: state.scene, seconds: settings.get('defaults.cueSeconds'), controls: { ...state.controls } });
     renderCues();
     changed();
   };
@@ -1903,6 +1934,23 @@ function bind() {
       }
     },
   });
+  mountRevisions({
+    button: $('revisions-open'),
+    revisions: createRevisions({ store: snapshotStore, key: personalKey('prism-stage.revisions.v1') }),
+    showText: () => JSON.stringify(showObject()),
+    showName: () => $('show-name').value.trim() || 'Studio session',
+    async restore(text) {
+      const rev = ++showRevision;
+      try {
+        return await openShow(text, rev);
+      } catch (e) {
+        if (rev === showRevision) notify('The revision could not be opened. ' + e.message);
+        return false;
+      }
+    },
+    notify,
+    settings,
+  });
   $('recover').onclick = async () => {
     const copy = autosave.recovery();
     if (!copy) return syncRecovery();
@@ -1934,7 +1982,42 @@ function bind() {
   audioSource.addEventListener('focus', refreshNdiAudio);
   audioSource.addEventListener('pointerdown', refreshNdiAudio);
   refreshNdiAudio();
+  // Audio failover: a silent live input hands over to the backup, with a note
+  // beside the source menu and a button to go back.
+  const failNote = document.createElement('p');
+  failNote.id = 'audio-failover';
+  failNote.className = 'failover-note';
+  failNote.setAttribute('role', 'status');
+  failNote.hidden = true;
+  (audioSource.closest('label') || audioSource).after(failNote);
+  const sourceText = (value) => [...audioSource.options].find((o) => o.value === value)?.text || value;
+  audioFailover = async (backup) => {
+    const from = audioSource.value;
+    audioSource.value = backup;
+    await audioSource.onchange();
+    if (audioSource.value !== backup) return;
+    const when = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    failNote.textContent = sourceText(from) + ' went silent at ' + when + '. Now on ' + sourceText(backup) + '. ';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'text-button';
+    back.id = 'audio-failover-back';
+    back.textContent = 'Back to ' + sourceText(from);
+    back.onclick = async () => {
+      audioSource.value = from;
+      await audioSource.onchange();
+    };
+    failNote.append(back);
+    failNote.hidden = false;
+    notify('Audio input was silent: switched to ' + sourceText(backup) + '.');
+  };
+  onVideoFailover(({ to, ok, error }) => {
+    if (ok) notify('Live video dropped: switched to the backup input.');
+    else if (to) notify('Live video dropped and the backup could not start. ' + (error || ''));
+    else notify('Live video dropped. Choose a backup beside the live video source to switch automatically.');
+  });
   audioSource.onchange = async () => {
+    failNote.hidden = true;
     const next = audioSource.value;
     if (next === 'audiotheca') {
       $('audiotheca-input').open = true;
@@ -2210,6 +2293,8 @@ function animate(stamp) {
         lastAudioSignal = -Infinity;
       }
       if (a.level > 0.012) lastAudioSignal = performance.now();
+      if (silenceWatch.observe(signal.mode, a.level, performance.now(), settings.get('failover.audioSeconds'), settings.get('failover.audio')))
+        audioFailover?.(settings.get('failover.audio'));
       $('clock').textContent = clockString(time);
       updateCountdown();
       meterAge = 0;
@@ -2302,6 +2387,25 @@ async function start() {
       changed(options);
     },
     store: (file) => storeClip(file),
+    flashScans,
+    async scanClip(asset) {
+      const source = await prepareClip(asset);
+      if (!source?.blob) throw new Error('The clip is not on this computer.');
+      const url = URL.createObjectURL(source.blob);
+      try {
+        return await scanVideo(url, {
+          threshold: settings.get('safety.threshold'),
+          maxFlashes: settings.get('safety.maxFlashes'),
+        });
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    newOptions: () => ({
+      trigger: settings.get('defaults.clipTrigger'),
+      fit: settings.get('defaults.clipFit'),
+      end: settings.get('defaults.clipEnd'),
+    }),
     async poster(asset) {
       const source = await prepareClip(asset);
       return source?.poster ? source.poster.toDataURL('image/jpeg', 0.7) : '';
@@ -2342,6 +2446,8 @@ async function start() {
     settings,
     beatInfo: () => local?.beatInfo(),
     program: preview,
+    badgeHost: $('monitor-screen'),
+    flashScans,
     host: $('performance-host'),
     notify,
     invalidate: () => {
@@ -2476,7 +2582,7 @@ async function start() {
     },
     addVariantCue(controls) {
       if (state.cues.length >= 256) throw new Error('The cue list holds up to 256 entries.');
-      state.cues.push({ scene: state.scene, seconds: 20, controls: { ...controls } });
+      state.cues.push({ scene: state.scene, seconds: settings.get('defaults.cueSeconds'), controls: { ...controls } });
       renderCues();
       changed();
     },

@@ -616,10 +616,12 @@ export function createLocalStage({
   });
 
   // ── Shortcut help ──────────────────────────────────────────────────────
-  const help = el('div', 'ls-help');
+  // A modal <dialog>: focus stays inside while it is open and returns to where
+  // it was when it closes.
+  const help = el('dialog', 'ls-help');
   help.hidden = true;
-  help.setAttribute('role', 'dialog');
   help.setAttribute('aria-label', 'Keyboard shortcuts');
+  on(help, 'close', () => (help.hidden = true));
   function showHelp() {
     const values = v();
     const box = el('div', 'ls-help-box');
@@ -643,11 +645,17 @@ export function createLocalStage({
     box.append(head, list, edit);
     help.replaceChildren(box);
     help.hidden = false;
-    (presenting ? layer : document.body).append(help);
+    const host = presenting ? layer : document.body;
+    if (help.parentNode !== host) {
+      if (help.open) help.close();
+      host.append(help);
+    }
+    if (!help.open) help.showModal?.();
     box.querySelector('button')?.focus();
   }
   function hideHelp() {
     help.hidden = true;
+    if (help.open) help.close();
   }
   on(help, 'click', (e) => {
     if (e.target === help) hideHelp();
@@ -692,7 +700,6 @@ export function createLocalStage({
     infoCue.textContent = state.cue;
     layer.classList.toggle('ls-hide-cursor', values['present.hideCursor']);
     document.documentElement.style.setProperty('--accent', values['ui.accent']);
-    document.documentElement.classList.toggle('reduce-motion', values['ui.reduceMotion']);
     mini.dataset.corner = values['ui.miniCorner'];
     mini.style.width = values['ui.miniSize'] + 'px';
     const shortcut = shortcutFor;

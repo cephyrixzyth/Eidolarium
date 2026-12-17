@@ -364,53 +364,171 @@ export function strobeLit(seconds, hz, duty) {
   return p - Math.floor(p) < duty;
 }
 
-// Photosensitive flash guard. A flash is a pair of opposing luminance swings
-// larger than the threshold; guidance allows at most three per second. When a
-// new swing would exceed the budget, the guard returns a mix factor below 1 so
-// the caller blends toward the previous frame and the swing stays small.
+// Photosensitive flash guard, after the WCAG 2.3.1 / Harding method. A flash is
+// a pair of opposing brightness swings larger than the threshold; guidance
+// allows at most three per second. Three kinds of swing count:
+//  - general: the whole picture's average brightness changes;
+//  - area: a quarter or more of the picture changes the same way, even when
+//    the average barely moves (a flashing panel beside a steady one);
+//  - red: a quarter or more of the picture changes into or out of saturated red.
+// The frame arrives as a grid of cells (32 x 18 in the studio). When a swing
+// would exceed the budget, check() returns a mix factor below 1 so the caller
+// blends toward the previous frame and the swing stays small.
+export const FLASH_AREA = 0.25;
+export const RED_STEP = 20;
+
+// pixels: RGBA bytes. Returns per-cell luminance (0..1, sRGB-weighted) and the
+// WCAG red value (R - G - B) x 320 where the cell is saturated red, else 0.
+export function frameCells(pixels) {
+  const n = pixels.length >> 2;
+  const lum = new Float32Array(n),
+    red = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const r = pixels[i * 4] / 255,
+      g = pixels[i * 4 + 1] / 255,
+      b = pixels[i * 4 + 2] / 255;
+    lum[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const sum = r + g + b;
+    red[i] = sum > 0 && r / sum >= 0.8 ? Math.max(0, r - g - b) * 320 : 0;
+  }
+  return { lum, red };
+}
+
+const asCells = (x) =>
+  typeof x === 'number' ? { lum: Float32Array.of(x), red: Float32Array.of(0) } : { lum: x.lum, red: x.red || new Float32Array(x.lum.length) };
+
+// The strongest swing between what was shown and the new frame, by kind.
+// Returns { kind, dir, size } or null; size is in the units of the threshold.
+export function frameSwing(shown, cur, threshold, area = FLASH_AREA) {
+  const n = cur.lum.length;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += cur.lum[i] - shown.lum[i];
+  const mean = sum / n;
+  if (Math.abs(mean) > threshold) return { kind: 'general', dir: Math.sign(mean), size: Math.abs(mean), limit: threshold };
+  const share = (values, before, step) => {
+    let up = 0,
+      down = 0,
+      upSum = 0,
+      downSum = 0;
+    for (let i = 0; i < n; i++) {
+      const d = values[i] - before[i];
+      if (d > step) (up++, (upSum += d));
+      else if (d < -step) (down++, (downSum -= d));
+    }
+    if (n > 1 && Math.max(up, down) / n < area) return null;
+    if (n === 1 && !up && !down) return null;
+    return up >= down ? { dir: 1, size: upSum / up } : { dir: -1, size: downSum / down };
+  };
+  if (n > 1) {
+    const a = share(cur.lum, shown.lum, threshold);
+    if (a) return { kind: 'area', ...a, limit: threshold };
+  }
+  const r = share(cur.red, shown.red, RED_STEP);
+  if (r) return { kind: 'red', ...r, limit: RED_STEP };
+  return null;
+}
+
 export function createFlashGuard() {
-  let shown = null,
-    swings = [],
-    lastDir = 0;
+  let shown = null;
+  const tracks = { light: { swings: [], lastDir: 0 }, red: { swings: [], lastDir: 0 } };
+  let lastKind = null;
+  const clear = () => {
+    for (const t of Object.values(tracks)) {
+      t.swings = [];
+      t.lastDir = 0;
+    }
+  };
+  const blend = (cur, k) => {
+    for (const key of ['lum', 'red'])
+      for (let i = 0; i < cur[key].length; i++) shown[key][i] += (cur[key][i] - shown[key][i]) * k;
+  };
   return {
     reset() {
       shown = null;
-      swings = [];
-      lastDir = 0;
+      lastKind = null;
+      clear();
     },
     // Going dark (blackout) is always allowed and is not counted as a flash.
     dark() {
-      shown = 0;
-      lastDir = -1;
+      if (shown) {
+        shown.lum.fill(0);
+        shown.red.fill(0);
+      }
+      tracks.light.lastDir = -1;
+      tracks.red.lastDir = -1;
     },
     // True when one or two more swings within a second could engage the limiter,
     // so the caller should keep a copy of the last frame ready.
     armed(now, maxFlashes = 3) {
-      return swings.filter((t) => now - t < 1000).length >= maxFlashes * 2 - 2;
+      return Object.values(tracks).some((t) => t.swings.filter((s) => now - s < 1000).length >= maxFlashes * 2 - 2);
     },
-    // luminance in [0, 1]; returns k in (0, 1]: 1 shows the frame unchanged.
-    check(luminance, now, { maxFlashes = 3, threshold = 0.1 } = {}) {
-      if (shown === null) {
-        shown = luminance;
+    // The kind of the last swing that was softened: general, area or red.
+    get lastKind() {
+      return lastKind;
+    },
+    // frame: a luminance number in [0, 1], or frameCells() output.
+    // Returns k in (0, 1]: 1 shows the frame unchanged.
+    check(frame, now, { maxFlashes = 3, threshold = 0.1 } = {}) {
+      const cur = asCells(frame);
+      if (!shown || shown.lum.length !== cur.lum.length) {
+        shown = { lum: Float32Array.from(cur.lum), red: Float32Array.from(cur.red) };
+        clear();
         return 1;
       }
-      swings = swings.filter((t) => now - t < 1000);
-      const delta = luminance - shown;
-      if (Math.abs(delta) <= threshold) {
-        shown = luminance;
+      for (const t of Object.values(tracks)) t.swings = t.swings.filter((s) => now - s < 1000);
+      const swing = frameSwing(shown, cur, threshold);
+      if (!swing) {
+        blend(cur, 1);
         return 1;
       }
-      const dir = Math.sign(delta);
-      const opposing = dir !== lastDir;
-      if (opposing && swings.length + 1 > maxFlashes * 2) {
-        const k = (threshold * 0.9) / Math.abs(delta);
-        shown += delta * k;
+      const t = swing.kind === 'red' ? tracks.red : tracks.light;
+      const opposing = swing.dir !== t.lastDir;
+      if (opposing && t.swings.length + 1 > maxFlashes * 2) {
+        const k = (swing.limit * 0.9) / swing.size;
+        blend(cur, k);
+        lastKind = swing.kind;
         return k;
       }
-      if (opposing) swings.push(now);
-      lastDir = dir;
-      shown = luminance;
+      if (opposing) t.swings.push(now);
+      t.lastDir = swing.dir;
+      blend(cur, 1);
       return 1;
+    },
+  };
+}
+
+// Counts flashes without changing anything, for checking scenes and clips.
+// Returns the most flashes seen in any one-second window, by kind.
+export function createFlashMeter({ threshold = 0.1 } = {}) {
+  let shown = null;
+  const tracks = { general: [], area: [], red: [] };
+  const last = { light: 0, red: 0 };
+  const peak = { general: 0, area: 0, red: 0 };
+  let frames = 0;
+  return {
+    add(frame, now) {
+      const cur = asCells(frame);
+      frames++;
+      if (!shown) {
+        shown = { lum: Float32Array.from(cur.lum), red: Float32Array.from(cur.red) };
+        return;
+      }
+      const swing = frameSwing(shown, cur, threshold);
+      shown = { lum: Float32Array.from(cur.lum), red: Float32Array.from(cur.red) };
+      if (!swing) return;
+      const lane = swing.kind === 'red' ? 'red' : 'light';
+      if (swing.dir === last[lane]) return;
+      last[lane] = swing.dir;
+      const list = tracks[swing.kind];
+      list.push(now);
+      while (list.length && now - list[0] >= 1000) list.shift();
+      // Two opposing swings make one flash.
+      peak[swing.kind] = Math.max(peak[swing.kind], list.length / 2);
+    },
+    result(maxFlashes = 3) {
+      const worst = Math.max(peak.general, peak.area, peak.red);
+      const kinds = Object.keys(peak).filter((k) => peak[k] > maxFlashes);
+      return { frames, peak: { ...peak }, worst, risky: kinds.length > 0, kinds };
     },
   };
 }
