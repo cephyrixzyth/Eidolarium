@@ -1,6 +1,7 @@
 import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
+import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -121,6 +122,12 @@ export const SECTIONS = [
     title: 'Playback',
     description: 'How the program animates. Speed and dimmer are also on the Live stage.',
     items: [
+      { key: 'xfade.curve', label: 'A/B crossfader curve', type: 'select', default: 'linear', options: XFADE_CURVES,
+        help: 'How deck B rises as the fader moves. Smooth eases both ends; Cut switches at the middle.' },
+      { key: 'xfade.deadZone', label: 'A/B crossfader end dead zone', type: 'range', min: 0, max: 0.2, step: 0.01, default: 0.02, unit: '%',
+        help: 'Near either end the fader snaps to fully A or fully B, so a worn fader still reaches the end.' },
+      { key: 'xfade.blend', label: 'A/B crossfade blend', type: 'select', default: 'source-over', options: XFADE_BLENDS,
+        help: 'How deck B mixes over deck A as it fades in.' },
       { key: 'playback.speed', label: 'Animation speed', type: 'range', min: 0.1, max: 4, step: 0.05, default: 1, unit: '×' },
       { key: 'fx.crt', label: 'CRT screen', type: 'range', min: 0, max: 1, step: 0.01, default: 0, unit: '%' },
       { key: 'playback.fpsCap', label: 'Frame rate limit', type: 'select', default: '0',
