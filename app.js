@@ -68,6 +68,7 @@ import { createRevisions, mountRevisions } from './revisions.js';
 import { createClipboard, applyCueTiming } from './clipboard.js';
 import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
+import { announce } from './announce.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -1075,6 +1076,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   cueElapsed = 0;
   cueFadeSeconds = state.playing && !cue.keepLook ? fade : 0;
   syncSequence();
+  announce('Cue ' + (index + 1) + (cue.label ? ', ' + cue.label : '') + ': ' + (scene?.name || '') + ' live.');
   runCueSends(cue, index);
   if (rehearsing) {
     rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds);
@@ -1146,7 +1148,11 @@ function syncSequence() {
   $('cue-hold').textContent = cueHeld ? 'Resume timer' : 'Hold cue';
   $('cue-list')
     .querySelectorAll('.cue-row')
-    .forEach((row, i) => row.classList.toggle('active', i === cueIndex));
+    .forEach((row, i) => {
+      row.classList.toggle('active', i === cueIndex);
+      if (i === cueIndex) row.setAttribute('aria-current', 'true');
+      else row.removeAttribute('aria-current');
+    });
   updateCountdown();
 }
 function updateCountdown() {
@@ -1514,11 +1520,13 @@ function syncPlay() {
 }
 function togglePlay() {
   state.playing = !state.playing;
+  announce(state.playing ? 'Playing.' : 'Paused.');
   syncPlay();
   local?.sync();
 }
 function blackout() {
   state.blackout = !state.blackout;
+  announce(state.blackout ? 'Blackout on. All outputs are black.' : 'Blackout off.');
   mixer.display(state.blackout);
   // Redraw on the next frame so the master look applies even while paused.
   dirty = true;
