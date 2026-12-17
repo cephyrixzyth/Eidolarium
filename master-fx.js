@@ -27,6 +27,7 @@ uniform float pixel;
 uniform float trails;
 uniform float zoom;
 uniform float crt;
+uniform float vhs;
 uniform float slice;
 uniform float blocks;
 uniform float seed;
@@ -107,6 +108,15 @@ void main() {
       corrupt = 1.0;
     }
   }
+  // VHS: each line wobbles sideways, and a tracking band rolls down the picture.
+  float track = 0.0;
+  if (vhs > 0.0) {
+    float y = p.y;
+    p.x += sin(y * 180.0 + time * 7.0) * 0.0012 * vhs + (hash(vec2(floor(y * size.y), floor(time * 30.0))) - 0.5) * 0.002 * vhs;
+    float band = fract(time * 0.07);
+    track = smoothstep(0.035, 0.0, abs(y - band)) * vhs;
+    p.x += track * (hash(vec2(floor(y * size.y * 0.5), time)) - 0.5) * 0.06;
+  }
   if (pixel > 1.0) {
     vec2 cell = pixel / size;
     p = (floor(p / cell) + 0.5) * cell;
@@ -117,6 +127,17 @@ void main() {
     vec2 d = vec2(split / size.x * 40.0, 0.0);
     c = vec3(texture(program, p + d).r, texture(program, p).g, texture(program, p - d).b);
   } else c = texture(program, p).rgb;
+  if (vhs > 0.0) {
+    // Tape colour: the chroma smears to the right and lags the luma; the picture softens and gains grain.
+    vec2 off = vec2(3.0 / size.x, 0.0) * vhs;
+    vec3 smear = (texture(program, p - off).rgb + texture(program, p - off * 2.0).rgb + texture(program, p - off * 3.0).rgb) / 3.0;
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    vec3 chroma = smear - dot(smear, vec3(0.299, 0.587, 0.114));
+    c = mix(c, vec3(l) + chroma * 0.85, vhs);
+    c += (hash(gl_FragCoord.xy + time) - 0.5) * 0.12 * vhs;
+    c = mix(c, vec3(hash(vec2(gl_FragCoord.x * 0.3, time))), track * 0.5);
+    c *= 1.0 - 0.08 * vhs * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159));
+  }
   // Corrupted blocks lose colour depth and swap channels, like a damaged video stream.
   if (corrupt > 0.0) c = floor(c.gbr * 4.0 + 0.5) / 4.0;
   if (themeMix > 0.0) {
@@ -149,6 +170,7 @@ export function fxActive(v) {
     v['fx.trails'] > 0 ||
     v['fx.zoom'] !== 1 ||
     v['fx.crt'] > 0 ||
+    v['fx.vhs'] > 0 ||
     v['fx.slice'] > 0 ||
     v['fx.blocks'] > 0 ||
     v['fx.glitchHit'] > 0 ||
@@ -241,7 +263,7 @@ export function createMasterFx({ program, values, invalidate }) {
     const loc = gl.getAttribLocation(shader, 'pos');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['program', 'previous', 'size', 'time', 'mirror', 'segments', 'spin', 'split', 'pixel', 'trails', 'zoom', 'crt', 'slice', 'blocks', 'seed', 'theme', 'themeMix', 'dome', 'domeTilt', 'domeTurn'])
+    for (const n of ['program', 'previous', 'size', 'time', 'mirror', 'segments', 'spin', 'split', 'pixel', 'trails', 'zoom', 'crt', 'vhs', 'slice', 'blocks', 'seed', 'theme', 'themeMix', 'dome', 'domeTilt', 'domeTurn'])
       locs[n] = gl.getUniformLocation(shader, n);
     const texture = () => {
       const t = gl.createTexture();
@@ -297,6 +319,7 @@ export function createMasterFx({ program, values, invalidate }) {
     gl.uniform1f(locs.trails, v['fx.trails']);
     gl.uniform1f(locs.zoom, v['fx.zoom']);
     gl.uniform1f(locs.crt, v['fx.crt'] || 0);
+    gl.uniform1f(locs.vhs, v['fx.vhs'] || 0);
     gl.uniform1f(locs.slice, glitchAmount(v['fx.slice'], v['fx.glitchHit'], audio?.hit));
     gl.uniform1f(locs.blocks, glitchAmount(v['fx.blocks'], v['fx.glitchHit'] * 0.6, audio?.hit));
     // The pattern holds for a few frames at a time, then jumps.

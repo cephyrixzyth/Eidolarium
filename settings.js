@@ -192,6 +192,8 @@ export const SECTIONS = [
         help: 'Horizontal bands of the picture slide sideways.' },
       { key: 'fx.blocks', label: 'Glitch blocks', type: 'range', min: 0, max: 1, step: 0.01, default: 0, unit: '%',
         help: 'Square blocks jump out of place and lose colour, like a damaged video stream.' },
+      { key: 'fx.vhs', label: 'VHS tape', type: 'range', min: 0, max: 1, step: 0.01, default: 0, unit: '%',
+        help: 'Smeared colour, wobbling lines, grain and a tracking band that rolls down the picture.' },
       { key: 'fx.glitchHit', label: 'Glitch on hits', type: 'range', min: 0, max: 1, step: 0.01, default: 0, unit: '%',
         help: 'Adds slices and blocks on each detected hit in the music.' },
       { key: 'fx.theme', label: 'Colour theme', type: 'select', default: 'off',
