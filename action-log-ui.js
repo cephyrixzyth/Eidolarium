@@ -56,7 +56,7 @@ export function mountActionLog(host, { log, download, notify }) {
 
   exportBtn.onclick = () => {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    download(new Blob([toJsonLines(log.entries())], { type: 'application/x-ndjson' }), 'Prism Stage actions ' + stamp + '.jsonl');
+    download(new Blob([toJsonLines(log.entries())], { type: 'application/x-ndjson' }), 'Eidolarium actions ' + stamp + '.jsonl');
   };
   clearBtn.onclick = () => {
     log.clear();
