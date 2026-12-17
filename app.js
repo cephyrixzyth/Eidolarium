@@ -1723,6 +1723,11 @@ function levelMeter(level) {
   }
 }
 function bind() {
+  // The skip link must not change the address: the hash picks the page.
+  document.querySelector('.skip-link')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    document.getElementById('main')?.focus();
+  });
   $('show-name').oninput = () => {
     syncName();
     changed();
