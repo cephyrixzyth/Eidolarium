@@ -129,7 +129,7 @@ export function createMidiRouter(actions, onBinding = () => {}) {
     // Returns what the message did, in words, for the MIDI monitor.
     receive(bytes) {
       const m = decodeMidi(bytes);
-      if (!m) return 'not used by Prism';
+      if (!m) return 'not used by Eidolarium';
       if (m.kind === 'reset') {
         for (const [key, held] of down)
           if (
