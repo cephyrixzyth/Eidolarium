@@ -24,7 +24,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null, flashScans = null, scanClip = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null }) {
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -355,6 +355,40 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     );
     const marks = el('div', 'clip-inspector-marks');
     marks.append(markIn, markOut, reset, flashBtn, flashOut);
+    // Copy these clip settings, paste onto this clip or every clip on the layer.
+    if (clipboard) {
+      const copy = el('button', 'text-button', 'Copy settings');
+      copy.id = 'clip-copy';
+      const paste = el('button', 'text-button', 'Paste settings');
+      paste.id = 'clip-paste';
+      const pasteLayer = el('button', 'text-button', 'Paste to whole layer');
+      pasteLayer.id = 'clip-paste-layer';
+      paste.disabled = pasteLayer.disabled = !clipboard.has('clip-settings');
+      copy.onclick = () => {
+        clipboard.copy('clip-settings', cleanClipOptions(asset.opts));
+        notify('Copied the settings of ' + asset.name + '.');
+        render();
+      };
+      const pasteTo = (slots) =>
+        edit((g) => {
+          const opts = compactClipOptions(cleanClipOptions(clipboard.get('clip-settings') || {}));
+          for (const k of slots) {
+            const a = g.layers[layer].slots[k];
+            if (!a) continue;
+            if (opts) a.opts = { ...opts };
+            else delete a.opts;
+          }
+        });
+      paste.onclick = () => {
+        pasteTo([slot]);
+        notify('Pasted the clip settings onto ' + asset.name + '.');
+      };
+      pasteLayer.onclick = () => {
+        pasteTo(grid.layers[layer].slots.map((_, k) => k));
+        notify('Pasted the clip settings onto every clip in layer ' + (layer + 1) + '.');
+      };
+      marks.append(copy, paste, pasteLayer);
+    }
     inspector.replaceChildren(head, grid2, marks);
     inspector.hidden = false;
     tick();

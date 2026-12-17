@@ -714,3 +714,9 @@ input[type='range'][data-locked='true'] {
   font-weight: 400;
   color: var(--muted);
 }
+.cue-copy {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

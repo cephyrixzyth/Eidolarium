@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { ADVANCE, CURVES, TRANSITIONS } from './cue-timing.js';
 import { GL_TRANSITION_NAMES } from './gl-transition-names.js';
 import { MAX_SENDS, parseSendText, sendText } from './show-control.js';
+import { pickCueTiming } from './clipboard.js';
 
 let ids = 0;
 function field(labelText, control) {
@@ -24,7 +25,7 @@ function select(options, value) {
 const customised = (cue) =>
   cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined;
 
-export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null }) {
+export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null }) {
   const panelId = 'cue-opts-' + ++ids;
   const button = document.createElement('button');
   button.type = 'button';
@@ -218,5 +219,36 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
   );
   const trig = panel.querySelectorAll('.cue-opt-unit');
   trig[trig.length - 1].append(keep, ' Keep the current look (only send)');
+  // Copy this cue's timing (length, fade, curve, transition, advance, pre-wait)
+  // and paste it onto this cue or every cue.
+  if (clipboard && onPaste) {
+    const row = document.createElement('div');
+    row.className = 'cue-copy';
+    const mk = (text, title) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'text-button';
+      b.textContent = text;
+      b.title = title;
+      row.append(b);
+      return b;
+    };
+    const copy = mk('Copy timing', 'Copy this cue\'s length, fade, curve, transition, advance and pre-wait');
+    const paste = mk('Paste timing', 'Give this cue the copied timing');
+    const all = mk('Paste to all cues', 'Give every cue the copied timing');
+    copy.dataset.copy = 'cue-timing';
+    paste.dataset.paste = 'cue-timing';
+    all.dataset.pasteAll = 'cue-timing';
+    const sync = () => (paste.disabled = all.disabled = !clipboard.has('cue-timing'));
+    sync();
+    copy.onclick = () => {
+      clipboard.copy('cue-timing', pickCueTiming(cue));
+      sync();
+      onPaste(null, 'Copied the timing of cue ' + (index + 1) + '.');
+    };
+    paste.onclick = () => onPaste([index]);
+    all.onclick = () => onPaste('all');
+    panel.append(row);
+  }
   return { button, panel };
 }
