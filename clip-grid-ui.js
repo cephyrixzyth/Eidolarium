@@ -1,17 +1,19 @@
-// The clip layers panel on the live stage: three rows of eight video slots. Tap a
-// filled slot to play it over the scene (tap again to stop), tap an empty slot or
-// drop a video on any slot to fill it.
+// The clip layers panel on the live stage: rows of video slots, three rows of
+// eight to begin with. Tap a filled slot to play it over the scene (tap again to
+// stop), tap an empty slot or drop a video on any slot to fill it.
 import { verdict as flashVerdict } from './flash-scan.js';
 import {
   CLIP_BLENDS,
   CLIP_LAUNCH,
-  CLIP_LAYERS,
-  CLIP_SLOTS,
   CLIP_TRIGGERS,
   CLIP_FITS,
   CLIP_ENDS,
   cleanClipOptions,
   compactClipOptions,
+  addClipLayer,
+  addClipColumn,
+  removeClipLayer,
+  removeClipColumn,
 } from './clip-layers.js';
 
 const el = (tag, cls, text) => {
@@ -38,7 +40,11 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   launchLabel.append(launch);
   const stopAll = el('button', 'secondary', 'Stop all');
   stopAll.id = 'clip-stop-all';
-  tools.append(launchLabel, stopAll);
+  const sizeMenu = el('select');
+  sizeMenu.id = 'clip-grid-size';
+  sizeMenu.setAttribute('aria-label', 'Grid size');
+  sizeMenu.title = 'Add or remove layers and columns';
+  tools.append(launchLabel, sizeMenu, stopAll);
   title.append(heading, tools);
   const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it.');
   const file = el('input');
@@ -207,11 +213,16 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     launch.value = grid.launch;
     stopAll.disabled = !player.active();
     rows.replaceChildren(
-      ...Array.from({ length: CLIP_LAYERS }, (_, layer) => {
+      ...grid.layers.map((settings, layer) => {
         const row = el('div', 'clip-row');
-        const settings = grid.layers[layer];
         const head = el('div', 'clip-layer');
-        head.append(el('strong', null, 'Layer ' + (layer + 1)));
+        const label = el('strong', null, 'Layer ' + (layer + 1));
+        // An imported layer keeps its name from the other program.
+        if (settings.name) {
+          label.textContent = layer + 1 + ' ' + settings.name;
+          label.title = 'Layer ' + (layer + 1) + ': ' + settings.name;
+        }
+        head.append(label);
         const opacity = el('input');
         Object.assign(opacity, { type: 'range', min: 0, max: 1, step: 0.01, value: settings.opacity, id: 'clip-opacity-' + (layer + 1) });
         opacity.setAttribute('aria-label', 'Layer ' + (layer + 1) + ' opacity');
@@ -233,13 +244,54 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         stop.onclick = () => player.stop(layer);
         head.append(opacity, blend, stop);
         const slots = el('div', 'clip-slots');
-        for (let slot = 0; slot < CLIP_SLOTS; slot++) slots.append(slotButton(grid, layer, slot, now[layer]));
+        slots.style.setProperty('--clip-columns', settings.slots.length);
+        for (let slot = 0; slot < settings.slots.length; slot++) slots.append(slotButton(grid, layer, slot, now[layer]));
         row.append(head, slots);
         return row;
       }),
     );
+    renderSizeMenu(grid);
     renderInspector(grid, now);
   }
+  // One menu for the grid's size: the options that cannot apply are disabled.
+  function renderSizeMenu(grid) {
+    const emptyLayer = grid.layers.findLastIndex((l) => !l.slots.some(Boolean));
+    const options = [
+      ['', grid.layers.length + ' layers × ' + (grid.layers[0]?.slots.length || 0) + ' columns', true],
+      ['add-layer', 'Add a layer', !addClipLayer(grid)],
+      ['add-column', 'Add a column', !addClipColumn(grid)],
+      ['remove-layer', 'Remove an empty layer', emptyLayer < 0 || !removeClipLayer(grid, emptyLayer)],
+      ['remove-column', 'Remove the last column', !removeClipColumn(grid)],
+    ];
+    sizeMenu.replaceChildren(
+      ...options.map(([value, text, disabled]) => {
+        const o = new Option(text, value);
+        o.disabled = disabled && value !== '';
+        return o;
+      }),
+    );
+    sizeMenu.value = '';
+  }
+  sizeMenu.onchange = () => {
+    const grid = getGrid();
+    const action = sizeMenu.value;
+    sizeMenu.value = '';
+    const emptyLayer = grid.layers.findLastIndex((l) => !l.slots.some(Boolean));
+    const next =
+      action === 'add-layer'
+        ? addClipLayer(grid)
+        : action === 'add-column'
+          ? addClipColumn(grid)
+          : action === 'remove-layer'
+            ? removeClipLayer(grid, emptyLayer)
+            : action === 'remove-column'
+              ? removeClipColumn(grid)
+              : null;
+    if (!next) return render();
+    // A layer that moves down stops: its clip now belongs to another row.
+    if (action === 'remove-layer') player.stopAll();
+    edit((g) => Object.assign(g, next));
+  };
   // ── Clip inspector ─────────────────────────────────────────────────
   const field = (label, input) => {
     const l = el('label', 'clip-field');

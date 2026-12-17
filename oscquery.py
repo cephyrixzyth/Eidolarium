@@ -102,8 +102,13 @@ def build_tree(state=None, actions=None):
         for i, c in enumerate(cues[:99])
     })
     clips = {}
-    for layer in range(1, 4):
-        slots = {str(s): _node("/prism/clip/%d/%d" % (layer, s), "i", WRITE, "Play layer %d slot %d" % (layer, s), None, 0, 1) for s in range(1, 9)}
+    # The studio reports its grid size; before it has, a new grid's 3 x 8.
+    def size(key, default):
+        n = state.get(key)
+        return n if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 32 else default
+    columns = size("clipColumns", 8)
+    for layer in range(1, size("clipLayers", 3) + 1):
+        slots = {str(s): _node("/prism/clip/%d/%d" % (layer, s), "i", WRITE, "Play layer %d slot %d" % (layer, s), None, 0, 1) for s in range(1, columns + 1)}
         slots["stop"] = _node("/prism/clip/%d/stop" % layer, "i", WRITE, "Stop layer %d" % layer, None, 0, 1)
         clips[str(layer)] = _container("/prism/clip/%d" % layer, "Clip layer %d" % layer, slots)
     clips["stop"] = _node("/prism/clip/stop", "i", WRITE, "Stop every clip layer", None, 0, 1)
