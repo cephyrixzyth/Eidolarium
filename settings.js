@@ -182,6 +182,13 @@ export const SECTIONS = [
         options: [['off', 'Off'], ['ember', 'Ember'], ['ice', 'Ice'], ['acid', 'Acid'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['ultraviolet', 'Ultraviolet'], ['teal', 'Teal']],
         help: 'Recolours the program from shadows to highlights, so every scene shares one palette.' },
       { key: 'fx.themeMix', label: 'Colour theme amount', type: 'range', min: 0, max: 1, step: 0.01, default: 1, unit: '%' },
+      { key: 'fx.dome', label: 'Fulldome output', type: 'select', default: 'off',
+        options: [['off', 'Off'], ['wrap', 'Wrap round the dome'], ['front', 'Front screen']],
+        help: 'Turns the program into a domemaster for planetarium and dome projectors: a circle with the zenith in the middle and the front at the bottom edge. Pick the Dome 2K or Dome 4K resolution for a square output.' },
+      { key: 'fx.domeTilt', label: 'Dome screen tilt', type: 'range', min: 0, max: 60, step: 1, default: 20, unit: '°',
+        help: 'For Front screen: how far above the horizon the middle of the picture sits.' },
+      { key: 'fx.domeTurn', label: 'Dome turn', type: 'range', min: -180, max: 180, step: 1, default: 0, unit: '°',
+        help: 'Turns the picture round the dome, to line it up with the seating.' },
     ],
   },
   {

@@ -32,6 +32,9 @@ uniform float blocks;
 uniform float seed;
 uniform vec3 theme[3];
 uniform float themeMix;
+uniform int dome;
+uniform float domeTilt;
+uniform float domeTurn;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(41.37, 289.11)) + seed * 13.7) * 43758.5453);
@@ -48,8 +51,35 @@ vec2 kaleido(vec2 p) {
   return c / vec2(size.x / size.y, 1.0) + 0.5;
 }
 
+// Fulldome: turn the square output into a domemaster (a circle seen from below, zenith in the
+// middle, the front of the dome at the bottom edge). Returns false outside the dome or the picture.
+bool domeMap(inout vec2 p) {
+  vec2 q = (p - 0.5) * vec2(size.x / size.y, 1.0) * 2.0;
+  float r = length(q);
+  if (r > 1.0) return false;
+  float az = atan(q.x, -q.y) + domeTurn * 6.2831853;
+  if (dome == 1) {
+    // Wrap: the picture runs once around the dome, its top edge at the zenith.
+    p = vec2(fract(az / 6.2831853 + 0.5), 1.0 - r);
+    return true;
+  }
+  // Front: the picture is a flat screen 120 degrees wide, centred domeTilt above the horizon.
+  float th = r * 1.5707963;
+  vec3 d = vec3(sin(th) * sin(az), cos(th), sin(th) * cos(az));
+  float ct = cos(domeTilt), st = sin(domeTilt);
+  d = vec3(d.x, d.y * ct - d.z * st, d.y * st + d.z * ct);
+  if (d.z <= 0.01) return false;
+  vec2 s = d.xy / d.z / 1.7320508;
+  p = 0.5 + 0.5 * vec2(s.x, s.y * size.x / size.y);
+  return p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0;
+}
+
 void main() {
   vec2 p = uv;
+  if (dome > 0 && !domeMap(p)) {
+    color = vec4(0.0, 0.0, 0.0, 1.0);
+    return;
+  }
   // CRT: bend the picture like a curved tube; the corners outside it go black.
   if (crt > 0.0) {
     vec2 q = p * 2.0 - 1.0;
@@ -122,8 +152,14 @@ export function fxActive(v) {
     v['fx.slice'] > 0 ||
     v['fx.blocks'] > 0 ||
     v['fx.glitchHit'] > 0 ||
-    (v['fx.theme'] && v['fx.theme'] !== 'off' && v['fx.themeMix'] > 0)
+    (v['fx.theme'] && v['fx.theme'] !== 'off' && v['fx.themeMix'] > 0) ||
+    domeMode(v['fx.dome']) > 0
   );
+}
+
+// 0 off, 1 wrap the picture round the dome, 2 a front screen tilted up from the horizon.
+export function domeMode(value) {
+  return { wrap: 1, front: 2 }[value] || 0;
 }
 
 // Colour themes: a gradient map from shadows through midtones to highlights.
@@ -205,7 +241,7 @@ export function createMasterFx({ program, values, invalidate }) {
     const loc = gl.getAttribLocation(shader, 'pos');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['program', 'previous', 'size', 'time', 'mirror', 'segments', 'spin', 'split', 'pixel', 'trails', 'zoom', 'crt', 'slice', 'blocks', 'seed', 'theme', 'themeMix'])
+    for (const n of ['program', 'previous', 'size', 'time', 'mirror', 'segments', 'spin', 'split', 'pixel', 'trails', 'zoom', 'crt', 'slice', 'blocks', 'seed', 'theme', 'themeMix', 'dome', 'domeTilt', 'domeTurn'])
       locs[n] = gl.getUniformLocation(shader, n);
     const texture = () => {
       const t = gl.createTexture();
@@ -268,6 +304,9 @@ export function createMasterFx({ program, values, invalidate }) {
     const theme = themeColors(v['fx.theme']);
     gl.uniform1f(locs.themeMix, theme ? v['fx.themeMix'] : 0);
     if (theme) gl.uniform3fv(locs.theme, theme);
+    gl.uniform1i(locs.dome, domeMode(v['fx.dome']));
+    gl.uniform1f(locs.domeTilt, ((v['fx.domeTilt'] ?? 20) * Math.PI) / 180);
+    gl.uniform1f(locs.domeTurn, (v['fx.domeTurn'] || 0) / 360);
     // Draw into the other feedback texture (for trails), then to the screen surface.
     const target = feedback[1 - flip];
     if (v['fx.trails'] > 0) {

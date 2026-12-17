@@ -8,11 +8,11 @@ import { createMasterFx } from './master-fx.js';
 
 export const FX_KEYS = [
   'fx.mirror', 'fx.kaleido', 'fx.kaleidoSpin', 'fx.split', 'fx.splitAudio', 'fx.pixel', 'fx.trails',
-  'fx.zoom', 'fx.crt', 'fx.slice', 'fx.blocks', 'fx.glitchHit', 'fx.theme', 'fx.themeMix',
+  'fx.zoom', 'fx.crt', 'fx.slice', 'fx.blocks', 'fx.glitchHit', 'fx.theme', 'fx.themeMix', 'fx.dome', 'fx.domeTilt', 'fx.domeTurn',
 ];
 export const FX_OFF = {
   'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.kaleidoSpin': 0.1, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1,
-  'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.themeMix': 1,
+  'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.themeMix': 1, 'fx.dome': 'off', 'fx.domeTilt': 20, 'fx.domeTurn': 0,
 };
 const STARTER = [
   ['Clean', {}],
