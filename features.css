@@ -1185,3 +1185,11 @@ button.secondary {
 .multiview-tile.idle canvas {
   opacity: 0.5;
 }
+
+/* Control-source priorities: who holds a control right now. */
+.control-owner {
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  color: #f3d39f;
+  font-variant-numeric: tabular-nums;
+}

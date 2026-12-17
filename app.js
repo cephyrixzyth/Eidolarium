@@ -81,6 +81,7 @@ import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
 import { createBridge, routeCommand } from './bridge-client.js';
+import { PRIORITY_ORDERS, SOURCE_LABELS, controlKey, createArbiter, mountOwnerBadge } from './control-priority.js';
 import { createVideoShare } from './video-share.js';
 import { createBodyControl } from './body-control.js';
 import { mountBridgeStatus, mountLights, mountProjectors } from './connections-ui.js';
@@ -223,6 +224,14 @@ const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
 const settings = createSettings();
+// Control-source priorities: which of studio, MIDI, OSC, phone and REST/MCP keeps a control.
+let ownerBadge = null;
+const arbiter = createArbiter({
+  order: () => PRIORITY_ORDERS[settings.get('control.priority')] || [],
+  holdSeconds: () => settings.get('control.hold'),
+  onChange: () => ownerBadge?.refresh(),
+});
+const claimControl = (source, id) => arbiter.claim(source, controlKey(id));
 const flashScans = createFlashScans();
 const clipboard = createClipboard();
 const actionLog = createActionLog();
@@ -2526,7 +2535,7 @@ async function start() {
         onTimecode: (clock) => showClock.receive(clock),
         onClockPortChange: () => showClock.portChanged(),
         onRealtime: receiveMidiRealtime,
-        setControl,
+        setControl: (name, value) => claimControl('midi', 'control.' + name) && setControl(name, value),
         nextCue: () => jump(1),
         previousCue: () => jump(-1),
         toggleBlackout: blackout,
@@ -2676,6 +2685,7 @@ async function start() {
     settings,
     beatInfo: () => local?.beatInfo(),
     extraMods: sequencerMods,
+    claim: claimControl,
     program: preview,
     badgeHost: $('monitor-screen'),
     flashScans,
@@ -2701,6 +2711,21 @@ async function start() {
     setControl,
   });
   paramControls.attach();
+  // Your own hands on a slider always win and take the control over.
+  document.addEventListener(
+    'input',
+    (e) => {
+      if (!e.isTrusted || !e.target?.id) return;
+      const key = controlKey(e.target.id);
+      if (PERF_TARGET.has(key) || key.startsWith('macro.')) arbiter.take('studio', key);
+    },
+    true,
+  );
+  ownerBadge = mountOwnerBadge($('performance-host'), {
+    arbiter,
+    enabled: () => settings.get('control.priority') !== 'off',
+    label: (key) => (key.startsWith('macro.') ? perf.macros()[Number(key.slice(6)) - 1]?.name || 'Macro ' + key.slice(6) : PERF_TARGET.get(key)?.label || key),
+  });
   local = createLocalStage({
     settings,
     values: perf.values,
@@ -3195,7 +3220,13 @@ function mountConnections() {
     program: preview,
     notify,
     getState: bridgeState,
-    onCommand: (cmd) => routeCommand(cmd, api),
+    onCommand(cmd) {
+      // A phone, OSC or REST change to a control another source is holding is ignored.
+      const key = cmd?.type === 'macro' ? 'macro.' + (cmd.index + 1) : cmd?.type === 'set' ? cmd.target : '';
+      if (key && ['osc', 'remote', 'api'].includes(cmd.source) && !arbiter.claim(cmd.source, key))
+        return 'Held by ' + (SOURCE_LABELS[arbiter.lastHeld?.owner] || 'another source') + '.';
+      return routeCommand(cmd, api);
+    },
     onTempo: receiveExternalTempo,
   });
   settings.subscribe(sendTempoToLink);
