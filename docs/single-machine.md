@@ -79,6 +79,32 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Copy and paste** works between items of the same kind, with one clipboard per kind kept on this computer (so it also works between tabs): on a cue's gear panel, *Copy timing* takes its length, fade, curve, transition, advance and pre-wait, and *Paste timing* or *Paste to all cues* applies it; in a clip's settings (⋯), *Copy settings* then *Paste settings* or *Paste to whole layer*; on the Projection page, *Copy warp* / *Paste warp* (corner pins and mesh) and *Copy blend & tone* / *Paste blend & tone* between outputs.
 
+**Action log** (*Settings → Action log*) lists every button you press and control you change, one line each, and keeps the last 2,000 in this browser. *Export log* saves them as a `.jsonl` file (one JSON action per line, easy to read or compare as text). *Replay a log…* plays a file back here or on another computer with its original timing, or faster; steps whose button or control is not on the page are skipped and listed. Only your own actions are logged: MIDI, LFOs, OSC and the show itself are not, and neither is anything you type, passwords or sign-in.
+
+**Colour labels and names.** Right-click a cue row, a clip or a clip layer's name (or press the context-menu key on it) to rename it and give it one of six colours; double-click or press Enter on a layer name does the same. The colour shows as a bar on the cue, along the bottom of the clip and beside the layer, and is saved with the show. *No label* removes it.
+
+**Contrast and target sizes.** Field outlines meet 3:1 contrast against the panels, buttons and sliders are at least 24 px to hit, and on a touch screen (tablet, phone) they grow to 44 px. *Settings → Interface → Accent colour* warns when the chosen colour is too dark for focus rings and selections to stay visible.
+
+**Notes** (a panel on the Live stage) holds sticky notes saved with the show. Pin a note to a scene and it shows under the program monitor whenever that scene is live; pin it to a projector output and it shows at the top of the Projection page. *Lock* makes a note read-only so it isn't changed or deleted by mistake. Cues keep their own notes in each cue's options.
+
+**Simple view.** *Simple view* in the rail (or *Settings → Interface → View*) hides the Scene workshop and Preset editor, the effect looks, text, MIDI and recording panels, and the advanced settings sections, leaving play, cue and present. Nothing is turned off: hidden features keep running as set, and *Full view* brings everything back.
+
+**Splitter and layout files.** Drag the thin bar between the program monitor and the scene controls to resize them (arrow keys work when it has focus; double-click resets). The width is part of the Live stage layout, so a saved layout keeps it. *Layout → Export* saves your own layouts as a file, and *Import…* adds layouts from such a file on another computer.
+
+**Pop-out panels.** The window button on the cue list, clip layers, performance, effect looks, notes and text panels moves that panel into its own browser window, for a second screen. It is the same panel, so it stays live; closing the window or pressing *Bring back* returns it. Allow pop-ups for the studio's address the first time.
+
+**Screen readers.** Taking a cue, blackout, play/pause and clip starts and stops are spoken through a polite live region, so focus never moves. The running cue row is marked as current, sliders speak their value with its unit, and a clip slot says whether it is playing or queued for the next beat.
+
+**A/B crossfader response** (*Settings → Playback*). Pick a curve (Linear, Smooth, Fast start, Slow start, Cut at the middle), an end dead zone so a fader that stops just short of either end still lands fully on A or B, and how deck B blends over A (Fade, Add, Screen, Multiply, Difference). LFOs can also sync to dotted and triplet notes.
+
+**Video scopes** (a Live stage panel, off until you tick *Show*): a luma waveform, a vectorscope and an RGB histogram of the program, eight times a second, with the share of crushed blacks and clipped highlights. They pause while the panel is collapsed, hidden or scrolled away.
+
+**Audio triggers** (a Live stage panel): each trigger watches a drum (kick, snare, hat), a band (bass, mid, treble), the overall level or any hit, and when it rises through its threshold takes the next cue, launches a clip or stops all clips, then waits its hold-off before it can fire again. Triggers are saved with the show, but nothing fires until you tick *Armed*, and opening a show always leaves them disarmed.
+
+**Auto tempo reading.** While *Auto* tempo follows the audio, the tempo row shows the detected BPM, how sure the detector is, and the half- and double-time readings. If it locks onto the wrong one, narrow *Settings → Tempo → Detected tempo at least / at most* (drum and bass at 160-180, for example). *Follow only when at least this sure* sets how confident it must be before it changes the tempo.
+
+**Frequency weighting** (*Settings → Audio analysis*): A, C, D or ITU-R 468 weighting on the analyser, so bass, mid, treble and the spectrum follow how loud sounds seem rather than their raw energy. A tames sub rumble; C stays flatter for loud rooms.
+
 **Revisions** (in the sidebar) keeps versions of the show in this browser. Type a name and choose *Save revision* before a risky change; while the show changes, a checkpoint is also kept every 10 minutes (*Settings → Revisions* sets the interval and how many checkpoints to keep; named revisions are never pruned). *Restore* opens a version as the current show, and the show it replaces goes under *Restore previous*, so a restore can be undone. *Keep* names a checkpoint so it stays. Clips used by a revision are kept while the revision exists.
 
 **Input failover** (*Settings → Input failover*): if a live audio input (microphone, tab or system audio, computer audio, NDI audio or Audiotheca) stays silent for the chosen time, the studio switches to the backup input you picked, notes when and why beside the audio source menu, and offers *Back to …*. For live video, choose *If it drops, switch to* beside the live video source in the Media workshop: an unplugged camera or a stopped capture switches at once, and an NDI, Spout or Syphon source that stops sending switches after the set time.

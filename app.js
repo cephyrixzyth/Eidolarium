@@ -47,7 +47,7 @@ import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
 import { enhanceControls } from './param-controls.js';
 import { createControlHistory } from './control-history.js';
-import { mountStageLayout } from './stage-layout.js';
+import { mountStageLayout, popOutButton } from './stage-layout.js';
 import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
@@ -66,6 +66,13 @@ import {
 import { createFlashScans, decorateGallery as markFlashRisks, scanVideo } from './flash-scan.js';
 import { createRevisions, mountRevisions } from './revisions.js';
 import { createClipboard, applyCueTiming } from './clipboard.js';
+import { labelTarget, applyLabelColor } from './labels.js';
+import { mountNotes, noteText } from './notes.js';
+import { announce } from './announce.js';
+import { mountScopes } from './scopes.js';
+import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
+import { createActionLog } from './action-log.js';
+import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
@@ -78,7 +85,7 @@ import { TARGET as PERF_TARGET } from './performance-model.js';
 import { createPerformance } from './performance.js';
 import { createTabPresence } from './tab-presence.js';
 import { createFrameClock } from './frame-clock.js';
-import { createTempoDetector } from './tempo-detect.js';
+import { createTempoDetector, detectRange, tempoSummary } from './tempo-detect.js';
 import { mountAudioControls } from './audio-controls.js';
 import { audioTempoActive, createMidiClock } from './tempo-clock.js';
 import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cue-timing.js';
@@ -129,12 +136,68 @@ const state = {
   clockOrigin: '00:00:00:00',
   network: defaultNetworkSettings(),
   clipGrid: defaultClipGrid(),
+  notes: [],
+  audioTriggers: validateTriggers(null),
   plan: defaultPlan(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
   playing: true,
 };
 let planUi = null;
+let notesUi = null;
+let triggersUi = null;
+const triggerWatch = createTriggerWatch();
+// Audio threshold triggers (audio-triggers.js) acting on the show.
+function runAudioTriggers(audio, stamp) {
+  triggersUi?.paint(stamp);
+  for (const t of triggerWatch(state.audioTriggers, audio, stamp / 1000)) {
+    triggersUi?.flash(t);
+    try {
+      if (t.action === 'go') {
+        if (state.cues.length && state.playing) stepCue(1, state.fade, { manual: true });
+      } else if (t.action === 'clip') {
+        if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
+      } else if (t.action === 'stop-clips') clipPlayer.stopAll();
+    } catch (e) {
+      notify('Audio trigger: ' + e.message);
+    }
+  }
+}
+// Notes pinned to projector outputs, at the top of the Projection page.
+function showOutputNotes() {
+  const page = $('mapping-page');
+  let box = $('mapping-notes');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'mapping-notes';
+    box.className = 'mapping-notes';
+    page.prepend(box);
+  }
+  const outputs = projection?.serialize().outputs?.length || 1;
+  const lines = [];
+  for (let i = 0; i < Math.max(outputs, 16); i++) {
+    const text = noteText(state.notes, 'output:' + i);
+    if (text) lines.push(['Output ' + String(i + 1).padStart(2, '0'), text]);
+  }
+  box.replaceChildren(
+    ...lines.map(([name, text]) => {
+      const p = document.createElement('p');
+      p.className = 'cue-note';
+      const b = document.createElement('strong');
+      b.textContent = name + ': ';
+      p.append(b, text);
+      return p;
+    }),
+  );
+  box.hidden = !lines.length;
+}
+// Notes pinned to the live scene, under the program monitor.
+function showSceneNote() {
+  const text = noteText(state.notes, 'scene:' + state.scene);
+  const el = $('scene-note');
+  if (el.textContent !== text) el.textContent = text;
+  el.hidden = !text;
+}
 const controlHistory = createControlHistory({ notify: (m) => notify(m) });
 const paramControls = enhanceControls({ perf: () => perf, notify: (m) => notify(m) });
 const wake = createWakeLock();
@@ -144,11 +207,27 @@ const rigImport = applyPendingRig();
 const settings = createSettings();
 const flashScans = createFlashScans();
 const clipboard = createClipboard();
+const actionLog = createActionLog();
 const silenceWatch = createSilenceWatch();
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
 createUiPrefs(settings);
+// The rail's Simple view switch (Settings › Interface › View).
+function syncDepthButton() {
+  const simple = settings.get('ui.depth') === 'simple';
+  const b = $('ui-depth');
+  b.setAttribute('aria-pressed', String(simple));
+  b.querySelector('span').textContent = simple ? 'Full view' : 'Simple view';
+  b.setAttribute('aria-label', simple ? 'Show the full view' : 'Show the simple view');
+}
+$('ui-depth').onclick = () => {
+  const simple = settings.get('ui.depth') !== 'simple';
+  settings.set('ui.depth', simple ? 'simple' : 'full');
+  notify(simple ? 'Simple view: advanced pages, panels and settings are hidden, not turned off.' : 'Full view: every page, panel and setting is shown.');
+};
+settings.subscribe((keys) => keys.includes('ui.depth') && syncDepthButton());
+syncDepthButton();
 const gpuPower = powerPreference(settings.values());
 preferWebGpuPower(gpuPower);
 const titleStatus = createTitleStatus({
@@ -167,7 +246,11 @@ const frameClock = createFrameClock((stamp) => {
 });
 let ltcInput;
 const PAGE_KEY = 'prism-stage.page';
-const tempoDetector = createTempoDetector();
+let tempoDetector = createTempoDetector(detectRange(settings.get('tempo.detectMin'), settings.get('tempo.detectMax')));
+settings.subscribe((keys) => {
+  if (!keys.includes('tempo.detectMin') && !keys.includes('tempo.detectMax')) return;
+  tempoDetector = createTempoDetector(detectRange(settings.get('tempo.detectMin'), settings.get('tempo.detectMax')));
+});
 let tempoCheck = 0;
 // Crash-safe resume: the live position, written every couple of seconds.
 const LIVE_KEY = personalKey('prism-stage.live.v1');
@@ -444,6 +527,8 @@ function showObject() {
     projection: projection.serialize(),
     network: { ...state.network },
     clipGrid: state.clipGrid,
+    notes: state.notes,
+    audioTriggers: { list: state.audioTriggers.list },
     plan: state.plan,
   };
 }
@@ -976,6 +1061,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
   workshop?.refresh();
   perf?.sync();
   marksUi?.sync();
+  showSceneNote();
   changed();
 }
 function stopSequence() {
@@ -1016,6 +1102,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   cueElapsed = 0;
   cueFadeSeconds = state.playing && !cue.keepLook ? fade : 0;
   syncSequence();
+  announce('Cue ' + (index + 1) + (cue.label ? ', ' + cue.label : '') + ': ' + (scene?.name || '') + ' live.');
   runCueSends(cue, index);
   if (rehearsing) {
     rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds);
@@ -1087,7 +1174,11 @@ function syncSequence() {
   $('cue-hold').textContent = cueHeld ? 'Resume timer' : 'Hold cue';
   $('cue-list')
     .querySelectorAll('.cue-row')
-    .forEach((row, i) => row.classList.toggle('active', i === cueIndex));
+    .forEach((row, i) => {
+      row.classList.toggle('active', i === cueIndex);
+      if (i === cueIndex) row.setAttribute('aria-current', 'true');
+      else row.removeAttribute('aria-current');
+    });
   updateCountdown();
 }
 function updateCountdown() {
@@ -1137,6 +1228,24 @@ function renderCues() {
   const rows = state.cues.map((c, i) => {
     const row = node('li', 'cue-row'),
       name = sceneById(c.scene).name;
+    if (c.color) row.dataset.color = c.color;
+    labelTarget(row, () => ({
+      title: 'Cue ' + (i + 1),
+      name: c.label || '',
+      maxName: 72,
+      placeholder: name,
+      color: c.color,
+      onApply(next) {
+        if (next.name) c.label = next.name;
+        else delete c.label;
+        applyLabelColor(c, next.color);
+        if (c.color) row.dataset.color = c.color;
+        else delete row.dataset.color;
+        label.value = c.label || '';
+        describeLook();
+        changed();
+      },
+    }));
     const identity = node('div', 'cue-name');
     const label = node('input', 'cue-label');
     label.type = 'text';
@@ -1437,11 +1546,13 @@ function syncPlay() {
 }
 function togglePlay() {
   state.playing = !state.playing;
+  announce(state.playing ? 'Playing.' : 'Paused.');
   syncPlay();
   local?.sync();
 }
 function blackout() {
   state.blackout = !state.blackout;
+  announce(state.blackout ? 'Blackout on. All outputs are black.' : 'Blackout off.');
   mixer.display(state.blackout);
   // Redraw on the next frame so the master look applies even while paused.
   dirty = true;
@@ -1583,9 +1694,15 @@ function applyShow(show) {
     clockOrigin: show.clockOrigin,
     network: show.network,
     clipGrid: show.clipGrid,
+    notes: show.notes || [],
+    audioTriggers: show.audioTriggers || validateTriggers(null),
     plan: show.plan,
   });
+  triggersUi?.render();
   planUi?.render();
+  notesUi?.render();
+  showSceneNote();
+  showOutputNotes();
   clipPlayer.sync(state.clipGrid);
   clipUi?.render();
   cueHistory.reset(state.cues);
@@ -2137,6 +2254,7 @@ function followTempo(stamp, a) {
     if (tempoCheck) {
       tempoDetector.reset();
       tempoCheck = 0;
+      local.tempoInfo?.('');
     }
     return;
   }
@@ -2144,7 +2262,8 @@ function followTempo(stamp, a) {
   if (stamp - tempoCheck < 1000) return;
   tempoCheck = stamp;
   const r = tempoDetector.estimate();
-  if (!r.bpm || r.confidence < 0.35) return;
+  local.tempoInfo?.(tempoSummary(r));
+  if (!r.bpm || r.confidence < settings.get('tempo.detectConfidence')) return;
   if (Math.abs(r.bpm - settings.get('tempo.bpm')) >= 0.5) settings.set('tempo.bpm', Math.round(r.bpm * 2) / 2);
   local.alignBeat(r.beatAt * 1000);
   local.sync();
@@ -2265,6 +2384,7 @@ function animate(stamp) {
     if (state.playing) takes.tick(stamp);
     const a = signal.sample(time);
     lastAudio = a;
+    runAudioTriggers(a, stamp);
     perf.hear(a);
     followTempo(stamp, a);
     if ((state.playing || dirty) && local.shouldRender(stamp)) {
@@ -2392,6 +2512,38 @@ async function start() {
     .catch(() => {
       $('performance-midi').textContent = 'MIDI controls unavailable.';
     });
+  notesUi = mountNotes({
+    host: $('notes-host'),
+    getNotes: () => state.notes,
+    change(notes) {
+      state.notes = notes;
+      showSceneNote();
+      showOutputNotes();
+      changed();
+    },
+    currentScene: () => state.scene,
+    targets() {
+      const scenes = [...new Set([state.scene, ...state.cues.map((c) => c.scene)])];
+      const outputs = projection?.serialize().outputs?.length || 1;
+      return [
+        ...scenes.map((id) => ['scene:' + id, 'Scene: ' + sceneById(id).name]),
+        ...Array.from({ length: outputs }, (_, i) => ['output:' + i, 'Projector output ' + (i + 1)]),
+      ];
+    },
+    notify,
+  });
+  showOutputNotes();
+  mountScopes($('scopes-host'), { source: () => preview });
+  triggersUi = mountTriggers({
+    host: $('triggers-host'),
+    getTriggers: () => state.audioTriggers,
+    change(next) {
+      const listChanged = JSON.stringify(next.list) !== JSON.stringify(state.audioTriggers.list);
+      state.audioTriggers = next;
+      if (listChanged) changed();
+    },
+    level: (source) => lastAudio?.[source],
+  });
   clipUi = mountClipGrid({
     host: $('clip-grid-host'),
     player: clipPlayer,
@@ -2626,6 +2778,15 @@ async function start() {
   });
   mountConnections();
   mountSceneBenchmark();
+  mountActionLog(
+    addSettingsPanel($('settings-page'), {
+      id: 'action-log',
+      title: 'Action log',
+      description:
+        'Every button you press and control you change, one line each, kept in this browser (the last 2,000). Export it as a .jsonl file to read or compare as text, or replay a log here or on another computer with its original timing. Text you type, passwords and sign-in are never logged.',
+    }).content,
+    { log: actionLog, download, notify },
+  );
   mountTimeline();
   void mountXrStage($('xr-stage'), {
     getCanvas: () => $('program'),
@@ -2737,6 +2898,12 @@ async function start() {
   else if (rigImport === 'failed') notify('Could not apply the rig file. Check browser storage and try importing again.');
   else if (rigImport === 'partial') notify('Rig import failed and some previous settings could not be restored. Check the rig before going live.');
   mountStageLayout({ page: $('stage-page'), notify });
+  {
+    const cuePanel = document.querySelector('#cues-page > .cue-panel');
+    const pop = popOutButton(cuePanel, 'Cue list', notify);
+    pop.id = 'cue-popout';
+    cuePanel.querySelector('.panel-title').append(pop);
+  }
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
 }

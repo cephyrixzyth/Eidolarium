@@ -1,4 +1,5 @@
 import { readShowControl } from './show-control.js';
+import { validLabelColor } from './labels.js';
 // Per-cue timing options (QLab-style): own fade time and curve, transition,
 // how the cue advances, pre-wait, and operator notes. Plus a small scheduler
 // for takes that wait for pre-wait or the next beat/bar.
@@ -67,6 +68,10 @@ export function readCueOptions(c) {
   if (c.notes !== undefined) {
     if (typeof c.notes !== 'string' || c.notes.length > 500) throw new Error('Invalid cue notes.');
     if (c.notes.trim()) out.notes = c.notes.trim();
+  }
+  if (c.color !== undefined && c.color !== '') {
+    if (!validLabelColor(c.color)) throw new Error('Invalid cue colour label.');
+    out.color = c.color;
   }
   return Object.assign(out, readShowControl(c));
 }

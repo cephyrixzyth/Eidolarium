@@ -1,6 +1,9 @@
 // Live stage layout: show, hide, reorder and collapse the panels, and keep
 // named layouts ("Perform", "Compact" and your own). Saved on this computer.
 
+import { icon } from './icons.js';
+import { bringBack, isPoppedOut, popOut } from './popout.js';
+
 export const LAYOUT_KEY = 'prism-stage.layout.v1';
 // [block id, label, selector of the top-level element on the Live stage]
 export const BLOCKS = [
@@ -8,6 +11,9 @@ export const BLOCKS = [
   ['performance', 'Performance (macros, A/B, LFOs, strobe)', '#performance-host'],
   ['clips', 'Clip layers', '#clip-grid-host'],
   ['looks', 'Effect looks', '#fx-looks-host'],
+  ['notes', 'Notes', '#notes-host'],
+  ['scopes', 'Video scopes', '#scopes-host'],
+  ['triggers', 'Audio triggers', '#triggers-host'],
   ['text', 'Text and lyrics', '#text-overlay-host'],
   ['midi', 'MIDI controller', '#performance-midi'],
   ['preflight', 'Show preflight', 'details.capture-settings:has(#show-preflight-check)'],
@@ -15,15 +21,36 @@ export const BLOCKS = [
   ['library', 'Scene library', 'section.library'],
 ];
 const IDS = BLOCKS.map(([id]) => id);
+// Blocks that can move into their own window (popout.js).
+export const POP_OUT = ['performance', 'clips', 'looks', 'notes', 'scopes', 'text'];
+
+// A title-bar button that moves `el` into its own window and back.
+export function popOutButton(el, title, notify = () => {}) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'icon-button popout-toggle';
+  b.innerHTML = icon('external');
+  const label = () => (isPoppedOut(el) ? 'Bring ' + title + ' back' : 'Open ' + title + ' in its own window');
+  b.title = b.ariaLabel = label();
+  b.onclick = () => {
+    try {
+      if (isPoppedOut(el)) bringBack(el);
+      else popOut(el, { title, onChange: () => (b.title = b.ariaLabel = label()) });
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  return b;
+}
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },
@@ -37,7 +64,34 @@ export function cleanLayout(layout) {
   for (const id of IDS) if (!order.includes(id)) order.push(id);
   const pick = (list) => [...new Set((Array.isArray(list) ? list : []).filter((id) => known.has(id)))];
   const hidden = pick(layout?.hidden).filter((id) => id !== 'monitor');
-  return { order, hidden, collapsed: pick(layout?.collapsed) };
+  const out = { order, hidden, collapsed: pick(layout?.collapsed) };
+  const w = cleanInspectorWidth(layout?.inspector);
+  if (w) out.inspector = w;
+  return out;
+}
+
+// The scene-controls column beside the monitor, set by dragging the splitter.
+export const INSPECTOR_MIN = 200;
+export const INSPECTOR_MAX = 560;
+export function cleanInspectorWidth(w) {
+  return Number.isFinite(w) ? Math.round(Math.min(INSPECTOR_MAX, Math.max(INSPECTOR_MIN, w))) : null;
+}
+
+// Layouts as a file, to move them to another computer.
+export const LAYOUT_FILE_FORMAT = 'prism-stage-layouts';
+export function layoutsFile(saved) {
+  return { format: LAYOUT_FILE_FORMAT, version: 1, layouts: saved };
+}
+export function readLayoutsFile(data) {
+  if (!data || data.format !== LAYOUT_FILE_FORMAT || !data.layouts || typeof data.layouts !== 'object')
+    throw new Error('That file is not a Eidolarium layouts file.');
+  const out = {};
+  for (const [name, layout] of Object.entries(data.layouts)) {
+    const n = String(name).trim().slice(0, 32);
+    if (n && !PRESET_LAYOUTS[n]) out[n] = cleanLayout(layout);
+  }
+  if (!Object.keys(out).length) throw new Error('That file has no layouts to add.');
+  return out;
 }
 export function moveBlock(layout, id, delta) {
   const order = [...layout.order],
@@ -93,6 +147,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
         };
         bar.append(b);
         panel.dataset.layoutPanel = id;
+        if (POP_OUT.includes(id)) bar.append(popOutButton(el, BLOCKS.find(([x]) => x === id)[1], notify));
       }
       // A <details> block collapses by itself; keep its open state in the layout.
       if (el.tagName === 'DETAILS' && !el.dataset.layoutWatched) {
@@ -107,8 +162,80 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
       }
     }
   }
+  // A splitter between the monitor and the scene controls.
+  const splitter = document.createElement('div');
+  splitter.className = 'workbench-splitter';
+  splitter.id = 'workbench-splitter';
+  splitter.tabIndex = 0;
+  splitter.setAttribute('role', 'separator');
+  splitter.setAttribute('aria-orientation', 'vertical');
+  splitter.setAttribute('aria-label', 'Scene controls width');
+  splitter.setAttribute('aria-valuemin', String(INSPECTOR_MIN));
+  splitter.setAttribute('aria-valuemax', String(INSPECTOR_MAX));
+  splitter.title = 'Drag to resize the scene controls. Double-click to reset.';
+  const bench = () => find('monitor');
+  function setWidth(w, save = true) {
+    const width = cleanInspectorWidth(w);
+    current = { ...current };
+    if (width) current.inspector = width;
+    else delete current.inspector;
+    placeSplitter();
+    if (save) {
+      persist();
+      renderPick();
+    }
+  }
+  function placeSplitter() {
+    const wb = bench();
+    if (!wb) return;
+    if (splitter.parentElement !== wb) wb.append(splitter);
+    if (current.inspector) wb.style.setProperty('--inspector-width', current.inspector + 'px');
+    else wb.style.removeProperty('--inspector-width');
+    const side = wb.children[1];
+    const shown = side && getComputedStyle(wb).gridTemplateColumns.split(' ').length > 1;
+    splitter.hidden = !shown;
+    if (!shown) return;
+    const now = Math.round(side.getBoundingClientRect().width);
+    splitter.setAttribute('aria-valuenow', String(now));
+    splitter.style.left = side.offsetLeft - 11 + 'px';
+  }
+  splitter.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    splitter.setPointerCapture?.(e.pointerId);
+    const wb = bench();
+    const right = wb.getBoundingClientRect().right;
+    const zoom = Number(document.documentElement.dataset.uiScale) || 1;
+    const moveTo = (ev) => setWidth((right - ev.clientX) / zoom - 0, false);
+    const up = () => {
+      splitter.removeEventListener('pointermove', moveTo);
+      splitter.removeEventListener('pointerup', up);
+      splitter.removeEventListener('pointercancel', up);
+      persist();
+      renderPick();
+    };
+    splitter.addEventListener('pointermove', moveTo);
+    splitter.addEventListener('pointerup', up);
+    splitter.addEventListener('pointercancel', up);
+  });
+  splitter.addEventListener('dblclick', () => setWidth(null));
+  splitter.addEventListener('keydown', (e) => {
+    const now = Number(splitter.getAttribute('aria-valuenow')) || 280;
+    const step = e.shiftKey ? 40 : 10;
+    if (e.key === 'ArrowLeft') setWidth(now + step);
+    else if (e.key === 'ArrowRight') setWidth(now - step);
+    else if (e.key === 'Home') setWidth(INSPECTOR_MAX);
+    else if (e.key === 'End') setWidth(INSPECTOR_MIN);
+    else if (e.key === 'Enter' || e.key === 'Delete') setWidth(null);
+    else return;
+    e.preventDefault();
+  });
+  window.addEventListener('resize', () => placeSplitter());
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => placeSplitter()).observe(page);
+
   function apply() {
     addCollapseButtons();
+    placeSplitter();
     // Reorder in place: append each block after the layout bar, in order.
     let anchor = bar;
     for (const id of current.order) {
@@ -234,7 +361,42 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     });
     del.className = 'secondary';
     save.append(nameInput, saveBtn, del);
-    menu.replaceChildren(...rows, save);
+    const files = document.createElement('div');
+    files.className = 'layout-row layout-files';
+    const exportBtn = arrow('Export', 'Save your layouts as a file', !Object.keys(saved).length, () => {
+      const blob = new Blob([JSON.stringify(layoutsFile(saved), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'eidolarium-layouts.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    exportBtn.className = 'secondary';
+    exportBtn.id = 'layout-export';
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.accept = '.json,application/json';
+    file.hidden = true;
+    file.id = 'layout-import-file';
+    file.onchange = async () => {
+      const f = file.files[0];
+      file.value = '';
+      if (!f) return;
+      try {
+        const added = readLayoutsFile(JSON.parse(await f.text()));
+        saved = { ...saved, ...added };
+        persist();
+        renderMenu();
+        notify('Added ' + Object.keys(added).length + ' layout' + (Object.keys(added).length === 1 ? '' : 's') + ': ' + Object.keys(added).join(', ') + '.');
+      } catch (e) {
+        notify(e instanceof SyntaxError ? 'That file is not a Eidolarium layouts file.' : e.message);
+      }
+    };
+    const importBtn = arrow('Import…', 'Add layouts from a file', false, () => file.click());
+    importBtn.className = 'secondary';
+    importBtn.id = 'layout-import';
+    files.append(exportBtn, importBtn, file);
+    menu.replaceChildren(...rows, save, files);
   }
   function arrow(text, label, disabled, run) {
     const b = document.createElement('button');

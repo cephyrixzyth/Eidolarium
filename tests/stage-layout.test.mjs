@@ -17,3 +17,16 @@ test('layouts are cleaned, moved and read back', () => {
   assert.equal(read.saved.Mine.order[0], 'clips');
   assert.deepEqual(readLayouts({ getItem: () => '{bad' }).current, cleanLayout(PRESET_LAYOUTS.Perform));
 });
+
+test('inspector width and layout files are cleaned', async () => {
+  const { cleanLayout, readLayoutsFile, layoutsFile, INSPECTOR_MAX } = await import('../stage-layout.js');
+  assert.equal(cleanLayout({ inspector: 9999 }).inspector, INSPECTOR_MAX);
+  assert.equal(cleanLayout({ inspector: 'x' }).inspector, undefined);
+  const file = layoutsFile({ Gig: { order: ['library'], inspector: 400 }, Perform: {} });
+  const back = readLayoutsFile(JSON.parse(JSON.stringify(file)));
+  assert.deepEqual(Object.keys(back), ['Gig']);
+  assert.equal(back.Gig.order[0], 'library');
+  assert.equal(back.Gig.inspector, 400);
+  assert.throws(() => readLayoutsFile({ format: 'nope' }), /layouts file/);
+  assert.throws(() => readLayoutsFile(layoutsFile({ Perform: {} })), /no layouts/);
+});

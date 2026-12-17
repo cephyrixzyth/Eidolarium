@@ -1,3 +1,4 @@
+import { WEIGHTINGS, applyWeighting, weightingTable } from './audio-weighting.js';
 import {
   FFT_SIZES,
   bandRanges,
@@ -51,7 +52,7 @@ export function createInput(player, onEnded) {
     history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
   };
   // Analysis options from Settings; configure() applies them live.
-  const options = { fftSize: 1024, smoothing: 0.68, edges: [250, 2500, 12000], hitSensitivity: 1.5 };
+  const options = { fftSize: 1024, smoothing: 0.68, edges: [250, 2500, 12000], hitSensitivity: 1.5, weighting: 'none' };
   const onset = createOnsetDetector();
   const drums = createDrumDetector();
   let lastSampleT = NaN;
@@ -312,6 +313,7 @@ export function createInput(player, onEnded) {
       bins.fill(0);
     } else {
       analyser.getByteFrequencyData(bins);
+      applyWeighting(bins, weightingTable(options.weighting, bins.length, context.sampleRate, analyser.maxDecibels - analyser.minDecibels));
       analyser.getByteTimeDomainData(waveform);
       const ranges = bandRanges(
         crossovers(...options.edges, context.sampleRate / 2),
@@ -360,6 +362,7 @@ export function createInput(player, onEnded) {
       if (Array.isArray(next.edges) && next.edges.length === 3 && next.edges.every(Number.isFinite))
         options.edges = next.edges.slice();
       if (Number.isFinite(next.hitSensitivity)) options.hitSensitivity = next.hitSensitivity;
+      if (WEIGHTINGS.some(([w]) => w === next.weighting)) options.weighting = next.weighting;
       applyAnalyser();
     },
     // Audio inputs the browser can name (labels appear once microphone access was granted).

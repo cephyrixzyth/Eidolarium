@@ -64,7 +64,47 @@ export const SYNCS = [
   ['1', '1 beat'],
   ['0.5', '1/8 note'],
   ['0.25', '1/16 note'],
+  ['1.5', 'Dotted 1/4'],
+  ['0.75', 'Dotted 1/8'],
+  ['0.6667', '1/4 triplet'],
+  ['0.3333', '1/8 triplet'],
+  ['0.1667', '1/16 triplet'],
 ];
+
+// A/B crossfader response: the fader position becomes deck B's level through
+// a curve, with a dead zone at each end so a fader that doesn't quite reach
+// 0 or 1 still lands there (VDMX-style lookup curves).
+export const XFADE_CURVES = [
+  ['linear', 'Linear'],
+  ['smooth', 'Smooth (S-curve)'],
+  ['fast', 'Fast start'],
+  ['slow', 'Slow start'],
+  ['cut', 'Cut at the middle'],
+];
+export const XFADE_BLENDS = [
+  ['source-over', 'Fade'],
+  ['lighter', 'Add'],
+  ['screen', 'Screen'],
+  ['multiply', 'Multiply'],
+  ['difference', 'Difference'],
+];
+export function crossfadeLevel(x, curve = 'linear', deadZone = 0) {
+  const dz = Math.min(0.24, Math.max(0, Number(deadZone) || 0));
+  let t = Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0;
+  t = t <= dz ? 0 : t >= 1 - dz ? 1 : (t - dz) / (1 - 2 * dz);
+  switch (curve) {
+    case 'smooth':
+      return t * t * (3 - 2 * t);
+    case 'fast':
+      return Math.sqrt(t);
+    case 'slow':
+      return t * t;
+    case 'cut':
+      return t < 0.5 ? 0 : 1;
+    default:
+      return t;
+  }
+}
 export const MACRO_COUNT = 8;
 export const LFO_COUNT = 4;
 

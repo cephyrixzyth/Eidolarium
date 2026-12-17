@@ -4,6 +4,20 @@
 const STEP = 0.01; // seconds per bucket
 const HISTORY = 8; // seconds analysed
 
+// The range the detector searches, from settings, kept sane (max at least 1.5x min).
+export function detectRange(min, max) {
+  const lo = Math.min(200, Math.max(40, Number(min) || 70));
+  const hi = Math.min(300, Math.max(lo * 1.5, Number(max) || 180));
+  return { min: lo, max: Math.round(hi) };
+}
+
+// A one-line summary for the tempo row.
+export function tempoSummary(r) {
+  if (!r?.bpm) return 'Listening for a beat…';
+  const alt = r.alternatives?.length ? ' · or ' + r.alternatives.join(' / ') : '';
+  return r.bpm.toFixed(1) + ' BPM, ' + Math.round(r.confidence * 100) + '% sure' + alt;
+}
+
 export function createTempoDetector({ min = 70, max = 180 } = {}) {
   const size = Math.round(HISTORY / STEP);
   const onset = new Float32Array(size);
@@ -112,7 +126,9 @@ export function createTempoDetector({ min = 70, max = 180 } = {}) {
       }
     }
     const confidence = Math.max(0, Math.min(1, bestScore * 2));
-    return (result = { bpm: Math.round(bpm * 10) / 10, confidence, beatAt: last - phase * STEP });
+    // Half and double time: the usual misreads, shown so the range can be set.
+    const alternatives = [bpm / 2, bpm * 2].filter((b) => b >= 40 && b <= 300).map((b) => Math.round(b * 10) / 10);
+    return (result = { bpm: Math.round(bpm * 10) / 10, confidence, beatAt: last - phase * STEP, alternatives });
   }
   return {
     push,

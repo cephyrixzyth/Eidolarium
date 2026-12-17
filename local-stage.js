@@ -192,7 +192,10 @@ export function createLocalStage({
     notify(next ? 'Auto tempo on: following the audio input. Tap to override.' : 'Auto tempo off.');
     sync();
   });
-  tempoRow.append(tapBtn, bpmOut, detectBtn, beatLight, autoBtn);
+  const detectInfo = el('small', 'ls-detect-info');
+  detectInfo.id = 'tempo-detect-info';
+  detectInfo.hidden = true;
+  tempoRow.append(tapBtn, bpmOut, detectBtn, beatLight, autoBtn, detectInfo);
   function tap() {
     const now = performance.now();
     const result = tapTempo(taps, now);
@@ -719,6 +722,11 @@ export function createLocalStage({
   sync();
 
   return {
+    // The auto tempo detector's reading and its half/double alternatives.
+    tempoInfo(text) {
+      if (detectInfo.textContent !== text) detectInfo.textContent = text;
+      detectInfo.hidden = !text;
+    },
     postProcess,
     shouldRender,
     renderOutputs(now = performance.now()) {
