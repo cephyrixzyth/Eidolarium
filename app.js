@@ -71,6 +71,7 @@ import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
+import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -138,6 +139,7 @@ const state = {
   clipGrid: defaultClipGrid(),
   notes: [],
   audioTriggers: validateTriggers(null),
+  sequencer: validateSequencer(null),
   plan: defaultPlan(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
@@ -152,16 +154,30 @@ function runAudioTriggers(audio, stamp) {
   triggersUi?.paint(stamp);
   for (const t of triggerWatch(state.audioTriggers, audio, stamp / 1000)) {
     triggersUi?.flash(t);
-    try {
-      if (t.action === 'go') {
-        if (state.cues.length && state.playing) stepCue(1, state.fade, { manual: true });
-      } else if (t.action === 'clip') {
-        if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
-      } else if (t.action === 'stop-clips') clipPlayer.stopAll();
-    } catch (e) {
-      notify('Audio trigger: ' + e.message);
-    }
+    runShowAction(t, 'Audio trigger');
   }
+}
+// An action fired by an audio trigger or a sequencer step.
+function runShowAction(t, who) {
+  try {
+    if (t.action === 'go') {
+      if (state.cues.length && state.playing) stepCue(1, state.fade, { manual: true });
+    } else if (t.action === 'clip') {
+      if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
+    } else if (t.action === 'stop-clips') clipPlayer.stopAll();
+  } catch (e) {
+    notify(who + ': ' + e.message);
+  }
+}
+let seqUi = null;
+const seqClock = createSequencerClock();
+// The step sequencer's control offsets for this frame; its trigger steps fire here too.
+function sequencerMods(now) {
+  const beats = local?.beatInfo(now)?.beats;
+  const { mods, fire } = seqClock(state.sequencer, beats);
+  for (const t of fire) runShowAction(t, 'Step sequencer');
+  seqUi?.paint(now);
+  return mods;
 }
 // Notes pinned to projector outputs, at the top of the Projection page.
 function showOutputNotes() {
@@ -529,6 +545,7 @@ function showObject() {
     clipGrid: state.clipGrid,
     notes: state.notes,
     audioTriggers: { list: state.audioTriggers.list },
+    sequencer: { tracks: state.sequencer.tracks },
     plan: state.plan,
   };
 }
@@ -1696,9 +1713,11 @@ function applyShow(show) {
     clipGrid: show.clipGrid,
     notes: show.notes || [],
     audioTriggers: show.audioTriggers || validateTriggers(null),
+    sequencer: show.sequencer || validateSequencer(null),
     plan: show.plan,
   });
   triggersUi?.render();
+  seqUi?.render();
   planUi?.render();
   notesUi?.render();
   showSceneNote();
@@ -2166,7 +2185,10 @@ function bind() {
       else if (next === 'desktop') await signal.useDesktop();
       else if (next === 'system') {
         if (await signal.useSystem()) notify('Listening to shared audio.');
-      } else signal.set(next);
+      } else {
+        signal.set(next);
+        if (next === 'test') notify('Test signal: a 24 s loop of kick, then snare, then hats, a frequency sweep, a full groove and 4 s of silence.');
+      }
     } catch (e) {
       notify('Audio input: ' + e.message);
     }
@@ -2534,6 +2556,16 @@ async function start() {
   });
   showOutputNotes();
   mountScopes($('scopes-host'), { source: () => preview });
+  seqUi = mountSequencer({
+    host: $('seq-host'),
+    getSequencer: () => state.sequencer,
+    change(next) {
+      const tracksChanged = JSON.stringify(next.tracks) !== JSON.stringify(state.sequencer.tracks);
+      state.sequencer = next;
+      if (tracksChanged) changed();
+    },
+    beats: () => local?.beatInfo()?.beats,
+  });
   triggersUi = mountTriggers({
     host: $('triggers-host'),
     getTriggers: () => state.audioTriggers,
@@ -2612,6 +2644,7 @@ async function start() {
   perf = createPerformance({
     settings,
     beatInfo: () => local?.beatInfo(),
+    extraMods: sequencerMods,
     program: preview,
     badgeHost: $('monitor-screen'),
     flashScans,
