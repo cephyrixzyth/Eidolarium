@@ -2,6 +2,7 @@
 // eight to begin with. Tap a filled slot to play it over the scene (tap again to
 // stop), tap an empty slot or drop a video on any slot to fill it.
 import { verdict as flashVerdict } from './flash-scan.js';
+import { announce } from './announce.js';
 import { labelTarget, applyLabelColor, openLabelMenu } from './labels.js';
 import {
   CLIP_BLENDS,
@@ -138,6 +139,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       if (now?.slot === slot) {
         b.classList.add(now.waiting ? 'waiting' : 'playing');
         b.setAttribute('aria-pressed', 'true');
+        b.setAttribute('aria-label', 'Layer ' + (layer + 1) + ': ' + asset.name + (now.waiting ? ', queued for the next beat' : ', playing'));
       } else b.setAttribute('aria-pressed', 'false');
       const piano = cleanClipOptions(asset.opts).trigger === 'piano';
       if (piano) {
@@ -223,9 +225,19 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     return cell;
   }
 
+  let lastPlaying = [];
   function render() {
     const grid = getGrid();
     const now = player.state();
+    // Speak clip starts and stops for screen readers.
+    grid.layers.forEach((_, layer) => {
+      const playing = now[layer] && !now[layer].waiting ? now[layer].slot : null;
+      if (playing === (lastPlaying[layer] ?? null)) return;
+      const asset = playing === null ? null : grid.layers[layer].slots[playing];
+      if (asset) announce('Layer ' + (layer + 1) + ': ' + asset.name + ' playing.');
+      else if (lastPlaying[layer] != null) announce('Layer ' + (layer + 1) + ' stopped.');
+      lastPlaying[layer] = playing;
+    });
     launch.value = grid.launch;
     stopAll.disabled = !player.active();
     rows.replaceChildren(
