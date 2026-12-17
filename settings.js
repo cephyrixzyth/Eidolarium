@@ -265,6 +265,8 @@ export const SECTIONS = [
     items: [
       { key: 'audio.fftSize', label: 'FFT size', type: 'select', default: '1024',
         options: [['512', '512 (fastest)'], ['1024', '1024'], ['2048', '2048'], ['4096', '4096'], ['8192', '8192 (most detail)']] },
+      { key: 'audio.monitor', label: 'Play the input through the speakers', type: 'range', min: 0, max: 1, step: 0.05, default: 0, unit: '%',
+        help: 'Lets you hear a microphone, line in, NDI or Audiotheca input on this computer. Use headphones with a microphone, or it will feed back. Tab, system and computer audio already play where they come from.' },
       { key: 'audio.weighting', label: 'Frequency weighting', type: 'select', default: 'none', options: WEIGHTINGS,
         help: 'Makes bands follow how loud sounds seem. A tames rumble and boosts the presence range; C is flatter for loud rooms.' },
       { key: 'audio.analyserSmoothing', label: 'Analyser smoothing', type: 'range', min: 0, max: 0.95, step: 0.01, default: 0.68, unit: '%' },

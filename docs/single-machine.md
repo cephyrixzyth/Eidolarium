@@ -109,6 +109,8 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Internet radio or stream address.** Choose *Internet radio or stream address…*, paste an http or https address of an audio stream (Icecast, Shoutcast, an MP3 or OGG file) and press *Listen*. The stream plays out of this computer and drives the analysis like any input, and the address is remembered for next time. The station has to allow web players to read it (CORS); many do. If the level meter stays flat, open the stream in a browser tab and choose *Tab or system audio* instead. If the stream stops, input failover treats it like any live input.
 
+**Hear the input.** Settings › Audio analysis › *Play the input through the speakers* lets you listen to a microphone, line in, NDI or Audiotheca input on this computer, at the level you set (off by default). Use headphones with a microphone, or it will feed back. Tab, system and computer audio are left alone, since they already play where they come from.
+
 **Step sequencer** (a Live stage panel): up to six tracks of 1-16 steps that follow the tempo, each step a 1/16 note up to a bar. A control track moves a control (intensity, hue, dimmer, strobe rate, the crossfader and more) by its step heights, held or with *Glide* between steps, scaled by *Depth*. A trigger track takes the next cue, launches a clip or stops the clips on each lit step. Tracks are saved with the show; nothing runs until you tick *Run*, and opening a show leaves it stopped.
 
 **MIDI mapping presets.** In the *MIDI controller* panel, *Save as* keeps the selected input's mappings under a name ("Festival APC", "Club laptop") and *Load* puts a saved set back on whichever input is selected, so you can switch rigs live without importing a rig file.

@@ -34,6 +34,41 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await page.locator('.fx-look-card[title="Apply Test look"]').waitFor();
     await page.click('#fx-look-off');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('prism-stage.settings.v1'))['fx.theme'] === 'off');
+    // Hold lays Newsprint (mono) over the program while pressed, without saving it.
+    const grey = () =>
+      page.evaluate(() => {
+        const c = document.getElementById('program');
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let lit = 0,
+          tinted = 0;
+        for (let i = 0; i < d.length; i += 4 * 97) {
+          if (d[i] + d[i + 1] + d[i + 2] > 60) lit++;
+          if (Math.max(Math.abs(d[i] - d[i + 1]), Math.abs(d[i + 1] - d[i + 2])) > 6) tinted++;
+        }
+        return lit > 50 && tinted === 0;
+      });
+    const newsprint = await page.$eval('#fx-pulse-look', (s) => [...s.options].find((o) => o.text === 'Newsprint').value);
+    await page.selectOption('#fx-pulse-look', newsprint);
+    await page.locator('#fx-hold').hover();
+    await page.mouse.down();
+    let held = false;
+    for (let i = 0; i < 30 && !held; i++) {
+      held = await grey();
+      if (!held) await page.waitForTimeout(100);
+    }
+    assert.ok(held, 'held look shows on the program');
+    await page.mouse.up();
+    let back = false;
+    for (let i = 0; i < 30 && !back; i++) {
+      back = !(await grey());
+      if (!back) await page.waitForTimeout(100);
+    }
+    assert.ok(back, 'released: the program has colour again');
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('prism-stage.settings.v1')))['fx.theme'], 'off');
+    // Pulse turns on and off.
+    await page.click('#fx-pulse');
+    assert.equal(await page.getAttribute('#fx-pulse', 'aria-pressed'), 'true');
+    await page.click('#fx-pulse');
     await page.click('.fx-look-card[title="Apply Test look"]');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('prism-stage.settings.v1'))['fx.theme'] === 'ice');
     await page.click('[aria-label="Remove Test look"]');

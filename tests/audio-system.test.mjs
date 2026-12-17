@@ -113,3 +113,39 @@ test('a screen or tab capture started as live video hands its sound to the audio
   assert.equal(video.stopped, true);
   release();
 });
+
+test('a microphone plays through the monitor at its level; tab audio does not', async (t) => {
+  const links = [];
+  const gain = { gain: { value: -1 }, connect(to) { links.push(['monitor', to]); } };
+  const destination = { name: 'speakers' };
+  const window = globalThis.window;
+  const media = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+  t.after(() => {
+    if (window === undefined) delete globalThis.window;
+    else globalThis.window = window;
+    if (media) Object.defineProperty(navigator, 'mediaDevices', media);
+    else delete navigator.mediaDevices;
+  });
+  globalThis.window = { AudioContext: class {
+    destination = destination;
+    createAnalyser() { return { connect() {}, disconnect() {} }; }
+    createGain() { return gain; }
+    createMediaStreamSource(stream) { return { connect: (to) => links.push([stream.kind, to]), disconnect() {} }; }
+    resume() { return Promise.resolve(); }
+  } };
+  const stream = (kind) => ({ kind, getTracks: () => [], getAudioTracks: () => [new EventTarget()], getVideoTracks: () => [new EventTarget()] });
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
+    async getUserMedia() { return stream('mic'); },
+    async getDisplayMedia() { return stream('tab'); },
+  } });
+  const input = createInput({ pause() {}, removeAttribute() {} }, () => {});
+  input.configure({ monitor: 0.4 });
+  assert.equal(await input.useMic(), true);
+  assert.equal(gain.gain.value, 0.4);
+  assert.ok(links.some(([from, to]) => from === 'monitor' && to === destination));
+  assert.ok(links.some(([from, to]) => from === 'mic' && to === gain), 'the microphone feeds the monitor');
+  input.configure({ monitor: 2 });
+  assert.equal(gain.gain.value, 1);
+  await input.useSystem();
+  assert.ok(!links.some(([from, to]) => from === 'tab' && to === gain), 'tab audio already plays in its tab');
+});

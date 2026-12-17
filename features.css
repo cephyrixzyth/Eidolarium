@@ -1278,3 +1278,15 @@ button.secondary {
   color: var(--muted);
   font-size: 11px;
 }
+
+/* Effect look pulse and hold. */
+.fx-pulse-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#fx-pulse[aria-pressed='true'],
+#fx-hold.held {
+  border-color: var(--accent);
+  color: var(--accent);
+}
