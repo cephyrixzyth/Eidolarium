@@ -961,3 +961,26 @@ button.secondary {
     grid-template-columns: 1fr;
   }
 }
+
+/* Pop-out panels (popout.js) */
+.popout-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border: 1px dashed var(--control-line);
+  border-radius: 8px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.popout-placeholder span {
+  flex: 1;
+}
+.popout-body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+}
+.popout-main > * {
+  margin: 0;
+}
