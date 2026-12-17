@@ -64,6 +64,7 @@ import {
   createWakeLock,
 } from './reliability.js';
 import { createFlashScans, decorateGallery as markFlashRisks, scanVideo } from './flash-scan.js';
+import { createRevisions, mountRevisions } from './revisions.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
@@ -1932,6 +1933,23 @@ function bind() {
         return null;
       }
     },
+  });
+  mountRevisions({
+    button: $('revisions-open'),
+    revisions: createRevisions({ store: snapshotStore, key: personalKey('prism-stage.revisions.v1') }),
+    showText: () => JSON.stringify(showObject()),
+    showName: () => $('show-name').value.trim() || 'Studio session',
+    async restore(text) {
+      const rev = ++showRevision;
+      try {
+        return await openShow(text, rev);
+      } catch (e) {
+        if (rev === showRevision) notify('The revision could not be opened. ' + e.message);
+        return false;
+      }
+    },
+    notify,
+    settings,
   });
   $('recover').onclick = async () => {
     const copy = autosave.recovery();

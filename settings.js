@@ -332,6 +332,17 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'revisions',
+    title: 'Revisions',
+    description: 'Saved versions of the show, opened from Revisions in the sidebar. They live in this browser; export the show to keep a copy elsewhere.',
+    items: [
+      { key: 'revisions.autoMinutes', label: 'Keep a checkpoint every', type: 'number', unit: 'min', min: 0, max: 120, step: 1, default: 10,
+        help: 'Only while the show changes. 0 turns automatic checkpoints off.' },
+      { key: 'revisions.keepAuto', label: 'Checkpoints to keep', type: 'number', min: 1, max: 100, step: 1, default: 20,
+        help: 'The oldest checkpoints are dropped first. Named revisions are always kept.' },
+    ],
+  },
+  {
     id: 'defaults',
     title: 'Defaults',
     description:
