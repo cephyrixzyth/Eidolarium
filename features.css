@@ -441,3 +441,106 @@
   box-shadow: 0 4px 25px #0008;
   font-size: 13px;
 }
+
+/* Shared slider behaviour (param-controls.js) */
+.pc-bubble {
+  position: fixed;
+  z-index: 40;
+  transform: translate(-50%, -100%);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #eff1e6;
+  color: #1c231b;
+  font-size: 11px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.pc-menu {
+  position: fixed;
+  z-index: 41;
+  min-width: 13rem;
+  max-width: 20rem;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel, #1b1f1a);
+  box-shadow: 0 6px 24px #000a;
+  font-size: 13px;
+}
+.pc-menu-title {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 2px 4px 4px;
+}
+.pc-menu-value {
+  margin: 0 2px 4px;
+}
+.pc-menu button {
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 6px 8px;
+  border-radius: 4px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.pc-menu button:is(:hover, :focus-visible):not(:disabled) {
+  background: #ffffff14;
+}
+.pc-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pc-menu .pc-clash {
+  color: #ff7a7a;
+}
+input[type='range'][data-driven] {
+  box-shadow: -3px 0 0 var(--driven, #59b0ff);
+}
+input[data-driven='key'] {
+  --driven: #b38cff;
+}
+input[data-driven='lfo'],
+input[data-driven='beat'] {
+  --driven: #7ed87e;
+}
+input[data-driven='audio'] {
+  --driven: #ffb547;
+}
+input[type='range'][data-locked='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pc-tags {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 39;
+}
+.pc-tag {
+  position: fixed;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 13px;
+  background: #59b0ff;
+  color: #0c1014;
+  white-space: nowrap;
+}
+.pc-tag[data-kind='key'] {
+  background: #b38cff;
+}
+.pc-tag[data-kind='lfo'],
+.pc-tag[data-kind='beat'] {
+  background: #7ed87e;
+}
+.pc-tag[data-kind='audio'] {
+  background: #ffb547;
+}
+.pc-tag[data-clash='true'] {
+  background: #ff5a5a;
+  color: #fff;
+}

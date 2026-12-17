@@ -2,6 +2,18 @@
 
 This guide covers the performance tools added after the November 2026 review of other VJ and show tools: audio tuning, tempo, cue timing, scene marks, master effects, text overlays, timecode, gamepads, recording options and getting Prism into OBS, Zoom or NDI. For presenting on one computer, macros, LFOs and A/B decks, see [single-machine.md](single-machine.md).
 
+## Sliders
+
+Every slider in the studio follows the same rules:
+
+- **Right-click** a slider (or focus it and press Shift+F10 or the menu key) for its menu. Type a value or a sum there (`40+10`, `*2`, `/2`, `+-10` from the current value) and press Enter. The menu also has *Reset to default*, *Learn a MIDI control or key*, *Lock against stray clicks*, and one *Remove* line for each mapping that drives the slider. A knob or key that drives more than one control is shown in red.
+- **Shift-drag** moves the slider a tenth as far as a normal drag, starting from where it is instead of jumping to the pointer.
+- **Shift+arrow keys** step ten times further; Page Up and Page Down do the same.
+- **Middle-click** resets a slider that has a default.
+- While you drag, a bubble shows the value.
+- A slider driven by a mapping has a coloured edge: blue for MIDI, purple for a key, green for an LFO or the beat, amber for audio. Its tooltip names the source. In Learn mode a tag above each mapped control names its binding.
+- Screen readers hear each slider's value as it is shown, with its unit.
+
 ## Audio input
 
 Choose the source under **Audio input** on the Live stage:

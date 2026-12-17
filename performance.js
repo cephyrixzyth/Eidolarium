@@ -439,6 +439,7 @@ export function createPerformance({
       save();
       invalidate();
     });
+    r.dataset.reset = 'dblclick';
     r.addEventListener('dblclick', () => {
       store.controlsB[key] = DECK_DEFAULTS[key];
       syncBControls();
@@ -1110,6 +1111,7 @@ export function createPerformance({
       box.append(check('Pick up (no jump)', b.takeover === 'pickup', (v) => update({ takeover: v ? 'pickup' : 'jump' })));
     return box;
   }
+  const bindingListeners = new Set();
   function renderMappings() {
     mapList.replaceChildren(
       ...store.bindings.map((b) => {
@@ -1140,6 +1142,7 @@ export function createPerformance({
       }),
     );
     mapCard.classList.toggle('empty', !store.bindings.length);
+    for (const fn of bindingListeners) fn(store.bindings);
   }
   on(clearBtn, 'click', () => {
     store.bindings = [];
@@ -1537,6 +1540,25 @@ export function createPerformance({
     },
     get learning() {
       return learning;
+    },
+    // For the shared control menu and badges (param-controls.js).
+    bindings: () => store.bindings,
+    describeSource,
+    learnFor(node) {
+      if (!learnable(node)) return false;
+      setLearning(true);
+      setPending(node);
+      return true;
+    },
+    unbind(binding) {
+      store.bindings = store.bindings.filter((b) => b !== binding);
+      save();
+      renderMappings();
+    },
+    onBindings(fn) {
+      bindingListeners.add(fn);
+      fn(store.bindings);
+      return () => bindingListeners.delete(fn);
     },
     // Remote control (OSC, REST, phone): the same paths the knobs use.
     setMacro,
