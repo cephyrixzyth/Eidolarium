@@ -39,7 +39,8 @@ Below the monitor on the Live stage:
 - **LFOs**: four oscillators (sine, triangle, ramps, square, random steps, smooth random), free-running in hertz or locked to the tempo, each modulating any target. The *Follow* shapes track the audio input instead: level, bass, mids, treble or beat hits push the target up from its set value as that part of the music gets louder, and *Depth* sets how far. In silence the target sits at its set value. Modulation never changes your saved values.
 - **Presets**: each LFO and each macro (in *Assign macros*) has a *Presets* menu. Built-in LFO presets include a slow colour drift, breathing intensity, bass pump, flash on beat hits, treble shimmer, wandering motion and beat-locked zooms; built-in macros include Energy, Wash out, Fade to black, Colour wheel and Blend to deck B. Choose *Save current settings as a preset* to keep your own (named after what it does); saved presets appear in every LFO's or macro's menu, travel with the rig file, and *Remove* takes one out. A macro preset sets the name and targets but leaves the fader where it is.
 - **Strobe**: latch (**X**) or hold, white / black / colour / invert, free rate or beat-synced.
-- **Flash limiter** (Settings → Strobe, flash safety and crossfader, on by default): caps the strobe and softens full-picture brightness swings so the output stays at or under 3 flashes a second (adjustable down to 1). It is an aid, not a guarantee.
+- **Flash limiter** (Settings → Strobe, flash safety and crossfader, on by default): caps the strobe and softens brightness swings so the output stays at or under 3 flashes a second (adjustable down to 1). Following the WCAG / Harding method it counts three kinds of flash: the whole picture getting brighter or darker, a quarter of the picture or more flashing while the rest stays steady, and changes into or out of saturated red. While it is acting, a badge on the program monitor says which kind. It is an aid, not a guarantee.
+- **Flash check**: *Check scene for flashes* on the Strobe card measures the program for 10 seconds as it is, before any softening, and reports the most flashes in any second. A scene over the limit gets a ⚠ on its library card. In the clip layers, open a clip's settings (⋯) and choose *Check for flashes* to step through the clip; risky clips get a ⚠ on their slot. Results are kept on this computer.
 - **Learn** (**L**): press Learn, click any button, slider, switch or menu anywhere in the studio, including the Settings page, then move a MIDI knob, hit a pad or press a key. Mappings are listed in the panel and kept on this computer. A learned key takes priority over a built-in shortcut. A MIDI control learned here also takes priority over the older *MIDI controller* panel, and learning it in either place removes it from the other. Pads mapped to buttons and switches light up while they are on (*Settings → Keyboard shortcuts → Light controller pads*).
 - **Next up**: while a cue holds, the next cue is loaded in the background and shown in the corner of the program monitor, so *Go* starts without a stall (*Settings → Playback → Load the next cue early*).
 
@@ -55,19 +56,30 @@ The **Settings** page in the sidebar holds every preference. They are saved on t
 | Master look | Dimmer, brightness, contrast, saturation, hue, soften, invert, monochrome, mirror (rear projection), flip (ceiling mount) |
 | Audio response | Sensitivity, noise gate, bass / mid / treble weight, smoothing |
 | Tempo and autopilot | BPM, tempo source (tap, MIDI clock, Ableton Link, Pro DJ Link), autopilot, interval, what it picks, crossfade |
-| Strobe, flash safety and crossfader | Limiter, max flashes, flash threshold, strobe style, colour, timing, rate, length, auto crossfade time |
-| Startup | Page to open, start paused, start in blackout |
-| Interface | Accent colour, message duration, frame-rate readout, mini monitor position and size, reduced motion |
+| Strobe, flash safety and crossfader | Limiter, max flashes, flash threshold, strobe style, colour, timing, rate, length |
+| Defaults | What new things start with: cue length, deck A/B Auto crossfade time, and the trigger, fit and ending of clips added to the clip layers |
+| Startup | Page to open, start paused, start in blackout, graphics chip (fastest or battery saver, on laptops with two; applies after a reload) |
+| Interface | Accent colour, message duration, frame-rate readout, mini monitor position and size, reduced motion and contrast (both can follow the computer's own setting), interface size, save status in the tab title |
 | Stills and recording | Image format and quality, recording frame rate and bit rate |
 | Keyboard shortcuts | Every shortcut is rebindable; clashes are refused |
 | Video sharing | NDI, Spout and Syphon output, source name, picture size and frame rate ([integrations.md](integrations.md)) |
 | Camera effects and body control | Hands, position and movement driving macros and controls, plus a gesture action ([integrations.md](integrations.md)) |
+
+A dot beside a setting means it differs from the default; click the dot to reset just that one. The count at the top says how many are changed, each section link shows its own count, and *Changed only* hides everything still at its default.
+
+**Profiles** are named sets of settings on this computer, for example one for a club rig and one for rehearsing on a laptop. Type a name and choose *Save as profile*; pick a profile from the menu to switch to it (*Undo switch* goes back), or select one and *Delete profile*. A profile stores only the settings you changed, so later improvements to defaults still reach it.
+
+While edits wait to be saved, the browser tab shows a dot before the show name; it shows *Saving…* while a large show is written and *Not saved* if the browser refused to store it.
 
 Use the search box to find a setting, *Reset section* to restore one group, and *Export / Import rig file* to copy your whole setup (settings, shortcuts, macros, LFOs, saved presets, snapshots and every MIDI mapping) to another computer.
 
 **Storage & backup** at the end of the page shows whether the browser has agreed to keep Prism Stage data when the disk is nearly full (*Keep my data* asks again), how much of the roughly 5-million-character local space each record uses, and how much the clip database holds. *Export show with media* saves a `.prismshow.zip` with the show and every video clip it uses; *Open show* reads it back on any computer. Export does the same automatically for shows that use local clips.
 
 If the studio closes unexpectedly during a show, reopening it within 15 minutes goes back to the same cue, time in the cue, play and blackout state (*Settings → Startup → Resume the show after a crash*).
+
+**Revisions** (in the sidebar) keeps versions of the show in this browser. Type a name and choose *Save revision* before a risky change; while the show changes, a checkpoint is also kept every 10 minutes (*Settings → Revisions* sets the interval and how many checkpoints to keep; named revisions are never pruned). *Restore* opens a version as the current show, and the show it replaces goes under *Restore previous*, so a restore can be undone. *Keep* names a checkpoint so it stays. Clips used by a revision are kept while the revision exists.
+
+**Input failover** (*Settings → Input failover*): if a live audio input (microphone, tab or system audio, computer audio, NDI audio or Audiotheca) stays silent for the chosen time, the studio switches to the backup input you picked, notes when and why beside the audio source menu, and offers *Back to …*. For live video, choose *If it drops, switch to* beside the live video source in the Media workshop: an unplugged camera or a stopped capture switches at once, and an NDI, Spout or Syphon source that stops sending switches after the set time.
 
 If the graphics card drops the scene's drawing context (a driver reset or running out of graphics memory), the studio rebuilds the scene on its own and says so. If that happens more than three times in a minute it lowers the output size one step (2160p to 1080p to 720p, Dome 4K to Dome 2K) to keep the show running, and after six it holds the last picture and asks you to save and reload.
 

@@ -96,3 +96,27 @@ test('a refused video input releases its stream', async () => {
   );
   assert.equal(track.readyState, 'ended');
 });
+
+test('a source that stops sending marks its track stalled, then resumed', async () => {
+  globalThis.ImageData ??= class { constructor(data) { this.data = data; } };
+  const { doc, track } = fakeDocument();
+  const events = [];
+  track.dispatchEvent = (e) => events.push(e.type);
+  let n = 0,
+    resume = false;
+  const fetcher = async () => {
+    n++;
+    if (events.includes('prism-resumed')) {
+      track.stop();
+      return nothingNewer(n);
+    }
+    if (n === 1 || resume) return frameResponse(1, 1, n, new Uint8Array([1, 0, 0, 255]));
+    await new Promise((r) => setTimeout(r, 20));
+    if (events.includes('prism-stalled')) resume = true;
+    return nothingNewer(1);
+  };
+  await openFrameStream((after) => frameUrl('A', after), 'the test source', { fetcher, doc });
+  const until = Date.now() + 5000;
+  while (track.readyState !== 'ended' && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(events, ['prism-stalled', 'prism-resumed']);
+});
