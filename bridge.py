@@ -297,6 +297,19 @@ def artnet_packet(universe, data, sequence=0):
             + struct.pack(">H", len(data)) + data)
 
 
+DDP_PORT = 4048
+DDP_CHANNELS = 510  # 170 RGB pixels: the same packing as a universe of a pixel strip
+
+
+def ddp_packet(universe, data, sequence=0, push=True):
+    """One DDP packet (WLED, xLights, ESPixelStick) for a universe's pixels.
+    Universe u carries LEDs 170*u to 170*u+169, so long strips line up."""
+    data = bytes(data[:DDP_CHANNELS])
+    flags = 0x40 | (0x01 if push else 0)
+    return (bytes([flags, sequence & 0x0F, 0x0B, 1]) + struct.pack(">I", universe * DDP_CHANNELS)
+            + struct.pack(">H", len(data)) + data)
+
+
 def sacn_packet(universe, data, sequence=0, source="Prism Stage", priority=100):
     data = bytes(data[:512])
     slots = 1 + len(data)
@@ -643,7 +656,7 @@ class Hub:
             except ValueError:
                 adapter = ""
             with self.dmx_lock:
-                self.dmx.update(protocol="sacn" if dmx.get("protocol") == "sacn" else "artnet",
+                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp") else "artnet",
                                 host=host if host == "" or valid_host(host) else "", adapter=adapter)
                 self.dmx_release = dmx.get("release") is not False
         sync = cfg.get("sync")
@@ -763,6 +776,10 @@ class Hub:
             if sock is not None:
                 if proto == "artnet" and not host:
                     host = broadcast_for(self.dmx["adapter"])
+                if proto == "ddp" and not host:
+                    problem = "Lights: DDP needs the LED controller's address (for example WLED's IP) in Send to address."
+                    universes = []
+                last = max((u for u, _ in universes), default=None)
                 for universe, data in universes:
                     if proto == "sacn" and not 1 <= universe <= 63999:
                         skipped.add(universe)
@@ -770,6 +787,9 @@ class Hub:
                     try:
                         if proto == "sacn":
                             sock.sendto(sacn_packet(universe, data, seq), (host or sacn_multicast(universe), SACN_PORT))
+                        elif proto == "ddp":
+                            # Push (show the frame) on the last packet only, so the strip updates at once.
+                            sock.sendto(ddp_packet(universe, data, seq, universe == last), (host, DDP_PORT))
                         else:
                             sock.sendto(artnet_packet(universe, data, seq), (host, ARTNET_PORT))
                     except OSError as exc:

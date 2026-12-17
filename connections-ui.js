@@ -10,6 +10,8 @@ import {
   brightestPoint,
   buildUniverses,
   channelCount,
+  stripParts,
+  MAX_STRIP,
   defaultFixture,
   encodeUniverses,
   isMover,
@@ -378,7 +380,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
         field('Colour order', selectInput(ORDERS, f.order, (order) => update(i, { order }))),
         field('Sample size %', numberInput(Math.round(f.size * 100), 1, 100, 1, (s) => update(i, { size: s / 100 }))),
       );
-      if (f.type === 'strip') grid.append(field('Pixels', numberInput(f.count, 1, 170, 1, (count) => update(i, { count }))));
+      if (f.type === 'strip') grid.append(field('Pixels', numberInput(f.count, 1, MAX_STRIP, 1, (count) => update(i, { count }))));
       if (isMover(f)) {
         const pct = (v) => Math.round(v * 100);
         grid.append(
@@ -389,7 +391,12 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
           field('Tilt to %', numberInput(pct(f.tiltMax), 0, 100, 1, (v) => update(i, { tiltMax: v / 100 }))),
         );
       }
-      card.append(head, grid, el('small', 'cx-note', 'Channels ' + f.address + '–' + end + ' · ' + channelCount(f) + ' channels'));
+      const parts = stripParts(f);
+      const where =
+        parts.length > 1
+          ? parts.map((p) => 'universe ' + p.universe + ' ch ' + p.address + '–' + (p.address + p.channels - 1)).join(', ')
+          : 'Channels ' + f.address + '–' + end;
+      card.append(head, grid, el('small', 'cx-note', where + ' · ' + channelCount(f) + ' channels'));
       list.append(card);
     });
     const clashes = addressClashes(fixtures);

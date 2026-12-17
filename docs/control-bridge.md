@@ -147,15 +147,19 @@ The assistant can read the show state (scene, cue list, tempo, dimmer, macros an
 
 ## Lights (DMX)
 
-Prism Stage sends colour taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, or to lights and LED controllers that receive either protocol directly.
+Prism Stage sends colour taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, to lights and LED controllers that receive either protocol directly, or over DDP to WLED and other pixel controllers.
 
 1. In **Light fixtures**, choose **Add light**, **Add LED strip** or **Add moving head**.
-2. Set the type, universe and start address to match the fixture's DMX mode. Types are RGB, RGBW (white is taken from the colour), Dimmer + RGB, RGB + dimmer, dimmer only, and LED strips of up to 170 RGB pixels. Change **Colour order** for strips wired GRB and similar.
+2. Set the type, universe and start address to match the fixture's DMX mode. Types are RGB, RGBW (white is taken from the colour), Dimmer + RGB, RGB + dimmer, dimmer only, and LED strips of up to 1,020 RGB pixels. A strip longer than its universe has room for runs on into the next universes, 170 pixels to a universe, the way pixel controllers number them; the card lists where each part lands. Change **Colour order** for strips wired GRB and similar.
 3. Click the picture to place the selected light; its square is the area it averages. For a strip, click to set one end and Shift-click to set the other. **Sample size** sets the square.
 4. **Identify** lights one fixture white for two seconds.
 5. In **Lights (DMX)** choose the protocol and address, then turn on **Send to lights**. A blank address broadcasts Art-Net on the local network or uses the standard sACN multicast group.
 
 **Lights master level** scales every fixture except dimmer channels on Dimmer + RGB fixtures, which carry the master instead. **Colour smoothing** slows fast changes. Lights follow blackout, fades, the master look and the flash limiter, because they sample the finished picture. Overlapping addresses are listed under the fixtures. Art-Net universes are sent as entered (nodes often start at 0); sACN universes start at 1.
+
+### WLED and other DDP controllers
+
+Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the controller's IP address in **Send to address** (DDP has no broadcast). Prism sends straight to port 4048, the controller's own pixel order, with no Art-Net node and no universe setup on the controller: universe 0 is LEDs 1 to 170, universe 1 is LEDs 171 to 340, and so on. Add one LED strip per WLED segment, starting at the universe and address of its first LED (LED n is universe ⌊(n−1)/170⌋, address 3 × ((n−1) mod 170) + 1), or one long strip for the whole run. In WLED nothing needs turning on: it shows DDP frames as soon as they arrive and returns to its own effects a few seconds after they stop. Each frame is shown at once on its last packet, so long runs do not tear.
 
 ### Moving heads
 
