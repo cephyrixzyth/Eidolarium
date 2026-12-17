@@ -1193,3 +1193,24 @@ button.secondary {
   color: #f3d39f;
   font-variant-numeric: tabular-nums;
 }
+
+/* Column launch buttons above the clip grid. */
+.clip-column-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+@media (max-width: 760px) {
+  .clip-column-row {
+    grid-template-columns: 1fr;
+  }
+}
+.clip-column-row .clip-layer small {
+  color: var(--muted, #a9b29f);
+}
+.clip-column {
+  min-height: 24px;
+  padding: 2px 4px;
+  font-size: 11px;
+}

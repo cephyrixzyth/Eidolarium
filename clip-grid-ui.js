@@ -265,7 +265,29 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     });
     launch.value = grid.launch;
     stopAll.disabled = !player.active();
+    // Column launch: one button per column starts that slot on every layer.
+    const columnCount = grid.layers[0]?.slots.length || 0;
+    const columnRow = el('div', 'clip-column-row');
+    const columnHead = el('div', 'clip-layer');
+    columnHead.append(el('small', null, 'Launch column'));
+    const columnButtons = el('div', 'clip-slots');
+    columnButtons.style.setProperty('--clip-columns', columnCount);
+    for (let slot = 0; slot < columnCount; slot++) {
+      const b = el('button', 'secondary clip-column', '▶ ' + (slot + 1));
+      b.type = 'button';
+      b.id = 'clip-column-' + (slot + 1);
+      b.dataset.slot = slot;
+      b.setAttribute('aria-label', 'Launch column ' + (slot + 1));
+      b.disabled = !grid.layers.some((l) => l.slots[slot]);
+      b.onclick = () => {
+        const n = player.triggerColumn(getGrid(), slot);
+        if (!n) notify('Nothing to start in column ' + (slot + 1) + '.');
+      };
+      columnButtons.append(b);
+    }
+    columnRow.append(columnHead, columnButtons);
     rows.replaceChildren(
+      columnRow,
       ...grid.layers.map((settings, layer) => {
         const row = el('div', 'clip-row');
         const head = el('div', 'clip-layer');
@@ -472,6 +494,9 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         flashBtn.disabled = false;
       }
     };
+    const column = el('input');
+    Object.assign(column, { type: 'checkbox', id: 'clip-opt-column', checked: o.column });
+    column.onchange = () => set({ column: column.checked });
     const reset = el('button', 'text-button', 'Reset clip settings');
     reset.onclick = () => set({ ...cleanClipOptions({}) });
     const grid2 = el('div', 'clip-inspector-grid');
@@ -485,6 +510,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       field('Blend', blend),
       field('In (s)', tin),
       field('Out (s)', tout),
+      field('Starts with its column', column),
     );
     const marks = el('div', 'clip-inspector-marks');
     marks.append(markIn, markOut, reset, flashBtn, flashOut);

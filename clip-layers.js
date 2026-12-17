@@ -57,6 +57,7 @@ export const CLIP_DEFAULTS = {
   blend: 'layer',
   in: 0,
   out: 0, // 0 = the clip's end
+  column: true, // false: a column launch leaves this clip alone
 };
 const one = (list, v, fallback) => (list.some(([id]) => id === v) ? v : fallback);
 export function cleanClipOptions(o = {}) {
@@ -71,6 +72,7 @@ export function cleanClipOptions(o = {}) {
     blend: o.blend === 'layer' ? 'layer' : one(CLIP_BLENDS, o.blend, 'layer'),
     in: num(o.in, 0, 86400, 0),
     out: num(o.out, 0, 86400, 0),
+    column: o.column !== false,
   };
   if (out.out && out.out <= out.in) out.out = 0;
   return out;
@@ -358,8 +360,23 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     onChange();
   }
 
+  // Launches one column: every layer with a clip in that slot (and not set to
+  // ignore column launches) starts it. A clip already playing keeps playing;
+  // layers with an empty slot are left as they are. Returns how many started.
+  function triggerColumn(grid, slot, now = performance.now()) {
+    let count = 0;
+    grid.layers.forEach((l, layer) => {
+      const asset = l.slots[slot];
+      if (!asset || !cleanClipOptions(asset.opts).column || playing[layer]?.slot === slot) return;
+      void trigger(grid, layer, slot, now);
+      count++;
+    });
+    return count;
+  }
+
   return {
     trigger,
+    triggerColumn,
     release: release_,
     stop,
     stopAll,

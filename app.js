@@ -3214,6 +3214,10 @@ function mountConnections() {
       clipPlayer.trigger(state.clipGrid, layer, slot);
       return '';
     },
+    clipColumn(column) {
+      if (!Number.isInteger(column) || column < 0 || column >= (state.clipGrid.layers[0]?.slots.length || 0)) return 'There is no clip column ' + (column + 1) + '.';
+      return clipPlayer.triggerColumn(state.clipGrid, column) ? '' : 'Column ' + (column + 1) + ' has nothing to start.';
+    },
   };
   bridge = createBridge({
     settings,
