@@ -19,7 +19,7 @@ settings again on its own; there is no need to reload.
 
 1. Turn on **Phone and tablet remote**. The default port is 4864.
 2. **Connection status** shows the address to open, such as `http://192.168.1.20:4864/`, and the PIN. The PIN changes each time Prism Stage starts unless you set your own **Remote PIN** (4 to 12 digits).
-3. On the phone, open the address on the same Wi-Fi network and enter the PIN.
+3. On the phone, open the address on the same Wi-Fi network and enter the PIN, or scan the **QR code** under the address with the phone's camera: it opens the remote already paired with the current PIN (the PIN travels in the part of the address after `#`, which the phone keeps to itself and clears once read). With sign-in on, the code opens the sign-in page.
 
 The remote has Go, Back and Cut, blackout, fade, freeze, play, tap tempo, autopilot, strobe, scene stepping, the A/B decks, the master dimmer and crossfader, all eight macros, every cue, a scene grid and a text field for the lyrics overlay. **Every action** lists the remaining keyboard actions. The scene grid shows the active playlist, else scenes rated three stars or more, else the scenes in the cue list. A small picture of the program refreshes up to the rate set in **Picture on the remote**.
 
@@ -30,6 +30,8 @@ Without sign-in, anyone on the network who knows the PIN can run the show. Eight
 ## OSC
 
 Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open Stage Control, QLab, Bitfocus Companion (Stream Deck), lighting desks and DAWs can then send these messages. Buttons act when their value is above 0.5, so a button that sends 1 on press and 0 on release fires once.
+
+**OSCQuery:** while OSC is listening, the same port number also answers [OSCQuery](https://github.com/Vidvox/OSCQueryProposal) over TCP (for example `http://127.0.0.1:9000/`). TouchDesigner's OSCQuery components, Chataigne, Vezér, Open Stage Control and other OSCQuery clients can browse every `/prism` address with its type, range, a description and the current value (scene, tempo, macros, cues by name, clip slots, audio levels, every action), instead of typing addresses. With the optional `zeroconf` Python package installed, the launcher also announces it on the network as `_oscjson._tcp` so those tools list Prism on their own. **Connection status** shows the OSCQuery port when it is up.
 
 **Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /prism address or a button value of 0.5 or less), or *not a /prism address*. The same list is in `GET /api/info` as `osc.recent`.
 
@@ -53,7 +55,7 @@ Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon are in [integrations.md
 
 Set **Send OSC feedback to** and its port to receive changes back: `/prism/scene`, `/prism/cue`, `/prism/bpm`, `/prism/dimmer`, `/prism/crossfader`, `/prism/speed`, `/prism/playing`, `/prism/blackout`, `/prism/autopilot`, `/prism/strobe`, `/prism/frozen` and `/prism/macro/1` to `/prism/macro/8`. Use them to light buttons and move faders on a control surface.
 
-The studio also sends the music it hears, five times a second while it changes: `/prism/audio/level`, `/prism/audio/bass`, `/prism/audio/mid`, `/prism/audio/treble` and `/prism/audio/hit` (0 to 1, after the gain and gate in Settings › Audio) and `/prism/beat` (the beat count, an integer). Lighting desks, TouchDesigner or an AI video setup can follow the same music as the visuals without a second audio input. For tight beat sync use Ableton Link instead; OSC feedback is only as fresh as its last update.
+The studio also sends the music it hears, five times a second while it changes: `/prism/audio/level`, `/prism/audio/bass`, `/prism/audio/mid`, `/prism/audio/treble`, `/prism/audio/hit`, and the drum triggers `/prism/audio/kick`, `/prism/audio/snare` and `/prism/audio/hat` (0 to 1, after the gain and gate in Settings › Audio) and `/prism/beat` (the beat count, an integer). Lighting desks, TouchDesigner or an AI video setup can follow the same music as the visuals without a second audio input. For tight beat sync use Ableton Link instead; OSC feedback is only as fresh as its last update.
 
 ### Controls for `/prism/set`
 
@@ -145,15 +147,19 @@ The assistant can read the show state (scene, cue list, tempo, dimmer, macros an
 
 ## Lights (DMX)
 
-Prism Stage sends colour taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, or to lights and LED controllers that receive either protocol directly.
+Prism Stage sends colour taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, to lights and LED controllers that receive either protocol directly, or over DDP to WLED and other pixel controllers.
 
 1. In **Light fixtures**, choose **Add light**, **Add LED strip** or **Add moving head**.
-2. Set the type, universe and start address to match the fixture's DMX mode. Types are RGB, RGBW (white is taken from the colour), Dimmer + RGB, RGB + dimmer, dimmer only, and LED strips of up to 170 RGB pixels. Change **Colour order** for strips wired GRB and similar.
+2. Set the type, universe and start address to match the fixture's DMX mode. Types are RGB, RGBW (white is taken from the colour), Dimmer + RGB, RGB + dimmer, dimmer only, and LED strips of up to 1,020 RGB pixels. A strip longer than its universe has room for runs on into the next universes, 170 pixels to a universe, the way pixel controllers number them; the card lists where each part lands. Change **Colour order** for strips wired GRB and similar.
 3. Click the picture to place the selected light; its square is the area it averages. For a strip, click to set one end and Shift-click to set the other. **Sample size** sets the square.
 4. **Identify** lights one fixture white for two seconds.
 5. In **Lights (DMX)** choose the protocol and address, then turn on **Send to lights**. A blank address broadcasts Art-Net on the local network or uses the standard sACN multicast group.
 
 **Lights master level** scales every fixture except dimmer channels on Dimmer + RGB fixtures, which carry the master instead. **Colour smoothing** slows fast changes. Lights follow blackout, fades, the master look and the flash limiter, because they sample the finished picture. Overlapping addresses are listed under the fixtures. Art-Net universes are sent as entered (nodes often start at 0); sACN universes start at 1.
+
+### WLED and other DDP controllers
+
+Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the controller's IP address in **Send to address** (DDP has no broadcast). Prism sends straight to port 4048, the controller's own pixel order, with no Art-Net node and no universe setup on the controller: universe 0 is LEDs 1 to 170, universe 1 is LEDs 171 to 340, and so on. Add one LED strip per WLED segment, starting at the universe and address of its first LED (LED n is universe ⌊(n−1)/170⌋, address 3 × ((n−1) mod 170) + 1), or one long strip for the whole run. In WLED nothing needs turning on: it shows DDP frames as soon as they arrive and returns to its own effects a few seconds after they stop. Each frame is shown at once on its last packet, so long runs do not tear.
 
 ### Moving heads
 

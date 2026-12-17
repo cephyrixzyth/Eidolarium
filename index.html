@@ -328,6 +328,7 @@
                 <button id="add-cue" class="secondary"><i data-icon="plus"></i>Add current scene</button>
                 <button id="import-markers" class="secondary" title="Make cues from song markers: CSV, Audacity labels, Ableton Live set or rekordbox XML">Import markers</button>
                 <input id="import-markers-file" type="file" accept=".csv,.txt,.tsv,.xml,.als" hidden />
+                <button id="show-lock" class="secondary" aria-pressed="false" title="Lock the cue list against accidental edits during the show">Lock show</button>
               </span>
             </div>
             <div class="cue-settings">
@@ -363,6 +364,19 @@
                 <label><input id="cue-chase" type="checkbox"> Follow timecode (MIDI or LTC)</label>
               </div>
               <p id="cue-clock-state"></p>
+            </details>
+            <details class="cue-rehearsal" id="cue-rehearsal">
+              <summary>Rehearsal log</summary>
+              <div class="cue-settings">
+                <label><input id="rehearse" type="checkbox"> Log every take</label>
+                <button id="rehearsal-csv" class="secondary" disabled>Save CSV</button>
+                <button id="rehearsal-clear" class="secondary" disabled>Clear</button>
+              </div>
+              <p id="rehearsal-summary" class="cue-note"></p>
+              <table id="rehearsal-table" class="rehearsal-table" hidden>
+                <thead><tr><th>Cue</th><th>Look</th><th>Taken</th><th>Planned</th><th>Late</th><th>How</th></tr></thead>
+                <tbody></tbody>
+              </table>
             </details>
             <div id="cue-timeline"></div>
             <ol id="cue-list"></ol>

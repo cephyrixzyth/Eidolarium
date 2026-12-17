@@ -285,6 +285,16 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     // A small request that still goes out while the page is closing (bodies up to 64 KB).
     postKeepalive: (path, body, type) =>
       fetchImpl(path, { method: 'POST', headers: { ...HEADERS, 'Content-Type': type }, body, keepalive: true }),
+    // Sends one OSC message for a cue (show control). Resolves to { ok, error }.
+    async sendOsc(message) {
+      if (!available) return { ok: false, error: 'The launcher is not running, so OSC cannot be sent.' };
+      try {
+        const r = await post('/api/osc-send', JSON.stringify(message), 'application/json', {});
+        return await r.json();
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    },
     // Tells the Link session about a tempo set here (tap or typed).
     sendTempo(bpm) {
       if (canSend()) post('/api/tempo', JSON.stringify({ bpm }), 'application/json', {}, session.abort.signal).catch(() => {});

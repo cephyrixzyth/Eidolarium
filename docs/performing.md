@@ -18,6 +18,10 @@ Every scene receives two new values: `hit`, a pulse that jumps to 1 on each dete
 
 LFOs can also follow four fixed bands that do not move with the crossovers: **sub bass** (20 to 60 Hz), **low mids** (250 to 500 Hz), **high mids** (2 to 4 kHz) and **air** (8 to 16 kHz). Pick them as the LFO shape, for example sub bass on scale and air on saturation.
 
+**Drum triggers:** besides the general hit, the studio listens for the **kick** (40 to 120 Hz), the **snare** (its 180 to 280 Hz body together with its 1.5 to 5 kHz crack) and the **hi-hat** (7 to 14 kHz). Each jumps to 1 on a hit and decays. Use them as LFO shapes (*Follow kick drum*), as sources on the Performance panel (link **Kick drum** to *Next cue* to change on every kick, or **Hi-hat** to a strobe), and over OSC (`/prism/audio/kick`, `snare`, `hat`). They share the **hit detection** threshold. They are estimates from the mixed signal, so a busy mix with a lot of low synth can fire the kick between drum hits; raise the threshold if it does.
+
+**Delay audio reactions** (*Settings › Audio response*, 0 to 500 ms) makes the visuals react later, for rooms where the sound is heard after the picture is seen (delay towers, a long wireless chain, a delayed stream). For the opposite case, a projector or LED processor that shows the picture late, use **Picture runs late by** under *Tempo*: beat-synced cue changes, the autopilot, clip launches on the beat and the beat ramps run that much early, so they land on the beat in the room.
+
 Shaders (ISF, Shadertoy and the Shader Lab) can read two more audio textures without declaring them:
 
 - `prismSpectrum`: 64 bands spaced evenly in pitch from 30 Hz to 16 kHz, so the low end gets as much room as the highs. Read it with `texture(prismSpectrum, vec2(x, 0.5)).r`.
@@ -44,10 +48,17 @@ Each row in the **Cue list** has a gear button. Open it to set:
 | --- | --- |
 | Fade time | This cue's own crossfade, from 0 to 60 s. Empty uses the show crossfade. **Cut next** still cuts. |
 | Fade curve | Linear, smooth S-curve, slow start or slow end. |
-| Transition | Crossfade, dip to black, dip to white, wipe left, right or down, iris open, push, or a blend: additive, screen, multiply, difference or overlay. A blend mixes the new look over the old one with that blend mode until half way, then lets the old look go the same way, so both are fully mixed at the midpoint. |
+| Transition | Crossfade, dip to black, dip to white, wipe left, right or down, iris open, push, or a blend: additive, screen, multiply, difference or overlay. A blend mixes the new look over the old one with that blend mode until half way, then lets the old look go the same way, so both are fully mixed at the midpoint. **Luma wipes** follow brightness: *bright parts of the new look first* reveals the incoming scene from its highlights down to its shadows; *dark parts of the old look first* eats the outgoing scene from its shadows up. **GL Transitions** (the last group in the menu) are the 478 shader transitions from [gl-transitions.com](https://gl-transitions.com) that need no extra image, MIT licensed and bundled with Prism: cubes, page curls, glitches, ripples, morphs and more. Hover a name for its description and author. |
 | Moves on | After the hold time (as before), straight after its fade (auto-follow), or wait for Go. |
 | Pre-wait | Seconds between Go and the take. The status line counts it down. |
 | Notes | Operator notes, shown under the cue controls while the cue runs. |
+| Then | Where the show goes when this cue ends: the next cue, or **Jump to cue N** (a loop back to a chorus, or a skip ahead). Go follows the jump too; **Back** returns along the path actually taken. |
+| Trigger only | **Keep the current look (only send)**: taking the cue sends its messages and leaves the picture alone, so a cue can fire lights or a sound cue between looks. Its hold time still runs. |
+| Send on take | Up to four messages sent when the cue is taken, one per line: an OSC message (`/qlab/go`, `/lights/scene 3 0.5 "intro" @192.168.1.20:53000`; without `@host:port` it goes to *Send OSC feedback to* in Settings, and OSC needs the launcher), a MIDI note or CC to every connected MIDI output (`note 10 36 127`, `cc 1 20 64`: channel, number, value), or a web request (`https://…`, or `POST https://…`; the answer is not read). **Test** sends one straight away. |
+
+**Lock show** (top of the cue list) keeps the list safe during a show: cues still run, Go and Back still work, but cues cannot be added, removed, reordered, renamed, retimed or undone until you unlock it.
+
+**Rehearsal log** (under the show clock) lists every take while **Log every take** is ticked: when it happened, when the plan expected it (from the previous cue's hold and fade), how late it was, and how it was taken (Go, timer, auto-follow, jump, timecode). Rows late by more than a second, and cues skipped by hand, are marked. **Save CSV** keeps the log for the debrief.
 
 *Settings › Cues › Go waits for* can hold manual Go presses until the next beat or bar, so takes land on the music. Timer advances and timecode chase are never delayed by this setting.
 
@@ -92,6 +103,10 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 **Effect looks** on the Live stage saves and recalls whole combinations of these effects. Each card previews the current picture through its look; click one to apply it and keep tweaking from there. Ten starter looks are included (Damaged tape, Data rot, Six-fold bloom, Ice mirror, Ember trails, Arcade, Newsprint, Bass shake, Sunset tunnel and Clean). **Save current effects** adds your own, kept in this browser on this computer.
 
 **Shift X** turns every master effect off. Each slider has an id, so **Learn** can map them to MIDI knobs or keys.
+
+### Data Looper
+
+The **Data Looper** card on the Performance panel records a slider move and repeats it, locked to the bar. Pick a length (1, 2, 4 or 8 bars), press **Record a move**, then grab any slider in the studio (a macro, a Settings slider, a master effect) and move it. Recording runs for one loop length from that moment; after that the move repeats every loop at the same place in the bar, following the tempo. Grab the slider again to take it back (the loop stops), or use **Play** and **Stop** on the card. Up to four loops run at once, one per slider, and they are kept with the Performance panel.
 
 ## Clip layers
 

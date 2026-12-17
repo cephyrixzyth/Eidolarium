@@ -384,3 +384,40 @@
   color: var(--ink);
   cursor: pointer;
 }
+
+/* Show control: sends, trigger-only cues and the rehearsal log */
+.cue-sends {
+  display: grid;
+  gap: 4px;
+}
+.cue-send {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.cue-send input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+}
+.cue-send input.invalid {
+  outline: 1px solid #e05a5a;
+}
+.rehearsal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.rehearsal-table th,
+.rehearsal-table td {
+  text-align: left;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.rehearsal-table tr.late td {
+  color: #f0a35a;
+}
+.cue-row.locked {
+  opacity: 0.92;
+}

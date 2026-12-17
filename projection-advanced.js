@@ -93,6 +93,54 @@ function simpleBoundary(vertices) {
   return Math.abs(area) > 0.001;
 }
 export const faces = topology(3, 3).faces;
+
+// Mask shapes. A polygon is drawn as its vertices; an ellipse fills the
+// four-corner frame its vertices make (so it follows a keystoned wall); a
+// curve runs smoothly through the vertices, for round or freehand outlines.
+export const MASK_SHAPES = [
+  ['polygon', 'Polygon'],
+  ['ellipse', 'Circle or ellipse'],
+  ['curve', 'Smooth curve'],
+];
+export const MAX_MASK_FEATHER = 0.25;
+// The outline actually drawn, as a list of unit points.
+export function maskOutline(points, shape = 'polygon', samples = 64) {
+  if (shape === 'ellipse' && points.length === 4) {
+    const [a, b, c, d] = points;
+    return Array.from({ length: samples }, (_, i) => {
+      const t = (i / samples) * Math.PI * 2;
+      const u = 0.5 + 0.5 * Math.cos(t),
+        v = 0.5 + 0.5 * Math.sin(t);
+      // Bilinear position inside the frame a (top left), b, c, d (bottom left).
+      return [0, 1].map((k) => (1 - v) * ((1 - u) * a[k] + u * b[k]) + v * ((1 - u) * d[k] + u * c[k]));
+    });
+  }
+  if (shape === 'curve') {
+    const n = points.length,
+      per = Math.max(4, Math.round(samples / n)),
+      out = [];
+    for (let i = 0; i < n; i++) {
+      const p0 = points[(i - 1 + n) % n],
+        p1 = points[i],
+        p2 = points[(i + 1) % n],
+        p3 = points[(i + 2) % n];
+      for (let s = 0; s < per; s++) {
+        const t = s / per,
+          t2 = t * t,
+          t3 = t2 * t;
+        out.push(
+          [0, 1].map(
+            (k) =>
+              0.5 *
+              (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3),
+          ),
+        );
+      }
+    }
+    return out;
+  }
+  return points.map((p) => [...p]);
+}
 export function validMesh(mesh, columns = 3, rows = 3) {
   if (
     !validCount(columns) ||
@@ -146,7 +194,14 @@ export function normalizeExtras(o) {
     (mesh !== null && !validMesh(mesh, ...size)) ||
     !Array.isArray(masks) ||
     masks.length > 4 ||
-    masks.some((m) => !['include', 'exclude'].includes(m?.type) || !validPolygon(m.points)) ||
+    masks.some(
+      (m) =>
+        !['include', 'exclude'].includes(m?.type) ||
+        !validPolygon(m.points) ||
+        (m.shape !== undefined && !MASK_SHAPES.some(([s]) => s === m.shape)) ||
+        (m.shape === 'ellipse' && m.points.length !== 4) ||
+        (m.feather !== undefined && !numeric(m.feather, 0, MAX_MASK_FEATHER)),
+    ) ||
     !tone ||
     !numeric(tone.brightness, 0, 2) ||
     !numeric(tone.gamma, 0.25, 4) ||
@@ -159,7 +214,12 @@ export function normalizeExtras(o) {
     mesh: mesh?.map((p) => [...p]) ?? null,
     ...(o.meshSize === undefined ? {} : { meshSize: [...size] }),
     ...(o.meshBypassed ? { meshBypassed: true } : {}),
-    masks: masks.map((m) => ({ type: m.type, points: m.points.map((p) => [...p]) })),
+    masks: masks.map((m) => ({
+      type: m.type,
+      points: m.points.map((p) => [...p]),
+      ...(m.shape && m.shape !== 'polygon' ? { shape: m.shape } : {}),
+      ...(m.feather ? { feather: m.feather } : {}),
+    })),
     tone: Object.fromEntries(Object.keys(neutralColor()).map((k) => [k, tone[k]])),
     pattern,
   };
@@ -290,14 +350,20 @@ function maskImage(target, masks, w, h) {
   c.height = h;
   const ctx = c.getContext('2d');
   ctx.fillStyle = 'black';
+  // Feather softens a mask's edge by a share of the output width.
+  const shapeOf = (m) => {
+    ctx.filter = m.feather ? 'blur(' + (m.feather * w * 0.5).toFixed(1) + 'px)' : 'none';
+    polygon(ctx, maskOutline(m.points, m.shape), w, h);
+    ctx.filter = 'none';
+  };
   const include = masks.filter((m) => m.type === 'include');
   if (include.length) {
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'destination-out';
-    for (const m of include) polygon(ctx, m.points, w, h);
+    for (const m of include) shapeOf(m);
     ctx.globalCompositeOperation = 'source-over';
   }
-  for (const m of masks) if (m.type === 'exclude') polygon(ctx, m.points, w, h);
+  for (const m of masks) if (m.type === 'exclude') shapeOf(m);
   target.stencilKey = key;
   target.stencil = c;
   return c;

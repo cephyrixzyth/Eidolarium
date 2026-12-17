@@ -6,6 +6,8 @@ import { eventCode, ACTIONS, typingTarget, SLIDER_KEYS } from './settings.js';
 import { decodeMidi } from './midi.js';
 import { claimMidi, registerMidiOwner } from './midi-claims.js';
 import { CURVE_MAX, cleanCurve, compileCurve } from './macro-curve.js';
+import { LOOP_BARS, LOOP_COUNT, startLoop, recordMove, stepLoop, loopValue } from './data-looper.js';
+import { MOD_SOURCES, isContinuous, isShaped, cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge } from './modulation.js';
 import {
   PERFORMANCE_KEY,
   TARGETS,
@@ -62,7 +64,7 @@ const paint = (input, fraction) => input.style.setProperty('--value', Math.round
 
 const LEARNABLE =
   'input[type=range][id],input[type=checkbox][id],input[type=number][id],select[id],button[id]';
-const NOT_LEARNABLE = '#learn-toggle,#learn-clear,.st-key,.ls-help,.perf-mappings,.perf-preset,[type=file]';
+const NOT_LEARNABLE = '#learn-toggle,#learn-clear,.st-key,.ls-help,.perf-mappings,.perf-loops,.perf-preset,[type=file]';
 
 export function createPerformance({
   settings,
@@ -77,6 +79,7 @@ export function createPerformance({
   currentControls = () => ({}),
   setControl,
   sceneName,
+  beatInfo = null,
   storage = globalThis.localStorage,
 }) {
   let store;
@@ -86,12 +89,13 @@ export function createPerformance({
     store = sanitizePerformance(null);
   }
   let saveTimer = 0;
+  // Throttled rather than debounced: a control driven every frame still gets saved.
   function save() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(flush, 300);
+    if (!saveTimer) saveTimer = setTimeout(flush, 300);
   }
   function flush() {
     clearTimeout(saveTimer);
+    saveTimer = 0;
     try {
       storage?.setItem(PERFORMANCE_KEY, JSON.stringify(store));
     } catch {
@@ -159,7 +163,8 @@ export function createPerformance({
     settingMods = false;
   const bpm = () => settings.values()['tempo.bpm'];
   // The latest audio analysis frame, for LFOs that follow the music.
-  let heard = null;
+  let heard = null,
+    contAge = 0;
   function tick(now) {
     mods = modulation(store.lfos, now / 1000, bpm(), heard);
     controlMods = settingMods = false;
@@ -174,6 +179,10 @@ export function createPerformance({
         if (!id.startsWith('control.') && !id.startsWith('perf.')) merged[id] = applyOffset(id, base[id], offset);
     } else merged = base;
     stepAuto(now);
+    if (now - contAge > 33) {
+      contAge = now;
+      driveContinuous(now);
+    }
     if (mods.size || strobeOn || holding || autoXfade) invalidate();
     if (now - meterAge > 60) {
       meterAge = now;
@@ -914,12 +923,120 @@ export function createPerformance({
     'perf-hint',
     'Press Learn, click any button, slider, switch or menu in the studio (including Settings), then move a MIDI control or press a key. Press Learn again or Esc to finish.',
   );
-  mapCard.append(mapHead, mapHint, mapList);
+  // Link an audio band, LFO or the beat to any control: pick the source, then click the control.
+  const linkRow = el('div', 'perf-row perf-link');
+  const linkPick = el('select');
+  linkPick.id = 'mod-source';
+  linkPick.setAttribute('aria-label', 'Source to link');
+  for (const [id, label] of MOD_SOURCES) linkPick.append(new Option(label, id));
+  const linkBtn = btn('mod-link', 'Link this source to a control: click the control next', 'Link to a control…', 'text-button');
+  linkRow.append(el('span', null, 'Drive a control from'), linkPick, linkBtn);
+  mapCard.append(mapHead, mapHint, linkRow, mapList);
   grid.append(mapCard);
+  // Data Looper card: pick a length, press Record, then grab any slider and move it.
+  const loopCard = el('div', 'perf-card perf-loops');
+  const loopHead = el('div', 'perf-row');
+  loopHead.append(el('h3', null, 'Data Looper'));
+  const loopBars = el('select');
+  loopBars.id = 'loop-bars';
+  loopBars.setAttribute('aria-label', 'Loop length');
+  for (const n of LOOP_BARS) loopBars.append(new Option(n + (n > 1 ? ' bars' : ' bar'), String(n)));
+  loopBars.value = '2';
+  const loopRec = btn('loop-record', 'Record a slider move and loop it on the bar', 'Record a move', 'text-button');
+  loopRec.setAttribute('aria-pressed', 'false');
+  loopHead.append(loopBars, loopRec);
+  const loopHint = el('p', 'perf-hint', 'Press Record a move, then grab any slider in the studio and move it. The move repeats every loop, locked to the bar. Grab the slider again to stop its loop.');
+  const loopList = el('ul');
+  loopCard.append(loopHead, loopHint, loopList);
+  grid.append(loopCard);
+  let loopArmed = false;
+  function armLoop(value) {
+    loopArmed = value;
+    loopRec.setAttribute('aria-pressed', String(value));
+    loopRec.textContent = value ? 'Grab a slider…' : 'Record a move';
+  }
+  function renderLoops() {
+    loopList.replaceChildren(
+      ...store.loops.map((loop) => {
+        const li = el('li', 'perf-map-row');
+        const state = loop.state === 'recording' ? 'recording…' : loop.state === 'playing' ? 'looping' : 'stopped';
+        const toggle = el('button', 'text-button', loop.state === 'playing' ? 'Stop' : 'Play');
+        toggle.type = 'button';
+        toggle.disabled = loop.state === 'recording';
+        toggle.onclick = () => {
+          loop.state = loop.state === 'playing' ? 'stopped' : 'playing';
+          save();
+          renderLoops();
+        };
+        const remove = el('button', 'icon-button');
+        remove.type = 'button';
+        remove.innerHTML = icon('trash');
+        remove.title = remove.ariaLabel = 'Remove loop';
+        remove.onclick = () => {
+          store.loops = store.loops.filter((x) => x !== loop);
+          save();
+          renderLoops();
+        };
+        li.append(
+          el('code', null, loop.bars + (loop.bars > 1 ? ' bars' : ' bar')),
+          el('span', null, labelFor(loop.target) + ' · ' + state),
+          toggle,
+          remove,
+        );
+        return li;
+      }),
+    );
+    loopCard.classList.toggle('empty', !store.loops.length);
+  }
+  on(loopRec, 'click', () => armLoop(!loopArmed));
+  on(
+    document,
+    'pointerdown',
+    (e) => {
+      const node = e.target?.closest?.('input[type=range][id]');
+      if (!node || node.closest('.perf-loops') || learning) return;
+      if (loopArmed) {
+        armLoop(false);
+        store.loops = store.loops.filter((l) => l.target !== node.id);
+        if (store.loops.length >= LOOP_COUNT) store.loops.shift();
+        store.loops.push(startLoop(node.id, Number(loopBars.value), beatsNow(performance.now()), settings.values()['tempo.beatsPerBar'] || 4, positionOf(node)));
+        save();
+        renderLoops();
+        notify('Recording ' + labelFor(node.id) + ' for ' + loopBars.selectedOptions[0].textContent + '. Move it now.');
+        return;
+      }
+      // Grabbing a looping slider takes it back.
+      const loop = store.loops.find((l) => l.target === node.id && l.state === 'playing');
+      if (loop) {
+        loop.state = 'stopped';
+        save();
+        renderLoops();
+      }
+    },
+    true,
+  );
+  on(
+    document,
+    'input',
+    (e) => {
+      if (!e.isTrusted) return;
+      const loop = store.loops.find((l) => l.state === 'recording' && l.target === e.target?.id);
+      if (!loop) return;
+      if (!recordMove(loop, beatsNow(performance.now()), positionOf(e.target))) {
+        save();
+        renderLoops();
+      }
+    },
+    true,
+  );
   let learning = false,
     pending = null,
     midi = null;
   const ccDown = new Map();
+  const takeover = createTakeover(),
+    edge = createEdge();
+  // A continuous source (audio band, LFO, beat) waiting for a control to be clicked.
+  let linkSource = '';
   const momentary = new Map([['strobe-hold', hold]]);
   function labelFor(target) {
     const node = document.getElementById(target);
@@ -931,6 +1048,67 @@ export function createPerformance({
       node.textContent ||
       target;
     return text.replace(/\s+/g, ' ').trim().slice(0, 48);
+  }
+  // The per-mapping shaping: from–to range, invert, a response curve, pickup.
+  function shapeEditor(b) {
+    const box = el('div', 'perf-map-shape');
+    const update = (patch) => {
+      const i = store.bindings.indexOf(b);
+      if (i < 0) return;
+      const next = cleanBinding({ ...b, ...patch });
+      for (const k of ['lo', 'hi', 'invert', 'curve', 'takeover']) delete b[k];
+      Object.assign(b, next);
+      store.bindings[i] = b;
+      takeover.release(b.source + '>' + b.target);
+      save();
+      const toggle = box.previousElementSibling?.querySelector('.perf-shape-toggle');
+      if (toggle) toggle.textContent = isShaped(b) ? 'Shaped' : 'Shape';
+    };
+    const percent = (label, key, d) => {
+      const input = el('input');
+      input.type = 'number';
+      input.min = 0;
+      input.max = 100;
+      input.step = 1;
+      input.value = Math.round((b[key] ?? d) * 100);
+      input.setAttribute('aria-label', label + ' (%)');
+      input.onchange = () => update({ [key]: Math.min(100, Math.max(0, Number(input.value) || 0)) / 100 });
+      const wrap = el('label', null, label + ' ');
+      wrap.append(input, document.createTextNode('%'));
+      return wrap;
+    };
+    const check = (label, on, set) => {
+      const input = el('input');
+      input.type = 'checkbox';
+      input.checked = on;
+      input.onchange = () => set(input.checked);
+      const wrap = el('label');
+      wrap.append(input, document.createTextNode(' ' + label));
+      return wrap;
+    };
+    const curve = el('input');
+    curve.type = 'text';
+    curve.maxLength = CURVE_MAX;
+    curve.placeholder = 'x';
+    curve.value = b.curve || '';
+    curve.setAttribute('aria-label', 'Response curve in x');
+    curve.title = 'An expression in x from 0 to 1: x*x eases in, 1 - x reverses, step(x, 0.5) makes a switch.';
+    curve.onchange = () => {
+      try {
+        if (curve.value.trim()) compileCurve(curve.value);
+        curve.classList.remove('invalid');
+        update({ curve: curve.value });
+      } catch (e) {
+        curve.classList.add('invalid');
+        notify('Curve: ' + e.message);
+      }
+    };
+    const curveWrap = el('label', null, 'Curve ');
+    curveWrap.append(curve);
+    box.append(percent('From', 'lo', 0), percent('To', 'hi', 1), check('Invert', !!b.invert, (v) => update({ invert: v })), curveWrap);
+    if (b.source.startsWith('cc:'))
+      box.append(check('Pick up (no jump)', b.takeover === 'pickup', (v) => update({ takeover: v ? 'pickup' : 'jump' })));
+    return box;
   }
   function renderMappings() {
     mapList.replaceChildren(
@@ -945,7 +1123,19 @@ export function createPerformance({
           save();
           renderMappings();
         };
-        li.append(el('code', null, describeSource(b.source)), el('span', null, labelFor(b.target)), remove);
+        const shape = el('button', 'text-button perf-shape-toggle', isShaped(b) ? 'Shaped' : 'Shape');
+        shape.type = 'button';
+        shape.title = 'Range, invert, curve and pickup for this mapping';
+        shape.setAttribute('aria-expanded', 'false');
+        const body = shapeEditor(b);
+        body.hidden = true;
+        shape.onclick = () => {
+          body.hidden = !body.hidden;
+          shape.setAttribute('aria-expanded', String(!body.hidden));
+        };
+        const row = el('div', 'perf-map-row');
+        row.append(el('code', null, describeSource(b.source)), el('span', null, labelFor(b.target)), shape, remove);
+        li.append(row, body);
         return li;
       }),
     );
@@ -958,6 +1148,7 @@ export function createPerformance({
   });
   function setLearning(value) {
     learning = value;
+    linkSource = '';
     document.documentElement.classList.toggle('learning', value);
     learnBtn.setAttribute('aria-pressed', String(value));
     learnBtn.textContent = value ? 'Done' : 'Learn';
@@ -973,6 +1164,11 @@ export function createPerformance({
     node?.classList.add('learn-pending');
   }
   on(learnBtn, 'click', () => setLearning(!learning));
+  on(linkBtn, 'click', () => {
+    if (!learning) setLearning(true);
+    linkSource = linkPick.value;
+    notify('Click the control that ' + describeSource(linkSource) + ' should drive.');
+  });
   const learnable = (node) => {
     const hit = node?.closest?.(LEARNABLE);
     return hit && !hit.closest(NOT_LEARNABLE) ? hit : null;
@@ -983,18 +1179,24 @@ export function createPerformance({
     if (!hit) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === 'pointerdown') setPending(hit);
+    if (e.type !== 'pointerdown') return;
+    setPending(hit);
+    if (linkSource) bind(linkSource);
   };
   for (const type of ['pointerdown', 'mousedown', 'click']) on(document, type, block, true);
   function bind(source) {
     if (!pending) return;
     const target = pending.id;
-    store.bindings = store.bindings.filter((b) => b.source !== source);
+    // A knob or key drives one control; an audio band, LFO or beat can drive many.
+    store.bindings = store.bindings.filter((b) =>
+      isContinuous(source) ? !(b.source === source && b.target === target) : b.source !== source,
+    );
     store.bindings.push({ source, target });
+    linkSource = '';
     save();
     renderMappings();
     let extra = '';
-    if (!source.startsWith('key:')) {
+    if (!source.startsWith('key:') && !isContinuous(source)) {
       const removed = claimMidi(source, 'learn');
       if (removed.length) extra = ' It no longer drives ' + removed.join(', ') + '.';
     }
@@ -1011,7 +1213,8 @@ export function createPerformance({
     node.dispatchEvent(new Event('change', { bubbles: true }));
   }
   // m: { kind: 'cc' | 'note' | 'key', value 0..127, pressed, rising }
-  function drive(node, m) {
+  // b: the binding, for its range, invert, curve and pickup.
+  function drive(node, m, b = {}) {
     if (node.disabled) return;
     const hold = momentary.get(node.id);
     if (hold) {
@@ -1025,7 +1228,7 @@ export function createPerformance({
     if (node.tagName === 'SELECT') {
       const n = node.options.length;
       if (!n) return;
-      if (m.kind === 'cc') node.selectedIndex = Math.round((m.value / 127) * (n - 1));
+      if (m.kind === 'cc') node.selectedIndex = Math.round(shapeInput(b, m.value / 127) * (n - 1));
       else if (m.pressed) node.selectedIndex = (node.selectedIndex + 1) % n;
       else return;
       emit(node);
@@ -1040,8 +1243,14 @@ export function createPerformance({
     const min = Number(node.min || 0),
       max = Number(node.max || 1);
     let value;
-    if (m.kind === 'cc') value = min + ((max - min) * m.value) / 127;
-    else if (!m.pressed) return;
+    if (m.kind === 'cc') {
+      const position = shapeInput(b, m.value / 127);
+      if (b.takeover === 'pickup') {
+        const current = max > min ? (Number(node.value) - min) / (max - min) : 0;
+        if (!takeover.accept(b.source + '>' + b.target, position, current)) return;
+      }
+      value = min + (max - min) * position;
+    } else if (!m.pressed) return;
     else if (m.kind === 'note') value = Number(node.value) >= max ? min : max;
     else {
       value = Number(node.value) + (max - min) / 10;
@@ -1050,13 +1259,103 @@ export function createPerformance({
     node.value = value;
     emit(node);
   }
+  // Audio bands, LFOs and the beat drive their controls about 30 times a second.
+  function beatsNow(now) {
+    const info = beatInfo?.();
+    return Number.isFinite(info?.beats) ? info.beats : ((now / 1000) * bpm()) / 60;
+  }
+  function driveContinuous(now) {
+    if (store.loops.length) driveLoops(now);
+    let ctx = null;
+    for (const b of store.bindings) {
+      if (!isContinuous(b.source)) continue;
+      const node = document.getElementById(b.target);
+      if (!node || node.disabled) continue;
+      if (!ctx) {
+        const info = beatInfo?.();
+        ctx = {
+          audio: heard,
+          lfos: store.lfos,
+          seconds: now / 1000,
+          bpm: bpm(),
+          beats: info?.beats,
+          beatsPerBar: settings.values()['tempo.beatsPerBar'] || 4,
+        };
+      }
+      const x = sourceValue(b.source, ctx);
+      const key = b.source + '>' + b.target;
+      if (node.tagName === 'BUTTON') {
+        if (edge(key, b.invert ? 1 - x : x)) node.click();
+        continue;
+      }
+      if (node.type === 'checkbox') {
+        const on = shapeInput(b, x) > 0.5;
+        if (node.checked !== on) node.click();
+        continue;
+      }
+      if (node.tagName === 'SELECT') {
+        const n = node.options.length;
+        const i = Math.round(shapeInput(b, x) * (n - 1));
+        if (n && node.selectedIndex !== i) {
+          node.selectedIndex = i;
+          emit(node);
+        }
+        continue;
+      }
+      const min = Number(node.min || 0),
+        max = Number(node.max || 1),
+        step = Number(node.step) || (max - min) / 1000;
+      const value = min + (max - min) * shapeInput(b, x);
+      if (Math.abs(Number(node.value) - value) < step / 2) continue;
+      node.value = value;
+      emit(node);
+    }
+  }
+  // ── Data Looper ───────────────────────────────────────────────────────
+  function rangeOf(node) {
+    const min = Number(node.min || 0),
+      max = Number(node.max || 1);
+    return [min, max];
+  }
+  function positionOf(node) {
+    const [min, max] = rangeOf(node);
+    return max > min ? (Number(node.value) - min) / (max - min) : 0;
+  }
+  function driveLoops(now) {
+    const beats = beatsNow(now);
+    let changed = false;
+    for (const loop of store.loops) {
+      if (loop.state === 'recording') {
+        if (stepLoop(loop, beats) === 'playing') {
+          changed = true;
+          notify('Loop recorded: ' + labelFor(loop.target) + ' now repeats every ' + loop.bars + (loop.bars > 1 ? ' bars.' : ' bar.'));
+        }
+        continue;
+      }
+      if (loop.state !== 'playing') continue;
+      const node = document.getElementById(loop.target);
+      if (!node || node.disabled) continue;
+      const x = loopValue(loop, beats);
+      if (x === null) continue;
+      const [min, max] = rangeOf(node);
+      const value = min + (max - min) * x;
+      const step = Number(node.step) || (max - min) / 1000;
+      if (Math.abs(Number(node.value) - value) < step / 2) continue;
+      node.value = value;
+      emit(node);
+    }
+    if (changed) {
+      save();
+      renderLoops();
+    }
+  }
   function dispatch(source, m) {
     let hit = false;
     for (const b of store.bindings) {
       if (b.source !== source) continue;
       const node = document.getElementById(b.target);
       if (node) {
-        drive(node, m);
+        drive(node, m, b);
         hit = true;
       }
     }
@@ -1078,8 +1377,24 @@ export function createPerformance({
     const outputs = [...midi.outputs.values()].filter((o) => talking.has(o.name));
     if (!outputs.length) return;
     for (const b of store.bindings) {
-      if (b.source.startsWith('key:')) continue;
-      const on = controllerState(document.getElementById(b.target));
+      if (b.source.startsWith('key:') || isContinuous(b.source)) continue;
+      const node = document.getElementById(b.target);
+      // Controller echo: knobs with LED rings and motor faders follow the control.
+      if (b.source.startsWith('cc:') && node && (node.type === 'range' || node.type === 'number')) {
+        const min = Number(node.min || 0),
+          max = Number(node.max || 1);
+        const cc = Math.round(echoInput(b, max > min ? (Number(node.value) - min) / (max - min) : 0) * 127);
+        if (lit.get(b.source) === cc) continue;
+        lit.set(b.source, cc);
+        const [, channel, address] = b.source.split(':');
+        for (const out of outputs) {
+          try {
+            out.send([0xb0 | (Number(channel) - 1), Number(address), cc]);
+          } catch {}
+        }
+        continue;
+      }
+      const on = controllerState(node);
       if (on === null || lit.get(b.source) === on) continue;
       lit.set(b.source, on);
       const [kind, channel, address] = b.source.split(':');
@@ -1195,6 +1510,7 @@ export function createPerformance({
   renderAssign();
   fillScenes();
   renderMappings();
+  renderLoops();
   sync();
 
   return {

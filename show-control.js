@@ -1,0 +1,180 @@
+// Show control for the cue list: messages a cue sends when it is taken (OSC,
+// MIDI, a web request), trigger-only cues that keep the current look, jumps
+// to another cue when a cue ends, and the rehearsal log of late or missed
+// cues. Pure logic, so it is unit tested in Node; app.js does the sending.
+
+export const SEND_KINDS = [
+  ['osc', 'OSC message'],
+  ['midi', 'MIDI note or CC'],
+  ['http', 'Web request (URL)'],
+];
+export const MAX_SENDS = 4;
+
+const OSC_ADDRESS = /^\/[\x21-\x7e]{0,120}$/;
+const clampInt = (x, a, b) => (Number.isInteger(x) && x >= a && x <= b ? x : null);
+
+// One send, cleaned; throws on anything that would not go out as written.
+export function cleanSend(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('Invalid cue send.');
+  if (raw.kind === 'osc') {
+    if (typeof raw.address !== 'string' || !OSC_ADDRESS.test(raw.address) || /[\s#*,?[\]{}]/.test(raw.address))
+      throw new Error('OSC address must start with / and have no spaces.');
+    const args = typeof raw.args === 'string' ? raw.args.slice(0, 200) : '';
+    const host = typeof raw.host === 'string' ? raw.host.trim().slice(0, 120) : '';
+    if (host && !/^[A-Za-z0-9.-]+$/.test(host)) throw new Error('Invalid OSC host.');
+    const port = raw.port === undefined || raw.port === '' ? null : clampInt(Number(raw.port), 1, 65535);
+    if (raw.port !== undefined && raw.port !== '' && port === null) throw new Error('Invalid OSC port.');
+    const out = { kind: 'osc', address: raw.address };
+    if (args.trim()) out.args = args.trim();
+    if (host) out.host = host;
+    if (port) out.port = port;
+    return out;
+  }
+  if (raw.kind === 'midi') {
+    const type = raw.type === 'cc' ? 'cc' : 'note';
+    const channel = clampInt(Number(raw.channel), 1, 16),
+      number = clampInt(Number(raw.number), 0, 127),
+      value = clampInt(Number(raw.value ?? 127), 0, 127);
+    if (channel === null || number === null || value === null) throw new Error('Invalid MIDI send.');
+    return { kind: 'midi', type, channel, number, value };
+  }
+  if (raw.kind === 'http') {
+    let url;
+    try {
+      url = new URL(String(raw.url || ''));
+    } catch {
+      throw new Error('Enter a full web address, starting with http:// or https://.');
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Web requests use http:// or https://.');
+    if (String(raw.url).length > 500) throw new Error('Web address is too long.');
+    return { kind: 'http', method: raw.method === 'POST' ? 'POST' : 'GET', url: url.href };
+  }
+  throw new Error('Invalid cue send.');
+}
+
+// OSC arguments typed the way they read: whole numbers as int, decimals as
+// float, true/false as int 1/0, anything else (or "quoted") as a string.
+export function oscArgs(text = '') {
+  const out = [];
+  const re = /"([^"]*)"|(\S+)/g;
+  let m;
+  while ((m = re.exec(text)) && out.length < 8) {
+    if (m[1] !== undefined) out.push(m[1]);
+    else if (/^-?\d+$/.test(m[2])) out.push(Number(m[2]));
+    else if (/^-?\d*\.\d+(e-?\d+)?$/i.test(m[2])) out.push({ float: Number(m[2]) });
+    else if (m[2] === 'true' || m[2] === 'false') out.push(m[2] === 'true' ? 1 : 0);
+    else out.push(m[2]);
+  }
+  return out;
+}
+
+// MIDI bytes for a send: a note is note-on with the value as velocity.
+export function midiBytes(send) {
+  const status = (send.type === 'cc' ? 0xb0 : 0x90) | (send.channel - 1);
+  return [status, send.number, send.value];
+}
+
+// The show-control fields of a cue, cleaned (used by readCueOptions).
+export function readShowControl(c) {
+  const out = {};
+  if (c.sends !== undefined) {
+    if (!Array.isArray(c.sends) || c.sends.length > MAX_SENDS) throw new Error('Invalid cue sends.');
+    const sends = c.sends.map(cleanSend);
+    if (sends.length) out.sends = sends;
+  }
+  if (c.keepLook !== undefined) {
+    if (typeof c.keepLook !== 'boolean') throw new Error('Invalid trigger-only flag.');
+    if (c.keepLook) out.keepLook = true;
+  }
+  if (c.jump !== undefined) {
+    if (!Number.isInteger(c.jump) || c.jump < 0 || c.jump > 9999) throw new Error('Invalid cue jump.');
+    out.jump = c.jump;
+  }
+  return out;
+}
+
+// Where a cue goes when it ends: its jump target if it has one (and that cue
+// exists), otherwise null so the normal next cue follows.
+export function followTarget(cue, count) {
+  return cue && Number.isInteger(cue.jump) && cue.jump < count ? cue.jump : null;
+}
+
+// Rehearsal log: each take with when the plan expected it. Cues that a jump
+// or a manual skip passed over are listed as missed.
+export function createRehearsal() {
+  let start = null,
+    plan = 0,
+    expectedIndex = null;
+  const rows = [];
+  return {
+    get rows() {
+      return rows;
+    },
+    reset() {
+      rows.length = 0;
+      start = null;
+      plan = 0;
+      expectedIndex = null;
+    },
+    // how: 'go' (manual), 'timer', 'follow', 'clock', 'jump'. seconds: this cue's
+    // planned hold, or null when it waits for Go (then the next take has no plan).
+    take(index, label, now, how, seconds, fade = 0) {
+      if (start === null) {
+        start = now;
+        plan = 0;
+      }
+      // A jump or a shuffled show skips cues on purpose; only a skip by hand counts as missed.
+      if (expectedIndex !== null && index > expectedIndex && how !== 'jump' && how !== 'shuffle')
+        for (let i = expectedIndex; i < index; i++) rows.push({ cue: i + 1, label: '', at: null, planned: null, late: null, how: 'missed' });
+      const at = (now - start) / 1000;
+      const late = plan === null ? null : rows.length ? at - plan : 0;
+      rows.push({ cue: index + 1, label, at: round(at), planned: plan === null ? null : round(plan), late: late === null ? null : round(late), how });
+      plan = seconds === null ? null : at + (seconds || 0) + (fade || 0);
+      expectedIndex = index + 1;
+      return rows[rows.length - 1];
+    },
+    // Late by more than `tolerance` seconds, or missed.
+    problems(tolerance = 1) {
+      return rows.filter((r) => r.how === 'missed' || (r.late !== null && Math.abs(r.late) > tolerance));
+    },
+    csv() {
+      const head = 'cue,label,taken_at_s,planned_at_s,late_s,how';
+      const quote = (s) => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+      return [head, ...rows.map((r) => [r.cue, quote(r.label), r.at ?? '', r.planned ?? '', r.late ?? '', r.how].join(','))].join('\n') + '\n';
+    },
+  };
+}
+const round = (x) => Math.round(x * 100) / 100;
+
+// One-line text form of a send, for the cue panel:
+//   /lights/go 1 0.5 "intro" @192.168.1.20:8000   (OSC; @host:port optional)
+//   note 1 60 127   or   cc 1 20 64              (MIDI channel, number, value)
+//   https://example.com/hook   or   POST https://example.com/hook
+export function parseSendText(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (t.startsWith('/')) {
+    let rest = t;
+    let host, port;
+    const at = /\s@([A-Za-z0-9.-]+)(?::(\d+))?\s*$/.exec(rest);
+    if (at) {
+      host = at[1];
+      port = at[2] ? Number(at[2]) : undefined;
+      rest = rest.slice(0, at.index);
+    }
+    const [address, ...args] = rest.split(/\s+/);
+    return cleanSend({ kind: 'osc', address, args: rest.slice(address.length).trim() || args.join(' '), host, port });
+  }
+  const midi = /^(note|cc)\s+(\d+)\s+(\d+)(?:\s+(\d+))?$/i.exec(t);
+  if (midi)
+    return cleanSend({ kind: 'midi', type: midi[1].toLowerCase(), channel: Number(midi[2]), number: Number(midi[3]), value: midi[4] === undefined ? 127 : Number(midi[4]) });
+  const http = /^(?:(GET|POST)\s+)?(https?:\/\/\S+)$/i.exec(t);
+  if (http) return cleanSend({ kind: 'http', method: (http[1] || 'GET').toUpperCase(), url: http[2] });
+  throw new Error('Start with / for OSC, note or cc for MIDI, or http:// for a web request.');
+}
+export function sendText(send) {
+  if (send.kind === 'osc')
+    return [send.address, send.args, send.host ? '@' + send.host + (send.port ? ':' + send.port : '') : ''].filter(Boolean).join(' ');
+  if (send.kind === 'midi') return [send.type, send.channel, send.number, send.value].join(' ');
+  return (send.method === 'POST' ? 'POST ' : '') + send.url;
+}

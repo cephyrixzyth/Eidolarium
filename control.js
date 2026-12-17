@@ -19,6 +19,16 @@
     pin = localStorage.getItem(PIN_KEY) || '';
     token = localStorage.getItem(TOKEN_KEY) || '';
   } catch {}
+  // Pairing by QR code: the studio's code opens this page with #pin=1234. The
+  // hash never reaches the server or its logs; it is saved and then cleared.
+  const paired = /(?:^#|&)pin=(\d{4,12})(?:&|$)/.exec(location.hash);
+  if (paired) {
+    pin = paired[1];
+    try {
+      localStorage.setItem(PIN_KEY, pin);
+    } catch {}
+    history.replaceState(null, '', location.pathname + location.search);
+  }
   const auth = () => (kind === 'account' ? { 'X-Prism-Token': token } : { 'X-Prism-Pin': pin });
   const authQuery = () => (kind === 'account' ? 'token=' + encodeURIComponent(token) : 'pin=' + encodeURIComponent(pin));
   const refusedText = () =>

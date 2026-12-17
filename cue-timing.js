@@ -1,3 +1,4 @@
+import { readShowControl } from './show-control.js';
 // Per-cue timing options (QLab-style): own fade time and curve, transition,
 // how the cue advances, pre-wait, and operator notes. Plus a small scheduler
 // for takes that wait for pre-wait or the next beat/bar.
@@ -24,7 +25,12 @@ export const TRANSITIONS = [
   ['blend-multiply', 'Multiply blend'],
   ['blend-difference', 'Difference blend'],
   ['blend-overlay', 'Overlay blend'],
+  // Luma wipes: the change follows the brightness of a picture (gl-transition.js).
+  ['luma-in', 'Luma wipe: bright parts of the new look first'],
+  ['luma-out', 'Luma wipe: dark parts of the old look first'],
 ];
+// GL Transitions are named 'gl:Name' (see gl-transition.js and its menu list).
+const GL_TRANSITION = /^gl:[A-Za-z0-9_]{1,48}$/;
 export const ADVANCE = [
   ['timer', 'After the hold time'],
   ['follow', 'Straight after its fade (auto-follow)'],
@@ -46,7 +52,7 @@ export function readCueOptions(c) {
     if (c.curve !== 'linear') out.curve = c.curve;
   }
   if (c.transition !== undefined) {
-    if (!ok(TRANSITIONS, c.transition)) throw new Error('Invalid cue transition.');
+    if (!ok(TRANSITIONS, c.transition) && !GL_TRANSITION.test(c.transition)) throw new Error('Invalid cue transition.');
     if (c.transition !== 'fade') out.transition = c.transition;
   }
   if (c.advance !== undefined) {
@@ -62,7 +68,7 @@ export function readCueOptions(c) {
     if (typeof c.notes !== 'string' || c.notes.length > 500) throw new Error('Invalid cue notes.');
     if (c.notes.trim()) out.notes = c.notes.trim();
   }
-  return out;
+  return Object.assign(out, readShowControl(c));
 }
 
 // Fade for a take: an explicit cut stays a cut; otherwise the cue's own time wins.
