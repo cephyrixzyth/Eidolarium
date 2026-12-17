@@ -66,6 +66,8 @@ import {
 import { createFlashScans, decorateGallery as markFlashRisks, scanVideo } from './flash-scan.js';
 import { createRevisions, mountRevisions } from './revisions.js';
 import { createClipboard, applyCueTiming } from './clipboard.js';
+import { createActionLog } from './action-log.js';
+import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
@@ -144,6 +146,7 @@ const rigImport = applyPendingRig();
 const settings = createSettings();
 const flashScans = createFlashScans();
 const clipboard = createClipboard();
+const actionLog = createActionLog();
 const silenceWatch = createSilenceWatch();
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
@@ -2626,6 +2629,15 @@ async function start() {
   });
   mountConnections();
   mountSceneBenchmark();
+  mountActionLog(
+    addSettingsPanel($('settings-page'), {
+      id: 'action-log',
+      title: 'Action log',
+      description:
+        'Every button you press and control you change, one line each, kept in this browser (the last 2,000). Export it as a .jsonl file to read or compare as text, or replay a log here or on another computer with its original timing. Text you type, passwords and sign-in are never logged.',
+    }).content,
+    { log: actionLog, download, notify },
+  );
   mountTimeline();
   void mountXrStage($('xr-stage'), {
     getCanvas: () => $('program'),
