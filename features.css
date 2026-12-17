@@ -1261,3 +1261,20 @@ button.secondary {
     border-color: inherit;
   }
 }
+
+/* Internet radio / stream address input. */
+.audio-url {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.audio-url input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.audio-url small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 11px;
+}

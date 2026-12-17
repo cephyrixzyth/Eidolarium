@@ -1619,6 +1619,7 @@ function stepScene(direction, fade) {
 function syncInput() {
   $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode;
   $('track-tools').hidden = signal.mode !== 'track';
+  if (signal.mode !== 'url' && $('audio-source').value !== 'url') $('audio-url-input').hidden = true;
   audioControls?.sync();
 }
 async function visitPresetLibrary() {
@@ -2191,6 +2192,14 @@ function bind() {
       $('audio-file').click();
       return;
     }
+    if (next === 'url') {
+      $('audio-url-input').hidden = false;
+      try {
+        $('audio-url').value ||= localStorage.getItem('prism-stage.audio-url.v1') || '';
+      } catch {}
+      $('audio-url').focus();
+      return;
+    }
     try {
       if (isNdiChoice(next)) await signal.useNdi(next.slice(NDI_PREFIX.length));
       else if (next === 'mic') await signal.useMic(settings.get('audio.device'));
@@ -2223,6 +2232,21 @@ function bind() {
     dirty = true;
   });
   mountAudiothecaInput($('audiotheca-input'), signal, syncInput);
+  $('audio-url-input').onsubmit = async (e) => {
+    e.preventDefault();
+    const link = $('audio-url').value.trim();
+    try {
+      await signal.useUrl(link);
+      try {
+        localStorage.setItem('prism-stage.audio-url.v1', link);
+      } catch {}
+      notify('Listening to the stream.');
+    } catch (err) {
+      notify('Audio input: ' + err.message);
+    }
+    syncInput();
+    dirty = true;
+  };
   $('show-preflight-check').onclick = checkShow;
   $('show-preflight-grid').onclick = () => {
     projection.setGrid(!projection.getSummary().grid);
