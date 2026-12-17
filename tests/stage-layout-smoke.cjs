@@ -27,7 +27,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     // Hide the clip layers and move the library up.
     await p.uncheck('#layout-show-clips');
     assert.ok(await p.locator('#clip-grid-host').evaluate((e) => e.classList.contains('layout-hidden')));
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 16; i++) {
       const up = p.locator('button[aria-label="Move Scene library up"]');
       if (await up.isDisabled()) break;
       await up.click();
