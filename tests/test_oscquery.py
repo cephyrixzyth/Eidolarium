@@ -1,0 +1,73 @@
+"""OSCQuery tree and server (oscquery.py). Run with  python3 -m unittest tests/test_oscquery.py"""
+import json
+import pathlib
+import re
+import sys
+import unittest
+import urllib.request
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import oscquery  # noqa: E402
+from bridge import osc_to_command  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def leaves(node):
+    if "CONTENTS" in node:
+        for child in node["CONTENTS"].values():
+            yield from leaves(child)
+    if "TYPE" in node:
+        yield node
+
+
+class OscQueryTest(unittest.TestCase):
+    def test_targets_match_the_studio(self):
+        js = (ROOT / "performance-model.js").read_text()
+        block = js[js.index("export const TARGETS = ["):js.index("];", js.index("export const TARGETS = ["))]
+        studio = [(m[0], m[1], float(m[2]), float(m[3])) for m in re.findall(r"\['([\w.]+)', '([^']+)', ([-\d.]+), ([-\d.]+)\]", block)]
+        self.assertEqual(studio, [(k, label, float(lo), float(hi)) for k, label, lo, hi in oscquery.SET_TARGETS])
+
+    def test_every_writable_address_is_one_prism_understands(self):
+        state = {"cues": ["Intro", "Drop"], "actions": [{"id": "nextCue", "label": "Go"}],
+                 "macros": [{"name": "Wash", "value": 0.25}], "bpm": 128.0, "blackout": True,
+                 "audio": {"bass": 0.5}}
+        tree = oscquery.build_tree(state)
+        writable = [n for n in leaves(tree) if n.get("ACCESS", 0) & 2]
+        self.assertGreater(len(writable), 60)
+        for node in writable:
+            arg = {"s": "hello", "i": 1, "f": 0.5}[node["TYPE"]]
+            if node["TYPE"] == "f" and "RANGE" in node:
+                arg = (node["RANGE"][0]["MIN"] + node["RANGE"][0]["MAX"]) / 2
+            if node["FULL_PATH"] == "/prism/beat":
+                arg = 1
+            self.assertIsNotNone(osc_to_command(node["FULL_PATH"], [arg]), node["FULL_PATH"])
+        self.assertEqual(oscquery.find(tree, "/prism/macro/1")["VALUE"], [0.25])
+        self.assertEqual(oscquery.find(tree, "/prism/macro/1")["DESCRIPTION"], "Wash")
+        self.assertEqual(oscquery.find(tree, "/prism/blackout")["VALUE"], [1])
+        self.assertEqual(oscquery.find(tree, "/prism/raw/look.hue")["RANGE"], [{"MIN": -180, "MAX": 180}])
+        self.assertIn("Drop", oscquery.find(tree, "/prism/cue/2")["DESCRIPTION"])
+        self.assertEqual(oscquery.find(tree, "/prism/audio/bass")["VALUE"], [0.5])
+        self.assertIsNone(oscquery.find(tree, "/prism/nope"))
+
+    def test_server_answers_tree_attributes_and_host_info(self):
+        server = oscquery.OscQueryServer(0, lambda: oscquery.build_tree({"bpm": 120.0}), osc_port=9000)
+        try:
+            base = "http://127.0.0.1:%d" % server.port
+            def get(path):
+                with urllib.request.urlopen(base + path, timeout=5) as r:
+                    return r.status, (json.loads(r.read() or b"null"))
+            status, root = get("/")
+            self.assertEqual(status, 200)
+            self.assertIn("prism", root["CONTENTS"])
+            self.assertEqual(get("/?HOST_INFO")[1]["OSC_PORT"], 9000)
+            self.assertEqual(get("/prism/bpm?VALUE")[1], {"VALUE": [120.0]})
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                get("/prism/missing")
+            self.assertEqual(ctx.exception.code, 404)
+        finally:
+            server.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
