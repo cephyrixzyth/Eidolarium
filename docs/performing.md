@@ -52,6 +52,13 @@ Each row in the **Cue list** has a gear button. Open it to set:
 | Moves on | After the hold time (as before), straight after its fade (auto-follow), or wait for Go. |
 | Pre-wait | Seconds between Go and the take. The status line counts it down. |
 | Notes | Operator notes, shown under the cue controls while the cue runs. |
+| Then | Where the show goes when this cue ends: the next cue, or **Jump to cue N** (a loop back to a chorus, or a skip ahead). Go follows the jump too; **Back** returns along the path actually taken. |
+| Trigger only | **Keep the current look (only send)**: taking the cue sends its messages and leaves the picture alone, so a cue can fire lights or a sound cue between looks. Its hold time still runs. |
+| Send on take | Up to four messages sent when the cue is taken, one per line: an OSC message (`/qlab/go`, `/lights/scene 3 0.5 "intro" @192.168.1.20:53000`; without `@host:port` it goes to *Send OSC feedback to* in Settings, and OSC needs the launcher), a MIDI note or CC to every connected MIDI output (`note 10 36 127`, `cc 1 20 64`: channel, number, value), or a web request (`https://…`, or `POST https://…`; the answer is not read). **Test** sends one straight away. |
+
+**Lock show** (top of the cue list) keeps the list safe during a show: cues still run, Go and Back still work, but cues cannot be added, removed, reordered, renamed, retimed or undone until you unlock it.
+
+**Rehearsal log** (under the show clock) lists every take while **Log every take** is ticked: when it happened, when the plan expected it (from the previous cue's hold and fade), how late it was, and how it was taken (Go, timer, auto-follow, jump, timecode). Rows late by more than a second, and cues skipped by hand, are marked. **Save CSV** keeps the log for the debrief.
 
 *Settings › Cues › Go waits for* can hold manual Go presses until the next beat or bar, so takes land on the music. Timer advances and timecode chase are never delayed by this setting.
 

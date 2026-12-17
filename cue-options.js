@@ -3,6 +3,7 @@
 import { icon } from './icons.js';
 import { ADVANCE, CURVES, TRANSITIONS } from './cue-timing.js';
 import { GL_TRANSITION_NAMES } from './gl-transition-names.js';
+import { MAX_SENDS, parseSendText, sendText } from './show-control.js';
 
 let ids = 0;
 function field(labelText, control) {
@@ -20,7 +21,10 @@ function select(options, value) {
   return s;
 }
 
-export function cueOptionsEditor(cue, index, { showFade, onChange }) {
+const customised = (cue) =>
+  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined;
+
+export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null }) {
   const panelId = 'cue-opts-' + ++ids;
   const button = document.createElement('button');
   button.type = 'button';
@@ -34,8 +38,7 @@ export function cueOptionsEditor(cue, index, { showFade, onChange }) {
   panel.className = 'cue-opts';
   panel.id = panelId;
   panel.hidden = true;
-  const custom = cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes;
-  button.classList.toggle('set', !!custom);
+  button.classList.toggle('set', !!customised(cue));
   button.onclick = () => {
     panel.hidden = !panel.hidden;
     button.setAttribute('aria-expanded', String(!panel.hidden));
@@ -120,8 +123,7 @@ export function cueOptionsEditor(cue, index, { showFade, onChange }) {
     done();
   };
   function done() {
-    const set = cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes;
-    button.classList.toggle('set', !!set);
+    button.classList.toggle('set', !!customised(cue));
     onChange();
   }
   const n = (el, unit) => {
@@ -130,6 +132,79 @@ export function cueOptionsEditor(cue, index, { showFade, onChange }) {
     wrap.append(el, ' ' + unit);
     return wrap;
   };
+  // Show control: where the show goes after this cue, trigger-only cues, and messages to send.
+  const then = document.createElement('select');
+  const fillThen = () => {
+    const total = count();
+    then.replaceChildren(new Option('The next cue', ''));
+    for (let k = 0; k < total; k++) then.append(new Option('Jump to cue ' + (k + 1), String(k)));
+    then.value = cue.jump !== undefined && cue.jump < total ? String(cue.jump) : '';
+  };
+  fillThen();
+  then.addEventListener('pointerdown', fillThen);
+  then.addEventListener('focus', fillThen);
+  then.onchange = () => {
+    if (then.value === '') delete cue.jump;
+    else cue.jump = Number(then.value);
+    done();
+  };
+  const keep = document.createElement('input');
+  keep.type = 'checkbox';
+  keep.checked = !!cue.keepLook;
+  keep.onchange = () => {
+    if (keep.checked) cue.keepLook = true;
+    else delete cue.keepLook;
+    done();
+  };
+  const sends = document.createElement('div');
+  sends.className = 'cue-sends';
+  const renderSends = () => {
+    const list = cue.sends || [];
+    const rows = list.map((s, k) => sendRow(sendText(s), k));
+    if (list.length < MAX_SENDS) rows.push(sendRow('', list.length));
+    sends.replaceChildren(...rows);
+  };
+  function sendRow(value, k) {
+    const row = document.createElement('span');
+    row.className = 'cue-send';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = value;
+    input.maxLength = 300;
+    input.spellcheck = false;
+    input.placeholder = '/osc/address 1  ·  note 1 60 127  ·  https://…';
+    input.setAttribute('aria-label', 'Cue ' + (index + 1) + ' send ' + (k + 1));
+    input.onchange = () => {
+      const list = [...(cue.sends || [])];
+      try {
+        const parsed = parseSendText(input.value);
+        if (parsed) list[k] = parsed;
+        else list.splice(k, 1);
+        input.classList.remove('invalid');
+        input.title = '';
+      } catch (e) {
+        input.classList.add('invalid');
+        input.title = e.message;
+        return;
+      }
+      if (list.length) cue.sends = list.filter(Boolean);
+      else delete cue.sends;
+      renderSends();
+      done();
+    };
+    row.append(input);
+    if (value && onSendTest) {
+      const test = document.createElement('button');
+      test.type = 'button';
+      test.className = 'text-button';
+      test.textContent = 'Test';
+      test.title = 'Send it now';
+      test.onclick = () => onSendTest(cue.sends?.[k]);
+      row.append(test);
+    }
+    return row;
+  }
+  renderSends();
   panel.append(
     field('Fade time', n(fade, 's')),
     field('Fade curve', curve),
@@ -137,6 +212,11 @@ export function cueOptionsEditor(cue, index, { showFade, onChange }) {
     field('Moves on', advance),
     field('Pre-wait', n(pre, 's')),
     field('Notes', notes),
+    field('Then', then),
+    field('Trigger only', Object.assign(document.createElement('span'), { className: 'cue-opt-unit' })),
+    field('Send on take', sends),
   );
+  const trig = panel.querySelectorAll('.cue-opt-unit');
+  trig[trig.length - 1].append(keep, ' Keep the current look (only send)');
   return { button, panel };
 }

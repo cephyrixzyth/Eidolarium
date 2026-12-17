@@ -812,6 +812,32 @@ class Hub:
             self.dmx["error"] = error
             return {"ok": not error, "error": error, "sent": sent}
 
+    def send_cue_osc(self, data):
+        """A cue's OSC message: to its own host and port, or to the OSC feedback target."""
+        if not isinstance(data, dict):
+            return {"ok": False, "error": "Bad request."}
+        address = data.get("address")
+        if not isinstance(address, str) or not address.startswith("/") or len(address) > 121 or any(c in address for c in " #*,?[]{}"):
+            return {"ok": False, "error": "Invalid OSC address."}
+        args = []
+        for a in (data.get("args") if isinstance(data.get("args"), list) else [])[:8]:
+            if isinstance(a, bool):
+                args.append(int(a))
+            elif isinstance(a, int) and -2**31 <= a < 2**31:
+                args.append(a)
+            elif isinstance(a, dict) and isinstance(a.get("float"), (int, float)) and math.isfinite(a["float"]):
+                args.append(float(a["float"]))
+            elif isinstance(a, str) and len(a) <= 200:
+                args.append(a)
+        host, port = data.get("host") or self.osc.get("outHost"), data.get("port") or self.osc.get("outPort")
+        if not host or not valid_host(host) or not isinstance(port, int) or not 1 <= port <= 65535:
+            return {"ok": False, "error": "Set an address and port on the cue, or Send OSC feedback to in Settings."}
+        try:
+            self.out_sock.sendto(osc_message(address, *args), (host, port))
+        except OSError as exc:
+            return {"ok": False, "error": "OSC send failed: " + (exc.strerror or str(exc))}
+        return {"ok": True, "error": ""}
+
     def release_dmx(self):
         """Send one all-zero frame to every universe still lit, so fixtures go dark
         instead of holding their last colours after the launcher stops."""
@@ -1196,6 +1222,8 @@ class StudioApi:
             bpm = data.get("bpm") if isinstance(data, dict) else None
             ok = isinstance(bpm, (int, float)) and not isinstance(bpm, bool) and 20 <= bpm <= 300 and hub.tempo_sync.set_tempo(float(bpm))
             send_json(self, {"ok": bool(ok)})
+        elif method == "POST" and path == "/api/osc-send":
+            send_json(self, hub.send_cue_osc(read_json(self)))
         elif method == "POST" and path == "/api/frame":
             self.receive_frame(hub)
         elif method == "POST" and path == "/api/pjlink":

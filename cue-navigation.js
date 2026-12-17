@@ -2,6 +2,17 @@ export function startNavigation(current = -1) {
   return { current, past: [], future: [], visited: current < 0 ? [] : [current] };
 }
 
+// A cue's follow action jumps straight to another cue; Back returns along the same path.
+export function jumpNavigation(cursor, target) {
+  const { current, past, visited } = cursor;
+  return {
+    current: target,
+    past: current < 0 ? [] : [...past.slice(-255), current],
+    future: [],
+    visited: visited.includes(target) ? visited : [...visited, target],
+  };
+}
+
 // Keep a short history of actual takes and a separate bag for the current shuffle cycle.
 // Return a proposal so a failed deck preparation cannot consume a cue.
 export function nextNavigation(cursor, count, order, direction = 1, random = Math.random) {
