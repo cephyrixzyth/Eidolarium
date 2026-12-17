@@ -87,6 +87,14 @@ export const XFADE_BLENDS = [
   ['screen', 'Screen'],
   ['multiply', 'Multiply'],
   ['difference', 'Difference'],
+  ['overlay', 'Overlay'],
+  ['lighten', 'Lighten'],
+  ['darken', 'Darken'],
+  ['exclusion', 'Exclusion'],
+  ['color-dodge', 'Colour dodge'],
+  ['hard-light', 'Hard light'],
+  ['soft-light', 'Soft light'],
+  ['luminosity', 'Luminosity'],
 ];
 export function crossfadeLevel(x, curve = 'linear', deadZone = 0) {
   const dz = Math.min(0.24, Math.max(0, Number(deadZone) || 0));

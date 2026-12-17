@@ -20,6 +20,16 @@ export const CLIP_BLENDS = [
   ['overlay', 'Overlay'],
   ['difference', 'Difference'],
   ['lighten', 'Lighten'],
+  ['darken', 'Darken'],
+  ['exclusion', 'Exclusion'],
+  ['color-dodge', 'Colour dodge'],
+  ['color-burn', 'Colour burn'],
+  ['hard-light', 'Hard light'],
+  ['soft-light', 'Soft light'],
+  ['hue', 'Hue'],
+  ['saturation', 'Saturation'],
+  ['color', 'Colour'],
+  ['luminosity', 'Luminosity'],
 ];
 export const CLIP_LAUNCH = [
   ['now', 'At once'],
