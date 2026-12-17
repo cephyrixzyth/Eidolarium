@@ -149,6 +149,8 @@
                   <option value="uhd">2160p</option>
                   <option value="dual">Dual HD</option>
                   <option value="portrait">Portrait HD</option>
+                  <option value="dome">Dome 2K (square)</option>
+                  <option value="dome4k">Dome 4K (square)</option>
                 </select>
                 <button
                   id="still"
@@ -223,6 +225,7 @@
           <div id="clip-grid-host"></div>
           <div id="performance-midi" class="performance-midi"></div>
           <div id="text-overlay-host"></div>
+          <div id="fx-looks-host"></div>
           <div id="xr-stage" class="xr-stage" hidden></div>
           <details class="capture-settings">
             <summary>Show preflight</summary>
@@ -323,6 +326,8 @@
                 <button id="cue-undo" class="secondary" title="Undo the last cue list change (Ctrl+Z)" disabled>Undo</button>
                 <button id="cue-redo" class="secondary" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
                 <button id="add-cue" class="secondary"><i data-icon="plus"></i>Add current scene</button>
+                <button id="import-markers" class="secondary" title="Make cues from song markers: CSV, Audacity labels, Ableton Live set or rekordbox XML">Import markers</button>
+                <input id="import-markers-file" type="file" accept=".csv,.txt,.tsv,.xml,.als" hidden />
               </span>
             </div>
             <div class="cue-settings">

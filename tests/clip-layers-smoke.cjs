@@ -99,6 +99,57 @@ async function test() {
     assert.equal((await command({ type: 'clip', layer: null, slot: null })).status, 200);
     await p.waitForFunction(() => !document.querySelector('.clip-trigger.playing'));
 
+    // Learn maps a key to the slot: the key starts and stops the clip.
+    await p.locator('#learn-toggle').click();
+    await panel.locator('#clip-1-1').click();
+    await p.keyboard.press('KeyJ');
+    await p.locator('#learn-toggle').click();
+    await p.locator('body').click({ position: { x: 5, y: 5 } });
+    await p.keyboard.press('KeyJ');
+    await panel.locator('#clip-1-1.playing').waitFor();
+    await p.keyboard.press('KeyJ');
+    await p.waitForFunction(() => !document.querySelector('.clip-trigger.playing'));
+    // A learned key on an empty slot only says so; it never opens the file picker.
+    await p.locator('#learn-toggle').click();
+    await panel.locator('#clip-2-1').click();
+    await p.keyboard.press('KeyU');
+    await p.locator('#learn-toggle').click();
+    let picker = false;
+    p.once('filechooser', () => (picker = true));
+    await p.keyboard.press('KeyU');
+    await p.locator('#notice', { hasText: 'Layer 2, slot 1 is empty' }).waitFor();
+    assert.equal(picker, false);
+
+    // Preflight names a clip that is missing on this computer, and Relink restores it.
+    await p.evaluate(async () => {
+      const hash = document.querySelector('#clip-1-1').closest('.clip-slot') && null;
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('prism-stage-local-media');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('clips', 'readwrite');
+        tx.objectStore('clips').clear();
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      return hash;
+    });
+    await p.locator('details:has(#show-preflight-check) > summary').click();
+    await p.locator('#show-preflight-check').click();
+    const missing = p.locator('#show-preflight-result li[data-state="attention"]', { hasText: 'magenta.webm (clip layer 1, slot 1)' });
+    await missing.waitFor();
+    const relinkChooser = p.waitForEvent('filechooser');
+    await missing.getByRole('button', { name: 'Relink magenta.webm' }).click();
+    await (await relinkChooser).setFiles({
+      name: 'magenta.webm',
+      mimeType: 'video/webm',
+      buffer: fs.readFileSync(path.join(__dirname, 'fixtures', 'clip-magenta.webm')),
+    });
+    await p.locator('#show-preflight-result li[data-state="ready"]', { hasText: 'referenced clip(s) are available' }).waitFor();
+
     // Removing the clip empties the slot.
     await panel.locator('.clip-slot').first().hover();
     await panel.locator('.clip-remove').first().click();

@@ -256,7 +256,26 @@ def state_messages(state, previous):
         value = m.get("value") if isinstance(m, dict) else None
         if isinstance(value, (int, float)) and (i >= len(old) or not isinstance(old[i], dict) or old[i].get("value") != value):
             out.append(osc_message("/prism/macro/%d" % (i + 1), float(value)))
+    # Audio levels and the beat count, for lights or AI video tools that follow the music.
+    audio = state.get("audio") if isinstance(state.get("audio"), dict) else {}
+    old_audio = previous.get("audio") if isinstance(previous.get("audio"), dict) else {}
+    for key in AUDIO_FEEDBACK:
+        value = audio.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value != old_audio.get(key):
+            out.append(osc_message("/prism/audio/" + key, float(value)))
+    beat = state.get("beat")
+    if isinstance(beat, int) and not isinstance(beat, bool) and changed("beat"):
+        out.append(osc_message("/prism/beat", beat))
     return out
+
+
+AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit")
+# Keys that change many times a second; a change in only these does not wake state readers.
+LIVE_KEYS = ("audio", "beat")
+
+
+def without_live(state):
+    return {k: v for k, v in state.items() if k not in LIVE_KEYS} if isinstance(state, dict) else state
 
 
 # ── DMX ─────────────────────────────────────────────────────────────────────
@@ -552,9 +571,10 @@ class Hub:
         with self.cond:
             previous = self.state
             self.state = state
-            self.state_version += 1
             self.studio_seen = time.time()
-            self.cond.notify_all()
+            if without_live(state) != without_live(previous):
+                self.state_version += 1
+                self.cond.notify_all()
         target = self.osc_target()
         if target:
             for msg in state_messages(state, self.last_sent_state):

@@ -995,9 +995,31 @@ html.learning .learn-pending {
   cursor: pointer;
   opacity: 0;
 }
+.clip-loop {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  opacity: 0;
+}
 .clip-slot:hover .clip-remove,
-.clip-remove:focus-visible {
+.clip-remove:focus-visible,
+.clip-slot:hover .clip-loop,
+.clip-loop:focus-visible {
   opacity: 1;
+}
+.clip-loop:disabled {
+  opacity: 1;
+  cursor: progress;
 }
 @media (max-width: 760px) {
   .clip-row {
@@ -1011,4 +1033,10 @@ html.learning .learn-pending {
   .clip-trigger.waiting {
     animation: none;
   }
+}
+#show-preflight-result li[data-state='attention'] {
+  color: #ff9a8a;
+}
+#show-preflight-result li[data-state='ready'] {
+  color: #b9dcae;
 }

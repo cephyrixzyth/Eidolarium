@@ -17,6 +17,8 @@ export const FORMATS = {
   uhd: [3840, 2160],
   dual: [3840, 1080],
   portrait: [1080, 1920],
+  dome: [2048, 2048],
+  dome4k: [4096, 4096],
 };
 export const FADES = [0, 0.5, 1.5, 3, 5];
 export const MAX_FILE = 1048576;

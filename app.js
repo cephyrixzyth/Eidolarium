@@ -7,7 +7,7 @@ import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
 import { onSharedAudio } from './media-camera.js';
 import { mountAudiothecaInput } from './audiotheca-input.js';
-import { runShowPreflight } from './show-preflight.js';
+import { clipReferences, runShowPreflight } from './show-preflight.js';
 import { createFrameHealth } from './frame-health.js';
 import { mountXrStage } from './xr-stage.js';
 import { isNdiChoice, listNdiSources, ndiChoice, NDI_PREFIX } from './ndi-input.js';
@@ -36,6 +36,7 @@ import {
   scheduleClipGarbageCollection,
   openClip,
   prepareClip,
+  restoreClipFromAccount,
   snapshotStore,
   storeClip,
 } from './media-assets.js';
@@ -69,8 +70,12 @@ import { importReport, reportSummary, shadertoyReport } from './import-report.js
 import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
+import { mountFxLooks } from './fx-looks.js';
+import { cuesFromMarkers, readMarkerFile } from './marker-import.js';
+import { makeSeamlessLoop } from './loop-prep.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
-import { createPerfHud, scaledSize } from './perf-hud.js';
+import { createPerfHud, rendererName, scaledSize } from './perf-hud.js';
+import { mountBenchmark, pickScenes, runBenchmark } from './benchmark.js';
 import { mountLtcInput } from './ltc-input.js';
 import { createGamepad } from './gamepad.js';
 import { ACTIONS as KEY_ACTIONS, typingTarget } from './settings.js';
@@ -580,6 +585,52 @@ function outputSummary() {
   counter.parentElement.dataset.open = open + network > 0;
 }
 let lastAudioSignal = -Infinity, lastAudioMode;
+// The newest shaped audio frame, for OSC feedback (/prism/audio/*, /prism/beat).
+let lastAudio = null;
+// Preflight Relink: the original file restores the clip as it was. A different
+// file is offered as a replacement for every place the missing clip is used.
+function relinkClip({ hash, name }, item) {
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'file', accept: 'video/*,.mp4,.webm,.ogv,.avi' });
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      await storeClip(file, hash);
+      notify(name + ' is relinked.');
+      checkShow();
+    } catch (error) {
+      if (!/differs from the saved clip/.test(error.message)) return notify(error.message);
+      const replace = document.createElement('button');
+      replace.type = 'button';
+      replace.className = 'secondary preflight-action';
+      replace.textContent = 'Use ' + file.name + ' instead of ' + name;
+      replace.onclick = () => replaceClip(hash, file);
+      item.append(' ', replace);
+      notify(file.name + ' is not the same file as ' + name + '. Choose the original, or use it in its place.');
+    }
+  };
+  input.click();
+}
+async function replaceClip(hash, file) {
+  try {
+    const asset = await storeClip(file);
+    const swap = (value) => {
+      if (!value || typeof value !== 'object') return;
+      if (Array.isArray(value)) return value.forEach(swap);
+      if (value.hash === hash && typeof value.name === 'string') Object.assign(value, asset);
+      Object.values(value).forEach(swap);
+    };
+    const show = showObject();
+    swap(show);
+    await restore(JSON.stringify(show), ++showRevision);
+    changed();
+    notify(asset.name + ' now plays wherever the missing clip was used.');
+    checkShow();
+  } catch (error) {
+    notify(error.message);
+  }
+}
 async function checkShow() {
   const button = $('show-preflight-check');
   const report = $('show-preflight-result');
@@ -587,8 +638,9 @@ async function checkShow() {
   report.replaceChildren();
   try {
     const results = await runShowPreflight({
-      hashes: [...collectHashes([JSON.stringify(showObject())])],
-      lookupClip: getClipRecord,
+      clips: clipReferences(showObject()),
+      // A clip missing here may still come back from the account when signed in.
+      lookupClip: async (hash) => (await getClipRecord(hash)) || (await restoreClipFromAccount({ hash, name: 'Video' })),
       outputs: projection.getSummary(),
       network: remote?.getConnectedCount() || 0,
       audioMode: signal.mode,
@@ -614,6 +666,7 @@ async function checkShow() {
         fix.className = 'secondary preflight-action';
         fix.textContent = action.label;
         fix.onclick = () => {
+          if (action.kind === 'relink-clip') return relinkClip(action, item);
           if (action.kind === 'reopen-output' && projection.openOutput(action.index)) {
             outputSummary();
             // Give the window a moment to load before checking again.
@@ -1528,6 +1581,29 @@ function bind() {
     renderCues();
     changed();
   };
+  $('import-markers').onclick = () => {
+    if (cueIndex >= 0 && state.playing) return notify('Stop the cue list before importing markers.');
+    $('import-markers-file').value = '';
+    $('import-markers-file').click();
+  };
+  $('import-markers-file').onchange = async () => {
+    const file = $('import-markers-file').files[0];
+    if (!file) return;
+    try {
+      // Timecode frames in a marker list are read at 30 fps.
+      const { markers, source, detail } = await readMarkerFile(file, 30);
+      const cues = cuesFromMarkers(state.cues, markers, { fallbackScene: state.scene });
+      state.cues = cues;
+      renderCues();
+      changed();
+      notify(
+        'Imported ' + markers.length + ' marker' + (markers.length === 1 ? '' : 's') + ' from ' + source + (detail ? ' (' + detail + ')' : '') +
+          ': the cue list now has ' + cues.length + ' cues timed to the song. Undo brings back the old list.',
+      );
+    } catch (e) {
+      notify('Marker import: ' + e.message);
+    }
+  };
   $('sequence').onclick = () => {
     try {
       if (cueIndex >= 0) stopSequence();
@@ -1875,6 +1951,7 @@ function animate(stamp) {
     const workStart = performance.now();
     if (state.playing) takes.tick(stamp);
     const a = signal.sample(time);
+    lastAudio = a;
     perf.hear(a);
     followTempo(stamp, a);
     if ((state.playing || dirty) && local.shouldRender(stamp)) {
@@ -1986,6 +2063,23 @@ async function start() {
       const source = await prepareClip(asset);
       return source?.poster ? source.poster.toDataURL('image/jpeg', 0.7) : '';
     },
+    async loop(asset) {
+      const source = await prepareClip(asset);
+      if (!source?.blob) throw new Error('The clip is not on this computer.');
+      let shown = -1;
+      const out = await makeSeamlessLoop(source.blob, {
+        fade: Number(settings.get('clips.loopFade')) || 1,
+        name: asset.name,
+        progress(p) {
+          const step = Math.floor(p * 4);
+          if (step > shown) {
+            shown = step;
+            notify('Making ' + asset.name + ' loop… ' + Math.round(p * 100) + '%');
+          }
+        },
+      });
+      return storeClip(out.file);
+    },
     notify,
   });
   recording = createRecording({
@@ -2034,7 +2128,7 @@ async function start() {
       textPrev: () => textUi?.prev(),
       textClear: () => textUi?.clear(),
       fxReset: () => {
-        for (const [k, v] of Object.entries({ 'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1, 'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0 }))
+        for (const [k, v] of Object.entries({ 'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1, 'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.dome': 'off' }))
           settings.set(k, v);
         notify('Master effects off.');
       },
@@ -2082,6 +2176,12 @@ async function start() {
     invalidate: () => {
       dirty = true;
     },
+  });
+  mountFxLooks($('fx-looks-host'), {
+    settings,
+    program: preview,
+    notify,
+    getAudio: () => lastAudio,
   });
   textUi = mountTextOverlay($('text-overlay-host'), {
     fx: masterFx,
@@ -2159,6 +2259,7 @@ async function start() {
     },
   });
   mountConnections();
+  mountSceneBenchmark();
   mountTimeline();
   void mountXrStage($('xr-stage'), {
     getCanvas: () => $('program'),
@@ -2277,6 +2378,7 @@ function remoteScenes() {
     .slice(0, 48)
     .map((p) => ({ id: p.id, name: p.name }));
 }
+const level2 = (x) => (Number.isFinite(x) ? Math.round(Math.min(1, Math.max(0, x)) * 100) / 100 : 0);
 function bridgeState() {
   const v = perf.values();
   return {
@@ -2296,6 +2398,10 @@ function bridgeState() {
     speed: v['playback.speed'],
     crossfader: Math.round(perf.crossfader() * 1000) / 1000,
     macros: perf.macros(),
+    audio: lastAudio
+      ? { level: level2(lastAudio.level), bass: level2(lastAudio.bass), mid: level2(lastAudio.mid), treble: level2(lastAudio.treble), hit: level2(lastAudio.hit) }
+      : null,
+    beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),
     actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })),
   };
@@ -2367,6 +2473,78 @@ function openSetting(item) {
     field?.focus?.({ preventScroll: true });
   });
 }
+// Settings › Performance benchmark: each scene for a few seconds at a chosen size.
+let benchmarking = false;
+async function benchmarkScenes({ size, mode, seconds, signal, onProgress }) {
+  if (benchmarking) return null;
+  if (cueIndex >= 0 && state.playing) throw new Error('Stop the cue list before running the benchmark.');
+  const scenes = pickScenes(mode, { cues: state.cues, catalog: catalog(), sceneById });
+  if (!scenes.length) throw new Error(mode === 'cues' ? 'The cue list is empty. Choose One scene of each family instead.' : 'No scenes to measure.');
+  const saved = {
+    scene: sceneById(state.scene),
+    controls: { ...state.controls },
+    resolution: state.resolution,
+    playing: state.playing,
+    autopilot: settings.get('tempo.autopilot'),
+  };
+  benchmarking = true;
+  if (saved.autopilot) settings.set('tempo.autopilot', false);
+  if (size !== 'current' && FORMATS[size]) {
+    state.resolution = size;
+    $('resolution').value = size;
+    workshop?.resize();
+  }
+  if (!state.playing) togglePlay();
+  const [width, height] = scaledSize(FORMATS[state.resolution], hud ? hud.scale : 1);
+  const cap = settings.get('playback.fpsCap');
+  try {
+    const rows = await runBenchmark(scenes, {
+      show: (scene) => selectScene(scene, DEFAULTS, 0),
+      listen: (fn) => hud.listen(fn),
+      seconds,
+      targetFps: Number(cap) || 60,
+      signal,
+      onProgress,
+    });
+    return {
+      rows,
+      meta: {
+        width,
+        height,
+        graphics: rendererName(),
+        'frame rate limit': cap === '0' ? 'display rate' : cap + ' fps',
+        'render scale': Math.round(settings.get('quality.renderScale') * 100) + '%',
+        date: new Date().toISOString(),
+      },
+    };
+  } finally {
+    state.resolution = saved.resolution;
+    $('resolution').value = saved.resolution;
+    workshop?.resize();
+    try {
+      if (saved.scene) selectScene(saved.scene, saved.controls, 0);
+    } catch (e) {
+      notify(e.message);
+    }
+    if (state.playing !== saved.playing) togglePlay();
+    if (saved.autopilot) settings.set('tempo.autopilot', true);
+    benchmarking = false;
+  }
+}
+function mountSceneBenchmark() {
+  const panel = addSettingsPanel($('settings-page'), {
+    id: 'benchmark',
+    title: 'Performance benchmark',
+    description:
+      'Plays each scene for a few seconds and measures the frame rate, so you can check a show at 4K before the gig. Outputs, projectors and the recorder stay as they are, so run it with the rig you will play on. Your scene, size and autopilot come back when it ends.',
+    before: 'playback',
+  });
+  mountBenchmark(panel.content, {
+    run: benchmarkScenes,
+    formats: [...$('resolution').options].map((o) => [o.value, o.textContent]),
+    download,
+  });
+}
 function mountConnections() {
   const host = $('settings-page');
   const api = {
@@ -2429,7 +2607,7 @@ function mountConnections() {
       'Each light takes the average colour of its square on the picture. A strip takes evenly spaced pixels between its two ends. Universe numbers are sent as entered (Art-Net usually starts at 0, sACN at 1).',
     before: 'lights',
   });
-  lights = mountLights(lightsPanel.content, { settings, bridge, program: preview, notify });
+  lights = mountLights(lightsPanel.content, { settings, bridge, program: preview, notify, getBeats: () => local.beatInfo().beats });
   const pj = addSettingsPanel(host, {
     id: 'projectors',
     title: 'Projectors (PJ-Link)',

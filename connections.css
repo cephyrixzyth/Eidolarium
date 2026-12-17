@@ -262,3 +262,38 @@
   font-size: 12px;
   margin: 8px 0 0;
 }
+/* Performance benchmark */
+.benchmark-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: end;
+}
+.benchmark-field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.benchmark-field input {
+  width: 70px;
+}
+.benchmark-table {
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.benchmark-table th,
+.benchmark-table td {
+  padding: 4px 12px 4px 0;
+  text-align: left;
+}
+.benchmark-table tr[data-verdict='smooth'] td:last-child {
+  color: #b9dcae;
+}
+.benchmark-table tr[data-verdict='usable'] td:last-child {
+  color: #f2d48a;
+}
+.benchmark-table tr[data-verdict='too-slow'] td:last-child,
+.benchmark-table tr[data-verdict='failed'] td:last-child {
+  color: #ff9a8a;
+}

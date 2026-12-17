@@ -1,7 +1,8 @@
-// Flow & form: four collections that each use a different rendering rule.
+// Flow & form: five collections that each use a different rendering rule.
 // Ink Currents advects dye, Feedback Halls recurses its previous frame,
-// Lathe Forms raymarches solids and Resonant Knots projects audio-displaced 3D curves.
-import { currents, halls, lathe, knots, FLOW_INPUTS } from './preset-flow-shaders.js';
+// Lathe Forms raymarches solids, Resonant Knots projects audio-displaced 3D curves
+// and Cells & Grain evaluates procedural noise fields per pixel.
+import { currents, halls, lathe, knots, grain, FLOW_INPUTS } from './preset-flow-shaders.js';
 import { motionTrack, round } from './preset-native-tools.js';
 
 function colorInputs(palette) {
@@ -151,6 +152,29 @@ export const collections = [
       ['tilt', 0.4, 'mid', 0.06],
       ['glow', 0.35, 'bass', 0.2],
       ['weight', 0.6, 'treble', 0.15],
+    ],
+  }),
+  flowBank({
+    slug: 'cells-and-grain',
+    title: 'Cells & Grain',
+    description:
+      'Procedural fields with no history: drifting Worley cells, layered simplex noise with contour lines, stacked ridgelines lifted by the spectrum and a shifting triangle mosaic.',
+    tags: ['noise', 'cells', 'procedural', 'audio reactive', 'ISF'],
+    forms: ['Worley cells', 'Simplex flow', 'Ridgelines', 'Triangle mosaic'],
+    kind: 'grain',
+    source: grain,
+    ranges: {
+      density: [4, 14],
+      warp: [0.1, 0.9],
+      edge: [0.3, 0.9],
+      lift: [0.3, 1.1],
+      glow: [0.2, 0.9],
+    },
+    animate: [
+      ['warp', 0.25, 'bass', 0.15],
+      ['density', 2.5, 'mid', 0.05],
+      ['lift', 0.3, 'bass', 0.25],
+      ['glow', 0.35, 'level', 0.2],
     ],
   }),
 ];

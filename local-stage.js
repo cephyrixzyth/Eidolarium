@@ -4,7 +4,7 @@
 import { createMappedOutput } from './projection.js';
 import { icon } from './icons.js';
 import { ACTIONS, eventCode, keyLabel, lookFilter, tapTempo, typingTarget, SLIDER_KEYS } from './settings.js';
-import { audioTempoActive, beatInfo } from './tempo-clock.js';
+import { audioTempoActive, autopilotStep, beatInfo } from './tempo-clock.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -228,8 +228,9 @@ export function createLocalStage({
     if (beat === lastBeat) return;
     lastBeat = beat;
     const every = Number(values['tempo.beats']);
-    if (!values['tempo.autopilot'] || beat <= 0 || beat % every || !getInfo().playing) return;
-    const fade = autopilotFade(beatMs);
+    if (!values['tempo.autopilot'] || beat <= 0 || !getInfo().playing) return;
+    const fade = autopilotStep(beat, every, autopilotFade(beatMs), beatMs, values['tempo.land']);
+    if (fade === null) return;
     try {
       const mode = values['tempo.mode'];
       if (mode === 'cue') actions.nextCue(fade);

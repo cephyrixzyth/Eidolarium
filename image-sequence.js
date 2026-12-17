@@ -36,7 +36,7 @@ async function encoderFor(width, height, fps) {
 }
 
 // frames: async iterator of { image (CanvasImageSource), duration (µs), close() }.
-async function encode(frames, width, height, fps, progress) {
+export async function encode(frames, width, height, fps, progress) {
   const { config, id } = await encoderFor(width, height, fps);
   const muxer = createWebmMuxer({ video: { codec: id, width, height } });
   let failure = null;

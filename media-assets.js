@@ -332,6 +332,9 @@ async function downloadClip(asset) {
   await storeClip(new File([blob], asset.name || 'Video'), asset.hash, { fromServer: true });
   return cache.get(asset.hash) || null;
 }
+// For preflight: a clip missing from this browser, fetched back from the
+// account when sign-in is on. Resolves null when it is not there either.
+export const restoreClipFromAccount = (asset) => downloadClip(asset).catch(() => null);
 /** Calls handler({ detail: { hash, message } }) when a clip could not be copied to the server. */
 export function onClipServerError(handler) {
   events.addEventListener('server-error', handler);
