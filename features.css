@@ -931,3 +931,33 @@ button.secondary {
 #ui-depth[aria-pressed='true'] {
   color: var(--accent);
 }
+
+/* Splitter between the monitor and the scene controls (stage-layout.js) */
+.workbench {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) var(--inspector-width, clamp(214px, 21vw, 316px));
+}
+.workbench-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  border-radius: 3px;
+  touch-action: none;
+}
+.workbench-splitter:hover,
+.workbench-splitter:focus-visible {
+  background: var(--accent);
+  opacity: 0.6;
+}
+@media (max-width: 1120px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr) var(--inspector-width, 214px);
+  }
+}
+@media (max-width: 700px) {
+  .workbench {
+    grid-template-columns: 1fr;
+  }
+}
