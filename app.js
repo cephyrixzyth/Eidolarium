@@ -2097,6 +2097,7 @@ async function start() {
   });
   perf = createPerformance({
     settings,
+    beatInfo: () => local?.beatInfo(),
     program: preview,
     host: $('performance-host'),
     notify,

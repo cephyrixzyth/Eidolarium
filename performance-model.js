@@ -1,6 +1,7 @@
 // Pure logic for macros, LFOs, the A/B crossfader, strobe timing, the flash
 // limiter and Learn bindings. No DOM here so it can be unit tested in Node.
 import { cleanCurve, compileCurve } from './macro-curve.js';
+import { cleanBinding, continuousLabel, isContinuous } from './modulation.js';
 
 export const PERFORMANCE_KEY = 'prism-stage.performance.v1';
 
@@ -264,10 +265,14 @@ export function sanitizePerformance(raw) {
   if (Array.isArray(raw.bindings)) {
     const seen = new Set();
     base.bindings = raw.bindings
-      .filter((b) => b && SOURCE.test(b.source) && TARGET_ID.test(b.target))
-      .filter((b) => !seen.has(b.source) && seen.add(b.source))
+      .filter((b) => b && typeof b.source === 'string' && (SOURCE.test(b.source) || isContinuous(b.source)) && TARGET_ID.test(b.target))
+      // A knob or key drives one control; an audio band, LFO or beat can drive many.
+      .filter((b) => {
+        const key = isContinuous(b.source) ? b.source + '>' + b.target : b.source;
+        return !seen.has(key) && seen.add(key);
+      })
       .slice(0, 512)
-      .map((b) => ({ source: b.source, target: b.target }));
+      .map(cleanBinding);
   }
   return base;
 }
@@ -405,6 +410,7 @@ export function createFlashGuard() {
 }
 
 export function describeSource(source) {
+  if (isContinuous(source)) return continuousLabel(source);
   const [kind, a, b] = source.split(':');
   if (kind === 'key') {
     const code = source.slice(4);
