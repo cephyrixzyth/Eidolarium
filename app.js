@@ -69,6 +69,7 @@ import { createClipboard, applyCueTiming } from './clipboard.js';
 import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
+import { mountScopes } from './scopes.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -2502,6 +2503,7 @@ async function start() {
     notify,
   });
   showOutputNotes();
+  mountScopes($('scopes-host'), { source: () => preview });
   clipUi = mountClipGrid({
     host: $('clip-grid-host'),
     player: clipPlayer,
