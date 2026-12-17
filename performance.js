@@ -15,6 +15,7 @@ import {
   TARGET,
   SHAPES,
   SYNCS,
+  crossfadeLevel,
   sanitizePerformance,
   modulation,
   applyOffset,
@@ -608,10 +609,12 @@ export function createPerformance({
       if (previewB.width !== w || previewB.height !== h) Object.assign(previewB, { width: w, height: h });
       previewB.getContext('2d').drawImage(bDeck.canvas, 0, 0, w, h);
     }
-    if (x <= 0) return;
+    const level = crossfadeLevel(x, settings.get('xfade.curve'), settings.get('xfade.deadZone'));
+    if (level <= 0) return;
     const ctx = program.getContext('2d');
     ctx.save();
-    ctx.globalAlpha = x;
+    ctx.globalAlpha = level;
+    ctx.globalCompositeOperation = settings.get('xfade.blend') || 'source-over';
     ctx.drawImage(bDeck.canvas, 0, 0, program.width, program.height);
     ctx.restore();
   }
