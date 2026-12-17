@@ -13,6 +13,7 @@ export const BLOCKS = [
   ['looks', 'Effect looks', '#fx-looks-host'],
   ['notes', 'Notes', '#notes-host'],
   ['scopes', 'Video scopes', '#scopes-host'],
+  ['triggers', 'Audio triggers', '#triggers-host'],
   ['text', 'Text and lyrics', '#text-overlay-host'],
   ['midi', 'MIDI controller', '#performance-midi'],
   ['preflight', 'Show preflight', 'details.capture-settings:has(#show-preflight-check)'],
@@ -44,12 +45,12 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'notes', 'scopes', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['notes', 'scopes', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'notes', 'scopes', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },
