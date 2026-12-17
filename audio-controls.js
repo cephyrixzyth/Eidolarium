@@ -1,6 +1,6 @@
 // Audio input device picker and live analysis settings for the stage panel.
 export function mountAudioControls({ signal, settings, notify, row, select, onChange }) {
-  const KEYS = ['audio.fftSize', 'audio.analyserSmoothing', 'audio.lowCut', 'audio.highCut', 'audio.topCut', 'audio.hitSensitivity'];
+  const KEYS = ['audio.fftSize', 'audio.analyserSmoothing', 'audio.lowCut', 'audio.highCut', 'audio.topCut', 'audio.hitSensitivity', 'audio.weighting'];
   function configure() {
     const v = settings.values();
     signal.configure({
@@ -8,6 +8,7 @@ export function mountAudioControls({ signal, settings, notify, row, select, onCh
       smoothing: v['audio.analyserSmoothing'],
       edges: [v['audio.lowCut'], v['audio.highCut'], v['audio.topCut']],
       hitSensitivity: v['audio.hitSensitivity'],
+      weighting: v['audio.weighting'],
     });
   }
   async function fill() {
