@@ -1,6 +1,7 @@
 // The clip layers panel on the live stage: rows of video slots, three rows of
 // eight to begin with. Tap a filled slot to play it over the scene (tap again to
 // stop), tap an empty slot or drop a video on any slot to fill it.
+import { verdict as flashVerdict } from './flash-scan.js';
 import {
   CLIP_BLENDS,
   CLIP_LAUNCH,
@@ -25,7 +26,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null, flashScans = null, scanClip = null }) {
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -71,7 +72,9 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   async function fill(layer, slot, f) {
     try {
       notify('Storing ' + f.name + '…');
-      const asset = await store(f);
+      let asset = await store(f);
+      const opts = compactClipOptions(cleanClipOptions(newOptions?.() || {}));
+      if (opts) asset = { ...asset, opts };
       edit((g) => (g.layers[layer].slots[slot] = asset));
       notify(asset.name + ' is in layer ' + (layer + 1) + ', slot ' + (slot + 1) + '.');
     } catch (e) {
@@ -109,6 +112,13 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
           .catch(() => {});
       }
       b.append(img, el('span', null, asset.name.replace(/\.[^.]+$/, '')));
+      const flash = flashScans?.get('clip:' + asset.hash);
+      if (flash?.risky) {
+        const warn = el('i', 'flash-mark', '⚠');
+        warn.title = flashVerdict(flash);
+        b.classList.add('flash-risk');
+        b.append(warn);
+      }
       if (now?.slot === slot) {
         b.classList.add(now.waiting ? 'waiting' : 'playing');
         b.setAttribute('aria-pressed', 'true');
@@ -361,6 +371,26 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     markIn.disabled = markOut.disabled = !playingHere;
     markIn.onclick = () => set({ in: Math.round((player.state()[layer]?.time || 0) * 10) / 10 });
     markOut.onclick = () => set({ out: Math.round((player.state()[layer]?.time || 0) * 10) / 10 });
+    const checked = flashScans?.get('clip:' + asset.hash);
+    const flashBtn = el('button', 'secondary', checked ? 'Check again for flashes' : 'Check for flashes');
+    flashBtn.id = 'clip-flash-check';
+    flashBtn.hidden = !scanClip;
+    const flashOut = el('span', 'clip-flash-result', checked ? flashVerdict(checked) : '');
+    flashOut.id = 'clip-flash-result';
+    flashOut.setAttribute('role', 'status');
+    flashBtn.onclick = async () => {
+      flashBtn.disabled = true;
+      flashOut.textContent = 'Checking ' + asset.name + '…';
+      try {
+        const r = await scanClip(asset);
+        flashScans?.set('clip:' + asset.hash, r);
+        notify(asset.name + ': ' + flashVerdict(r));
+        render();
+      } catch (e) {
+        flashOut.textContent = 'Could not check this clip. ' + e.message;
+        flashBtn.disabled = false;
+      }
+    };
     const reset = el('button', 'text-button', 'Reset clip settings');
     reset.onclick = () => set({ ...cleanClipOptions({}) });
     const grid2 = el('div', 'clip-inspector-grid');
@@ -376,7 +406,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       field('Out (s)', tout),
     );
     const marks = el('div', 'clip-inspector-marks');
-    marks.append(markIn, markOut, reset);
+    marks.append(markIn, markOut, reset, flashBtn, flashOut);
     inspector.replaceChildren(head, grid2, marks);
     inspector.hidden = false;
     tick();

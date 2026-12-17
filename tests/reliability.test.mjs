@@ -80,3 +80,21 @@ test('GL tracking tags the owner and ignores deliberate releases', () => {
   assert.deepEqual(lost, ['deck A']);
   assert.equal(new Canvas().getContext('2d').prismOwner, undefined);
 });
+
+test('graphics chip preference is added to new WebGL contexts only', () => {
+  const seen = [];
+  const proto = {
+    getContext(type, options) {
+      seen.push([type, options]);
+      return type === '2d' ? {} : { getExtension: () => null };
+    },
+    addEventListener() {},
+  };
+  trackGlContexts({ owner: () => null, onLost() {}, power: 'low-power', proto });
+  const canvas = Object.create(proto);
+  canvas.addEventListener = () => {};
+  canvas.getContext('webgl2', { alpha: false });
+  Object.create(proto).getContext('2d');
+  assert.deepEqual(seen[0], ['webgl2', { alpha: false, powerPreference: 'low-power' }]);
+  assert.deepEqual(seen[1], ['2d', undefined]);
+});

@@ -1247,3 +1247,22 @@ input[type='range'] {
   color: var(--muted);
   border-top: 1px solid var(--line);
 }
+
+/* Keyboard users can jump past the page rail. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -40px;
+  z-index: 2000;
+  padding: 6px 12px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #111;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 8px;
+}
+main:focus {
+  outline: none;
+}
