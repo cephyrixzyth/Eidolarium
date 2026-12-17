@@ -78,6 +78,8 @@ const BODY_TARGETS = [
 // Gestures cannot open windows, go fullscreen or enter Learn (they need a click).
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
+// Sections hidden in the Simple view (Settings › Interface › View).
+export const ADVANCED_SECTIONS = ['fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'video', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -376,6 +378,9 @@ export const SECTIONS = [
     id: 'interface',
     title: 'Interface',
     items: [
+      { key: 'ui.depth', label: 'View', type: 'select', default: 'full',
+        options: [['full', 'Full: every page and setting'], ['simple', 'Simple: play, cue and present']],
+        help: 'Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the rail.' },
       { key: 'ui.accent', label: 'Accent colour', type: 'color', default: '#e8ba7c', check: accentWarning,
         help: 'Used for focus rings, selections and sliders. A warning shows when it is too dark to see.' },
       { key: 'ui.noticeSeconds', label: 'Keep messages on screen for', type: 'number', unit: 's', min: 1, max: 60, step: 0.5, default: 5.2 },

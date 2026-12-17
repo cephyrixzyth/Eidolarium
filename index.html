@@ -35,10 +35,10 @@
         <a href="#presets" data-page="presets" aria-label="Preset library"
           ><i data-icon="library"></i><span>Preset library</span></a
         >
-        <a href="#workshop" data-page="workshop" aria-label="Scene workshop"
+        <a href="#workshop" data-page="workshop" data-advanced="true" aria-label="Scene workshop"
           ><i data-icon="controls"></i><span>Scene workshop</span></a
         >
-        <a href="#editor" data-page="editor" aria-label="Preset editor"
+        <a href="#editor" data-page="editor" data-advanced="true" aria-label="Preset editor"
           ><i data-icon="edit"></i><span>Preset editor</span></a
         >
         <a href="#cues" data-page="cues" aria-label="Cue list"
@@ -52,6 +52,9 @@
         >
       </nav>
       <div class="rail-foot">
+        <button id="ui-depth" aria-pressed="false" title="Switch between the Simple and Full views">
+          <i data-icon="controls"></i><span>Simple view</span>
+        </button>
         <button id="quick-find-open" aria-label="Quick find" title="Quick find (Ctrl+K)">
           <i data-icon="search"></i><span>Quick find</span>
         </button>
@@ -228,18 +231,18 @@
           </div>
           <div id="performance-host"></div>
           <div id="clip-grid-host"></div>
-          <div id="performance-midi" class="performance-midi"></div>
-          <div id="text-overlay-host"></div>
-          <div id="fx-looks-host"></div>
+          <div data-advanced="true" id="performance-midi" class="performance-midi"></div>
+          <div data-advanced="true" id="text-overlay-host"></div>
+          <div data-advanced="true" id="fx-looks-host"></div>
           <div id="notes-host"></div>
           <div id="xr-stage" class="xr-stage" hidden></div>
-          <details class="capture-settings">
+          <details data-advanced="true" class="capture-settings">
             <summary>Show preflight</summary>
             <button type="button" class="secondary" id="show-preflight-check">Run preflight</button>
             <button type="button" class="secondary" id="show-preflight-grid" aria-pressed="false">Local output test grid</button>
             <ul id="show-preflight-result" aria-live="polite"></ul>
           </details>
-          <details class="capture-settings">
+          <details data-advanced="true" class="capture-settings">
             <summary>Program recording</summary>
             <div>
               <label><input id="record-audio" type="checkbox" />Include selected audio input</label

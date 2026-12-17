@@ -12,7 +12,9 @@ import {
   createProfiles,
   cleanProfileName,
   MAX_PROFILES,
+  createUiPrefs,
 } from '../ui-prefs.js';
+import { ADVANCED_SECTIONS, SECTIONS } from '../settings.js';
 
 const memory = () => {
   const m = new Map();
@@ -104,4 +106,21 @@ test('profiles stop at the limit and survive bad storage', () => {
   p.save('P0', defaults());
   store.setItem('prism-stage.settings-profiles.v1', '[not json');
   assert.deepEqual(createProfiles(store).names(), []);
+});
+
+test('simple view sets a class on the page and names only real sections', () => {
+  const classes = new Set();
+  const root = { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) }, style: {}, dataset: {} };
+  let values = { ...defaults(), 'ui.depth': 'simple' };
+  let listener = null;
+  const settings = { values: () => values, subscribe: (fn) => (listener = fn) };
+  createUiPrefs(settings, root);
+  assert.equal(classes.has('simple-ui'), true);
+  values = { ...values, 'ui.depth': 'full' };
+  listener(['ui.depth']);
+  assert.equal(classes.has('simple-ui'), false);
+  assert.equal(sanitize({ 'ui.depth': 'weird' })['ui.depth'], 'full');
+  const ids = SECTIONS.map((s) => s.id);
+  for (const id of ADVANCED_SECTIONS) assert.ok(ids.includes(id), id);
+  assert.ok(!ADVANCED_SECTIONS.includes('interface'), 'the View setting stays reachable');
 });

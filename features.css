@@ -923,3 +923,11 @@ button.secondary {
 .mapping-notes .cue-note {
   margin: 0;
 }
+
+/* Simple view (Settings › Interface › View): hides, never disables. */
+.simple-ui [data-advanced] {
+  display: none !important;
+}
+#ui-depth[aria-pressed='true'] {
+  color: var(--accent);
+}

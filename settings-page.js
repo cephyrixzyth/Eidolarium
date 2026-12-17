@@ -1,6 +1,6 @@
 // Settings page: every preference is generated from the schema in settings.js,
 // so a new option needs one schema entry and nothing here.
-import { SECTIONS, SETTINGS_KEY, keyLabel, eventCode, keyConflict, readSettingsImport, sanitize } from './settings.js';
+import { ADVANCED_SECTIONS, SECTIONS, SETTINGS_KEY, keyLabel, eventCode, keyConflict, readSettingsImport, sanitize } from './settings.js';
 import { PERFORMANCE_KEY } from './performance-model.js';
 import { createProfiles, changedKeys } from './ui-prefs.js';
 import { localUsage, storageStatus, requestPersistence, formatBytes } from './storage-health.js';
@@ -152,6 +152,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   for (const section of SECTIONS) {
     const panel = el('section', 'panel st-section');
     panel.id = 'settings-' + section.id;
+    if (ADVANCED_SECTIONS.includes(section.id)) panel.dataset.advanced = 'true';
     const head = el('div', 'panel-title');
     head.append(el('h2', null, section.title));
     const reset = el('button', 'text-button', 'Reset section');
@@ -289,6 +290,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
     body.append(panel);
     const link = el('a', null, section.title);
     link.dataset.section = section.id;
+    if (ADVANCED_SECTIONS.includes(section.id)) link.dataset.advanced = 'true';
     link.href = '#settings';
     link.onclick = (e) => {
       e.preventDefault();
