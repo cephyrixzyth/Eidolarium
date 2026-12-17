@@ -71,6 +71,7 @@ import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
+import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
 import { createActionLog } from './action-log.js';
@@ -2597,6 +2598,12 @@ async function start() {
   });
   clipUi = mountClipGrid({
     host: $('clip-grid-host'),
+    sample(bars, onProgress) {
+      const seconds = sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4);
+      const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '.');
+      notify('Sampling ' + bars + (bars === 1 ? ' bar' : ' bars') + ' of the program (' + seconds.toFixed(1) + ' s)…');
+      return recordCanvas(preview, seconds, { name: 'Sample ' + stamp, onProgress });
+    },
     player: clipPlayer,
     getGrid: () => state.clipGrid,
     change(grid, options) {
