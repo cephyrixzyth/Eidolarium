@@ -1,4 +1,5 @@
 import { studioId } from './studio-id.js';
+import { layerFromTemplate, readTemplates, saveTemplate, writeTemplates } from './layer-templates.js';
 import { defaultGuide, mountGuideEditor } from './guide-path.js';
 import { mountRenderQueue } from './frame-export.js';
 import {
@@ -64,7 +65,7 @@ export function createWorkshop({
  <div class="ws-frame"><canvas data-w="canvas" width="640" height="360" aria-label="Animated composition draft"></canvas></div>
  <div class="ws-transport"><button class="secondary" data-w="play">Pause</button><button class="secondary" data-w="start" title="Return to start">↶</button><input type="range" data-w="scrub" aria-label="Composition playhead" min="0" max="12" step=".01" value="0"><output data-w="time"></output></div></section>
  <section class="panel ws-stack"><div class="panel-title"><h2>Layers</h2><span data-w="count"></span></div>
- <div class="ws-stack-scroll" data-w="layers"></div><div class="ws-insert"><label>Visual engine<select data-w="engine"></select></label><button class="secondary" data-w="add">Add layer</button></div>
+ <div class="ws-stack-scroll" data-w="layers"></div><div class="ws-insert"><label>Visual engine<select data-w="engine"></select></label><button class="secondary" data-w="add">Add layer</button><button class="secondary" data-w="forget-template" hidden>Forget template</button></div>
  <div class="ws-stack-actions"><button class="secondary" data-w="save">Save to library</button><button class="primary" data-w="take">Take live</button></div></section></div>
  <section class="panel ws-inspector"><div class="ws-inspect-head"><div><small data-w="family"></small><h2 data-w="title"></h2></div>
  <div class="ws-tabs" aria-label="Layer controls"><button data-tab="engine">Engine</button><button data-tab="surface">Compositing</button><button data-tab="motion">Animation</button></div></div>
@@ -464,6 +465,17 @@ export function createWorkshop({
       mount();
     });
     dup.disabled = draft.model.layers.length >= 12;
+    const keep = button('Save as template', () => {
+      try {
+        const list = saveTemplate(readTemplates(), l.name, l);
+        writeTemplates(list);
+        fillEngines();
+        state('Saved layer template ' + list[0].name + '. Pick it under Visual engine to add it to any composition.');
+      } catch (e) {
+        state(e.name === 'QuotaExceededError' ? 'Browser storage is full; the template was not saved.' : e.message);
+      }
+    });
+    keep.dataset.w = 'save-template';
     const remove = button('Remove layer', () => {
       change(() => {
         draft.model.layers.splice(draft.model.layers.indexOf(l), 1);
@@ -473,7 +485,7 @@ export function createWorkshop({
     });
     remove.disabled = draft.model.layers.length === 1;
     const guideArea = node('div');
-    actions.append(dup, remove);
+    actions.append(dup, keep, remove);
     box.append(fields, guideArea, actions);
     releaseEditor = mountGuideEditor(
       guideArea,
@@ -839,7 +851,33 @@ export function createWorkshop({
       if (blob) download(blob, n + ' - preview.png');
     }, 'image/png');
   };
-  q('engine').append(...Object.entries(ENGINES).map(([id, v]) => new Option(v.title, id)));
+  // Visual engines, then the operator's saved layer templates ("template:<n>").
+  function fillEngines() {
+    const select = q('engine'),
+      chosen = select.value;
+    const engines = Object.entries(ENGINES).map(([id, v]) => new Option(v.title, id));
+    const templates = readTemplates();
+    const group = document.createElement('optgroup');
+    group.label = 'Your layer templates';
+    group.append(...templates.map((t, i) => new Option(t.name, 'template:' + i)));
+    select.replaceChildren(...engines, ...(templates.length ? [group] : []));
+    select.value = [...select.options].some((o) => o.value === chosen) ? chosen : engines[0].value;
+    syncTemplate();
+  }
+  function syncTemplate() {
+    q('forget-template').hidden = !q('engine').value.startsWith('template:');
+  }
+  fillEngines();
+  q('engine').onchange = syncTemplate;
+  q('forget-template').onclick = () => {
+    const index = Number(q('engine').value.slice(9));
+    const list = readTemplates();
+    const [gone] = list.splice(index, 1);
+    writeTemplates(list);
+    q('engine').value = Object.keys(ENGINES)[0];
+    fillEngines();
+    if (gone) state('Forgot layer template ' + gone.name + '.');
+  };
   q('name').onchange = () => {
     const n = q('name').value.trim();
     if (!n) {
@@ -860,9 +898,12 @@ export function createWorkshop({
     try {
       if (draft.model.layers.length >= 12) throw new Error('A composition holds twelve layers.');
       const current = draft,
-        l = await newLayer(q('engine').value);
+        choice = q('engine').value,
+        template = choice.startsWith('template:') ? readTemplates()[Number(choice.slice(9))] : null;
+      if (choice.startsWith('template:') && !template) throw new Error('That layer template is no longer saved.');
+      const l = template ? layerFromTemplate(template, 'layer-' + studioId()) : await newLayer(choice);
       if (current !== draft || draft.model.layers.length >= 12) return;
-      l.blend = draft.model.layers.length ? 'screen' : 'normal';
+      if (!template) l.blend = draft.model.layers.length ? 'screen' : 'normal';
       change(() => {
         draft.model.layers.push(l);
         layerId = l.id;
@@ -876,7 +917,9 @@ export function createWorkshop({
   q('new').onclick = async () => {
     try {
       const model = newArt();
-      model.layers.push(await newLayer(q('engine').value));
+      const choice = q('engine').value,
+        template = choice.startsWith('template:') ? readTemplates()[Number(choice.slice(9))] : null;
+      model.layers.push(template ? layerFromTemplate(template, 'layer-' + studioId()) : await newLayer(choice));
       remember();
       pane = 'engine';
       await apply({ name: 'Untitled composition', origin: null, model });

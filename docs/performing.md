@@ -31,6 +31,7 @@ Tap tempo, the BPM readout and the autopilot are on the Live stage. In *Settings
 
 - **Tempo source: MIDI clock** follows clock from a DJ app, drum machine or DAW on the MIDI input chosen under *MIDI controls*. Start resets the beat count; tempo updates about twice a second.
 - **Beats per bar** sets the bar length for bar-synced features.
+- **Autopilot crossfades finish on the beat** starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat (a one-bar fade starts four beats before the change). Without it the crossfade starts on the change beat.
 - **Autopilot and random choose from** limits automatic picks to every scene not marked *never auto-pick*, 3-star scenes, 5-star scenes, or the playlist chosen on the Live stage.
 
 Shaders receive the tempo in `prismBeat`: `x` is the beat phase (0 to 1), `y` the bar phase, `z` the BPM and `w` the hit pulse.
@@ -51,6 +52,17 @@ Each row in the **Cue list** has a gear button. Open it to set:
 *Settings › Cues › Go waits for* can hold manual Go presses until the next beat or bar, so takes land on the music. Timer advances and timecode chase are never delayed by this setting.
 
 The gear turns gold when a cue has its own settings. Older show files open unchanged.
+
+### Cues from song markers
+
+**Import markers** on the Cue list turns a song's sections into timed cues: each marker starts a cue that lasts until the next one, named after the marker. It reads:
+
+- a CSV or text file with one marker per line: a time (seconds, `m:ss`, `h:mm:ss` or timecode `hh:mm:ss:ff` at 30 fps) and a name, with or without a header row; REAPER marker lists export this way
+- Audacity label tracks (*File › Export › Export Labels*)
+- an Ableton Live set (`.als`): its arrangement locators, converted at the set's tempo
+- a rekordbox XML export: memory and hot cues of the track with the most cue points
+
+Existing cues keep their scenes and settings in order; extra markers reuse the same scenes in turn. A first marker after 0:00 gets an *Intro* cue before it. Cue holds are whole seconds, so each boundary lands within half a second of its marker and the errors never add up. Press **Undo** to get the old list back. With the show clock chasing timecode, the imported cues follow the song wherever it is played from.
 
 ## Scene marks and playlists
 
@@ -73,6 +85,11 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - RGB split, fixed or driven by the bass
 - Pixelate, trails and zoom
 - CRT screen: a curved tube with scanlines, an RGB aperture mask and darker edges, from subtle to full
+- Glitch slices (bands of the picture slide sideways) and glitch blocks (squares jump out of place and lose colour depth), steady or fired by **Glitch on hits** on each hit in the music
+- Colour theme: Ember, Ice, Acid, Mono, Sunset, Ultraviolet or Teal recolour the program from shadows to highlights, so scenes from different collections share one palette. **Colour theme amount** blends it with the original colours.
+- Fulldome output: turns the program into a domemaster for planetarium and dome projectors (or a dome media server): a circle with the zenith in the middle and the front of the dome at the bottom edge, black outside the circle. **Wrap round the dome** runs the picture once round the dome with its top edge at the zenith, so its left and right edges meet at the back. **Front screen** places the picture as a flat screen 120° wide in front of the audience; **Dome screen tilt** raises it above the horizon. **Dome turn** lines either mode up with the seating. Pick **Dome 2K** or **Dome 4K** in the resolution menu for a square output; other effects such as mirror and kaleidoscope still apply to the picture inside the dome.
+
+**Effect looks** on the Live stage saves and recalls whole combinations of these effects. Each card previews the current picture through its look; click one to apply it and keep tweaking from there. Ten starter looks are included (Damaged tape, Data rot, Six-fold bloom, Ice mirror, Ember trails, Arcade, Newsprint, Bass shake, Sunset tunnel and Clean). **Save current effects** adds your own, kept in this browser on this computer.
 
 **Shift X** turns every master effect off. Each slider has an id, so **Learn** can map them to MIDI knobs or keys.
 
@@ -85,6 +102,8 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - **Start** sets when a tapped clip begins: at once, on the next beat or on the next bar of the current tempo source. A clip waiting for its beat flashes.
 - Clips fill the program without stretching, loop, and are drawn before the master effects, so blackout, the master look, outputs and recordings all include them. Freeze pauses them.
 - The grid is saved with the show and goes into exported show packages. Which clips are playing is not saved.
+- **MIDI and keys:** press **Learn** on the Performance panel, click a slot, a layer's opacity fader, blend menu or **Stop**, then hit a pad, move a knob or press a key. A learned pad starts and stops that slot just as a tap does; a fader learned to opacity follows the knob. A pad learned to an empty slot only reports that it is empty. Slots are learned by position (layer and slot), so the mapping keeps working when you put a different clip in the slot. OSC and the REST API reach clips too: see [OSC](control-bridge.md#osc).
+- **Seamless loops:** hover a clip and press **⟳** to make a version that loops without a jump. The end of the clip blends into its start over *Settings › Cues › Clip loop crossfade* (1 s by default, at most a third of the clip), so the loop is that much shorter. The new clip, named *… loop.webm*, replaces the original in every slot that held it; the original stays stored, so you can add it back. Clips longer than two minutes are cut to two minutes, and pictures larger than 1920 pixels are scaled down. To remove a clip's background, use a media layer with the person effect **Cut out the person** in the workshop instead.
 
 ## Text and lyrics
 
@@ -138,7 +157,7 @@ A second panel to the right of the program holds the cue strip and the live look
 
 ### Show preflight
 
-Open **Show preflight** on Stage and run the check. It reports missing stored clips, local output windows, connected network receivers, recent signal on the selected input, and how steadily the studio is rendering: frames per second and any stalls over 100 ms in the last 10 seconds. A closed output window gets a **Reopen** button next to the result; reopening it runs the check again. It also reads the cue list (timer cues that move on before their fade ends, cues whose scene is gone, and how long the show runs before a cue waits for Go) and whether the chosen tempo source is arriving. If MIDI clock, Link or Pro DJ Link has gone quiet while Go waits for the beat or bar, takes line up with the last tempo. Play the input before rerunning a check. A connected window or receiver still needs visual confirmation on the physical display.
+Open **Show preflight** on Stage and run the check. It reports missing stored clips by name and where each is used (a clip layer slot or a scene), in red, with a **Relink** button each. With sign-in on, a clip kept in your account is fetched back first. Relink the original file to restore the clip; if you pick a different file, preflight offers to use it in place of the missing clip everywhere it was used (the show reloads to pick it up, so do this before the show). It also reports local output windows, connected network receivers, recent signal on the selected input, and how steadily the studio is rendering: frames per second and any stalls over 100 ms in the last 10 seconds. A closed output window gets a **Reopen** button next to the result; reopening it runs the check again. It also reads the cue list (timer cues that move on before their fade ends, cues whose scene is gone, and how long the show runs before a cue waits for Go) and whether the chosen tempo source is arriving. If MIDI clock, Link or Pro DJ Link has gone quiet while Go waits for the beat or bar, takes line up with the last tempo. Play the input before rerunning a check. A connected window or receiver still needs visual confirmation on the physical display.
 
 **Local output test grid** toggles the same calibration grid as the Projection workspace. Turn it off before taking the show live.
 
@@ -150,6 +169,7 @@ Open **Show preflight** on Stage and run the check. It reports missing stored cl
 
 - *Settings › Interface › Performance HUD* (**Shift H**) shows frames per second, render time per frame with a graph, slow frames, program size, render scale and the graphics card.
 - *Settings › Playback* has **Quality presets** (Low, Medium, High, Show), a **Render scale** from 25 to 200%, **adaptive scaling** that steps down 10% at a time when frames run long, and a **battery saver** that caps to 30 fps while a laptop is unplugged. Scale changes apply from the next scene change, so the picture never jumps mid-scene.
+- *Settings › Performance benchmark* plays each scene in the cue list (or one scene of each family) for a few seconds at a chosen size, 2160p by default, and lists frames per second, the 95th-percentile and worst frame time, stutters (frames slower than 30 fps) and a verdict: smooth, usable or too slow. Run it on the show computer with the outputs and projectors you will use, since they share the graphics card. **Save results (CSV)** keeps a copy with the graphics card, frame rate limit and render scale. Stop the cue list first; the benchmark puts your scene, size and autopilot back when it ends or when you press **Stop**.
 
 ## Recording
 

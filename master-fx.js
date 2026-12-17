@@ -1,5 +1,6 @@
 // Master effects applied to the finished program before the master look:
-// mirror, kaleidoscope, RGB split, pixelate, trails and CRT (one WebGL pass), then
+// mirror, kaleidoscope, glitch slices and blocks, RGB split, pixelate, trails,
+// colour theme and CRT (one WebGL pass), then
 // an optional text or lyrics overlay drawn on top.
 
 const VERTEX = `#version 300 es
@@ -26,6 +27,18 @@ uniform float pixel;
 uniform float trails;
 uniform float zoom;
 uniform float crt;
+uniform float slice;
+uniform float blocks;
+uniform float seed;
+uniform vec3 theme[3];
+uniform float themeMix;
+uniform int dome;
+uniform float domeTilt;
+uniform float domeTurn;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(41.37, 289.11)) + seed * 13.7) * 43758.5453);
+}
 
 vec2 kaleido(vec2 p) {
   vec2 c = (p - 0.5) * vec2(size.x / size.y, 1.0);
@@ -38,8 +51,35 @@ vec2 kaleido(vec2 p) {
   return c / vec2(size.x / size.y, 1.0) + 0.5;
 }
 
+// Fulldome: turn the square output into a domemaster (a circle seen from below, zenith in the
+// middle, the front of the dome at the bottom edge). Returns false outside the dome or the picture.
+bool domeMap(inout vec2 p) {
+  vec2 q = (p - 0.5) * vec2(size.x / size.y, 1.0) * 2.0;
+  float r = length(q);
+  if (r > 1.0) return false;
+  float az = atan(q.x, -q.y) + domeTurn * 6.2831853;
+  if (dome == 1) {
+    // Wrap: the picture runs once around the dome, its top edge at the zenith.
+    p = vec2(fract(az / 6.2831853 + 0.5), 1.0 - r);
+    return true;
+  }
+  // Front: the picture is a flat screen 120 degrees wide, centred domeTilt above the horizon.
+  float th = r * 1.5707963;
+  vec3 d = vec3(sin(th) * sin(az), cos(th), sin(th) * cos(az));
+  float ct = cos(domeTilt), st = sin(domeTilt);
+  d = vec3(d.x, d.y * ct - d.z * st, d.y * st + d.z * ct);
+  if (d.z <= 0.01) return false;
+  vec2 s = d.xy / d.z / 1.7320508;
+  p = 0.5 + 0.5 * vec2(s.x, s.y * size.x / size.y);
+  return p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0;
+}
+
 void main() {
   vec2 p = uv;
+  if (dome > 0 && !domeMap(p)) {
+    color = vec4(0.0, 0.0, 0.0, 1.0);
+    return;
+  }
   // CRT: bend the picture like a curved tube; the corners outside it go black.
   if (crt > 0.0) {
     vec2 q = p * 2.0 - 1.0;
@@ -54,6 +94,19 @@ void main() {
   if (mirror == 1 || mirror == 3) p.x = p.x > 0.5 ? 1.0 - p.x : p.x;
   if (mirror == 2 || mirror == 3) p.y = p.y > 0.5 ? 1.0 - p.y : p.y;
   if (segments >= 2.0) p = kaleido(p);
+  // Glitch: horizontal bands slide sideways, and square blocks jump to another place.
+  float corrupt = 0.0;
+  if (slice > 0.0) {
+    float band = floor(p.y * 28.0);
+    if (hash(vec2(band, 1.0)) > 1.0 - slice * 0.55) p.x += (hash(vec2(band, 2.0)) - 0.5) * slice * 0.35;
+  }
+  if (blocks > 0.0) {
+    vec2 cell = floor(p * size / 32.0);
+    if (hash(cell) < blocks * 0.3) {
+      p += (vec2(hash(cell + 7.0), hash(cell + 13.0)) - 0.5) * 0.25 * blocks;
+      corrupt = 1.0;
+    }
+  }
   if (pixel > 1.0) {
     vec2 cell = pixel / size;
     p = (floor(p / cell) + 0.5) * cell;
@@ -64,6 +117,13 @@ void main() {
     vec2 d = vec2(split / size.x * 40.0, 0.0);
     c = vec3(texture(program, p + d).r, texture(program, p).g, texture(program, p - d).b);
   } else c = texture(program, p).rgb;
+  // Corrupted blocks lose colour depth and swap channels, like a damaged video stream.
+  if (corrupt > 0.0) c = floor(c.gbr * 4.0 + 0.5) / 4.0;
+  if (themeMix > 0.0) {
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    vec3 g = l < 0.5 ? mix(theme[0], theme[1], l * 2.0) : mix(theme[1], theme[2], l * 2.0 - 1.0);
+    c = mix(c, g, themeMix);
+  }
   if (trails > 0.0) c = max(c, texture(previous, uv).rgb * trails);
   if (crt > 0.0) {
     // Scanlines every 3 pixels, an RGB aperture mask, and darker edges.
@@ -88,8 +148,38 @@ export function fxActive(v) {
     v['fx.pixel'] > 1 ||
     v['fx.trails'] > 0 ||
     v['fx.zoom'] !== 1 ||
-    v['fx.crt'] > 0
+    v['fx.crt'] > 0 ||
+    v['fx.slice'] > 0 ||
+    v['fx.blocks'] > 0 ||
+    v['fx.glitchHit'] > 0 ||
+    (v['fx.theme'] && v['fx.theme'] !== 'off' && v['fx.themeMix'] > 0) ||
+    domeMode(v['fx.dome']) > 0
   );
+}
+
+// 0 off, 1 wrap the picture round the dome, 2 a front screen tilted up from the horizon.
+export function domeMode(value) {
+  return { wrap: 1, front: 2 }[value] || 0;
+}
+
+// Colour themes: a gradient map from shadows through midtones to highlights.
+export const THEMES = {
+  ember: ['#120302', '#c2410c', '#ffe7a3'],
+  ice: ['#020814', '#2b7bbd', '#e8fbff'],
+  acid: ['#05010d', '#2fd16b', '#f7ff5c'],
+  mono: ['#000000', '#7a7a7a', '#ffffff'],
+  sunset: ['#1a0526', '#e0457b', '#ffd28a'],
+  ultraviolet: ['#07001a', '#6d28d9', '#f0abfc'],
+  teal: ['#001312', '#0f8b8d', '#f4e9cd'],
+};
+export function themeColors(name) {
+  const stops = THEMES[name];
+  if (!stops) return null;
+  return stops.flatMap((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
+}
+// How hard the glitch hits this frame: the steady amount plus the audio hit.
+export function glitchAmount(steady, onHit, hit) {
+  return Math.min(1, Math.max(0, (steady || 0) + (onHit || 0) * (hit || 0)));
 }
 
 // Wraps lines of text to a maximum width on a 2D context.
@@ -151,7 +241,7 @@ export function createMasterFx({ program, values, invalidate }) {
     const loc = gl.getAttribLocation(shader, 'pos');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['program', 'previous', 'size', 'time', 'mirror', 'segments', 'spin', 'split', 'pixel', 'trails', 'zoom', 'crt'])
+    for (const n of ['program', 'previous', 'size', 'time', 'mirror', 'segments', 'spin', 'split', 'pixel', 'trails', 'zoom', 'crt', 'slice', 'blocks', 'seed', 'theme', 'themeMix', 'dome', 'domeTilt', 'domeTurn'])
       locs[n] = gl.getUniformLocation(shader, n);
     const texture = () => {
       const t = gl.createTexture();
@@ -207,6 +297,16 @@ export function createMasterFx({ program, values, invalidate }) {
     gl.uniform1f(locs.trails, v['fx.trails']);
     gl.uniform1f(locs.zoom, v['fx.zoom']);
     gl.uniform1f(locs.crt, v['fx.crt'] || 0);
+    gl.uniform1f(locs.slice, glitchAmount(v['fx.slice'], v['fx.glitchHit'], audio?.hit));
+    gl.uniform1f(locs.blocks, glitchAmount(v['fx.blocks'], v['fx.glitchHit'] * 0.6, audio?.hit));
+    // The pattern holds for a few frames at a time, then jumps.
+    gl.uniform1f(locs.seed, Math.floor(performance.now() / 90) % 997);
+    const theme = themeColors(v['fx.theme']);
+    gl.uniform1f(locs.themeMix, theme ? v['fx.themeMix'] : 0);
+    if (theme) gl.uniform3fv(locs.theme, theme);
+    gl.uniform1i(locs.dome, domeMode(v['fx.dome']));
+    gl.uniform1f(locs.domeTilt, ((v['fx.domeTilt'] ?? 20) * Math.PI) / 180);
+    gl.uniform1f(locs.domeTurn, (v['fx.domeTurn'] || 0) / 360);
     // Draw into the other feedback texture (for trails), then to the screen surface.
     const target = feedback[1 - flip];
     if (v['fx.trails'] > 0) {

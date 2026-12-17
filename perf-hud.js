@@ -22,7 +22,7 @@ export function adaptScale(current, target, avgMs, budgetMs, min = 0.5) {
   return current;
 }
 
-function rendererName() {
+export function rendererName() {
   try {
     const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
     if (!gl) return 'No WebGL';
@@ -97,11 +97,18 @@ export function createPerfHud({ settings, host, program, notify }) {
   }
   battery();
   sync();
+  const listeners = new Set();
   return {
+    // fn(gapMs, workMs) runs every frame until the returned function is called (benchmark).
+    listen(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
     // Called once per animation frame with the time spent rendering it.
     frame(stamp, workMs) {
       const gap = last ? stamp - last : 0;
       last = stamp;
+      if (gap) for (const fn of listeners) fn(gap, workMs);
       work[at] = workMs;
       gaps[at] = gap;
       at = (at + 1) % work.length;

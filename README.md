@@ -8,7 +8,7 @@ Prism Stage is a browser studio for audio-reactive visuals, live cue lists and p
 
 ## What it does
 
-- **Artwork.** A preset library of thousands of audio-reactive presets across MilkDrop-style, shader, flame, field and kinetic engines, plus the Flow & form families (Ink Currents, Feedback Halls, Lathe Forms, Resonant Knots). Import MilkDrop, ISF and Shadertoy material, or build your own in the labs.
+- **Artwork.** A preset library of thousands of audio-reactive presets across MilkDrop-style, shader, flame, field and kinetic engines, plus the Flow & form families (Ink Currents, Feedback Halls, Lathe Forms, Resonant Knots, Cells & Grain). Import MilkDrop, ISF and Shadertoy material, or build your own in the labs.
 - **Performance.** Cue lists with timing, transitions and undo, A/B decks with a preview monitor, macros and snapshots, audio-following LFOs, master effects, lyrics, an XY pad and a phone remote. **Show preflight** checks outputs, render health, cue timing and the tempo source before a show and reopens closed outputs.
 - **Projection.** Output windows with projection mapping, a calibration grid and undo.
 - **Inputs.** Microphone, Windows computer audio, browser-tab audio, an Audiotheca feed, NDI video and audio, Spout (Windows) and Syphon (macOS) video, cameras with person segmentation, chroma key and body control.
@@ -18,7 +18,7 @@ Prism Stage is a browser studio for audio-reactive visuals, live cue lists and p
 
 ## Getting started
 
-Run `python launch.py` and open `http://127.0.0.1:4863/`. To run a show on one computer, press **Present here** (or **P**); see [`docs/single-machine.md`](docs/single-machine.md). Cue timing, scene ratings and playlists, master effects, lyrics, gamepads, LTC and the OBS/NDI route are in [`docs/performing.md`](docs/performing.md). Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon, camera person and depth effects and body control are in [`docs/integrations.md`](docs/integrations.md). AI assistants that speak MCP can run a show through `prism_mcp.py`; see [AI assistants](docs/control-bridge.md#ai-assistants-mcp). The **Settings** page holds every preference for this machine. See `docs/` for artist and operator guides and `tests/` for automated checks.
+Run `python launch.py` and open `http://127.0.0.1:4863/`. To run a show on one computer, press **Present here** (or **P**); see [`docs/single-machine.md`](docs/single-machine.md). Cue timing, scene ratings and playlists, master effects, lyrics, gamepads, LTC and the OBS/NDI route are in [`docs/performing.md`](docs/performing.md). Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon, camera person, depth and face effects, body control and the AI video round trip are in [`docs/integrations.md`](docs/integrations.md). AI assistants that speak MCP can run a show through `prism_mcp.py`; see [AI assistants](docs/control-bridge.md#ai-assistants-mcp). The **Settings** page holds every preference for this machine. See `docs/` for artist and operator guides and `tests/` for automated checks.
 
 ## Docker and Unraid
 

@@ -8,16 +8,16 @@ import { FLOW_INPUTS } from '../preset-flow-shaders.js';
 const flow = BANKS.filter((b) => b.section === 'flow');
 const header = (source) => JSON.parse(/^\/\*([\s\S]*?)\*\//.exec(source)[1]);
 
-test('Flow & form adds four collections with their own shader programs', async () => {
+test('Flow & form adds five collections with their own shader programs', async () => {
   assert.deepEqual(
     flow.map((b) => b.slug),
-    ['ink-currents', 'feedback-halls', 'lathe-forms', 'resonant-knots'],
+    ['ink-currents', 'feedback-halls', 'lathe-forms', 'resonant-knots', 'cells-and-grain'],
   );
   for (const bank of flow) assert.equal(bank.packed, false);
   const sources = await Promise.all(
     flow.map(async (bank) => (await buildPresetModel(bank, 0)).layers[0].settings.source),
   );
-  assert.equal(new Set(sources).size, 4);
+  assert.equal(new Set(sources).size, 5);
 });
 
 test('feedback collections keep a persistent history pass and the others draw in one pass', async () => {
@@ -31,6 +31,7 @@ test('feedback collections keep a persistent history pass and the others draw in
     'feedback-halls': [true, false],
     'lathe-forms': [false],
     'resonant-knots': [false],
+    'cells-and-grain': [false],
   });
 });
 
@@ -72,5 +73,5 @@ test('adding Flow & form leaves every published preset ID in place', () => {
   assert.equal(findPreset('factory-v1-iris-machines-001').bank, 'iris-machines');
   assert.equal(findPreset('factory-v1-spectral-traverse-128').bank, 'spectral-traverse');
   assert.equal(findPreset('factory-v1-ink-currents-001').name, 'Copper Twin vortices · Drift');
-  assert.equal(PRESETS.filter((p) => p.section === 'flow').length, 512);
+  assert.equal(PRESETS.filter((p) => p.section === 'flow').length, 640);
 });

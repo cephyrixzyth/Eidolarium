@@ -5,6 +5,19 @@ export function audioTempoActive(source, enabled) {
   return source === 'tap' && enabled === true;
 }
 
+// Autopilot timing. Returns the fade (seconds) to start on `beat`, or null when
+// nothing starts on it. Without landing, a change starts on every `every`-th
+// beat. With landing, the fade is rounded to whole beats and starts that many
+// beats early, so the new look is fully in exactly on the change beat. A fade
+// longer than the interval is shortened to fit.
+export function autopilotStep(beat, every, fadeSeconds, beatMs, land = false) {
+  if (!(every > 0) || !(beatMs > 0)) return null;
+  if (!land || !(fadeSeconds > 0)) return beat > 0 && beat % every === 0 ? fadeSeconds : null;
+  const beats = Math.min(every, Math.max(1, Math.round((fadeSeconds * 1000) / beatMs)));
+  const lands = beat + beats;
+  return beat > 0 && lands % every === 0 ? (beats * beatMs) / 1000 : null;
+}
+
 // Beat position at `now` (ms) for a tempo whose beat 0 started at `anchor` (ms).
 export function beatInfo(bpm, anchor, now, beatsPerBar = 4) {
   const beatMs = 60000 / Math.max(1, bpm);
