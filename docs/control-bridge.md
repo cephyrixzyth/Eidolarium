@@ -147,13 +147,23 @@ The assistant can read the show state (scene, cue list, tempo, dimmer, macros an
 
 Prism Stage sends colour taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, or to lights and LED controllers that receive either protocol directly.
 
-1. In **Light fixtures**, choose **Add light** or **Add LED strip**.
+1. In **Light fixtures**, choose **Add light**, **Add LED strip** or **Add moving head**.
 2. Set the type, universe and start address to match the fixture's DMX mode. Types are RGB, RGBW (white is taken from the colour), Dimmer + RGB, RGB + dimmer, dimmer only, and LED strips of up to 170 RGB pixels. Change **Colour order** for strips wired GRB and similar.
 3. Click the picture to place the selected light; its square is the area it averages. For a strip, click to set one end and Shift-click to set the other. **Sample size** sets the square.
 4. **Identify** lights one fixture white for two seconds.
 5. In **Lights (DMX)** choose the protocol and address, then turn on **Send to lights**. A blank address broadcasts Art-Net on the local network or uses the standard sACN multicast group.
 
 **Lights master level** scales every fixture except dimmer channels on Dimmer + RGB fixtures, which carry the master instead. **Colour smoothing** slows fast changes. Lights follow blackout, fades, the master look and the flash limiter, because they sample the finished picture. Overlapping addresses are listed under the fixtures. Art-Net universes are sent as entered (nodes often start at 0); sACN universes start at 1.
+
+### Moving heads
+
+**Add moving head** adds a fixture in the common pan, tilt, dimmer, red, green, blue layout (6 channels), or choose the 16-bit type for pan, fine pan, tilt, fine tilt, dimmer, red, green, blue (8 channels). Check the head's manual for a DMX mode with that channel order. The colour comes from its square on the picture, like any light, and **Movement** decides where it points:
+
+- **Point at its square on the picture**: across the picture is pan, down the picture is tilt. Click the picture to move it.
+- **Follow the brightest part of the picture**: the head chases the brightest spot of the program, so a moving highlight sweeps the room.
+- **Figure of eight, one per bar**: a steady figure of eight that takes four beats of the current tempo.
+
+**Pan from / to** and **Tilt from / to** limit the movement to part of the head's range (25–75 % pan and 20–60 % tilt to start), so it never points into the audience's eyes or at the ceiling; set them while the head is identified. Heads glide between positions even with colour smoothing off, and the dimmer channel carries the master level.
 
 Lights are sent on the studio's frame clock, so they keep updating while the
 studio window is hidden behind a full-screen output (with Settings › Keep

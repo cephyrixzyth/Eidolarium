@@ -2607,7 +2607,7 @@ function mountConnections() {
       'Each light takes the average colour of its square on the picture. A strip takes evenly spaced pixels between its two ends. Universe numbers are sent as entered (Art-Net usually starts at 0, sACN at 1).',
     before: 'lights',
   });
-  lights = mountLights(lightsPanel.content, { settings, bridge, program: preview, notify });
+  lights = mountLights(lightsPanel.content, { settings, bridge, program: preview, notify, getBeats: () => local.beatInfo().beats });
   const pj = addSettingsPanel(host, {
     id: 'projectors',
     title: 'Projectors (PJ-Link)',

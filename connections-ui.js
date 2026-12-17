@@ -4,14 +4,19 @@ import { describeOsc } from './signal-monitor.js';
 import {
   FIXTURES_KEY,
   FIXTURE_TYPES,
+  MOVES,
   ORDERS,
   addressClashes,
+  brightestPoint,
   buildUniverses,
   channelCount,
   defaultFixture,
   encodeUniverses,
+  isMover,
+  moverAims,
   sampleFixtures,
   sanitizeFixtures,
+  smoothAims,
   smoothColours,
 } from './dmx.js';
 
@@ -193,9 +198,10 @@ export function videoParts(video) {
 }
 
 // ── Lights ───────────────────────────────────────────────────────────────
-export function mountLights(content, { settings, bridge, program, notify }) {
+export function mountLights(content, { settings, bridge, program, notify, getBeats = () => 0 }) {
   let fixtures = sanitizeFixtures(read(FIXTURES_KEY, []));
   let colours = [],
+    aims = [],
     selected = fixtures.length ? 0 : -1,
     identify = -1,
     identifyUntil = 0,
@@ -210,8 +216,9 @@ export function mountLights(content, { settings, bridge, program, notify }) {
   const toolbar = el('div', 'cx-toolbar');
   const addLight = button('Add light');
   const addStrip = button('Add LED strip');
+  const addMover = button('Add moving head');
   const status = el('span', 'cx-note');
-  toolbar.append(addLight, addStrip, status);
+  toolbar.append(addLight, addStrip, addMover, status);
   // This computer's addresses, to pick the lighting network's adapter.
   const adapters = el('p', 'cx-note');
   adapters.hidden = true;
@@ -271,6 +278,7 @@ export function mountLights(content, { settings, bridge, program, notify }) {
   }
   addLight.onclick = () => add('rgb');
   addStrip.onclick = () => add('strip');
+  addMover.onclick = () => add('mover');
 
   function field(label, input) {
     const l = el('label', 'cx-field');
@@ -345,6 +353,16 @@ export function mountLights(content, { settings, bridge, program, notify }) {
         field('Sample size %', numberInput(Math.round(f.size * 100), 1, 100, 1, (s) => update(i, { size: s / 100 }))),
       );
       if (f.type === 'strip') grid.append(field('Pixels', numberInput(f.count, 1, 170, 1, (count) => update(i, { count }))));
+      if (isMover(f)) {
+        const pct = (v) => Math.round(v * 100);
+        grid.append(
+          field('Movement', selectInput(MOVES, f.move, (move) => update(i, { move }))),
+          field('Pan from %', numberInput(pct(f.panMin), 0, 100, 1, (v) => update(i, { panMin: v / 100 }))),
+          field('Pan to %', numberInput(pct(f.panMax), 0, 100, 1, (v) => update(i, { panMax: v / 100 }))),
+          field('Tilt from %', numberInput(pct(f.tiltMin), 0, 100, 1, (v) => update(i, { tiltMin: v / 100 }))),
+          field('Tilt to %', numberInput(pct(f.tiltMax), 0, 100, 1, (v) => update(i, { tiltMax: v / 100 }))),
+        );
+      }
       card.append(head, grid, el('small', 'cx-note', 'Channels ' + f.address + '–' + end + ' · ' + channelCount(f) + ' channels'));
       list.append(card);
     });
@@ -395,6 +413,11 @@ export function mountLights(content, { settings, bridge, program, notify }) {
     sctx.drawImage(program, 0, 0, sampler.width, sampler.height);
     const pixels = sctx.getImageData(0, 0, sampler.width, sampler.height).data;
     colours = smoothColours(colours, sampleFixtures(fixtures, pixels, sampler.width, sampler.height), v['dmx.smoothing']);
+    if (fixtures.some(isMover)) {
+      const brightest = fixtures.some((f) => f.move === 'follow') ? brightestPoint(pixels, sampler.width, sampler.height) : null;
+      // Heads glide at least a little, even with colour smoothing off.
+      aims = smoothAims(aims, moverAims(fixtures, { brightest, beats: getBeats() }), Math.max(0.5, v['dmx.smoothing']));
+    } else aims = [];
     if (identify >= fixtures.length || (identify >= 0 && performance.now() > identifyUntil)) identify = -1;
     if (visible)
       for (const s of list.querySelectorAll('.cx-swatch')) {
@@ -414,7 +437,7 @@ export function mountLights(content, { settings, bridge, program, notify }) {
     sending = true;
     blackedOut = false;
     try {
-      const universes = buildUniverses(fixtures, colours, v['dmx.master'], identify);
+      const universes = buildUniverses(fixtures, colours, v['dmx.master'], identify, aims);
       // Receivers can hold their last values after a universe stops arriving.
       const activeUniverses = new Set(universes.keys());
       const retired = [];
