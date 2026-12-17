@@ -89,6 +89,8 @@ jobs:
           tags: |
             ghcr.io/cephyrixzyth/prism-stage:${{ steps.version.outputs.tag }}
             ghcr.io/cephyrixzyth/prism-stage:latest
+            ghcr.io/cephyrixzyth/eidolarium:${{ steps.version.outputs.tag }}
+            ghcr.io/cephyrixzyth/eidolarium:latest
           # GHCR shows the multi-arch index's description on the package page.
           annotations: |
             index:org.opencontainers.image.description=Browser studio for audio-reactive visuals, live cue lists and projection mapping
@@ -107,7 +109,9 @@ jobs:
     environment: DOCKERHUB
     env:
       SOURCE: ghcr.io/cephyrixzyth/prism-stage
-      DESTINATION: docker.io/cephyrixzyth/prism-stage
+      # The app is now called Eidolarium. Existing installs pull prism-stage,
+      # so every release goes to both names.
+      DESTINATIONS: docker.io/cephyrixzyth/prism-stage docker.io/cephyrixzyth/eidolarium
       DIGEST: ${{ needs.publish.outputs.digest }}
       VERSION: ${{ needs.publish.outputs.version || inputs.mirror_version }}
     steps:
@@ -130,13 +134,15 @@ jobs:
             actual=$(docker buildx imagetools inspect --raw "$1" | sha256sum)
             test "sha256:${actual%% *}" = "$DIGEST"
           }
-          docker buildx imagetools create --tag "$DESTINATION:$VERSION" "$SOURCE@$DIGEST"
-          verify_digest "$DESTINATION:$VERSION"
           source_latest=$(docker buildx imagetools inspect --raw "$SOURCE:latest" | sha256sum)
-          if [[ "sha256:${source_latest%% *}" == "$DIGEST" ]]; then
-            docker buildx imagetools create --tag "$DESTINATION:latest" "$DESTINATION@$DIGEST"
-            verify_digest "$DESTINATION:latest"
-          fi
+          for DESTINATION in $DESTINATIONS; do
+            docker buildx imagetools create --tag "$DESTINATION:$VERSION" "$SOURCE@$DIGEST"
+            verify_digest "$DESTINATION:$VERSION"
+            if [[ "sha256:${source_latest%% *}" == "$DIGEST" ]]; then
+              docker buildx imagetools create --tag "$DESTINATION:latest" "$DESTINATION@$DIGEST"
+              verify_digest "$DESTINATION:latest"
+            fi
+          done
       - uses: actions/checkout@v4
         with:
           sparse-checkout: docs/dockerhub-overview.md
@@ -150,5 +156,14 @@ jobs:
           username: cephyrixzyth
           password: ${{ secrets.DOCKERHUB_TOKEN || secrets.PRISM_STAGE_DH }}
           repository: cephyrixzyth/prism-stage
+          short-description: Browser studio for audio-reactive visuals, live cue lists and projection mapping
+          readme-filepath: docs/dockerhub-overview.md
+      - name: Update the Docker Hub overview (eidolarium)
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: cephyrixzyth
+          password: ${{ secrets.DOCKERHUB_TOKEN || secrets.PRISM_STAGE_DH }}
+          repository: cephyrixzyth/eidolarium
           short-description: Browser studio for audio-reactive visuals, live cue lists and projection mapping
           readme-filepath: docs/dockerhub-overview.md
