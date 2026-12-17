@@ -67,6 +67,7 @@ import { createFlashScans, decorateGallery as markFlashRisks, scanVideo } from '
 import { createRevisions, mountRevisions } from './revisions.js';
 import { createClipboard, applyCueTiming } from './clipboard.js';
 import { labelTarget, applyLabelColor } from './labels.js';
+import { mountNotes, noteText } from './notes.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -132,12 +133,49 @@ const state = {
   clockOrigin: '00:00:00:00',
   network: defaultNetworkSettings(),
   clipGrid: defaultClipGrid(),
+  notes: [],
   plan: defaultPlan(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
   playing: true,
 };
 let planUi = null;
+let notesUi = null;
+// Notes pinned to projector outputs, at the top of the Projection page.
+function showOutputNotes() {
+  const page = $('mapping-page');
+  let box = $('mapping-notes');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'mapping-notes';
+    box.className = 'mapping-notes';
+    page.prepend(box);
+  }
+  const outputs = projection?.serialize().outputs?.length || 1;
+  const lines = [];
+  for (let i = 0; i < Math.max(outputs, 16); i++) {
+    const text = noteText(state.notes, 'output:' + i);
+    if (text) lines.push(['Output ' + String(i + 1).padStart(2, '0'), text]);
+  }
+  box.replaceChildren(
+    ...lines.map(([name, text]) => {
+      const p = document.createElement('p');
+      p.className = 'cue-note';
+      const b = document.createElement('strong');
+      b.textContent = name + ': ';
+      p.append(b, text);
+      return p;
+    }),
+  );
+  box.hidden = !lines.length;
+}
+// Notes pinned to the live scene, under the program monitor.
+function showSceneNote() {
+  const text = noteText(state.notes, 'scene:' + state.scene);
+  const el = $('scene-note');
+  if (el.textContent !== text) el.textContent = text;
+  el.hidden = !text;
+}
 const controlHistory = createControlHistory({ notify: (m) => notify(m) });
 const paramControls = enhanceControls({ perf: () => perf, notify: (m) => notify(m) });
 const wake = createWakeLock();
@@ -448,6 +486,7 @@ function showObject() {
     projection: projection.serialize(),
     network: { ...state.network },
     clipGrid: state.clipGrid,
+    notes: state.notes,
     plan: state.plan,
   };
 }
@@ -980,6 +1019,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
   workshop?.refresh();
   perf?.sync();
   marksUi?.sync();
+  showSceneNote();
   changed();
 }
 function stopSequence() {
@@ -1605,9 +1645,13 @@ function applyShow(show) {
     clockOrigin: show.clockOrigin,
     network: show.network,
     clipGrid: show.clipGrid,
+    notes: show.notes || [],
     plan: show.plan,
   });
   planUi?.render();
+  notesUi?.render();
+  showSceneNote();
+  showOutputNotes();
   clipPlayer.sync(state.clipGrid);
   clipUi?.render();
   cueHistory.reset(state.cues);
@@ -2414,6 +2458,27 @@ async function start() {
     .catch(() => {
       $('performance-midi').textContent = 'MIDI controls unavailable.';
     });
+  notesUi = mountNotes({
+    host: $('notes-host'),
+    getNotes: () => state.notes,
+    change(notes) {
+      state.notes = notes;
+      showSceneNote();
+      showOutputNotes();
+      changed();
+    },
+    currentScene: () => state.scene,
+    targets() {
+      const scenes = [...new Set([state.scene, ...state.cues.map((c) => c.scene)])];
+      const outputs = projection?.serialize().outputs?.length || 1;
+      return [
+        ...scenes.map((id) => ['scene:' + id, 'Scene: ' + sceneById(id).name]),
+        ...Array.from({ length: outputs }, (_, i) => ['output:' + i, 'Projector output ' + (i + 1)]),
+      ];
+    },
+    notify,
+  });
+  showOutputNotes();
   clipUi = mountClipGrid({
     host: $('clip-grid-host'),
     player: clipPlayer,

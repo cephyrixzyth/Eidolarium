@@ -8,6 +8,7 @@ export const BLOCKS = [
   ['performance', 'Performance (macros, A/B, LFOs, strobe)', '#performance-host'],
   ['clips', 'Clip layers', '#clip-grid-host'],
   ['looks', 'Effect looks', '#fx-looks-host'],
+  ['notes', 'Notes', '#notes-host'],
   ['text', 'Text and lyrics', '#text-overlay-host'],
   ['midi', 'MIDI controller', '#performance-midi'],
   ['preflight', 'Show preflight', 'details.capture-settings:has(#show-preflight-check)'],
@@ -18,12 +19,12 @@ const IDS = BLOCKS.map(([id]) => id);
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'notes', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['notes', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'notes', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },
