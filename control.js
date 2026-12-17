@@ -1,4 +1,4 @@
-// Phone and tablet remote for Prism Stage. Served by the launcher's remote
+// Phone and tablet remote for Eidolarium. Served by the launcher's remote
 // port only; every request carries the PIN, or with sign-in on a session token.
 (() => {
   'use strict';
@@ -32,7 +32,7 @@
   const auth = () => (kind === 'account' ? { 'X-Prism-Token': token } : { 'X-Prism-Pin': pin });
   const authQuery = () => (kind === 'account' ? 'token=' + encodeURIComponent(token) : 'pin=' + encodeURIComponent(pin));
   const refusedText = () =>
-    kind === 'account' ? 'You were signed out. Sign in again.' : 'The PIN was not accepted. Check it in Prism Stage.';
+    kind === 'account' ? 'You were signed out. Sign in again.' : 'The PIN was not accepted. Check it in Eidolarium.';
 
   function toast(text) {
     const t = $('toast');
@@ -50,9 +50,9 @@
         body: JSON.stringify(cmd),
       });
       if (r.status === 401) return logout(refusedText());
-      if (!r.ok) toast('Prism Stage did not accept that.');
+      if (!r.ok) toast('Eidolarium did not accept that.');
     } catch {
-      toast('No connection to Prism Stage.');
+      toast('No connection to Eidolarium.');
     }
   }
   const act = (id) => send({ type: 'action', id });
@@ -206,8 +206,8 @@
       $(id).required = account;
     }
     $('login-hint').textContent = account
-      ? 'Sign in with your Prism Stage name and password.'
-      : 'Enter the PIN shown in Prism Stage under Settings › Connection status.';
+      ? 'Sign in with your Eidolarium name and password.'
+      : 'Enter the PIN shown in Eidolarium under Settings › Connection status.';
     $('logout').textContent = account ? 'Sign out' : 'Forget PIN';
   }
 
@@ -215,12 +215,12 @@
   async function openRemote() {
     login.refused = false;
     const r = await fetch('/api/state', { headers: auth() }).catch(() => null);
-    if (!r) return 'No connection to Prism Stage.';
+    if (!r) return 'No connection to Eidolarium.';
     if (r.status === 401) {
       login.refused = true;
       return kind === 'account' ? '' : 'That PIN is not right, or too many tries: wait a minute.';
     }
-    if (!r.ok) return 'Prism Stage answered with an error.';
+    if (!r.ok) return 'Eidolarium answered with an error.';
     state = await r.json();
     $('login').hidden = true;
     $('app').hidden = false;
@@ -236,9 +236,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: $('username').value.trim(), password: $('password').value }),
       }).catch(() => null);
-      if (!r) return 'No connection to Prism Stage.';
+      if (!r) return 'No connection to Eidolarium.';
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) return body.error || 'Prism Stage did not accept that.';
+      if (!r.ok) return body.error || 'Eidolarium did not accept that.';
       token = body.token;
       $('password').value = '';
       try {
@@ -253,9 +253,9 @@
         localStorage.setItem(PIN_KEY, pin);
       } catch {}
     }
-    return error || (login.refused ? 'Prism Stage did not accept that sign-in.' : '');
+    return error || (login.refused ? 'Eidolarium did not accept that sign-in.' : '');
   }
-  // forget: drop the saved PIN or token. They are kept when Prism Stage could not
+  // forget: drop the saved PIN or token. They are kept when Eidolarium could not
   // be reached, so the phone signs in by itself once the studio is back.
   function logout(message, forget = true) {
     events?.close();

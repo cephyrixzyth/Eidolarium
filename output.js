@@ -4,7 +4,7 @@ const full = document.querySelector('#fullscreen');
 const index = Number(new URL(location.href).searchParams.get('output'));
 if (Number.isInteger(index) && index >= 1 && index <= 16)
   label.textContent = 'Output ' + String(index).padStart(2, '0');
-document.title = label.textContent + ' · Prism Stage';
+document.title = label.textContent + ' · Eidolarium';
 // Window preferences come from the studio's Settings page on this computer.
 const prefs = { hud: 2.6, hideCursor: true, clickFullscreen: false, background: '#000000' };
 function readPrefs() {
@@ -58,7 +58,7 @@ window.addEventListener('keydown', (e) => {
 });
 if (window.opener) showControls();
 else {
-  note.textContent = 'Open this output from Projection in Prism Stage.';
+  note.textContent = 'Open this output from Projection in Eidolarium.';
   full.hidden = true;
 }
 
@@ -76,9 +76,9 @@ document.body.append(stall);
 setInterval(() => {
   if (!window.opener && !window.prismFrameAt) return;
   let message = '';
-  if (!window.opener || window.opener.closed) message = 'The Prism Stage studio window was closed. This output is holding its last frame.';
+  if (!window.opener || window.opener.closed) message = 'The Eidolarium studio window was closed. This output is holding its last frame.';
   else if (window.prismFrameAt && Date.now() - window.prismFrameAt > 3000)
-    message = 'The studio stopped sending frames. Bring the Prism Stage studio window back to resume.';
+    message = 'The studio stopped sending frames. Bring the Eidolarium studio window back to resume.';
   stall.textContent = message;
   stall.hidden = !message;
 }, 1000);

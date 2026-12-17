@@ -75,7 +75,7 @@ export function tempoCheck({ source = 'tap', bpm = 120, lastSeenMs = Infinity, q
   if (lastSeenMs <= 3000) return { state: 'ready', message: 'Following ' + name + ' at ' + tempo + '.' };
   const hint = source === 'midi'
     ? 'Start the clock on the sending device and check the MIDI input.'
-    : 'Start the DJ or music app, and run Prism Stage from the launcher.';
+    : 'Start the DJ or music app, and run Eidolarium from the launcher.';
   const go = quantize === 'off' ? '' : ' Go still waits for the next ' + quantize + ' on the last tempo (' + tempo + ').';
   return { state: 'attention', message: 'No ' + name + ' in the last 3 s. ' + hint + go };
 }

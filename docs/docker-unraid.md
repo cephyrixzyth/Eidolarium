@@ -1,4 +1,4 @@
-# Prism Stage on Docker and Unraid
+# Eidolarium on Docker and Unraid
 
 Run on a trusted LAN with `docker run -d --name prism-stage --restart unless-stopped -p 4863:4863 ghcr.io/cephyrixzyth/prism-stage:latest`. Open `http://SERVER:4863/` for the browser studio. In Unraid, use bridge networking and map host TCP port 4863 to container TCP port 4863. The same image runs as a non-root user with no special devices or volume mounts.
 
@@ -14,7 +14,7 @@ Built-in HTTPS is off by default. Turn it on with environment variables:
 
 | Variable | What it does |
 | --- | --- |
-| `PRISM_TLS=self-signed` | Serve HTTPS with Prism Stage's own certificate. |
+| `PRISM_TLS=self-signed` | Serve HTTPS with Eidolarium's own certificate. |
 | `PRISM_TLS_NAMES` | Comma-separated addresses browsers use for the studio, for example `192.168.1.20,nas.local`. They go into the self-signed certificate. `localhost` is always included. |
 | `PRISM_TLS_CERT` and `PRISM_TLS_KEY` | Use your own PEM certificate chain and private key instead, for example from Let's Encrypt. Mount them into the container read-only. |
 
@@ -28,7 +28,7 @@ docker run -d --name prism-stage --restart unless-stopped -p 4863:4863 \
 
 Then open `https://SERVER:4863/`. The same port serves HTTPS, and a plain `http://` address on it is redirected to `https://`.
 
-In self-signed mode, Prism Stage makes a small certificate authority of its own the first time it starts and signs the server certificate with it. Until a device trusts that authority, the browser shows a certificate warning that you can click through. Camera and microphone still work after you click through, but to remove the warning, download `https://SERVER:4863/prism-stage-ca.crt` on each device and install it:
+In self-signed mode, Eidolarium makes a small certificate authority of its own the first time it starts and signs the server certificate with it. Until a device trusts that authority, the browser shows a certificate warning that you can click through. Camera and microphone still work after you click through, but to remove the warning, download `https://SERVER:4863/prism-stage-ca.crt` on each device and install it:
 
 - **Windows:** open the file, choose **Install Certificate**, pick **Local Machine**, and place it in **Trusted Root Certification Authorities**.
 - **macOS:** open it in Keychain Access, then set it to **Always Trust**.

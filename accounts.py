@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sign-in and per-person saved shows for a shared Prism Stage server. Standard library only.
+"""Sign-in and per-person saved shows for a shared Eidolarium server. Standard library only.
 
 Off by default: a studio on one computer needs no accounts. Turn it on with
 --accounts or PRISM_ACCOUNTS=on (the Docker image on a home server, for
@@ -133,9 +133,9 @@ def valid_show(name, text):
     try:
         data = json.loads(text)
     except ValueError:
-        raise AccountError("This is not a Prism Stage show.")
+        raise AccountError("This is not a Eidolarium show.")
     if not isinstance(data, dict) or data.get("format") != "prism-stage" or data.get("version") != 1:
-        raise AccountError("This is not a Prism Stage version 1 show.")
+        raise AccountError("This is not a Eidolarium version 1 show.")
     return name.strip()
 
 
@@ -711,7 +711,7 @@ def open_store(path, admin_name="", admin_password="", log=print):
 def main(argv=None):
     import argparse
     import getpass
-    parser = argparse.ArgumentParser(description="Manage Prism Stage accounts.")
+    parser = argparse.ArgumentParser(description="Manage Eidolarium accounts.")
     parser.add_argument("--db", default=str(default_path()), help="Accounts file. Default: %(default)s")
     sub = parser.add_subparsers(dest="command", required=True)
     create = sub.add_parser("create-user", help="Add a person.")

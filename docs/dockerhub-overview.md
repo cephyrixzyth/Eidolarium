@@ -1,8 +1,10 @@
-# Prism Stage
+# Eidolarium
 
-Prism Stage is a browser studio for audio-reactive visuals, live cue lists and projection mapping. The image serves the studio to browsers on your network; rendering happens in the browser with WebGL. Linux AMD64 and ARM64.
+_Formerly Prism Stage. The Docker image, environment variables (`PRISM_*`) and saved-show files keep their old names, so existing installs keep working._
 
-![Prism Stage Workshop](https://raw.githubusercontent.com/cephyrixzyth/Prism-Stage/main/docs/workshop-container.webp)
+Eidolarium is a browser studio for audio-reactive visuals, live cue lists and projection mapping. The image serves the studio to browsers on your network; rendering happens in the browser with WebGL. Linux AMD64 and ARM64.
+
+![Eidolarium Workshop](https://raw.githubusercontent.com/cephyrixzyth/Prism-Stage/main/docs/workshop-container.webp)
 
 ## Quick start
 

@@ -46,7 +46,7 @@ function openDatabase() {
     request.onerror = () =>
       reject(new Error('Cannot open local video storage. Check browser storage permissions.'));
     request.onblocked = () =>
-      reject(new Error('Another Prism Stage tab is holding local media storage open.'));
+      reject(new Error('Another Eidolarium tab is holding local media storage open.'));
   }).catch((error) => {
     connection = null;
     throw error;

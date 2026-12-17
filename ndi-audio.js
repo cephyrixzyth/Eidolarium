@@ -49,7 +49,7 @@ export async function openBridgeAudio(context, path, label, controller, onEnded)
       headers: { 'X-Prism-Bridge': '1' },
       signal: AbortSignal.any([signal, AbortSignal.timeout(2000)]),
     });
-    if (response.status === 404) throw new Error('Start Prism Stage with the local launcher to use ' + label + '.');
+    if (response.status === 404) throw new Error('Start Eidolarium with the local launcher to use ' + label + '.');
     error = response.headers.get('X-Audio-Error') || '';
     if (launcherRestarted(response, seq)) seq = 0;
     const frame = await readAudioFrame(response);

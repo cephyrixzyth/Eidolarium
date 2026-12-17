@@ -38,7 +38,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     // Save status in the tab title.
     await p.fill('#show-name', 'Title check');
     await p.waitForFunction(() => document.title.startsWith('\u2022 Title check'));
-    await p.waitForFunction(() => document.title === 'Title check \u00b7 Prism Stage', null, { timeout: 5000 });
+    await p.waitForFunction(() => document.title === 'Title check \u00b7 Eidolarium', null, { timeout: 5000 });
     // New cue length comes from Settings › Defaults.
     await p.evaluate(() => (location.hash = '#settings'));
     await p.waitForSelector('#settings-defaults');

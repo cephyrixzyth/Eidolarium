@@ -1,6 +1,6 @@
 # MIDI performance input
 
-In **Live stage → MIDI controller**, click **Connect MIDI** and choose an input. The browser may show a permission prompt. Prism Stage requests plain MIDI input with System Exclusive disabled. Opening the studio or expanding the panel does not request access.
+In **Live stage → MIDI controller**, click **Connect MIDI** and choose an input. The browser may show a permission prompt. Eidolarium requests plain MIDI input with System Exclusive disabled. Opening the studio or expanding the panel does not request access.
 
 Each action has a **Learn** button. Choose Learn, then move the hardware control. For **Intensity**, **Scale**, **Motion** and **Hue**, move a continuous controller. Its 7-bit value maps directly from 0–127 to 0–1. For **Next cue**, **Previous cue**, **Blackout** and **Play / pause**, press a note pad or use a CC switch. The learning event assigns the control without performing the action.
 

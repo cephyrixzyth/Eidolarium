@@ -1,4 +1,4 @@
-"""Control bridge for Prism Stage. Standard library only.
+"""Control bridge for Eidolarium. Standard library only.
 
 The studio page stays in charge of the show. This module relays:
   * commands from OSC, the REST API and the phone remote to the studio,
@@ -314,7 +314,7 @@ def ddp_packet(universe, data, sequence=0, push=True):
             + struct.pack(">H", len(data)) + data)
 
 
-def sacn_packet(universe, data, sequence=0, source="Prism Stage", priority=100):
+def sacn_packet(universe, data, sequence=0, source="Eidolarium", priority=100):
     data = bytes(data[:512])
     slots = 1 + len(data)
     dmp_len = 10 + slots
