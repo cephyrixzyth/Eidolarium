@@ -97,6 +97,10 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 
 **Shift X** turns every master effect off. Each slider has an id, so **Learn** can map them to MIDI knobs or keys.
 
+### Data Looper
+
+The **Data Looper** card on the Performance panel records a slider move and repeats it, locked to the bar. Pick a length (1, 2, 4 or 8 bars), press **Record a move**, then grab any slider in the studio (a macro, a Settings slider, a master effect) and move it. Recording runs for one loop length from that moment; after that the move repeats every loop at the same place in the bar, following the tempo. Grab the slider again to take it back (the loop stops), or use **Play** and **Stop** on the card. Up to four loops run at once, one per slider, and they are kept with the Performance panel.
+
 ## Clip layers
 
 **Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.

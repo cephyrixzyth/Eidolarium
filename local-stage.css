@@ -812,8 +812,23 @@ html.learning .learn-pending {
   width: auto;
   min-width: 0;
 }
-.perf-mappings {
+.perf-mappings,
+.perf-loops {
   grid-column: 1 / -1;
+}
+.perf-loops ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+.perf-loops .perf-row {
+  gap: 8px;
+}
+.perf-loops h3 {
+  flex: 1;
 }
 
 /* Deck B controls */
