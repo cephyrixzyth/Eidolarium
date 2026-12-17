@@ -1081,6 +1081,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
   perf?.sync();
   marksUi?.sync();
   showSceneNote();
+  midi?.sceneChanged?.({ id: scene.id, name: scene.name });
   changed();
 }
 function stopSequence() {
@@ -2531,6 +2532,10 @@ async function start() {
         toggleBlackout: blackout,
         togglePlay,
         notify,
+        currentScene: () => {
+          const scene = sceneById(state.scene);
+          return scene ? { id: scene.id, name: scene.name } : null;
+        },
       });
     })
     .catch(() => {
