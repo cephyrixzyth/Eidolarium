@@ -29,3 +29,15 @@ Isadora’s shipped IzzyMap Editor has independent horizontal and vertical grid 
 ## Sixteen-output software check
 
 The 4 × 4 layout was exercised with sixteen independent Chromium output windows. The stage rendered two successive source patterns and sampled three positions per window per pattern. All 96 RGB samples matched the intended route. Switching back to a single projector closed the fifteen surplus windows. The test uses a 1280 × 720 master and 256 × 144 receiver windows. Run `node tests/sixteen-outputs-smoke.cjs` with the local studio open to repeat it.
+
+## Plan the rig
+
+Open **Plan the rig** at the bottom of the Projection page before you hang anything. Enter the screen size, the height of its bottom edge, the screen gain, how much room light falls on the screen (in lux) and where the audience sits. Then add projectors. Each one has a lens class with its zoom range and lens shift limits, a resolution, its lumens, how many units are stacked at that spot and a lamp brightness percentage for older lamps.
+
+The front view draws the screen and every projected image. Colour it by projector, brightness, pixel density, audience acuity or overlap. Brightness counts only the brightest projector in an overlap, as an edge blend does. Audience acuity compares each pixel with what the eye can resolve from the audience position (about one arcminute): blue pixels are finer than anyone there can see, green is right, and red pixels are large enough to see. The top view shows each throw from above. A lens marker turns amber when its zoom or shift is in the last tenth of its range and red beyond it.
+
+The summary lists screen coverage, overlap, the darkest covered spot in lux and nits, contrast against the room light (aim for 5:1 at least, 10:1 or more is better), the lowest pixel density and the largest pixel as seen from the audience. **Fill the screen width** moves the selected projector so its image spans the screen and is centred. **Make blended row** replaces the projectors with a row of copies of the selected one, spaced to cover the screen width with the overlap you choose. **Export projector list (CSV)** saves the positions, lenses and figures for a rigging sheet. The plan is saved with the show.
+
+Every number field in the plan accepts sums: type `40+40`, `*2` to double the current value, `/2` to halve it or `+-0.5` to take 0.5 off. Scroll over a focused field to step it, and hold Shift for finer steps.
+
+The lens classes are generic. Check the real projector's throw and lens shift chart before you rig.

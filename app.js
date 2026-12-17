@@ -43,6 +43,8 @@ import {
 } from './media-assets.js';
 import { CLIP_LAYERS, createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
+import { mountPlan } from './plan-ui.js';
+import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
@@ -111,10 +113,12 @@ const state = {
   clockOrigin: '00:00:00:00',
   network: defaultNetworkSettings(),
   clipGrid: defaultClipGrid(),
+  plan: defaultPlan(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
   playing: true,
 };
+let planUi = null;
 const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
@@ -407,6 +411,7 @@ function showObject() {
     projection: projection.serialize(),
     network: { ...state.network },
     clipGrid: state.clipGrid,
+    plan: state.plan,
   };
 }
 // Writes only when this tab has its own edits, so an untouched or stale tab
@@ -748,6 +753,16 @@ import('./remote.js')
   .catch(() => {
     remoteControls.textContent = 'Network outputs are unavailable in this installation.';
   });
+planUi = mountPlan($('mapping-page'), {
+  get: () => state.plan,
+  set(plan) {
+    state.plan = plan;
+    planUi?.render();
+    changed();
+  },
+  download: (text, name, type) => download(new Blob([text], { type }), name),
+  onStatus: notify,
+});
 function download(blob, filename) {
   const link = document.createElement('a'),
     url = URL.createObjectURL(blob);
@@ -1451,7 +1466,9 @@ function applyShow(show) {
     clockOrigin: show.clockOrigin,
     network: show.network,
     clipGrid: show.clipGrid,
+    plan: show.plan,
   });
+  planUi?.render();
   clipPlayer.sync(state.clipGrid);
   clipUi?.render();
   cueHistory.reset(state.cues);
