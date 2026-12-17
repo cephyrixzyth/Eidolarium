@@ -115,6 +115,8 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - Pixelate, trails and zoom
 - CRT screen: a curved tube with scanlines, an RGB aperture mask and darker edges, from subtle to full
 - Glitch slices (bands of the picture slide sideways) and glitch blocks (squares jump out of place and lose colour depth), steady or fired by **Glitch on hits** on each hit in the music
+- VHS tape: colour that smears to the right of the picture, wobbling lines, grain and a tracking band that rolls down the screen
+- Oscilloscope: the audio input's waveform drawn over the program as a line across the middle or a ring round the centre, with its own size, line width and colour
 - Colour theme: Ember, Ice, Acid, Mono, Sunset, Ultraviolet or Teal recolour the program from shadows to highlights, so scenes from different collections share one palette. **Colour theme amount** blends it with the original colours.
 - Fulldome output: turns the program into a domemaster for planetarium and dome projectors (or a dome media server): a circle with the zenith in the middle and the front of the dome at the bottom edge, black outside the circle. **Wrap round the dome** runs the picture once round the dome with its top edge at the zenith, so its left and right edges meet at the back. **Front screen** places the picture as a flat screen 120° wide in front of the audience; **Dome screen tilt** raises it above the horizon. **Dome turn** lines either mode up with the seating. Pick **Dome 2K** or **Dome 4K** in the resolution menu for a square output; other effects such as mirror and kaleidoscope still apply to the picture inside the dome.
 

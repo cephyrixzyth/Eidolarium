@@ -3,6 +3,7 @@
 // stop), tap an empty slot or drop a video on any slot to fill it.
 import { verdict as flashVerdict } from './flash-scan.js';
 import { announce } from './announce.js';
+import { SAMPLE_LENGTHS, firstEmptySlot } from './live-sampler.js';
 import { labelTarget, applyLabelColor, openLabelMenu } from './labels.js';
 import {
   CLIP_BLENDS,
@@ -28,7 +29,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null }) {
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -46,7 +47,31 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   sizeMenu.id = 'clip-grid-size';
   sizeMenu.setAttribute('aria-label', 'Grid size');
   sizeMenu.title = 'Add or remove layers and columns';
-  tools.append(launchLabel, sizeMenu, stopAll);
+  // Live sampler: record the program for some bars into the next empty slot.
+  const sampleLen = el('select');
+  sampleLen.id = 'clip-sample-length';
+  sampleLen.setAttribute('aria-label', 'Sample length');
+  sampleLen.append(...SAMPLE_LENGTHS.map(([v, l]) => new Option(l, v)));
+  sampleLen.value = '2';
+  const sampleBtn = el('button', 'secondary', 'Sample');
+  sampleBtn.id = 'clip-sample';
+  sampleBtn.title = 'Record the program into the next empty slot as a loop';
+  sampleBtn.hidden = sampleLen.hidden = !sample;
+  sampleBtn.onclick = async () => {
+    const target = firstEmptySlot(getGrid());
+    if (!target) return notify('Every slot is full. Add a column or clear a slot first.');
+    sampleBtn.disabled = true;
+    try {
+      const file = await sample(Number(sampleLen.value), (p) => (sampleBtn.textContent = 'Sampling ' + Math.round(p * 100) + '%'));
+      await fill(...target, file);
+    } catch (e) {
+      notify('Could not sample the program. ' + e.message);
+    } finally {
+      sampleBtn.disabled = false;
+      sampleBtn.textContent = 'Sample';
+    }
+  };
+  tools.append(launchLabel, sizeMenu, sampleLen, sampleBtn, stopAll);
   title.append(heading, tools);
   const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it. Right-click a clip or layer name to rename it or give it a colour.');
   const file = el('input');
@@ -240,7 +265,29 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     });
     launch.value = grid.launch;
     stopAll.disabled = !player.active();
+    // Column launch: one button per column starts that slot on every layer.
+    const columnCount = grid.layers[0]?.slots.length || 0;
+    const columnRow = el('div', 'clip-column-row');
+    const columnHead = el('div', 'clip-layer');
+    columnHead.append(el('small', null, 'Launch column'));
+    const columnButtons = el('div', 'clip-slots');
+    columnButtons.style.setProperty('--clip-columns', columnCount);
+    for (let slot = 0; slot < columnCount; slot++) {
+      const b = el('button', 'secondary clip-column', '▶ ' + (slot + 1));
+      b.type = 'button';
+      b.id = 'clip-column-' + (slot + 1);
+      b.dataset.slot = slot;
+      b.setAttribute('aria-label', 'Launch column ' + (slot + 1));
+      b.disabled = !grid.layers.some((l) => l.slots[slot]);
+      b.onclick = () => {
+        const n = player.triggerColumn(getGrid(), slot);
+        if (!n) notify('Nothing to start in column ' + (slot + 1) + '.');
+      };
+      columnButtons.append(b);
+    }
+    columnRow.append(columnHead, columnButtons);
     rows.replaceChildren(
+      columnRow,
       ...grid.layers.map((settings, layer) => {
         const row = el('div', 'clip-row');
         const head = el('div', 'clip-layer');
@@ -447,6 +494,9 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         flashBtn.disabled = false;
       }
     };
+    const column = el('input');
+    Object.assign(column, { type: 'checkbox', id: 'clip-opt-column', checked: o.column });
+    column.onchange = () => set({ column: column.checked });
     const reset = el('button', 'text-button', 'Reset clip settings');
     reset.onclick = () => set({ ...cleanClipOptions({}) });
     const grid2 = el('div', 'clip-inspector-grid');
@@ -460,6 +510,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       field('Blend', blend),
       field('In (s)', tin),
       field('Out (s)', tout),
+      field('Starts with its column', column),
     );
     const marks = el('div', 'clip-inspector-marks');
     marks.append(markIn, markOut, reset, flashBtn, flashOut);

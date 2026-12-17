@@ -74,6 +74,23 @@ function osc(address, value) {
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.midi.v1')).presets);
     assert.deepEqual(Object.keys(stored), ['Club laptop']);
 
+    // Scene mappings: a preset that binds Motion to CC 8 takes over while this scene is live.
+    await page.getByRole('button', { name: 'Learn Motion MIDI mapping' }).click();
+    await page.evaluate(() => window.sendMidi(0xb0, 8, 30));
+    await page.locator('.midi-mapping', { hasText: 'Motion' }).getByText('CC 8 · Ch 1').waitFor();
+    await page.fill('#midi-preset-name', 'Scene drop');
+    await page.click('#midi-preset-save');
+    await page.getByRole('button', { name: 'Clear Motion MIDI mapping' }).click();
+    await page.selectOption('#midi-scene-link', 'Scene drop');
+    await page.locator('.midi-mapping', { hasText: 'Motion' }).getByText('CC 8 · Ch 1 · scene').waitFor();
+    await page.evaluate(() => window.sendMidi(0xb0, 8, 127));
+    await list.filter({ hasText: '→ Motion 100%' }).waitFor();
+    const links = await page.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.midi.v1')).sceneLinks);
+    assert.equal(Object.values(links)[0], 'Scene drop');
+    await page.locator('.scene-card:not(.selected)').first().click();
+    await page.locator('.midi-mapping', { hasText: 'Motion' }).getByText('Unassigned').waitFor();
+    assert.equal(await page.inputValue('#midi-scene-link'), '');
+
     // OSC: turn the listener on, send one Prism command and one foreign address.
     await page.goto(url + '#settings');
     await page.locator('#settings-bridge-status .cx-status[data-tone="ok"]').waitFor();

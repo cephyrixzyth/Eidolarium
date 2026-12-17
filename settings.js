@@ -3,6 +3,8 @@ import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
 import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { WEIGHTINGS } from './audio-weighting.js';
+import { PRIORITY_OPTIONS } from './control-priority.js';
+import { CLICK_PANS } from './metronome.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -190,8 +192,16 @@ export const SECTIONS = [
         help: 'Horizontal bands of the picture slide sideways.' },
       { key: 'fx.blocks', label: 'Glitch blocks', type: 'range', min: 0, max: 1, step: 0.01, default: 0, unit: '%',
         help: 'Square blocks jump out of place and lose colour, like a damaged video stream.' },
+      { key: 'fx.vhs', label: 'VHS tape', type: 'range', min: 0, max: 1, step: 0.01, default: 0, unit: '%',
+        help: 'Smeared colour, wobbling lines, grain and a tracking band that rolls down the picture.' },
       { key: 'fx.glitchHit', label: 'Glitch on hits', type: 'range', min: 0, max: 1, step: 0.01, default: 0, unit: '%',
         help: 'Adds slices and blocks on each detected hit in the music.' },
+      { key: 'fx.scope', label: 'Oscilloscope', type: 'select', default: 'off',
+        options: [['off', 'Off'], ['line', 'Line across the middle'], ['circle', 'Ring round the centre']],
+        help: 'Draws the audio input’s waveform over the program.' },
+      { key: 'fx.scopeSize', label: 'Oscilloscope size', type: 'range', min: 0.05, max: 1, step: 0.01, default: 0.3, unit: '%' },
+      { key: 'fx.scopeWidth', label: 'Oscilloscope line', type: 'range', min: 1, max: 12, step: 0.5, default: 2, unit: 'px' },
+      { key: 'fx.scopeColor', label: 'Oscilloscope colour', type: 'color', default: '#ffffff' },
       { key: 'fx.theme', label: 'Colour theme', type: 'select', default: 'off',
         options: [['off', 'Off'], ['ember', 'Ember'], ['ice', 'Ice'], ['acid', 'Acid'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['ultraviolet', 'Ultraviolet'], ['teal', 'Teal']],
         help: 'Recolours the program from shadows to highlights, so every scene shares one palette.' },
@@ -288,6 +298,11 @@ export const SECTIONS = [
       { key: 'tempo.lead', label: 'Picture runs late by', type: 'range', min: 0, max: 300, step: 5, default: 0, unit: 'ms',
         help: 'Projector or LED processor delay. Beat-synced cue changes, autopilot, clip launches and beat ramps run this much early, so they land on the beat in the room.' },
       { key: 'tempo.beatsPerBar', label: 'Beats per bar', type: 'number', min: 2, max: 12, step: 1, default: 4 },
+      { key: 'tempo.click', label: 'Metronome click', type: 'bool', default: false,
+        help: 'Clicks on every beat, higher on the downbeat. Choose its output beside the Click button on the Live stage (headphones, say).' },
+      { key: 'tempo.clickPan', label: 'Click plays on', type: 'select', default: 'both', options: CLICK_PANS,
+        help: 'One channel only lets you keep the click in one ear of a cue mix.' },
+      { key: 'tempo.clickLevel', label: 'Click level', type: 'range', min: 0, max: 1, step: 0.05, default: 0.6, unit: '%' },
       { key: 'tempo.autopilot', label: 'Autopilot changes scenes on the beat', type: 'bool', default: false },
       { key: 'tempo.beats', label: 'Change every', type: 'select', default: '32',
         options: [['4', '4 beats (1 bar)'], ['8', '8 beats (2 bars)'], ['16', '16 beats (4 bars)'], ['32', '32 beats (8 bars)'], ['64', '64 beats (16 bars)']] },
@@ -481,6 +496,9 @@ export const SECTIONS = [
         placeholder: 'Blank uses a new PIN each launch', invalid: 'Use 4 to 12 digits.' },
       { key: 'bridge.previewFps', label: 'Picture on the remote', type: 'select', default: '2',
         options: [['0', 'Off'], ['1', '1 frame a second'], ['2', '2 frames a second'], ['5', '5 frames a second']] },
+      { key: 'control.priority', label: 'When two sources move the same control', type: 'select', default: 'off', options: PRIORITY_OPTIONS,
+        help: 'The source earlier in the list keeps a control while it is moving it. A lower one takes over once the control has been still for the hold time. Your own hands on the studio always win. Audio and LFO modulation are not sources.' },
+      { key: 'control.hold', label: 'Hold a control for', type: 'number', unit: 's', min: 0.2, max: 30, step: 0.1, default: 2 },
     ],
   },
   {

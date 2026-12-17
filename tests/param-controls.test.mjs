@@ -33,3 +33,11 @@ test('binding map groups by control and flags a knob bound twice', () => {
   assert.equal(map.get('param-scale').length, 2);
   assert.equal(map.get('param-scale')[0].text, 'CC:1:7');
 });
+
+test('random values land on the step grid', async () => {
+  const { randomValue } = await import('../param-controls.js');
+  const input = { min: '0', max: '100', step: '5' };
+  assert.equal(randomValue(input, () => 0), 0);
+  assert.equal(randomValue(input, () => 0.999), 100);
+  assert.equal(randomValue(input, () => 0.51) % 5, 0);
+});
