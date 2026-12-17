@@ -1,3 +1,4 @@
+import { readShowControl } from './show-control.js';
 // Per-cue timing options (QLab-style): own fade time and curve, transition,
 // how the cue advances, pre-wait, and operator notes. Plus a small scheduler
 // for takes that wait for pre-wait or the next beat/bar.
@@ -67,7 +68,7 @@ export function readCueOptions(c) {
     if (typeof c.notes !== 'string' || c.notes.length > 500) throw new Error('Invalid cue notes.');
     if (c.notes.trim()) out.notes = c.notes.trim();
   }
-  return out;
+  return Object.assign(out, readShowControl(c));
 }
 
 // Fade for a take: an explicit cut stays a cut; otherwise the cue's own time wins.

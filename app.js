@@ -26,7 +26,8 @@ import {
 import { icon, mountIcons } from './icons.js';
 import { mountShowClock, locateCue } from './show-clock.js';
 import { mountCueTimeline } from './cue-timeline.js';
-import { nextNavigation, startNavigation } from './cue-navigation.js';
+import { jumpNavigation, nextNavigation, startNavigation } from './cue-navigation.js';
+import { createRehearsal, followTarget, midiBytes, oscArgs } from './show-control.js';
 import { defaultNetworkSettings } from './network-stream.js';
 import {
   addClipReferences,
@@ -218,10 +219,11 @@ function keepUsedFactoryScenes() {
 }
 const cueHistory = createCueHistory();
 function syncUndo() {
-  $('cue-undo').disabled = !cueHistory.canUndo;
-  $('cue-redo').disabled = !cueHistory.canRedo;
+  $('cue-undo').disabled = !cueHistory.canUndo || showLocked;
+  $('cue-redo').disabled = !cueHistory.canRedo || showLocked;
 }
 function stepCueHistory(direction) {
+  if (showLocked) return notify('The show is locked. Unlock it to change the cue list.');
   const cues = direction < 0 ? cueHistory.undo() : cueHistory.redo();
   if (!cues) return;
   for (const c of cues)
@@ -805,12 +807,19 @@ function takePrepared(scene, controls) {
   $('next-up').hidden = true;
   return match;
 }
+// The cue that comes after the current one: its jump target, or the next in order.
+function forwardNavigation() {
+  const target = followTarget(state.cues[cueIndex], state.cues.length);
+  return target === null
+    ? nextNavigation(cueNavigation, state.cues.length, state.cueOrder, 1)
+    : jumpNavigation(cueNavigation, target);
+}
 function warmNextCue() {
   if (prepareTask || cueIndex < 0 || !state.playing || !settings.get('playback.prewarm')) return;
   const cue = state.cues[cueIndex];
   if (!cue || cueElapsed < 1.5 || (!cueHeld && cue.seconds - cueElapsed < 0.4)) return;
   if (prepared?.from === cueNavigation) return;
-  const proposal = nextNavigation(cueNavigation, state.cues.length, state.cueOrder, 1);
+  const proposal = forwardNavigation();
   const nextCue = proposal && state.cues[proposal.current],
     scene = nextCue && sceneById(nextCue.scene);
   if (!scene) return;
@@ -868,8 +877,11 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
     scene = sceneById(cue.scene);
   takes.cancel();
   fade = cueFade(cue, fade, state.fade);
+  const how = fromClock ? 'clock' : takeHow;
+  takeHow = 'go';
   try {
-    selectScene(scene, cue.controls, fade, cue);
+    // A trigger-only cue keeps the look on screen and only sends its messages.
+    if (!cue.keepLook) selectScene(scene, cue.controls, fade, cue);
   } catch (e) {
     // Outside a running sequence the caller reports it, as before.
     if (cueIndex < 0 || !state.playing) throw e;
@@ -885,8 +897,41 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   cueNavigation = navigation;
   cueIndex = index;
   cueElapsed = 0;
-  cueFadeSeconds = state.playing ? fade : 0;
+  cueFadeSeconds = state.playing && !cue.keepLook ? fade : 0;
   syncSequence();
+  runCueSends(cue, index);
+  if (rehearsing) {
+    rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds);
+    renderRehearsal();
+  }
+}
+// ── Show control: what a cue sends when it is taken, and the rehearsal log ──
+let takeHow = 'go',
+  rehearsing = false,
+  midiOut = null;
+const rehearsal = createRehearsal();
+async function sendCueMessage(send, index) {
+  const where = 'Cue ' + (index + 1) + ': ';
+  try {
+    if (send.kind === 'osc') {
+      const r = await bridge?.sendOsc({ address: send.address, args: oscArgs(send.args), host: send.host, port: send.port });
+      if (!r?.ok) notify(where + (r?.error || 'OSC needs the launcher.'));
+    } else if (send.kind === 'midi') {
+      midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess() : Promise.reject(new Error('MIDI is unavailable in this browser.'));
+      const access = await midiOut;
+      const outs = [...access.outputs.values()];
+      if (!outs.length) notify(where + 'no MIDI output is connected.');
+      for (const out of outs) out.send(midiBytes(send));
+    } else if (send.kind === 'http') {
+      // Fire and forget: the answer is not read, so other sites need no CORS setup.
+      await fetch(send.url, { method: send.method, mode: 'no-cors', cache: 'no-store' });
+    }
+  } catch (e) {
+    notify(where + (e?.message || 'send failed'));
+  }
+}
+function runCueSends(cue, index) {
+  for (const send of cue.sends || []) sendCueMessage(send, index);
 }
 // Manual Go waits for the next beat or bar when Settings › Cues quantises Go;
 // a cue's pre-wait delays its take however it was triggered.
@@ -895,10 +940,16 @@ function stepCue(direction, fade = state.fade, { manual = false, immediate = fal
   const next =
     direction > 0 && prepared?.from === cueNavigation && prepared.navigation
       ? prepared.navigation
-      : nextNavigation(cueNavigation, state.cues.length, state.cueOrder, direction);
+      : direction > 0
+        ? forwardNavigation()
+        : nextNavigation(cueNavigation, state.cues.length, state.cueOrder, direction);
   if (!next) return;
   const cue = state.cues[next.current];
-  const take = () => takeCue(next.current, fade, next);
+  const how = state.cueOrder === 'shuffle' && direction > 0 ? 'shuffle' : manual ? 'go' : direction < 0 ? 'back' : followTarget(state.cues[cueIndex], state.cues.length) !== null ? 'jump' : state.cues[cueIndex]?.advance === 'follow' ? 'follow' : 'timer';
+  const take = () => {
+    takeHow = how;
+    takeCue(next.current, fade, next);
+  };
   if (immediate) return take();
   takes.scheduleCue(take, {
     preWaitMs: direction > 0 ? (cue.preWait || 0) * 1000 : 0,
@@ -1037,6 +1088,8 @@ function renderCues() {
     up.disabled = i === 0;
     down.disabled = i === state.cues.length - 1;
     const options = cueOptionsEditor(c, i, {
+      count: () => state.cues.length,
+      onSendTest: (send) => send && sendCueMessage(send, i),
       showFade: () => state.fade,
       onChange: () => {
         changed();
@@ -1061,10 +1114,49 @@ function renderCues() {
       }),
       options.panel,
     );
+    if (showLocked) {
+      // Locked for the show: cues can be run, not changed.
+      label.disabled = sec.disabled = true;
+      for (const b of [up, down, capture, options.button]) b.hidden = true;
+      row.querySelector('button[aria-label^="Remove"]')?.setAttribute('hidden', '');
+      row.classList.add('locked');
+    }
     return row;
   });
   $('cue-list').replaceChildren(...rows);
   syncSequence();
+}
+let showLocked = false;
+function setShowLock(on) {
+  showLocked = on;
+  $('show-lock').setAttribute('aria-pressed', String(on));
+  $('show-lock').textContent = on ? 'Unlock show' : 'Lock show';
+  for (const id of ['add-cue', 'import-markers']) $(id).disabled = on;
+  syncUndo();
+  document.documentElement.classList.toggle('show-locked', on);
+  renderCues();
+}
+function renderRehearsal() {
+  const rows = rehearsal.rows;
+  const table = $('rehearsal-table');
+  table.hidden = !rows.length;
+  $('rehearsal-csv').disabled = $('rehearsal-clear').disabled = !rows.length;
+  const fmt = (x) => (x === null ? '–' : x.toFixed(1) + ' s');
+  table.tBodies[0].replaceChildren(
+    ...rows.slice(-200).map((r) => {
+      const tr = node('tr', r.how === 'missed' || (r.late !== null && Math.abs(r.late) > 1) ? 'late' : '');
+      for (const v of [r.cue, r.label, fmt(r.at), fmt(r.planned), r.late === null ? '–' : (r.late > 0 ? '+' : '') + r.late.toFixed(1) + ' s', r.how])
+        tr.append(node('td', null, String(v)));
+      return tr;
+    }),
+  );
+  const problems = rehearsal.problems(1);
+  $('rehearsal-summary').textContent = rows.length
+    ? rows.length + (rows.length === 1 ? ' take' : ' takes') + ' logged · ' +
+      (problems.length ? problems.length + ' late by more than a second or missed' : 'all on time')
+    : rehearsing
+      ? 'Logging: run the sequence and each take is listed with how late it was against the plan.'
+      : '';
 }
 const params = [
   ['intensity', 'Intensity'],
@@ -1578,6 +1670,25 @@ function bind() {
     e.preventDefault();
     page(redo ? 1 : -1);
   });
+  $('show-lock').onclick = () => {
+    setShowLock(!showLocked);
+    notify(showLocked ? 'Show locked: cues run but cannot be changed.' : 'Show unlocked.');
+  };
+  $('rehearse').onchange = () => {
+    rehearsing = $('rehearse').checked;
+    renderRehearsal();
+  };
+  $('rehearsal-clear').onclick = () => {
+    rehearsal.reset();
+    renderRehearsal();
+  };
+  $('rehearsal-csv').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([rehearsal.csv()], { type: 'text/csv' }));
+    a.download = ($('show-name').value || 'show').replace(/[^\w -]+/g, '') + ' rehearsal.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   $('add-cue').onclick = () => {
     if (state.cues.length >= 256) return notify('The cue list holds up to 256 entries.');
     state.cues.push({ scene: state.scene, seconds: 20, controls: { ...state.controls } });
@@ -1949,7 +2060,7 @@ function animate(stamp) {
   try {
     if (cueIndex >= 0 && state.playing && !cueHeld && !showClock.following) {
       cueElapsed += dt;
-      if (!takes.pending && shouldAdvance(state.cues[cueIndex], cueElapsed, cueFadeSeconds)) stepCue(1);
+      if (!takes.pending && shouldAdvance(state.cues[cueIndex], cueElapsed, cueFadeSeconds)) stepCue(1, state.fade, { manual: false });
     }
     const workStart = performance.now();
     if (state.playing) takes.tick(stamp);
