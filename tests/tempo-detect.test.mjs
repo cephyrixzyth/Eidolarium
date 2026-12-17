@@ -29,3 +29,11 @@ test('silence gives no estimate', () => {
   for (let f = 0; f < 600; f++) d.push(f / 60, { bass: 0, level: 0 });
   assert.equal(d.estimate().bpm, null);
 });
+
+test('detect range and the summary line', async () => {
+  const { detectRange, tempoSummary } = await import('../tempo-detect.js');
+  assert.deepEqual(detectRange(160, 170), { min: 160, max: 240 });
+  assert.deepEqual(detectRange(undefined, undefined), { min: 70, max: 180 });
+  assert.equal(tempoSummary({ bpm: null }), 'Listening for a beat…');
+  assert.equal(tempoSummary({ bpm: 124, confidence: 0.72, alternatives: [62, 248] }), '124.0 BPM, 72% sure · or 62 / 248');
+});

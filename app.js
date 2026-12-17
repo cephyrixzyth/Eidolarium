@@ -85,7 +85,7 @@ import { TARGET as PERF_TARGET } from './performance-model.js';
 import { createPerformance } from './performance.js';
 import { createTabPresence } from './tab-presence.js';
 import { createFrameClock } from './frame-clock.js';
-import { createTempoDetector } from './tempo-detect.js';
+import { createTempoDetector, detectRange, tempoSummary } from './tempo-detect.js';
 import { mountAudioControls } from './audio-controls.js';
 import { audioTempoActive, createMidiClock } from './tempo-clock.js';
 import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cue-timing.js';
@@ -246,7 +246,11 @@ const frameClock = createFrameClock((stamp) => {
 });
 let ltcInput;
 const PAGE_KEY = 'prism-stage.page';
-const tempoDetector = createTempoDetector();
+let tempoDetector = createTempoDetector(detectRange(settings.get('tempo.detectMin'), settings.get('tempo.detectMax')));
+settings.subscribe((keys) => {
+  if (!keys.includes('tempo.detectMin') && !keys.includes('tempo.detectMax')) return;
+  tempoDetector = createTempoDetector(detectRange(settings.get('tempo.detectMin'), settings.get('tempo.detectMax')));
+});
 let tempoCheck = 0;
 // Crash-safe resume: the live position, written every couple of seconds.
 const LIVE_KEY = personalKey('prism-stage.live.v1');
@@ -2250,6 +2254,7 @@ function followTempo(stamp, a) {
     if (tempoCheck) {
       tempoDetector.reset();
       tempoCheck = 0;
+      local.tempoInfo?.('');
     }
     return;
   }
@@ -2257,7 +2262,8 @@ function followTempo(stamp, a) {
   if (stamp - tempoCheck < 1000) return;
   tempoCheck = stamp;
   const r = tempoDetector.estimate();
-  if (!r.bpm || r.confidence < 0.35) return;
+  local.tempoInfo?.(tempoSummary(r));
+  if (!r.bpm || r.confidence < settings.get('tempo.detectConfidence')) return;
   if (Math.abs(r.bpm - settings.get('tempo.bpm')) >= 0.5) settings.set('tempo.bpm', Math.round(r.bpm * 2) / 2);
   local.alignBeat(r.beatAt * 1000);
   local.sync();

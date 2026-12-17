@@ -1082,3 +1082,13 @@ button.secondary {
   animation: none;
   outline: 2px solid var(--accent);
 }
+
+/* Auto tempo reading (tempo-detect.js) */
+.ls-tempo {
+  flex-wrap: wrap;
+}
+.ls-detect-info {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 11px;
+}
