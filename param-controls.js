@@ -1,10 +1,11 @@
 // One set of rules for every slider in the studio, added to the existing
 // <input type=range> elements rather than replacing them:
 // - right-click (or Shift+F10 / the context-menu key) opens a menu: reset to
-//   default, type a value (sums allowed), Learn a MIDI knob or key, lock, and
+//   default, type a value (sums allowed), random, Learn a MIDI knob or key, lock, and
 //   the mappings already driving it, each removable;
 // - Shift-drag moves a tenth as far, from where the thumb is (no jump);
-// - Shift+arrow keys step ten times; middle-click resets;
+// - Shift+arrow keys step ten times; middle-click resets; on a focused slider
+//   D resets to default, R picks a random value and L locks or unlocks;
 // - a value bubble follows the thumb while dragging;
 // - aria-valuetext carries the shown value with its unit;
 // - controls driven by a mapping get a coloured edge (data-driven), and in Learn
@@ -30,6 +31,12 @@ export function stepValue(input, direction, big) {
     max = Number(input.max || 100),
     step = Number(input.step) || (max - min) / 100;
   return clampTo(Number(input.value) + direction * step * (big ? 10 : 1), min, max, Number(input.step) || 0);
+}
+// A random value on the slider's own step grid.
+export function randomValue(input, random = Math.random) {
+  const min = Number(input.min || 0),
+    max = Number(input.max || 100);
+  return clampTo(min + random() * (max - min), min, max, Number(input.step) || 0);
 }
 export function clampTo(value, min, max, step) {
   const snapped = step > 0 ? Math.round((value - min) / step) * step + min : value;
@@ -76,6 +83,11 @@ export function enhanceControls({ doc = document, perf = () => null, notify = ()
     describe(input);
   };
   const hasDefault = (input) => input.dataset.default !== undefined || input.dataset.reset === 'dblclick';
+  function toggleLock(input) {
+    if (locked(input)) delete input.dataset.locked;
+    else input.dataset.locked = 'true';
+    input.setAttribute('aria-readonly', String(locked(input)));
+  }
   function reset(input) {
     if (input.dataset.default !== undefined) setValue(input, Number(input.dataset.default));
     else if (input.dataset.reset === 'dblclick')
@@ -172,6 +184,23 @@ export function enhanceControls({ doc = document, perf = () => null, notify = ()
         openMenu(input, r.left, r.bottom);
         return;
       }
+      // Control hotkeys on a focused slider: D default, R random, L lock.
+      const hotkey = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.length === 1 ? e.key.toLowerCase() : '';
+      if (hotkey === 'l') {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleLock(input);
+        notify(locked(input) ? 'Locked. Press L again to unlock.' : 'Unlocked.');
+        return;
+      }
+      if (hotkey === 'd' || hotkey === 'r') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (locked(input)) return notify('This control is locked. Press L to unlock it.');
+        if (hotkey === 'd' && !reset(input)) notify('This control has no default.');
+        if (hotkey === 'r') setValue(input, randomValue(input));
+        return;
+      }
       if (!(e.key in KEYS)) {
         if (e.key === 'Home' || e.key === 'End') setTimeout(() => describe(input));
         return;
@@ -245,7 +274,7 @@ export function enhanceControls({ doc = document, perf = () => null, notify = ()
       closeMenu();
     };
     const items = [
-      item('Reset to default', () => {
+      item('Reset to default (D)', () => {
         reset(input);
         closeMenu();
       }, { disabled: !hasDefault(input) || locked(input) }),
@@ -254,10 +283,12 @@ export function enhanceControls({ doc = document, perf = () => null, notify = ()
         if (!perf()?.learnFor(input)) notify('This control cannot be learned.');
         else notify('Move a MIDI knob or press a key for ' + title.textContent + '.');
       }, { disabled: !input.id || !perf() }),
-      item(locked(input) ? 'Unlock' : 'Lock against stray clicks', () => {
-        if (locked(input)) delete input.dataset.locked;
-        else input.dataset.locked = 'true';
-        input.setAttribute('aria-readonly', String(locked(input)));
+      item('Random value (R)', () => {
+        setValue(input, randomValue(input));
+        closeMenu();
+      }, { disabled: locked(input) }),
+      item(locked(input) ? 'Unlock (L)' : 'Lock against stray clicks (L)', () => {
+        toggleLock(input);
         closeMenu();
       }),
     ];

@@ -111,6 +111,8 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **MIDI mapping presets.** In the *MIDI controller* panel, *Save as* keeps the selected input's mappings under a name ("Festival APC", "Club laptop") and *Load* puts a saved set back on whichever input is selected, so you can switch rigs live without importing a rig file.
 
+**Control hotkeys.** With a slider focused, *D* resets it to its default, *R* sets a random value and *L* locks or unlocks it. The same actions are in its right-click menu. Undo brings back the value before a random pick.
+
 **Revisions** (in the sidebar) keeps versions of the show in this browser. Type a name and choose *Save revision* before a risky change; while the show changes, a checkpoint is also kept every 10 minutes (*Settings → Revisions* sets the interval and how many checkpoints to keep; named revisions are never pruned). *Restore* opens a version as the current show, and the show it replaces goes under *Restore previous*, so a restore can be undone. *Keep* names a checkpoint so it stays. Clips used by a revision are kept while the revision exists.
 
 **Input failover** (*Settings → Input failover*): if a live audio input (microphone, tab or system audio, computer audio, NDI audio or Audiotheca) stays silent for the chosen time, the studio switches to the backup input you picked, notes when and why beside the audio source menu, and offers *Back to …*. For live video, choose *If it drops, switch to* beside the live video source in the Media workshop: an unplugged camera or a stopped capture switches at once, and an NDI, Spout or Syphon source that stops sending switches after the set time.
