@@ -1,6 +1,6 @@
 # Eidolarium
 
-_Formerly Prism Stage. The Docker image, environment variables (`PRISM_*`) and saved-show files keep their old names, so existing installs keep working._
+_Formerly Prism Stage. Environment variables (`PRISM_*`) and saved-show files keep their old names, so existing installs keep working. Releases after v0.3.1 publish the same image as both `cephyrixzyth/prism-stage` and `cephyrixzyth/eidolarium` (GHCR and Docker Hub)._
 
 Eidolarium is a browser studio for audio-reactive visuals, live cue lists and projection mapping. The image serves the studio to browsers on your network; rendering happens in the browser with WebGL. Linux AMD64 and ARM64.
 
