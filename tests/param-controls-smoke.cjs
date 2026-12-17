@@ -55,6 +55,25 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await slider.click({ button: 'right' });
     await p.click('.pc-menu button:has-text("Remove")');
     await p.waitForFunction(() => !document.getElementById('param-intensity').dataset.driven);
+    // Undo for controls: a typed value, then a settings switch, each undone with Ctrl+Z.
+    const before = await slider.inputValue();
+    await slider.click({ button: 'right' });
+    await p.fill('.pc-menu-value', '77');
+    await p.press('.pc-menu-value', 'Enter');
+    assert.equal(await slider.inputValue(), '77');
+    await p.keyboard.press('Control+z');
+    assert.equal(await slider.inputValue(), before);
+    assert.match(await p.textContent('#notice'), /Undid: Intensity 77% → /);
+    await p.keyboard.press('Control+Shift+z');
+    assert.equal(await slider.inputValue(), '77');
+    await p.evaluate(() => (location.hash = '#settings'));
+    const fps = p.locator('#setting-ui-showFps');
+    const was = await fps.isChecked();
+    await fps.click();
+    assert.equal(await fps.isChecked(), !was);
+    await p.keyboard.press('Control+z');
+    assert.equal(await fps.isChecked(), was);
+    assert.match(await p.textContent('#notice'), /Undid: Show frame rate/);
     assert.deepEqual(errors, []);
     console.log('param controls smoke passed');
   } finally {

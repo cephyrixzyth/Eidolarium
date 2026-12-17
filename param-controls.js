@@ -10,6 +10,7 @@
 // - controls driven by a mapping get a coloured edge (data-driven), and in Learn
 //   mode a tag names each binding, with clashes in red.
 import { evaluateNumber } from './number-math.js';
+import { asUser } from './control-history.js';
 
 const SLIDER = 'input[type=range]';
 const sourceKind = (source) =>
@@ -62,10 +63,12 @@ export function bindingMap(bindings, describe = (s) => s) {
 }
 
 export function enhanceControls({ doc = document, perf = () => null, notify = () => {} } = {}) {
-  const emit = (input) => {
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  };
+  // Changes made here are the person's own, so the control history records them.
+  const emit = (input) =>
+    asUser(() => {
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
   const setValue = (input, v) => {
     const step = Number(input.step) || 0;
     input.value = String(clampTo(v, Number(input.min || 0), Number(input.max || 100), step === 0 ? 0 : step));
@@ -75,7 +78,11 @@ export function enhanceControls({ doc = document, perf = () => null, notify = ()
   const hasDefault = (input) => input.dataset.default !== undefined || input.dataset.reset === 'dblclick';
   function reset(input) {
     if (input.dataset.default !== undefined) setValue(input, Number(input.dataset.default));
-    else if (input.dataset.reset === 'dblclick') input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    else if (input.dataset.reset === 'dblclick')
+      asUser(() => {
+        input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
     else return false;
     describe(input);
     return true;
