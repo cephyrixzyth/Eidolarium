@@ -366,6 +366,8 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     draw,
     sync,
     setFrozen,
+    // The video element a layer is showing, for monitors (null when idle).
+    layerVideo: (layer) => (playing[layer]?.started ? playing[layer].clip.video : null),
     // { slot, waiting } per layer, or null when the layer is empty.
     state: () =>
       Array.from(playing, (p) =>

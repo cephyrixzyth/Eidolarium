@@ -1150,3 +1150,38 @@ button.secondary {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
 }
+
+/* Multiview (multiview.js) */
+.multiview-panel .panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.multiview-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.multiview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  padding: 0 15px 15px;
+}
+.multiview-tile {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.multiview-tile canvas {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #000;
+}
+.multiview-tile.idle canvas {
+  opacity: 0.5;
+}

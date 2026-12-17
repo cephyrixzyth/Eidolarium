@@ -1651,6 +1651,8 @@ export function createPerformance({
     },
     macros: () => store.macros.map((m) => ({ name: m.name, value: m.value })),
     crossfader: () => store.crossfader,
+    // Deck B's own canvas while it is loaded, for the multiview.
+    deckB: () => (bDeck && store.sceneB ? { canvas: bDeck.canvas, scene: store.sceneB } : null),
     strobing: () => strobeOn,
     dispose() {
       flush();
