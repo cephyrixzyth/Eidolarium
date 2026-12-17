@@ -1,4 +1,5 @@
 import { gamepadSettings } from './gamepad.js';
+import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -301,7 +302,6 @@ export const SECTIONS = [
         options: [['0', 'Free rate'], ['1', 'Every beat'], ['0.5', 'Eighth notes'], ['0.25', 'Sixteenth notes'], ['2', 'Every other beat']] },
       { key: 'strobe.rate', label: 'Strobe rate', type: 'range', min: 0.5, max: 20, step: 0.5, default: 3, unit: ' Hz' },
       { key: 'strobe.duty', label: 'Flash length', type: 'range', min: 0.05, max: 0.9, step: 0.05, default: 0.3, unit: '%' },
-      { key: 'xfade.seconds', label: 'Auto crossfade time', type: 'number', unit: 's', min: 0.1, max: 60, step: 0.1, default: 3 },
     ],
   },
   {
@@ -318,6 +318,19 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'defaults',
+    title: 'Defaults',
+    description:
+      'What new things start with. Changing these never alters cues, clips or layers you already have. The Cue list Crossfade menu is the show\'s own fade for Go; the deck crossfade below is the A/B Auto button.',
+    items: [
+      { key: 'defaults.cueSeconds', label: 'New cue length', type: 'number', unit: 's', min: 1, max: 3600, step: 1, default: 20 },
+      { key: 'xfade.seconds', label: 'Deck A/B Auto crossfade time', type: 'number', unit: 's', min: 0.1, max: 60, step: 0.1, default: 3 },
+      { key: 'defaults.clipTrigger', label: 'New clip trigger', type: 'select', default: 'toggle', options: CLIP_TRIGGERS },
+      { key: 'defaults.clipFit', label: 'New clip fit', type: 'select', default: 'fill', options: CLIP_FITS },
+      { key: 'defaults.clipEnd', label: 'New clip ending', type: 'select', default: 'loop', options: CLIP_ENDS },
+    ],
+  },
+  {
     id: 'startup',
     title: 'Startup',
     description: 'What the studio does when it opens. Your saved show always reopens.',
@@ -327,6 +340,9 @@ export const SECTIONS = [
       { key: 'startup.blackout', label: 'Start in blackout', type: 'bool', default: false },
       { key: 'startup.resume', label: 'Resume the show after a crash', type: 'bool', default: true,
         help: 'If the studio closes unexpectedly mid-show, reopening it goes back to the same cue, time, play and blackout state.' },
+      { key: 'output.gpu', label: 'Graphics chip', type: 'select', default: 'default',
+        options: [['default', 'Let the browser choose'], ['high-performance', 'Fastest (dedicated graphics card)'], ['low-power', 'Battery saver (built-in graphics)']],
+        help: 'For laptops with two graphics chips. Takes effect after a reload. The browser or operating system may still override it.' },
       { key: 'startup.lastPage', label: 'Last page', type: 'hidden', default: 'stage' },
     ],
   },
@@ -346,7 +362,17 @@ export const SECTIONS = [
       { key: 'ui.miniSize', label: 'Mini monitor width', type: 'number', unit: 'px', min: 160, max: 640, step: 10, default: 280 },
       { key: 'ui.confirmClose', label: 'Ask before closing a live studio', type: 'bool', default: true,
         help: 'When output windows, network receivers or a recording are running, closing or reloading the studio asks first.' },
-      { key: 'ui.reduceMotion', label: 'Reduce interface animation', type: 'bool', default: false },
+      { key: 'ui.reduceMotion', label: 'Reduce interface animation', type: 'select', default: 'auto',
+        options: [['auto', 'Follow this computer'], ['on', 'Always reduce'], ['off', 'Never reduce']],
+        legacy: { true: 'on', false: 'auto' },
+        help: 'Follow this computer uses the operating system\'s reduce-motion setting.' },
+      { key: 'ui.contrast', label: 'Contrast', type: 'select', default: 'auto',
+        options: [['auto', 'Follow this computer'], ['normal', 'Normal'], ['high', 'High contrast']],
+        help: 'High contrast uses stronger borders, brighter text and a clearer focus ring.' },
+      { key: 'ui.scale', label: 'Interface size', type: 'range', min: 0.75, max: 1.75, step: 0.05, default: 1, unit: '×',
+        help: 'Scales the studio without changing browser zoom. Output windows are not affected.' },
+      { key: 'ui.titleStatus', label: 'Save status in the tab title', type: 'bool', default: true,
+        help: 'A dot before the show name while edits wait to be saved, and a warning if saving failed.' },
     ],
   },
   {
@@ -496,6 +522,7 @@ export function coerce(key, value) {
       return Math.min(item.max, Math.max(item.min, n));
     }
     case 'select':
+      if (item.legacy && typeof value === 'boolean') return item.legacy[String(value)];
       return item.options.some(([v]) => v === String(value)) ? String(value) : undefined;
     case 'color':
       return typeof value === 'string' && COLOR.test(value) ? value.toLowerCase() : undefined;

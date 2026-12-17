@@ -2,6 +2,7 @@
 // so a new option needs one schema entry and nothing here.
 import { SECTIONS, SETTINGS_KEY, keyLabel, eventCode, keyConflict, readSettingsImport, sanitize } from './settings.js';
 import { PERFORMANCE_KEY } from './performance-model.js';
+import { createProfiles, changedKeys } from './ui-prefs.js';
 import { localUsage, storageStatus, requestPersistence, formatBytes } from './storage-health.js';
 
 const MIDI_KEY = 'prism-stage.midi.v1';
@@ -75,9 +76,78 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   for (const b of [exportBtn, importBtn, resetAll]) b.type = 'button';
   const file = el('input');
   Object.assign(file, { type: 'file', accept: '.json', hidden: true });
-  toolbar.append(search, exportBtn, importBtn, resetAll, file);
+  const changedOnly = el('input');
+  Object.assign(changedOnly, { type: 'checkbox', id: 'settings-changed-only' });
+  const changedLabel = el('label', 'st-changed-toggle');
+  changedLabel.append(changedOnly, ' Changed only');
+  changedLabel.title = 'Show only settings that differ from their defaults';
+  const changedCount = el('span', 'st-changed-count');
+  changedCount.id = 'settings-changed-count';
+  toolbar.append(search, changedLabel, changedCount, exportBtn, importBtn, resetAll, file);
+  // Named settings profiles: a whole set of preferences you can switch between.
+  const profiles = createProfiles();
+  const profileBar = el('div', 'st-profiles');
+  const profilePick = el('select');
+  profilePick.id = 'settings-profile';
+  profilePick.setAttribute('aria-label', 'Settings profile');
+  const profileName = el('input');
+  Object.assign(profileName, { type: 'text', id: 'profile-name', placeholder: 'New profile name', maxLength: 40, autocomplete: 'off' });
+  profileName.setAttribute('aria-label', 'New profile name');
+  const profileSave = el('button', 'secondary', 'Save as profile');
+  const profileDelete = el('button', 'text-button', 'Delete profile');
+  const profileUndo = el('button', 'text-button', 'Undo switch');
+  profileSave.id = 'profile-save';
+  profileDelete.id = 'profile-delete';
+  profileUndo.id = 'profile-undo';
+  for (const b of [profileSave, profileDelete, profileUndo]) b.type = 'button';
+  profileUndo.hidden = true;
+  profileBar.append(el('span', 'st-label', 'Profiles'), profilePick, profileName, profileSave, profileDelete, profileUndo);
   const body = el('div', 'st-sections');
-  host.append(toolbar, nav, body);
+  host.append(toolbar, profileBar, nav, body);
+  let beforeSwitch = null;
+  function fillProfiles(selected = '') {
+    const names = profiles.names();
+    profilePick.replaceChildren(new Option(names.length ? 'Switch to a profile…' : 'No saved profiles yet', ''), ...names.map((n) => new Option(n, n)));
+    profilePick.value = names.includes(selected) ? selected : '';
+    profileDelete.disabled = !profilePick.value;
+  }
+  fillProfiles();
+  profilePick.onchange = () => {
+    const name = profilePick.value;
+    profileDelete.disabled = !name;
+    if (!name) return;
+    const values = profiles.get(name);
+    if (!values) return fillProfiles();
+    beforeSwitch = settings.all();
+    settings.replace(values);
+    profileUndo.hidden = false;
+    notify('Switched to the "' + name + '" settings profile.');
+  };
+  profileUndo.onclick = () => {
+    if (!beforeSwitch) return;
+    settings.replace(beforeSwitch);
+    beforeSwitch = null;
+    profileUndo.hidden = true;
+    fillProfiles();
+    notify('Settings are back to how they were before the switch.');
+  };
+  profileSave.onclick = () => {
+    try {
+      const name = profiles.save(profileName.value || profilePick.value, settings.values());
+      profileName.value = '';
+      fillProfiles(name);
+      notify('Saved the current settings as "' + name + '".');
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  profileDelete.onclick = () => {
+    const name = profilePick.value;
+    if (!name || !confirm('Delete the "' + name + '" settings profile? Your current settings stay as they are.')) return;
+    profiles.remove(name);
+    fillProfiles();
+    notify('Deleted the "' + name + '" profile.');
+  };
 
   for (const section of SECTIONS) {
     const panel = el('section', 'panel st-section');
@@ -97,6 +167,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
     for (const item of section.items) {
       if (item.type === 'hidden') continue;
       const row = el('div', 'st-row');
+      row.dataset.key = item.key;
       row.dataset.search = (item.label + ' ' + section.title + ' ' + (item.help || '')).toLowerCase();
       const id = 'setting-' + item.key.replace('.', '-');
       const label = el('label', 'st-label', item.label);
@@ -193,13 +264,24 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
         };
         field.append(detect);
       }
+      const mark = el('button', 'st-mark');
+      mark.type = 'button';
+      mark.hidden = true;
+      mark.title = 'Changed from the default. Click to reset.';
+      mark.setAttribute('aria-label', 'Reset ' + item.label + ' to its default');
+      mark.onclick = () => {
+        settings.set(item.key, item.default);
+        notify(item.label + ' restored to its default.');
+      };
+      text.prepend(mark);
       row.append(text, field);
       list.append(row);
-      controls.set(item.key, { item, input, readout });
+      controls.set(item.key, { item, input, readout, row, mark });
     }
     panel.append(list);
     body.append(panel);
     const link = el('a', null, section.title);
+    link.dataset.section = section.id;
     link.href = '#settings';
     link.onclick = (e) => {
       e.preventDefault();
@@ -222,6 +304,22 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   }
   local.onDisplaysChanged(fillDisplays);
 
+  function markChanged() {
+    const values = settings.values();
+    const changed = new Set(changedKeys(values));
+    for (const [key, { row, mark }] of controls) {
+      const on = changed.has(key);
+      row.classList.toggle('st-changed', on);
+      mark.hidden = !on;
+    }
+    const n = [...controls.keys()].filter((k) => changed.has(k)).length;
+    changedCount.textContent = n ? n + ' changed' : 'All defaults';
+    for (const link of nav.querySelectorAll('a[data-section]')) {
+      const count = [...controls.values()].filter((c) => c.row.closest('section')?.id === 'settings-' + link.dataset.section && changed.has(c.item.key)).length;
+      link.dataset.changed = count || '';
+    }
+    if (changedOnly.checked) filter();
+  }
   function sync(keys) {
     const values = settings.values();
     for (const [key, { item, input, readout }] of controls) {
@@ -238,21 +336,28 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
       }
     }
   }
-  settings.subscribe((keys) => sync(keys));
+  settings.subscribe((keys) => {
+    sync(keys);
+    markChanged();
+  });
   sync();
+  markChanged();
 
-  search.oninput = () => {
+  function filter() {
     const q = search.value.trim().toLowerCase();
+    const only = changedOnly.checked;
     for (const panel of body.children) {
       let any = false;
       for (const row of panel.querySelectorAll('.st-row')) {
-        const hit = !q || row.dataset.search.includes(q);
+        const hit = (!q || row.dataset.search.includes(q)) && (!only || row.classList.contains('st-changed'));
         row.hidden = !hit;
         any ||= hit;
       }
       panel.hidden = !any;
     }
-  };
+  }
+  search.oninput = filter;
+  changedOnly.onchange = filter;
   const readJSON = (key) => {
     try {
       return JSON.parse(localStorage.getItem(key) || 'null');

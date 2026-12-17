@@ -23,7 +23,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null }) {
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -65,7 +65,9 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   async function fill(layer, slot, f) {
     try {
       notify('Storing ' + f.name + '…');
-      const asset = await store(f);
+      let asset = await store(f);
+      const opts = compactClipOptions(cleanClipOptions(newOptions?.() || {}));
+      if (opts) asset = { ...asset, opts };
       edit((g) => (g.layers[layer].slots[slot] = asset));
       notify(asset.name + ' is in layer ' + (layer + 1) + ', slot ' + (slot + 1) + '.');
     } catch (e) {
