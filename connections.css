@@ -297,3 +297,14 @@
 .benchmark-table tr[data-verdict='failed'] td:last-child {
   color: #ff9a8a;
 }
+
+.cx-qr {
+  flex-basis: 100%;
+}
+.cx-qr svg {
+  display: block;
+  width: 132px;
+  height: 132px;
+  background: #fff;
+  border-radius: 4px;
+}

@@ -10,6 +10,7 @@ import {
   LOG_BANDS,
   HISTORY_ROWS,
 } from './audio-analysis.js';
+import { createDrumDetector } from './drum-triggers.js';
 import { openBridgeAudio } from './ndi-audio.js';
 
 // Microphone audio is analyzed locally. Only an explicitly selected track is routed to speakers.
@@ -42,12 +43,17 @@ export function createInput(player, onEnded) {
     lowMid: 0,
     highMid: 0,
     air: 0,
+    // Kick, snare and hat triggers: each jumps to 1 on a hit and decays.
+    kick: 0,
+    snare: 0,
+    hat: 0,
     logSpectrum: new Uint8Array(LOG_BANDS),
     history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
   };
   // Analysis options from Settings; configure() applies them live.
   const options = { fftSize: 1024, smoothing: 0.68, edges: [250, 2500, 12000], hitSensitivity: 1.5 };
   const onset = createOnsetDetector();
+  const drums = createDrumDetector();
   let lastSampleT = NaN;
   function applyAnalyser() {
     if (!analyser) return;
@@ -329,6 +335,10 @@ export function createInput(player, onEnded) {
       const o = onset(Math.max(signal.bass, signal.level), t, { sensitivity: options.hitSensitivity });
       signal.hit = o.hit;
       signal.presence = o.presence;
+      const d = drums(bins, fft, signal.sampleRate, t, options.hitSensitivity);
+      signal.kick = d.kick;
+      signal.snare = d.snare;
+      signal.hat = d.hat;
     }
     return signal;
   }

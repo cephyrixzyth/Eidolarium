@@ -1,6 +1,8 @@
 // Pure logic for macros, LFOs, the A/B crossfader, strobe timing, the flash
 // limiter and Learn bindings. No DOM here so it can be unit tested in Node.
 import { cleanCurve, compileCurve } from './macro-curve.js';
+import { cleanBinding, continuousLabel, isContinuous } from './modulation.js';
+import { cleanLoops } from './data-looper.js';
 
 export const PERFORMANCE_KEY = 'prism-stage.performance.v1';
 
@@ -41,6 +43,9 @@ export const SHAPES = [
   ['audio-highMid', 'Follow high mids (2-4 kHz)'],
   ['audio-air', 'Follow air (8-16 kHz)'],
   ['audio-hit', 'Follow beat hits'],
+  ['audio-kick', 'Follow kick drum'],
+  ['audio-snare', 'Follow snare'],
+  ['audio-hat', 'Follow hi-hat'],
 ];
 // Audio shapes push the target up from its set value as the band gets louder,
 // and leave it alone in silence. Rate and tempo sync do not apply to them.
@@ -89,6 +94,7 @@ export function defaultPerformance() {
     controlsB: { ...DECK_DEFAULTS },
     snapshots: Array.from({ length: SNAPSHOT_COUNT }, () => null),
     bindings: [],
+    loops: [],
     presets: { lfo: [], macro: [] },
   };
 }
@@ -261,13 +267,18 @@ export function sanitizePerformance(raw) {
       lfo: sanitizePresetList(raw.presets.lfo, (r) => sanitizeLfoSettings(r)),
       macro: sanitizePresetList(raw.presets.macro, sanitizeMacroPreset),
     };
+  base.loops = cleanLoops(raw.loops);
   if (Array.isArray(raw.bindings)) {
     const seen = new Set();
     base.bindings = raw.bindings
-      .filter((b) => b && SOURCE.test(b.source) && TARGET_ID.test(b.target))
-      .filter((b) => !seen.has(b.source) && seen.add(b.source))
+      .filter((b) => b && typeof b.source === 'string' && (SOURCE.test(b.source) || isContinuous(b.source)) && TARGET_ID.test(b.target))
+      // A knob or key drives one control; an audio band, LFO or beat can drive many.
+      .filter((b) => {
+        const key = isContinuous(b.source) ? b.source + '>' + b.target : b.source;
+        return !seen.has(key) && seen.add(key);
+      })
       .slice(0, 512)
-      .map((b) => ({ source: b.source, target: b.target }));
+      .map(cleanBinding);
   }
   return base;
 }
@@ -405,6 +416,7 @@ export function createFlashGuard() {
 }
 
 export function describeSource(source) {
+  if (isContinuous(source)) return continuousLabel(source);
   const [kind, a, b] = source.split(':');
   if (kind === 'key') {
     const code = source.slice(4);

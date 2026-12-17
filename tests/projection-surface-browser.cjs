@@ -189,6 +189,17 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
       get('type').value = 'include';
       get('type').dispatchEvent(new Event('change'));
       ok(studio.serialize().outputs[0].masks[0].type === 'include', 'keep region');
+      get('shape').value = 'ellipse';
+      get('shape').dispatchEvent(new Event('change'));
+      ok(
+        studio.serialize().outputs[0].masks[0].shape === 'ellipse' &&
+          studio.serialize().outputs[0].masks[0].points.length === 4 &&
+          get('insert').disabled,
+        'ellipse mask keeps a four-corner frame',
+      );
+      get('feather').value = '10';
+      get('feather').dispatchEvent(new Event('change'));
+      ok(studio.serialize().outputs[0].masks[0].feather === 0.1, 'soft mask edge');
       get('delete-mask').click();
       ok(studio.serialize().outputs[0].masks.length === 0, 'remove polygon');
       studio.dispose();

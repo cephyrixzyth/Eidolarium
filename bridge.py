@@ -39,6 +39,7 @@ from video_in import NdiInput
 from share_in import share_inputs
 from desktop_audio import DesktopAudio
 from accounts import AccountError
+from oscquery import OscQueryServer, build_tree
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MAX_BODY = 1 << 20
@@ -269,7 +270,7 @@ def state_messages(state, previous):
     return out
 
 
-AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit")
+AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat")
 # Keys that change many times a second; a change in only these does not wake state readers.
 LIVE_KEYS = ("audio", "beat")
 
@@ -293,6 +294,19 @@ def artnet_packet(universe, data, sequence=0):
         data = data.ljust(2, b"\0")
     return (b"Art-Net\0" + struct.pack("<H", 0x5000) + struct.pack(">H", 14)
             + bytes([sequence & 0xFF, 0]) + struct.pack("<H", universe & 0x7FFF)
+            + struct.pack(">H", len(data)) + data)
+
+
+DDP_PORT = 4048
+DDP_CHANNELS = 510  # 170 RGB pixels: the same packing as a universe of a pixel strip
+
+
+def ddp_packet(universe, data, sequence=0, push=True):
+    """One DDP packet (WLED, xLights, ESPixelStick) for a universe's pixels.
+    Universe u carries LEDs 170*u to 170*u+169, so long strips line up."""
+    data = bytes(data[:DDP_CHANNELS])
+    flags = 0x40 | (0x01 if push else 0)
+    return (bytes([flags, sequence & 0x0F, 0x0B, 1]) + struct.pack(">I", universe * DDP_CHANNELS)
             + struct.pack(">H", len(data)) + data)
 
 
@@ -460,6 +474,7 @@ class Hub:
         self.dmx_release = True
         self.osc_sock = None
         self.osc_thread = None
+        self.oscquery = None
         self.out_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.out_sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self.last_sent_state = {}
@@ -641,7 +656,7 @@ class Hub:
             except ValueError:
                 adapter = ""
             with self.dmx_lock:
-                self.dmx.update(protocol="sacn" if dmx.get("protocol") == "sacn" else "artnet",
+                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp") else "artnet",
                                 host=host if host == "" or valid_host(host) else "", adapter=adapter)
                 self.dmx_release = dmx.get("release") is not False
         sync = cfg.get("sync")
@@ -655,6 +670,9 @@ class Hub:
             self.video.configure(video)
 
     def restart_osc(self):
+        if self.oscquery:
+            self.oscquery.close()
+            self.oscquery = None
         if self.osc_sock:
             try:
                 self.osc_sock.close()
@@ -673,6 +691,11 @@ class Hub:
         self.osc_sock = sock
         self.osc_thread = threading.Thread(target=self._osc_loop, args=(sock,), daemon=True)
         self.osc_thread.start()
+        # OSCQuery on the same port number over TCP, so control apps can browse the addresses.
+        try:
+            self.oscquery = OscQueryServer(self.osc["port"], lambda: build_tree(self.state))
+        except OSError:
+            self.oscquery = None
 
     def _osc_loop(self, sock):
         while self.osc_sock is sock:
@@ -753,6 +776,10 @@ class Hub:
             if sock is not None:
                 if proto == "artnet" and not host:
                     host = broadcast_for(self.dmx["adapter"])
+                if proto == "ddp" and not host:
+                    problem = "Lights: DDP needs the LED controller's address (for example WLED's IP) in Send to address."
+                    universes = []
+                last = max((u for u, _ in universes), default=None)
                 for universe, data in universes:
                     if proto == "sacn" and not 1 <= universe <= 63999:
                         skipped.add(universe)
@@ -760,6 +787,9 @@ class Hub:
                     try:
                         if proto == "sacn":
                             sock.sendto(sacn_packet(universe, data, seq), (host or sacn_multicast(universe), SACN_PORT))
+                        elif proto == "ddp":
+                            # Push (show the frame) on the last packet only, so the strip updates at once.
+                            sock.sendto(ddp_packet(universe, data, seq, universe == last), (host, DDP_PORT))
                         else:
                             sock.sendto(artnet_packet(universe, data, seq), (host, ARTNET_PORT))
                     except OSError as exc:
@@ -782,6 +812,32 @@ class Hub:
             self.dmx["error"] = error
             return {"ok": not error, "error": error, "sent": sent}
 
+    def send_cue_osc(self, data):
+        """A cue's OSC message: to its own host and port, or to the OSC feedback target."""
+        if not isinstance(data, dict):
+            return {"ok": False, "error": "Bad request."}
+        address = data.get("address")
+        if not isinstance(address, str) or not address.startswith("/") or len(address) > 121 or any(c in address for c in " #*,?[]{}"):
+            return {"ok": False, "error": "Invalid OSC address."}
+        args = []
+        for a in (data.get("args") if isinstance(data.get("args"), list) else [])[:8]:
+            if isinstance(a, bool):
+                args.append(int(a))
+            elif isinstance(a, int) and -2**31 <= a < 2**31:
+                args.append(a)
+            elif isinstance(a, dict) and isinstance(a.get("float"), (int, float)) and math.isfinite(a["float"]):
+                args.append(float(a["float"]))
+            elif isinstance(a, str) and len(a) <= 200:
+                args.append(a)
+        host, port = data.get("host") or self.osc.get("outHost"), data.get("port") or self.osc.get("outPort")
+        if not host or not valid_host(host) or not isinstance(port, int) or not 1 <= port <= 65535:
+            return {"ok": False, "error": "Set an address and port on the cue, or Send OSC feedback to in Settings."}
+        try:
+            self.out_sock.sendto(osc_message(address, *args), (host, port))
+        except OSError as exc:
+            return {"ok": False, "error": "OSC send failed: " + (exc.strerror or str(exc))}
+        return {"ok": True, "error": ""}
+
     def release_dmx(self):
         """Send one all-zero frame to every universe still lit, so fixtures go dark
         instead of holding their last colours after the launcher stops."""
@@ -799,7 +855,8 @@ class Hub:
             "pin": None if self.accounts else self.pin,
             "remoteSignIn": "account" if self.accounts else "pin",
             "osc": {k: self.osc[k] for k in ("enabled", "port", "outHost", "outPort", "error")}
-            | {"received": self.osc_received, "recent": list(self.osc_log)},
+            | {"received": self.osc_received, "recent": list(self.osc_log),
+               "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
             "dmx": dict(self.dmx),
             "addresses": lan_addresses(),
@@ -1165,6 +1222,8 @@ class StudioApi:
             bpm = data.get("bpm") if isinstance(data, dict) else None
             ok = isinstance(bpm, (int, float)) and not isinstance(bpm, bool) and 20 <= bpm <= 300 and hub.tempo_sync.set_tempo(float(bpm))
             send_json(self, {"ok": bool(ok)})
+        elif method == "POST" and path == "/api/osc-send":
+            send_json(self, hub.send_cue_osc(read_json(self)))
         elif method == "POST" and path == "/api/frame":
             self.receive_frame(hub)
         elif method == "POST" and path == "/api/pjlink":

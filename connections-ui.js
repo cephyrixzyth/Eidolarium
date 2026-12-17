@@ -10,6 +10,8 @@ import {
   brightestPoint,
   buildUniverses,
   channelCount,
+  stripParts,
+  MAX_STRIP,
   defaultFixture,
   encodeUniverses,
   isMover,
@@ -49,6 +51,25 @@ const write = (key, value) => {
 
 const NOT_RUNNING =
   'The control bridge is not running. Start Prism Stage with launch.py (or the Launch Prism Stage shortcut) on this computer, then reload.';
+
+// The phone remote's address with the PIN in the hash, so scanning pairs it.
+export function pairingUrl(address, pin) {
+  return pin ? address.replace(/#.*$/, '') + '#pin=' + encodeURIComponent(pin) : address;
+}
+let qrModule = null;
+const qrCache = new Map();
+export async function qrSvg(text) {
+  if (qrCache.has(text)) return qrCache.get(text);
+  qrModule ||= import('./vendor/qrcode-generator-2.0.4.js');
+  const { default: qrcode } = await qrModule;
+  const code = qrcode(0, 'M');
+  code.addData(text);
+  code.make();
+  const svg = code.createSvgTag({ cellSize: 3, margin: 3, scalable: true });
+  if (qrCache.size > 8) qrCache.clear();
+  qrCache.set(text, svg);
+  return svg;
+}
 
 // ── Connection status and the remote address ────────────────────────────
 export const OSC_HELP = [
@@ -130,7 +151,8 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
     latest = info.osc.recent || [];
     paintMonitor(latest);
     const parts = [lead === false ? 'Bridge running, but another studio tab is in charge of it' : 'Bridge running'];
-    if (info.osc.enabled) parts.push('OSC on port ' + info.osc.port + ' (' + info.osc.received + ' messages received)');
+    if (info.osc.enabled)
+      parts.push('OSC on port ' + info.osc.port + (info.osc.oscquery ? ' (OSCQuery on TCP ' + info.osc.oscquery + ')' : '') + ' (' + info.osc.received + ' messages received)');
     if (info.remote.enabled) parts.push(remoteClients + (remoteClients === 1 ? ' remote connected' : ' remotes connected'));
     parts.push(...syncParts(info.sync), ...videoParts(info.video));
     state.textContent = parts.join(' · ') + '.';
@@ -153,7 +175,13 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
           notify(info.remote.addresses[0]);
         }
       };
-      remote.append(pin, copy);
+      const qr = el('div', 'cx-qr');
+      const pairUrl = pairingUrl(info.remote.addresses[0], info.remoteSignIn === 'account' ? '' : info.pin);
+      qrSvg(pairUrl).then((svg) => {
+        qr.innerHTML = svg;
+        qr.title = 'Scan with a phone camera to open the remote' + (info.remoteSignIn === 'account' ? '.' : ' already paired with this PIN.');
+      });
+      remote.append(pin, copy, qr);
       if (info.remoteSignIn !== 'account' && !settings.get('bridge.pin'))
         remote.append(el('small', null, 'This PIN changes each time Prism Stage starts. Set your own above to keep it.'));
     }
@@ -352,7 +380,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
         field('Colour order', selectInput(ORDERS, f.order, (order) => update(i, { order }))),
         field('Sample size %', numberInput(Math.round(f.size * 100), 1, 100, 1, (s) => update(i, { size: s / 100 }))),
       );
-      if (f.type === 'strip') grid.append(field('Pixels', numberInput(f.count, 1, 170, 1, (count) => update(i, { count }))));
+      if (f.type === 'strip') grid.append(field('Pixels', numberInput(f.count, 1, MAX_STRIP, 1, (count) => update(i, { count }))));
       if (isMover(f)) {
         const pct = (v) => Math.round(v * 100);
         grid.append(
@@ -363,7 +391,12 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
           field('Tilt to %', numberInput(pct(f.tiltMax), 0, 100, 1, (v) => update(i, { tiltMax: v / 100 }))),
         );
       }
-      card.append(head, grid, el('small', 'cx-note', 'Channels ' + f.address + '–' + end + ' · ' + channelCount(f) + ' channels'));
+      const parts = stripParts(f);
+      const where =
+        parts.length > 1
+          ? parts.map((p) => 'universe ' + p.universe + ' ch ' + p.address + '–' + (p.address + p.channels - 1)).join(', ')
+          : 'Channels ' + f.address + '–' + end;
+      card.append(head, grid, el('small', 'cx-note', where + ' · ' + channelCount(f) + ' channels'));
       list.append(card);
     });
     const clashes = addressClashes(fixtures);

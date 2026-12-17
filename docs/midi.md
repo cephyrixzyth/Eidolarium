@@ -12,6 +12,14 @@ Mappings include the selected input's browser device ID, the MIDI channel, messa
 
 **Disconnect MIDI** releases the input. After reconnecting within a session, the selected device resumes when its original ID reappears. Another device with a different ID needs its own selection and mappings. Reloading the studio always requires a new Connect click. A browser with Web MIDI support and a secure context such as localhost or HTTPS is required. [W3C Web MIDI API](https://www.w3.org/TR/webmidi/)
 
+## Any source to any control (Performance panel)
+
+The **Learn** button on the Performance panel links any button, slider, switch or menu in the studio, including Settings, to a MIDI knob, pad or key. The same panel's **Mappings** list is the mod matrix: every link in one place.
+
+- **Drive a control from** an audio band (level, bass, mids, treble, sub, low mids, high mids, air, beat hits), one of the four LFOs, or a beat or bar ramp: pick the source, press **Link to a control…**, then click the control. One source can drive any number of controls. A button driven by a source presses once each time the source rises past the middle (for example **Beat hits** pressing *Next cue*); a switch turns on above the middle.
+- **Shape** on each mapping sets **From** and **To** (the part of the control's travel the knob or source covers; From above To reverses it), **Invert**, a response **Curve** written in x (`x*x` eases in, `step(x, 0.5)` makes a switch, the same grammar as macro curves) and, for MIDI knobs, **Pick up (no jump)**: soft takeover, so a knob only takes over once it reaches the control's current value.
+- **Controller echo:** with *Light controller pads* on in Settings, knobs mapped to sliders send the slider's position back to the controller, so LED rings and motor faders follow changes made on screen, by an LFO or from a remote.
+
 ## Verification
 
 Run `node --test tests/midi.test.mjs`. The tests use synthetic MIDI bytes and simulated browser ports. They cover input and channel isolation, learning, continuous values, press/release behavior, controller reset, reassignment, stored mapping validation, permission denial, hot-plug, late permission grants, stale port opens and disposal. Physical controller drivers, operating-system permission prompts, interactive latency and device-ID stability across OS restarts require an installation check.
