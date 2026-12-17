@@ -87,6 +87,8 @@ export function createPerformance({
   sceneName,
   beatInfo = null,
   extraMods = null,
+  // Whole-value overrides for this frame (an effect look pulsed on the beat).
+  extraValues = null,
   // Control-source priorities (control-priority.js): may this source move this control now?
   claim = () => true,
   storage = globalThis.localStorage,
@@ -190,6 +192,12 @@ export function createPerformance({
       for (const [id, offset] of mods)
         if (!id.startsWith('control.') && !id.startsWith('perf.')) merged[id] = applyOffset(id, base[id], offset);
     } else merged = base;
+    const over = extraValues?.(now);
+    if (over) {
+      merged = { ...merged, ...over };
+      settingMods = true;
+      invalidate();
+    }
     stepAuto(now);
     if (now - contAge > 33) {
       contAge = now;
