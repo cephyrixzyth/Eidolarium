@@ -14,6 +14,7 @@ export const BLOCKS = [
   ['notes', 'Notes', '#notes-host'],
   ['scopes', 'Video scopes', '#scopes-host'],
   ['triggers', 'Audio triggers', '#triggers-host'],
+  ['sequencer', 'Step sequencer', '#seq-host'],
   ['text', 'Text and lyrics', '#text-overlay-host'],
   ['midi', 'MIDI controller', '#performance-midi'],
   ['preflight', 'Show preflight', 'details.capture-settings:has(#show-preflight-check)'],
@@ -22,7 +23,7 @@ export const BLOCKS = [
 ];
 const IDS = BLOCKS.map(([id]) => id);
 // Blocks that can move into their own window (popout.js).
-export const POP_OUT = ['performance', 'clips', 'looks', 'notes', 'scopes', 'text'];
+export const POP_OUT = ['performance', 'clips', 'looks', 'notes', 'scopes', 'triggers', 'sequencer', 'text'];
 
 // A title-bar button that moves `el` into its own window and back.
 export function popOutButton(el, title, notify = () => {}) {
@@ -45,12 +46,12 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'notes', 'scopes', 'triggers', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['notes', 'scopes', 'triggers', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'notes', 'scopes', 'triggers', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'notes', 'scopes', 'triggers', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },

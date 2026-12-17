@@ -1092,3 +1092,61 @@ button.secondary {
   color: var(--muted);
   font-size: 11px;
 }
+
+/* Step sequencer (sequencer.js) */
+.seq-panel .panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.seq-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.seq-panel.running .seq-run {
+  color: var(--accent);
+  font-weight: 600;
+}
+.seq-tracks {
+  display: grid;
+  gap: 10px;
+  padding: 0 15px 15px;
+}
+.seq-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.seq-head input[type='number'] {
+  width: 56px;
+}
+.seq-steps {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(24px, 1fr));
+  gap: 4px;
+}
+.seq-step {
+  min-height: 28px;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--input);
+}
+.seq-step[aria-pressed='true'] {
+  background: var(--accent);
+}
+.seq-value {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 56px;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.seq-step.now {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}

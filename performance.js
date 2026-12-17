@@ -86,6 +86,7 @@ export function createPerformance({
   setControl,
   sceneName,
   beatInfo = null,
+  extraMods = null,
   storage = globalThis.localStorage,
 }) {
   let store;
@@ -173,6 +174,9 @@ export function createPerformance({
     contAge = 0;
   function tick(now) {
     mods = modulation(store.lfos, now / 1000, bpm(), heard);
+    // Other modulation sources (the step sequencer) add their offsets.
+    const more = extraMods?.(now);
+    if (more) for (const [id, offset] of more) mods.set(id, (mods.get(id) || 0) + offset);
     controlMods = settingMods = false;
     for (const id of mods.keys()) {
       if (id.startsWith('control.')) controlMods = true;
