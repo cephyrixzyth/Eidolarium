@@ -125,7 +125,7 @@ async function read() {
       }
     }
     article.replaceChildren(body);
-    document.title = article.querySelector('h1').textContent + ' · Prism Stage';
+    document.title = article.querySelector('h1').textContent + ' · Eidolarium';
     window.scrollTo(0, 0);
   } catch (e) {
     if (rev === token) article.textContent = e.message;

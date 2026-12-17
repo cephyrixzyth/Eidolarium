@@ -44,7 +44,7 @@ class SpoutReceive:
         try:
             import SpoutGL  # type: ignore
         except Exception:
-            self.error = "Spout input needs the SpoutGL module: run  py -3 -m pip install SpoutGL glfw  and restart Prism Stage."
+            self.error = "Spout input needs the SpoutGL module: run  py -3 -m pip install SpoutGL glfw  and restart Eidolarium."
             return False
         self.module = SpoutGL
         return True
@@ -143,7 +143,7 @@ def _hidden_gl_window():
     if not glfw.init():
         raise RuntimeError("OpenGL is not available")
     glfw.window_hint(glfw.VISIBLE, False)
-    window = glfw.create_window(16, 16, "Prism Stage Spout input", None, None)
+    window = glfw.create_window(16, 16, "Eidolarium Spout input", None, None)
     glfw.make_context_current(window)
     return window
 
@@ -170,7 +170,7 @@ class SyphonReceive:
             import syphon  # type: ignore
             import syphon.utils.numpy  # type: ignore
         except Exception:
-            self.error = "Syphon input needs the syphon-python module: run  python3 -m pip install syphon-python  and restart Prism Stage."
+            self.error = "Syphon input needs the syphon-python module: run  python3 -m pip install syphon-python  and restart Eidolarium."
             return False
         self.module, self.np = syphon, numpy
         return True

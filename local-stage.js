@@ -404,7 +404,7 @@ export function createLocalStage({
       if (window.documentPictureInPicture) {
         const win = await window.documentPictureInPicture.requestWindow({ width: 480, height: 270 });
         const canvas = win.document.createElement('canvas');
-        win.document.title = 'Prism Stage preview';
+        win.document.title = 'Eidolarium preview';
         win.document.body.style.cssText = 'margin:0;background:#000;overflow:hidden';
         canvas.style.cssText = 'width:100vw;height:100vh;display:block;object-fit:contain';
         win.document.body.append(canvas);

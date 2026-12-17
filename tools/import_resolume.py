@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn a Resolume composition (.avc) into a Prism Stage show package.
+"""Turn a Resolume composition (.avc) into a Eidolarium show package.
 
     python tools/import_resolume.py "My Pack/My Pack.avc" -o my-pack.zip
 
@@ -614,7 +614,7 @@ def run(args, log=print):
         "%d clips from %d files in %d layers x %d columns. Show format: %s (%dx%d); the composition is %dx%d." % (
             len(assets), len(files), len(grid["layers"]), grid["columns"], show["resolution"],
             *FORMATS[show["resolution"]], comp["width"], comp["height"]),
-        "Open it in Prism Stage with Open show. The clips are in the Clip layers panel on the Live stage; "
+        "Open it in Eidolarium with Open show. The clips are in the Clip layers panel on the Live stage; "
         "the show has no cues and plays the %s scene under them until you choose another." % args.scene,
     ]
     sections = (
@@ -639,7 +639,7 @@ def run(args, log=print):
 
 def parser():
     p = argparse.ArgumentParser(
-        description="Turn a Resolume composition (.avc) into a Prism Stage show package with its clips.")
+        description="Turn a Resolume composition (.avc) into a Eidolarium show package with its clips.")
     p.add_argument("composition", help="the .avc file")
     p.add_argument("-o", "--output", help="the package to write (default: beside the .avc, .prism.zip)")
     p.add_argument("--media", action="append", help="another folder to look for clips in (repeatable)")

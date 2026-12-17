@@ -176,7 +176,7 @@ export function validateArtworkDocument(doc) {
     !doc.name.trim() ||
     doc.name.length > 96
   )
-    throw new Error('Choose a Prism Stage artwork.');
+    throw new Error('Choose a Eidolarium artwork.');
   return doc;
 }
 export async function prepareArtwork(model, cache = new Map(), { prepareResources = true } = {}) {

@@ -2188,7 +2188,7 @@ function resumeAfterCrash() {
     }
     if (!!live.blackout !== state.blackout) blackout();
     if (!!live.playing !== state.playing) togglePlay();
-    notify('Prism Stage closed unexpectedly. Resumed ' + (live.cueIndex >= 0 ? 'cue ' + (live.cueIndex + 1) : 'the live scene') + ' where it was.');
+    notify('Eidolarium closed unexpectedly. Resumed ' + (live.cueIndex >= 0 ? 'cue ' + (live.cueIndex + 1) : 'the live scene') + ' where it was.');
   } catch (e) {
     notify('Could not resume after the unexpected close. ' + e.message);
   }

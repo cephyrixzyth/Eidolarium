@@ -128,7 +128,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
       await page.waitForFunction(
         (id) =>
           document.querySelector('nav [aria-current=page]')?.hash === id &&
-          document.title === document.querySelector('article h1')?.textContent + ' · Prism Stage',
+          document.title === document.querySelector('article h1')?.textContent + ' · Eidolarium',
         expected,
       );
     }

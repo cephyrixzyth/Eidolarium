@@ -126,7 +126,7 @@ test('store persists, notifies, resets sections and round-trips export', async (
   assert.equal(s.get('look.flipH'), false);
   s.importJSON(exported);
   assert.equal(s.get('look.flipH'), true);
-  assert.throws(() => s.importJSON('{"format":"other"}'), /not a Prism Stage settings file/);
+  assert.throws(() => s.importJSON('{"format":"other"}'), /not a Eidolarium settings file/);
   s.reset();
   assert.deepEqual(s.all(), defaults());
 });
