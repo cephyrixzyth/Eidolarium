@@ -226,6 +226,7 @@ const rigImport = applyPendingRig();
 const settings = createSettings();
 // Control-source priorities: which of studio, MIDI, OSC, phone and REST/MCP keeps a control.
 let ownerBadge = null;
+let fxLooksUi = null;
 const arbiter = createArbiter({
   order: () => PRIORITY_ORDERS[settings.get('control.priority')] || [],
   holdSeconds: () => settings.get('control.hold'),
@@ -2709,6 +2710,7 @@ async function start() {
     settings,
     beatInfo: () => local?.beatInfo(),
     extraMods: sequencerMods,
+    extraValues: () => fxLooksUi?.overrides() || null,
     claim: claimControl,
     program: preview,
     badgeHost: $('monitor-screen'),
@@ -2808,11 +2810,12 @@ async function start() {
       dirty = true;
     },
   });
-  mountFxLooks($('fx-looks-host'), {
+  fxLooksUi = mountFxLooks($('fx-looks-host'), {
     settings,
     program: preview,
     notify,
     getAudio: () => lastAudio,
+    getBeats: () => local?.beatInfo().beats,
   });
   textUi = mountTextOverlay($('text-overlay-host'), {
     fx: masterFx,
