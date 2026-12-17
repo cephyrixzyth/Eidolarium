@@ -6,6 +6,7 @@ import {
   finishMapping,
   releaseSurface,
   fillPattern,
+  snapPoint,
 } from './projection-advanced.js';
 import { advancedEditor } from './projection-advanced-editor.js';
 const LAYOUTS = [
@@ -796,7 +797,10 @@ export function createProjection({
     pin.addEventListener('pointermove', (e) => {
       if (!pin.hasPointerCapture(e.pointerId)) return;
       const box = stage.getBoundingClientRect();
-      editCorner(i, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+      const p = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
+      // Snap to the edges, centre lines and the other corners; Alt places freely.
+      const [x, y] = e.altKey ? p : snapPoint(p, output().corners.filter((_, k) => k !== i));
+      editCorner(i, x, y);
     });
     pin.addEventListener('keydown', (e) => {
       const offset = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[

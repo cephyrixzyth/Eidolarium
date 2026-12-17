@@ -100,11 +100,36 @@ export const faces = topology(3, 3).faces;
 export const MASK_SHAPES = [
   ['polygon', 'Polygon'],
   ['ellipse', 'Circle or ellipse'],
+  ['rounded', 'Rounded rectangle'],
   ['curve', 'Smooth curve'],
 ];
 export const MAX_MASK_FEATHER = 0.25;
 // The outline actually drawn, as a list of unit points.
-export function maskOutline(points, shape = 'polygon', samples = 64) {
+export const MAX_MASK_RADIUS = 0.5;
+// Shapes drawn inside the four-corner frame a (top left), b, c, d (bottom left).
+const framed = (shape) => shape === 'ellipse' || shape === 'rounded';
+export const isFramedShape = framed;
+function inFrame([a, b, c, d], u, v) {
+  return [0, 1].map((k) => (1 - v) * ((1 - u) * a[k] + u * b[k]) + v * ((1 - u) * d[k] + u * c[k]));
+}
+export function maskOutline(points, shape = 'polygon', samples = 64, radius = 0.15) {
+  if (shape === 'rounded' && points.length === 4) {
+    const r = Math.min(MAX_MASK_RADIUS, Math.max(0, radius)),
+      per = Math.max(2, Math.round(samples / 4)),
+      out = [];
+    // Corner centres in the unit frame, walking clockwise from the top left.
+    for (const [cu, cv, start] of [
+      [r, r, Math.PI],
+      [1 - r, r, 1.5 * Math.PI],
+      [1 - r, 1 - r, 0],
+      [r, 1 - r, 0.5 * Math.PI],
+    ])
+      for (let i = 0; i <= per; i++) {
+        const t = start + (i / per) * (Math.PI / 2);
+        out.push(inFrame(points, cu + r * Math.cos(t), cv + r * Math.sin(t)));
+      }
+    return out;
+  }
   if (shape === 'ellipse' && points.length === 4) {
     const [a, b, c, d] = points;
     return Array.from({ length: samples }, (_, i) => {
@@ -199,7 +224,8 @@ export function normalizeExtras(o) {
         !['include', 'exclude'].includes(m?.type) ||
         !validPolygon(m.points) ||
         (m.shape !== undefined && !MASK_SHAPES.some(([s]) => s === m.shape)) ||
-        (m.shape === 'ellipse' && m.points.length !== 4) ||
+        (framed(m.shape) && m.points.length !== 4) ||
+        (m.radius !== undefined && (m.shape !== 'rounded' || !numeric(m.radius, 0, MAX_MASK_RADIUS))) ||
         (m.feather !== undefined && !numeric(m.feather, 0, MAX_MASK_FEATHER)),
     ) ||
     !tone ||
@@ -219,6 +245,7 @@ export function normalizeExtras(o) {
       points: m.points.map((p) => [...p]),
       ...(m.shape && m.shape !== 'polygon' ? { shape: m.shape } : {}),
       ...(m.feather ? { feather: m.feather } : {}),
+      ...(m.shape === 'rounded' && m.radius !== undefined ? { radius: m.radius } : {}),
     })),
     tone: Object.fromEntries(Object.keys(neutralColor()).map((k) => [k, tone[k]])),
     pattern,
@@ -353,7 +380,7 @@ function maskImage(target, masks, w, h) {
   // Feather softens a mask's edge by a share of the output width.
   const shapeOf = (m) => {
     ctx.filter = m.feather ? 'blur(' + (m.feather * w * 0.5).toFixed(1) + 'px)' : 'none';
-    polygon(ctx, maskOutline(m.points, m.shape), w, h);
+    polygon(ctx, maskOutline(m.points, m.shape, 64, m.radius), w, h);
     ctx.filter = 'none';
   };
   const include = masks.filter((m) => m.type === 'include');
@@ -411,4 +438,49 @@ export function fillPattern(canvas, kind) {
     ctx.fillRect(0, 0, w, h);
   }
   return canvas;
+}
+
+// Curved surfaces without a full warp by hand: bend the mesh grid as an arc
+// (a curved wall seen from the front), an arc sideways, or a bulge from the
+// centre. amount is a fraction of the output (-0.5 to 0.5).
+export const BENDS = [
+  ['arc', 'Arc (top and bottom curve)'],
+  ['arc-side', 'Arc sideways (sides curve)'],
+  ['bulge', 'Bulge from the centre'],
+];
+export function bendMesh(mesh, columns, rows, mode, amount) {
+  const a = Math.max(-0.5, Math.min(0.5, amount));
+  const out = mesh.map(([x, y], i) => {
+    const u = (i % columns) / (columns - 1),
+      v = Math.floor(i / columns) / (rows - 1);
+    const bowU = 1 - (2 * u - 1) ** 2,
+      bowV = 1 - (2 * v - 1) ** 2;
+    let p;
+    if (mode === 'arc') p = [x, y - a * bowU];
+    else if (mode === 'arc-side') p = [x - a * bowV, y];
+    else {
+      const d = 1 - ((2 * u - 1) ** 2 + (2 * v - 1) ** 2) / 2;
+      p = [x + (x - 0.5) * a * 2 * d, y + (y - 0.5) * a * 2 * d];
+    }
+    return p.map((c) => Math.min(1, Math.max(0, c)));
+  });
+  if (!validMesh(out, columns, rows)) throw new Error('That bend would fold the mesh. Try a smaller amount or more nodes.');
+  return out;
+}
+
+// Snap a dragged point to the edges, the centre lines and the other points
+// when it comes within tol on an axis.
+export function snapPoint(point, others = [], tol = 0.012) {
+  return point.map((value, axis) => {
+    let best = value,
+      gap = tol;
+    for (const c of [0, 0.5, 1, ...others.map((o) => o[axis])]) {
+      const d = Math.abs(c - value);
+      if (d < gap) {
+        gap = d;
+        best = c;
+      }
+    }
+    return best;
+  });
 }
