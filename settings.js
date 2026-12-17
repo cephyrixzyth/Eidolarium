@@ -229,6 +229,8 @@ export const SECTIONS = [
         help: 'Slows how fast bands fall back, for a longer glow after each hit.' },
       { key: 'audio.hitSensitivity', label: 'Hit detection threshold', type: 'range', min: 1.1, max: 3, step: 0.05, default: 1.5, unit: '×',
         help: 'How far above the recent average a sound must jump to count as a hit. Lower catches more hits.' },
+      { key: 'audio.delay', label: 'Delay audio reactions', type: 'range', min: 0, max: 500, step: 5, default: 0, unit: 'ms',
+        help: 'For a sound system heard later than the picture is seen (delay towers, a long wireless chain, a stream): visuals react this much later.' },
     ],
   },
   {
@@ -263,6 +265,8 @@ export const SECTIONS = [
         help: 'Tapping or typing a tempo changes it for every app in the Link session.' },
       { key: 'tempo.detect', label: 'Follow the audio tempo automatically', type: 'bool', default: false,
         help: 'Listens to the audio input when Tap or typed tempo is selected. External clocks take precedence. Tapping a tempo turns detection off.' },
+      { key: 'tempo.lead', label: 'Picture runs late by', type: 'range', min: 0, max: 300, step: 5, default: 0, unit: 'ms',
+        help: 'Projector or LED processor delay. Beat-synced cue changes, autopilot, clip launches and beat ramps run this much early, so they land on the beat in the room.' },
       { key: 'tempo.beatsPerBar', label: 'Beats per bar', type: 'number', min: 2, max: 12, step: 1, default: 4 },
       { key: 'tempo.autopilot', label: 'Autopilot changes scenes on the beat', type: 'bool', default: false },
       { key: 'tempo.beats', label: 'Change every', type: 'select', default: '32',
