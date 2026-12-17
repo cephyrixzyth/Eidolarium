@@ -292,7 +292,7 @@ export const SECTIONS = [
       'The flash limiter is on by default. It caps the strobe and softens any sudden full-picture brightness swings so the output stays at or under the chosen number of flashes per second, following photosensitive-epilepsy guidance (three per second). It is an aid, not a guarantee: check content before showing it to an audience.',
     items: [
       { key: 'safety.limiter', label: 'Flash limiter', type: 'bool', default: true,
-        help: 'Softens rapid full-screen brightness flashes. It measures overall brightness, so it reduces risk but cannot guarantee safety: small flashing areas and saturated red flashes can still get through.' },
+        help: 'Softens rapid brightness flashes of the whole picture or of a quarter of it or more, and saturated red flashes. It reduces risk but cannot guarantee safety: use Check scene for flashes and the clip check before a public show.' },
       { key: 'safety.maxFlashes', label: 'Maximum flashes per second', type: 'number', unit: '/s', min: 1, max: 3, step: 1, default: 3 },
       { key: 'safety.threshold', label: 'Brightness change counted as a flash', type: 'range', min: 0.05, max: 0.5, step: 0.01, default: 0.1, unit: '%' },
       { key: 'strobe.mode', label: 'Strobe style', type: 'select', default: 'white',

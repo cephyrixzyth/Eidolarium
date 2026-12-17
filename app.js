@@ -62,6 +62,7 @@ import {
   closeWarning,
   createWakeLock,
 } from './reliability.js';
+import { createFlashScans, decorateGallery as markFlashRisks, scanVideo } from './flash-scan.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
@@ -138,6 +139,8 @@ const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
 const settings = createSettings();
+const flashScans = createFlashScans();
+flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
 createUiPrefs(settings);
 const gpuPower = powerPreference(settings.values());
 preferWebGpuPower(gpuPower);
@@ -1390,6 +1393,7 @@ function renderGallery() {
   });
   $('gallery').replaceChildren(...cards);
   marksUi?.decorate($('gallery'));
+  markFlashRisks($('gallery'), flashScans);
   highlight();
 }
 function refreshFamilies() {
@@ -2318,6 +2322,20 @@ async function start() {
       changed(options);
     },
     store: (file) => storeClip(file),
+    flashScans,
+    async scanClip(asset) {
+      const source = await prepareClip(asset);
+      if (!source?.blob) throw new Error('The clip is not on this computer.');
+      const url = URL.createObjectURL(source.blob);
+      try {
+        return await scanVideo(url, {
+          threshold: settings.get('safety.threshold'),
+          maxFlashes: settings.get('safety.maxFlashes'),
+        });
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
     newOptions: () => ({
       trigger: settings.get('defaults.clipTrigger'),
       fit: settings.get('defaults.clipFit'),
@@ -2363,6 +2381,8 @@ async function start() {
     settings,
     beatInfo: () => local?.beatInfo(),
     program: preview,
+    badgeHost: $('monitor-screen'),
+    flashScans,
     host: $('performance-host'),
     notify,
     invalidate: () => {
