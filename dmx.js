@@ -8,7 +8,18 @@ export const FIXTURE_TYPES = [
   ['rgbd', 'RGB + dimmer', 4],
   ['dimmer', 'Dimmer only (brightness)', 1],
   ['strip', 'LED strip (pixels along a line)', 3],
+  // Moving heads: pan, tilt, dimmer, red, green, blue (8-bit), or with fine pan and tilt.
+  ['mover', 'Moving head (pan, tilt, dimmer, RGB)', 6],
+  ['mover16', 'Moving head, 16-bit (pan, fine, tilt, fine, dimmer, RGB)', 8],
 ];
+// How a moving head aims: at its spot on the picture, at the brightest part of
+// the picture, or in a figure of eight that takes one bar of the tempo.
+export const MOVES = [
+  ['aim', 'Point at its square on the picture'],
+  ['follow', 'Follow the brightest part of the picture'],
+  ['sweep', 'Figure of eight, one per bar'],
+];
+export const isMover = (f) => f.type === 'mover' || f.type === 'mover16';
 export const ORDERS = [
   ['rgb', 'RGB'],
   ['grb', 'GRB'],
@@ -41,6 +52,11 @@ export function defaultFixture(i = 0, previous = null) {
     size: 0.1,
     count: 30,
     order: 'rgb',
+    move: 'aim',
+    panMin: 0.25,
+    panMax: 0.75,
+    tiltMin: 0.2,
+    tiltMax: 0.6,
   };
 }
 
@@ -62,6 +78,14 @@ export function sanitizeFixtures(raw) {
       count,
       order: ORDERS.some(([o]) => o === f.order) ? f.order : 'rgb',
     };
+    if (isMover(fixture))
+      Object.assign(fixture, {
+        move: MOVES.some(([m]) => m === f.move) ? f.move : 'aim',
+        panMin: num(f.panMin, 0, 1, 0.25),
+        panMax: num(f.panMax, 0, 1, 0.75),
+        tiltMin: num(f.tiltMin, 0, 1, 0.2),
+        tiltMax: num(f.tiltMax, 0, 1, 0.6),
+      });
     fixture.address = int(f.address, 1, 513 - channelCount(fixture), 1);
     return [fixture];
   });
@@ -103,6 +127,52 @@ export function sampleFixtures(fixtures, pixels, width, height) {
   });
 }
 
+// The brightest point of the picture (0 to 1), weighted over its brightest
+// pixels so one hot pixel does not throw the beam around; null when dark.
+export function brightestPoint(pixels, width, height) {
+  let max = 0;
+  for (let i = 0; i < pixels.length; i += 4) max = Math.max(max, pixels[i] + pixels[i + 1] + pixels[i + 2]);
+  if (max < 60) return null;
+  let sx = 0,
+    sy = 0,
+    sw = 0;
+  const floor = max * 0.85;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const o = (y * width + x) * 4;
+      const v = pixels[o] + pixels[o + 1] + pixels[o + 2];
+      if (v < floor) continue;
+      const w = v - floor + 1;
+      sx += (x + 0.5) * w;
+      sy += (y + 0.5) * w;
+      sw += w;
+    }
+  return [sx / sw / width, sy / sw / height];
+}
+
+// Where each moving head points, as [pan, tilt] from 0 to 1 of its DMX range
+// (null for other fixtures). x across the picture maps to pan, y down it to tilt,
+// inside each fixture's pan and tilt limits.
+export function moverAims(fixtures, { brightest = null, beats = 0 } = {}) {
+  return fixtures.map((f) => {
+    if (!isMover(f)) return null;
+    let x = f.x,
+      y = f.y;
+    if (f.move === 'follow' && brightest) [x, y] = brightest;
+    if (f.move === 'sweep') {
+      const a = ((beats / 4) % 1) * Math.PI * 2;
+      x = 0.5 + 0.5 * Math.sin(a);
+      y = 0.5 + 0.5 * Math.sin(2 * a);
+    }
+    return [f.panMin + (f.panMax - f.panMin) * clamp(x, 0, 1), f.tiltMin + (f.tiltMax - f.tiltMin) * clamp(y, 0, 1)];
+  });
+}
+// Eases aims like colours, so heads glide instead of snapping.
+export function smoothAims(previous, next, smoothing) {
+  if (!previous || smoothing <= 0) return next;
+  return next.map((a, i) => (a && previous[i] ? a.map((v, k) => previous[i][k] + (v - previous[i][k]) * (1 - smoothing)) : a));
+}
+
 // Eases each colour toward the new sample; smoothing 0 follows instantly.
 export function smoothColours(previous, next, smoothing) {
   if (!previous || smoothing <= 0) return next;
@@ -116,7 +186,7 @@ export function smoothColours(previous, next, smoothing) {
 
 const ORDER_INDEX = { r: 0, g: 1, b: 2 };
 // Writes every fixture into 512-slot universes. Later fixtures win overlaps.
-export function buildUniverses(fixtures, colours, master = 1, identify = -1) {
+export function buildUniverses(fixtures, colours, master = 1, identify = -1, aims = []) {
   const universes = new Map();
   fixtures.forEach((f, i) => {
     let data = universes.get(f.universe);
@@ -153,6 +223,21 @@ export function buildUniverses(fixtures, colours, master = 1, identify = -1) {
       case 'strip':
         list.forEach((rgb, p) => order.forEach((c, k) => put(p * 3 + k, rgb[c] * m)));
         break;
+      case 'mover':
+      case 'mover16': {
+        const [pan, tilt] = aims[i] || [(f.panMin + f.panMax) / 2, (f.tiltMin + f.tiltMax) / 2];
+        let k = 0;
+        for (const v of [pan, tilt]) {
+          if (f.type === 'mover16') {
+            const n = Math.round(clamp(v, 0, 1) * 65535);
+            put(k++, n >> 8);
+            put(k++, n & 255);
+          } else put(k++, clamp(v, 0, 1) * 255);
+        }
+        put(k++, 255 * m);
+        order.forEach((c, n) => put(k + n, [r, g, b][c]));
+        break;
+      }
     }
   });
   return universes;

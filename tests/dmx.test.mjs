@@ -79,3 +79,34 @@ test('smoothing eases colours and overlaps are reported', () => {
   const clashes = addressClashes(sanitizeFixtures([{ type: 'rgb', address: 1, name: 'A' }, { type: 'rgb', address: 3, name: 'B' }]));
   assert.deepEqual(clashes, [['A', 'B']]);
 });
+
+test('moving heads aim at their square, the brightest spot or a figure of eight', async () => {
+  const { brightestPoint, moverAims, sanitizeFixtures, buildUniverses, channelCount, smoothAims } = await import('../dmx.js');
+  const [head, head16, rgb] = sanitizeFixtures([
+    { type: 'mover', x: 0.5, y: 0.25, panMin: 0, panMax: 1, tiltMin: 0.2, tiltMax: 0.6, universe: 0, address: 1 },
+    { type: 'mover16', move: 'follow', panMin: 0.25, panMax: 0.75, universe: 0, address: 7 },
+    { type: 'rgb', universe: 0, address: 20 },
+  ]);
+  assert.equal(channelCount(head), 6);
+  assert.equal(channelCount(head16), 8);
+  assert.equal(head.move, 'aim');
+  assert.equal(rgb.move, undefined);
+  // A 4 × 2 picture, bright in its right column.
+  const pixels = new Uint8ClampedArray(4 * 2 * 4);
+  for (const i of [3, 7]) pixels.set([255, 255, 255, 255], i * 4);
+  const spot = brightestPoint(pixels, 4, 2);
+  assert.deepEqual(spot, [0.875, 0.5]);
+  assert.equal(brightestPoint(new Uint8ClampedArray(32), 4, 2), null);
+  const aims = moverAims([head, head16, rgb], { brightest: spot });
+  const r3 = (a) => a.map((v) => Math.round(v * 1000) / 1000);
+  assert.deepEqual(r3(aims[0]), [0.5, 0.3]);
+  assert.deepEqual(r3(aims[1]), [0.688, 0.4]);
+  assert.equal(aims[2], null);
+  const sweep = moverAims([{ ...head, move: 'sweep' }], { beats: 1 })[0];
+  assert.deepEqual(sweep.map((v) => Math.round(v * 1000) / 1000), [1, 0.4]);
+  assert.deepEqual(smoothAims([[0, 0], null], [[1, 1], null], 0.75), [[0.25, 0.25], null]);
+  const u = buildUniverses([head, head16], [[[10, 20, 30]], [[40, 50, 60]]], 0.5, -1, [[0.5, 1], [1 / 3, 0]]).get(0);
+  assert.deepEqual([...u.slice(0, 6)], [128, 255, 128, 10, 20, 30]);
+  const pan16 = Math.round(65535 / 3);
+  assert.deepEqual([...u.slice(6, 14)], [pan16 >> 8, pan16 & 255, 0, 0, 128, 40, 50, 60]);
+});
