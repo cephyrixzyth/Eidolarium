@@ -148,6 +148,25 @@ async function test() {
     const opts = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).clipGrid.layers[0].slots[0].opts);
     assert.deepEqual(opts, { trigger: 'normal', speed: 1.5, fit: 'fit' });
 
+    // Picture-in-picture: a quarter-size box in the top left corner.
+    await panel.locator('input[aria-label="Layer 1 opacity"]').fill('1');
+    await panel.locator('#clip-opt-fit').selectOption('stretch');
+    await panel.locator('#clip-opt-size').fill('25');
+    await panel.locator('#clip-opt-size').press('Enter');
+    await panel.locator('#clip-opt-place').selectOption('tl');
+    await panel.locator('#clip-1-1').click();
+    await p.waitForFunction(() => {
+      const c = document.getElementById('program');
+      const g = c.getContext('2d');
+      const at = (x, y) => [...g.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data];
+      const magenta = ([r, gg, b]) => r > 220 && gg < 40 && b > 220;
+      return magenta(at(0.15, 0.15)) && !magenta(at(0.5, 0.5)) && !magenta(at(0.85, 0.85));
+    });
+    await panel.locator('#clip-stop-all').click();
+    await panel.locator('#clip-opt-size').fill('100');
+    await panel.locator('#clip-opt-size').press('Enter');
+    await panel.locator('#clip-opt-fit').selectOption('fit');
+
         // Preflight names a clip that is missing on this computer, and Relink restores it.
     await p.evaluate(async () => {
       const hash = document.querySelector('#clip-1-1').closest('.clip-slot') && null;

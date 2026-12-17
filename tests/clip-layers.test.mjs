@@ -19,6 +19,7 @@ import {
   MAX_CLIP_LAYERS,
   MAX_CLIP_SLOTS,
   CLIP_BLENDS as CLIP_BLENDS_LIST,
+  pipBox,
 } from '../clip-layers.js';
 
 const hash = (c) => c.repeat(64);
@@ -287,4 +288,16 @@ test('clip layers offer every canvas blend mode and keep the old ones', () => {
   const grid = defaultClipGrid();
   grid.layers[0].blend = 'soft-light';
   assert.equal(validateClipGrid(JSON.parse(JSON.stringify(grid))).layers[0].blend, 'soft-light');
+});
+
+test('picture-in-picture boxes sit at their place with a margin', () => {
+  assert.deepEqual(pipBox(1, 'tl', 1000, 500), [0, 0, 1000, 500]);
+  assert.deepEqual(pipBox(0.5, 'center', 1000, 500), [250, 125, 500, 250]);
+  assert.deepEqual(pipBox(0.25, 'tl', 1000, 500), [20, 20, 250, 125]);
+  assert.deepEqual(pipBox(0.25, 'br', 1000, 500), [730, 355, 250, 125]);
+  assert.deepEqual(pipBox(0.25, 'r', 1000, 500), [730, 187.5, 250, 125]);
+  const o = cleanClipOptions({ size: 0.02, place: 'nowhere' });
+  assert.equal(o.size, 0.1);
+  assert.equal(o.place, 'center');
+  assert.deepEqual(compactClipOptions({ size: 0.3, place: 'br' }), { size: 0.3, place: 'br' });
 });

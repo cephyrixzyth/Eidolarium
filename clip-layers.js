@@ -57,6 +57,18 @@ export const CLIP_ENDS = [
   ['stop', 'Play once, then stop'],
   ['next', 'Play once, then the next clip'],
 ];
+// Picture-in-picture: a clip smaller than the frame sits at one of nine places.
+export const CLIP_PLACES = [
+  ['center', 'Centre'],
+  ['tl', 'Top left'],
+  ['t', 'Top'],
+  ['tr', 'Top right'],
+  ['l', 'Left'],
+  ['r', 'Right'],
+  ['bl', 'Bottom left'],
+  ['b', 'Bottom'],
+  ['br', 'Bottom right'],
+];
 export const CLIP_DEFAULTS = {
   trigger: 'toggle',
   launch: 'grid',
@@ -68,6 +80,8 @@ export const CLIP_DEFAULTS = {
   in: 0,
   out: 0, // 0 = the clip's end
   column: true, // false: a column launch leaves this clip alone
+  size: 1, // picture-in-picture: share of the frame (1 = full frame)
+  place: 'center',
 };
 const one = (list, v, fallback) => (list.some(([id]) => id === v) ? v : fallback);
 export function cleanClipOptions(o = {}) {
@@ -83,6 +97,8 @@ export function cleanClipOptions(o = {}) {
     in: num(o.in, 0, 86400, 0),
     out: num(o.out, 0, 86400, 0),
     column: o.column !== false,
+    size: num(o.size, 0.1, 1, 1),
+    place: one(CLIP_PLACES, o.place, 'center'),
   };
   if (out.out && out.out <= out.in) out.out = 0;
   return out;
@@ -181,6 +197,19 @@ export const gridIsEmpty = (grid) => grid.layers.every((l) => l.slots.every((s) 
 // Where a clip of size (w, h) lands to cover a W x H canvas.
 export function coverRect(w, h, W, H) {
   return fitRect('fill', w, h, W, H);
+}
+// The box a clip fills: the whole frame, or a smaller one at its place with a 4% margin.
+export function pipBox(size, place, W, H) {
+  if (!(size < 1)) return [0, 0, W, H];
+  const bw = W * size,
+    bh = H * size,
+    m = Math.min(W, H) * 0.04;
+  const at = place === 'center' ? '' : String(place);
+  const col = at.endsWith('l') ? 0 : at.endsWith('r') ? 2 : 1;
+  const row = at.startsWith('t') ? 0 : at.startsWith('b') ? 2 : 1;
+  const x = col === 0 ? m : col === 2 ? W - bw - m : (W - bw) / 2;
+  const y = row === 0 ? m : row === 2 ? H - bh - m : (H - bh) / 2;
+  return [x, y, bw, bh];
 }
 export function fitRect(fit, w, h, W, H) {
   if (!w || !h || fit === 'stretch') return [0, 0, W, H];
@@ -353,7 +382,14 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.globalCompositeOperation = o.blend === 'layer' ? layer.blend : o.blend;
-      ctx.drawImage(video, ...fitRect(o.fit, video.videoWidth, video.videoHeight, canvas.width, canvas.height));
+      if (o.size < 1) {
+        const [bx, by, bw, bh] = pipBox(o.size, o.place, canvas.width, canvas.height);
+        ctx.beginPath();
+        ctx.rect(bx, by, bw, bh);
+        ctx.clip();
+        const [fx, fy, fw, fh] = fitRect(o.fit, video.videoWidth, video.videoHeight, bw, bh);
+        ctx.drawImage(video, bx + fx, by + fy, fw, fh);
+      } else ctx.drawImage(video, ...fitRect(o.fit, video.videoWidth, video.videoHeight, canvas.width, canvas.height));
       ctx.restore();
       drew = true;
     }
