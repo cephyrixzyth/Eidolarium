@@ -4,7 +4,7 @@ Publishers offer macOS free editions, public builds or trials for 13 of the 18 o
 
 MadMapper, HeavyM and Millumin deliver the Mac trial through an email form. TouchDesigner uses a free Derivative account for its Non-Commercial license. The comparison below includes saving limits, watermarks, output limits and the publisher link for each edition.
 
-## From the local builds to Prism Stage
+## From the local builds to Eidolarium
 
 | Reference | What we observed on this Apple Silicon Mac | What an artist can do in Prism |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ A 5 × 3 mesh moved a color boundary in a local projector window. A second check
 
 The tests used the same JWildfire 8.50 Java CLI, 400 × 240 frame size and quality 30. The original eight-color Ember Arc yielded a single black RGB value. Its revised palette interpolates the same endpoints into 256 entries, with the original transforms and camera retained. That render contained 13,349 distinct RGB values. The revised file rendered with 11,235 colors through Prism’s standard import deck. A separate factory fern exported by Prism produced 8,727 colors in JWildfire. Color counts describe those particular stochastic renders. JWildfire and Prism use different sampling and tone-mapping implementations.
 
-![Ember Arc rendered at 400 by 240 in JWildfire 8.50 on the left and Prism Stage on the right. Both show a teal and amber flame with different grain and shading.](../evidence/ember-arc-renderers.png)
+![Ember Arc rendered at 400 by 240 in JWildfire 8.50 on the left and Eidolarium on the right. Both show a teal and amber flame with different grain and shading.](../evidence/ember-arc-renderers.png)
 
 Open the repaired example using **Import preset** on Live stage. To render it in JWildfire, open the flame file in the installed application or invoke its FlameRenderer CLI with the file, size and quality. The release includes the [local build identities and evidence record](../evidence/local-reference-lab.json).
 

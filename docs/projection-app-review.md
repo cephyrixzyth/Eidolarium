@@ -1,6 +1,6 @@
 # Choosing a projection and visual-performance workflow
 
-A theatre designer may want a scalloped curtain to reveal a soloist on cue. The designer can rehearse the reveal on a laptop. At the venue, someone still has to aim the projector, keep light off the performer and match the two halves of the set. A border drawn into the curtain artwork moves with that artwork. A mask calibrated to a doorway should stay on the doorway through every cue. That distinction shapes the spatial preset library and the projection controls in Prism Stage. [Prism calibration guide](projection-calibration.md)
+A theatre designer may want a scalloped curtain to reveal a soloist on cue. The designer can rehearse the reveal on a laptop. At the venue, someone still has to aim the projector, keep light off the performer and match the two halves of the set. A border drawn into the curtain artwork moves with that artwork. A mask calibrated to a doorway should stay on the doorway through every cue. That distinction shapes the spatial preset library and the projection controls in Eidolarium. [Prism calibration guide](projection-calibration.md)
 
 ## How the tools divide the work
 

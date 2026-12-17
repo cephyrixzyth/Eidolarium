@@ -22,7 +22,7 @@ class PortableLauncherTests(unittest.TestCase):
             release = Path(directory) / "release"
             source.mkdir()
             release.mkdir()
-            command = "Launch Prism Stage.command"
+            command = "Launch Eidolarium.command"
             script = b"#!/bin/sh\r\nexec python3 launch.py\r\n"
             expected = b"#!/bin/sh\nexec python3 launch.py\n"
             (source / command).write_bytes(script)

@@ -1,6 +1,6 @@
 # Tempo sync, video sharing and camera effects
 
-These features connect Prism Stage to other music and video software, and let a camera see the performer. Tempo sync and video sharing go through the launcher, so start the studio with `python launch.py` (or the launch shortcut). Camera effects and body control run in the browser and work without the launcher.
+These features connect Eidolarium to other music and video software, and let a camera see the performer. Tempo sync and video sharing go through the launcher, so start the studio with `python launch.py` (or the launch shortcut). Camera effects and body control run in the browser and work without the launcher.
 
 Nothing here needs an internet connection during a show.
 
@@ -19,22 +19,22 @@ While a source other than tap is chosen, the beat light, autopilot, beat-synced 
 
 ### Ableton Link
 
-Turn Link on in your DJ or music app first. With the launcher running, Prism Stage follows the session with nothing else installed: its built-in follower listens to the Link announcements on the network and reads the session clock from one of the apps. **Connection status** shows *(built-in)*. The built-in follower only listens, so it cannot change the tempo and other apps do not count it as a peer.
+Turn Link on in your DJ or music app first. With the launcher running, Eidolarium follows the session with nothing else installed: its built-in follower listens to the Link announcements on the network and reads the session clock from one of the apps. **Connection status** shows *(built-in)*. The built-in follower only listens, so it cannot change the tempo and other apps do not count it as a peer.
 
-To also send tempo changes to Link, give Prism Stage a way to join the session, either one of these:
+To also send tempo changes to Link, give Eidolarium a way to join the session, either one of these:
 
-- **LinkPython** (recommended): in a terminal run `py -3 -m pip install LinkPython-extern` on Windows or `python3 -m pip install LinkPython-extern` on macOS and Linux, then restart Prism Stage.
-- **Carabiner**: download Carabiner from Deep Symmetry (github.com/Deep-Symmetry/carabiner/releases), start it, and leave it running. Prism Stage talks to it on port 17000.
+- **LinkPython** (recommended): in a terminal run `py -3 -m pip install LinkPython-extern` on Windows or `python3 -m pip install LinkPython-extern` on macOS and Linux, then restart Eidolarium.
+- **Carabiner**: download Carabiner from Deep Symmetry (github.com/Deep-Symmetry/carabiner/releases), start it, and leave it running. Eidolarium talks to it on port 17000.
 
-Prism Stage follows the Link tempo and bar position (4 beats to the bar). With **Send my tempo changes to Link** on and LinkPython or Carabiner set up, tapping or typing a tempo changes it for every app in the session.
+Eidolarium follows the Link tempo and bar position (4 beats to the bar). With **Send my tempo changes to Link** on and LinkPython or Carabiner set up, tapping or typing a tempo changes it for every app in the session.
 
 ### Pioneer Pro DJ Link
 
-Connect this computer to the same network switch or router as the players. Prism Stage listens for the beat each playing deck sends (UDP port 50001). Choose **Follow player** to lock onto one deck, or leave it on *Whichever player is playing*: Prism Stage stays with the first deck it hears until that deck stops, then moves to the next one that plays.
+Connect this computer to the same network switch or router as the players. Eidolarium listens for the beat each playing deck sends (UDP port 50001). Choose **Follow player** to lock onto one deck, or leave it on *Whichever player is playing*: Eidolarium stays with the first deck it hears until that deck stops, then moves to the next one that plays.
 
 Pro DJ Link sends tempo and the beat within the bar, including pitch changes. If rekordbox's own lighting or another app on this computer already uses port 50001, the status line says so.
 
-**Which deck it follows.** With *Follow player* on automatic, Prism Stage follows the deck marked as tempo master when the players' status messages reach this computer (port 50002). Players send those only to devices they know about, and Prism Stage only listens and never joins the network as a player, so on many setups they do not arrive. Then it follows the deck that started first and stays with it while it plays. During a blend, choose the deck under *Follow player* if it matters.
+**Which deck it follows.** With *Follow player* on automatic, Eidolarium follows the deck marked as tempo master when the players' status messages reach this computer (port 50002). Players send those only to devices they know about, and Eidolarium only listens and never joins the network as a player, so on many setups they do not arrive. Then it follows the deck that started first and stays with it while it plays. During a blend, choose the deck under *Follow player* if it matters.
 
 ### Tempo over OSC
 
@@ -46,7 +46,7 @@ For anything else, such as beat-link-trigger, Mixxx controller scripts, a DAW or
 
 ## Sharing the picture with other video software
 
-Open **Settings → Video sharing (NDI, Spout, Syphon)** and turn on the outputs you need. Each one shows up in other apps under the **Source name** (default *Prism Stage*).
+Open **Settings → Video sharing (NDI, Spout, Syphon)** and turn on the outputs you need. Each one shows up in other apps under the **Source name** (default *Eidolarium*).
 
 | Output | Works with | Install once |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Open **Settings → Video sharing (NDI, Spout, Syphon)** and turn on the outputs
 | Spout (Windows) | Resolume, TouchDesigner, MadMapper, OBS (with the Spout2 plugin), Notch | `py -3 -m pip install SpoutGL glfw` |
 | Syphon (macOS) | Resolume, MadMapper, VDMX, Millumin, OBS (Syphon Client source) | `python3 -m pip install syphon-python` |
 
-Restart Prism Stage after installing. If a library is missing, **Connection status** says exactly what to install, and the other outputs keep working.
+Restart Eidolarium after installing. If a library is missing, **Connection status** says exactly what to install, and the other outputs keep working.
 
 The picture is the program after master effects, the dimmer and the flash limiter, the same as the projector windows. **Picture size** and **Frames per second** set how much the computer does; 1280 × 720 at 30 frames a second suits most laptops. Every frame is copied from the browser to the launcher, so on a slower computer choose 960 × 540 or 640 × 360.
 
@@ -70,7 +70,7 @@ With NDI Tools installed, the launcher can receive any NDI source on the network
 
 ## Bringing Spout and Syphon video in
 
-The launcher can also receive video that another app on the same computer shares through Spout (Windows) or Syphon (macOS), such as Resolume, TouchDesigner, MadMapper or OBS. It uses the same modules as the outputs above, so install them once and restart Prism Stage.
+The launcher can also receive video that another app on the same computer shares through Spout (Windows) or Syphon (macOS), such as Resolume, TouchDesigner, MadMapper or OBS. It uses the same modules as the outputs above, so install them once and restart Eidolarium.
 
 1. In the **Workshop**, add a media layer and choose **Camera** as its source.
 2. In the live video picker, choose **Spout: *sender name*** or **Syphon: *app - server name***. Reopen the layer to refresh the list.
@@ -80,7 +80,7 @@ Frames travel to the browser uncompressed, so a smaller sender picture keeps thi
 
 ## Bringing NDI audio in
 
-Start Prism Stage with the launcher and choose a network source under **Stage → Audio input → NDI audio**. Open the menu again to refresh discovery. The source drives the audio meter, reactive visuals, beat analysis and audio-following LFOs. Prism Stage uses mono or the first stereo pair and can include it when recording the show with sound. The input is silent at the speakers. Choose another audio input or **Silent** to stop receiving.
+Start Eidolarium with the launcher and choose a network source under **Stage → Audio input → NDI audio**. Open the menu again to refresh discovery. The source drives the audio meter, reactive visuals, beat analysis and audio-following LFOs. Eidolarium uses mono or the first stereo pair and can include it when recording the show with sound. The input is silent at the speakers. Choose another audio input or **Silent** to stop receiving.
 
 The launcher receives one NDI audio source at a time, independently of any NDI video source. This uses NDI Tools just like NDI video input. The web-only Docker image has no launcher bridge.
 
@@ -88,11 +88,11 @@ The launcher receives one NDI audio source at a time, independently of any NDI v
 
 For a single Chrome tab, open **Stage → Audio input → Tab or system audio**, choose the tab, and enable the audio checkbox in the share picker. Browser controls can stop the share. Firefox may return a picture without an audio track.
 
-In either browser on Windows, install **PyAudioWPatch** using the Python that starts Prism Stage (`python -m pip install PyAudioWPatch`). Open the local launcher and choose **Computer audio (Windows launcher)**. This follows the default Windows playback device selected when capture starts. To switch devices, change the default in Windows and reselect Computer audio. You can play Audiotheca Studio or DJ through that device to use its audible output. The loopback includes other apps playing to the same device. A dedicated Audiotheca master feed requires output routing or an app integration.
+In either browser on Windows, install **PyAudioWPatch** using the Python that starts Eidolarium (`python -m pip install PyAudioWPatch`). Open the local launcher and choose **Computer audio (Windows launcher)**. This follows the default Windows playback device selected when capture starts. To switch devices, change the default in Windows and reselect Computer audio. You can play Audiotheca Studio or DJ through that device to use its audible output. The loopback includes other apps playing to the same device. A dedicated Audiotheca master feed requires output routing or an app integration.
 
 ## Audiotheca master feed
 
-Use builds containing the Prism Stage send and receive controls. In Audiotheca Studio or DJ, open **Send master to Prism Stage** and generate an offer. In Prism Stage, open **Stage → Pair Audiotheca master**, paste the offer and create the answer. Paste the answer back into Audiotheca, then press **Connect**. A successful connection selects **Audiotheca master** in Prism's audio input menu. Use **Stop send** or **Disconnect** to end the connection.
+Use builds containing the Eidolarium send and receive controls. In Audiotheca Studio or DJ, open **Send master to Eidolarium** and generate an offer. In Eidolarium, open **Stage → Pair Audiotheca master**, paste the offer and create the answer. Paste the answer back into Audiotheca, then press **Connect**. A successful connection selects **Audiotheca master** in Prism's audio input menu. Use **Stop send** or **Disconnect** to end the connection.
 
 This same-computer workflow sends the DJ post-fader output or Studio master bus over an audio-only WebRTC connection. Monitor and headphone cue are separate. The Studio send represents its stereo master bus, so a bus patched directly to a surround speaker may require a separate stereo mix in Studio. Prism analyzes the feed and can record it with the program. The receiver stays silent at the speakers.
 
@@ -132,7 +132,7 @@ Camera and video layers also have **Face effects**, which find faces and follow 
 - **Ring each face** draws an ellipse in the outline colour and width around it.
 - **Light only the faces** darkens everything else, like a follow spot.
 
-**Size around the face** grows or shrinks the area, and **Edge softness** under Person effects sets how smoothly the effect glides after a moving face. Up to eight faces are followed at once; a face that leaves the picture lets go after a second. The detector is MediaPipe's BlazeFace short-range model (Apache-2.0, about 230 KB), bundled with Prism Stage and run on this computer like the person effects. It works best on faces within two or three metres of the camera. Face effects apply after the person and depth effects.
+**Size around the face** grows or shrinks the area, and **Edge softness** under Person effects sets how smoothly the effect glides after a moving face. Up to eight faces are followed at once; a face that leaves the picture lets go after a second. The detector is MediaPipe's BlazeFace short-range model (Apache-2.0, about 230 KB), bundled with Eidolarium and run on this computer like the person effects. It works best on faces within two or three metres of the camera. Face effects apply after the person and depth effects.
 
 ## Body control
 
@@ -146,10 +146,10 @@ The meters in **Body tracking** move as you do, which makes it easy to set up. *
 
 ## AI video round trip
 
-Prism Stage does not run image-generation models itself, but it can feed one and show what comes back. The usual setup is a second app on the same computer, or a GPU computer on the network, running a real-time diffusion pipeline such as StreamDiffusion inside TouchDesigner, or ComfyUI with NDI or Spout nodes.
+Eidolarium does not run image-generation models itself, but it can feed one and show what comes back. The usual setup is a second app on the same computer, or a GPU computer on the network, running a real-time diffusion pipeline such as StreamDiffusion inside TouchDesigner, or ComfyUI with NDI or Spout nodes.
 
 1. **Send the program out.** Turn on the NDI or Spout output above. Real-time diffusion models work on small pictures, so set **Picture size** to 640 × 360 or 960 × 540; a bigger picture only costs time.
-2. **Run the model.** In the other app, take the *Prism Stage* source as the input image (image-to-image), write the prompt, and share the result back as its own NDI or Spout source. A strength around half keeps the shapes and motion of the visuals and repaints their surface.
+2. **Run the model.** In the other app, take the *Eidolarium* source as the input image (image-to-image), write the prompt, and share the result back as its own NDI or Spout source. A strength around half keeps the shapes and motion of the visuals and repaints their surface.
 3. **Bring the result back.** In the Workshop, add a media layer with **Camera** as its source and pick the returning source from the live video picker. Put it on top with a blend mode or opacity below 100% so the original visuals still carry the beat, or give it its own scene.
 4. **Drive it from the music.** With **Send OSC feedback to** pointed at the other app, it receives `/prism/audio/level`, `/prism/audio/bass`, `/prism/audio/mid`, `/prism/audio/treble`, `/prism/audio/hit`, `/prism/beat`, the scene name and the macros (see [control-bridge.md](control-bridge.md)). Map them to denoise strength, the prompt mix or a seed change on each bar, so the AI layer moves with the same music.
 5. **Keep the loop out of itself.** Do not send a program that already contains the AI layer back into the model, or the picture feeds back into mush within seconds. Either keep the AI layer in a scene that the model never sees, or lower its opacity before it reaches the output.

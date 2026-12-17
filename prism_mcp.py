@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Prism Stage MCP server: lets an AI assistant run the show through the control bridge.
+"""Eidolarium MCP server: lets an AI assistant run the show through the control bridge.
 
-Start Prism Stage with launch.py and open the studio, then register this file with an
+Start Eidolarium with launch.py and open the studio, then register this file with an
 MCP client as a stdio server, for example:
 
     claude mcp add prism-stage -- python3 /path/to/prism-stage/prism_mcp.py
@@ -61,7 +61,7 @@ TOOLS = [
     {
         "name": "get_show_state",
         "title": "Get show state",
-        "description": "Read what Prism Stage is doing now: show name, live scene, current cue, cue names, "
+        "description": "Read what Eidolarium is doing now: show name, live scene, current cue, cue names, "
         "tempo, dimmer, macros and the scene grid (scene ids usable with load_scene). "
         "Also says whether a studio tab is open to act on commands.",
         "inputSchema": _schema({}),
@@ -153,15 +153,15 @@ class Studio:
                 return json.loads(res.read() or b"null")
         except urllib.error.HTTPError as e:
             if e.code == 400:
-                raise ToolError("Prism Stage rejected the command.")
+                raise ToolError("Eidolarium rejected the command.")
             if e.code in (403, 404):
                 raise ToolError(
-                    "Prism Stage at %s refused the request (HTTP %d). Start it with python launch.py, "
+                    "Eidolarium at %s refused the request (HTTP %d). Start it with python launch.py, "
                     "not in Docker or with --web-only, and use a 127.0.0.1 or localhost PRISM_URL." % (self.base, e.code)
                 )
-            raise ToolError("Prism Stage answered HTTP %d." % e.code)
+            raise ToolError("Eidolarium answered HTTP %d." % e.code)
         except (urllib.error.URLError, OSError) as e:
-            raise ToolError("Prism Stage is not running at %s (%s). Start it with python launch.py." % (self.base, getattr(e, "reason", e)))
+            raise ToolError("Eidolarium is not running at %s (%s). Start it with python launch.py." % (self.base, getattr(e, "reason", e)))
 
     def snapshot(self, width):
         req = urllib.request.Request(self.base + "api/snapshot.jpg?width=%d" % width)
@@ -172,10 +172,10 @@ class Studio:
             if e.code == 503:
                 raise ToolError("No studio tab answered. Open the studio in a browser.")
             if e.code in (403, 404):
-                raise ToolError("Prism Stage at %s refused the request (HTTP %d)." % (self.base, e.code))
-            raise ToolError("Prism Stage answered HTTP %d." % e.code)
+                raise ToolError("Eidolarium at %s refused the request (HTTP %d)." % (self.base, e.code))
+            raise ToolError("Eidolarium answered HTTP %d." % e.code)
         except (urllib.error.URLError, OSError) as e:
-            raise ToolError("Prism Stage is not running at %s (%s). Start it with python launch.py." % (self.base, getattr(e, "reason", e)))
+            raise ToolError("Eidolarium is not running at %s (%s). Start it with python launch.py." % (self.base, getattr(e, "reason", e)))
 
     def connected(self):
         info = self._call("GET", "api/info")
@@ -270,7 +270,7 @@ def handle(studio, message):
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": SERVER_INFO,
-            "instructions": "Controls a running Prism Stage show. Call get_show_state first to see the cues and scenes.",
+            "instructions": "Controls a running Eidolarium show. Call get_show_state first to see the cues and scenes.",
         })
     if method == "ping":
         return ok({})

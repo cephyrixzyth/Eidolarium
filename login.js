@@ -7,7 +7,7 @@ let setup = false;
 
 function showSetup() {
   setup = true;
-  $('title').textContent = 'Set up Prism Stage';
+  $('title').textContent = 'Set up Eidolarium';
   $('intro').textContent =
     'Nobody has an account yet. Enter the setup code from the server log and choose the administrator name and password.';
   $('code-field').hidden = false;

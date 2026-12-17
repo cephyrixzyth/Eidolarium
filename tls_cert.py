@@ -2,7 +2,7 @@
 
 Two ways to turn it on:
   * Bring your own certificate: a PEM certificate chain and its private key.
-  * Self-signed: Prism Stage makes its own small certificate authority (CA) and
+  * Self-signed: Eidolarium makes its own small certificate authority (CA) and
     a server certificate signed by it. Install the CA certificate on a device
     once and the browser trusts the studio with no warning.
 
@@ -19,6 +19,8 @@ import secrets
 import socket
 import ssl
 
+# Kept from the old name: leaf certificates name this as their issuer, so changing
+# it would break the chain for CAs already saved on disk.
 CA_NAME = "Prism Stage local CA"
 CA_FILE = "prism-stage-ca.crt"
 CA_KEY_FILE = "prism-stage-ca.key"
@@ -359,7 +361,7 @@ def ensure_self_signed(folder, extra_names=(), log=print):
             ca_key = None
     new_ca = ca_key is None
     if new_ca:
-        log("Making a new Prism Stage certificate authority (a few seconds, once)...")
+        log("Making a new Eidolarium certificate authority (a few seconds, once)...")
         ca_key = rsa_key()
         _write(ca_key_path, pem("RSA PRIVATE KEY", key_der(ca_key)), private=True)
         _write(ca_path, pem("CERTIFICATE", ca_certificate(ca_key)))

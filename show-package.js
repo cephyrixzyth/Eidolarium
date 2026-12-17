@@ -134,7 +134,7 @@ export async function readZip(file) {
     if (p + 46 + nameLen > dir.byteLength) throw new Error('The show package is damaged.');
     const name = dec.decode(new Uint8Array(dir.buffer, p + 46, nameLen));
     p += 46 + nameLen + extraLen + commentLen;
-    if (method !== 0) throw new Error('This package was re-compressed. Export it again from Prism Stage.');
+    if (method !== 0) throw new Error('This package was re-compressed. Export it again from Eidolarium.');
     const head = new DataView(await file.slice(local, local + 30).arrayBuffer());
     if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) throw new Error('The show package is damaged.');
     const start = local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
