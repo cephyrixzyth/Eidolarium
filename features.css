@@ -1290,3 +1290,40 @@ button.secondary {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* Spatial mix: clip layers as dots on a circle, nearer the centre = louder. */
+.spatial-mix {
+  margin: 0 15px 12px;
+}
+.spatial-mix summary {
+  cursor: pointer;
+  font-size: 12px;
+}
+.spatial-hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.spatial-field {
+  position: relative;
+  width: min(260px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--control-line, #717a6f);
+  background: radial-gradient(circle, rgba(225, 187, 124, 0.25), transparent 70%);
+  touch-action: none;
+}
+.spatial-dot {
+  position: absolute;
+  left: calc(50% - 13px);
+  top: calc(50% - 13px);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 11px;
+  border: 1px solid var(--accent);
+  background: #242923;
+  color: inherit;
+  cursor: grab;
+}
