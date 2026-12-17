@@ -1,4 +1,4 @@
-// Run against a local Prism Stage server using the same environment as studio-smoke.cjs.
+// Run against a local Eidolarium server using the same environment as studio-smoke.cjs.
 const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';

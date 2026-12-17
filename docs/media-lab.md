@@ -1,6 +1,6 @@
 # Media and sprite layers
 
-Choose **Media & sprites** for a workshop layer. The default source is an editable vector star. The layer produces RGBA pixels, which allows sprites, keyed video and transparent images to reveal layers below them. The reference for sprites and webcam imagery is the MilkDrop 3 creator’s feature description. Prism Stage stores this authoring model in a native composition. [MilkDrop 3](https://github.com/milkdrop2077/MilkDrop3)
+Choose **Media & sprites** for a workshop layer. The default source is an editable vector star. The layer produces RGBA pixels, which allows sprites, keyed video and transparent images to reveal layers below them. The reference for sprites and webcam imagery is the MilkDrop 3 creator’s feature description. Eidolarium stores this authoring model in a native composition. [MilkDrop 3](https://github.com/milkdrop2077/MilkDrop3)
 
 ## Vector and text
 
@@ -14,7 +14,7 @@ Choose a local raster image. The browser decodes the first image frame and downs
 
 ## Video
 
-Choose a self-contained MP4, WebM, Ogg or AVI file using a codec supported by the playback browser. Prism Stage checks that it can decode the video, computes a content fingerprint and saves the file into the current studio origin's IndexedDB. The artwork stores the fingerprint, filename, dimensions, duration and size. Only video frames enter the layer. Select a separate audio input on the stage for audio-reactive animation.
+Choose a self-contained MP4, WebM, Ogg or AVI file using a codec supported by the playback browser. Eidolarium checks that it can decode the video, computes a content fingerprint and saves the file into the current studio origin's IndexedDB. The artwork stores the fingerprint, filename, dimensions, duration and size. Only video frames enter the layer. Select a separate audio input on the stage for audio-reactive animation.
 
 - Set **Clip in** and **Clip out** in seconds. An out point of zero uses the file end. With looping enabled, time wraps inside this interval. With looping disabled, the layer holds the last frame in the interval. Clip speed scales the time inside this layer independently of the show clock.
 - **Contain** preserves the image aspect ratio with transparent margins. **Cover** fills the output and crops overflow. **Stretch** maps the source directly to the output dimensions. Media size, mirror and rotation apply after choosing this fit.
@@ -30,7 +30,7 @@ Choose **Animated GIF or image sequence** in the video controls.
 - One animated GIF, WebP or PNG keeps its own frame timing.
 - Several stills chosen together play in name order, so `frame2.png` comes before `frame10.png`, at **Stills per second**.
 
-Prism Stage converts the frames into a WebM clip with WebCodecs and stores it like any other clip, so trim, loop, speed, fit and offline rendering all work. Transparent areas become black; use a Screen or Add blend, or the chroma key, to drop them. Images larger than 1920 pixels are scaled down, and a sequence can have up to 3,000 frames. **Download converted clip** saves the WebM; keep it with the installation handoff, because converting the same files again in another browser may not give a byte-identical clip for **Relink original file**. Conversion needs Chrome or Edge.
+Eidolarium converts the frames into a WebM clip with WebCodecs and stores it like any other clip, so trim, loop, speed, fit and offline rendering all work. Transparent areas become black; use a Screen or Add blend, or the chroma key, to drop them. Images larger than 1920 pixels are scaled down, and a sequence can have up to 3,000 frames. **Download converted clip** saves the WebM; keep it with the installation handoff, because converting the same files again in another browser may not give a byte-identical clip for **Relink original file**. Conversion needs Chrome or Edge.
 
 ## Camera
 

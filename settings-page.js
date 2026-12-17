@@ -384,7 +384,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
     rig.performance = readJSON(PERFORMANCE_KEY);
     rig.midi = readJSON(MIDI_KEY);
     rig.stores = Object.fromEntries(RIG_STORES.map((key) => [key, readJSON(key)]).filter(([, v]) => v));
-    download(new Blob([JSON.stringify(rig, null, 2)], { type: 'application/json' }), 'Prism Stage rig.json');
+    download(new Blob([JSON.stringify(rig, null, 2)], { type: 'application/json' }), 'Eidolarium rig.json');
   };
   importBtn.onclick = () => file.click();
   file.onchange = async () => {
@@ -451,7 +451,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   persistBtn.id = 'storage-persist';
   persistBtn.onclick = async () => {
     const ok = await requestPersistence();
-    notify(ok ? 'The browser will keep Prism Stage data when disk space runs low.' : 'The browser did not agree yet. It may grant this after you use the studio more, or allow it in site settings.');
+    notify(ok ? 'The browser will keep Eidolarium data when disk space runs low.' : 'The browser did not agree yet. It may grant this after you use the studio more, or allow it in site settings.');
     refreshStorage();
   };
   row('Protected from clean-up', 'Without this, the browser may delete stored clips and autosaves when the disk is nearly full.', persistOut, persistBtn);

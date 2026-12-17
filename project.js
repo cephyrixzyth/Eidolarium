@@ -76,7 +76,7 @@ export async function readShow(text) {
   if (text.length > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
   const data = JSON.parse(text);
   if (data?.format !== 'prism-stage' || data.version !== 1)
-    throw new Error('Choose a Prism Stage version 1 show file.');
+    throw new Error('Choose a Eidolarium version 1 show file.');
   if (
     typeof data.name !== 'string' ||
     !data.name.trim() ||

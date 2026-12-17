@@ -1,5 +1,5 @@
 // MilkDrop 3 double-preset header names, in the generator's order. Classic
-// Prism shows still use their own image-space masks in milk-lab.js.
+// Eidolarium shows still use their own image-space masks in milk-lab.js.
 export const nativePatterns = {
   zoom: 'Uniform zoom blend',
   side: 'Directional wipe',

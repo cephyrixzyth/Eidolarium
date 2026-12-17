@@ -1,4 +1,4 @@
-// Start Prism Stage and the Audiotheca UI development server first.
+// Start Eidolarium and the Audiotheca UI development server first.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');

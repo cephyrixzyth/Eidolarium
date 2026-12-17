@@ -1,17 +1,17 @@
-# Prism Stage competitor review and backlog
+# Eidolarium competitor review and backlog
 
 ## Scope and evidence
 
 This first pass has **205 distinct projects across 9 areas**. The [cross-source harvest](competitor-harvest.md) adds 47 entries from repositories, registries and artist archives, for **252 total**. Related projects count separately when they are distinct deliverables with different workflows, such as Resolume Wire and the Resolume performance application. Editions, version numbers and trivial variants are grouped. Historical and directory items serve as research leads. Product availability and native platform support can change.
 
 - **D** means an official technical page or upstream documentation was checked for the named workflow.
-- **R** means the existing Prism Stage research contains a runtime or shipped-artifact observation. The linked local notes identify which kind and the tested version where known.
+- **R** means the existing Eidolarium research contains a runtime or shipped-artifact observation. The linked local notes identify which kind and the tested version where known.
 - **L** means a candidate with a project link and a comparison angle. The link is a starting point for individual verification.
 - **C** means a directory or background lead requiring confirmation. It is excluded from feature scoring.
 
 There are **18 documentation checks**, **7 rows with existing local evidence**, and **12 directory leads**. Documentation and local evidence overlap in some rows. This pass did not install or run new competitor apps. The detailed Mac and static results are in [local reference lab](local-reference-lab.md) and [prior projection review](projection-app-review.md). Discovery drew on [VJ Union](https://www.vjun.io/page/vj_software), [Awesome Creative Coding](https://github.com/terkelg/awesome-creative-coding/blob/main/readme.md), [Awesome Projection Mapping](https://github.com/gargakk/awesome-projection-mapping) and [Awesome WebXR](https://github.com/msub2/awesome-webxr/blob/main/README.md).
 
-## Backlog grounded in current Prism Stage behavior
+## Backlog grounded in current Eidolarium behavior
 
 GitHub returned zero open issues at the time of review. The following priorities come from the repository, prior verification and the project goals. They are proposed engineering priorities, rather than existing GitHub issue priorities.
 
@@ -30,7 +30,7 @@ The local checkout includes shared tab audio, Windows default-output capture, fa
 
 ## What to learn from the closest references
 
-| Reference | Observed or documented behavior | Prism Stage implication |
+| Reference | Observed or documented behavior | Eidolarium implication |
 | --- | --- | --- |
 | Resolume | Advanced Output addresses mixed display and LED layouts. Its mapping tools document snapping, duplication and fine keyboard nudging. | Test calibration ergonomics and fast recovery with stored output profiles, per-surface selection and clean test patterns. [Advanced Output](https://resolume.com/support/en/advanced-output) · [Mapping modifiers](https://resolume.com/support/en/modifiers) |
 | QLab | Video routing explicitly connects cues, stages, regions, routes and devices. The local rehearsal inspected stages and display bindings. | Make the failing link obvious when pixels are missing. Prototype a cue-to-device preflight with a disconnected-output check. [QLab routing](https://qlab.app/docs/v5/video/video-output/) |
