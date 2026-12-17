@@ -51,6 +51,14 @@ import { onFrameRequest } from './frame-request.js';
 import { createAutosave } from './autosave.js';
 import { createSettings, createAudioShaper, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
 import { createAudioDelay } from './drum-triggers.js';
+import {
+  createContextHealer,
+  trackGlContexts,
+  LOWER_RESOLUTION,
+  createBootGuard,
+  closeWarning,
+  createWakeLock,
+} from './reliability.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
@@ -119,6 +127,7 @@ const state = {
   playing: true,
 };
 let planUi = null;
+const wake = createWakeLock();
 const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
@@ -578,8 +587,27 @@ async function openPackage(file, rev) {
 function syncName() {
   $('show-name').style.width = Math.max(5, Math.min(30, $('show-name').value.length + 1)) + 'ch';
 }
+// The close guard is attached only while something live would stop, so an idle
+// studio closes and reloads without a prompt (and keeps the back/forward cache).
+let closeMessage = '';
+const guardClose = (e) => {
+  e.preventDefault();
+  e.returnValue = closeMessage;
+};
+function syncCloseGuard(outputs, network) {
+  const next = closeWarning({
+    enabled: settings.get('ui.confirmClose'),
+    outputs,
+    network,
+    recording: Boolean(recording?.active),
+  });
+  if (Boolean(next) !== Boolean(closeMessage))
+    window[next ? 'addEventListener' : 'removeEventListener']('beforeunload', guardClose);
+  closeMessage = next;
+}
 function outputSummary() {
   const { open, grid } = projection.getSummary();
+  syncCloseGuard(open, remote?.getConnectedCount() || 0);
   const testGrid = $('show-preflight-grid');
   const gridOn = String(grid);
   if (testGrid.getAttribute('aria-pressed') !== gridOn) testGrid.setAttribute('aria-pressed', gridOn);
@@ -791,16 +819,58 @@ function filename() {
   );
 }
 function create(scene, size, c) {
-  const deck = makeDeck(scene, scaledSize(FORMATS[size], hud ? hud.scale : 1), c,
-    () => perf?.macros().map((macro) => macro.value));
+  const owner = {};
+  buildingDeck = owner;
   try {
-    deck.render(time, signal.sample(time));
-    return deck;
-  } catch (e) {
-    deck.dispose();
-    throw e;
+    const deck = makeDeck(scene, scaledSize(FORMATS[size], hud ? hud.scale : 1), c,
+      () => perf?.macros().map((macro) => macro.value));
+    deck.glOwner = owner;
+    try {
+      deck.render(time, signal.sample(time));
+      return deck;
+    } catch (e) {
+      deck.dispose();
+      throw e;
+    }
+  } finally {
+    buildingDeck = null;
   }
 }
+// ── Graphics self-heal ──────────────────────────────────────────────────
+// A lost WebGL context (driver reset, GPU memory pressure) rebuilds the scene on
+// air. Repeated losses lower the resolution a step; past that the studio holds
+// the last picture and asks for a reload.
+let buildingDeck = null,
+  healTimer = 0;
+const healer = createContextHealer();
+trackGlContexts({
+  owner: () => buildingDeck,
+  onLost(canvas) {
+    if (!canvas.prismOwner || canvas.prismOwner !== mixer.active?.glOwner || healTimer) return;
+    const step = healer.lost();
+    if (step === 'give-up') {
+      notify('Graphics keep resetting. Holding the last picture: save your work and reload the studio.');
+      return;
+    }
+    healTimer = setTimeout(() => {
+      healTimer = 0;
+      const lower = step === 'lower' && LOWER_RESOLUTION[state.resolution];
+      try {
+        if (lower) {
+          $('resolution').value = lower;
+          $('resolution').onchange();
+          notify('Graphics reset again. Lowered the output to ' + $('resolution').selectedOptions[0].text + ' to keep the show running.');
+        } else {
+          mixer.take(create(sceneById(state.scene), state.resolution, state.controls), 0);
+          dirty = true;
+          notify('Graphics reset. The scene was rebuilt.');
+        }
+      } catch (e) {
+        notify('Graphics reset and the scene could not be rebuilt: ' + e.message);
+      }
+    }, 300);
+  },
+});
 // ── Next-cue warm-up ────────────────────────────────────────────────────
 // Building a deck creates a WebGL context and compiles shaders, which can stall
 // the program (and every output) for a few hundred milliseconds. While a cue
@@ -1317,6 +1387,7 @@ function syncPlay() {
   $('run-state').innerHTML = '<b></b> ' + word;
   $('run-state').dataset.held = !state.playing || state.blackout;
   $('blackout').setAttribute('aria-pressed', String(state.blackout));
+  wake.set(settings.get('playback.wakeLock') && state.playing);
 }
 function togglePlay() {
   state.playing = !state.playing;
@@ -2137,7 +2208,34 @@ function animate(stamp) {
     notify('Playback paused. ' + e.message);
   }
 }
+// Safe mode: after three starts in a row that never settled (or ?safe in the
+// address), open without the saved show and offer to open it.
+function offerSavedShow(stored, failedStarts) {
+  const bar = document.createElement('div');
+  bar.className = 'safe-mode-bar';
+  bar.setAttribute('role', 'alert');
+  bar.innerHTML =
+    '<span></span> <button type="button" class="secondary" data-open>Open my saved show</button> <button type="button" class="secondary" data-keep>Keep this blank show</button>';
+  bar.querySelector('span').textContent =
+    'Safe mode: ' +
+    (failedStarts ? 'the studio did not finish starting ' + failedStarts + ' times, so ' : '') +
+    'your saved show was not opened. It is still stored.';
+  bar.querySelector('[data-open]').onclick = async () => {
+    bar.remove();
+    try {
+      await restore(autosave.load() ?? stored, ++showRevision);
+      autosave.settle(JSON.stringify(showObject()));
+      notify('Saved show opened.');
+    } catch (e) {
+      autosave.reject();
+      notify('Saved show could not be opened. ' + e.message);
+    }
+  };
+  bar.querySelector('[data-keep]').onclick = () => bar.remove();
+  document.body.prepend(bar);
+}
 async function start() {
+  const boot = createBootGuard(localStorage, { force: new URLSearchParams(location.search).has('safe') });
   let stored = null;
   try {
     stored = autosave.load();
@@ -2465,7 +2563,10 @@ async function start() {
   renderGallery();
   renderCues();
   navigate();
-  if (stored) {
+  if (stored && boot.safe) {
+    autosave.reject();
+    offerSavedShow(stored, boot.failedStarts);
+  } else if (stored) {
     try {
       await restore(stored, ++showRevision);
     } catch (e) {
@@ -2483,7 +2584,11 @@ async function start() {
   autosave.settle(JSON.stringify(showObject()));
   syncRecovery();
   bind();
-  resumeAfterCrash();
+  if (!boot.safe) resumeAfterCrash();
+  // Fifteen seconds of running counts as a good start.
+  setTimeout(() => boot.settled(), 15000);
+  // Closing or reloading normally is not a failed start; a crash never gets here.
+  window.addEventListener('pagehide', () => boot.settled());
   // Keep clips used by this tab's unsaved show, then sweep clips that nothing
   // has referenced for the grace period.
   addClipReferences(() => (projection ? showObject() : null));

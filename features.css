@@ -421,3 +421,23 @@
 .cue-row.locked {
   opacity: 0.92;
 }
+
+/* Safe mode */
+.safe-mode-bar {
+  position: fixed;
+  top: 10px;
+  left: calc(50% + var(--rail-width, 0px) / 2);
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 760px);
+  padding: 10px 14px;
+  border-radius: 7px;
+  background: #f2c94c;
+  color: #1c231b;
+  box-shadow: 0 4px 25px #0008;
+  font-size: 13px;
+}

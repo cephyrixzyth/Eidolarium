@@ -136,6 +136,8 @@ export const SECTIONS = [
         help: 'While a cue holds, prepare the next one so Go starts without a stall. Uses a little more graphics memory.' },
       { key: 'playback.keepRendering', label: 'Keep rendering when this window is hidden', type: 'bool', default: true,
         help: 'Projector windows, recordings and network outputs keep moving when the studio is minimised or covered.' },
+      { key: 'playback.wakeLock', label: 'Keep the screen awake while playing', type: 'bool', default: true,
+        help: 'Stops this computer dimming or sleeping its displays while the show plays. Browsers release it when the studio tab is hidden.' },
     ],
   },
   {
@@ -342,6 +344,8 @@ export const SECTIONS = [
       { key: 'ui.miniCorner', label: 'Mini monitor position', type: 'select', default: 'bottom-right',
         options: [['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'], ['top-right', 'Top right'], ['top-left', 'Top left']] },
       { key: 'ui.miniSize', label: 'Mini monitor width', type: 'number', unit: 'px', min: 160, max: 640, step: 10, default: 280 },
+      { key: 'ui.confirmClose', label: 'Ask before closing a live studio', type: 'bool', default: true,
+        help: 'When output windows, network receivers or a recording are running, closing or reloading the studio asks first.' },
       { key: 'ui.reduceMotion', label: 'Reduce interface animation', type: 'bool', default: false },
     ],
   },
