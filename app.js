@@ -65,6 +65,7 @@ import {
 } from './reliability.js';
 import { createFlashScans, decorateGallery as markFlashRisks, scanVideo } from './flash-scan.js';
 import { createRevisions, mountRevisions } from './revisions.js';
+import { createClipboard, applyCueTiming } from './clipboard.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
@@ -142,6 +143,7 @@ const preview = $('program'),
 const rigImport = applyPendingRig();
 const settings = createSettings();
 const flashScans = createFlashScans();
+const clipboard = createClipboard();
 const silenceWatch = createSilenceWatch();
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
@@ -1203,6 +1205,18 @@ function renderCues() {
     up.disabled = i === 0;
     down.disabled = i === state.cues.length - 1;
     const options = cueOptionsEditor(c, i, {
+      clipboard,
+      onPaste(which, message) {
+        if (!which) return notify(message);
+        const timing = clipboard.get('cue-timing');
+        if (!timing) return;
+        const targets = which === 'all' ? state.cues : which.map((k) => state.cues[k]).filter(Boolean);
+        for (const cue of targets) applyCueTiming(cue, timing);
+        renderCues();
+        changed();
+        updateCountdown();
+        notify(which === 'all' ? 'Pasted the timing onto all ' + targets.length + ' cues.' : 'Pasted the timing onto cue ' + (which[0] + 1) + '.');
+      },
       count: () => state.cues.length,
       onSendTest: (send) => send && sendCueMessage(send, i),
       showFade: () => state.fade,
@@ -2388,6 +2402,7 @@ async function start() {
     },
     store: (file) => storeClip(file),
     flashScans,
+    clipboard,
     async scanClip(asset) {
       const source = await prepareClip(asset);
       if (!source?.blob) throw new Error('The clip is not on this computer.');

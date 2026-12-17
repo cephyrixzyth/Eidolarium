@@ -10,6 +10,8 @@ import {
 } from './projection-advanced.js';
 import { advancedEditor } from './projection-advanced-editor.js';
 import { mountAutoCalibration } from './auto-calibrate.js';
+import { createClipboard, pickWarp, validWarp } from './clipboard.js';
+const clipboard = createClipboard();
 const LAYOUTS = [
   ['solo', 'Single projector', 1, 1],
   ['pair', 'Panorama · 2 × 1', 2, 1],
@@ -432,7 +434,9 @@ function markup() {
       <section class="mp-panel"><div class="mp-heading"><h3>Edge blend</h3><span>% of output</span></div><div class="mp-faders">${edges}</div></section>
       <section class="mp-panel"><h3>Corner alignment</h3><div class="mp-pins"><label>Corner<select data-role="corner">${CORNERS.map((name, i) => '<option value="' + i + '">' + name + '</option>').join('')}</select></label>
       <label>X %<input data-axis="0" type="number" min="0" max="100" step="0.1"></label><label>Y %<input data-axis="1" type="number" min="0" max="100" step="0.1"></label></div>
-      <button type="button" data-act="reset">Reset corners</button></section>
+      <button type="button" data-act="reset">Reset corners</button>
+      <div class="mp-copy"><button type="button" data-act="copy-warp">Copy warp</button><button type="button" data-act="paste-warp">Paste warp</button>
+      <button type="button" data-act="copy-look">Copy blend &amp; tone</button><button type="button" data-act="paste-look">Paste blend &amp; tone</button></div></section>
     </div></div>`;
 }
 
@@ -751,6 +755,50 @@ export function createProjection({
       output().corners = fullQuad();
       syncCorners();
       changed();
+    }
+    // Copy and paste between outputs (clipboard.js): one slot per kind.
+    if (action === 'copy-warp') {
+      clipboard.copy('warp', pickWarp(output()));
+      onStatus('Copied the warp of ' + outputName(conf.selected) + '.');
+    }
+    if (action === 'paste-warp') {
+      const w = clipboard.get('warp');
+      if (!validWarp(w)) return onStatus('Copy a warp first.');
+      const o = output();
+      const next = { ...o, corners: w.corners, mesh: w.mesh ?? null };
+      if (w.meshSize) next.meshSize = w.meshSize;
+      else delete next.meshSize;
+      delete next.meshBypassed;
+      try {
+        Object.assign(o, normalizeExtras(next), { corners: w.corners.map((p) => [...p]) });
+        if (!w.meshSize) delete o.meshSize;
+      } catch (e) {
+        return onStatus('That warp does not fit this output. ' + e.message);
+      }
+      syncForm();
+      changed();
+      onStatus('Pasted the warp onto ' + outputName(conf.selected) + '.');
+    }
+    if (action === 'copy-look') {
+      const o = output();
+      clipboard.copy('output-look', { tone: structuredClone(o.tone), feather: { ...o.feather } });
+      onStatus('Copied the edge blend and tone of ' + outputName(conf.selected) + '.');
+    }
+    if (action === 'paste-look') {
+      const look = clipboard.get('output-look');
+      if (!look?.tone || !look?.feather) return onStatus('Copy a blend and tone first.');
+      const o = output();
+      try {
+        const extras = normalizeExtras({ ...o, tone: look.tone });
+        if (!EDGES.every((edge) => within(look.feather[edge], 0, 0.5))) throw new Error('Edge blend out of range.');
+        o.tone = extras.tone;
+        o.feather = Object.fromEntries(EDGES.map((edge) => [edge, look.feather[edge]]));
+      } catch (e) {
+        return onStatus('Could not paste. ' + e.message);
+      }
+      syncForm();
+      changed();
+      onStatus('Pasted the edge blend and tone onto ' + outputName(conf.selected) + '.');
     }
     if (action === 'layout') {
       const overlap = role('overlap');

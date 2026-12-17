@@ -639,3 +639,9 @@ html:has(.prism-output),
   cursor: crosshair;
   touch-action: none;
 }
+.mp-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
