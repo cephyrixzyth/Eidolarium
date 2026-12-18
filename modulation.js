@@ -3,7 +3,7 @@
 // control in the studio, with its own range, invert, response curve and
 // pickup (soft takeover). Pure logic, so it can be unit tested in Node.
 import { cleanCurve, compileCurve } from './macro-curve.js';
-import { lfoHz, lfoValue, isAudioShape } from './performance-model.js';
+import { lfoHz, lfoValue, isAudioShape, followName } from './performance-model.js';
 
 // Continuous sources, read every frame rather than sent as messages.
 export const MOD_SOURCES = [
@@ -25,6 +25,8 @@ export const MOD_SOURCES = [
   ['lfo:4', 'LFO 4'],
   ['beat:beat', 'Beat ramp (0 to 1 each beat)'],
   ['beat:bar', 'Bar ramp (0 to 1 each bar)'],
+  ['audio:picture', 'Picture brightness'],
+  ['audio:motion', 'Picture motion'],
 ];
 const CONTINUOUS = new Map(MOD_SOURCES);
 export const isContinuous = (source) => CONTINUOUS.has(source);
@@ -140,7 +142,7 @@ export function sourceValue(source, ctx = {}) {
   if (kind === 'lfo') {
     const lfo = ctx.lfos?.[Number(name) - 1];
     if (!lfo) return 0;
-    if (isAudioShape(lfo.shape)) return sourceValue('audio:' + lfo.shape.slice(6), ctx);
+    if (isAudioShape(lfo.shape)) return sourceValue('audio:' + followName(lfo.shape), ctx);
     return (lfoValue(lfo.shape, (ctx.seconds || 0) * lfoHz(lfo, ctx.bpm || 120)) + 1) / 2;
   }
   if (kind === 'beat') {
