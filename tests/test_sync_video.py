@@ -401,6 +401,19 @@ class OscTempoTests(unittest.TestCase):
         self.assertIsNone(clean_command({"type": "clip", "layer": None, "slot": 2}))
         self.assertIsNone(clean_command({"type": "clip", "layer": True, "slot": 0}))
 
+    def test_phone_sensor_and_nudge_commands(self):
+        self.assertEqual(clean_command({"type": "sensor", "values": {"tiltX": 1.4, "padY": 0.25, "evil": 1}}),
+                         {"type": "sensor", "values": {"tiltX": 1.0, "padY": 0.25}})
+        self.assertIsNone(clean_command({"type": "sensor", "values": {"evil": 1}}))
+        self.assertIsNone(clean_command({"type": "sensor", "values": {"tiltX": "up"}}))
+        self.assertIsNone(clean_command({"type": "sensor", "values": [1]}))
+        self.assertEqual(clean_command({"type": "nudge", "dx": 1, "dy": 0, "px": 0.25}),
+                         {"type": "nudge", "dx": 1, "dy": 0, "px": 0.25, "corner": None})
+        self.assertEqual(clean_command({"type": "nudge", "dx": 0, "dy": -1, "corner": 3})["corner"], 3)
+        for bad in ({"dx": 0, "dy": 0}, {"dx": 2, "dy": 0}, {"dx": 1, "dy": 0, "px": 0}, {"dx": 1, "dy": 0, "px": 51},
+                    {"dx": 1, "dy": 0, "corner": 4}, {"dx": True, "dy": 0}):
+            self.assertIsNone(clean_command(dict(bad, type="nudge")), bad)
+
 
 class FakeNdi:
     def __init__(self):

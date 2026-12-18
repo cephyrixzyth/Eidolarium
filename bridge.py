@@ -50,6 +50,9 @@ REMOTE_FILES = {
     "mark.svg": "image/svg+xml",
 }
 TARGET_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+# Phone sensors, each 0..1: tilt left-right and forward-back, compass heading
+# (0 = north, going round clockwise) and the touch pad position.
+SENSOR_KEYS = ("tiltX", "tiltY", "compass", "padX", "padY")
 
 
 # ── Commands ────────────────────────────────────────────────────────────────
@@ -91,6 +94,18 @@ def clean_command(cmd):
             return {"type": "clip", "column": column} if index(column, MAX_CLIP_SLOTS) else None
         if index(layer, MAX_CLIP_LAYERS) and index(slot, MAX_CLIP_SLOTS) and not (layer is None and slot is not None):
             return {"type": "clip", "layer": layer, "slot": slot}
+        return None
+    if kind == "sensor" and isinstance(cmd.get("values"), dict):
+        values = {k: min(1.0, max(0.0, float(v))) for k, v in cmd["values"].items()
+                  if k in SENSOR_KEYS and number(v)}
+        return {"type": "sensor", "values": values} if values else None
+    if kind == "nudge":
+        # Move a projection corner by whole steps of px output pixels; corner None
+        # is the corner selected in the studio.
+        dx, dy, px, corner = cmd.get("dx"), cmd.get("dy"), cmd.get("px", 1), cmd.get("corner")
+        if dx in (-1, 0, 1) and dy in (-1, 0, 1) and (dx or dy) and number(px) and 0 < px <= 50 \
+                and (corner is None or corner in (0, 1, 2, 3)) and not isinstance(dx, bool) and not isinstance(dy, bool):
+            return {"type": "nudge", "dx": int(dx), "dy": int(dy), "px": float(px), "corner": corner}
         return None
     if kind == "beat":
         beat = cmd.get("beat")
