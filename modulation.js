@@ -27,6 +27,11 @@ export const MOD_SOURCES = [
   ['beat:bar', 'Bar ramp (0 to 1 each bar)'],
   ['audio:picture', 'Picture brightness'],
   ['audio:motion', 'Picture motion'],
+  ['audio:tiltX', 'Phone tilt left-right'],
+  ['audio:tiltY', 'Phone tilt forward-back'],
+  ['audio:compass', 'Phone compass'],
+  ['audio:padX', 'Phone pad X'],
+  ['audio:padY', 'Phone pad Y'],
 ];
 const CONTINUOUS = new Map(MOD_SOURCES);
 export const isContinuous = (source) => CONTINUOUS.has(source);

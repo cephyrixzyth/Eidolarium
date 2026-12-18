@@ -3232,6 +3232,8 @@ function mountConnections() {
       if (settings.get('tempo.detect')) settings.set('tempo.detect', false);
     },
     beat: markBeat,
+    sensor: (values) => perf?.sense?.(values),
+    nudge: (dx, dy, px, corner) => (projection ? projection.nudgeCorner(dx, dy, px, corner) : 'Projection mapping is not ready.'),
     // Clip layers from OSC, REST or the MCP server; returns an error message or ''.
     clip(layer, slot) {
       if (layer === null) return clipPlayer.stopAll(), '';

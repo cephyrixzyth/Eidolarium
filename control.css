@@ -282,3 +282,59 @@ footer {
     transform: none;
   }
 }
+
+/* Phone sensors and mapping nudge */
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.sensor-pad {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input);
+  touch-action: none;
+}
+.sensor-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+}
+.nudge-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.nudge-tools select {
+  min-height: 44px;
+  flex: 1;
+}
+.nudge-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  grid-template-rows: repeat(3, 56px);
+  gap: 6px;
+  justify-content: center;
+}
+#nudge-up {
+  grid-area: 1 / 2;
+}
+#nudge-left {
+  grid-area: 2 / 1;
+}
+#nudge-right {
+  grid-area: 2 / 3;
+}
+#nudge-down {
+  grid-area: 3 / 2;
+}

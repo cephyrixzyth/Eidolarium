@@ -51,6 +51,11 @@ export const SHAPES = [
   ['audio-hat', 'Follow hi-hat'],
   ['follow-picture', 'Follow picture brightness'],
   ['follow-motion', 'Follow picture motion'],
+  ['follow-tiltX', 'Follow phone tilt (left-right)'],
+  ['follow-tiltY', 'Follow phone tilt (forward-back)'],
+  ['follow-compass', 'Follow phone compass'],
+  ['follow-padX', 'Follow phone pad X'],
+  ['follow-padY', 'Follow phone pad Y'],
 ];
 // Follow shapes push the target up from its set value as their input gets
 // stronger, and leave it alone at rest. Rate and tempo sync do not apply to them.

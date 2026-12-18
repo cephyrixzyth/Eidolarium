@@ -700,6 +700,23 @@ export function createProjection({
     changed();
     return true;
   }
+  // Corner nudge from the phone: whole steps of px output pixels.
+  function nudgeCorner(dx, dy, px = 1, corner = null) {
+    const o = output();
+    if (!o?.corners) return 'There is no output to nudge.';
+    const i = Number.isInteger(corner) ? corner : selectedCorner;
+    if (!(i >= 0 && i < 4)) return 'There is no corner ' + (i + 1) + '.';
+    let w = 1920,
+      h = 1080;
+    try {
+      const win = windows.get(conf.selected)?.win;
+      if (win && !win.closed && win.innerWidth) [w, h] = [win.innerWidth, win.innerHeight];
+    } catch {
+      /* another origin */
+    }
+    const [x, y] = o.corners[i];
+    return editCorner(i, x + (dx * px) / w, y + (dy * px) / h) ? '' : 'That would fold the picture.';
+  }
   function closeExtra(count) {
     for (const [index, entry] of windows)
       if (index >= count) {
@@ -1000,5 +1017,5 @@ export function createProjection({
   window.addEventListener('pagehide', onPageHide);
   syncLayoutForm();
   syncForm();
-  return { renderFrame, serialize, restore, getSummary: summary, openSelected, openOutput, setGrid, dispose };
+  return { renderFrame, serialize, restore, getSummary: summary, openSelected, openOutput, setGrid, nudgeCorner, dispose };
 }
