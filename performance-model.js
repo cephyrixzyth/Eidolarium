@@ -34,6 +34,9 @@ export const SHAPES = [
   ['square', 'Square'],
   ['random', 'Random steps'],
   ['smooth', 'Smooth random'],
+  ['envelope', 'Envelope (hit, then fade)'],
+  ['swell', 'Swell (build, then drop)'],
+  ['bounce', 'Bounce'],
   ['audio-level', 'Follow audio level'],
   ['audio-bass', 'Follow bass'],
   ['audio-mid', 'Follow mids'],
@@ -46,12 +49,22 @@ export const SHAPES = [
   ['audio-kick', 'Follow kick drum'],
   ['audio-snare', 'Follow snare'],
   ['audio-hat', 'Follow hi-hat'],
+  ['follow-picture', 'Follow picture brightness'],
+  ['follow-motion', 'Follow picture motion'],
+  ['follow-tiltX', 'Follow phone tilt (left-right)'],
+  ['follow-tiltY', 'Follow phone tilt (forward-back)'],
+  ['follow-compass', 'Follow phone compass'],
+  ['follow-padX', 'Follow phone pad X'],
+  ['follow-padY', 'Follow phone pad Y'],
 ];
-// Audio shapes push the target up from its set value as the band gets louder,
-// and leave it alone in silence. Rate and tempo sync do not apply to them.
-export const isAudioShape = (shape) => typeof shape === 'string' && shape.startsWith('audio-');
+// Follow shapes push the target up from its set value as their input gets
+// stronger, and leave it alone at rest. Rate and tempo sync do not apply to them.
+// audio-* follow the music; follow-* follow the program picture (its brightness,
+// or how much it changes), measured into the same frame as the audio bands.
+export const isAudioShape = (shape) => typeof shape === 'string' && (shape.startsWith('audio-') || shape.startsWith('follow-'));
+export const followName = (shape) => shape.slice(shape.indexOf('-') + 1);
 const band = (audio, shape) => {
-  const v = audio ? audio[shape.slice(6)] : 0;
+  const v = audio ? audio[followName(shape)] : 0;
   return typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : 0;
 };
 // Beat-synced LFO cycle lengths in beats; '0' means free-running in hertz.
@@ -337,6 +350,7 @@ function hash(n) {
   return (x - Math.floor(x)) * 2 - 1;
 }
 
+const ENV_ATTACK = 0.05;
 // LFO output in [-1, 1] at a cycle position (cycles, may exceed 1).
 export function lfoValue(shape, cycles) {
   const p = cycles - Math.floor(cycles);
@@ -356,6 +370,14 @@ export function lfoValue(shape, cycles) {
         f = p * p * (3 - 2 * p);
       return hash(n) + (hash(n + 1) - hash(n)) * f;
     }
+    // A quick 5% attack to the top, then an exponential fall, like a pluck.
+    case 'envelope':
+      return p < ENV_ATTACK ? (2 * p) / ENV_ATTACK - 1 : 2 * Math.exp((-5 * (p - ENV_ATTACK)) / (1 - ENV_ATTACK)) - 1;
+    // A slow build over 90% of the cycle, then a quick drop back.
+    case 'swell':
+      return p < 0.9 ? 2 * (p / 0.9) ** 2 - 1 : 1 - (2 * (p - 0.9)) / 0.1;
+    case 'bounce':
+      return 2 * Math.abs(Math.sin(p * Math.PI)) - 1;
     default:
       return Math.sin(p * 2 * Math.PI);
   }
@@ -427,6 +449,21 @@ export const RED_STEP = 20;
 
 // pixels: RGBA bytes. Returns per-cell luminance (0..1, sRGB-weighted) and the
 // WCAG red value (R - G - B) x 320 where the cell is saturated red, else 0.
+// Picture follow values from frame cell brightness (frameCells().lum): mean
+// brightness, and motion as the mean change since the last sample, scaled so a
+// busy cut reads near 1. Both 0..1.
+export function pictureStats(lum, prev = null) {
+  const n = lum.length;
+  if (!n) return { picture: 0, motion: 0 };
+  let sum = 0,
+    diff = 0;
+  for (let i = 0; i < n; i++) {
+    sum += lum[i];
+    if (prev && prev.length === n) diff += Math.abs(lum[i] - prev[i]);
+  }
+  return { picture: clamp(sum / n, 0, 1), motion: prev && prev.length === n ? clamp((diff / n) * 4, 0, 1) : 0 };
+}
+
 export function frameCells(pixels) {
   const n = pixels.length >> 2;
   const lum = new Float32Array(n),

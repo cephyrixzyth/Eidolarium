@@ -459,3 +459,16 @@ test('studio waits for leadership, retries unchanged failed state, and previews 
   assert.equal(configPosts()[3].headers['X-Prism-Studio'], 'reconnected-tab');
   assert.equal(configPosts()[3].headers['X-Prism-Config-Revision'], '1');
 });
+
+test('phone sensors and corner nudges reach the studio', () => {
+  const seen = [];
+  const api = { sensor: (v) => seen.push(['sensor', v]), nudge: (...a) => (seen.push(['nudge', a]), '') };
+  assert.equal(routeCommand({ type: 'sensor', values: { padX: 0.5 } }, api), '');
+  assert.equal(routeCommand({ type: 'nudge', dx: 1, dy: 0, px: 0.25 }, api), '');
+  assert.deepEqual(seen, [
+    ['sensor', { padX: 0.5 }],
+    ['nudge', [1, 0, 0.25, null]],
+  ]);
+  assert.match(routeCommand({ type: 'sensor' }, api), /Unknown/);
+  assert.match(routeCommand({ type: 'nudge', dx: 1, dy: 0 }, {}), /Unknown/);
+});

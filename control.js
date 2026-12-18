@@ -117,6 +117,13 @@
       input.value = state[input.dataset.key];
       paint(input);
     }
+    const layers = Math.max(0, Math.min(32, state.clipLayers | 0));
+    const pick = $('media-layer');
+    if (pick.options.length !== layers + 1) {
+      const keep = pick.value;
+      pick.replaceChildren(new Option('Any layer', ''), ...Array.from({ length: layers }, (_, i) => new Option('Layer ' + (i + 1), String(i + 1))));
+      pick.value = Number(keep) <= layers ? keep : '';
+    }
     const macros = state.macros || [];
     const mk = macros.map((m) => m.name).join('|');
     if (mk !== macroKey) {
@@ -274,6 +281,126 @@
     $('login-error').textContent = message || '';
   }
   $('logout').addEventListener('click', () => logout(''));
+
+  // Media drop: photos in a format the studio may not read (HEIC) or very large
+  // ones are redrawn as a JPEG on the phone first.
+  const SENDABLE = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'];
+  async function asJpeg(file) {
+    const image = await createImageBitmap(file);
+    const s = Math.min(1, 2560 / Math.max(image.width, image.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(image.width * s);
+    c.height = Math.round(image.height * s);
+    c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+    return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('convert'))), 'image/jpeg', 0.88));
+  }
+  $('media-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = $('media-file').files[0];
+    if (!file) return toast('Pick a photo or video first.');
+    const button = $('media-send');
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    try {
+      let body = file,
+        type = (file.type || '').toLowerCase();
+      if (type.startsWith('image/') && (!SENDABLE.includes(type) || file.size > 8 * 1048576)) {
+        body = await asJpeg(file);
+        type = 'image/jpeg';
+      }
+      if (!SENDABLE.includes(type)) return toast('Send a photo, or an MP4, WebM or MOV video.');
+      const query = 'name=' + encodeURIComponent(file.name || 'Phone media') + '&layer=' + encodeURIComponent($('media-layer').value) + ($('media-show').checked ? '&show=1' : '');
+      const r = await fetch('/api/media?' + query, { method: 'POST', headers: { 'Content-Type': type, ...auth() }, body });
+      if (r.status === 401) return logout(refusedText());
+      if (!r.ok) return toast(r.status === 413 ? 'That file is too large.' : 'Eidolarium did not accept that file.');
+      toast('Sent ' + (file.name || 'the file') + '.');
+      $('media-file').value = '';
+    } catch {
+      toast('Could not send that file.');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Send';
+    }
+  });
+
+  // Phone sensors: tilt and compass from the motion sensors, and the touch pad,
+  // sent at most 15 times a second as values 0..1.
+  const sensed = {};
+  let sensorTimer = 0;
+  const unit = (v) => Math.min(1, Math.max(0, v));
+  function queueSensors(values) {
+    Object.assign(sensed, values);
+    if (sensorTimer) return;
+    sensorTimer = setTimeout(() => {
+      sensorTimer = 0;
+      const values = { ...sensed };
+      for (const k of Object.keys(sensed)) delete sensed[k];
+      send({ type: 'sensor', values });
+    }, 66);
+  }
+  function oriented(e) {
+    if (e.gamma === null && e.beta === null) return;
+    // gamma -90..90 is left-right, beta -180..180 is forward-back (held upright
+    // the phone reads about 0.5 on both); alpha is the compass, 0..360.
+    const values = { tiltX: unit((e.gamma + 90) / 180), tiltY: unit((e.beta + 180) / 360) };
+    const heading = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : typeof e.alpha === 'number' ? 360 - e.alpha : null;
+    if (heading !== null) values.compass = unit((((heading % 360) + 360) % 360) / 360);
+    $('sensor-read').textContent = 'Tilt ' + values.tiltX.toFixed(2) + ' / ' + values.tiltY.toFixed(2) + (values.compass !== undefined ? ' · compass ' + Math.round(values.compass * 360) + '°' : '');
+    queueSensors(values);
+  }
+  $('sensors-on').addEventListener('change', async (e) => {
+    if (!e.target.checked) return removeEventListener('deviceorientation', oriented);
+    // iPhone and iPad ask for permission, and only from a tap.
+    try {
+      if (typeof DeviceOrientationEvent?.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') {
+        e.target.checked = false;
+        return toast('Motion sensors were not allowed.');
+      }
+    } catch {}
+    if (typeof DeviceOrientationEvent === 'undefined') {
+      e.target.checked = false;
+      return toast('This browser has no motion sensors.');
+    }
+    addEventListener('deviceorientation', oriented);
+  });
+  const pad = $('sensor-pad');
+  function padAt(e) {
+    const box = pad.getBoundingClientRect();
+    const x = unit((e.clientX - box.left) / box.width),
+      y = unit((e.clientY - box.top) / box.height);
+    pad.firstElementChild.style.left = x * 100 + '%';
+    pad.firstElementChild.style.top = y * 100 + '%';
+    pad.setAttribute('aria-valuetext', Math.round(x * 100) + '% across, ' + Math.round(y * 100) + '% down');
+    // Pad Y reads upward, like a fader.
+    queueSensors({ padX: x, padY: 1 - y });
+  }
+  pad.addEventListener('pointerdown', (e) => {
+    pad.setPointerCapture(e.pointerId);
+    padAt(e);
+  });
+  pad.addEventListener('pointermove', (e) => {
+    if (pad.hasPointerCapture(e.pointerId)) padAt(e);
+  });
+
+  // Mapping nudge: each tap moves a corner by the chosen step, held taps repeat.
+  for (const b of document.querySelectorAll('.nudge-pad button')) {
+    let repeat = 0;
+    const nudge = () => {
+      const corner = $('nudge-corner').value;
+      send({ type: 'nudge', dx: Number(b.dataset.dx), dy: Number(b.dataset.dy), px: Number($('nudge-step').value), corner: corner === '' ? null : Number(corner) });
+    };
+    const stop = () => clearInterval(repeat);
+    b.addEventListener('pointerdown', () => {
+      nudge();
+      stop();
+      repeat = setInterval(nudge, 150);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(type, stop);
+    // Keyboard and switch access: a click with no pointer.
+    b.addEventListener('click', (e) => {
+      if (e.detail === 0) nudge();
+    });
+  }
   $('login').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('login-error').textContent = (await login()) || '';

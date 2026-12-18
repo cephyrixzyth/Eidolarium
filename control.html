@@ -86,6 +86,50 @@
         </form>
       </section>
 
+      <section aria-labelledby="media-h">
+        <h2 id="media-h">Send a photo or video</h2>
+        <p class="muted small">It goes into the next empty clip slot in Eidolarium. Photos become a short still clip.</p>
+        <form id="media-form" class="media-form">
+          <input id="media-file" type="file" accept="image/*,video/*" aria-label="Photo or video" />
+          <select id="media-layer" aria-label="Clip layer"><option value="">Any layer</option></select>
+          <label class="check"><input id="media-show" type="checkbox" /> Play it now</label>
+          <button id="media-send" type="submit">Send</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="sensors-h">
+        <h2 id="sensors-h">Phone sensors</h2>
+        <p class="muted small">Tilt, compass and the touch pad become sources for LFOs and links on the studio's Performance panel.</p>
+        <label class="check"><input id="sensors-on" type="checkbox" /> Send tilt and compass</label>
+        <div id="sensor-pad" class="sensor-pad" role="slider" aria-label="Touch pad" aria-valuetext="centre" tabindex="0"><span class="sensor-dot"></span></div>
+        <p id="sensor-read" class="muted small" aria-live="off"></p>
+      </section>
+
+      <section aria-labelledby="nudge-h">
+        <h2 id="nudge-h">Mapping nudge</h2>
+        <p class="muted small">Stand at the wall and move a corner of the selected projector output.</p>
+        <div class="nudge-tools">
+          <select id="nudge-corner" aria-label="Corner">
+            <option value="">Selected corner</option>
+            <option value="0">Top left</option>
+            <option value="1">Top right</option>
+            <option value="2">Bottom right</option>
+            <option value="3">Bottom left</option>
+          </select>
+          <select id="nudge-step" aria-label="Step">
+            <option value="0.25">0.25 px</option>
+            <option value="1" selected>1 px</option>
+            <option value="5">5 px</option>
+          </select>
+        </div>
+        <div class="nudge-pad">
+          <button id="nudge-up" data-dx="0" data-dy="-1" aria-label="Nudge up">▲</button>
+          <button id="nudge-left" data-dx="-1" data-dy="0" aria-label="Nudge left">◀</button>
+          <button id="nudge-right" data-dx="1" data-dy="0" aria-label="Nudge right">▶</button>
+          <button id="nudge-down" data-dx="0" data-dy="1" aria-label="Nudge down">▼</button>
+        </div>
+      </section>
+
       <section aria-labelledby="more-h">
         <details>
           <summary id="more-h">Every action</summary>
