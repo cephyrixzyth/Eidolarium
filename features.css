@@ -1170,6 +1170,7 @@ button.secondary {
 }
 .multiview-tile {
   margin: 0;
+  min-width: 0;
   display: grid;
   gap: 4px;
   font-size: 11px;
@@ -1326,4 +1327,33 @@ button.secondary {
   background: #242923;
   color: inherit;
   cursor: grab;
+}
+
+/* Configurable monitors (multiview.js) */
+.multiview-tile figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  min-width: 0;
+}
+.multiview-tile figcaption span {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.multiview-tile figcaption select {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+}
+.multiview-tile figcaption button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 4px;
+}
+.multiview-grid.checker canvas {
+  background: repeating-conic-gradient(#2a2a2a 0 25%, #4a4a4a 0 50%) 0 0 / 16px 16px;
 }
