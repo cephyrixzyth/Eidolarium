@@ -131,6 +131,8 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Multiview** (a Live stage panel, off until you tick *Show*): small live monitors of the program, deck B and every clip layer, at 5, 10 or 15 fps of their own, so one glance shows what each source is doing. Idle sources are dimmed. It pauses while the panel is collapsed, hidden or scrolled away, and can pop out to a second screen.
 
+Tick **Choose monitors** to pick the monitors yourself: each tile gets a source picker (program, deck B or one clip layer), ⧉ duplicates it and × removes it, **+ Monitor** adds one (up to 12), and the background can be black or checkered, which shows where a clip layer is see-through. The layout is kept on this computer.
+
 **Live sampler.** In *Clip layers*, pick a length (1, 2, 4 or 8 bars at the current tempo, up to two minutes) and press *Sample*: the program is recorded and lands in the first empty slot as a looping clip, ready to launch, re-trigger or loop-prep like any other.
 
 **Revisions** (in the sidebar) keeps versions of the show in this browser. Type a name and choose *Save revision* before a risky change; while the show changes, a checkpoint is also kept every 10 minutes (*Settings → Revisions* sets the interval and how many checkpoints to keep; named revisions are never pruned). *Restore* opens a version as the current show, and the show it replaces goes under *Restore previous*, so a restore can be undone. *Keep* names a checkpoint so it stays. Clips used by a revision are kept while the revision exists.

@@ -76,8 +76,23 @@ async function test() {
     }, null, { timeout: 5000 });
     assert.equal(await p.inputValue('#master-dimmer'), '0', 'the saved dimmer is unchanged');
     await p.uncheck('#lfo-1-on');
-    await p.selectOption('#lfo-1-shape', 'sine');
     await p.fill('#macro-1', '1');
+
+    // A picture-follow LFO reads the program's brightness: its meter leaves the
+    // left edge while the lit program plays.
+    await p.selectOption('#lfo-1-shape', 'follow-picture');
+    await p.selectOption('#lfo-1-target', 'control.hue');
+    await p.fill('#lfo-1-depth', '1');
+    await p.check('#lfo-1-on');
+    assert.equal(await p.textContent('.perf-lfo output'), 'picture');
+    await p.waitForFunction(() => {
+      const m = document.querySelector('.perf-lfo canvas');
+      const d = m.getContext('2d').getImageData(0, 0, m.width, m.height).data;
+      for (let x = 10; x < m.width; x++) if (d[(8 * m.width + x) * 4 + 3] > 0 && d[(8 * m.width + x) * 4] > 150) return true;
+      return false;
+    }, null, { timeout: 5000 });
+    await p.uncheck('#lfo-1-on');
+    await p.selectOption('#lfo-1-shape', 'sine');
 
     // A/B decks: cue a scene in B, fade over, take it live.
     const choice = await p.evaluate(() => {

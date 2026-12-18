@@ -25,6 +25,7 @@ import {
   createFlashGuard,
   createFlashMeter,
   frameCells,
+  pictureStats,
   describeSource,
   takeSnapshot,
   DECK_DEFAULTS,
@@ -704,7 +705,7 @@ export function createPerformance({
     const audio = isAudioShape(lfo.shape);
     r.rate.disabled = audio || lfo.sync !== '0';
     r.sync.disabled = audio;
-    r.rateOut.textContent = audio ? 'audio' : lfo.sync === '0' ? lfo.rate.toFixed(2) + ' Hz' : 'synced';
+    r.rateOut.textContent = audio ? (lfo.shape.startsWith('follow-') ? (/^follow-(picture|motion)$/.test(lfo.shape) ? 'picture' : 'phone') : 'audio') : lfo.sync === '0' ? lfo.rate.toFixed(2) + ' Hz' : 'synced';
     r.row.classList.toggle('active', lfo.on);
   }
   let meterAge = 0,
@@ -858,7 +859,38 @@ export function createPerformance({
     }, seconds * 1000 + 1500);
     return promise;
   }
+  // Picture follow: LFOs and bindings can follow the program's brightness or
+  // motion. Sampled about 15 times a second, only while something uses it.
+  let lookAt = -Infinity,
+    lastLum = null,
+    seen = null;
+  const usesPicture = () =>
+    store.lfos.some((l) => l.on && typeof l.shape === 'string' && l.shape.startsWith('follow-')) ||
+    store.bindings?.some((b) => b.source === 'audio:picture' || b.source === 'audio:motion');
+  function lookAtPicture(black, now) {
+    if (now - lookAt < 66) return;
+    lookAt = now;
+    if (!usesPicture()) {
+      lastLum = seen = null;
+      return;
+    }
+    const lum = black ? new Float32Array(32 * 18) : cells().lum;
+    seen = pictureStats(lum, lastLum);
+    lastLum = lum;
+    heard = { ...(heard || {}), ...seen };
+  }
+  // Phone sensors (tilt, compass, touch pad), 0..1, held at their last value.
+  let phone = null;
+  const SENSOR_NAMES = new Set(['tiltX', 'tiltY', 'compass', 'padX', 'padY']);
+  function sense(values) {
+    const next = { ...(phone || {}) };
+    for (const [k, v] of Object.entries(values || {}))
+      if (SENSOR_NAMES.has(k) && typeof v === 'number' && Number.isFinite(v)) next[k] = Math.min(1, Math.max(0, v));
+    phone = next;
+    heard = { ...(heard || {}), ...phone };
+  }
   function limit(black, now) {
+    lookAtPicture(black, now);
     const v = values();
     if (scan) {
       if (!black) scan.meter.add(cells(), now);
@@ -1610,8 +1642,9 @@ export function createPerformance({
     values,
     controls,
     tick,
+    sense,
     hear(audio) {
-      heard = audio;
+      heard = seen || phone ? { ...audio, ...seen, ...phone } : audio;
     },
     // After the program composite and before the master look.
     composite(time, audio, black, frozen, now) {

@@ -38,6 +38,34 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
       return d[0] > 150 && d[2] > 150 && d[1] < 100; // magenta
     }, null, { timeout: 10000 });
     assert.equal(await p.locator('#multiview-grid [data-source="clip-1"].idle').count(), 1);
+
+    // Configurable monitors: start from what is shown, change a source, duplicate,
+    // remove, add, switch to a checkered background; kept after a reload.
+    await p.check('#multiview-custom');
+    await p.locator('#multiview-src-1').waitFor();
+    assert.equal(await tiles.count(), 5, 'a custom layout starts from every source');
+    await p.selectOption('#multiview-src-1', 'clip-0');
+    await p.locator('#multiview-grid .multiview-tile').first().and(p.locator('[data-source="clip-0"]')).waitFor();
+    await p.click('#multiview-dup-1');
+    assert.equal(await tiles.count(), 6);
+    assert.equal(await p.locator('#multiview-grid [data-source="clip-0"]').count(), 3, 'clip-0 shown twice plus its own tile');
+    for (let i = 6; i > 2; i--) await p.click('#multiview-del-' + i);
+    assert.equal(await tiles.count(), 2);
+    await p.click('#multiview-add');
+    assert.equal(await tiles.count(), 3);
+    assert.equal(await tiles.nth(2).getAttribute('data-source'), 'program');
+    await p.selectOption('#multiview-bg', 'checker');
+    assert.ok(await p.evaluate(() => document.getElementById('multiview-grid').classList.contains('checker')));
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.monitors.v1')));
+    assert.deepEqual(saved, { custom: true, tiles: ['clip-0', 'clip-0', 'program'], bg: 'checker' });
+    await p.reload();
+    await waitForStudio(p);
+    await p.locator('#multiview-panel').scrollIntoViewIfNeeded();
+    await p.check('#multiview-on');
+    await tiles.first().waitFor();
+    assert.equal(await tiles.count(), 3);
+    assert.equal(await p.inputValue('#multiview-src-3'), 'program');
+
     assert.deepEqual(errors, []);
     console.log('multiview smoke: ok');
   } finally {

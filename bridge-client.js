@@ -62,6 +62,16 @@ export function routeCommand(cmd, api) {
       if (!api.clip) return 'Unknown command.';
       if (Number.isInteger(cmd.column)) return api.clipColumn ? api.clipColumn(cmd.column) : 'Unknown command.';
       return api.clip(cmd.layer ?? null, cmd.slot ?? null);
+    case 'sensor':
+      if (!api.sensor || !cmd.values || typeof cmd.values !== 'object') return 'Unknown command.';
+      api.sensor(cmd.values);
+      return '';
+    case 'media':
+      if (!api.media || typeof cmd.id !== 'string') return 'Unknown command.';
+      return api.media(cmd);
+    case 'nudge':
+      if (!api.nudge) return 'Unknown command.';
+      return api.nudge(cmd.dx, cmd.dy, cmd.px, cmd.corner ?? null);
     case 'beat':
       if (!api.beat) return 'Unknown command.';
       api.beat(Number.isInteger(cmd.beat) ? cmd.beat : null);

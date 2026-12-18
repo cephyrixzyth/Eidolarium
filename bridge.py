@@ -23,6 +23,7 @@ import http.server
 import ipaddress
 import json
 import math
+import os
 import pathlib
 import secrets
 import select
@@ -50,6 +51,21 @@ REMOTE_FILES = {
     "mark.svg": "image/svg+xml",
 }
 TARGET_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+# Phone sensors, each 0..1: tilt left-right and forward-back, compass heading
+# (0 = north, going round clockwise) and the touch pad position.
+SENSOR_KEYS = ("tiltX", "tiltY", "compass", "padX", "padY")
+# Phone media drop: photos and videos sent from the phone remote wait here
+# until the studio collects them into a clip slot.
+PHONE_MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime")
+PHONE_MEDIA_KEEP = 3
+
+
+def phone_media_limit():
+    try:
+        mb = float(os.environ.get("PRISM_PHONE_MEDIA_MB", "100"))
+    except ValueError:
+        mb = 100
+    return int(max(1, min(mb, 1024)) * 1048576)
 
 
 # ── Commands ────────────────────────────────────────────────────────────────
@@ -91,6 +107,26 @@ def clean_command(cmd):
             return {"type": "clip", "column": column} if index(column, MAX_CLIP_SLOTS) else None
         if index(layer, MAX_CLIP_LAYERS) and index(slot, MAX_CLIP_SLOTS) and not (layer is None and slot is not None):
             return {"type": "clip", "layer": layer, "slot": slot}
+        return None
+    if kind == "sensor" and isinstance(cmd.get("values"), dict):
+        values = {k: min(1.0, max(0.0, float(v))) for k, v in cmd["values"].items()
+                  if k in SENSOR_KEYS and number(v)}
+        return {"type": "sensor", "values": values} if values else None
+    if kind == "nudge":
+        # Move a projection corner by whole steps of px output pixels; corner None
+        # is the corner selected in the studio.
+        dx, dy, px, corner = cmd.get("dx"), cmd.get("dy"), cmd.get("px", 1), cmd.get("corner")
+        if dx in (-1, 0, 1) and dy in (-1, 0, 1) and (dx or dy) and number(px) and 0 < px <= 50 \
+                and (corner is None or corner in (0, 1, 2, 3)) and not isinstance(dx, bool) and not isinstance(dy, bool):
+            return {"type": "nudge", "dx": int(dx), "dy": int(dy), "px": float(px), "corner": corner}
+        return None
+    if kind == "media":
+        mid, name, mime, layer = cmd.get("id"), cmd.get("name"), cmd.get("mime"), cmd.get("layer")
+        if isinstance(mid, str) and len(mid) == 16 and set(mid) <= set("0123456789abcdef") \
+                and isinstance(name, str) and 0 < len(name) <= 128 and mime in PHONE_MEDIA_TYPES \
+                and (layer is None or (isinstance(layer, int) and not isinstance(layer, bool) and 0 <= layer < MAX_CLIP_LAYERS)):
+            return {"type": "media", "id": mid, "name": name, "mime": mime, "layer": layer,
+                    "show": bool(cmd.get("show", False))}
         return None
     if kind == "beat":
         beat = cmd.get("beat")
@@ -451,6 +487,7 @@ class Hub:
         self.studio_port = studio_port
         self.cond = threading.Condition()
         self.commands = collections.deque(maxlen=256)
+        self.phone_media = collections.OrderedDict()
         self.seq = 0
         self.state = {}
         self.state_version = 0
@@ -566,6 +603,23 @@ class Hub:
             self.commands.append((self.seq, dict(cmd, source=source)))
             self.cond.notify_all()
         return True
+
+    def add_phone_media(self, data, mime, name, layer=None, show=False):
+        """Keep a photo or video from the phone and tell the studio to collect it."""
+        mid = secrets.token_hex(8)
+        with self.cond:
+            media = self.phone_media
+            media[mid] = (mime, data)
+            while len(media) > PHONE_MEDIA_KEEP:
+                media.popitem(last=False)
+        if not self.push({"type": "media", "id": mid, "name": name, "mime": mime, "layer": layer, "show": show}, "remote"):
+            self.take_phone_media(mid)
+            return None
+        return mid
+
+    def take_phone_media(self, mid):
+        with self.cond:
+            return self.phone_media.pop(mid, None)
 
     def request_snapshot(self, width, timeout=4.0):
         """Ask the studio in charge for a JPEG of the program, `width` pixels wide.
@@ -1179,6 +1233,20 @@ class StudioApi:
                     send_json(self, {"error": "This studio tab is not in charge of the bridge."}, code)
                 else:
                     send_json(self, {"error": "A newer bridge configuration is already active."}, code)
+        elif method == "GET" and path.startswith("/api/phone-media/"):
+            item = hub.take_phone_media(path.rsplit("/", 1)[1])
+            if self.headers.get("X-Prism-Bridge") != "1":
+                send_json(self, {"error": "Phone media requires a studio request."}, 403)
+            elif item is None:
+                send_json(self, {"error": "That media is gone. Send it again from the phone."}, 404)
+            else:
+                mime, data = item
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
         elif method == "GET" and path == "/api/snapshot.jpg":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:
@@ -1420,6 +1488,25 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return self.wfile.write(data)
         return self.send_error(404, "Not found")
 
+    def receive_media(self):
+        """A photo or video from the phone, into the next free clip slot."""
+        mime = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        if mime not in PHONE_MEDIA_TYPES:
+            return send_json(self, {"error": "Send a JPEG, PNG or WebP photo, or an MP4, WebM or MOV video."}, 415)
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        name = "".join(ch for ch in (query.get("name") or ["Phone media"])[0] if ch.isprintable())[:128].strip() or "Phone media"
+        try:
+            layer = int((query.get("layer") or [""])[0]) - 1
+        except ValueError:
+            layer = None
+        if layer is not None and not 0 <= layer < MAX_CLIP_LAYERS:
+            layer = None
+        data = read_body(self, phone_media_limit())
+        if not data:
+            return send_json(self, {"error": "The file is empty or too large."}, 413)
+        mid = self.server.hub.add_phone_media(data, mime, name, layer, (query.get("show") or ["0"])[0] == "1")
+        return send_json(self, {"ok": bool(mid)}, 200 if mid else 400)
+
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/api/sign-in":
@@ -1429,6 +1516,10 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             if store is not None:
                 store.end_session(self.credential("X-Prism-Token", "token"))
             return send_json(self, {"ok": True})
+        if path == "/api/media":
+            if not self.pin_ok():
+                return self.refused()
+            return self.receive_media()
         if path != "/api/command":
             return self.send_error(404, "Not found")
         if not self.pin_ok():
