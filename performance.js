@@ -25,6 +25,7 @@ import {
   createFlashGuard,
   createFlashMeter,
   frameCells,
+  pictureStats,
   describeSource,
   takeSnapshot,
   DECK_DEFAULTS,
@@ -704,7 +705,7 @@ export function createPerformance({
     const audio = isAudioShape(lfo.shape);
     r.rate.disabled = audio || lfo.sync !== '0';
     r.sync.disabled = audio;
-    r.rateOut.textContent = audio ? 'audio' : lfo.sync === '0' ? lfo.rate.toFixed(2) + ' Hz' : 'synced';
+    r.rateOut.textContent = audio ? (lfo.shape.startsWith('follow-') ? 'picture' : 'audio') : lfo.sync === '0' ? lfo.rate.toFixed(2) + ' Hz' : 'synced';
     r.row.classList.toggle('active', lfo.on);
   }
   let meterAge = 0,
@@ -858,7 +859,28 @@ export function createPerformance({
     }, seconds * 1000 + 1500);
     return promise;
   }
+  // Picture follow: LFOs and bindings can follow the program's brightness or
+  // motion. Sampled about 15 times a second, only while something uses it.
+  let lookAt = -Infinity,
+    lastLum = null,
+    seen = null;
+  const usesPicture = () =>
+    store.lfos.some((l) => l.on && typeof l.shape === 'string' && l.shape.startsWith('follow-')) ||
+    store.bindings?.some((b) => b.source === 'audio:picture' || b.source === 'audio:motion');
+  function lookAtPicture(black, now) {
+    if (now - lookAt < 66) return;
+    lookAt = now;
+    if (!usesPicture()) {
+      lastLum = seen = null;
+      return;
+    }
+    const lum = black ? new Float32Array(32 * 18) : cells().lum;
+    seen = pictureStats(lum, lastLum);
+    lastLum = lum;
+    heard = { ...(heard || {}), ...seen };
+  }
   function limit(black, now) {
+    lookAtPicture(black, now);
     const v = values();
     if (scan) {
       if (!black) scan.meter.add(cells(), now);
@@ -1611,7 +1633,7 @@ export function createPerformance({
     controls,
     tick,
     hear(audio) {
-      heard = audio;
+      heard = seen ? { ...audio, ...seen } : audio;
     },
     // After the program composite and before the master look.
     composite(time, audio, black, frozen, now) {
