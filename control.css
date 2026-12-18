@@ -338,3 +338,12 @@ label.check {
 #nudge-down {
   grid-area: 3 / 2;
 }
+
+.media-form {
+  display: grid;
+  gap: 8px;
+}
+.media-form input[type='file'],
+.media-form select {
+  min-height: 44px;
+}

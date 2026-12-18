@@ -66,6 +66,9 @@ export function routeCommand(cmd, api) {
       if (!api.sensor || !cmd.values || typeof cmd.values !== 'object') return 'Unknown command.';
       api.sensor(cmd.values);
       return '';
+    case 'media':
+      if (!api.media || typeof cmd.id !== 'string') return 'Unknown command.';
+      return api.media(cmd);
     case 'nudge':
       if (!api.nudge) return 'Unknown command.';
       return api.nudge(cmd.dx, cmd.dy, cmd.px, cmd.corner ?? null);

@@ -120,9 +120,23 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       if (opts) asset = { ...asset, opts };
       edit((g) => (g.layers[layer].slots[slot] = asset));
       notify(asset.name + ' is in layer ' + (layer + 1) + ', slot ' + (slot + 1) + '.');
+      return true;
     } catch (e) {
       notify('Could not add that video. ' + e.message);
+      return false;
     }
+  }
+  // Into the first empty slot of a layer (or of any layer); returns
+  // [layer, slot], or null when the grid is full or storing failed.
+  async function place(f, layer = null) {
+    const grid = getGrid();
+    const order = layer === null ? grid.layers.map((_, i) => i) : [layer];
+    for (const l of order) {
+      const slot = grid.layers[l]?.slots.findIndex((a) => !a) ?? -1;
+      if (slot >= 0) return (await fill(l, slot, f)) ? [l, slot] : null;
+    }
+    notify((layer === null ? 'The clip grid' : 'Layer ' + (layer + 1)) + ' has no empty slot for ' + f.name + '.');
+    return null;
   }
   file.onchange = () => {
     const f = file.files[0];
@@ -588,5 +602,5 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   launch.onchange = () => edit((g) => (g.launch = launch.value));
   stopAll.onclick = () => player.stopAll();
   render();
-  return { render, element: panel };
+  return { render, place, element: panel };
 }

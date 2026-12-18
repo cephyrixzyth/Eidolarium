@@ -65,6 +65,28 @@ const remotePort = 20000 + Math.floor(Math.random() * 20000);
     await r.locator('#nudge-right').focus();
     await r.keyboard.press('Enter');
     await p.waitForFunction((b) => Math.abs(parseFloat(document.querySelector('[data-pin]').style.left) - b - (5 / 1920) * 100) < 1e-6, before, { timeout: 5000 });
+
+    // Media drop: a photo from the phone becomes a still clip in layer 2 and plays.
+    await p.evaluate(() => (location.hash = '#stage'));
+    const png = await r.evaluate(async () => {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 48;
+      const g = c.getContext('2d');
+      g.fillStyle = '#00ff00';
+      g.fillRect(0, 0, 64, 48);
+      const b = await new Promise((res) => c.toBlob(res, 'image/png'));
+      return [...new Uint8Array(await b.arrayBuffer())];
+    });
+    await r.locator('#media-layer option[value="2"]').waitFor({ state: 'attached' });
+    await r.setInputFiles('#media-file', { name: 'wall.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+    await r.selectOption('#media-layer', '2');
+    await r.check('#media-show');
+    await r.click('#media-send');
+    await r.locator('#toast', { hasText: 'Sent wall.png' }).waitFor();
+    await p.locator('#clip-2-1.playing').waitFor({ timeout: 20000 });
+    assert.equal(await p.getAttribute('#clip-2-1', 'title'), 'wall.webm');
+
     assert.deepEqual(errors, []);
     console.log('phone sensors smoke: ok');
   } finally {
