@@ -304,6 +304,50 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class PhoneMediaTests(unittest.TestCase):
+    """Phone media drop: the remote posts a file, the studio collects it once."""
+
+    def setUp(self):
+        self.hub = bridge.Hub(0)
+        self.hub.accounts = None
+        self.server = bridge.RemoteServer(("127.0.0.1", 0), bridge.RemoteHandler, self.hub)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.hub.close()
+
+    def post(self, path, body, kind, pin=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.request("POST", path, body=body, headers={"Content-Type": kind, "X-Prism-Pin": pin or self.hub.pin})
+            r = conn.getresponse()
+            return r.status, json.loads(r.read())
+        finally:
+            conn.close()
+
+    def test_media_is_queued_for_the_studio(self):
+        jpeg = b"\xff\xd8\xff" + b"x" * 100
+        self.assertEqual(self.post("/api/media?name=wall.heic&layer=2&show=1", jpeg, "image/jpeg")[0], 200)
+        seq, cmd = self.hub.commands[-1]
+        self.assertEqual(cmd["type"], "media")
+        self.assertEqual((cmd["name"], cmd["mime"], cmd["layer"], cmd["show"], cmd["source"]), ("wall.heic", "image/jpeg", 1, True, "remote"))
+        self.assertEqual(self.hub.take_phone_media(cmd["id"]), ("image/jpeg", jpeg))
+        self.assertIsNone(self.hub.take_phone_media(cmd["id"]), "collected once")
+
+    def test_media_is_checked(self):
+        self.assertEqual(self.post("/api/media", b"x", "image/jpeg", pin="nope")[0], 401)
+        self.assertEqual(self.post("/api/media", b"x", "text/html")[0], 415)
+        self.assertEqual(self.post("/api/media", b"", "video/mp4")[0], 413)
+        for _ in range(5):
+            self.post("/api/media?layer=99", b"v", "video/mp4")
+        self.assertEqual(len(self.hub.phone_media), bridge.PHONE_MEDIA_KEEP)
+        self.assertIsNone(self.hub.commands[-1][1]["layer"])
+        self.assertIsNone(bridge.clean_command({"type": "media", "id": "../../etc", "name": "x", "mime": "image/jpeg"}))
+
+
 class LanBridgeTests(unittest.TestCase):
     """LAN bridge mode: signed-in pages on other computers may use the bridge, nobody else."""
 

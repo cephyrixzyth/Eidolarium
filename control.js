@@ -117,6 +117,13 @@
       input.value = state[input.dataset.key];
       paint(input);
     }
+    const layers = Math.max(0, Math.min(32, state.clipLayers | 0));
+    const pick = $('media-layer');
+    if (pick.options.length !== layers + 1) {
+      const keep = pick.value;
+      pick.replaceChildren(new Option('Any layer', ''), ...Array.from({ length: layers }, (_, i) => new Option('Layer ' + (i + 1), String(i + 1))));
+      pick.value = Number(keep) <= layers ? keep : '';
+    }
     const macros = state.macros || [];
     const mk = macros.map((m) => m.name).join('|');
     if (mk !== macroKey) {
@@ -274,6 +281,47 @@
     $('login-error').textContent = message || '';
   }
   $('logout').addEventListener('click', () => logout(''));
+
+  // Media drop: photos in a format the studio may not read (HEIC) or very large
+  // ones are redrawn as a JPEG on the phone first.
+  const SENDABLE = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'];
+  async function asJpeg(file) {
+    const image = await createImageBitmap(file);
+    const s = Math.min(1, 2560 / Math.max(image.width, image.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(image.width * s);
+    c.height = Math.round(image.height * s);
+    c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+    return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('convert'))), 'image/jpeg', 0.88));
+  }
+  $('media-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = $('media-file').files[0];
+    if (!file) return toast('Pick a photo or video first.');
+    const button = $('media-send');
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    try {
+      let body = file,
+        type = (file.type || '').toLowerCase();
+      if (type.startsWith('image/') && (!SENDABLE.includes(type) || file.size > 8 * 1048576)) {
+        body = await asJpeg(file);
+        type = 'image/jpeg';
+      }
+      if (!SENDABLE.includes(type)) return toast('Send a photo, or an MP4, WebM or MOV video.');
+      const query = 'name=' + encodeURIComponent(file.name || 'Phone media') + '&layer=' + encodeURIComponent($('media-layer').value) + ($('media-show').checked ? '&show=1' : '');
+      const r = await fetch('/api/media?' + query, { method: 'POST', headers: { 'Content-Type': type, ...auth() }, body });
+      if (r.status === 401) return logout(refusedText());
+      if (!r.ok) return toast(r.status === 413 ? 'That file is too large.' : 'Eidolarium did not accept that file.');
+      toast('Sent ' + (file.name || 'the file') + '.');
+      $('media-file').value = '';
+    } catch {
+      toast('Could not send that file.');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Send';
+    }
+  });
 
   // Phone sensors: tilt and compass from the motion sensors, and the touch pad,
   // sent at most 15 times a second as values 0..1.

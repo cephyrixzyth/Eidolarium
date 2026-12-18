@@ -71,6 +71,7 @@ import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
+import { receivePhoneMedia } from './phone-media.js';
 import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
@@ -3233,6 +3234,16 @@ function mountConnections() {
     },
     beat: markBeat,
     sensor: (values) => perf?.sense?.(values),
+    // A photo or video from the phone remote, into the next empty clip slot.
+    media(cmd) {
+      if (!clipUi?.place) return 'The clip grid is not ready.';
+      notify('Receiving ' + cmd.name + ' from the phone…');
+      receivePhoneMedia(cmd, {
+        place: (file, layer) => clipUi.place(file, layer),
+        trigger: (layer, slot) => clipPlayer.trigger(state.clipGrid, layer, slot),
+      }).catch((e) => notify('Could not add ' + cmd.name + ' from the phone. ' + e.message));
+      return '';
+    },
     nudge: (dx, dy, px, corner) => (projection ? projection.nudgeCorner(dx, dy, px, corner) : 'Projection mapping is not ready.'),
     // Clip layers from OSC, REST or the MCP server; returns an error message or ''.
     clip(layer, slot) {
