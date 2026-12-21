@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import pathlib
 import re
@@ -30,10 +31,16 @@ import threading
 import time
 import urllib.parse
 
+from web_guard import client_address
+
 SESSION_COOKIE = "prism_session"
 # Not a credential: lets the studio page keep each person's in-browser copy apart.
 USER_COOKIE = "prism_user"
 SESSION_DAYS = 30
+# A sign-in not used for this long ends early. Two weeks, so a studio that is
+# opened for a weekly show stays signed in.
+SESSION_IDLE = 14 * 86400
+SESSION_TOUCH = 5 * 60  # how often a sign-in's last use is written down
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$")
 MIN_PASSWORD = 8
 MAX_PASSWORD = 256
@@ -61,9 +68,14 @@ def _mib_setting(name, default):
 
 MAX_CLIP_BYTES = _mib_setting("PRISM_CLIP_MAX_MB", 2048)
 MAX_USER_CLIP_BYTES = _mib_setting("PRISM_CLIP_QUOTA_MB", 20480)
-# Failed sign-ins: this many per name, or per address, within the window, then a pause.
+# Failed sign-ins: this many per name within the window, then a pause for that name.
+# One address pauses as a whole only after several times as many, so one person's
+# wrong passwords do not lock out everyone behind the same address.
 FAIL_LIMIT = 8
 FAIL_WINDOW = 15 * 60
+ADDRESS_FAIL_LIMIT = 5 * FAIL_LIMIT
+FAIL_WARN = 3           # say how many tries are left from here on
+MAX_FAIL_KEYS = 10000
 SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1}
 
 # Reachable without signing in: the sign-in page and what it needs.
@@ -73,9 +85,35 @@ PUBLIC_API = frozenset(("/account/status", "/account/login", "/account/setup", "
 
 
 class AccountError(Exception):
-    def __init__(self, message, status=400):
+    def __init__(self, message, status=400, retry_after=None):
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after
+
+
+def describe_wait(seconds):
+    if seconds < 60:
+        return "%d second%s" % (seconds, "" if seconds == 1 else "s")
+    minutes = math.ceil(seconds / 60)
+    return "%d minute%s" % (minutes, "" if minutes == 1 else "s")
+
+
+def paused(seconds):
+    seconds = max(1, math.ceil(seconds))
+    return AccountError("Too many failed sign-ins. Try again in %s." % describe_wait(seconds), 429, seconds)
+
+
+def device_name(agent):
+    """A short name for the browser in a User-Agent header, such as "Chrome on Windows"."""
+    agent = agent or ""
+    browser = next((name for mark, name in (
+        ("OBS/", "OBS"), ("OculusBrowser", "Quest Browser"), ("Edg", "Edge"), ("OPR/", "Opera"),
+        ("SamsungBrowser", "Samsung Internet"), ("Firefox/", "Firefox"), ("FxiOS", "Firefox"),
+        ("CriOS", "Chrome"), ("Chrome/", "Chrome"), ("Safari/", "Safari")) if mark in agent), "Browser")
+    system = next((name for mark, name in (
+        ("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"),
+        ("CrOS", "ChromeOS"), ("Mac OS X", "Mac"), ("Linux", "Linux")) if mark in agent), "")
+    return browser + (" on " + system if system else "")
 
 
 def default_path():
@@ -204,10 +242,31 @@ class AccountStore:
                 PRIMARY KEY (user_id, hash)
             );
         """)
+        self._add_session_columns()
         self.clip_root = (pathlib.Path(tempfile.mkdtemp(prefix="prism-clips-")) if self.path == ":memory:"
                           else pathlib.Path(self.path).parent / "clips")
         self.failures = {}
+        self.fail_lock = threading.Lock()
         self.setup_code = None
+        self.log = lambda message: None
+        self.proxy_hint = False  # said once
+
+    def _add_session_columns(self):
+        """Accounts files from before the signed-in devices list lack these. Sign-ins
+        already in them carry on, counted as used now."""
+        have = {row[1] for row in self.db.execute("PRAGMA table_info(sessions)")}
+        if "sid" in have:
+            return
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            for column in ("sid TEXT", "created REAL", "seen REAL", "device TEXT NOT NULL DEFAULT ''"):
+                self.db.execute("ALTER TABLE sessions ADD COLUMN " + column)
+            self.db.execute("UPDATE sessions SET sid = lower(hex(randomblob(16))), created = expires - ?, seen = ?",
+                            (SESSION_DAYS * 86400, self.now()))
+            self.db.execute("COMMIT")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
 
     def close(self):
         with self.lock:
@@ -300,32 +359,72 @@ class AccountStore:
 
     # Sign-in
 
-    def throttled(self, keys):
+    def _recent(self, key):
+        """Failures for a key within the window. Call with fail_lock held."""
         cutoff = self.now() - FAIL_WINDOW
-        for key in keys:
-            stamps = [t for t in self.failures.get(key, ()) if t > cutoff]
+        stamps = [t for t in self.failures.get(key, ()) if t > cutoff]
+        if stamps:
             self.failures[key] = stamps
-            if len(stamps) >= FAIL_LIMIT:
-                return True
-        return False
+        else:
+            self.failures.pop(key, None)
+        return stamps
+
+    def _wait(self, key, limit):
+        """Seconds until a key may try again; 0 when it may now. Call with fail_lock held."""
+        stamps = self._recent(key)
+        return stamps[-limit] + FAIL_WINDOW - self.now() if len(stamps) >= limit else 0
+
+    def _start_attempt(self, name_key, client_key):
+        """Count a try as failed before the password is checked, so tries sent side
+        by side cannot slip past the limit. login() takes it back on success."""
+        with self.fail_lock:
+            wait = max(self._wait(name_key, FAIL_LIMIT), self._wait(client_key, ADDRESS_FAIL_LIMIT))
+            if wait > 0:
+                raise paused(wait)
+            if len(self.failures) >= MAX_FAIL_KEYS:
+                for key in list(self.failures):
+                    self._recent(key)
+                while len(self.failures) >= MAX_FAIL_KEYS:
+                    self.failures.pop(next(iter(self.failures)))
+            stamp = self.now()
+            self.failures.setdefault(name_key, []).append(stamp)
+            self.failures.setdefault(client_key, []).append(stamp)
+            return stamp, FAIL_LIMIT - len(self.failures[name_key])
 
     def login(self, name, password, client=""):
-        keys = ["name:" + (name or "").lower()[:64], "client:" + client]
-        if self.throttled(keys):
-            raise AccountError("Too many failed sign-ins. Wait a few minutes and try again.", 429)
+        name = name if isinstance(name, str) else ""
+        name_key, client_key = "name:" + name.lower()[:64], "client:" + client
+        shown = "%r from %s" % (name[:64], client or "an unknown address")
+        try:
+            stamp, left = self._start_attempt(name_key, client_key)
+        except AccountError:
+            self.log("Sign-in paused for " + shown + ".")
+            raise
         if not self.verify(name, password):
-            for key in keys:
-                self.failures.setdefault(key, []).append(self.now())
-            raise AccountError("Wrong name or password.", 403)
-        self.failures.pop(keys[0], None)
+            self.log("Failed sign-in for " + shown + ".")
+            if left <= 0:
+                raise paused(FAIL_WINDOW)
+            message = "Wrong name or password."
+            if left <= FAIL_WARN:
+                message += " %d %s left before sign-in pauses for %s." % (
+                    left, "try" if left == 1 else "tries", describe_wait(FAIL_WINDOW))
+            raise AccountError(message, 403)
+        with self.fail_lock:
+            self.failures.pop(name_key, None)
+            stamps = self.failures.get(client_key)
+            if stamps and stamp in stamps:
+                stamps.remove(stamp)
+        self.log("Signed in: " + shown + ".")
         return self.user(name)
 
-    def start_session(self, user):
+    def start_session(self, user, device=""):
         token = secrets.token_urlsafe(32)
+        now = self.now()
         with self.lock:
-            self.db.execute("DELETE FROM sessions WHERE expires < ?", (self.now(),))
-            self.db.execute("INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)",
-                            (self._token_key(token), user["id"], self.now() + SESSION_DAYS * 86400))
+            self.db.execute("DELETE FROM sessions WHERE expires <= ? OR seen <= ?", (now, now - SESSION_IDLE))
+            self.db.execute("INSERT INTO sessions (token, user_id, expires, sid, created, seen, device) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (self._token_key(token), user["id"], now + SESSION_DAYS * 86400,
+                             secrets.token_hex(16), now, now, device[:80]))
         return token
 
     @staticmethod
@@ -336,12 +435,37 @@ class AccountStore:
     def session_user(self, token):
         if not token or len(token) > 128:
             return None
-        rows = self._q("""SELECT u.id, u.name, u.admin, u.created FROM sessions s JOIN users u ON u.id = s.user_id
-                          WHERE s.token = ? AND s.expires > ?""", (self._token_key(token), self.now()))
+        now, key = self.now(), self._token_key(token)
+        rows = self._q("""SELECT u.id, u.name, u.admin, u.created, s.seen FROM sessions s JOIN users u ON u.id = s.user_id
+                          WHERE s.token = ? AND s.expires > ? AND s.seen > ?""", (key, now, now - SESSION_IDLE))
         if not rows:
             return None
-        uid, name, admin, created = rows[0]
+        uid, name, admin, created, seen = rows[0]
+        if now - seen > SESSION_TOUCH:
+            self._q("UPDATE sessions SET seen = ? WHERE token = ?", (now, key))
         return {"id": uid, "name": name, "admin": bool(admin), "created": created}
+
+    def sessions(self, user, token=None):
+        """This person's sign-ins, latest use first. Ids name a sign-in; they do not open one."""
+        now, current = self.now(), self._token_key(token) if token else ""
+        rows = self._q("""SELECT sid, token, device, created, seen, expires FROM sessions
+                          WHERE user_id = ? AND expires > ? AND seen > ? ORDER BY seen DESC, created DESC""",
+                       (user["id"], now, now - SESSION_IDLE))
+        return [{"id": i, "current": t == current, "device": d, "created": c, "seen": s, "expires": e}
+                for i, t, d, c, s, e in rows]
+
+    def end_session_id(self, user, sid):
+        """End one of this person's sign-ins."""
+        with self.lock:
+            gone = self.db.execute("DELETE FROM sessions WHERE user_id = ? AND sid = ?",
+                                   (user["id"], sid if isinstance(sid, str) else "")).rowcount
+        if not gone:
+            raise AccountError("That device is already signed out.", 404)
+
+    def end_other_sessions(self, user, token):
+        with self.lock:
+            return self.db.execute("DELETE FROM sessions WHERE user_id = ? AND token != ?",
+                                   (user["id"], self._token_key(token or ""))).rowcount
 
     def end_session(self, token):
         if token:
@@ -477,10 +601,12 @@ class AccountApi:
     """Mixed into the web handler. Does nothing while `accounts` is None."""
 
     accounts = None
+    # Reverse proxies whose X-Forwarded-For is believed (PRISM_TRUSTED_PROXIES).
+    proxies = ()
 
     # Helpers
 
-    def _send(self, obj, status=200, cookies=()):
+    def _send(self, obj, status=200, cookies=(), headers=()):
         body = json.dumps(obj).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -488,6 +614,8 @@ class AccountApi:
         self.send_header("Cache-Control", "no-store")
         for cookie in cookies:
             self.send_header("Set-Cookie", cookie)
+        for name, value in headers:
+            self.send_header(name, value)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -504,8 +632,12 @@ class AccountApi:
         return parse_cookies(self.headers.get("Cookie")).get(SESSION_COOKIE)
 
     def _client(self):
-        forwarded = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        return forwarded or self.client_address[0]
+        forwarded = ",".join(self.headers.get_all("X-Forwarded-For") or ())
+        if forwarded and not self.proxies and not self.accounts.proxy_hint:
+            self.accounts.proxy_hint = True
+            self.accounts.log("Requests arrive through a proxy at %s. Set PRISM_TRUSTED_PROXIES to its address so "
+                              "failed sign-ins are counted per visitor." % self.client_address[0])
+        return client_address(self.client_address[0], forwarded, self.proxies)
 
     def _same_site_write(self):
         # A page on another site cannot add this header without a CORS preflight,
@@ -555,7 +687,8 @@ class AccountApi:
             try:
                 self._account_api(method, path, user)
             except AccountError as exc:
-                self._send({"error": str(exc)}, exc.status)
+                retry = [("Retry-After", str(exc.retry_after))] if exc.retry_after else ()
+                self._send({"error": str(exc)}, exc.status, headers=retry)
             return True
         if user or self._public(path):
             return False
@@ -594,6 +727,8 @@ class AccountApi:
                 if method != "HEAD":
                     self.wfile.write(text)
                 return
+            if path == "/account/sessions":
+                return self._send({"sessions": store.sessions(user, self._token())})
             if path == "/account/users":
                 self._admin(user)
                 return self._send({"users": store.users()})
@@ -646,25 +781,39 @@ class AccountApi:
         if path == "/account/shows/delete":
             store.delete_show(user, self._body().get("name"))
             return self._send({"ok": True})
+        if path == "/account/sessions/end":
+            sid = self._body().get("id")
+            current = any(s["current"] and s["id"] == sid for s in store.sessions(user, self._token()))
+            store.end_session_id(user, sid)
+            store.log("%r signed out one of their devices." % user["name"])
+            return self._send({"ok": True, "current": current}, cookies=self._cookies("", "", 0) if current else ())
+        if path == "/account/sessions/end-others":
+            ended = store.end_other_sessions(user, self._token())
+            store.log("%r signed out their other devices (%d)." % (user["name"], ended))
+            return self._send({"ended": ended})
         if path == "/account/password":
             data = self._body()
             store.change_password(user, data.get("current"), data.get("password"))
+            store.log("%r changed their password." % user["name"])
             # Changing the password signs out every device; keep this one signed in.
             return self._signed_in(store.user(user["name"]))
         if path == "/account/users/create":
             self._admin(user)
             data = self._body()
             person = store.create_user(data.get("username"), data.get("password"), bool(data.get("admin")))
+            store.log("%r added %r%s." % (user["name"], person["name"], " as an administrator" if person["admin"] else ""))
             return self._send({"name": person["name"], "admin": person["admin"]})
         if path == "/account/users/password":
             self._admin(user)
             data = self._body()
             store.set_password(data.get("username"), data.get("password"))
+            store.log("%r set a new password for %r." % (user["name"], data.get("username")))
             return self._send({"ok": True})
         if path == "/account/users/delete":
             self._admin(user)
             name = self._body().get("username")
             store.delete_user(name)
+            store.log("%r removed %r." % (user["name"], name))
             if isinstance(name, str) and name.lower() == user["name"].lower():
                 return self._send({"ok": True}, cookies=self._cookies("", "", 0))
             return self._send({"ok": True})
@@ -692,7 +841,7 @@ class AccountApi:
             raise AccountError("Only an administrator can do that.", 403)
 
     def _signed_in(self, person):
-        token = self.accounts.start_session(person)
+        token = self.accounts.start_session(person, device_name(self.headers.get("User-Agent")))
         self._send({"user": {"name": person["name"], "admin": person["admin"]}},
                    cookies=self._cookies(token, person["name"], SESSION_DAYS * 86400))
 
@@ -700,6 +849,7 @@ class AccountApi:
 def open_store(path, admin_name="", admin_password="", log=print):
     """Open the store for the server, creating the first administrator or a setup code."""
     store = AccountStore(path)
+    store.log = log
     if store.ensure_admin(admin_name, admin_password):
         log("Created the administrator account %r." % admin_name)
     elif store.needs_setup():

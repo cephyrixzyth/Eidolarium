@@ -68,6 +68,27 @@ async function test() {
     assert.ok(keys.includes('prism-stage.show.v1@admin'), keys.join(', '));
     assert.ok(!keys.includes('prism-stage.show.v1'), keys.join(', '));
 
+    // A second device shows up in the list and can be signed out from here.
+    const other = await browser.newContext();
+    const otherPage = await other.newPage();
+    await otherPage.goto(url + 'login.html?next=/manual.html');
+    await otherPage.fill('#username', 'admin');
+    await otherPage.fill('#password', 'admin password');
+    await otherPage.click('#submit');
+    await otherPage.waitForURL(/manual\.html/);
+    await page.click('#account-shows');
+    await page.getByRole('button', { name: 'Signed-in devices' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.account-devices li').length === 2);
+    assert.equal(await page.locator('.account-devices li:has-text("this device")').count(), 1);
+    if (process.env.PRISM_SHOT) await page.screenshot({ path: process.env.PRISM_SHOT });
+    await page.getByRole('button', { name: 'Sign out all other devices' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.account-devices li').length === 1);
+    await otherPage.goto(url);
+    await otherPage.waitForURL(/login\.html/);
+    await other.close();
+    await page.getByRole('button', { name: 'Signed-in devices' }).click();
+    await page.click('.account-close');
+
     // An administrator adds a person, who sees only their own shows.
     await page.click('#account-shows');
     await page.getByRole('button', { name: 'Manage people' }).click();

@@ -39,7 +39,8 @@ from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from share_in import share_inputs
 from desktop_audio import DesktopAudio
-from accounts import AccountError
+from accounts import AccountError, device_name
+from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -1098,6 +1099,18 @@ def stream(handler, hub, produce, keepalive=15.0, on_open=None, on_close=None, a
             on_close()
 
 
+def recheck(check, every=5.0):
+    """Asks `check` at most every few seconds, for streams that end at sign-out.
+    Once it says no, the answer stays no."""
+    last, answer = time.monotonic(), True
+    def alive():
+        nonlocal last, answer
+        if answer and time.monotonic() - last > every:
+            last, answer = time.monotonic(), bool(check())
+        return answer
+    return alive
+
+
 def state_stream(hub):
     def produce(cursor):
         if cursor == hub.state_version:
@@ -1192,7 +1205,9 @@ class StudioApi:
             def closed():
                 if token:
                     hub.close_studio(token[0])
-            stream(self, hub, produce, on_open=opened, on_close=closed)
+            # Signing this device out also takes the bridge away from its open tab.
+            alive = recheck(self.local_studio) if self.lan else None
+            stream(self, hub, produce, on_open=opened, on_close=closed, alive=alive)
         elif method == "GET" and path == "/api/video-in/sources":
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
@@ -1402,6 +1417,10 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def end_headers(self):
+        send_security_headers(self, PLAIN_POLICY)
+        super().end_headers()
+
     def credential(self, header, name):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         return self.headers.get(header) or (query.get(name) or [""])[0]
@@ -1429,10 +1448,10 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         if not isinstance(name, str) or not isinstance(password, str) or len(name) > 64 or len(password) > 1024:
             return send_json(self, {"error": "Enter your name and password."}, 400)
         try:
-            user = store.login(name, password, client="remote:" + self.client_address[0])
+            user = store.login(name, password, client=self.client_address[0])
         except AccountError as e:
             return send_json(self, {"error": str(e)}, e.status)
-        return send_json(self, {"token": store.start_session(user), "name": user["name"]})
+        return send_json(self, {"token": store.start_session(user, "Phone remote, " + device_name(self.headers.get("User-Agent"))), "name": user["name"]})
 
     def static(self, name):
         target = ROOT / name
@@ -1444,7 +1463,6 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", REMOTE_FILES[name])
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-cache")
-        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(data)
 
@@ -1466,7 +1484,7 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         if path == "/api/stream":
             server, pin, store = self.server, hub.pin, hub.accounts
             token = self.credential("X-Prism-Token", "token")
-            checked = [time.monotonic()]
+            signed_in = recheck(lambda: store is None or store.session_user(token) is not None)
             def opened():
                 hub.count_remote(1)
             def closed():
@@ -1476,10 +1494,7 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
                 # removing the person) signs phones out.
                 if hub.remote_server is not server or hub.pin != pin or hub.accounts is not store:
                     return False
-                if store is not None and time.monotonic() - checked[0] > 5:
-                    checked[0] = time.monotonic()
-                    return store.session_user(token) is not None
-                return True
+                return signed_in()
             return stream(self, hub, state_stream(hub), on_open=opened, on_close=closed, alive=alive)
         if path == "/api/preview.jpg":
             data = hub.preview

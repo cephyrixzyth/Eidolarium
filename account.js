@@ -103,6 +103,50 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     }
   };
 
+  // Signed-in devices
+  const devices = el('ul', { className: 'account-list' });
+  const endOthers = el('button', { type: 'button' }, 'Sign out all other devices');
+  const devicesSection = el('section', { className: 'account-devices', hidden: true }, el('h3', {}, 'Signed-in devices'), devices, endOthers);
+  async function refreshDevices() {
+    try {
+      const { sessions } = await request('sessions');
+      endOthers.hidden = sessions.length < 2;
+      devices.replaceChildren(
+        ...sessions.map((s) => {
+          const end = el('button', { type: 'button', className: 'account-danger' }, 'Sign out');
+          end.onclick = async () => {
+            try {
+              const result = await request('sessions/end', { id: s.id });
+              if (result.current) return location.assign('/login.html');
+              say('Signed out ' + (s.device || 'that device') + '.');
+            } catch (e) {
+              say(e.message, true);
+            }
+            refreshDevices();
+          };
+          return el(
+            'li',
+            {},
+            el('span', { className: 'account-name' }, s.device || 'Browser', s.current ? el('small', {}, ' this device') : null),
+            el('span', { className: 'account-meta' }, 'Last used ' + when(s.seen) + ' · signed in ' + when(s.created)),
+            el('span', { className: 'account-actions' }, end),
+          );
+        }),
+      );
+    } catch (e) {
+      say(e.message, true);
+    }
+  }
+  endOthers.onclick = async () => {
+    try {
+      const { ended } = await request('sessions/end-others', {});
+      say(ended === 1 ? 'Signed out 1 other device.' : 'Signed out ' + ended + ' other devices.');
+      refreshDevices();
+    } catch (e) {
+      say(e.message, true);
+    }
+  };
+
   // People (administrators)
   const people = el('ul', { className: 'account-list' });
   const newName = el('input', { autocomplete: 'off', spellcheck: false, autocapitalize: 'none' });
@@ -175,6 +219,11 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     passwordForm.hidden = !passwordForm.hidden;
     if (!passwordForm.hidden) current.focus();
   };
+  const devicesToggle = el('button', { type: 'button' }, 'Signed-in devices');
+  devicesToggle.onclick = () => {
+    devicesSection.hidden = !devicesSection.hidden;
+    if (!devicesSection.hidden) refreshDevices();
+  };
   const peopleToggle = user.admin ? el('button', { type: 'button' }, 'Manage people') : null;
   if (peopleToggle)
     peopleToggle.onclick = () => {
@@ -198,8 +247,9 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     message,
     list,
     clipsSection,
-    el('footer', {}, passwordToggle, peopleToggle, signOut),
+    el('footer', {}, passwordToggle, devicesToggle, peopleToggle, signOut),
     passwordForm,
+    devicesSection,
     peopleSection,
   );
   document.body.append(dialog);
