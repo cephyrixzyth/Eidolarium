@@ -312,13 +312,18 @@ def state_messages(state, previous):
     beat = state.get("beat")
     if isinstance(beat, int) and not isinstance(beat, bool) and changed("beat"):
         out.append(osc_message("/prism/beat", beat))
+        # The bar count and the beat inside it (1-based), for tools that count bars.
+        per = state.get("beatsPerBar")
+        if isinstance(per, int) and not isinstance(per, bool) and 1 <= per <= 16:
+            out.append(osc_message("/prism/bar", beat // per + 1))
+            out.append(osc_message("/prism/beatInBar", beat % per + 1))
     return out
 
 
 # The largest clip grid (clip-layers.js MAX_CLIP_LAYERS / MAX_CLIP_SLOTS).
 MAX_CLIP_LAYERS = 32
 MAX_CLIP_SLOTS = 32
-AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat")
+AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air")
 # Keys that change many times a second; a change in only these does not wake state readers.
 LIVE_KEYS = ("audio", "beat")
 

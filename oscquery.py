@@ -37,7 +37,7 @@ BUTTONS = (
     ("fade", "Fade to black and back"), ("strobe", "Strobe on or off"), ("autopilot", "Autopilot on or off"),
     ("tap", "Tap tempo"),
 )
-AUDIO = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat")
+AUDIO = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air")
 READ, WRITE, READ_WRITE = 1, 2, 3
 
 
@@ -73,6 +73,10 @@ def build_tree(state=None, actions=None):
     prism["bpm"] = _node("/prism/bpm", "f", READ_WRITE, "Tempo in BPM", num(state.get("bpm")), 20, 300)
     prism["beat"] = _node("/prism/beat", "i", READ_WRITE, "Beat count (send to mark a downbeat, or 1-12 for a beat of the bar)",
                           num(state.get("beat")))
+    beat, per = state.get("beat"), state.get("beatsPerBar")
+    counted = isinstance(beat, int) and isinstance(per, int) and per > 0
+    prism["bar"] = _node("/prism/bar", "i", READ, "Bar count, from 1", beat // per + 1 if counted else None)
+    prism["beatInBar"] = _node("/prism/beatInBar", "i", READ, "Beat of the bar, from 1", beat % per + 1 if counted else None)
     prism["text"] = _node("/prism/text", "s", WRITE, "Show a line on the text overlay")
     for key in ("scene", "cue"):
         value = state.get(key)
