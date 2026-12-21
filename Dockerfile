@@ -1,7 +1,7 @@
 FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
 LABEL org.opencontainers.image.title="Eidolarium" \
       org.opencontainers.image.description="Browser studio for audio-reactive visuals, live cue lists and projection mapping" \
-      org.opencontainers.image.source="https://github.com/cephyrixzyth/Prism-Stage" \
+      org.opencontainers.image.source="https://github.com/cephyrixzyth/Eidolarium" \
       org.opencontainers.image.licenses="MIT"
 WORKDIR /opt/prism-stage
 COPY --chown=0:0 . .
