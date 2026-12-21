@@ -2,12 +2,12 @@
 """Sign-in and per-person saved shows for a shared Eidolarium server. Standard library only.
 
 Off by default: a studio on one computer needs no accounts. Turn it on with
---accounts or PRISM_ACCOUNTS=on (the Docker image on a home server, for
+--accounts or EIDOLARIUM_ACCOUNTS=on (the Docker image on a home server, for
 example). Then every page asks for a sign-in, and each person keeps their own
 shows on the server.
 
-Accounts and shows are kept in one SQLite file, $PRISM_DATA/accounts.db
-(or ~/.prism-stage/accounts.db). Each person's video clips are kept beside it,
+Accounts and shows are kept in one SQLite file, $EIDOLARIUM_DATA/accounts.db
+(or ~/.eidolarium/accounts.db). Each person's video clips are kept beside it,
 in clips/<person id>/<clip hash>, so they follow the person to any browser.
 
     python accounts.py create-user NAME [--admin]   add a person (asks for a password)
@@ -31,11 +31,12 @@ import threading
 import time
 import urllib.parse
 
+import legacy
 from web_guard import client_address
 
-SESSION_COOKIE = "prism_session"
+SESSION_COOKIE = "eidolarium_session"
 # Not a credential: lets the studio page keep each person's in-browser copy apart.
-USER_COOKIE = "prism_user"
+USER_COOKIE = "eidolarium_user"
 SESSION_DAYS = 30
 # A sign-in not used for this long ends early. Two weeks, so a studio that is
 # opened for a weekly show stays signed in.
@@ -51,7 +52,7 @@ MAX_SMALL_BODY = 16384
 MAX_SHOWS = 500
 MAX_USER_BYTES = 512 * 1048576
 # Video clips kept on the server for each person. Sizes in MiB can be set with
-# PRISM_CLIP_MAX_MB (one clip) and PRISM_CLIP_QUOTA_MB (all of one person's clips).
+# EIDOLARIUM_CLIP_MAX_MB (one clip) and EIDOLARIUM_CLIP_QUOTA_MB (all of one person's clips).
 CLIP_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 # Any 64-digit hex run in a saved show counts as a use, as in the browser's clip sweep.
 HASH_RUN_RE = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
@@ -60,14 +61,14 @@ CLIP_CHUNK = 4 * 1048576  # must match clipDigest() in media-assets.js
 
 def _mib_setting(name, default):
     try:
-        value = int(os.environ.get(name, "") or default)
+        value = int(legacy.env(name) or default)
     except ValueError:
         value = default
     return max(1, value) * 1048576
 
 
-MAX_CLIP_BYTES = _mib_setting("PRISM_CLIP_MAX_MB", 2048)
-MAX_USER_CLIP_BYTES = _mib_setting("PRISM_CLIP_QUOTA_MB", 20480)
+MAX_CLIP_BYTES = _mib_setting("CLIP_MAX_MB", 2048)
+MAX_USER_CLIP_BYTES = _mib_setting("CLIP_QUOTA_MB", 20480)
 # Failed sign-ins: this many per name within the window, then a pause for that name.
 # One address pauses as a whole only after several times as many, so one person's
 # wrong passwords do not lock out everyone behind the same address.
@@ -79,7 +80,7 @@ MAX_FAIL_KEYS = 10000
 SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1}
 
 # Reachable without signing in: the sign-in page and what it needs.
-PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/mark.svg", "/prism-stage-ca.crt"))
+PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/eidolarium-ca.crt", legacy.OLD_CA_URL))
 PUBLIC_PREFIXES = ("/fonts/",)
 PUBLIC_API = frozenset(("/account/status", "/account/login", "/account/setup", "/account/logout"))
 
@@ -117,9 +118,7 @@ def device_name(agent):
 
 
 def default_path():
-    configured = os.environ.get("PRISM_DATA")
-    base = pathlib.Path(configured) if configured else pathlib.Path.home() / ".prism-stage"
-    return base / "accounts.db"
+    return legacy.data_folder() / "accounts.db"
 
 
 def hash_password(password, salt=None, n=SCRYPT["n"], r=SCRYPT["r"], p=SCRYPT["p"]):
@@ -171,9 +170,9 @@ def valid_show(name, text):
     try:
         data = json.loads(text)
     except ValueError:
-        raise AccountError("This is not a Eidolarium show.")
-    if not isinstance(data, dict) or data.get("format") != "prism-stage" or data.get("version") != 1:
-        raise AccountError("This is not a Eidolarium version 1 show.")
+        raise AccountError("This is not an Eidolarium show.")
+    if not isinstance(data, dict) or data.get("format") not in ("eidolarium", legacy.OLD_SHOW_FORMAT) or data.get("version") != 1:
+        raise AccountError("This is not an Eidolarium version 1 show.")
     return name.strip()
 
 
@@ -243,7 +242,7 @@ class AccountStore:
             );
         """)
         self._add_session_columns()
-        self.clip_root = (pathlib.Path(tempfile.mkdtemp(prefix="prism-clips-")) if self.path == ":memory:"
+        self.clip_root = (pathlib.Path(tempfile.mkdtemp(prefix="eidolarium-clips-")) if self.path == ":memory:"
                           else pathlib.Path(self.path).parent / "clips")
         self.failures = {}
         self.fail_lock = threading.Lock()
@@ -601,7 +600,7 @@ class AccountApi:
     """Mixed into the web handler. Does nothing while `accounts` is None."""
 
     accounts = None
-    # Reverse proxies whose X-Forwarded-For is believed (PRISM_TRUSTED_PROXIES).
+    # Reverse proxies whose X-Forwarded-For is believed (EIDOLARIUM_TRUSTED_PROXIES).
     proxies = ()
 
     # Helpers
@@ -626,23 +625,26 @@ class AccountApi:
     def _cookies(self, token, name, max_age):
         flags = "; Path=/; SameSite=Lax" + ("; Secure" if self._secure() else "")
         return ("%s=%s; Max-Age=%d; HttpOnly%s" % (SESSION_COOKIE, token, max_age, flags),
-                "%s=%s; Max-Age=%d%s" % (USER_COOKIE, name, max_age, flags))
+                "%s=%s; Max-Age=%d%s" % (USER_COOKIE, name, max_age, flags),
+                # Signing in or out also ends a cookie left from before the rename.
+                *("%s=; Max-Age=0%s" % (old, flags) for old in legacy.OLD_COOKIES.values()))
 
     def _token(self):
-        return parse_cookies(self.headers.get("Cookie")).get(SESSION_COOKIE)
+        cookies = parse_cookies(self.headers.get("Cookie"))
+        return cookies.get(SESSION_COOKIE) or cookies.get(legacy.OLD_COOKIES[SESSION_COOKIE])
 
     def _client(self):
         forwarded = ",".join(self.headers.get_all("X-Forwarded-For") or ())
         if forwarded and not self.proxies and not self.accounts.proxy_hint:
             self.accounts.proxy_hint = True
-            self.accounts.log("Requests arrive through a proxy at %s. Set PRISM_TRUSTED_PROXIES to its address so "
+            self.accounts.log("Requests arrive through a proxy at %s. Set EIDOLARIUM_TRUSTED_PROXIES to its address so "
                               "failed sign-ins are counted per visitor." % self.client_address[0])
         return client_address(self.client_address[0], forwarded, self.proxies)
 
     def _same_site_write(self):
         # A page on another site cannot add this header without a CORS preflight,
         # which this server never grants.
-        if self.headers.get("X-Prism-Account") != "1":
+        if legacy.header(self.headers, "Account") != "1":
             return False
         origin = self.headers.get("Origin")
         if origin:

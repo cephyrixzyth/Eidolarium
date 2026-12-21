@@ -4,9 +4,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
@@ -56,7 +56,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.equal(await tiles.nth(2).getAttribute('data-source'), 'program');
     await p.selectOption('#multiview-bg', 'checker');
     assert.ok(await p.evaluate(() => document.getElementById('multiview-grid').classList.contains('checker')));
-    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.monitors.v1')));
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.monitors.v1')));
     assert.deepEqual(saved, { custom: true, tiles: ['clip-0', 'clip-0', 'program'], bg: 'checker' });
     await p.reload();
     await waitForStudio(p);

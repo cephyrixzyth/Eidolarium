@@ -194,7 +194,7 @@
   pointer-events: none;
 }
 .mp-plane canvas,
-.prism-output #mapped-frame {
+.eidolarium-output #mapped-frame {
   position: absolute;
   display: block;
   inset: 0;
@@ -308,8 +308,8 @@
     font-size: 11px;
   }
 }
-html:has(.prism-output),
-.prism-output {
+html:has(.eidolarium-output),
+.eidolarium-output {
   margin: 0;
   width: 100%;
   height: 100%;
@@ -317,13 +317,13 @@ html:has(.prism-output),
   color: #ededdf;
   overflow: hidden;
 }
-.prism-output {
+.eidolarium-output {
   font-family: system-ui, sans-serif;
 }
-.prism-output.idle:not(.keep-cursor) {
+.eidolarium-output.idle:not(.keep-cursor) {
   cursor: none;
 }
-.prism-output #output-help {
+.eidolarium-output #output-help {
   position: fixed;
   top: 12px;
   left: 12px;
@@ -337,7 +337,7 @@ html:has(.prism-output),
   font-size: 12px;
   transition: opacity 0.15s;
 }
-.prism-output #output-help button {
+.eidolarium-output #output-help button {
   color: #141611;
   border: 0;
   border-radius: 3px;
@@ -346,12 +346,12 @@ html:has(.prism-output),
   padding: 4px 7px;
   cursor: pointer;
 }
-.prism-output.idle #output-help {
+.eidolarium-output.idle #output-help {
   opacity: 0;
   pointer-events: none;
 }
-.prism-output:fullscreen #output-help,
-:fullscreen .prism-output #output-help {
+.eidolarium-output:fullscreen #output-help,
+:fullscreen .eidolarium-output #output-help {
   display: none;
 }
 .mp-adv-options,

@@ -25,7 +25,7 @@ const FLAME_USED = new Set([
   'name', 'size', 'center', 'scale', 'cam_zoom', 'rotate', 'gamma', 'brightness', 'background',
   'preserve_z', 'cam_perspective', 'cam_yaw', 'cam_pitch', 'cam_roll', 'cam_persp', 'cam_pos_x',
   'cam_pos_y', 'cam_pos_z', 'cam_dof', 'cam_bank', 'solid_rendering_enabled', 'cam_zdimish',
-  'stereo3d_mode', 'layer_name', 'prism_seed', 'prism_morph',
+  'stereo3d_mode', 'layer_name', 'eidolarium_seed', 'eidolarium_morph',
 ]);
 // Sampling settings: the live renderer has its own.
 const FLAME_SAMPLING = new Set([
@@ -65,7 +65,7 @@ function flameReport(text) {
   if (sampling.length)
     changed.push('Sampling and filtering (' + sampling.join(', ') + ') use the studio live renderer instead.');
   const unused = [...root.attrs.keys()].filter(
-    (k) => !FLAME_USED.has(k) && !FLAME_SAMPLING.has(k) && !FLAME_METADATA.has(k) && !k.startsWith('prism_'),
+    (k) => !FLAME_USED.has(k) && !FLAME_SAMPLING.has(k) && !FLAME_METADATA.has(k) && !/^(eidolarium|prism)_/.test(k),
   );
   if (unused.length) dropped.push('Render settings not used by the studio: ' + unused.join(', ') + '.');
   return { format: root.tag === 'jwf-flame' ? 'JWildfire flame' : 'Flame XML', kept, changed, dropped };

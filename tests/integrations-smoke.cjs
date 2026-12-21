@@ -1,12 +1,12 @@
 // Ableton Link (through a fake Carabiner), Pioneer Pro DJ Link, NDI video
 // sharing, person effects on a camera layer and body control.
 // Start `python3 launch.py --no-browser` first (Link, DJ Link and NDI live in it).
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
 const net = require('node:net');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 function beatPacket(player, bpm, beatInBar) {
   const p = Buffer.alloc(0x60);
@@ -26,7 +26,7 @@ function beatPacket(player, bpm, beatInBar) {
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: [
       '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader',

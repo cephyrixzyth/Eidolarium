@@ -1,3 +1,4 @@
+import { isFormat } from './legacy-names.js';
 import { readCueOptions } from './cue-timing.js';
 import { readClockOrigin } from './show-clock.js';
 import { prepareArtwork } from './artwork.js';
@@ -76,8 +77,8 @@ export function packAsset({ kind, id, name, source }) {
 export async function readShow(text) {
   if (text.length > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
   const data = JSON.parse(text);
-  if (data?.format !== 'prism-stage' || data.version !== 1)
-    throw new Error('Choose a Eidolarium version 1 show file.');
+  if (!isFormat(data?.format, 'eidolarium') || data.version !== 1)
+    throw new Error('Choose an Eidolarium version 1 show file.');
   if (
     typeof data.name !== 'string' ||
     !data.name.trim() ||

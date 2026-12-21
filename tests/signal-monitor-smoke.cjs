@@ -2,9 +2,9 @@
 // with what each one did. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const oscPort = 20000 + Math.floor(Math.random() * 20000);
 
 function osc(address, value) {
@@ -42,7 +42,7 @@ function osc(address, value) {
     await waitForStudio(page);
 
     // MIDI: learn a fader for Intensity, then watch the monitor.
-    await page.locator('#performance-midi .prism-midi > summary').click();
+    await page.locator('#performance-midi .eidolarium-midi > summary').click();
     await page.getByRole('button', { name: 'Connect MIDI', exact: true }).click();
     await page.getByLabel('MIDI input', { exact: true }).selectOption('test-pad');
     await page.getByRole('button', { name: 'Learn Intensity MIDI mapping' }).click();
@@ -55,7 +55,7 @@ function osc(address, value) {
       window.sendMidi(0x99, 36, 90);
       window.sendMidi(0xf8);
     });
-    const list = page.locator('.prism-midi .signal-list li');
+    const list = page.locator('.eidolarium-midi .signal-list li');
     await list.filter({ hasText: 'Clock' }).waitFor();
     const midi = await list.allInnerTexts();
     assert.match(midi[0], /Clock[\s\S]*tempo source/);
@@ -71,7 +71,7 @@ function osc(address, value) {
     await page.locator('.midi-mapping', { hasText: 'Intensity' }).getByText('Unassigned').waitFor();
     await page.click('#midi-preset-load');
     await page.locator('.midi-mapping', { hasText: 'Intensity' }).getByText('CC 7 · Ch 1').waitFor();
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.midi.v1')).presets);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.midi.v1')).presets);
     assert.deepEqual(Object.keys(stored), ['Club laptop']);
 
     // Scene mappings: a preset that binds Motion to CC 8 takes over while this scene is live.
@@ -85,13 +85,13 @@ function osc(address, value) {
     await page.locator('.midi-mapping', { hasText: 'Motion' }).getByText('CC 8 · Ch 1 · scene').waitFor();
     await page.evaluate(() => window.sendMidi(0xb0, 8, 127));
     await list.filter({ hasText: '→ Motion 100%' }).waitFor();
-    const links = await page.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.midi.v1')).sceneLinks);
+    const links = await page.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.midi.v1')).sceneLinks);
     assert.equal(Object.values(links)[0], 'Scene drop');
     await page.locator('.scene-card:not(.selected)').first().click();
     await page.locator('.midi-mapping', { hasText: 'Motion' }).getByText('Unassigned').waitFor();
     assert.equal(await page.inputValue('#midi-scene-link'), '');
 
-    // OSC: turn the listener on, send one Prism command and one foreign address.
+    // OSC: turn the listener on, send one Eidolarium command and one foreign address.
     await page.goto(url + '#settings');
     await page.locator('#settings-bridge-status .cx-status[data-tone="ok"]').waitFor();
     await page.fill('#setting-bridge-oscPort', String(oscPort));
@@ -101,13 +101,13 @@ function osc(address, value) {
     const send = (packet) => new Promise((resolve, reject) =>
       sender.send(packet, oscPort, '127.0.0.1', (error) => (error ? reject(error) : resolve())));
     await send(osc('/live/tempo', 120));
-    await send(osc('/prism/macro/1', 0.25));
+    await send(osc('/eidolarium/macro/1', 0.25));
     await page.locator('.cx-osc-monitor summary').click();
     const rows = page.locator('.cx-osc-monitor .signal-list li');
-    await rows.filter({ hasText: '/prism/macro/1' }).waitFor({ timeout: 10000 });
+    await rows.filter({ hasText: '/eidolarium/macro/1' }).waitFor({ timeout: 10000 });
     const oscRows = await rows.allInnerTexts();
-    assert.match(oscRows[0], /\/prism\/macro\/1 0\.25[\s\S]*→ macro/);
-    assert.match(oscRows[1], /\/live\/tempo 120[\s\S]*not a \/prism address/);
+    assert.match(oscRows[0], /\/eidolarium\/macro\/1 0\.25[\s\S]*→ macro/);
+    assert.match(oscRows[1], /\/live\/tempo 120[\s\S]*not a \/eidolarium address/);
     await page.uncheck('#setting-bridge-oscEnabled');
     assert.deepEqual(issues, []);
     console.log('Signal monitor smoke test passed: MIDI and OSC messages listed with what they did.');

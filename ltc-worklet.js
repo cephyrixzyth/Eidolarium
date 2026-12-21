@@ -20,4 +20,4 @@ class LtcTap extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('prism-ltc-tap', LtcTap);
+registerProcessor('eidolarium-ltc-tap', LtcTap);

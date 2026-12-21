@@ -3,7 +3,7 @@
 // clip layers. Results are kept on this computer, by scene id or clip hash.
 import { createFlashMeter, frameCells } from './performance-model.js';
 
-export const FLASH_SCAN_KEY = 'prism-stage.flash-scan.v1';
+export const FLASH_SCAN_KEY = 'eidolarium.flash-scan.v1';
 const MAX_ENTRIES = 2000;
 
 export function createFlashScans(storage = globalThis.localStorage) {

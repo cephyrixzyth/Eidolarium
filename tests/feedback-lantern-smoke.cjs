@@ -1,10 +1,10 @@
 // Checks actual framebuffer history and the operator's Clear button on the native example.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 (async () => {
-  const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+  const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
@@ -93,7 +93,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
         set({ liveGain: 1, turn: 0, magnification: 1, blackLevel: 0.1 });
         step();
         const cutoff = pixel();
-        const sample = await (await fetch('./examples/feedback-lantern.prismart.json')).json();
+        const sample = await (await fetch('./examples/feedback-lantern.eidolart.json')).json();
         if (sample.model.layers[1].settings.source !== feedbackLantern)
           throw Error('Example and template diverged');
         return { first, decay, cleared, gain, rotated, zoomed, cutoff };

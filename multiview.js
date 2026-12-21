@@ -11,7 +11,7 @@ export const MULTIVIEW_RATES = [
   ['15', '15 fps'],
 ];
 
-export const MONITORS_KEY = 'prism-stage.monitors.v1';
+export const MONITORS_KEY = 'eidolarium.monitors.v1';
 export const MONITOR_BACKGROUNDS = [
   ['black', 'Black background'],
   ['checker', 'Checkered background'],

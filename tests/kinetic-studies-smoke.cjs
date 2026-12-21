@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 async function main() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: [
       '--enable-unsafe-swiftshader',
       '--use-angle=swiftshader',
@@ -126,7 +126,7 @@ async function main() {
     assert.deepEqual([s.solver, s.layout, s.seed], ['pendulum', 'mirrors', 12345]);
     await solver.selectOption('cells');
     await w('file').setInputFiles({
-      name: 'clock.prismart.json',
+      name: 'clock.eidolart.json',
       mimeType: 'application/json',
       buffer: bytes,
     });

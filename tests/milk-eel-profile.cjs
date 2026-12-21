@@ -1,7 +1,7 @@
 // Profile the actual deck-local EEL budget on a local original .milk2 pair.
 // Pass a file, deck A/B, and optional number of frames (default 60).
 const fs = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 (async () => {
   const [file, which, frameCount = '60'] = process.argv.slice(2);
   const frames = Number(frameCount);
@@ -15,12 +15,12 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     throw Error('Usage: node tests/milk-eel-profile.cjs <pair.milk2> A|B [1..1200 frames]');
   const raw = await fs.readFile(file, 'latin1');
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
     const page = await browser.newPage();
-    await page.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await page.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     const result = await page.evaluate(
       async ({ raw, which, frames }) => {
         const { parseMilk, createMilkPlayer } = await import('./milk.js');
@@ -44,7 +44,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
             started = 0,
             held,
             depth = 0;
-          const slot = Symbol.for('prism.milkdrop.counted-loop-budget');
+          const slot = Symbol.for('eidolarium.milkdrop.counted-loop-budget');
           Object.defineProperty(globalThis, slot, {
             configurable: true,
             get: () => held,

@@ -1,5 +1,5 @@
 // Supply optional, unmodified classic .milk files on the command line to render them as well.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const fs = require('node:fs/promises');
 const { createHash } = require('node:crypto');
 const path = require('node:path');
@@ -7,12 +7,12 @@ const assert = require('node:assert/strict');
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
     const page = await browser.newPage({ acceptDownloads: true });
-    await page.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await page.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     await page.evaluate(async () => {
       const fmt = await import('./milk-lab-format.js');
       const { milkLab } = await import('./milk-lab.js');

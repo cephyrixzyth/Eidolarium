@@ -1,3 +1,4 @@
+import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
@@ -8,7 +9,7 @@ import { CLICK_PANS } from './metronome.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
-export const SETTINGS_KEY = 'prism-stage.settings.v1';
+export const SETTINGS_KEY = 'eidolarium.settings.v1';
 const HOST = /^$|^[A-Za-z0-9.-]{1,120}$/;
 
 const fits = [
@@ -485,7 +486,7 @@ export const SECTIONS = [
       'Drive the show from TouchOSC, a lighting desk, a DAW, Stream Deck (through Bitfocus Companion) or a phone. These need the studio to be running from launch.py on this computer.',
     items: [
       { key: 'bridge.oscEnabled', label: 'Listen for OSC', type: 'bool', default: false,
-        help: 'Addresses start with /prism, for example /prism/go, /prism/macro/1 0.5 or /prism/set/look.dimmer 0.8.' },
+        help: 'Addresses start with /eidolarium, for example /eidolarium/go, /eidolarium/macro/1 0.5 or /eidolarium/set/look.dimmer 0.8.' },
       { key: 'bridge.oscPort', label: 'OSC input port', type: 'number', min: 1024, max: 65535, step: 1, default: 9000 },
       { key: 'bridge.oscOutHost', label: 'Send OSC feedback to', type: 'text', default: '', max: 120, pattern: HOST,
         placeholder: 'IP address, blank for none', invalid: 'Enter an IP address or host name.',
@@ -646,9 +647,9 @@ export function keyConflict(values, key, code) {
 
 export function readSettingsImport(text) {
   const data = JSON.parse(text);
-  if (data?.format !== 'prism-stage-settings' || !data.settings ||
+  if (!isFormat(data?.format, 'eidolarium-settings') || !data.settings ||
       typeof data.settings !== 'object' || Array.isArray(data.settings))
-    throw new Error('This is not a Eidolarium settings file.');
+    throw new Error('This is not an Eidolarium settings file.');
   return data;
 }
 
@@ -726,7 +727,7 @@ export function createSettings(storage = globalThis.localStorage) {
         /* Ignore a partial or foreign write. */
       }
     },
-    exportJSON: () => JSON.stringify({ format: 'prism-stage-settings', version: 1, settings: values }, null, 2),
+    exportJSON: () => JSON.stringify({ format: 'eidolarium-settings', version: 1, settings: values }, null, 2),
     importJSON(text) {
       const data = readSettingsImport(text);
       return replace({ ...values, ...data.settings });

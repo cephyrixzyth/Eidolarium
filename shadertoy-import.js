@@ -54,7 +54,7 @@ export function fromShadertoy(source, name = 'Shadertoy import') {
     UNIFORMS +
     '#define iChannelResolution vec3[4](vec3(512.0, 1.0, 1.0), vec3(512.0, 1.0, 1.0), vec3(RENDERSIZE, 1.0), vec3(512.0, 1.0, 1.0))\n' +
     clean(source).trim() +
-    '\nvoid main() {\n  vec4 prismColor = vec4(0.0, 0.0, 0.0, 1.0);\n  mainImage(prismColor, isf_FragNormCoord * RENDERSIZE);\n  gl_FragColor = vec4(prismColor.rgb, 1.0);\n}\n'
+    '\nvoid main() {\n  vec4 eidolariumColor = vec4(0.0, 0.0, 0.0, 1.0);\n  mainImage(eidolariumColor, isf_FragNormCoord * RENDERSIZE);\n  gl_FragColor = vec4(eidolariumColor.rgb, 1.0);\n}\n'
   );
 }
 
@@ -151,8 +151,8 @@ function fromShadertoyJson(shader) {
     DESCRIPTION: title,
     CREDIT: credit.slice(0, 240),
     INPUTS: [
-      { NAME: 'prismToySpectrum', TYPE: 'audioFFT' },
-      { NAME: 'prismToyLayer', TYPE: 'image' },
+      { NAME: 'eidolariumToySpectrum', TYPE: 'audioFFT' },
+      { NAME: 'eidolariumToyLayer', TYPE: 'image' },
     ],
     PASSES: order.map(({ letter }) => (letter ? { TARGET: target(letter), PERSISTENT: true, FLOAT: true } : {})),
   };
@@ -163,8 +163,8 @@ function fromShadertoyJson(shader) {
       if (!letter || !used.has(letter)) throw new Error('A channel reads a buffer that is not in the export.');
       return { name: target(letter), size: 'vec3(RENDERSIZE, 1.0)' };
     }
-    if (AUDIO.has(input.ctype)) return { name: 'prismToySpectrum', size: 'vec3(512.0, 1.0, 1.0)' };
-    if (PICTURE.has(input.ctype)) return { name: 'prismToyLayer', size: 'vec3(RENDERSIZE, 1.0)' };
+    if (AUDIO.has(input.ctype)) return { name: 'eidolariumToySpectrum', size: 'vec3(512.0, 1.0, 1.0)' };
+    if (PICTURE.has(input.ctype)) return { name: 'eidolariumToyLayer', size: 'vec3(RENDERSIZE, 1.0)' };
     if (input.ctype === 'cubemap') throw new Error('Cubemap channels are not supported yet.');
     return null;
   };
@@ -177,7 +177,7 @@ function fromShadertoyJson(shader) {
     const lines = [];
     const channels = [0, 1, 2, 3].map((c) => channelSource((pass.inputs || []).find((i) => i.channel === c)));
     // Empty and keyboard channels read black, as on Shadertoy with no key held.
-    channels.forEach((src, c) => lines.push('#define iChannel' + c + ' ' + (src?.name || 'prismBlack')));
+    channels.forEach((src, c) => lines.push('#define iChannel' + c + ' ' + (src?.name || 'eidolariumBlack')));
     lines.push(
       '#define iChannelResolution vec3[4](' +
         channels.map((src) => src?.size || 'vec3(1.0, 1.0, 1.0)').join(', ') +
@@ -189,11 +189,11 @@ function fromShadertoyJson(shader) {
     out += code.trim() + '\n';
     const undef = ['iChannel0', 'iChannel1', 'iChannel2', 'iChannel3', 'iChannelResolution', 'mainImage', ...names, ...macros];
     out += [...new Set(undef)].map((n) => '#undef ' + n).join('\n') + '\n';
-    calls.push('  ' + (k ? 'else ' : '') + 'if (PASSINDEX == ' + k + ') ' + prefix + 'mainImage(prismColor, fragCoord);');
+    calls.push('  ' + (k ? 'else ' : '') + 'if (PASSINDEX == ' + k + ') ' + prefix + 'mainImage(eidolariumColor, fragCoord);');
   });
   out +=
-    '\nvoid main() {\n  vec4 prismColor = vec4(0.0, 0.0, 0.0, 1.0);\n  vec2 fragCoord = isf_FragNormCoord * RENDERSIZE;\n' +
+    '\nvoid main() {\n  vec4 eidolariumColor = vec4(0.0, 0.0, 0.0, 1.0);\n  vec2 fragCoord = isf_FragNormCoord * RENDERSIZE;\n' +
     calls.join('\n') +
-    '\n  gl_FragColor = PASSINDEX == ' + (order.length - 1) + ' ? vec4(prismColor.rgb, 1.0) : prismColor;\n}\n';
+    '\n  gl_FragColor = PASSINDEX == ' + (order.length - 1) + ' ? vec4(eidolariumColor.rgb, 1.0) : eidolariumColor;\n}\n';
   return out;
 }

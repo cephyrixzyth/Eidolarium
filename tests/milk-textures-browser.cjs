@@ -1,10 +1,10 @@
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict'),
   fs = require('node:fs/promises');
 (async () => {
-  const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+  const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
   const b = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   });
@@ -56,7 +56,7 @@ const assert = require('node:assert/strict'),
         throw Error('Missing textures accepted');
       } catch (e) {
         if (
-          e.code !== 'PRISM_MISSING_MILK_TEXTURES' ||
+          e.code !== 'EIDOLARIUM_MISSING_MILK_TEXTURES' ||
           !e.message.includes('quilt') ||
           !e.message.includes('other')
         )
@@ -74,7 +74,7 @@ const assert = require('node:assert/strict'),
       if (restored.model.layers[0].settings.shaderTextures[0].image.data !== asset.data)
         throw Error('Artwork lost embedded texture');
       const P = await import('./project.js'),
-        show = await (await fetch('examples/lantern-rehearsal.prism.json')).json();
+        show = await (await fetch('examples/lantern-rehearsal.eidolarium.json')).json();
       show.assets = [
         P.packAsset({
           id: 'user-quilt',
@@ -128,7 +128,7 @@ const assert = require('node:assert/strict'),
         rejected = true;
       }
       if (!rejected) throw Error('Stale prepared attachment reused');
-      const original = await (await fetch('examples/copper-weave.prismart.json')).json();
+      const original = await (await fetch('examples/copper-weave.eidolart.json')).json();
       const native = await A.prepareArtwork(original.model),
         preview = canvas(192, 108),
         player = A.createArtworkPlayer(preview, native);
@@ -175,7 +175,7 @@ const assert = require('node:assert/strict'),
     await w('take').click();
     await p.waitForFunction(
       () =>
-        JSON.parse(localStorage.getItem('prism-stage.workshop.v1'))?.model.layers[0].settings
+        JSON.parse(localStorage.getItem('eidolarium.workshop.v1'))?.model.layers[0].settings
           .shaderTextures?.[0].name === 'quilt',
     );
     const download = p.waitForEvent('download');

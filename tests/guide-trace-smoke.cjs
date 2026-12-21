@@ -1,9 +1,9 @@
 // Exercises real Workshop history, composition aspect and local-only raster import.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME,
+    executablePath: process.env.EIDOLARIUM_CHROME,
     headless: true,
     args: ['--disable-accelerated-2d-canvas'],
   });
@@ -12,18 +12,18 @@ const assert = require('node:assert/strict');
     const error = [];
     page.on('pageerror', (e) => error.push(e.message));
     page.setDefaultTimeout(40000);
-    await page.goto(process.env.PRISM_URL || 'http://127.0.0.1:4863/');
+    await page.goto(process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/');
     await page.locator('[data-page=workshop]').click();
     const w = (n) => page.locator('[data-w="' + n + '"]');
     const button = (name) => page.getByRole('button', { name, exact: true });
     const storedGuide = () =>
       page.evaluate(
-        () => JSON.parse(localStorage.getItem('prism-stage.workshop.v1')).model.layers[0].guide,
+        () => JSON.parse(localStorage.getItem('eidolarium.workshop.v1')).model.layers[0].guide,
       );
     const waitForCount = (n) =>
       page.waitForFunction(
         (n) =>
-          JSON.parse(localStorage.getItem('prism-stage.workshop.v1'))?.model.layers[0].guide?.points
+          JSON.parse(localStorage.getItem('eidolarium.workshop.v1'))?.model.layers[0].guide?.points
             .length === n,
         n,
       );
@@ -99,7 +99,7 @@ const assert = require('node:assert/strict');
     await point.press('Tab');
     await page.waitForFunction(
       () =>
-        JSON.parse(localStorage.getItem('prism-stage.workshop.v1')).model.layers[0].guide.points[3]
+        JSON.parse(localStorage.getItem('eidolarium.workshop.v1')).model.layers[0].guide.points[3]
           .y === 0.19,
     );
     assert.deepEqual(error, []);

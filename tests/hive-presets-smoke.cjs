@@ -1,10 +1,10 @@
 // Hive: every form of the three collections compiles, draws and moves, on a
 // 16:9 output and a wide LED strip. Start `python3 launch.py --no-browser` first.
-// PRISM_HIVE_SHEET=path also saves a contact sheet of the frames.
+// EIDOLARIUM_HIVE_SHEET=path also saves a contact sheet of the frames.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
@@ -56,8 +56,8 @@ const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
       }
       return { results: out, sheet: sheet.toDataURL('image/png') };
     });
-    if (process.env.PRISM_HIVE_SHEET)
-      fs.writeFileSync(process.env.PRISM_HIVE_SHEET, Buffer.from(sheet.split(',')[1], 'base64'));
+    if (process.env.EIDOLARIUM_HIVE_SHEET)
+      fs.writeFileSync(process.env.EIDOLARIUM_HIVE_SHEET, Buffer.from(sheet.split(',')[1], 'base64'));
     console.log(JSON.stringify(results));
     assert.equal(results.length, 24);
     for (const r of results) {

@@ -1,7 +1,7 @@
 // With sign-in on, the phone remote asks for a name and password, not the PIN.
 // Starts its own launcher with sign-in on and a throwaway accounts file.
 //   node tests/remote-signin-smoke.cjs
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
 const { spawn, spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -16,10 +16,10 @@ const remotePort = port + 1;
 const url = `http://127.0.0.1:${port}/`;
 
 async function test() {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-remote-'));
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'eidolarium-remote-'));
   const server = spawn(python, ['launch.py', '--no-browser', '--accounts', '--port', String(port)], {
     cwd: root,
-    env: { ...process.env, PRISM_DATA: data, PRISM_ADMIN_USER: 'admin', PRISM_ADMIN_PASSWORD: 'admin password' },
+    env: { ...process.env, EIDOLARIUM_DATA: data, EIDOLARIUM_ADMIN_USER: 'admin', EIDOLARIUM_ADMIN_PASSWORD: 'admin password' },
   });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('server did not start')), 15000);
@@ -27,7 +27,7 @@ async function test() {
     server.on('exit', (code) => reject(new Error('server exited ' + code)));
   });
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling'],
   });
   const errors = [];
@@ -46,7 +46,7 @@ async function test() {
     await p.fill('#setting-bridge-remotePort', String(remotePort));
     await p.press('#setting-bridge-remotePort', 'Tab');
     await p.check('#setting-bridge-remoteEnabled');
-    await p.locator('.cx-pin', { hasText: 'Sign in with a Eidolarium name and password' }).waitFor();
+    await p.locator('.cx-pin', { hasText: 'Sign in with an Eidolarium name and password' }).waitFor();
     const pin = await p.evaluate(async () => (await (await fetch('/api/info')).json()).pin);
     assert.equal(pin, null, 'the PIN is not shown when it is not used');
 
@@ -77,14 +77,14 @@ async function test() {
     assert.equal(await r.textContent('#logout'), 'Sign out');
 
     // Signing out ends the session on the server too.
-    const token = await r.evaluate(() => localStorage.getItem('prism-remote-token'));
+    const token = await r.evaluate(() => localStorage.getItem('eidolarium-remote-token'));
     await r.click('#logout');
     await r.locator('#login').waitFor();
     await r.waitForFunction(
-      async (t) => (await fetch('/api/state', { headers: { 'X-Prism-Token': t } })).status === 401,
+      async (t) => (await fetch('/api/state', { headers: { 'X-Eidolarium-Token': t } })).status === 401,
       token,
     );
-    assert.equal(await r.evaluate(() => localStorage.getItem('prism-remote-token')), null);
+    assert.equal(await r.evaluate(() => localStorage.getItem('eidolarium-remote-token')), null);
     assert.deepEqual(errors, []);
     console.log('remote-signin-smoke: ok');
   } finally {

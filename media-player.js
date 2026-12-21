@@ -194,7 +194,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
   const maskArrived = () => {
     if ((person || depth) && !disposed) requestFrame();
   };
-  if (!offline) globalThis.addEventListener?.('prism-person-mask', maskArrived);
+  if (!offline) globalThis.addEventListener?.('eidolarium-person-mask', maskArrived);
   const unsubscribe = offline ? null : onClipStored((e) => {
     if (s.source === 'video' && s.clip?.hash === e.detail) loading = attach();
   });
@@ -378,7 +378,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       generation++;
       unsubscribe?.();
       detach();
-      globalThis.removeEventListener?.('prism-person-mask', maskArrived);
+      globalThis.removeEventListener?.('eidolarium-person-mask', maskArrived);
       person?.dispose();
       person = null;
       depth?.dispose();

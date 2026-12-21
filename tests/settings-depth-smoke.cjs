@@ -2,9 +2,9 @@
 // contrast/scale/motion, and the save status in the tab title.
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -91,7 +91,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.evaluate(() => (location.hash = '#cues'));
     await p.click('#add-cue');
     await p.waitForTimeout(500);
-    const seconds = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).cues.at(-1).seconds);
+    const seconds = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).cues.at(-1).seconds);
     assert.equal(seconds, 42);
     assert.deepEqual(errors, []);
     console.log('settings depth ok');

@@ -1,9 +1,9 @@
 // Music video render, GIF and image-sequence clips, and the cue timeline.
 // Start `python3 launch.py --no-browser` first. Needs ffmpeg-free fixtures only.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 // A two-second stereo WAV with a 60 Hz pulse on each beat.
 function song(seconds = 2, rate = 22050) {
@@ -32,7 +32,7 @@ function song(seconds = 2, rate = 22050) {
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling'],
   });
   const errors = [];

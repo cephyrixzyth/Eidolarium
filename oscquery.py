@@ -1,4 +1,4 @@
-"""OSCQuery for the OSC listener: a JSON description of every /prism address,
+"""OSCQuery for the OSC listener: a JSON description of every /eidolarium address,
 served over HTTP on the same port number as OSC (TCP instead of UDP), so
 TouchDesigner, Chataigne, Vezér and Open Stage Control can list and browse
 Eidolarium's controls without typing addresses. Spec:
@@ -61,48 +61,48 @@ def _container(path, description, contents):
 
 
 def build_tree(state=None, actions=None):
-    """The whole /prism namespace, with current values from the studio state."""
+    """The whole /eidolarium namespace, with current values from the studio state."""
     state = state if isinstance(state, dict) else {}
     num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
     flag = lambda k: (1 if state.get(k) else 0) if k in state else None
     feedback = {"blackout": "blackout", "play": "playing", "freeze": "frozen", "strobe": "strobe", "autopilot": "autopilot"}
-    prism = {}
+    eidolarium = {}
     for name, text in BUTTONS:
-        prism[name] = _node("/prism/" + name, "i", READ_WRITE if name in feedback else WRITE, text,
+        eidolarium[name] = _node("/eidolarium/" + name, "i", READ_WRITE if name in feedback else WRITE, text,
                             flag(feedback[name]) if name in feedback else None, 0, 1)
-    prism["bpm"] = _node("/prism/bpm", "f", READ_WRITE, "Tempo in BPM", num(state.get("bpm")), 20, 300)
-    prism["beat"] = _node("/prism/beat", "i", READ_WRITE, "Beat count (send to mark a downbeat, or 1-12 for a beat of the bar)",
+    eidolarium["bpm"] = _node("/eidolarium/bpm", "f", READ_WRITE, "Tempo in BPM", num(state.get("bpm")), 20, 300)
+    eidolarium["beat"] = _node("/eidolarium/beat", "i", READ_WRITE, "Beat count (send to mark a downbeat, or 1-12 for a beat of the bar)",
                           num(state.get("beat")))
     beat, per = state.get("beat"), state.get("beatsPerBar")
     counted = isinstance(beat, int) and isinstance(per, int) and per > 0
-    prism["bar"] = _node("/prism/bar", "i", READ, "Bar count, from 1", beat // per + 1 if counted else None)
-    prism["beatInBar"] = _node("/prism/beatInBar", "i", READ, "Beat of the bar, from 1", beat % per + 1 if counted else None)
-    prism["text"] = _node("/prism/text", "s", WRITE, "Show a line on the text overlay")
+    eidolarium["bar"] = _node("/eidolarium/bar", "i", READ, "Bar count, from 1", beat // per + 1 if counted else None)
+    eidolarium["beatInBar"] = _node("/eidolarium/beatInBar", "i", READ, "Beat of the bar, from 1", beat % per + 1 if counted else None)
+    eidolarium["text"] = _node("/eidolarium/text", "s", WRITE, "Show a line on the text overlay")
     for key in ("scene", "cue"):
         value = state.get(key)
-        prism[key] = _node("/prism/" + key, "s", READ, "Current " + key, value if isinstance(value, str) else None)
+        eidolarium[key] = _node("/eidolarium/" + key, "s", READ, "Current " + key, value if isinstance(value, str) else None)
     for key, text in (("dimmer", "Master dimmer"), ("crossfader", "A/B crossfader"), ("speed", "Speed")):
-        prism[key] = _node("/prism/" + key, "f", READ, text, num(state.get(key)))
+        eidolarium[key] = _node("/eidolarium/" + key, "f", READ, text, num(state.get(key)))
     macros = state.get("macros") if isinstance(state.get("macros"), list) else []
-    prism["macro"] = _container("/prism/macro", "Macros", {
-        str(i + 1): _node("/prism/macro/%d" % (i + 1), "f", READ_WRITE,
+    eidolarium["macro"] = _container("/eidolarium/macro", "Macros", {
+        str(i + 1): _node("/eidolarium/macro/%d" % (i + 1), "f", READ_WRITE,
                           (macros[i].get("name") if i < len(macros) and isinstance(macros[i], dict) else None) or "Macro %d" % (i + 1),
                           num(macros[i].get("value")) if i < len(macros) and isinstance(macros[i], dict) else None, 0, 1)
         for i in range(8)
     })
-    prism["set"] = _container("/prism/set", "Controls, 0 to 1 across their range", {
-        key: _node("/prism/set/" + key, "f", WRITE, label + " (0 to 1)", None, 0, 1) for key, label, _, _ in SET_TARGETS
+    eidolarium["set"] = _container("/eidolarium/set", "Controls, 0 to 1 across their range", {
+        key: _node("/eidolarium/set/" + key, "f", WRITE, label + " (0 to 1)", None, 0, 1) for key, label, _, _ in SET_TARGETS
     })
-    prism["raw"] = _container("/prism/raw", "Controls in their own units", {
-        key: _node("/prism/raw/" + key, "f", WRITE, label, None, lo, hi) for key, label, lo, hi in SET_TARGETS
+    eidolarium["raw"] = _container("/eidolarium/raw", "Controls in their own units", {
+        key: _node("/eidolarium/raw/" + key, "f", WRITE, label, None, lo, hi) for key, label, lo, hi in SET_TARGETS
     })
-    prism["scene"] = dict(prism["scene"], CONTENTS={
-        name: _node("/prism/scene/" + name, "i", WRITE, text, None, 0, 1)
+    eidolarium["scene"] = dict(eidolarium["scene"], CONTENTS={
+        name: _node("/eidolarium/scene/" + name, "i", WRITE, text, None, 0, 1)
         for name, text in (("next", "Next scene in the library"), ("prev", "Previous scene"), ("random", "Random scene"))
     })
     cues = state.get("cues") if isinstance(state.get("cues"), list) else []
-    prism["cue"] = dict(prism["cue"], CONTENTS={
-        str(i + 1): _node("/prism/cue/%d" % (i + 1), "i", WRITE, "Take cue %d%s" % (i + 1, ": " + c if isinstance(c, str) and c else ""), None, 0, 1)
+    eidolarium["cue"] = dict(eidolarium["cue"], CONTENTS={
+        str(i + 1): _node("/eidolarium/cue/%d" % (i + 1), "i", WRITE, "Take cue %d%s" % (i + 1, ": " + c if isinstance(c, str) and c else ""), None, 0, 1)
         for i, c in enumerate(cues[:99])
     })
     clips = {}
@@ -112,25 +112,25 @@ def build_tree(state=None, actions=None):
         return n if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 32 else default
     columns = size("clipColumns", 8)
     for layer in range(1, size("clipLayers", 3) + 1):
-        slots = {str(s): _node("/prism/clip/%d/%d" % (layer, s), "i", WRITE, "Play layer %d slot %d" % (layer, s), None, 0, 1) for s in range(1, columns + 1)}
-        slots["stop"] = _node("/prism/clip/%d/stop" % layer, "i", WRITE, "Stop layer %d" % layer, None, 0, 1)
-        clips[str(layer)] = _container("/prism/clip/%d" % layer, "Clip layer %d" % layer, slots)
-    clips["stop"] = _node("/prism/clip/stop", "i", WRITE, "Stop every clip layer", None, 0, 1)
-    clips["column"] = _container("/prism/clip/column", "Launch a whole column", {
-        str(c): _node("/prism/clip/column/%d" % c, "i", WRITE, "Launch column %d on every layer" % c, None, 0, 1)
+        slots = {str(s): _node("/eidolarium/clip/%d/%d" % (layer, s), "i", WRITE, "Play layer %d slot %d" % (layer, s), None, 0, 1) for s in range(1, columns + 1)}
+        slots["stop"] = _node("/eidolarium/clip/%d/stop" % layer, "i", WRITE, "Stop layer %d" % layer, None, 0, 1)
+        clips[str(layer)] = _container("/eidolarium/clip/%d" % layer, "Clip layer %d" % layer, slots)
+    clips["stop"] = _node("/eidolarium/clip/stop", "i", WRITE, "Stop every clip layer", None, 0, 1)
+    clips["column"] = _container("/eidolarium/clip/column", "Launch a whole column", {
+        str(c): _node("/eidolarium/clip/column/%d" % c, "i", WRITE, "Launch column %d on every layer" % c, None, 0, 1)
         for c in range(1, columns + 1)})
-    prism["clip"] = _container("/prism/clip", "Clip layers", clips)
+    eidolarium["clip"] = _container("/eidolarium/clip", "Clip layers", clips)
     audio = state.get("audio") if isinstance(state.get("audio"), dict) else {}
-    prism["audio"] = _container("/prism/audio", "What the studio hears (sent as feedback)", {
-        key: _node("/prism/audio/" + key, "f", READ, key, num(audio.get(key)), 0, 1) for key in AUDIO
+    eidolarium["audio"] = _container("/eidolarium/audio", "What the studio hears (sent as feedback)", {
+        key: _node("/eidolarium/audio/" + key, "f", READ, key, num(audio.get(key)), 0, 1) for key in AUDIO
     })
     action_list = actions if actions is not None else state.get("actions")
     if isinstance(action_list, list):
-        prism["action"] = _container("/prism/action", "Studio actions", {
-            a["id"]: _node("/prism/action/" + a["id"], "i", WRITE, a.get("label") or a["id"], None, 0, 1)
+        eidolarium["action"] = _container("/eidolarium/action", "Studio actions", {
+            a["id"]: _node("/eidolarium/action/" + a["id"], "i", WRITE, a.get("label") or a["id"], None, 0, 1)
             for a in action_list if isinstance(a, dict) and isinstance(a.get("id"), str) and a["id"].isidentifier()
         })
-    return _container("/", "Eidolarium", {"prism": _container("/prism", "Eidolarium controls", prism)})
+    return _container("/", "Eidolarium", {"eidolarium": _container("/eidolarium", "Eidolarium controls", eidolarium)})
 
 
 def host_info(osc_port, name="Eidolarium"):
@@ -169,7 +169,7 @@ def answer(tree, path, query, osc_port):
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
-    server_version = "PrismOSCQuery/1"
+    server_version = "EidolariumOSCQuery/1"
 
     def log_message(self, fmt, *args):
         pass

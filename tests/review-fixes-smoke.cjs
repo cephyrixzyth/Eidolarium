@@ -1,14 +1,14 @@
 // Post-merge review fixes: hidden-window rendering, next-cue warm-up, Take B,
 // snapshots, show packages, storage page, rig file and crash resume.
 // Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
@@ -74,12 +74,12 @@ async function test() {
     // 5. A show package opens (clip-free here; packaging itself is unit tested).
     const pkg = await p.evaluate(async () => {
       const { writeZip } = await import('./show-package.js');
-      const show = JSON.parse(localStorage.getItem('prism-stage.show.v1'));
+      const show = JSON.parse(localStorage.getItem('eidolarium.show.v1'));
       show.name = 'Packaged show';
-      const zip = await writeZip([{ name: 'show.prism.json', data: JSON.stringify(show) }]);
+      const zip = await writeZip([{ name: 'show.eidolarium.json', data: JSON.stringify(show) }]);
       return [...new Uint8Array(await zip.arrayBuffer())];
     });
-    await p.setInputFiles('#show-file', { name: 'Packaged.prismshow.zip', mimeType: 'application/zip', buffer: Buffer.from(pkg) });
+    await p.setInputFiles('#show-file', { name: 'Packaged.eidolshow.zip', mimeType: 'application/zip', buffer: Buffer.from(pkg) });
     await p.waitForFunction(() => document.getElementById('show-name').value === 'Packaged show');
 
     // 6. Storage page and rig file.
@@ -88,7 +88,7 @@ async function test() {
     assert.ok(Number(await p.evaluate(() => document.getElementById('storage-local-meter').value)) > 0);
     const [download] = await Promise.all([p.waitForEvent('download'), p.click('text=Export rig file')]);
     const rig = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-    assert.equal(rig.format, 'prism-stage-settings');
+    assert.equal(rig.format, 'eidolarium-settings');
     assert.equal(rig.performance.snapshots[0].macros[1], 0.8);
 
     // 7. After an unclean exit mid-cue, the studio resumes that cue.
@@ -101,7 +101,7 @@ async function test() {
     await p.evaluate(() => {
       const set = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) {
-        if (k === 'prism-stage.live.v1' && String(v).includes('"clean":true')) return;
+        if (k === 'eidolarium.live.v1' && String(v).includes('"clean":true')) return;
         return set.call(this, k, v);
       };
     });

@@ -14,7 +14,7 @@ try{if(!c){c=new OffscreenCanvas(width,height);g=c.getContext('2d',{willReadFreq
 if(c.width!==width||c.height!==height){c.width=width;c.height=height;}
 g.drawImage(bitmap,0,0,width,height);bitmap.close();
 const px=g.getImageData(0,0,width,height).data;
-const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Prism-Bridge':'1','X-Frame-Width':String(width),'X-Frame-Height':String(height),'X-Frame-Rate':String(fps)},body:px});
+const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Eidolarium-Bridge':'1','X-Frame-Width':String(width),'X-Frame-Height':String(height),'X-Frame-Rate':String(fps)},body:px});
 ok=r.ok;if(!ok)error='The launcher refused a frame ('+r.status+').';}catch(x){error=String(x&&x.message||x);}
 postMessage({ok,error});};`;
 
@@ -72,7 +72,7 @@ export function createVideoShare({ settings, bridge, program, fetchImpl = global
       method: 'POST',
       headers: {
         'Content-Type': 'application/octet-stream',
-        'X-Prism-Bridge': '1',
+        'X-Eidolarium-Bridge': '1',
         'X-Frame-Width': String(width),
         'X-Frame-Height': String(height),
         'X-Frame-Rate': String(fps),

@@ -163,7 +163,7 @@ export function mountStill(form, box) {
       const url = URL.createObjectURL(blob),
         a = element('a');
       a.href = url;
-      a.download = 'prism-field-still.png';
+      a.download = 'eidolarium-field-still.png';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     }, 'image/png');

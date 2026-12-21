@@ -25,11 +25,11 @@ The remote has Go, Back and Cut, blackout, fade, freeze, play, tap tempo, autopi
 
 **Phone sensors:** tick **Send tilt and compass** on the remote (an iPhone asks for permission first) and drag on the **touch pad**. Tilt left-right, tilt forward-back, the compass heading and the pad's X and Y arrive in the studio as values from 0 to 1, about 15 times a second. Use them as LFO shapes (*Follow phone tilt*, *Follow phone pad X* and so on) or as sources on the Performance panel (**Phone tilt left-right**, **Phone pad X**…). They hold their last value when the phone stops sending. REST and MCP clients can send the same thing: `{"type":"sensor","values":{"padX":0.5}}`.
 
-**Send a photo or video:** pick a photo or video on the phone, choose a clip layer (or *Any layer*) and tap **Send**. It goes into the next empty slot of that layer, and **Play it now** starts it at once. Photos become a 4-second still clip at up to 1920 × 1080; the phone turns HEIC and very large photos into JPEG before sending. Videos go as they are (MP4, WebM or MOV; the browser has to be able to play them). The limit is 100 MB per file (`PRISM_PHONE_MEDIA_MB`); behind a reverse proxy, raise its body size limit too. The clip is stored like any other clip, so it is saved with the show.
+**Send a photo or video:** pick a photo or video on the phone, choose a clip layer (or *Any layer*) and tap **Send**. It goes into the next empty slot of that layer, and **Play it now** starts it at once. Photos become a 4-second still clip at up to 1920 × 1080; the phone turns HEIC and very large photos into JPEG before sending. Videos go as they are (MP4, WebM or MOV; the browser has to be able to play them). The limit is 100 MB per file (`EIDOLARIUM_PHONE_MEDIA_MB`); behind a reverse proxy, raise its body size limit too. The clip is stored like any other clip, so it is saved with the show.
 
 **Mapping nudge:** stand at the wall and move a corner of the selected projector output from the phone, in steps of 0.25, 1 or 5 output pixels; hold an arrow to repeat. *Selected corner* is the corner picked on the Mapping page. Over REST: `{"type":"nudge","dx":1,"dy":0,"px":0.25,"corner":0}` (corners count from 0, top left, clockwise). Nudges are part of the mapping undo history.
 
-When sign-in is on (`--accounts`), the remote asks for a Eidolarium name and password instead of the PIN, and **Connection status** says so instead of showing a PIN. The phone stays signed in until you tap **Sign out** on it, and anyone with an account can run the show from it. Eight wrong passwords for one name pause sign-in for that name for up to 15 minutes. The remote port has no HTTPS, so the password crosses the network in plain text: use it on a network you trust, or through a VPN.
+When sign-in is on (`--accounts`), the remote asks for an Eidolarium name and password instead of the PIN, and **Connection status** says so instead of showing a PIN. The phone stays signed in until you tap **Sign out** on it, and anyone with an account can run the show from it. Eight wrong passwords for one name pause sign-in for that name for up to 15 minutes. The remote port has no HTTPS, so the password crosses the network in plain text: use it on a network you trust, or through a VPN.
 
 Without sign-in, anyone on the network who knows the PIN can run the show. Eight wrong PINs from one device lock it out for a minute. The remote port serves only the remote page and its PIN-checked commands, never the studio, files or settings. Turn the remote off when you do not need it. Your computer's firewall may ask to allow Python on the network the first time.
 
@@ -37,33 +37,33 @@ Without sign-in, anyone on the network who knows the PIN can run the show. Eight
 
 Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open Stage Control, QLab, Bitfocus Companion (Stream Deck), lighting desks and DAWs can then send these messages. Buttons act when their value is above 0.5, so a button that sends 1 on press and 0 on release fires once.
 
-**OSCQuery:** while OSC is listening, the same port number also answers [OSCQuery](https://github.com/Vidvox/OSCQueryProposal) over TCP (for example `http://127.0.0.1:9000/`). TouchDesigner's OSCQuery components, Chataigne, Vezér, Open Stage Control and other OSCQuery clients can browse every `/prism` address with its type, range, a description and the current value (scene, tempo, macros, cues by name, clip slots, audio levels, every action), instead of typing addresses. With the optional `zeroconf` Python package installed, the launcher also announces it on the network as `_oscjson._tcp` so those tools list Prism on their own. **Connection status** shows the OSCQuery port when it is up.
+**OSCQuery:** while OSC is listening, the same port number also answers [OSCQuery](https://github.com/Vidvox/OSCQueryProposal) over TCP (for example `http://127.0.0.1:9000/`). TouchDesigner's OSCQuery components, Chataigne, Vezér, Open Stage Control and other OSCQuery clients can browse every `/eidolarium` address with its type, range, a description and the current value (scene, tempo, macros, cues by name, clip slots, audio levels, every action), instead of typing addresses. With the optional `zeroconf` Python package installed, the launcher also announces it on the network as `_oscjson._tcp` so those tools list Eidolarium on their own. **Connection status** shows the OSCQuery port when it is up.
 
-**Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /prism address or a button value of 0.5 or less), or *not a /prism address*. The same list is in `GET /api/info` as `osc.recent`.
+**Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /eidolarium address or a button value of 0.5 or less), or *not a /eidolarium address*. The same list is in `GET /api/info` as `osc.recent`.
 
 | Address | What it does |
 | --- | --- |
-| `/prism/go` | Next cue with the crossfade |
-| `/prism/cut` | Cut to the next cue |
-| `/prism/back` | Previous cue |
-| `/prism/cue/3` or `/prism/cue 3` | Take cue 3 |
-| `/prism/blackout`, `/prism/play`, `/prism/freeze`, `/prism/fade`, `/prism/strobe`, `/prism/autopilot`, `/prism/tap` | The matching button |
-| `/prism/scene/next`, `/prism/scene/prev`, `/prism/scene/random` | Step through the library |
-| `/prism/macro/1 0.5` | Set macro 1 to 50% |
-| `/prism/set/look.dimmer 0.8` | Set a control, 0 to 1 across its range |
-| `/prism/raw/look.hue 45` | Set a control in its own units |
-| `/prism/action/<id>` | Any action from the table below |
-| `/prism/text "Hello"` | Show a line on the text overlay (an empty string hides it) |
-| `/prism/bpm 128` | Set the tempo, for DJ software or scripts that send tempo over OSC |
-| `/prism/beat` or `/prism/beat 3` | Mark a downbeat now, or beat 3 of the bar (counting from 1) |
+| `/eidolarium/go` | Next cue with the crossfade |
+| `/eidolarium/cut` | Cut to the next cue |
+| `/eidolarium/back` | Previous cue |
+| `/eidolarium/cue/3` or `/eidolarium/cue 3` | Take cue 3 |
+| `/eidolarium/blackout`, `/eidolarium/play`, `/eidolarium/freeze`, `/eidolarium/fade`, `/eidolarium/strobe`, `/eidolarium/autopilot`, `/eidolarium/tap` | The matching button |
+| `/eidolarium/scene/next`, `/eidolarium/scene/prev`, `/eidolarium/scene/random` | Step through the library |
+| `/eidolarium/macro/1 0.5` | Set macro 1 to 50% |
+| `/eidolarium/set/look.dimmer 0.8` | Set a control, 0 to 1 across its range |
+| `/eidolarium/raw/look.hue 45` | Set a control in its own units |
+| `/eidolarium/action/<id>` | Any action from the table below |
+| `/eidolarium/text "Hello"` | Show a line on the text overlay (an empty string hides it) |
+| `/eidolarium/bpm 128` | Set the tempo, for DJ software or scripts that send tempo over OSC |
+| `/eidolarium/beat` or `/eidolarium/beat 3` | Mark a downbeat now, or beat 3 of the bar (counting from 1) |
 
 Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon are in [integrations.md](integrations.md).
 
-Set **Send OSC feedback to** and its port to receive changes back: `/prism/scene`, `/prism/cue`, `/prism/bpm`, `/prism/dimmer`, `/prism/crossfader`, `/prism/speed`, `/prism/playing`, `/prism/blackout`, `/prism/autopilot`, `/prism/strobe`, `/prism/frozen` and `/prism/macro/1` to `/prism/macro/8`. Use them to light buttons and move faders on a control surface.
+Set **Send OSC feedback to** and its port to receive changes back: `/eidolarium/scene`, `/eidolarium/cue`, `/eidolarium/bpm`, `/eidolarium/dimmer`, `/eidolarium/crossfader`, `/eidolarium/speed`, `/eidolarium/playing`, `/eidolarium/blackout`, `/eidolarium/autopilot`, `/eidolarium/strobe`, `/eidolarium/frozen` and `/eidolarium/macro/1` to `/eidolarium/macro/8`. Use them to light buttons and move faders on a control surface.
 
-The studio also sends the music it hears, five times a second while it changes: `/prism/audio/level`, `/prism/audio/bass`, `/prism/audio/mid`, `/prism/audio/treble`, `/prism/audio/hit`, and the drum triggers `/prism/audio/kick`, `/prism/audio/snare` and `/prism/audio/hat`, the fixed bands `/prism/audio/sub`, `lowMid`, `highMid` and `air` (0 to 1, after the gain and gate in Settings › Audio), `/prism/beat` (the beat count, an integer), and with it `/prism/bar` and `/prism/beatInBar` (both counted from 1, using the beats per bar in Settings › Tempo). Lighting desks, TouchDesigner or an AI video setup can follow the same music as the visuals without a second audio input. For tight beat sync use Ableton Link instead; OSC feedback is only as fresh as its last update.
+The studio also sends the music it hears, five times a second while it changes: `/eidolarium/audio/level`, `/eidolarium/audio/bass`, `/eidolarium/audio/mid`, `/eidolarium/audio/treble`, `/eidolarium/audio/hit`, and the drum triggers `/eidolarium/audio/kick`, `/eidolarium/audio/snare` and `/eidolarium/audio/hat`, the fixed bands `/eidolarium/audio/sub`, `lowMid`, `highMid` and `air` (0 to 1, after the gain and gate in Settings › Audio), `/eidolarium/beat` (the beat count, an integer), and with it `/eidolarium/bar` and `/eidolarium/beatInBar` (both counted from 1, using the beats per bar in Settings › Tempo). Lighting desks, TouchDesigner or an AI video setup can follow the same music as the visuals without a second audio input. For tight beat sync use Ableton Link instead; OSC feedback is only as fresh as its last update.
 
-### Controls for `/prism/set`
+### Controls for `/eidolarium/set`
 
 | Id | Control | Range |
 | --- | --- | --- |
@@ -85,9 +85,9 @@ The studio also sends the music it hears, five times a second while it changes: 
 
 ### Clip layers
 
-`/prism/clip/2/5` plays the clip in layer 2, slot 5 of the Live stage's clip layers (sending it again while it plays stops it), `/prism/clip/2/stop` stops layer 2 and `/prism/clip/stop` stops every layer. Over REST the command is `{"type":"clip","layer":1,"slot":4}`, counting from 0; `"slot":null` stops the layer and `"layer":null` stops them all.
+`/eidolarium/clip/2/5` plays the clip in layer 2, slot 5 of the Live stage's clip layers (sending it again while it plays stops it), `/eidolarium/clip/2/stop` stops layer 2 and `/eidolarium/clip/stop` stops every layer. Over REST the command is `{"type":"clip","layer":1,"slot":4}`, counting from 0; `"slot":null` stops the layer and `"layer":null` stops them all.
 
-### Actions for `/prism/action`
+### Actions for `/eidolarium/action`
 
 Opening windows, presenting fullscreen, Learn, Settings and the help panel need a click in the studio, so remote controllers cannot run them.
 
@@ -130,11 +130,11 @@ Opening windows, presenting fullscreen, Learn, Settings and the help panel need 
 
 ## REST API
 
-Scripts on the same computer can send the same commands as JSON. Requests must come from this computer and carry the header `X-Prism-Bridge: 1`, which a web page on another site cannot add.
+Scripts on the same computer can send the same commands as JSON. Requests must come from this computer and carry the header `X-Eidolarium-Bridge: 1`, which a web page on another site cannot add.
 
 ```sh
 curl -X POST http://127.0.0.1:4863/api/command \
-  -H 'Content-Type: application/json' -H 'X-Prism-Bridge: 1' \
+  -H 'Content-Type: application/json' -H 'X-Eidolarium-Bridge: 1' \
   -d '{"type":"cue","index":0}'
 curl http://127.0.0.1:4863/api/state
 curl -o program.jpg 'http://127.0.0.1:4863/api/snapshot.jpg?width=1280'
@@ -144,12 +144,12 @@ Command shapes: `{"type":"action","id":"blackout"}`, `{"type":"cue","index":0}` 
 
 ## AI assistants (MCP)
 
-`prism_mcp.py` lets an AI assistant that supports the Model Context Protocol, such as Claude Desktop or Claude Code, run the show through the REST API above. It needs only Python and the launcher; nothing is sent anywhere but this computer's studio.
+`eidolarium_mcp.py` lets an AI assistant that supports the Model Context Protocol, such as Claude Desktop or Claude Code, run the show through the REST API above. It needs only Python and the launcher; nothing is sent anywhere but this computer's studio.
 
-- **Claude Code:** `claude mcp add prism-stage -- python3 /path/to/prism-stage/prism_mcp.py`
-- **Claude Desktop and other clients:** add a stdio server whose command is `python3` (on Windows `py`) with the argument `/path/to/prism-stage/prism_mcp.py`.
+- **Claude Code:** `claude mcp add eidolarium -- python3 /path/to/eidolarium/eidolarium_mcp.py`
+- **Claude Desktop and other clients:** add a stdio server whose command is `python3` (on Windows `py`) with the argument `/path/to/eidolarium/eidolarium_mcp.py`.
 
-The assistant can read the show state (scene, cue list, tempo, dimmer, macros and scene ids), take a cue by number, run the remote-safe actions listed above, set any control from the `/prism/set` table, move a macro, load a scene, show a line of text, set the tempo, and look at a still of the program output to check the result of a change. It cannot open windows, present fullscreen, Learn, or open Settings, for the same reason a remote controller cannot. If the studio is on another port, set `PRISM_URL`, for example `PRISM_URL=http://127.0.0.1:4870/`. The Docker image is web-only and has no REST API, so run the launcher on the workstation.
+The assistant can read the show state (scene, cue list, tempo, dimmer, macros and scene ids), take a cue by number, run the remote-safe actions listed above, set any control from the `/eidolarium/set` table, move a macro, load a scene, show a line of text, set the tempo, and look at a still of the program output to check the result of a change. It cannot open windows, present fullscreen, Learn, or open Settings, for the same reason a remote controller cannot. If the studio is on another port, set `EIDOLARIUM_URL`, for example `EIDOLARIUM_URL=http://127.0.0.1:4870/`. The Docker image is web-only and has no REST API, so run the launcher on the workstation.
 
 ## Lights (DMX)
 
@@ -165,7 +165,7 @@ Eidolarium sends colour taken from the program picture to DMX lights through an 
 
 ### WLED and other DDP controllers
 
-Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the controller's IP address in **Send to address** (DDP has no broadcast). Prism sends straight to port 4048, the controller's own pixel order, with no Art-Net node and no universe setup on the controller: universe 0 is LEDs 1 to 170, universe 1 is LEDs 171 to 340, and so on. Add one LED strip per WLED segment, starting at the universe and address of its first LED (LED n is universe ⌊(n−1)/170⌋, address 3 × ((n−1) mod 170) + 1), or one long strip for the whole run. In WLED nothing needs turning on: it shows DDP frames as soon as they arrive and returns to its own effects a few seconds after they stop. Each frame is shown at once on its last packet, so long runs do not tear.
+Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the controller's IP address in **Send to address** (DDP has no broadcast). Eidolarium sends straight to port 4048, the controller's own pixel order, with no Art-Net node and no universe setup on the controller: universe 0 is LEDs 1 to 170, universe 1 is LEDs 171 to 340, and so on. Add one LED strip per WLED segment, starting at the universe and address of its first LED (LED n is universe ⌊(n−1)/170⌋, address 3 × ((n−1) mod 170) + 1), or one long strip for the whole run. In WLED nothing needs turning on: it shows DDP frames as soon as they arrive and returns to its own effects a few seconds after they stop. Each frame is shown at once on its last packet, so long runs do not tear.
 
 ### Moving heads
 

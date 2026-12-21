@@ -1,3 +1,4 @@
+import { renameFlameAttributes } from './legacy-names.js';
 import {
   DEPTH_PLANES,
   CAMERA_FIELDS,
@@ -97,8 +98,8 @@ const TRANSFORM_FIELDS = new Set([
   'coefs',
   'post',
   ...DEPTH_PLANES,
-  'prism_binding',
-  'prism_expression',
+  'eidolarium_binding',
+  'eidolarium_expression',
   'chaos',
   'opacity',
   'color_type',
@@ -142,9 +143,9 @@ function vector(node, field, fallback, min, max) {
 function transform(node, count) {
   if (node.children.length) throw new Error('Nested transform data is unsupported.');
   let expression;
-  if (node.hasAttribute('prism_expression')) {
+  if (node.hasAttribute('eidolarium_expression')) {
     try {
-      expression = validateExpression(JSON.parse(node.getAttribute('prism_expression')));
+      expression = validateExpression(JSON.parse(node.getAttribute('eidolarium_expression')));
     } catch (error) {
       throw Error('Invalid variation expression metadata. ' + error.message);
     }
@@ -182,9 +183,9 @@ function transform(node, count) {
   if (node.hasAttribute('opacity') && value(node, 'opacity', 1) !== 1)
     throw new Error('Only fully visible transforms are supported.');
   let binding;
-  if (node.hasAttribute('prism_binding')) {
+  if (node.hasAttribute('eidolarium_binding')) {
     try {
-      binding = validateBinding(JSON.parse(node.getAttribute('prism_binding')));
+      binding = validateBinding(JSON.parse(node.getAttribute('eidolarium_binding')));
     } catch (error) {
       throw Error('Invalid orbit guide metadata. ' + error.message);
     }
@@ -262,14 +263,15 @@ export function parseFlame(xmlString) {
   const doc = new DOMParser().parseFromString(xmlString, 'application/xml');
   let root = doc.documentElement;
   if (!root || doc.querySelector('parsererror')) throw new Error('Invalid flame XML.');
+  renameFlameAttributes(root);
   if (root.tagName === 'flames') {
     if (root.children.length !== 1) throw new Error('Export one flame per file.');
     root = root.firstElementChild;
   }
   if (!['flame', 'jwf-flame'].includes(root.tagName))
     throw new Error('Expected a flame or jwf-flame element.');
-  if (root.hasAttribute('prism_morph'))
-    throw Error('Open this Prism morph XML in the Workshop flame editor to restore its two poses.');
+  if (root.hasAttribute('eidolarium_morph'))
+    throw Error('Open this Eidolarium morph XML in the Workshop flame editor to restore its two poses.');
   let layer = root;
   if (root.tagName === 'jwf-flame') {
     if (root.children.length !== 1 || root.firstElementChild.tagName !== 'layer')

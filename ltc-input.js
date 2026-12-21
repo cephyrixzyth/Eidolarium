@@ -63,7 +63,7 @@ export function mountLtcInput(host, { receive, arm, notify }) {
       if (attempt !== generation) return;
 
       const source = owner.createMediaStreamSource(input);
-      node = new AudioWorkletNode(owner, 'prism-ltc-tap', { numberOfInputs: 1, numberOfOutputs: 0 });
+      node = new AudioWorkletNode(owner, 'eidolarium-ltc-tap', { numberOfInputs: 1, numberOfOutputs: 0 });
       source.connect(node);
       const decoder = createLtcDecoder(owner.sampleRate);
       node.port.onmessage = (e) => {

@@ -1,8 +1,8 @@
 // Graphics self-heal and safe mode. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -27,10 +27,10 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     // Mineral Bloom draws with WebGL.
     await p.click('.scene-card[data-scene="mineral-bloom"]');
     await p.waitForFunction(() => document.getElementById('scene-name').textContent === 'Mineral Bloom');
-    const owned = await p.evaluate(() => window.glCanvases.filter((c) => c.prismOwner).length);
+    const owned = await p.evaluate(() => window.glCanvases.filter((c) => c.eidolariumOwner).length);
     assert.ok(owned > 0, 'the scene on air uses WebGL');
     await p.evaluate(() => {
-      for (const c of window.glCanvases.filter((c) => c.prismOwner))
+      for (const c of window.glCanvases.filter((c) => c.eidolariumOwner))
         c.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     });
     await p.waitForFunction(() => /Graphics reset/.test(document.getElementById('notice').textContent));
@@ -39,7 +39,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.addInitScript(() => {
       if (sessionStorage.getItem('boot-test')) return;
       sessionStorage.setItem('boot-test', '1');
-      localStorage.setItem('prism-stage.boot.v1', '3');
+      localStorage.setItem('eidolarium.boot.v1', '3');
     });
     await p.reload();
     await waitForStudio(p);
@@ -47,7 +47,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.match(await p.textContent('.safe-mode-bar'), /did not finish starting 3 times/);
     await p.click('.safe-mode-bar [data-open]');
     await p.waitForFunction(() => /Saved show opened/.test(document.getElementById('notice').textContent));
-    assert.equal(await p.evaluate(() => localStorage.getItem('prism-stage.boot.v1')), '0');
+    assert.equal(await p.evaluate(() => localStorage.getItem('eidolarium.boot.v1')), '0');
     await p.goto(url + '?safe#stage');
     await waitForStudio(p);
     await p.waitForSelector('.safe-mode-bar');

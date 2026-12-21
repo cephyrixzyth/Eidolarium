@@ -1,3 +1,4 @@
+import { isFormat } from './legacy-names.js';
 import { studioId } from './studio-id.js';
 import { defaultGuide, validateGuide, drawGuide } from './guide-path.js';
 // Only load an authoring engine when the composition uses it. A classic show
@@ -170,13 +171,13 @@ function cleanTrack(track, map, duration) {
 }
 export function validateArtworkDocument(doc) {
   if (
-    doc?.format !== 'prism-artwork' ||
+    !isFormat(doc?.format, 'eidolarium-artwork') ||
     doc.version !== 1 ||
     typeof doc.name !== 'string' ||
     !doc.name.trim() ||
     doc.name.length > 96
   )
-    throw new Error('Choose a Eidolarium artwork.');
+    throw new Error('Choose an Eidolarium artwork.');
   return doc;
 }
 export async function prepareArtwork(model, cache = new Map(), { prepareResources = true } = {}) {

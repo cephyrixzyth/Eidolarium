@@ -1,8 +1,8 @@
 // Data Looper: record a slider move and see it repeat on the bar.
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling'] });
@@ -12,9 +12,9 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(url);
     await p.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('prism-stage.settings.v1') || '{}');
+      const s = JSON.parse(localStorage.getItem('eidolarium.settings.v1') || '{}');
       s['tempo.bpm'] = 240; // one bar a second
-      localStorage.setItem('prism-stage.settings.v1', JSON.stringify(s));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify(s));
     });
     await p.reload();
     await p.waitForSelector('#perf-panel');
@@ -45,7 +45,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     // Grabbing the slider stops its loop.
     await p.mouse.click(x, box.y + box.height / 2);
     await p.waitForFunction(() => /stopped/.test(document.querySelector('.perf-loops li')?.textContent || ''));
-    const s = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.performance.v1')).loops);
+    const s = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.performance.v1')).loops);
     assert.equal(s[0].target, 'macro-3');
     assert.deepEqual(errors, []);
     console.log('data looper smoke passed');

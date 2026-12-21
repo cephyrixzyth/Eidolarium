@@ -28,4 +28,4 @@ class RecordTap extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('prism-record-tap', RecordTap);
+registerProcessor('eidolarium-record-tap', RecordTap);

@@ -287,7 +287,7 @@ export function createMilkMix(canvas, settings, prepared) {
       if (overlay) overlay(decks[1].player.spritePose());
       telemetry = { ...rhythm, mix };
       if (t < lastMeter || t - lastMeter >= 0.1) {
-        canvas.dispatchEvent(new CustomEvent('prism-milk-meter', { detail: telemetry }));
+        canvas.dispatchEvent(new CustomEvent('eidolarium-milk-meter', { detail: telemetry }));
         lastMeter = t;
       }
     },

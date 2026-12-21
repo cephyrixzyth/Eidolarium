@@ -195,7 +195,7 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
           }),
         );
       } catch (error) {
-        if (descriptor.budgetedLoops && error.code === 'PRISM_EEL_BUDGET')
+        if (descriptor.budgetedLoops && error.code === 'EIDOLARIUM_EEL_BUDGET')
           loopFailure = error;
         throw error;
       } finally {

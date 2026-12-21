@@ -4,7 +4,7 @@ import { cleanCurve, compileCurve } from './macro-curve.js';
 import { cleanBinding, continuousLabel, isContinuous } from './modulation.js';
 import { cleanLoops } from './data-looper.js';
 
-export const PERFORMANCE_KEY = 'prism-stage.performance.v1';
+export const PERFORMANCE_KEY = 'eidolarium.performance.v1';
 
 // [id, label, min, max]. control.* are the live scene controls, perf.* live in
 // the performance store, everything else is a Settings key.

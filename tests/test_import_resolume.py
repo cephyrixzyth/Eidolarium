@@ -1,4 +1,4 @@
-"""tools/import_resolume.py: a Resolume composition becomes a Prism show package."""
+"""tools/import_resolume.py: a Resolume composition becomes an Eidolarium show package."""
 
 import json
 import shutil
@@ -191,9 +191,9 @@ class ImportTests(unittest.TestCase):
         result = self.run_import()
         with zipfile.ZipFile(self.out) as z:
             names = z.namelist()
-            self.assertEqual(names[0], "show.prism.json")
+            self.assertEqual(names[0], "show.eidolarium.json")
             self.assertTrue(all(i.compress_type == zipfile.ZIP_STORED for i in z.infolist()))
-            show = json.loads(z.read("show.prism.json"))
+            show = json.loads(z.read("show.eidolarium.json"))
             clips = {n.split("/")[1].split(".")[0] for n in names if n.startswith("clips/")}
             for digest in clips:
                 ext = next(n for n in names if n.startswith("clips/" + digest + ".") and not n.endswith(".json"))
@@ -204,7 +204,7 @@ class ImportTests(unittest.TestCase):
                 meta = json.loads(z.read("clips/%s.json" % digest))
                 self.assertEqual(meta["type"], "video/webm" if ext.endswith(".webm") else "video/mp4")
         self.assertEqual(len(clips), 4, "magenta is converted once for two slots")
-        self.assertEqual(show["format"], "prism-stage")
+        self.assertEqual(show["format"], "eidolarium")
         self.assertEqual(show["resolution"], "dual")
         grid = show["clipGrid"]
         self.assertEqual(grid["columns"], 3)
@@ -237,7 +237,7 @@ class ImportTests(unittest.TestCase):
         self.assertTrue(any("10.00x" in n for n in report["notes"]))
         self.assertTrue(any("HueRotate, Levels" in e for e in report["effects"]))
         self.assertTrue(any("Mirror" in e for e in report["effects"]))
-        self.assertIn("Resolume layer 3 (Masks) is Prism layer 2.", report["moved"])
+        self.assertIn("Resolume layer 3 (Masks) is Eidolarium layer 2.", report["moved"])
         self.assertIn("Missing media", text)
 
         # A second run reuses the converted clips.
@@ -279,7 +279,7 @@ console.log(JSON.stringify({ clips, layers: show.clipGrid.layers.length, columns
     def test_keep_empty_layers_and_filter(self):
         self.run_import("--keep-empty-layers", "--layers", "1-2", "--fit", "fill", "--max-width", "32")
         with zipfile.ZipFile(self.out) as z:
-            show = json.loads(z.read("show.prism.json"))
+            show = json.loads(z.read("show.eidolarium.json"))
         grid = show["clipGrid"]
         self.assertEqual(len(grid["layers"]), 4, "every Resolume layer, so numbers match")
         self.assertEqual(grid["columns"], 3)

@@ -1,8 +1,8 @@
 // Drum triggers and AV timing settings load and run. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -12,9 +12,9 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(url + '#stage');
     await p.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('prism-stage.settings.v1') || '{}');
+      const s = JSON.parse(localStorage.getItem('eidolarium.settings.v1') || '{}');
       Object.assign(s, { 'audio.delay': 200, 'tempo.lead': 100 });
-      localStorage.setItem('prism-stage.settings.v1', JSON.stringify(s));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify(s));
     });
     await p.reload();
     await waitForStudio(p);

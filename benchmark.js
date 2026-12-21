@@ -172,5 +172,5 @@ export function mountBenchmark(content, { run, formats, download }) {
       go.textContent = 'Run benchmark';
     }
   };
-  save.onclick = () => download(new Blob([csv], { type: 'text/csv' }), 'prism-benchmark.csv');
+  save.onclick = () => download(new Blob([csv], { type: 'text/csv' }), 'eidolarium-benchmark.csv');
 }

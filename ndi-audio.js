@@ -46,7 +46,7 @@ export async function openBridgeAudio(context, path, label, controller, onEnded)
   async function pull() {
     const response = await fetch(path + '&after=' + seq, {
       cache: 'no-store',
-      headers: { 'X-Prism-Bridge': '1' },
+      headers: { 'X-Eidolarium-Bridge': '1' },
       signal: AbortSignal.any([signal, AbortSignal.timeout(2000)]),
     });
     if (response.status === 404) throw new Error('Start Eidolarium with the local launcher to use ' + label + '.');

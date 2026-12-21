@@ -1,7 +1,7 @@
 // Performer marks for scenes: star ratings, colour labels, "never auto-pick",
 // a hotkey per scene, and named playlists. Stored on this computer, apart
 // from the show, so a library of ratings follows you between shows.
-export const MARKS_KEY = 'prism-stage.scene-marks.v1';
+export const MARKS_KEY = 'eidolarium.scene-marks.v1';
 export const COLORS = [
   ['', 'No label'],
   ['red', 'Red'],

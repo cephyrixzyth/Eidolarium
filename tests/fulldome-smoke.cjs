@@ -1,9 +1,9 @@
 // Fulldome output: a square program becomes a domemaster circle with black corners.
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
@@ -14,9 +14,9 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     page.on('console', (m) => /Master effects unavailable/.test(m.text()) && issues.push(m.text()));
     await page.goto(url + '#stage');
     await page.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('prism-stage.settings.v1') || '{}');
+      const s = JSON.parse(localStorage.getItem('eidolarium.settings.v1') || '{}');
       Object.assign(s, { 'fx.dome': 'wrap' });
-      localStorage.setItem('prism-stage.settings.v1', JSON.stringify(s));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify(s));
     });
     await page.reload();
     await waitForStudio(page);
@@ -48,7 +48,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await page.evaluate(() => (location.hash = '#stage'));
     await page.click('body', { position: { x: 600, y: 20 } });
     await page.keyboard.press('Shift+KeyX');
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('prism-stage.settings.v1'))['fx.dome'] === 'off');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.settings.v1'))['fx.dome'] === 'off');
     assert.deepEqual(issues, []);
     console.log('fulldome smoke passed');
   } finally {

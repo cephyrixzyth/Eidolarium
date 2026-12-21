@@ -16,7 +16,7 @@ import accounts  # noqa: E402
 import launch  # noqa: E402
 import web_guard  # noqa: E402
 
-SHOW = json.dumps({"format": "prism-stage", "version": 1, "name": "Night one"})
+SHOW = json.dumps({"format": "eidolarium", "version": 1, "name": "Night one"})
 
 
 class StoreTests(unittest.TestCase):
@@ -254,7 +254,7 @@ class ServerTests(unittest.TestCase):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         h = {"Host": "127.0.0.1:%d" % self.port}
         if body is not None:
-            h.update({"Content-Type": "application/json", "X-Prism-Account": "1"})
+            h.update({"Content-Type": "application/json", "X-Eidolarium-Account": "1"})
         if cookie:
             h["Cookie"] = cookie
         h.update(headers or {})
@@ -268,7 +268,7 @@ class ServerTests(unittest.TestCase):
         response, _ = self.request("POST", "/account/login", {"username": name, "password": password})
         self.assertEqual(response.status, 200)
         cookies = response.headers.get_all("Set-Cookie")
-        self.assertTrue(any("HttpOnly" in c and c.startswith("prism_session=") for c in cookies))
+        self.assertTrue(any("HttpOnly" in c and c.startswith("eidolarium_session=") for c in cookies))
         return "; ".join(c.split(";")[0] for c in cookies)
 
     def test_signed_out_visitors_see_only_the_sign_in_page(self):
@@ -299,7 +299,7 @@ class ServerTests(unittest.TestCase):
         body = {"name": "Night one", "show": SHOW}
         response, _ = self.request("POST", "/account/shows/save", body, cookie, {"Origin": "https://evil.example"})
         self.assertEqual(response.status, 403)
-        response, _ = self.request("POST", "/account/shows/save", body, cookie, {"X-Prism-Account": "0"})
+        response, _ = self.request("POST", "/account/shows/save", body, cookie, {"X-Eidolarium-Account": "0"})
         self.assertEqual(response.status, 403)
         response, _ = self.request("POST", "/account/shows/save", body, cookie, {"Sec-Fetch-Site": "cross-site"})
         self.assertEqual(response.status, 403)
@@ -316,7 +316,7 @@ class ServerTests(unittest.TestCase):
 
     def upload(self, cookie, data, digest=None, headers=None):
         digest = digest or accounts.clip_digest(__import__("io").BytesIO(data).read, len(data))
-        h = {"Content-Type": "application/octet-stream", "X-Prism-Account": "1", **(headers or {})}
+        h = {"Content-Type": "application/octet-stream", "X-Eidolarium-Account": "1", **(headers or {})}
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         conn.request("POST", "/account/clips/upload?hash=" + digest, data,
                      {"Host": "127.0.0.1:%d" % self.port, "Cookie": cookie, **h})
@@ -360,7 +360,7 @@ class ServerTests(unittest.TestCase):
         admin = self.sign_in()
         kept, current, unused = (b"kept clip" * 50, b"current clip" * 50, b"unused clip" * 50)
         digests = [self.upload(admin, data)[2] for data in (kept, current, unused)]
-        show = json.dumps({"format": "prism-stage", "version": 1, "name": "Clips",
+        show = json.dumps({"format": "eidolarium", "version": 1, "name": "Clips",
                            "assets": [{"source": json.dumps({"clip": {"hash": digests[0]}})}]})
         self.request("POST", "/account/shows/save", {"name": "Clips", "show": show}, admin)
         response, body = self.request("POST", "/account/clips/prune", {"keep": [digests[1]]}, admin)
@@ -376,7 +376,7 @@ class ServerTests(unittest.TestCase):
         response, body, _ = self.upload(admin, clip, digest="0" * 64)
         self.assertEqual(response.status, 422, "a clip whose bytes do not match its hash is refused")
         self.assertEqual(self.upload(admin, clip, digest="../../etc")[0].status, 400)
-        self.assertEqual(self.upload(admin, clip, headers={"X-Prism-Account": "0"})[0].status, 403)
+        self.assertEqual(self.upload(admin, clip, headers={"X-Eidolarium-Account": "0"})[0].status, 403)
         self.assertEqual(self.upload(admin, clip, headers={"Origin": "https://evil.example"})[0].status, 403)
         limit = accounts.MAX_CLIP_BYTES
         accounts.MAX_CLIP_BYTES = 100
@@ -403,7 +403,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/account/sessions")[0].status, 401)
         listed = json.loads(self.request("GET", "/account/sessions", cookie=here)[1])["sessions"]
         self.assertEqual(sum(s["current"] for s in listed), 1)
-        self.assertEqual(self.request("POST", "/account/sessions/end-others", {}, here, {"X-Prism-Account": "0"})[0].status, 403)
+        self.assertEqual(self.request("POST", "/account/sessions/end-others", {}, here, {"X-Eidolarium-Account": "0"})[0].status, 403)
         self.assertEqual(self.request("POST", "/account/sessions/end-others", {}, here)[0].status, 200)
         self.assertEqual(self.request("GET", "/app.js", cookie=there)[0].status, 401)
         current = next(s["id"] for s in listed if s["current"])

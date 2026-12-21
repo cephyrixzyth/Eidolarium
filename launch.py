@@ -17,6 +17,7 @@ import webbrowser
 
 from accounts import AccountApi, default_path as default_accounts_path, open_store
 from bridge import Hub, StudioApi
+import legacy
 import tls_cert
 import web_guard
 
@@ -81,11 +82,11 @@ def runtime_asset(url_path):
     return resolved
 
 class WebHandler(AccountApi, http.server.SimpleHTTPRequestHandler):
-    server_version = "PrismStage/1"
+    server_version = "Eidolarium/1"
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js":"text/javascript", ".mjs":"text/javascript", ".webp":"image/webp", ".wasm":"application/wasm", ".tflite":"application/octet-stream", ".task":"application/octet-stream", ".onnx":"application/octet-stream"}
     def send_head(self):
         ca = getattr(self.server, "ca_pem", None)
-        if ca and urllib.parse.urlsplit(self.path).path == "/" + tls_cert.CA_FILE:
+        if ca and urllib.parse.urlsplit(self.path).path in ("/" + tls_cert.CA_FILE, legacy.OLD_CA_URL):
             # The self-signed CA, so phones and tablets can install it and trust the studio.
             self.send_response(200)
             self.send_header("Content-Type", "application/x-x509-ca-cert")
@@ -162,7 +163,7 @@ class LocalServer(http.server.ThreadingHTTPServer):
                 pass
 
 class RedirectToHttps(http.server.BaseHTTPRequestHandler):
-    server_version = "PrismStage/1"
+    server_version = "Eidolarium/1"
     def redirect(self):
         host = self.headers.get("Host", "")
         if not host or any(c in host for c in "/\\@ \r\n"):
@@ -202,7 +203,7 @@ def tls_context(args, parser):
         except PermissionError:
             # Usually a Docker volume the container user cannot write. Serve
             # HTTPS anyway, with a certificate that lasts until the next restart.
-            folder = pathlib.Path(tempfile.gettempdir()) / ("prism-stage-tls-%d" % os.getpid())
+            folder = pathlib.Path(tempfile.gettempdir()) / ("eidolarium-tls-%d" % os.getpid())
             print("Cannot write certificates to %s, so they last until a restart. Make that folder writable to keep them."
                   % (args.tls_dir or tls_cert.default_folder()), file=sys.stderr, flush=True)
             cert, key, ca = tls_cert.ensure_self_signed(folder, names)
@@ -216,26 +217,26 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--web-only", action="store_true", help="Serve the browser studio without the hardware bridge.")
     parser.add_argument("--host", default="127.0.0.1")
-    env = os.environ.get
-    parser.add_argument("--tls", default=env("PRISM_TLS", ""), metavar="MODE",
-        help="HTTPS: 'self-signed' makes a local certificate authority and certificate; 'off' (default) serves plain HTTP. Env PRISM_TLS.")
-    parser.add_argument("--tls-cert", default=env("PRISM_TLS_CERT", ""), metavar="PEM", help="Certificate chain for HTTPS. Env PRISM_TLS_CERT.")
-    parser.add_argument("--tls-key", default=env("PRISM_TLS_KEY", ""), metavar="PEM", help="Private key for --tls-cert. Env PRISM_TLS_KEY.")
-    parser.add_argument("--tls-names", default=env("PRISM_TLS_NAMES", ""), metavar="NAMES",
-        help="Extra host names and IP addresses for the self-signed certificate, comma separated. Env PRISM_TLS_NAMES.")
+    env = legacy.env
+    parser.add_argument("--tls", default=env("TLS", ""), metavar="MODE",
+        help="HTTPS: 'self-signed' makes a local certificate authority and certificate; 'off' (default) serves plain HTTP. Env EIDOLARIUM_TLS.")
+    parser.add_argument("--tls-cert", default=env("TLS_CERT", ""), metavar="PEM", help="Certificate chain for HTTPS. Env EIDOLARIUM_TLS_CERT.")
+    parser.add_argument("--tls-key", default=env("TLS_KEY", ""), metavar="PEM", help="Private key for --tls-cert. Env EIDOLARIUM_TLS_KEY.")
+    parser.add_argument("--tls-names", default=env("TLS_NAMES", ""), metavar="NAMES",
+        help="Extra host names and IP addresses for the self-signed certificate, comma separated. Env EIDOLARIUM_TLS_NAMES.")
     parser.add_argument("--tls-dir", default="", metavar="DIR",
-        help="Where the self-signed files are kept. Default: $PRISM_DATA/tls or ~/.prism-stage/tls.")
-    parser.add_argument("--accounts", action="store_true", default=env("PRISM_ACCOUNTS", "").strip().lower() in ("1", "on", "true", "yes"),
-        help="Ask everyone to sign in, and keep each person's shows on this server. Env PRISM_ACCOUNTS=on.")
+        help="Where the self-signed files are kept. Default: $EIDOLARIUM_DATA/tls or ~/.eidolarium/tls.")
+    parser.add_argument("--accounts", action="store_true", default=env("ACCOUNTS", "").strip().lower() in ("1", "on", "true", "yes"),
+        help="Ask everyone to sign in, and keep each person's shows on this server. Env EIDOLARIUM_ACCOUNTS=on.")
     parser.add_argument("--accounts-db", default="", metavar="FILE",
-        help="Where accounts and saved shows are kept. Default: $PRISM_DATA/accounts.db or ~/.prism-stage/accounts.db.")
+        help="Where accounts and saved shows are kept. Default: $EIDOLARIUM_DATA/accounts.db or ~/.eidolarium/accounts.db.")
     parser.add_argument("--bridge-lan", action="store_true",
-        default=env("PRISM_BRIDGE", "").strip().lower() in ("lan", "on", "1", "true", "yes"),
+        default=env("BRIDGE", "").strip().lower() in ("lan", "on", "1", "true", "yes"),
         help="Run the hardware bridge (lights, OSC, Link, NDI, projectors) for signed-in studio pages on "
-             "other computers too. Needs --accounts. Overrides --web-only. Env PRISM_BRIDGE=lan.")
-    parser.add_argument("--trusted-proxies", default=env("PRISM_TRUSTED_PROXIES", ""), metavar="ADDRESSES",
+             "other computers too. Needs --accounts. Overrides --web-only. Env EIDOLARIUM_BRIDGE=lan.")
+    parser.add_argument("--trusted-proxies", default=env("TRUSTED_PROXIES", ""), metavar="ADDRESSES",
         help="Addresses or networks of your reverse proxy, comma separated, such as 172.17.0.1 or 172.16.0.0/12. "
-             "Failed sign-ins are then counted per visitor instead of per proxy. Env PRISM_TRUSTED_PROXIES.")
+             "Failed sign-ins are then counted per visitor instead of per proxy. Env EIDOLARIUM_TRUSTED_PROXIES.")
     args=parser.parse_args()
     try:
         proxies = web_guard.parse_proxies(args.trusted_proxies)
@@ -243,7 +244,7 @@ def main():
         parser.error("--trusted-proxies: %s" % exc)
     if args.bridge_lan:
         if not args.accounts:
-            parser.error("LAN bridge mode needs sign-in: add --accounts (Docker: PRISM_ACCOUNTS=on).")
+            parser.error("LAN bridge mode needs sign-in: add --accounts (Docker: EIDOLARIUM_ACCOUNTS=on).")
         args.web_only = False
     elif not args.web_only and args.host != "127.0.0.1":
         parser.error("A non-loopback bind requires --web-only, or --bridge-lan with --accounts.")
@@ -256,7 +257,7 @@ def main():
     if args.accounts:
         try:
             accounts = open_store(args.accounts_db or default_accounts_path(),
-                                  env("PRISM_ADMIN_USER", "").strip(), env("PRISM_ADMIN_PASSWORD", ""),
+                                  env("ADMIN_USER", "").strip(), env("ADMIN_PASSWORD", ""),
                                   log=lambda m: print(m, flush=True))
         except Exception as exc:  # A bad admin name or password, or an unwritable folder.
             parser.exit(1, "Cannot start sign-in (%s).\n" % exc)
@@ -276,7 +277,7 @@ def main():
         try:
             probe = ssl._create_unverified_context() if tls else None
             with urllib.request.urlopen(url,timeout=1,context=probe) as response:
-                own = response.headers.get("Server","").startswith("PrismStage/1 ")
+                own = response.headers.get("Server","").startswith(("Eidolarium/1 ", legacy.OLD_SERVER_TAG))
         except (OSError,ValueError):
             own = False
         if own:
@@ -296,7 +297,7 @@ def main():
         print("HTTPS uses a self-signed certificate. To trust it, install "+url+tls_cert.CA_FILE+" on each device.",flush=True)
     if args.bridge_lan:
         print("LAN bridge mode: signed-in studio pages on other computers can drive the lights, OSC, Link, NDI and projectors."
-              + ("" if tls else " Turn on HTTPS (PRISM_TLS) or use an HTTPS proxy so sign-in is not sent in plain text."), flush=True)
+              + ("" if tls else " Turn on HTTPS (EIDOLARIUM_TLS) or use an HTTPS proxy so sign-in is not sent in plain text."), flush=True)
     print("Eidolarium is ready at "+url+"  |  Ctrl+C stops the server.",flush=True)
     try:
         with server: server.serve_forever()

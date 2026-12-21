@@ -1,16 +1,16 @@
 // Depth effects end to end in the browser: the depth worker loads ONNX Runtime
 // Web (fetched by tools/fetch-depth.py) with a stand-in model whose "depth" is
 // brightness, and the near key keeps the bright half of a frame.
-// PRISM_DEPTH_REAL=1 uses the bundled Depth Anything model instead and reports
+// EIDOLARIUM_DEPTH_REAL=1 uses the bundled Depth Anything model instead and reports
 // its speed (run tools/fetch-depth.py first).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
-  const real = Boolean(process.env.PRISM_DEPTH_REAL);
+  const real = Boolean(process.env.EIDOLARIUM_DEPTH_REAL);
   const model = real ? null : [...fs.readFileSync(path.join(__dirname, 'fixtures', 'fake-depth.onnx'))];
   const browser = await chromium.launch();
   try {

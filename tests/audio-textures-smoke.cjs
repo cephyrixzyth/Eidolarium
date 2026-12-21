@@ -2,19 +2,19 @@
 // and the live studio fills them from the audio input.
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 const source = `/*{"ISFVSN":"2","INPUTS":[]}*/
 void main() {
   vec2 uv = isf_FragNormCoord;
-  gl_FragColor = vec4(texture(prismSpectrum, vec2(uv.x, 0.5)).r, texture(prismSpectrumHistory, uv).r, 0.0, 1.0);
+  gl_FragColor = vec4(texture(eidolariumSpectrum, vec2(uv.x, 0.5)).r, texture(eidolariumSpectrumHistory, uv).r, 0.0, 1.0);
 }`;
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {

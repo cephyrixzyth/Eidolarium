@@ -7,8 +7,8 @@ test('name lookup expands simple sampler macros, ignores comments, unused declar
   const body = hdr + 'shader_body { ret=tex2D(painted,uv)+tex2D(sampler_main,uv); /* sampler_Fake */ }';
   const result = textureShader(body);
   assert.deepEqual(result.names, ['Pattern_032']);
-  assert.match(result.shader, /uniform sampler2D sampler_prismasset_pattern_032;/);
-  assert.match(result.shader, /tex2D\(sampler_prismasset_pattern_032,uv\)/);
+  assert.match(result.shader, /uniform sampler2D sampler_eidolariumasset_pattern_032;/);
+  assert.match(result.shader, /tex2D\(sampler_eidolariumasset_pattern_032,uv\)/);
   const src =
     body
       .split('\n')

@@ -46,7 +46,7 @@ export function stopCamera() {
 // Backup live video: used when the running input ends (a camera unplugged, a
 // capture stopped) or a network source stops sending frames for a while.
 // 'none' means no backup; '' is the default camera.
-const BACKUP_KEY = 'prism-stage.live-video-backup.v1';
+const BACKUP_KEY = 'eidolarium.live-video-backup.v1';
 export function liveVideoBackup() {
   try {
     return localStorage.getItem(BACKUP_KEY) ?? 'none';
@@ -113,7 +113,7 @@ export function keepCamera(listener) {
 }
 // Live video choice: '' (default camera), a camera deviceId, or 'screen' for a
 // screen, window or tab capture. Remembered on this computer.
-const CHOICE_KEY = 'prism-stage.live-video.v1';
+const CHOICE_KEY = 'eidolarium.live-video.v1';
 export function liveVideoChoice() {
   try {
     return localStorage.getItem(CHOICE_KEY) || '';
@@ -175,11 +175,11 @@ export async function enableCamera(choice = liveVideoChoice()) {
     activeChoice = choice;
     for (const track of stream.getVideoTracks()) {
       track.onended = () => dropped('ended');
-      track.addEventListener?.('prism-stalled', () => {
+      track.addEventListener?.('eidolarium-stalled', () => {
         clearTimeout(stallTimer);
         stallTimer = setTimeout(() => dropped('stalled'), failoverMs);
       });
-      track.addEventListener?.('prism-resumed', () => clearTimeout(stallTimer));
+      track.addEventListener?.('eidolarium-resumed', () => clearTimeout(stallTimer));
     }
     const sound = choice === 'screen' ? stream.getAudioTracks() : [];
     if (sound.length && audioListeners.size) {

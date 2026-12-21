@@ -1,9 +1,9 @@
 // Spatial mix: drag a clip layer's dot to the centre or the rim to set its opacity.
 // Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -34,7 +34,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.keyboard.press('ArrowUp');
     assert.equal(await p.inputValue('#clip-opacity-2'), '0.05');
     assert.match(await dot.getAttribute('aria-label'), /Layer 2: 5%/);
-    await p.waitForFunction(() => JSON.parse(localStorage.getItem('prism-stage.show.v1'))?.clipGrid?.layers[1]?.opacity === 0.05);
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.show.v1'))?.clipGrid?.layers[1]?.opacity === 0.05);
     assert.deepEqual(errors, []);
     console.log('Spatial mix smoke test passed: dots set layer opacity by distance from the centre.');
   } finally {

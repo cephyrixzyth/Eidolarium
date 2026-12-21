@@ -1,7 +1,7 @@
 # Importing a Resolume composition
 
 `tools/import_resolume.py` turns a Resolume Arena or Avenue composition (`.avc`)
-into a Eidolarium show package. The clips land in the **Clip layers** panel
+into an Eidolarium show package. The clips land in the **Clip layers** panel
 on the Live stage, in the same layers and columns, with the layer names,
 opacity and blend modes.
 
@@ -17,10 +17,10 @@ repository or share the package.
 ## Run it
 
 ```
-python tools/import_resolume.py "E:\Packs\My Pack\My Pack.avc" -o "E:\Prism\my-pack.prism.zip"
+python tools/import_resolume.py "E:\Packs\My Pack\My Pack.avc" -o "E:\Eidolarium\my-pack.eidolarium.zip"
 ```
 
-Then in Eidolarium choose **Open show** and pick the `.prism.zip`. Opening it
+Then in Eidolarium choose **Open show** and pick the `.eidolarium.zip`. Opening it
 replaces the current show, so export that first if you want to keep it.
 
 Resolume's DXV clips can't play in a browser, so every clip is converted:
@@ -57,16 +57,16 @@ ping-pong, and Play once as stop or hold.
 
 The report (printed, and saved as `<package>.report.txt`) lists the rest:
 
-- Resolume effects on clips, layers and the composition (Prism's clip layers
+- Resolume effects on clips, layers and the composition (Eidolarium's clip layers
   have no per-clip effects; use Master FX instead)
 - generators, composition feedback sources and effect-only clips
 - BPM-synced playback (clips play at their own speed; use the grid's
   Start: next beat or bar to launch in time)
 - reverse and paused playback, Random play mode, clip audio
-- blend modes Prism doesn't have, such as Luma Key or Subtract
+- blend modes Eidolarium doesn't have, such as Luma Key or Subtract
 - missing media
 
 The clip grid grows to fit: up to 32 layers and 32 columns. You can also add or
 remove layers and columns yourself from the grid size menu in the Clip layers
-panel. OSC addresses follow the grid: `/prism/clip/22/8` plays layer 22,
+panel. OSC addresses follow the grid: `/eidolarium/clip/22/8` plays layer 22,
 slot 8.

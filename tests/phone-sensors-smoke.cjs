@@ -1,10 +1,10 @@
 // Phone sensors and mapping nudge: the phone remote's touch pad drives an LFO
 // that follows phone pad X, and the nudge pad moves a projection corner.
 // Start `python3 launch.py --no-browser` first (the bridge lives in it).
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const remotePort = 20000 + Math.floor(Math.random() * 20000);
 
 (async () => {
