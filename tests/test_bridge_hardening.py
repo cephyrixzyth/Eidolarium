@@ -186,6 +186,12 @@ class SmallRobustnessTests(unittest.TestCase):
         after = {"scene": "A", "audio": {"level": 0.2, "bass": 0.75, "hit": True}, "beat": 8}
         sent = bridge.state_messages(after, before)
         self.assertEqual(sent, [bridge.osc_message("/prism/audio/bass", 0.75), bridge.osc_message("/prism/beat", 8)])
+        # With the bar length known: bar and beat-in-bar too, and the fixed bands.
+        after = dict(after, beatsPerBar=4, audio={"level": 0.2, "bass": 0.75, "air": 0.3})
+        sent = bridge.state_messages(after, before)
+        self.assertIn(bridge.osc_message("/prism/audio/air", 0.3), sent)
+        self.assertIn(bridge.osc_message("/prism/bar", 3), sent)
+        self.assertIn(bridge.osc_message("/prism/beatInBar", 1), sent)
 
     def test_audio_only_changes_do_not_wake_state_readers(self):
         hub = bridge.Hub(0)
