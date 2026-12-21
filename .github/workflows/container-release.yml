@@ -94,7 +94,7 @@ jobs:
           # GHCR shows the multi-arch index's description on the package page.
           annotations: |
             index:org.opencontainers.image.description=Browser studio for audio-reactive visuals, live cue lists and projection mapping
-            index:org.opencontainers.image.source=https://github.com/cephyrixzyth/Prism-Stage
+            index:org.opencontainers.image.source=https://github.com/cephyrixzyth/Eidolarium
             index:org.opencontainers.image.licenses=MIT
 
   mirror:
