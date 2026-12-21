@@ -3,15 +3,18 @@ import functools
 import http.client
 import json
 import pathlib
+import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import accounts  # noqa: E402
 import launch  # noqa: E402
+import web_guard  # noqa: E402
 
 SHOW = json.dumps({"format": "prism-stage", "version": 1, "name": "Night one"})
 
@@ -71,6 +74,121 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(caught.exception.status, 429)
         self.clock[0] += accounts.FAIL_WINDOW + 1
         self.assertEqual(self.store.login("chris", "long enough", "5.6.7.8")["name"], "chris")
+
+    def fail(self, name, address):
+        with self.assertRaises(accounts.AccountError) as caught:
+            self.store.login(name, "wrong", address)
+        return caught.exception
+
+    def test_a_pause_is_announced_and_says_how_long(self):
+        self.store.create_user("chris", "long enough")
+        messages = [str(self.fail("chris", "1.2.3.4")) for _ in range(accounts.FAIL_LIMIT)]
+        self.assertEqual(messages[0], "Wrong name or password.")
+        self.assertIn("3 tries left", messages[-4])
+        self.assertIn("1 try left", messages[-2])
+        self.assertIn("Try again in 15 minutes", messages[-1])
+        self.clock[0] += 10 * 60 + 30
+        later = self.fail("chris", "1.2.3.4")
+        self.assertIn("5 minutes", str(later))
+        self.assertEqual((later.status, later.retry_after), (429, 270))
+
+    def test_unknown_names_get_the_same_answers(self):
+        self.store.create_user("chris", "long enough")
+        self.assertEqual([str(self.fail("chris", "1.1.1.1")) for _ in range(9)],
+                         [str(self.fail("nobody", "2.2.2.2")) for _ in range(9)])
+
+    def test_one_persons_failures_do_not_pause_the_household(self):
+        self.store.create_user("chris", "long enough")
+        for _ in range(accounts.FAIL_LIMIT):
+            self.fail("guest", "1.2.3.4")
+        self.assertEqual(self.store.login("chris", "long enough", "1.2.3.4")["name"], "chris")
+        # Guessing across many names from one address does pause it.
+        for i in range(accounts.ADDRESS_FAIL_LIMIT - accounts.FAIL_LIMIT):
+            self.fail("name%d" % i, "1.2.3.4")
+        self.assertEqual(self.fail("chris", "1.2.3.4").status, 429)
+        self.assertEqual(self.store.login("chris", "long enough", "5.6.7.8")["name"], "chris")
+
+    def test_tries_sent_together_cannot_pass_the_limit(self):
+        checks = []
+        self.store.verify = lambda name, password: checks.append(1) or time.sleep(0.02) or False
+        def attempt():
+            try:
+                self.store.login("chris", "wrong", "1.2.3.4")
+            except accounts.AccountError:
+                pass
+        threads = [threading.Thread(target=attempt) for _ in range(30)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(checks), accounts.FAIL_LIMIT)
+
+    def test_failure_records_do_not_pile_up(self):
+        self.store.verify = lambda name, password: False
+        limit, accounts.MAX_FAIL_KEYS = accounts.MAX_FAIL_KEYS, 20
+        try:
+            for i in range(60):
+                self.fail("name%d" % i, "10.0.0.%d" % i)
+        finally:
+            accounts.MAX_FAIL_KEYS = limit
+        self.assertLessEqual(len(self.store.failures), 21)
+
+    def test_unused_sign_ins_end_and_used_ones_last(self):
+        user = self.store.create_user("chris", "long enough")
+        idle, used = self.store.start_session(user), self.store.start_session(user)
+        for _ in range(3):
+            self.clock[0] += accounts.SESSION_IDLE / 2
+            if self.clock[0] < 1000 + accounts.SESSION_DAYS * 86400:
+                self.assertIsNotNone(self.store.session_user(used))
+        self.assertIsNone(self.store.session_user(idle))
+
+    def test_devices_can_be_signed_out(self):
+        user = self.store.create_user("chris", "long enough")
+        other = self.store.create_user("guest", "long enough")
+        here, phone, tv = (self.store.start_session(user, d) for d in ("Chrome on Windows", "Phone remote", "TV"))
+        guest = self.store.start_session(other)
+        listed = self.store.sessions(user, here)
+        self.assertEqual([s["device"] for s in listed if s["current"]], ["Chrome on Windows"])
+        self.assertEqual(len(listed), 3)
+        self.assertNotIn(here, json.dumps(listed))
+        phone_id = next(s["id"] for s in listed if s["device"] == "Phone remote")
+        with self.assertRaises(accounts.AccountError):
+            self.store.end_session_id(other, phone_id)
+        self.store.end_session_id(user, phone_id)
+        self.assertIsNone(self.store.session_user(phone))
+        self.assertEqual(self.store.end_other_sessions(user, here), 1)
+        self.assertIsNone(self.store.session_user(tv))
+        self.assertIsNotNone(self.store.session_user(here))
+        self.assertIsNotNone(self.store.session_user(guest))
+
+    def test_an_older_accounts_file_keeps_its_sign_ins(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "accounts.db"
+            db = sqlite3.connect(path)
+            db.executescript("""
+                CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    hash TEXT NOT NULL, admin INTEGER NOT NULL DEFAULT 0, created REAL NOT NULL);
+                CREATE TABLE sessions (token TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires REAL NOT NULL);
+                INSERT INTO users VALUES (1, 'chris', 'x', 1, 0);
+            """)
+            db.execute("INSERT INTO sessions VALUES (?, 1, ?)", (accounts.AccountStore._token_key("old"), 1000 + 86400))
+            db.commit()
+            db.close()
+            for _ in range(2):  # the second start finds the file already updated
+                store = accounts.AccountStore(path, now=lambda: 1000.0)
+                user = store.session_user("old")
+                self.assertEqual(user["name"], "chris")
+                self.assertEqual(len(store.sessions(user, "old")[0]["id"]), 32)
+                store.close()
+
+    def test_devices_are_named_from_the_browser(self):
+        chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
+        phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1 Version/18.0 Mobile Safari/604.1"
+        self.assertEqual(accounts.device_name(chrome), "Chrome on Windows")
+        self.assertEqual(accounts.device_name(chrome + " Edg/140.0"), "Edge on Windows")
+        self.assertEqual(accounts.device_name(phone), "Safari on iPhone")
+        self.assertEqual(accounts.device_name(None), "Browser")
 
     def test_shows_belong_to_one_person(self):
         a = self.store.create_user("alex", "long enough")
@@ -279,6 +397,68 @@ class ServerTests(unittest.TestCase):
         response, _ = self.request("POST", "/account/logout", {}, cookie)
         self.assertEqual(response.status, 200)
         self.assertEqual(self.request("GET", "/app.js", cookie=cookie)[0].status, 401)
+
+    def test_devices_are_listed_and_signed_out_over_http(self):
+        here, there = self.sign_in(), self.sign_in()
+        self.assertEqual(self.request("GET", "/account/sessions")[0].status, 401)
+        listed = json.loads(self.request("GET", "/account/sessions", cookie=here)[1])["sessions"]
+        self.assertEqual(sum(s["current"] for s in listed), 1)
+        self.assertEqual(self.request("POST", "/account/sessions/end-others", {}, here, {"X-Prism-Account": "0"})[0].status, 403)
+        self.assertEqual(self.request("POST", "/account/sessions/end-others", {}, here)[0].status, 200)
+        self.assertEqual(self.request("GET", "/app.js", cookie=there)[0].status, 401)
+        current = next(s["id"] for s in listed if s["current"])
+        response, data = self.request("POST", "/account/sessions/end", {"id": current}, here)
+        self.assertTrue(json.loads(data)["current"])
+        self.assertTrue(any("Max-Age=0" in c for c in response.headers.get_all("Set-Cookie")))
+        self.assertEqual(self.request("GET", "/app.js", cookie=here)[0].status, 401)
+
+    def test_a_visitor_cannot_choose_their_address(self):
+        """A made-up X-Forwarded-For on every try does not get round the address limit."""
+        self.store.failures.clear()
+        try:
+            for i in range(accounts.ADDRESS_FAIL_LIMIT):
+                self.request("POST", "/account/login", {"username": "name%d" % i, "password": "wrong"},
+                             headers={"X-Forwarded-For": "10.9.8.%d" % i})
+            response, _ = self.request("POST", "/account/login", {"username": "other", "password": "wrong"},
+                                       headers={"X-Forwarded-For": "10.9.9.9"})
+            self.assertEqual(response.status, 429)
+            self.assertGreater(int(response.headers["Retry-After"]), 0)
+        finally:
+            self.store.failures.clear()
+
+    def test_bad_sign_in_bodies_are_refused(self):
+        for name in (7, None, ["admin"]):
+            response, _ = self.request("POST", "/account/login", {"username": name, "password": "wrong"})
+            self.assertEqual(response.status, 403)
+        self.store.failures.clear()
+
+    def test_pages_carry_security_headers(self):
+        login, _ = self.request("GET", "/login.html")
+        self.assertIn("script-src 'self';", login.headers["Content-Security-Policy"])
+        self.assertEqual(login.headers["X-Frame-Options"], "DENY")
+        studio, _ = self.request("GET", "/", cookie=self.sign_in())
+        self.assertIn("frame-ancestors 'self'", studio.headers["Content-Security-Policy"])
+        self.assertNotIn("unsafe-inline", studio.headers["Content-Security-Policy"].split("style-src")[0])
+        for path in ("/", "/mark.svg", "/account/status", "/nothing.js"):
+            response, _ = self.request("GET", path)
+            self.assertEqual(response.headers.get_all("X-Content-Type-Options"), ["nosniff"], path)
+
+
+class ProxyTests(unittest.TestCase):
+    def test_forwarded_addresses_count_only_from_named_proxies(self):
+        proxies = web_guard.parse_proxies("172.17.0.0/16, 10.0.0.5")
+        find = lambda peer, forwarded: web_guard.client_address(peer, forwarded, proxies)
+        self.assertEqual(find("172.17.0.1", "203.0.113.9"), "203.0.113.9")
+        self.assertEqual(find("::ffff:172.17.0.1", "203.0.113.9"), "203.0.113.9")
+        # The visitor wrote the left part; the proxy added the right.
+        self.assertEqual(find("172.17.0.1", "1.1.1.1, 203.0.113.9"), "203.0.113.9")
+        self.assertEqual(find("172.17.0.1", "1.1.1.1, 203.0.113.9, 10.0.0.5"), "203.0.113.9")
+        self.assertEqual(find("192.168.1.7", "203.0.113.9"), "192.168.1.7")
+        self.assertEqual(find("172.17.0.1", "rubbish"), "172.17.0.1")
+        self.assertEqual(find("172.17.0.1", ""), "172.17.0.1")
+        self.assertEqual(web_guard.client_address("172.17.0.1", "203.0.113.9", ()), "172.17.0.1")
+        with self.assertRaises(ValueError):
+            web_guard.parse_proxies("nginx")
 
 
 class DisabledTests(unittest.TestCase):

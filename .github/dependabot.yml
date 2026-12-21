@@ -1,0 +1,19 @@
+# The Docker base image and the build actions are pinned to exact versions, so
+# updates (security fixes included) arrive as one pull request a month for each.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # A new Python version is a deliberate change, not a routine update.
+      - dependency-name: python
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
