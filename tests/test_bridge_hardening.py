@@ -306,6 +306,21 @@ class RemoteSignInTests(unittest.TestCase):
         self.assertEqual(self.hub.info()["pin"], self.hub.pin)
 
 
+class RecheckTests(unittest.TestCase):
+    def test_a_no_stays_a_no_between_checks(self):
+        answers = [True, False, True]
+        alive = bridge.recheck(lambda: answers.pop(0), every=0.05)
+        self.assertTrue(alive())
+        time.sleep(0.06)
+        self.assertTrue(alive())
+        time.sleep(0.06)
+        self.assertFalse(alive())
+        # stream() asks again at once, and must still hear no.
+        self.assertFalse(alive())
+        time.sleep(0.06)
+        self.assertFalse(alive())
+
+
 if __name__ == "__main__":
     unittest.main()
 

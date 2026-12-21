@@ -1099,6 +1099,18 @@ def stream(handler, hub, produce, keepalive=15.0, on_open=None, on_close=None, a
             on_close()
 
 
+def recheck(check, every=5.0):
+    """Asks `check` at most every few seconds, for streams that end at sign-out.
+    Once it says no, the answer stays no."""
+    last, answer = time.monotonic(), True
+    def alive():
+        nonlocal last, answer
+        if answer and time.monotonic() - last > every:
+            last, answer = time.monotonic(), bool(check())
+        return answer
+    return alive
+
+
 def state_stream(hub):
     def produce(cursor):
         if cursor == hub.state_version:
@@ -1193,13 +1205,8 @@ class StudioApi:
             def closed():
                 if token:
                     hub.close_studio(token[0])
-            checked = [time.monotonic()]
-            def alive():
-                # Signing this device out also takes the bridge away from its open tab.
-                if self.lan and time.monotonic() - checked[0] > 5:
-                    checked[0] = time.monotonic()
-                    return self.local_studio()
-                return True
+            # Signing this device out also takes the bridge away from its open tab.
+            alive = recheck(self.local_studio) if self.lan else None
             stream(self, hub, produce, on_open=opened, on_close=closed, alive=alive)
         elif method == "GET" and path == "/api/video-in/sources":
             send_json(self, hub.video_in.info())
@@ -1477,7 +1484,7 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         if path == "/api/stream":
             server, pin, store = self.server, hub.pin, hub.accounts
             token = self.credential("X-Prism-Token", "token")
-            checked = [time.monotonic()]
+            signed_in = recheck(lambda: store is None or store.session_user(token) is not None)
             def opened():
                 hub.count_remote(1)
             def closed():
@@ -1487,10 +1494,7 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
                 # removing the person) signs phones out.
                 if hub.remote_server is not server or hub.pin != pin or hub.accounts is not store:
                     return False
-                if store is not None and time.monotonic() - checked[0] > 5:
-                    checked[0] = time.monotonic()
-                    return store.session_user(token) is not None
-                return True
+                return signed_in()
             return stream(self, hub, state_stream(hub), on_open=opened, on_close=closed, alive=alive)
         if path == "/api/preview.jpg":
             data = hub.preview
