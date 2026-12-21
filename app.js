@@ -3057,8 +3057,9 @@ function bridgeState() {
     crossfader: Math.round(perf.crossfader() * 1000) / 1000,
     macros: perf.macros(),
     audio: lastAudio
-      ? { level: level2(lastAudio.level), bass: level2(lastAudio.bass), mid: level2(lastAudio.mid), treble: level2(lastAudio.treble), hit: level2(lastAudio.hit), kick: level2(lastAudio.kick), snare: level2(lastAudio.snare), hat: level2(lastAudio.hat) }
+      ? { level: level2(lastAudio.level), bass: level2(lastAudio.bass), mid: level2(lastAudio.mid), treble: level2(lastAudio.treble), hit: level2(lastAudio.hit), kick: level2(lastAudio.kick), snare: level2(lastAudio.snare), hat: level2(lastAudio.hat), sub: level2(lastAudio.sub), lowMid: level2(lastAudio.lowMid), highMid: level2(lastAudio.highMid), air: level2(lastAudio.air) }
       : null,
+    beatsPerBar: v['tempo.beatsPerBar'] || 4,
     beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),
     clipLayers: state.clipGrid.layers.length,
