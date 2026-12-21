@@ -4,7 +4,7 @@ _Formerly Prism Stage. Environment variables (`PRISM_*`) and saved-show files ke
 
 Eidolarium is a browser studio for audio-reactive visuals, live cue lists and projection mapping. The image serves the studio to browsers on your network; rendering happens in the browser with WebGL. Linux AMD64 and ARM64.
 
-![Eidolarium Workshop](https://raw.githubusercontent.com/cephyrixzyth/Prism-Stage/main/docs/workshop-container.webp)
+![Eidolarium Workshop](https://raw.githubusercontent.com/cephyrixzyth/Eidolarium/main/docs/workshop-container.webp)
 
 ## Quick start
 
@@ -33,4 +33,4 @@ Run the workstation launcher from the portable download for hardware bridge feat
 
 `latest` is the newest release. Pin a version such as `0.3.1` for repeatable installs. The same images are on `ghcr.io/cephyrixzyth/prism-stage`.
 
-[Docker and Unraid guide](https://github.com/cephyrixzyth/Prism-Stage/blob/main/docs/docker-unraid.md) · [Release notes and portable download](https://github.com/cephyrixzyth/Prism-Stage/releases/latest) · [Source](https://github.com/cephyrixzyth/Prism-Stage) · [MIT license](https://github.com/cephyrixzyth/Prism-Stage/blob/main/LICENSE) · [Report an issue](https://github.com/cephyrixzyth/Prism-Stage/issues)
+[Docker and Unraid guide](https://github.com/cephyrixzyth/Eidolarium/blob/main/docs/docker-unraid.md) · [Release notes and portable download](https://github.com/cephyrixzyth/Eidolarium/releases/latest) · [Source](https://github.com/cephyrixzyth/Eidolarium) · [MIT license](https://github.com/cephyrixzyth/Eidolarium/blob/main/LICENSE) · [Report an issue](https://github.com/cephyrixzyth/Eidolarium/issues)
