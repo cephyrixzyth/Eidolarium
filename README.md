@@ -1,6 +1,6 @@
 # Eidolarium
 
-_Formerly Prism Stage. Environment variables (`PRISM_*`) and saved-show files keep their old names, so existing installs keep working. Releases after v0.3.1 publish the same image as both `cephyrixzyth/prism-stage` and `cephyrixzyth/eidolarium` (GHCR and Docker Hub)._
+_Formerly Prism Stage. Settings, saved shows, clips, shader names and OSC addresses from before the rename still work; see [Coming from Prism Stage](docs/renamed.md). The same image is also published under its old name, `cephyrixzyth/prism-stage`, so existing installs keep updating._
 
 Eidolarium is a browser studio for audio-reactive visuals, live cue lists and projection mapping. It runs on your own computer with `python launch.py`, or on a server or NAS from a Docker image, and renders in the browser with WebGL.
 
@@ -20,13 +20,13 @@ Eidolarium is a browser studio for audio-reactive visuals, live cue lists and pr
 
 ## Getting started
 
-Run `python launch.py` and open `http://127.0.0.1:4863/`. To run a show on one computer, press **Present here** (or **P**); see [`docs/single-machine.md`](docs/single-machine.md). Cue timing, scene ratings and playlists, master effects, lyrics, gamepads, LTC and the OBS/NDI route are in [`docs/performing.md`](docs/performing.md). Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon, camera person, depth and face effects, body control and the AI video round trip are in [`docs/integrations.md`](docs/integrations.md). AI assistants that speak MCP can run a show through `prism_mcp.py`; see [AI assistants](docs/control-bridge.md#ai-assistants-mcp). Clip packs made for Resolume can be brought in with `tools/import_resolume.py`; see [`docs/resolume-import.md`](docs/resolume-import.md). The **Settings** page holds every preference for this machine. See `docs/` for artist and operator guides and `tests/` for automated checks.
+Run `python launch.py` and open `http://127.0.0.1:4863/`. To run a show on one computer, press **Present here** (or **P**); see [`docs/single-machine.md`](docs/single-machine.md). Cue timing, scene ratings and playlists, master effects, lyrics, gamepads, LTC and the OBS/NDI route are in [`docs/performing.md`](docs/performing.md). Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon, camera person, depth and face effects, body control and the AI video round trip are in [`docs/integrations.md`](docs/integrations.md). AI assistants that speak MCP can run a show through `eidolarium_mcp.py`; see [AI assistants](docs/control-bridge.md#ai-assistants-mcp). Clip packs made for Resolume can be brought in with `tools/import_resolume.py`; see [`docs/resolume-import.md`](docs/resolume-import.md). The **Settings** page holds every preference for this machine. See `docs/` for artist and operator guides and `tests/` for automated checks.
 
 ## Docker and Unraid
 
-Run the browser studio with `docker run -d --name prism-stage -p 4863:4863 ghcr.io/cephyrixzyth/prism-stage:latest` (also on Docker Hub as `cephyrixzyth/prism-stage`), then open port 4863. Images are built for Linux AMD64 and ARM64. An Unraid template is in [`unraid/`](unraid/prism-stage.xml).
+Run the browser studio with `docker run -d --name eidolarium -p 4863:4863 ghcr.io/cephyrixzyth/eidolarium:latest` (also on Docker Hub as `cephyrixzyth/eidolarium`), then open port 4863. Images are built for Linux AMD64 and ARM64. An Unraid template is in [`unraid/`](unraid/eidolarium.xml).
 
-Camera, microphone, MIDI and network receivers need HTTPS. v0.3.1 and later have built-in HTTPS: set `PRISM_TLS=self-signed` (or `launch.py --tls self-signed`), or bring your own certificate with `PRISM_TLS_CERT` and `PRISM_TLS_KEY`. To have people sign in and keep their shows on the server, set `PRISM_ACCOUNTS=on` (or `launch.py --accounts`). To drive DMX lights, OSC, Link and NDI from the server, add `PRISM_BRIDGE=lan` with sign-in on and host networking. See [Docker and Unraid setup](docs/docker-unraid.md) for HTTPS, sign-in, LAN bridge mode, browser storage, and workstation integrations.
+Camera, microphone, MIDI and network receivers need HTTPS. v0.3.1 and later have built-in HTTPS: set `EIDOLARIUM_TLS=self-signed` (or `launch.py --tls self-signed`), or bring your own certificate with `EIDOLARIUM_TLS_CERT` and `EIDOLARIUM_TLS_KEY`. To have people sign in and keep their shows on the server, set `EIDOLARIUM_ACCOUNTS=on` (or `launch.py --accounts`). To drive DMX lights, OSC, Link and NDI from the server, add `EIDOLARIUM_BRIDGE=lan` with sign-in on and host networking. See [Docker and Unraid setup](docs/docker-unraid.md) for HTTPS, sign-in, LAN bridge mode, browser storage, and workstation integrations.
 
 ## Verification
 
@@ -34,7 +34,7 @@ Camera, microphone, MIDI and network receivers need HTTPS. v0.3.1 and later have
 node --test tests/*.test.mjs
 ```
 
-Browser checks in `tests/*.cjs` run against a started studio (`python3 launch.py --no-browser`). They wait for the studio's ready marker, up to 120 s by default; set `PRISM_READY_TIMEOUT` (milliseconds) on slow machines. Set `PRISM_URL` to point them at a studio on another address.
+Browser checks in `tests/*.cjs` run against a started studio (`python3 launch.py --no-browser`). They wait for the studio's ready marker, up to 120 s by default; set `EIDOLARIUM_READY_TIMEOUT` (milliseconds) on slow machines. Set `EIDOLARIUM_URL` to point them at a studio on another address.
 
 The [CI workflow](.github/workflows/ci.yml) runs the unit tests and a core set of browser checks on every push to `main` and every pull request.
 
@@ -44,13 +44,13 @@ The [CI workflow](.github/workflows/ci.yml) runs the unit tests and a core set o
 
 ## Portable release
 
-The portable release folder holds `START HERE.html`, `SHA256SUMS.txt`, `Documentation/`, `Reference Apps/`, the editable `prism-stage/` folder and `Eidolarium.zip`. From an up-to-date, clean checkout, rebuild and verify it with:
+The portable release folder holds `START HERE.html`, `SHA256SUMS.txt`, `Documentation/`, `Reference Apps/`, the editable `eidolarium/` folder and `Eidolarium.zip`. From an up-to-date, clean checkout, rebuild and verify it with:
 
 ```sh
 python3 tools/build-portable.py "/path/to/Eidolarium"      # Windows: py -3 tools\build-portable.py "C:\Apps\Eidolarium"
 ```
 
-This replaces `prism-stage/` with the committed files (without `docs/history/`), writes `Eidolarium.zip`, regenerates `SHA256SUMS.txt` (skipping macOS `._*` files and any Git working copy inside the folder) and checks every checksum and every local link in `START HERE.html`. Add `--check` to verify an existing copy without changing it; the shipped `prism-stage/tools/build-portable.py` can verify the release it sits in.
+This replaces `eidolarium/` with the committed files (without `docs/history/`), writes `Eidolarium.zip`, regenerates `SHA256SUMS.txt` (skipping macOS `._*` files and any Git working copy inside the folder) and checks every checksum and every local link in `START HERE.html`. Add `--check` to verify an existing copy without changing it; the shipped `eidolarium/tools/build-portable.py` can verify the release it sits in.
 
 ## Third-party materials and licensing
 

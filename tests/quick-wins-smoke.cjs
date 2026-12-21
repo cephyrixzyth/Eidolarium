@@ -1,9 +1,9 @@
 // Quick find (Ctrl+K), a blend cue transition and a macro response curve in
 // the studio. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
@@ -73,7 +73,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await page.locator('#notice', { hasText: 'Macro curve' }).waitFor();
     await curve.fill('x*x');
     await curve.press('Tab');
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('prism-stage.performance.v1') || '{}').macros?.[0]?.targets?.[0]?.curve === 'x*x');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.performance.v1') || '{}').macros?.[0]?.targets?.[0]?.curve === 'x*x');
     assert.deepEqual(issues, []);
     console.log('Quick wins smoke test passed: quick find, additive blend transition and macro curve.');
   } finally {

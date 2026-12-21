@@ -22,7 +22,7 @@ test('a flame from another tool lists sampling and unused render settings', () =
 });
 
 test("the studio's own flame examples come through whole", () => {
-  for (const name of ['ember-arc.flame', 'tidal-helix.prism.flame', 'folded-lantern.flame']) {
+  for (const name of ['ember-arc.flame', 'tidal-helix.eidolarium.flame', 'folded-lantern.flame']) {
     const r = importReport('flame', example(name));
     assert.deepEqual([r.changed, r.dropped], [[], []], name);
     assert.equal(reportSummary(r), 'Everything in the file came through.');

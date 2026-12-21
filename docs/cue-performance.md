@@ -2,7 +2,7 @@
 
 Rehearse two looks on a single scene. In Live stage choose a preset, adjust its hue and intensity, then choose **Add current scene** in Cue list. Return to the stage, change the look and add it again. Each entry remembers its scene and the four live controls independently. To update an existing entry, press its pencil button, **Capture current live look into cue**. Its position and duration stay the same.
 
-Download [Lantern Rehearsal](../examples/lantern-rehearsal.prism.json) and choose **Open show** to try a four-cue, one-projector setup. The first two rows recall different looks from Orbital Loom. The third introduces Feedback Lantern and the fourth takes a factory fern. Hold Band entrance, then take the refrain on a gesture.
+Download [Lantern Rehearsal](../examples/lantern-rehearsal.eidolarium.json) and choose **Open show** to try a four-cue, one-projector setup. The first two rows recall different looks from Orbital Loom. The third introduces Feedback Lantern and the fourth takes a factory fern. Hold Band entrance, then take the refrain on a gesture.
 
 ## Conduct a performance
 

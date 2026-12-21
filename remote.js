@@ -11,7 +11,7 @@ import {
 } from './network-stream.js';
 // Pairing descriptions travel by hand. Only browser-discovered host candidates
 // participate in the connection; the application needs no signaling endpoint.
-const protocol = 'prism-stage-lan/1';
+const protocol = 'eidolarium-lan/1';
 const label = (i) => 'Output ' + String(i + 1).padStart(2, '0');
 
 function announcedSdp(sdp, address) {
@@ -314,7 +314,7 @@ export function createRemote({
     try {
       const id = studioId();
       peer = new RTCPeerConnection({ iceServers: [] });
-      const channel = peer.createDataChannel('prism-mapping');
+      const channel = peer.createDataChannel('eidolarium-mapping');
       const chosen = { ...defaults };
       source = sources.acquire(chosen);
       const sender = peer.addTrack(source.track, source.stream);

@@ -14,7 +14,7 @@ if (args.length && (args.length !== 1 || args[0] !== '--check'))
 const checkOnly = args[0] === '--check';
 const packed = new Set(BANKS.map((b) => b.slug));
 const PRESETS = ALL_PRESETS.filter((p) => packed.has(p.bank));
-const tree = await mkdtemp(path.join(tmpdir(), 'prism-factory-pack-'));
+const tree = await mkdtemp(path.join(tmpdir(), 'eidolarium-factory-pack-'));
 try {
   for (const bank of BANKS) {
     const folder = path.join(tree, bank.title);
@@ -22,16 +22,16 @@ try {
     const entries = PRESETS.filter((p) => p.bank === bank.slug);
     for (const entry of entries) {
       const model = await buildPresetModel(bank, entry.index);
-      const document = { format: 'prism-artwork', version: 1, name: entry.name, model };
+      const document = { format: 'eidolarium-artwork', version: 1, name: entry.name, model };
       const number = String(entry.index + 1).padStart(3, '0');
       await writeFile(
-        path.join(folder, number + ' - ' + entry.name + '.prismart.json'),
+        path.join(folder, number + ' - ' + entry.name + '.eidolart.json'),
         JSON.stringify(document) + '\n',
       );
     }
   }
   execFileSync(
-    process.env.PRISM_PYTHON || 'python3',
+    process.env.EIDOLARIUM_PYTHON || 'python3',
     [
       '-c',
       `
@@ -40,7 +40,7 @@ root, target = map(pathlib.Path, sys.argv[1:3])
 expected = int(sys.argv[3])
 def verify(archive):
     with zipfile.ZipFile(archive) as z:
-        models={p.relative_to(root).as_posix():p for p in root.rglob("*.prismart.json")}
+        models={p.relative_to(root).as_posix():p for p in root.rglob("*.eidolart.json")}
         assert len(models)==len(z.infolist())==expected and set(z.namelist())==set(models)
         for name,path in models.items():
             if z.read(name)!=path.read_bytes():
@@ -52,7 +52,7 @@ fd, scratch = tempfile.mkstemp(dir=target.parent, suffix=".partial")
 os.close(fd)
 try:
     with zipfile.ZipFile(scratch, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(root.rglob("*.prismart.json")):
+        for f in sorted(root.rglob("*.eidolart.json")):
             member = zipfile.ZipInfo(f.relative_to(root).as_posix())
             member.external_attr = 0o100644 << 16
             z.writestr(member, f.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)

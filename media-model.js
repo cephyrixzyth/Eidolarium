@@ -22,7 +22,7 @@ export const spriteShapes = {
 export const mediaDefaults = {
   source: 'sprite',
   points: spriteShapes.Star,
-  text: 'PRISM',
+  text: 'EIDOLARIUM',
   font: 'sans-serif',
   fill: '#efba79',
   stroke: '#d1fbea',

@@ -4,11 +4,11 @@
 Start Eidolarium with launch.py and open the studio, then register this file with an
 MCP client as a stdio server, for example:
 
-    claude mcp add prism-stage -- python3 /path/to/prism-stage/prism_mcp.py
+    claude mcp add eidolarium -- python3 /path/to/eidolarium/eidolarium_mcp.py
 
 It speaks the Model Context Protocol over standard input and output, uses only the
 Python standard library, and forwards each tool call to the launcher's local REST API
-(see docs/control-bridge.md). Set PRISM_URL if the studio is not on
+(see docs/control-bridge.md). Set EIDOLARIUM_URL if the studio is not on
 http://127.0.0.1:4863/.
 """
 
@@ -19,7 +19,7 @@ import sys
 import urllib.error
 import urllib.request
 
-SERVER_INFO = {"name": "prism-stage", "version": "1.0.0"}
+SERVER_INFO = {"name": "eidolarium", "version": "1.0.0"}
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 TIMEOUT = 5
 
@@ -145,7 +145,7 @@ class Studio:
     def _call(self, method, path, body=None):
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(self.base + path, data=data, method=method)
-        req.add_header("X-Prism-Bridge", "1")
+        req.add_header("X-Eidolarium-Bridge", "1")
         if data is not None:
             req.add_header("Content-Type", "application/json")
         try:
@@ -157,7 +157,7 @@ class Studio:
             if e.code in (403, 404):
                 raise ToolError(
                     "Eidolarium at %s refused the request (HTTP %d). Start it with python launch.py, "
-                    "not in Docker or with --web-only, and use a 127.0.0.1 or localhost PRISM_URL." % (self.base, e.code)
+                    "not in Docker or with --web-only, and use a 127.0.0.1 or localhost EIDOLARIUM_URL." % (self.base, e.code)
                 )
             raise ToolError("Eidolarium answered HTTP %d." % e.code)
         except (urllib.error.URLError, OSError) as e:
@@ -290,7 +290,7 @@ def handle(studio, message):
 
 
 def main():
-    studio = Studio(os.environ.get("PRISM_URL", "http://127.0.0.1:4863/"))
+    studio = Studio(os.environ.get("EIDOLARIUM_URL") or os.environ.get("PRISM_URL") or "http://127.0.0.1:4863/")
     for line in sys.stdin:
         line = line.strip()
         if not line:

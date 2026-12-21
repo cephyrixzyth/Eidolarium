@@ -1,12 +1,12 @@
 // Competitor-review features: cue timing, scene marks, master effects, text
 // overlay, HUD, settings sections. Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling'],
   });
@@ -29,7 +29,7 @@ async function test() {
     await p.click('.sm-list-toggle');
     await p.click('.sm-hotkey');
     await p.keyboard.press('KeyQ');
-    const marks = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.scene-marks.v1')));
+    const marks = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.scene-marks.v1')));
     const id = Object.keys(marks.scenes)[0];
     assert.equal(marks.scenes[id].rating, 5);
     assert.equal(marks.scenes[id].hotkey, 'KeyQ');
@@ -70,7 +70,7 @@ async function test() {
     await opts.locator('textarea').fill('Wait for the drop');
     await opts.locator('textarea').dispatchEvent('change');
     await p.waitForTimeout(700);
-    const cue = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).cues[0]);
+    const cue = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).cues[0]);
     assert.equal(cue.fade, 0.8);
     assert.equal(cue.transition, 'wipe-left');
     assert.equal(cue.advance, 'manual');
@@ -93,15 +93,15 @@ async function test() {
     assert.match(await p.textContent('#cue-status'), /Cue 2 in/);
     await p.click('#cue-cut');
     assert.match(await p.textContent('#cue-status'), /^Cue 2 of/);
-    await p.waitForFunction(() => JSON.parse(localStorage.getItem('prism-stage.show.v1'))?.cues[1]?.preWait === 10);
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.show.v1'))?.cues[1]?.preWait === 10);
     await p.reload();
     await p.locator('.cue-opts-toggle.set').first().waitFor();
 
     // Master effects and text overlay paint without errors; Shift+X clears effects.
     await p.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('prism-stage.settings.v1') || '{}');
+      const s = JSON.parse(localStorage.getItem('eidolarium.settings.v1') || '{}');
       Object.assign(s, { 'fx.kaleido': 6, 'fx.split': 0.3, 'fx.trails': 0.5, 'fx.crt': 1, 'ui.hud': true });
-      localStorage.setItem('prism-stage.settings.v1', JSON.stringify(s));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify(s));
     });
     await p.goto(url + '#stage');
     await p.reload();
@@ -128,7 +128,7 @@ async function test() {
     await p.keyboard.press('Shift+KeyX');
     await p.keyboard.press('KeyH');
     await p.waitForTimeout(500);
-    const fx = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.settings.v1')));
+    const fx = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.settings.v1')));
     assert.equal(fx['fx.kaleido'], 0);
     assert.equal(fx['fx.crt'], 0);
     assert.match(await p.textContent('.to-status'), /Hidden/);

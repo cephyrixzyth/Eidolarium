@@ -1,9 +1,9 @@
 // A real stage and 16 browser output windows verify the route assigned to each tile.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME,
+    executablePath: process.env.EIDOLARIUM_CHROME,
     args: [
       '--disable-accelerated-2d-canvas',
       '--disable-background-timer-throttling',
@@ -15,7 +15,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     const page = await browser.newPage({ viewport: { width: 1200, height: 840 } });
     const issues = [];
     page.on('pageerror', (e) => issues.push(e.message));
-    const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+    const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await page.goto(base);
     await page.locator('#play[aria-label="Pause animation"]').click();
     await page.locator('[data-page=mapping]').click();

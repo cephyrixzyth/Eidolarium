@@ -50,8 +50,8 @@ jobs:
     timeout-minutes: 20
     env:
       PLAYWRIGHT_VERSION: 1.63.0
-      PRISM_URL: http://127.0.0.1:4863/
-      PRISM_READY_TIMEOUT: '180000'
+      EIDOLARIUM_URL: http://127.0.0.1:4863/
+      EIDOLARIUM_READY_TIMEOUT: '180000'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -76,7 +76,7 @@ jobs:
         run: |
           for t in studio-smoke features-smoke compact-layout-smoke connections-smoke \
                    show-autosave-smoke routing-list-smoke review-fixes-smoke paused-redraw-smoke \
-                   receiver-lifecycle-smoke show-clock-smoke performance-smoke cue-undo-smoke mapping-undo-smoke ndi-input-smoke perf-presets-smoke xr-stage-smoke production-stage-smoke account-smoke show-safety-smoke import-report-smoke account-clips-smoke program-snapshot-smoke remote-signin-smoke audio-textures-smoke shadertoy-multipass-smoke clip-layers-smoke depth-smoke signal-monitor-smoke quick-wins-smoke benchmark-smoke cells-grain-smoke master-glitch-smoke face-smoke fx-looks-smoke layer-templates-smoke marker-import-smoke loop-prep-smoke moving-head-smoke fulldome-smoke modulation-smoke drum-smoke data-looper-smoke gl-transitions-smoke show-control-smoke plan-smoke reliability-smoke param-controls-smoke stage-layout-smoke auto-calibrate-smoke settings-depth-smoke flash-check-smoke input-failover-smoke revisions-smoke copy-paste-smoke action-log-smoke labels-smoke notes-smoke simple-view-smoke popout-smoke announce-smoke hive-presets-smoke scopes-smoke audio-triggers-smoke sequencer-smoke multiview-smoke live-sampler-smoke control-priority-smoke metronome-smoke audio-url-smoke spatial-mix-smoke phone-sensors-smoke; do
+                   receiver-lifecycle-smoke show-clock-smoke performance-smoke cue-undo-smoke mapping-undo-smoke ndi-input-smoke perf-presets-smoke xr-stage-smoke production-stage-smoke account-smoke show-safety-smoke import-report-smoke account-clips-smoke program-snapshot-smoke remote-signin-smoke audio-textures-smoke shadertoy-multipass-smoke clip-layers-smoke depth-smoke signal-monitor-smoke quick-wins-smoke benchmark-smoke cells-grain-smoke master-glitch-smoke face-smoke fx-looks-smoke layer-templates-smoke marker-import-smoke loop-prep-smoke moving-head-smoke fulldome-smoke modulation-smoke drum-smoke data-looper-smoke gl-transitions-smoke show-control-smoke plan-smoke reliability-smoke param-controls-smoke stage-layout-smoke auto-calibrate-smoke settings-depth-smoke flash-check-smoke input-failover-smoke revisions-smoke copy-paste-smoke action-log-smoke labels-smoke notes-smoke simple-view-smoke popout-smoke announce-smoke hive-presets-smoke scopes-smoke audio-triggers-smoke sequencer-smoke multiview-smoke live-sampler-smoke control-priority-smoke metronome-smoke audio-url-smoke spatial-mix-smoke phone-sensors-smoke legacy-names-smoke; do
             echo "::group::$t"
             node "tests/$t.cjs"
             echo "::endgroup::"
@@ -84,18 +84,18 @@ jobs:
       - name: Verify NDI audio and video with the fake runtime
         run: |
           gcc -shared -fPIC -o "$RUNNER_TEMP/libfakendi.so" tests/fixtures/fake-ndi.c
-          PRISM_NDI_LIBRARY="$RUNNER_TEMP/libfakendi.so" python launch.py --no-browser --port 4864 > ndi-launcher.log 2>&1 &
+          EIDOLARIUM_NDI_LIBRARY="$RUNNER_TEMP/libfakendi.so" python launch.py --no-browser --port 4864 > ndi-launcher.log 2>&1 &
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:4864/ -o /dev/null
-          PRISM_URL=http://127.0.0.1:4864/ node tests/ndi-audio-smoke.cjs
+          EIDOLARIUM_URL=http://127.0.0.1:4864/ node tests/ndi-audio-smoke.cjs
       - name: Verify LAN bridge mode with sign-in
         env:
-          PRISM_ADMIN_USER: admin
-          PRISM_ADMIN_PASSWORD: admin password
+          EIDOLARIUM_ADMIN_USER: admin
+          EIDOLARIUM_ADMIN_PASSWORD: admin password
         run: |
           LAN_IP=$(hostname -I | awk '{print $1}')
-          PRISM_DATA="$RUNNER_TEMP/lan" python launch.py --bridge-lan --accounts --host 0.0.0.0 --port 4866 --no-browser > lan-launcher.log 2>&1 &
+          EIDOLARIUM_DATA="$RUNNER_TEMP/lan" python launch.py --bridge-lan --accounts --host 0.0.0.0 --port 4866 --no-browser > lan-launcher.log 2>&1 &
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 "http://$LAN_IP:4866/login.html" -o /dev/null
-          PRISM_URL="http://$LAN_IP:4866/" node tests/lan-bridge-smoke.cjs
+          EIDOLARIUM_URL="http://$LAN_IP:4866/" node tests/lan-bridge-smoke.cjs
       - name: Launcher log
         if: failure()
         run: |

@@ -23,7 +23,6 @@ import http.server
 import ipaddress
 import json
 import math
-import os
 import pathlib
 import secrets
 import select
@@ -39,6 +38,7 @@ from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from share_in import share_inputs
 from desktop_audio import DesktopAudio
+import legacy
 from accounts import AccountError, device_name
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
@@ -63,7 +63,7 @@ PHONE_MEDIA_KEEP = 3
 
 def phone_media_limit():
     try:
-        mb = float(os.environ.get("PRISM_PHONE_MEDIA_MB", "100"))
+        mb = float(legacy.env("PHONE_MEDIA_MB", "100"))
     except ValueError:
         mb = 100
     return int(max(1, min(mb, 1024)) * 1048576)
@@ -224,7 +224,7 @@ def osc_arg_text(value):
 def osc_to_command(address, args):
     """Map an OSC address to a studio command. Buttons fire on values above 0.5."""
     parts = [p for p in address.split("/") if p]
-    if not parts or parts[0] != "prism":
+    if not parts or parts[0] not in ("eidolarium", legacy.OLD_OSC_ROOT):
         return None
     parts = parts[1:]
     first = args[0] if args else None
@@ -256,9 +256,9 @@ def osc_to_command(address, args):
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": False})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
-    # Clip layers: /prism/clip/2/5 plays layer 2 slot 5 (again stops it),
-    # /prism/clip/2/stop stops layer 2, /prism/clip/stop stops every layer,
-    # /prism/clip/column/3 launches column 3.
+    # Clip layers: /eidolarium/clip/2/5 plays layer 2 slot 5 (again stops it),
+    # /eidolarium/clip/2/stop stops layer 2, /eidolarium/clip/stop stops every layer,
+    # /eidolarium/clip/column/3 launches column 3.
     if parts[:1] == ["clip"] and pressed:
         if len(parts) == 2 and parts[1] == "stop":
             return clean_command({"type": "clip", "layer": None, "slot": None})
@@ -271,8 +271,8 @@ def osc_to_command(address, args):
             if parts[2].isdigit():
                 return clean_command({"type": "clip", "layer": layer, "slot": int(parts[2]) - 1})
         return None
-    # Tempo from DJ software, beat-link-trigger, Mixxx or a DAW: /prism/bpm 128,
-    # /prism/beat (a downbeat) or /prism/beat 3 (beat 3 of the bar, counting from 1).
+    # Tempo from DJ software, beat-link-trigger, Mixxx or a DAW: /eidolarium/bpm 128,
+    # /eidolarium/beat (a downbeat) or /eidolarium/beat 3 (beat 3 of the bar, counting from 1).
     if len(parts) == 1 and parts[0] == "bpm" and num is not None:
         return clean_command({"type": "tempo", "bpm": float(num)})
     if len(parts) == 1 and parts[0] == "beat":
@@ -292,31 +292,31 @@ def state_messages(state, previous):
     for key, kind in (("scene", str), ("cue", str), ("bpm", float), ("dimmer", float),
                       ("crossfader", float), ("speed", float)):
         if key in state and changed(key) and isinstance(state[key], (str, int, float)):
-            out.append(osc_message("/prism/" + key, kind(state[key])))
+            out.append(osc_message("/eidolarium/" + key, kind(state[key])))
     for key in ("playing", "blackout", "autopilot", "strobe", "frozen"):
         if key in state and changed(key):
-            out.append(osc_message("/prism/" + key, 1 if state[key] else 0))
+            out.append(osc_message("/eidolarium/" + key, 1 if state[key] else 0))
     macros = state.get("macros") or []
     old = previous.get("macros") or []
     for i, m in enumerate(macros[:16]):
         value = m.get("value") if isinstance(m, dict) else None
         if isinstance(value, (int, float)) and (i >= len(old) or not isinstance(old[i], dict) or old[i].get("value") != value):
-            out.append(osc_message("/prism/macro/%d" % (i + 1), float(value)))
+            out.append(osc_message("/eidolarium/macro/%d" % (i + 1), float(value)))
     # Audio levels and the beat count, for lights or AI video tools that follow the music.
     audio = state.get("audio") if isinstance(state.get("audio"), dict) else {}
     old_audio = previous.get("audio") if isinstance(previous.get("audio"), dict) else {}
     for key in AUDIO_FEEDBACK:
         value = audio.get(key)
         if isinstance(value, (int, float)) and not isinstance(value, bool) and value != old_audio.get(key):
-            out.append(osc_message("/prism/audio/" + key, float(value)))
+            out.append(osc_message("/eidolarium/audio/" + key, float(value)))
     beat = state.get("beat")
     if isinstance(beat, int) and not isinstance(beat, bool) and changed("beat"):
-        out.append(osc_message("/prism/beat", beat))
+        out.append(osc_message("/eidolarium/beat", beat))
         # The bar count and the beat inside it (1-based), for tools that count bars.
         per = state.get("beatsPerBar")
         if isinstance(per, int) and not isinstance(per, bool) and 1 <= per <= 16:
-            out.append(osc_message("/prism/bar", beat // per + 1))
-            out.append(osc_message("/prism/beatInBar", beat % per + 1))
+            out.append(osc_message("/eidolarium/bar", beat // per + 1))
+            out.append(osc_message("/eidolarium/beatInBar", beat % per + 1))
     return out
 
 
@@ -666,6 +666,8 @@ class Hub:
             for msg in state_messages(state, self.last_sent_state):
                 try:
                     self.out_sock.sendto(msg, target)
+                    # The same under the old name, for lights and patches wired before the rename.
+                    self.out_sock.sendto(legacy.old_osc(msg), target)
                 except OSError as exc:
                     self.osc["error"] = "OSC feedback: " + str(exc)
             self.last_sent_state = state
@@ -1167,7 +1169,7 @@ class StudioApi:
         # page, a typed address and tools outside a browser are not.
         if self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
             return False
-        if write and self.headers.get("X-Prism-Bridge") != "1":
+        if write and legacy.header(self.headers, "Bridge") != "1":
             return False
         return True
 
@@ -1224,7 +1226,7 @@ class StudioApi:
         elif method == "GET" and path == "/api/audio-in/frame":
             self.send_ndi_input(hub.audio_in)
         elif method == "GET" and path == "/api/desktop-audio/frame":
-            if self.headers.get("X-Prism-Bridge") != "1":
+            if legacy.header(self.headers, "Bridge") != "1":
                 send_json(self, {"error": "Desktop audio requires a studio request."}, 403)
             else:
                 self.send_ndi_input(hub.desktop_audio)
@@ -1240,13 +1242,13 @@ class StudioApi:
         elif method == "POST" and path == "/api/config":
             data = read_json(self)
             try:
-                revision = int(self.headers.get("X-Prism-Config-Revision", "0"))
+                revision = int(legacy.header(self.headers, "Config-Revision") or "0")
             except ValueError:
                 revision = 0
             if not isinstance(data, dict) or revision < 1:
                 send_json(self, {"error": "Expected studio settings and a configuration revision."}, 400)
             else:
-                code = hub.configure_studio(self.headers.get("X-Prism-Studio"), revision, data)
+                code = hub.configure_studio(legacy.header(self.headers, "Studio"), revision, data)
                 if code == 200:
                     send_json(self, hub.info())
                 elif code == 403:
@@ -1255,7 +1257,7 @@ class StudioApi:
                     send_json(self, {"error": "A newer bridge configuration is already active."}, code)
         elif method == "GET" and path.startswith("/api/phone-media/"):
             item = hub.take_phone_media(path.rsplit("/", 1)[1])
-            if self.headers.get("X-Prism-Bridge") != "1":
+            if legacy.header(self.headers, "Bridge") != "1":
                 send_json(self, {"error": "Phone media requires a studio request."}, 403)
             elif item is None:
                 send_json(self, {"error": "That media is gone. Send it again from the phone."}, 404)
@@ -1412,7 +1414,7 @@ class RemoteServer(http.server.ThreadingHTTPServer):
 class RemoteHandler(http.server.BaseHTTPRequestHandler):
     """The phone remote: a few static files and a PIN-protected API, nothing else."""
 
-    server_version = "PrismRemote/1"
+    server_version = "EidolariumRemote/1"
 
     def log_message(self, fmt, *args):
         pass
@@ -1423,14 +1425,14 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
 
     def credential(self, header, name):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-        return self.headers.get(header) or (query.get(name) or [""])[0]
+        return legacy.header(self.headers, header) or (query.get(name) or [""])[0]
 
     def pin_ok(self):
         """With sign-in on, a session token from /api/sign-in; otherwise the PIN."""
         hub = self.server.hub
         if hub.accounts is not None:
-            return hub.accounts.session_user(self.credential("X-Prism-Token", "token")) is not None
-        return hub.check_pin(self.client_address[0], self.credential("X-Prism-Pin", "pin"))
+            return hub.accounts.session_user(self.credential("Token", "token")) is not None
+        return hub.check_pin(self.client_address[0], self.credential("Pin", "pin"))
 
     def refused(self):
         hub = self.server.hub
@@ -1483,7 +1485,7 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return send_json(self, hub.state)
         if path == "/api/stream":
             server, pin, store = self.server, hub.pin, hub.accounts
-            token = self.credential("X-Prism-Token", "token")
+            token = self.credential("Token", "token")
             signed_in = recheck(lambda: store is None or store.session_user(token) is not None)
             def opened():
                 hub.count_remote(1)
@@ -1534,7 +1536,7 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         if path == "/api/sign-out":
             store = self.server.hub.accounts
             if store is not None:
-                store.end_session(self.credential("X-Prism-Token", "token"))
+                store.end_session(self.credential("Token", "token"))
             return send_json(self, {"ok": True})
         if path == "/api/media":
             if not self.pin_ok():

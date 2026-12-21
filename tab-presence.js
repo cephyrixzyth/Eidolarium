@@ -1,6 +1,6 @@
 // Lets a studio tab tell whether other studio tabs are open in this browser.
 // Each tab refreshes a timestamp in one shared record; stale entries expire.
-export const TABS_KEY = 'prism-stage.tabs.v1';
+export const TABS_KEY = 'eidolarium.tabs.v1';
 const BEAT_MS = 2000,
   STALE_MS = 6000;
 

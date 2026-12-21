@@ -1,11 +1,11 @@
 // A script or the MCP server can ask the open studio for a still of the program.
 // Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 // Width and height from the JPEG frame header.
 function jpegSize(buf) {
@@ -21,7 +21,7 @@ function jpegSize(buf) {
 function mcpSnapshot(width) {
   return new Promise((resolve, reject) => {
     const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-    const proc = spawn(python, ['-I', path.join(__dirname, '..', 'prism_mcp.py')], { env: { ...process.env, PRISM_URL: url } });
+    const proc = spawn(python, ['-I', path.join(__dirname, '..', 'eidolarium_mcp.py')], { env: { ...process.env, EIDOLARIUM_URL: url } });
     let out = '';
     proc.stdout.on('data', (d) => {
       out += d;
@@ -46,7 +46,7 @@ function mcpSnapshot(width) {
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const errors = [];

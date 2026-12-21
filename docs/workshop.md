@@ -41,7 +41,7 @@ Each track also takes a bass, mid, treble or overall level signal. Depth is a fr
 
 **Export artwork** writes a portable native composition. **Export show** includes the scene library, sources, cue timings, master format, output crops and projector calibration. Keep original video clips with the show and relink them on a new machine. The workspace and its draft are saved separately to this browser when storage is available. Export before moving machines or clearing site data.
 
-The supplied **Twin Arch** example is a three-cue show with a Dual HD master and two projector crops with 12% overlap. Download the example, then choose Open show. In Projection, calibrate each output for the installation. [Download Twin Arch](../examples/twin-arch.prism.json)
+The supplied **Twin Arch** example is a three-cue show with a Dual HD master and two projector crops with 12% overlap. Download the example, then choose Open show. In Projection, calibrate each output for the installation. [Download Twin Arch](../examples/twin-arch.eidolarium.json)
 
 ## Render a music video
 

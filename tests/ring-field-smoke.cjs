@@ -1,16 +1,16 @@
 // With the local studio running, run: node tests/ring-field-smoke.cjs
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 
 async function verify(software) {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: software ? ['--disable-webgl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
     const page = await browser.newPage();
-    await page.goto(new URL('output.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await page.goto(new URL('output.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     return await page.evaluate(async (cpu) => {
       const { ringLab } = await import('./ring-lab.js'),
         { fieldLab } = await import('./field-lab.js');

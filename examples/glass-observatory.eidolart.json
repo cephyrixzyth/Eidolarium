@@ -1,5 +1,5 @@
 {
-  "format": "prism-artwork",
+  "format": "eidolarium-artwork",
   "version": 1,
   "name": "Glass Observatory",
   "model": {
@@ -150,7 +150,7 @@
               0.3326838919888465
             ]
           ],
-          "text": "PRISM",
+          "text": "EIDOLARIUM",
           "font": "sans-serif",
           "fill": "#f5d398",
           "stroke": "#e5b979",

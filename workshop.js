@@ -23,7 +23,7 @@ import { DEFAULTS, MAX_SHOW } from './project.js';
 import { addClipReferences, snapshotStore } from './media-assets.js';
 import { createAutosave } from './autosave.js';
 
-const STORE = 'prism-stage.workshop.v1';
+const STORE = 'eidolarium.workshop.v1';
 const clone = structuredClone;
 function node(tag, text, cls) {
   const e = document.createElement(tag);
@@ -73,7 +73,7 @@ export function createWorkshop({
  <div class="ws-footer"><a class="ws-manual" href="manual.html" target="_blank" rel="noopener">Artist manual ↗</a><button class="secondary" data-w="current">Edit live scene</button><button class="secondary" data-w="snapshot">Snapshot preview</button><button class="secondary" data-w="still">Render PNG</button><button class="secondary" data-w="cancel-still" hidden>Cancel still</button>
  <label>Still long edge<select data-w="size"><option value="1280">1280 px</option><option value="1920" selected>1920 px</option><option value="3840">3840 px</option></select></label></div>
  <div data-w="render-queue"></div><aside data-w="floating" class="ws-floating" hidden><header>Draft preview<button data-w="hide-float" class="icon-button" aria-label="Hide floating preview">×</button></header><canvas width="320" height="180"></canvas></aside>
- <input data-w="file" type="file" accept=".json,.prismart" hidden>`;
+ <input data-w="file" type="file" accept=".json,.eidolart,.prismart" hidden>`;
   const q = (k) => host.querySelector('[data-w="' + k + '"]'),
     canvas = q('canvas');
   const floating = q('floating'),
@@ -145,7 +145,7 @@ export function createWorkshop({
     return { name: draft.name, model: draft.model, origin: draft.origin };
   }
   function payload() {
-    return { format: 'prism-artwork', version: 1, name: draft.name, model: draft.model };
+    return { format: 'eidolarium-artwork', version: 1, name: draft.name, model: draft.model };
   }
   function snapshot() {
     return JSON.stringify({ ...data(), layerId });
@@ -206,7 +206,7 @@ export function createWorkshop({
     player.renderAt(t, DEFAULTS, sample(t));
     if (!floating.hidden) small.drawImage(canvas, 0, 0, small.canvas.width, small.canvas.height);
     const telemetry = player.telemetry?.(layerId);
-    if (telemetry) canvas.dispatchEvent(new CustomEvent('prism-milk-meter', { detail: telemetry }));
+    if (telemetry) canvas.dispatchEvent(new CustomEvent('eidolarium-milk-meter', { detail: telemetry }));
   }
   function tick(stamp) {
     raf = 0;
@@ -957,7 +957,7 @@ export function createWorkshop({
   q('export').onclick = () =>
     download(
       new Blob([JSON.stringify(payload(), null, 2)], { type: 'application/json' }),
-      safeName(draft.name) + '.prismart.json',
+      safeName(draft.name) + '.eidolart.json',
     );
   q('still').onclick = exportStill;
   q('load').onclick = () => q('file').click();
@@ -994,7 +994,7 @@ export function createWorkshop({
         check.dispose();
       }
     } catch (e) {
-      if (e.code !== 'PRISM_MISSING_MILK_TEXTURES') throw e;
+      if (e.code !== 'EIDOLARIUM_MISSING_MILK_TEXTURES') throw e;
       await openRelinkDraft(doc);
       return;
     }
@@ -1009,14 +1009,14 @@ export function createWorkshop({
     try {
       const flame = {
         'folded-lantern': ['Folded Lantern', 'folded-lantern.flame'],
-        'tidal-helix': ['Tidal Helix', 'tidal-helix.prism.flame'],
+        'tidal-helix': ['Tidal Helix', 'tidal-helix.eidolarium.flame'],
       }[id];
-      const res = await fetch('examples/' + (flame ? flame[1] : id + '.prismart.json'));
+      const res = await fetch('examples/' + (flame ? flame[1] : id + '.eidolart.json'));
       if (!res.ok) throw new Error('Example could not be opened.');
       if (flame) {
         const name = flame[0];
         const model = await sceneToArtwork({ kind: 'flame', name, source: await res.text() });
-        await openDocument({ format: 'prism-artwork', version: 1, name, model });
+        await openDocument({ format: 'eidolarium-artwork', version: 1, name, model });
       } else await openDocument(await res.json());
     } catch (e) {
       state(e.message);

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const source = [
   'MILKDROP_PRESET_VERSION=201',
   'PSVERSION=3',
@@ -16,10 +16,10 @@ const source = [
   'comp_3=`    ret = tex2D(sampler_quilt,uv).rgb;',
   'comp_4=`}',
 ].join('\n');
-const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME,
+    executablePath: process.env.EIDOLARIUM_CHROME,
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   });
   try {
@@ -51,7 +51,7 @@ const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.equal(await p.locator('#scene-name').textContent(), live);
     assert(await w('take').isDisabled());
     const relink = p.getByLabel('Link shader texture quilt', { exact: true });
-    await relink.setInputFiles(path.join(__dirname, '../examples/sprites/prism-beacon.png'));
+    await relink.setInputFiles(path.join(__dirname, '../examples/sprites/eidolarium-beacon.png'));
     await waitText('[data-w="state"]', 'Preview ready');
     const [download] = await Promise.all([p.waitForEvent('download'), w('export').click()]);
     const art = JSON.parse(await fs.readFile(await download.path(), 'utf8'));
@@ -61,7 +61,7 @@ const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     delete art.model.layers[0].settings.shaderTextures;
     art.name = 'Native quilt without an attachment';
     await w('file').setInputFiles({
-      name: 'quilt.prismart.json',
+      name: 'quilt.eidolart.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(art)),
     });
@@ -69,7 +69,7 @@ const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
       () => document.querySelector('[data-w="name"]')?.value === 'Native quilt without an attachment',
     );
     assert.equal(await p.locator('#scene-name').textContent(), 'Unlinked quilt');
-    await relink.setInputFiles(path.join(__dirname, '../examples/sprites/prism-beacon.png'));
+    await relink.setInputFiles(path.join(__dirname, '../examples/sprites/eidolarium-beacon.png'));
     await waitText('[data-w="state"]', 'Preview ready');
     assert.deepEqual(errors, []);
     console.log(

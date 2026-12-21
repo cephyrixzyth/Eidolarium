@@ -28,7 +28,7 @@ function memoryStorage(initial = {}) {
 }
 
 test('a failed rig write restores existing stores and cancels the queued import', () => {
-  const midiKey = 'prism-stage.midi.v1';
+  const midiKey = 'eidolarium.midi.v1';
   const initial = { [SETTINGS_KEY]: '{"look.flipH":false}', [PERFORMANCE_KEY]: '{"macros":[]}' };
   const storage = memoryStorage(initial);
   const write = storage.setItem;
@@ -73,7 +73,7 @@ test('settings import reports a storage rejection while keeping the session valu
     setItem() { throw new Error('Storage quota exceeded'); },
   });
   assert.equal(settings.importJSON(JSON.stringify({
-    format: 'prism-stage-settings',
+    format: 'eidolarium-settings',
     settings: { 'look.flipH': true },
   })), false);
   assert.equal(settings.get('look.flipH'), true);
@@ -126,7 +126,7 @@ test('store persists, notifies, resets sections and round-trips export', async (
   assert.equal(s.get('look.flipH'), false);
   s.importJSON(exported);
   assert.equal(s.get('look.flipH'), true);
-  assert.throws(() => s.importJSON('{"format":"other"}'), /not a Eidolarium settings file/);
+  assert.throws(() => s.importJSON('{"format":"other"}'), /not an Eidolarium settings file/);
   s.reset();
   assert.deepEqual(s.all(), defaults());
 });

@@ -19,14 +19,14 @@ import secrets
 import socket
 import ssl
 
-# Kept from the old name: leaf certificates name this as their issuer, so changing
-# it would break the chain for CAs already saved on disk.
-CA_NAME = "Prism Stage local CA"
-CA_FILE = "prism-stage-ca.crt"
-CA_KEY_FILE = "prism-stage-ca.key"
-CERT_FILE = "prism-stage.crt"
-KEY_FILE = "prism-stage.key"
-STATE_FILE = "prism-stage-tls.json"
+import legacy
+
+CA_NAME = "Eidolarium local CA"
+CA_FILE = "eidolarium-ca.crt"
+CA_KEY_FILE = "eidolarium-ca.key"
+CERT_FILE = "eidolarium.crt"
+KEY_FILE = "eidolarium.key"
+STATE_FILE = "eidolarium-tls.json"
 
 CA_DAYS = 3650
 # Apple devices refuse server certificates from a user-installed CA that are
@@ -159,9 +159,9 @@ TRUE = _tlv(0x01, b"\xff")
 SHA256_RSA = _seq(_oid("1.2.840.113549.1.1.11"), b"\x05\x00")
 
 
-def _name(common_name):
+def _name(common_name, organization="Eidolarium"):
     return _seq(_set(_seq(_oid("2.5.4.3"), _utf8(common_name))),
-                _set(_seq(_oid("2.5.4.10"), _utf8("Prism Stage"))))
+                _set(_seq(_oid("2.5.4.10"), _utf8(organization))))
 
 
 def _public_key(key):
@@ -222,8 +222,9 @@ def ca_certificate(key):
     ])
 
 
-def server_certificate(key, ca_key, names):
-    return _certificate(key, _name(names[0]), ca_key, _name(CA_NAME), CERT_DAYS, [
+def server_certificate(key, ca_key, names, issuer=None):
+    """issuer is the CA's own name, which must match its certificate exactly."""
+    return _certificate(key, _name(names[0]), ca_key, issuer or _name(CA_NAME), CERT_DAYS, [
         _ext("2.5.29.19", _seq()),
         _ext("2.5.29.15", _key_usage(0, 2), critical=True),
         _ext("2.5.29.37", _seq(_oid("1.3.6.1.5.5.7.3.1"))),
@@ -330,6 +331,24 @@ def _expiry(days):
     return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=days)).isoformat()
 
 
+FILES = (CA_FILE, CA_KEY_FILE, CERT_FILE, KEY_FILE, STATE_FILE)
+
+
+def _paths(folder):
+    """The five files, moving those from before the rename to their new names."""
+    now, old = [folder / name for name in FILES], [folder / name for name in legacy.OLD_TLS_FILES]
+    if old[0].exists() and not now[0].exists():
+        try:
+            # The CA certificate goes last, so an interrupted move is finished next time.
+            for source, target in reversed(list(zip(old, now))):
+                if source.exists():
+                    os.replace(source, target)
+        except OSError:  # A read-only folder: use the files where they are.
+            if old[0].exists() and old[1].exists():
+                return old
+    return now
+
+
 def ensure_self_signed(folder, extra_names=(), log=print):
     """Make or reuse the local CA and server certificate in folder.
 
@@ -343,8 +362,7 @@ def ensure_self_signed(folder, extra_names=(), log=print):
         os.chmod(folder, 0o700)
     except OSError:
         pass
-    ca_path, ca_key_path = folder / CA_FILE, folder / CA_KEY_FILE
-    cert_path, key_path, state_path = folder / CERT_FILE, folder / KEY_FILE, folder / STATE_FILE
+    ca_path, ca_key_path, cert_path, key_path, state_path = _paths(folder)
     names = clean_names(extra_names)
     try:
         state = json.loads(state_path.read_text())
@@ -365,12 +383,14 @@ def ensure_self_signed(folder, extra_names=(), log=print):
         ca_key = rsa_key()
         _write(ca_key_path, pem("RSA PRIVATE KEY", key_der(ca_key)), private=True)
         _write(ca_path, pem("CERTIFICATE", ca_certificate(ca_key)))
-        state = {"ca_expires": _expiry(CA_DAYS)}
+        state = {"ca_expires": _expiry(CA_DAYS), "ca_name": CA_NAME}
 
     if (new_ca or state.get("names") != names or not key_path.exists() or not cert_path.exists()
             or _days_left(state.get("expires")) <= RENEW_BEFORE_DAYS):
+        # An authority made before the rename says so in its name, and devices trust it as it is.
+        issuer = _name(CA_NAME) if state.get("ca_name") == CA_NAME else _name(legacy.OLD_CA_NAME, legacy.OLD_NAME)
         key = rsa_key()
-        chain = pem("CERTIFICATE", server_certificate(key, ca_key, names)) + ca_path.read_bytes()
+        chain = pem("CERTIFICATE", server_certificate(key, ca_key, names, issuer)) + ca_path.read_bytes()
         _write(key_path, pem("RSA PRIVATE KEY", key_der(key)), private=True)
         _write(cert_path, chain)
         state.update(names=names, expires=_expiry(CERT_DAYS))
@@ -388,6 +408,4 @@ def server_context(cert, key):
 
 
 def default_folder():
-    configured = os.environ.get("PRISM_DATA")
-    base = pathlib.Path(configured) if configured else pathlib.Path.home() / ".prism-stage"
-    return base / "tls"
+    return legacy.data_folder() / "tls"

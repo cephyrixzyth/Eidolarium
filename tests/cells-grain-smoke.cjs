@@ -1,8 +1,8 @@
 // Cells & Grain: each of the four forms compiles, draws and moves.
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });

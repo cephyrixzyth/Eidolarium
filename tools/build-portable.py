@@ -2,12 +2,12 @@
 """Build or verify the portable Eidolarium release folder. Standard library only.
 
 The release folder holds START HERE.html, SHA256SUMS.txt, Documentation/,
-Reference Apps/, the editable prism-stage/ folder and Eidolarium.zip.
+Reference Apps/, the editable eidolarium/ folder and Eidolarium.zip.
 
     py -3 tools/build-portable.py "C:\\Apps\\Eidolarium"          (Windows)
     python3 tools/build-portable.py "/Volumes/USB/Eidolarium"    (macOS, Linux)
 
-A build copies the committed files of this Git checkout into prism-stage/,
+A build copies the committed files of this Git checkout into eidolarium/,
 writes Eidolarium.zip from that folder, regenerates SHA256SUMS.txt for the
 whole release and then verifies it. --check only verifies: every manifest entry
 exists and matches, no release file is missing from the manifest, and every
@@ -25,7 +25,7 @@ import zipfile
 from html.parser import HTMLParser
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-STUDIO = "prism-stage"
+STUDIO = "eidolarium"
 ZIP_NAME = "Eidolarium.zip"
 MANIFEST = "SHA256SUMS.txt"
 START = "START HERE.html"
@@ -196,7 +196,7 @@ def check(release, files=None):
             source = REPO / rel
             expected = hashlib.sha256(unix_script_bytes(source)).hexdigest() if executable(rel) else sha256(source)
             if not shipped.is_file() or sha256(shipped) != expected:
-                problems.append("prism-stage differs from Git: " + rel)
+                problems.append("eidolarium differs from Git: " + rel)
     zip_path = release / ZIP_NAME
     if zip_path.exists():
         with zipfile.ZipFile(zip_path) as archive:
@@ -206,7 +206,7 @@ def check(release, files=None):
             names = {n[len(STUDIO) + 1:] for n in archive.namelist() if n.startswith(STUDIO + "/") and not n.endswith("/")}
             on_disk = {p.relative_to(release / STUDIO).as_posix() for p in (release / STUDIO).rglob("*") if p.is_file() and not is_junk(p.name)}
             if names != on_disk:
-                problems.append(ZIP_NAME + " does not match the prism-stage folder")
+                problems.append(ZIP_NAME + " does not match the eidolarium folder")
     return problems
 
 

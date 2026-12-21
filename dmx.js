@@ -1,6 +1,6 @@
 // DMX fixtures that take their colour from the picture. Pure logic so it can
 // be unit tested; the panel and the network send live in connections-ui.js.
-export const FIXTURES_KEY = 'prism-stage.dmx-fixtures.v1';
+export const FIXTURES_KEY = 'eidolarium.dmx-fixtures.v1';
 export const FIXTURE_TYPES = [
   ['rgb', 'RGB light', 3],
   ['rgbw', 'RGBW light', 4],

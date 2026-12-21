@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 // A silent WAV for the fake microphone (44-byte header + zeros).
 function silentWav(seconds = 3, rate = 48000) {
@@ -28,7 +28,7 @@ function silentWav(seconds = 3, rate = 48000) {
 }
 
 (async () => {
-  const wav = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'prism-')), 'silence.wav');
+  const wav = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'eidolarium-')), 'silence.wav');
   fs.writeFileSync(wav, silentWav());
   const browser = await chromium.launch({
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-ui-for-media-stream',
@@ -42,7 +42,7 @@ function silentWav(seconds = 3, rate = 48000) {
     await p.goto(url + '#stage');
     await p.evaluate(() => {
       localStorage.clear();
-      localStorage.setItem('prism-stage.settings.v1', JSON.stringify({ 'failover.audio': 'pulse', 'failover.audioSeconds': 2 }));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify({ 'failover.audio': 'pulse', 'failover.audioSeconds': 2 }));
     });
     await p.reload();
     await waitForStudio(p);

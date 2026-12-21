@@ -273,7 +273,7 @@ function applyTone(target, tone) {
     svg.setAttribute('aria-hidden', 'true');
     svg.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
     const filter = create('filter');
-    filter.id = 'prism-calibration-tone-' + ++nextFilter;
+    filter.id = 'eidolarium-calibration-tone-' + ++nextFilter;
     filter.setAttribute('color-interpolation-filters', 'sRGB');
     const transfer = create('feComponentTransfer');
     target.toneFns = ['R', 'G', 'B'].map((c) => {

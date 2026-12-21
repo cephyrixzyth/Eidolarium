@@ -22,7 +22,7 @@ import {
   smoothColours,
 } from './dmx.js';
 
-export const PROJECTORS_KEY = 'prism-stage.projectors.v1';
+export const PROJECTORS_KEY = 'eidolarium.projectors.v1';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -73,19 +73,19 @@ export async function qrSvg(text) {
 
 // ── Connection status and the remote address ────────────────────────────
 export const OSC_HELP = [
-  ['/prism/go', 'Next cue with the crossfade'],
-  ['/prism/cut', 'Cut to the next cue'],
-  ['/prism/back', 'Previous cue'],
-  ['/prism/cue/3', 'Take cue 3 (or /prism/cue 3)'],
-  ['/prism/blackout', 'Blackout on or off'],
-  ['/prism/tap', 'Tap tempo'],
-  ['/prism/scene/next', 'Next scene (also prev, random)'],
-  ['/prism/macro/1 0.5', 'Macro 1 to 50%'],
-  ['/prism/set/look.dimmer 0.8', 'Any control, 0 to 1 across its range'],
-  ['/prism/action/strobe', 'Any keyboard action by its id'],
-  ['/prism/text "Hello"', 'Show a line of text'],
-  ['/prism/bpm 128', 'Set the tempo (from DJ software, Mixxx, beat-link-trigger)'],
-  ['/prism/beat', 'Mark a downbeat (/prism/beat 3 marks beat 3 of the bar)'],
+  ['/eidolarium/go', 'Next cue with the crossfade'],
+  ['/eidolarium/cut', 'Cut to the next cue'],
+  ['/eidolarium/back', 'Previous cue'],
+  ['/eidolarium/cue/3', 'Take cue 3 (or /eidolarium/cue 3)'],
+  ['/eidolarium/blackout', 'Blackout on or off'],
+  ['/eidolarium/tap', 'Tap tempo'],
+  ['/eidolarium/scene/next', 'Next scene (also prev, random)'],
+  ['/eidolarium/macro/1 0.5', 'Macro 1 to 50%'],
+  ['/eidolarium/set/look.dimmer 0.8', 'Any control, 0 to 1 across its range'],
+  ['/eidolarium/action/strobe', 'Any keyboard action by its id'],
+  ['/eidolarium/text "Hello"', 'Show a line of text'],
+  ['/eidolarium/bpm 128', 'Set the tempo (from DJ software, Mixxx, beat-link-trigger)'],
+  ['/eidolarium/beat', 'Mark a downbeat (/eidolarium/beat 3 marks beat 3 of the bar)'],
 ];
 
 export function mountBridgeStatus(content, { bridge, settings, notify }) {
@@ -100,7 +100,7 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
   const rest = el(
     'p',
     'cx-note',
-    'Every key action also works as /prism/action/<id>; the ids are listed in docs/control-bridge.md. The REST API takes the same commands as JSON at POST /api/command from this computer.',
+    'Every key action also works as /eidolarium/action/<id>; the ids are listed in docs/control-bridge.md. The REST API takes the same commands as JSON at POST /api/command from this computer.',
   );
   details.append(dl, rest);
   // The last OSC messages the bridge heard, matched or not.
@@ -164,7 +164,7 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
         remote.append(a);
       }
       const pin = el('span', 'cx-pin');
-      if (info.remoteSignIn === 'account') pin.append('Sign in with a Eidolarium name and password');
+      if (info.remoteSignIn === 'account') pin.append('Sign in with an Eidolarium name and password');
       else pin.append('PIN ', el('strong', null, info.pin));
       const copy = button('Copy address');
       copy.onclick = async () => {

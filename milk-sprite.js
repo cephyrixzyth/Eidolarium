@@ -30,7 +30,7 @@ export const spriteBlendNames = [
   'Darken',
   'Vivid',
 ];
-export function starterSprite(reference = 'sprites\\prism-sprite.png') {
+export function starterSprite(reference = 'sprites\\eidolarium-sprite.png') {
   return [
     '[SPRITE1_BEGIN]',
     'SpriteName=' + reference,

@@ -15,9 +15,9 @@ test('MIDI messages read as words', () => {
 });
 
 test('OSC log entries say what they did', () => {
-  assert.deepEqual(describeOsc({ address: '/prism/go', args: [], command: 'action' }), { text: '/prism/go', result: '→ action' });
-  assert.match(describeOsc({ address: '/prism/nope', args: ['1'], command: null }).result, /^no action/);
-  assert.match(describeOsc({ address: '/live/tempo', args: ['120'], command: null }).result, /not a \/prism address/);
+  assert.deepEqual(describeOsc({ address: '/eidolarium/go', args: [], command: 'action' }), { text: '/eidolarium/go', result: '→ action' });
+  assert.match(describeOsc({ address: '/eidolarium/nope', args: ['1'], command: null }).result, /^no action/);
+  assert.match(describeOsc({ address: '/live/tempo', args: ['120'], command: null }).result, /not a \/eidolarium address/);
 });
 
 test('repeats of one control fold into a line with a count, and the list is capped', () => {

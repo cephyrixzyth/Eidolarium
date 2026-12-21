@@ -1,3 +1,4 @@
+import './legacy-names.js'; // First: moves this browser's saved settings to their new names.
 const label = document.querySelector('#output-name');
 const note = document.querySelector('#output-note');
 const full = document.querySelector('#fullscreen');
@@ -10,7 +11,7 @@ const prefs = { hud: 2.6, hideCursor: true, clickFullscreen: false, background: 
 function readPrefs() {
   let raw = {};
   try {
-    raw = JSON.parse(localStorage.getItem('prism-stage.settings.v1') || '{}') || {};
+    raw = JSON.parse(localStorage.getItem('eidolarium.settings.v1') || '{}') || {};
   } catch {
     /* Defaults apply. */
   }
@@ -24,7 +25,7 @@ function readPrefs() {
 }
 readPrefs();
 window.addEventListener('storage', (e) => {
-  if (e.key === 'prism-stage.settings.v1') readPrefs();
+  if (e.key === 'eidolarium.settings.v1') readPrefs();
 });
 let timer;
 function showControls() {
@@ -74,10 +75,10 @@ stall.style.cssText =
   'background:rgba(20,20,20,.88);color:#f3d7ae;font:14px/1.4 system-ui,sans-serif;max-width:80vw;text-align:center;z-index:5';
 document.body.append(stall);
 setInterval(() => {
-  if (!window.opener && !window.prismFrameAt) return;
+  if (!window.opener && !window.eidolariumFrameAt) return;
   let message = '';
   if (!window.opener || window.opener.closed) message = 'The Eidolarium studio window was closed. This output is holding its last frame.';
-  else if (window.prismFrameAt && Date.now() - window.prismFrameAt > 3000)
+  else if (window.eidolariumFrameAt && Date.now() - window.eidolariumFrameAt > 3000)
     message = 'The studio stopped sending frames. Bring the Eidolarium studio window back to resume.';
   stall.textContent = message;
   stall.hidden = !message;

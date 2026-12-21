@@ -1,6 +1,6 @@
 # Performing with Eidolarium
 
-This guide covers the performance tools added after the November 2026 review of other VJ and show tools: audio tuning, tempo, cue timing, scene marks, master effects, text overlays, timecode, gamepads, recording options and getting Prism into OBS, Zoom or NDI. For presenting on one computer, macros, LFOs and A/B decks, see [single-machine.md](single-machine.md).
+This guide covers the performance tools added after the November 2026 review of other VJ and show tools: audio tuning, tempo, cue timing, scene marks, master effects, text overlays, timecode, gamepads, recording options and getting Eidolarium into OBS, Zoom or NDI. For presenting on one computer, macros, LFOs and A/B decks, see [single-machine.md](single-machine.md).
 
 ## Sliders
 
@@ -40,14 +40,14 @@ LFOs can also follow four fixed bands that do not move with the crossovers: **su
 
 **Picture follow:** *Follow picture brightness* and *Follow picture motion* make an LFO follow the program itself: its overall brightness, or how much it changes from moment to moment (a hard cut reads near the top). The same two values appear as sources on the Performance panel (**Picture brightness**, **Picture motion**). They are measured about 15 times a second from a small copy of the program, only while an LFO or link uses them.
 
-**Drum triggers:** besides the general hit, the studio listens for the **kick** (40 to 120 Hz), the **snare** (its 180 to 280 Hz body together with its 1.5 to 5 kHz crack) and the **hi-hat** (7 to 14 kHz). Each jumps to 1 on a hit and decays. Use them as LFO shapes (*Follow kick drum*), as sources on the Performance panel (link **Kick drum** to *Next cue* to change on every kick, or **Hi-hat** to a strobe), and over OSC (`/prism/audio/kick`, `snare`, `hat`). They share the **hit detection** threshold. They are estimates from the mixed signal, so a busy mix with a lot of low synth can fire the kick between drum hits; raise the threshold if it does.
+**Drum triggers:** besides the general hit, the studio listens for the **kick** (40 to 120 Hz), the **snare** (its 180 to 280 Hz body together with its 1.5 to 5 kHz crack) and the **hi-hat** (7 to 14 kHz). Each jumps to 1 on a hit and decays. Use them as LFO shapes (*Follow kick drum*), as sources on the Performance panel (link **Kick drum** to *Next cue* to change on every kick, or **Hi-hat** to a strobe), and over OSC (`/eidolarium/audio/kick`, `snare`, `hat`). They share the **hit detection** threshold. They are estimates from the mixed signal, so a busy mix with a lot of low synth can fire the kick between drum hits; raise the threshold if it does.
 
 **Delay audio reactions** (*Settings › Audio response*, 0 to 500 ms) makes the visuals react later, for rooms where the sound is heard after the picture is seen (delay towers, a long wireless chain, a delayed stream). For the opposite case, a projector or LED processor that shows the picture late, use **Picture runs late by** under *Tempo*: beat-synced cue changes, the autopilot, clip launches on the beat and the beat ramps run that much early, so they land on the beat in the room.
 
 Shaders (ISF, Shadertoy and the Shader Lab) can read two more audio textures without declaring them:
 
-- `prismSpectrum`: 64 bands spaced evenly in pitch from 30 Hz to 16 kHz, so the low end gets as much room as the highs. Read it with `texture(prismSpectrum, vec2(x, 0.5)).r`.
-- `prismSpectrumHistory`: the same 64 bands for the last 64 frames, the newest at the bottom (`y = 0`) and older ones above it, for waterfalls and trails. `texture(prismSpectrumHistory, vec2(x, y)).r`.
+- `eidolariumSpectrum`: 64 bands spaced evenly in pitch from 30 Hz to 16 kHz, so the low end gets as much room as the highs. Read it with `texture(eidolariumSpectrum, vec2(x, 0.5)).r`.
+- `eidolariumSpectrumHistory`: the same 64 bands for the last 64 frames, the newest at the bottom (`y = 0`) and older ones above it, for waterfalls and trails. `texture(eidolariumSpectrumHistory, vec2(x, y)).r`.
 
 The older `audioFFT` inputs and Shadertoy's `iChannel0` still get the linear spectrum, so existing shaders look the same.
 
@@ -60,7 +60,7 @@ Tap tempo, the BPM readout and the autopilot are on the Live stage. In *Settings
 - **Autopilot crossfades finish on the beat** starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat (a one-bar fade starts four beats before the change). Without it the crossfade starts on the change beat.
 - **Autopilot and random choose from** limits automatic picks to every scene not marked *never auto-pick*, 3-star scenes, 5-star scenes, or the playlist chosen on the Live stage.
 
-Shaders receive the tempo in `prismBeat`: `x` is the beat phase (0 to 1), `y` the bar phase, `z` the BPM and `w` the hit pulse.
+Shaders receive the tempo in `eidolariumBeat`: `x` is the beat phase (0 to 1), `y` the bar phase, `z` the BPM and `w` the hit pulse.
 
 ## Cue timing
 
@@ -70,7 +70,7 @@ Each row in the **Cue list** has a gear button. Open it to set:
 | --- | --- |
 | Fade time | This cue's own crossfade, from 0 to 60 s. Empty uses the show crossfade. **Cut next** still cuts. |
 | Fade curve | Linear, smooth S-curve, slow start or slow end. |
-| Transition | Crossfade, dip to black, dip to white, wipe left, right or down, iris open, push, staggered wipes (**Blinds**: vertical bands left to right, **Bars**: horizontal bands top to bottom, **Checkerboard**: alternate squares grow in two passes), or a blend: additive, screen, multiply, difference or overlay. A blend mixes the new look over the old one with that blend mode until half way, then lets the old look go the same way, so both are fully mixed at the midpoint. **Luma wipes** follow brightness: *bright parts of the new look first* reveals the incoming scene from its highlights down to its shadows; *dark parts of the old look first* eats the outgoing scene from its shadows up. **GL Transitions** (the last group in the menu) are the 478 shader transitions from [gl-transitions.com](https://gl-transitions.com) that need no extra image, MIT licensed and bundled with Prism: cubes, page curls, glitches, ripples, morphs and more. Hover a name for its description and author. |
+| Transition | Crossfade, dip to black, dip to white, wipe left, right or down, iris open, push, staggered wipes (**Blinds**: vertical bands left to right, **Bars**: horizontal bands top to bottom, **Checkerboard**: alternate squares grow in two passes), or a blend: additive, screen, multiply, difference or overlay. A blend mixes the new look over the old one with that blend mode until half way, then lets the old look go the same way, so both are fully mixed at the midpoint. **Luma wipes** follow brightness: *bright parts of the new look first* reveals the incoming scene from its highlights down to its shadows; *dark parts of the old look first* eats the outgoing scene from its shadows up. **GL Transitions** (the last group in the menu) are the 478 shader transitions from [gl-transitions.com](https://gl-transitions.com) that need no extra image, MIT licensed and bundled with Eidolarium: cubes, page curls, glitches, ripples, morphs and more. Hover a name for its description and author. |
 | Moves on | After the hold time (as before), straight after its fade (auto-follow), or wait for Go. |
 | Pre-wait | Seconds between Go and the take. The status line counts it down. |
 | Notes | Operator notes, shown under the cue controls while the cue runs. |
@@ -228,18 +228,18 @@ Open **Show preflight** on Stage and run the check. It reports missing stored cl
 
 ## Shadertoy import
 
-In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Prism wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Keep the original author's credit and licence: Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise.
+In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Eidolarium wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Keep the original author's credit and licence: Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise.
 
 Shaders with buffers come in as a Shadertoy JSON export (the format the Shadertoy API returns, with `renderpass` listing Common, Buffers A to D and Image). Import the `.json` file with **Import preset** in the scene library, or load or paste it in the ISF shader layer. Each buffer becomes a render pass that keeps its last frame in a half-float texture at the output size, so feedback, particle and fluid shaders work. Each pass's channels follow the export: a buffer reads that buffer, music and microphone channels read the audio spectrum, webcam, video and texture channels read the layer below, and keyboard or empty channels read black. Filter, wrap and flip settings are not applied, cubemaps and the Sound pass are not supported, and `iMouse` stays at zero. The import report lists what changed.
 
-## Prism into OBS, Zoom, streams and NDI
+## Eidolarium into OBS, Zoom, streams and NDI
 
-Eidolarium can send NDI, Spout and Syphon itself through the launcher; see [Sharing the picture with other video software](integrations.md#sharing-the-picture-with-other-video-software). OBS is still the route into Zoom, Teams, Meet and streams, and works without installing anything in Prism:
+Eidolarium can send NDI, Spout and Syphon itself through the launcher; see [Sharing the picture with other video software](integrations.md#sharing-the-picture-with-other-video-software). OBS is still the route into Zoom, Teams, Meet and streams, and works without installing anything in Eidolarium:
 
 1. Open a projector window (**O**) or use **Present here** in a browser window without fullscreen.
 2. In OBS, add a **Window Capture** (macOS: *macOS Screen Capture* with the window) of that projector window. Crop the title bar if needed.
-3. To use Prism in **Zoom, Teams or Meet**, press **Start Virtual Camera** in OBS and choose *OBS Virtual Camera* in the call.
-4. For **NDI**, install the DistroAV (formerly obs-ndi) plug-in and enable *NDI Main Output* in OBS. Resolume, vMix, TouchDesigner and other NDI apps on the network can then receive Prism.
+3. To use Eidolarium in **Zoom, Teams or Meet**, press **Start Virtual Camera** in OBS and choose *OBS Virtual Camera* in the call.
+4. For **NDI**, install the DistroAV (formerly obs-ndi) plug-in and enable *NDI Main Output* in OBS. Resolume, vMix, TouchDesigner and other NDI apps on the network can then receive Eidolarium.
 5. For **Syphon** (macOS) or **Spout** (Windows), use the Syphon or Spout plug-ins for OBS the same way.
 
 A browser source in OBS pointing at `http://127.0.0.1:4863/output.html` does not work on its own, because projector windows are fed by the studio tab. Window capture is the reliable route.

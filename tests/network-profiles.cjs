@@ -1,9 +1,9 @@
 // Real capture, encoding and two WebRTC decoders with synthetic master artwork.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
-const ip = process.env.PRISM_LAN_IP || '127.0.0.1';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
+const ip = process.env.EIDOLARIUM_LAN_IP || '127.0.0.1';
 const field = (page, name) => page.locator('[data-lan="' + name + '"]');
 async function code(loc) {
   await loc.evaluate(
@@ -205,7 +205,7 @@ async function showRoundTrip(browser) {
   await field(p, 'profile').selectOption('1');
   const read = (json) =>
     p.locator('#show-file').setInputFiles({
-      name: 'show.prism',
+      name: 'show.eidolarium',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(json)),
     });
@@ -225,7 +225,7 @@ async function showRoundTrip(browser) {
 }
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: [
       '--disable-background-timer-throttling',
@@ -235,12 +235,12 @@ async function showRoundTrip(browser) {
     ],
   });
   try {
-    if (process.env.PRISM_LEGACY_URL) {
-      await legacyPeers(browser, process.env.PRISM_LEGACY_URL);
+    if (process.env.EIDOLARIUM_LEGACY_URL) {
+      await legacyPeers(browser, process.env.EIDOLARIUM_LEGACY_URL);
       console.log(
         'Real previous-stage/current-receiver and current-stage/previous-receiver pairs displayed the assigned source pixels.',
       );
-      if (process.env.PRISM_COMPAT_ONLY === '1') return;
+      if (process.env.EIDOLARIUM_COMPAT_ONLY === '1') return;
     }
     const context = await browser.newContext({ viewport: { width: 640, height: 420 } });
     context.setDefaultTimeout(40000);
@@ -333,7 +333,7 @@ async function showRoundTrip(browser) {
           document.querySelector('#screen').dataset.timing === 'off',
       );
     let uhdReading;
-    if (process.env.PRISM_TEST_UHD === '1') {
+    if (process.env.EIDOLARIUM_TEST_UHD === '1') {
       await field(first, 'end').click();
       await field(stage, 'profile').selectOption('3');
       await field(stage, 'fps').selectOption('24');

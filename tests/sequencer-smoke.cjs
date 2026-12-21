@@ -2,9 +2,9 @@
 // trigger track takes cues on its lit steps, and a reopened show is stopped.
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -23,7 +23,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     // Every 1-bar step lit: a cue each bar (2 s at 120 BPM).
     for (const k of [1, 2, 3]) await steps.nth(k).click();
     await p.waitForTimeout(400);
-    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).sequencer);
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).sequencer);
     assert.deepEqual(saved.tracks[0].steps.slice(0, 4), [1, 1, 1, 1]);
     assert.equal(saved.running, undefined);
 

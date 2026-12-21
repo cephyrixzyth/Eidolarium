@@ -1,9 +1,9 @@
 // Settings › Performance benchmark: runs scenes, can be stopped, reports a
 // table and puts the program size and scene back. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
@@ -41,7 +41,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     const download = page.waitForEvent('download');
     await page.click('#benchmark-csv');
     const file = await download;
-    assert.equal(file.suggestedFilename(), 'prism-benchmark.csv');
+    assert.equal(file.suggestedFilename(), 'eidolarium-benchmark.csv');
     const text = require('node:fs').readFileSync(await file.path(), 'utf8');
     assert.match(text, /# frame rate limit: .+\n/);
     assert.match(text, /scene,family,width,height,fps/);

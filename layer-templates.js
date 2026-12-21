@@ -5,7 +5,7 @@
 export const TEMPLATE_LIMIT = 40;
 // Templates holding embedded images can be large; keep each to what localStorage handles well.
 export const TEMPLATE_MAX_BYTES = 400_000;
-const KEY = 'prism-stage.layer-templates.v1';
+const KEY = 'eidolarium.layer-templates.v1';
 
 export function saveTemplate(list, name, layer) {
   const clean = String(name || '').trim().slice(0, 64) || layer?.name || 'Layer template';

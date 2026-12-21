@@ -1,3 +1,4 @@
+import './legacy-names.js'; // First: moves this browser's saved settings to their new names.
 import { studioId } from './studio-id.js';
 import { sceneToArtwork, validateArtworkDocument } from './artwork.js';
 import { createRecording } from './recording.js';
@@ -117,7 +118,7 @@ import { mountAccount } from './account.js';
 
 const $ = (id) => document.getElementById(id);
 // With sign-in on, each person's in-browser copy is kept apart on a shared computer.
-const LEGACY_SHOW_KEY = 'prism-stage.show.v1';
+const LEGACY_SHOW_KEY = 'eidolarium.show.v1';
 const storageKey = personalKey(LEGACY_SHOW_KEY);
 const autosave = createAutosave(storageKey, {
   overflow: snapshotStore,
@@ -274,7 +275,7 @@ const frameClock = createFrameClock((stamp) => {
   enabled: () => settings.get('playback.keepRendering'),
 });
 let ltcInput;
-const PAGE_KEY = 'prism-stage.page';
+const PAGE_KEY = 'eidolarium.page';
 let tempoDetector = createTempoDetector(detectRange(settings.get('tempo.detectMin'), settings.get('tempo.detectMax')));
 settings.subscribe((keys) => {
   if (!keys.includes('tempo.detectMin') && !keys.includes('tempo.detectMax')) return;
@@ -282,7 +283,7 @@ settings.subscribe((keys) => {
 });
 let tempoCheck = 0;
 // Crash-safe resume: the live position, written every couple of seconds.
-const LIVE_KEY = personalKey('prism-stage.live.v1');
+const LIVE_KEY = personalKey('eidolarium.live.v1');
 let liveSavedAt = 0;
 const signal = createInput($('audio-player'), (message) => {
   syncInput();
@@ -295,7 +296,7 @@ const rawSample = signal.sample,
 signal.sample = (t) => {
   const v = perf ? perf.values() : settings.values();
   const shaped = delayAudio(shapeAudio(rawSample(t), v, t), performance.now(), v['audio.delay'], t);
-  // Tempo position for scenes and shaders (prismBeat): beat and bar phase, BPM.
+  // Tempo position for scenes and shaders (eidolariumBeat): beat and bar phase, BPM.
   if (local) {
     const b = local.beatInfo();
     shaped.bpm = b.bpm;
@@ -341,7 +342,7 @@ function sendTempoToLink(keys) {
   externalBpm = bpm;
   bridge?.sendTempo(bpm);
 }
-// OSC /prism/beat: line the beat count up so beat `inBar` (0 = downbeat) of a bar falls now.
+// OSC /eidolarium/beat: line the beat count up so beat `inBar` (0 = downbeat) of a bar falls now.
 function markBeat(inBar) {
   if (!local) return;
   const now = performance.now(),
@@ -542,7 +543,7 @@ function notify(message) {
 }
 function showObject() {
   return {
-    format: 'prism-stage',
+    format: 'eidolarium',
     version: 1,
     name: $('show-name').value.trim() || 'Studio session',
     resolution: state.resolution,
@@ -698,16 +699,16 @@ async function exportShow({ media = 'auto' } = {}) {
   const hashes = [...collectHashes([text])];
   if (media === 'never' || !hashes.length) {
     if (media === 'always') notify('This show uses no local video clips, so it was exported as a plain show file.');
-    download(new Blob([text], { type: 'application/json' }), filename() + '.prism.json');
+    download(new Blob([text], { type: 'application/json' }), filename() + '.eidolarium.json');
     return;
   }
   notify('Packaging the show with its video clips…');
   const { blob, clips, missing } = await packShow(text, hashes, getClipRecord);
   if (!clips) {
-    download(new Blob([text], { type: 'application/json' }), filename() + '.prism.json');
+    download(new Blob([text], { type: 'application/json' }), filename() + '.eidolarium.json');
     return notify('Exported the show. Its video clips are not stored in this browser, so they were not included.');
   }
-  download(blob, filename() + '.prismshow.zip');
+  download(blob, filename() + '.eidolshow.zip');
   notify(
     'Exported the show with ' + clips + (clips === 1 ? ' video clip.' : ' video clips.') +
       (missing.length ? ' ' + missing.length + ' referenced clip(s) are not stored here and were left out.' : ''),
@@ -769,7 +770,7 @@ function outputSummary() {
 }
 let lastAudioSignal = -Infinity, lastAudioMode;
 let audioFailover = null;
-// The newest shaped audio frame, for OSC feedback (/prism/audio/*, /prism/beat).
+// The newest shaped audio frame, for OSC feedback (/eidolarium/audio/*, /eidolarium/beat).
 let lastAudio = null;
 // Preflight Relink: the original file restores the clip as it was. A different
 // file is offered as a replacement for every place the missing clip is used.
@@ -993,7 +994,7 @@ trackGlContexts({
   power: gpuPower,
   owner: () => buildingDeck,
   onLost(canvas) {
-    if (!canvas.prismOwner || canvas.prismOwner !== mixer.active?.glOwner || healTimer) return;
+    if (!canvas.eidolariumOwner || canvas.eidolariumOwner !== mixer.active?.glOwner || healTimer) return;
     const step = healer.lost();
     if (step === 'give-up') {
       notify('Graphics keep resetting. Holding the last picture: save your work and reload the studio.');
@@ -1773,9 +1774,10 @@ async function loadPreset(file, rev) {
     fs: 'shader',
     frag: 'shader',
     json: 'artwork',
+    eidolart: 'artwork',
     prismart: 'artwork',
   }[ext];
-  if (!kind) throw new Error('Choose a Prism artwork, MilkDrop, flame XML, ISF fragment or Shadertoy file.');
+  if (!kind) throw new Error('Choose an Eidolarium artwork, MilkDrop, flame XML, ISF fragment or Shadertoy file.');
   const sizeLimit =
     kind === 'artwork' ? MAX_SHOW * 2 : kind === 'milk2' ? MAX_FILE * 2 + 32000 : MAX_FILE;
   if (file.size > sizeLimit) throw new Error('Preset exceeds the source size limit.');
@@ -1810,7 +1812,7 @@ async function loadPreset(file, rev) {
     try {
       entry = await imported({ ...asset, name: doc.name, source: JSON.stringify(doc.model) });
     } catch (e) {
-      if (e.code !== 'PRISM_MISSING_MILK_TEXTURES') throw e;
+      if (e.code !== 'EIDOLARIUM_MISSING_MILK_TEXTURES') throw e;
       return relink(doc);
     }
   } else if (kind === 'milk' || kind === 'milk2') {
@@ -1818,7 +1820,7 @@ async function loadPreset(file, rev) {
     const model =
       kind === 'milk2' || namedTextureRefs(raw).length ? await sceneToArtwork(asset) : null;
     if (model && model.layers[0].settings.decks.some((d) => namedTextureRefs(d.source).length))
-      return relink({ format: 'prism-artwork', version: 1, name: asset.name, model });
+      return relink({ format: 'eidolarium-artwork', version: 1, name: asset.name, model });
     entry = model ? await asArtwork(model) : await imported(asset);
   } else if (kind === 'shader' || (kind === 'flame' && /<jwf-flame[\s>]/i.test(raw)))
     entry = await asArtwork(await sceneToArtwork(asset));
@@ -2064,7 +2066,7 @@ function bind() {
     field.value = '';
     const rev = ++showRevision;
     try {
-      const response = await fetch('examples/' + encodeURIComponent(id) + '.prism.json');
+      const response = await fetch('examples/' + encodeURIComponent(id) + '.eidolarium.json');
       if (!response.ok) throw Error('The example show could not be loaded.');
       await openShow(await response.text(), rev);
     } catch (e) {
@@ -2101,7 +2103,7 @@ function bind() {
   });
   mountRevisions({
     button: $('revisions-open'),
-    revisions: createRevisions({ store: snapshotStore, key: personalKey('prism-stage.revisions.v1') }),
+    revisions: createRevisions({ store: snapshotStore, key: personalKey('eidolarium.revisions.v1') }),
     showText: () => JSON.stringify(showObject()),
     showName: () => $('show-name').value.trim() || 'Studio session',
     async restore(text) {
@@ -2197,7 +2199,7 @@ function bind() {
     if (next === 'url') {
       $('audio-url-input').hidden = false;
       try {
-        $('audio-url').value ||= localStorage.getItem('prism-stage.audio-url.v1') || '';
+        $('audio-url').value ||= localStorage.getItem('eidolarium.audio-url.v1') || '';
       } catch {}
       $('audio-url').focus();
       return;
@@ -2240,7 +2242,7 @@ function bind() {
     try {
       await signal.useUrl(link);
       try {
-        localStorage.setItem('prism-stage.audio-url.v1', link);
+        localStorage.setItem('eidolarium.audio-url.v1', link);
       } catch {}
       notify('Listening to the stream.');
     } catch (err) {

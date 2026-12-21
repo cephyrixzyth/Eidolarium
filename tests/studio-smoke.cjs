@@ -1,11 +1,11 @@
 // Run against a local studio with Playwright available to Node.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const root = path.resolve(__dirname, '..');
 function audioFixture() {
   const rate = 22050,
@@ -29,7 +29,7 @@ function audioFixture() {
 }
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: [
       '--disable-accelerated-2d-canvas',
@@ -42,7 +42,7 @@ async function test() {
       '--use-fake-ui-for-media-stream',
     ],
   });
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'prism-stage-test-'));
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'eidolarium-test-'));
   try {
     const ctx = await browser.newContext({
       viewport: { width: 1200, height: 840 },

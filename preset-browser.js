@@ -4,7 +4,7 @@ import { createArtworkPlayer, ENGINES } from './artwork.js';
 import { DEFAULTS } from './project.js';
 
 const PAGE_SIZE = 24;
-const favoritesKey = 'prism-stage.favorite-presets.v1';
+const favoritesKey = 'eidolarium.favorite-presets.v1';
 const format = (n) => n.toLocaleString('en-US');
 const el = (tag, text, cls) => {
   const e = document.createElement(tag);
@@ -262,14 +262,14 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
   q('save').onclick = () => {
     if (!scene) return;
     const doc = {
-      format: 'prism-artwork',
+      format: 'eidolarium-artwork',
       version: 1,
       name: scene.name,
       model: scene.descriptor.model,
     };
     download(
       new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
-      scene.name + '.prismart.json',
+      scene.name + '.eidolart.json',
     );
   };
   q('search').oninput = filter;

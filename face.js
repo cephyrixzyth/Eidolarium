@@ -60,7 +60,7 @@ export function createFaceTracker({ maxRate = 20 } = {}) {
     if (msg.type !== 'faces') return;
     lastSeen = performance.now();
     faces = trackFaces(faces, msg.faces || [], ease);
-    globalThis.dispatchEvent?.(new Event('prism-person-mask'));
+    globalThis.dispatchEvent?.(new Event('eidolarium-person-mask'));
   }, { size: 320 });
   return {
     update(video, now = performance.now(), smoothing = 0.5) {

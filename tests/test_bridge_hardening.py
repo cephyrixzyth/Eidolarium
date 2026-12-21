@@ -15,7 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import accounts  # noqa: E402
 import bridge  # noqa: E402
 import launch  # noqa: E402
-import prism_mcp  # noqa: E402
+import eidolarium_mcp  # noqa: E402
 import tempo_sync  # noqa: E402
 
 
@@ -35,12 +35,12 @@ def nested_bundle(depth, inner):
 class OscListenerTests(unittest.TestCase):
     def test_non_finite_numbers_are_ignored(self):
         for value in (float("inf"), float("-inf"), float("nan")):
-            for address in ("/prism/cue", "/prism/macro/1", "/prism/set/look.dimmer", "/prism/bpm", "/prism/beat", "/prism/go"):
+            for address in ("/eidolarium/cue", "/eidolarium/macro/1", "/eidolarium/set/look.dimmer", "/eidolarium/bpm", "/eidolarium/beat", "/eidolarium/go"):
                 self.assertIsNone(bridge.osc_to_command(address, [value]), (address, value))
 
     def test_deep_bundles_stop_at_a_fixed_depth(self):
-        message = bridge.osc_message("/prism/go")
-        self.assertEqual(list(bridge.osc_parse(nested_bundle(2, message))), [("/prism/go", [])])
+        message = bridge.osc_message("/eidolarium/go")
+        self.assertEqual(list(bridge.osc_parse(nested_bundle(2, message))), [("/eidolarium/go", [])])
         self.assertEqual(list(bridge.osc_parse(nested_bundle(3000, message))), [])
 
     def test_listener_survives_packets_that_used_to_end_it(self):
@@ -50,10 +50,10 @@ class OscListenerTests(unittest.TestCase):
             hub.configure({"osc": {"enabled": True, "port": port}})
             self.assertEqual(hub.osc["error"], "")
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as out:
-                infinity = b"/prism/cue\0\0" + b",f\0\0" + struct.pack(">f", float("inf"))
+                infinity = b"/eidolarium/cue\0\0" + b",f\0\0" + struct.pack(">f", float("inf"))
                 out.sendto(infinity, ("127.0.0.1", port))
-                out.sendto(nested_bundle(3000, bridge.osc_message("/prism/go")), ("127.0.0.1", port))
-                out.sendto(bridge.osc_message("/prism/blackout", 1), ("127.0.0.1", port))
+                out.sendto(nested_bundle(3000, bridge.osc_message("/eidolarium/go")), ("127.0.0.1", port))
+                out.sendto(bridge.osc_message("/eidolarium/blackout", 1), ("127.0.0.1", port))
             deadline = time.monotonic() + 3
             while time.monotonic() < deadline and not hub.commands:
                 time.sleep(0.02)
@@ -67,10 +67,10 @@ class OscListenerTests(unittest.TestCase):
         try:
             for i in range(bridge.OSC_LOG_SIZE + 3):
                 hub.log_osc("/other/%d" % i, ["x" * 60, 1.23456789, b"\0\0"], None)
-            hub.log_osc("/prism/macro/1", [0.5], {"type": "macro"})
+            hub.log_osc("/eidolarium/macro/1", [0.5], {"type": "macro"})
             recent = hub.info()["osc"]["recent"]
             self.assertEqual(len(recent), bridge.OSC_LOG_SIZE)
-            self.assertEqual(recent[-1]["address"], "/prism/macro/1")
+            self.assertEqual(recent[-1]["address"], "/eidolarium/macro/1")
             self.assertEqual(recent[-1]["command"], "macro")
             self.assertEqual(recent[0]["args"], ["x" * 39 + "…", "1.235", "<2 bytes>"])
             self.assertIsNone(recent[0]["command"])
@@ -160,7 +160,7 @@ class StudioRequestTests(unittest.TestCase):
         self.assertEqual(command["width"], 640)
         path = "/api/snapshot?id=%d" % command["id"]
         self.assertEqual(self.request("POST", path, {"Content-Type": "image/jpeg"}, jpeg).status, 403)
-        headers = {"Content-Type": "image/jpeg", "X-Prism-Bridge": "1"}
+        headers = {"Content-Type": "image/jpeg", "X-Eidolarium-Bridge": "1"}
         self.assertEqual(self.request("POST", path, headers, b"not a jpeg").status, 415)
         self.assertEqual(self.request("POST", path, headers, jpeg).status, 200)
         asker.join(5)
@@ -175,7 +175,7 @@ class StudioRequestTests(unittest.TestCase):
         self.assertEqual(self.hub.snapshots, {})
 
     def test_json_that_is_not_an_object_is_answered_not_crashed(self):
-        headers = {"Content-Type": "application/json", "X-Prism-Bridge": "1"}
+        headers = {"Content-Type": "application/json", "X-Eidolarium-Bridge": "1"}
         self.assertEqual(self.request("POST", "/api/tempo", headers, b"[1]").status, 200)
         self.assertEqual(self.request("POST", "/api/pjlink", headers, b"[1]").status, 200)
 
@@ -185,13 +185,13 @@ class SmallRobustnessTests(unittest.TestCase):
         before = {"scene": "A", "audio": {"level": 0.2, "bass": 0.5}, "beat": 7}
         after = {"scene": "A", "audio": {"level": 0.2, "bass": 0.75, "hit": True}, "beat": 8}
         sent = bridge.state_messages(after, before)
-        self.assertEqual(sent, [bridge.osc_message("/prism/audio/bass", 0.75), bridge.osc_message("/prism/beat", 8)])
+        self.assertEqual(sent, [bridge.osc_message("/eidolarium/audio/bass", 0.75), bridge.osc_message("/eidolarium/beat", 8)])
         # With the bar length known: bar and beat-in-bar too, and the fixed bands.
         after = dict(after, beatsPerBar=4, audio={"level": 0.2, "bass": 0.75, "air": 0.3})
         sent = bridge.state_messages(after, before)
-        self.assertIn(bridge.osc_message("/prism/audio/air", 0.3), sent)
-        self.assertIn(bridge.osc_message("/prism/bar", 3), sent)
-        self.assertIn(bridge.osc_message("/prism/beatInBar", 1), sent)
+        self.assertIn(bridge.osc_message("/eidolarium/audio/air", 0.3), sent)
+        self.assertIn(bridge.osc_message("/eidolarium/bar", 3), sent)
+        self.assertIn(bridge.osc_message("/eidolarium/beatInBar", 1), sent)
 
     def test_audio_only_changes_do_not_wake_state_readers(self):
         hub = bridge.Hub(0)
@@ -204,7 +204,7 @@ class SmallRobustnessTests(unittest.TestCase):
         self.assertEqual(hub.state_version, version + 1)
 
     def test_mcp_call_with_malformed_params(self):
-        reply = prism_mcp.handle(None, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["x"]})
+        reply = eidolarium_mcp.handle(None, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["x"]})
         self.assertEqual(reply["error"]["code"], -32602)
 
     def test_garbled_carabiner_status_is_skipped(self):
@@ -273,23 +273,23 @@ class RemoteSignInTests(unittest.TestCase):
     def test_account_sign_in_replaces_the_pin(self):
         self.start(True)
         self.assertEqual(self.request("GET", "/api/sign-in-kind"), (200, {"signIn": "account"}))
-        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Pin": self.hub.pin})[0], 401)
-        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": "made-up"})[0], 401)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Eidolarium-Pin": self.hub.pin})[0], 401)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Eidolarium-Token": "made-up"})[0], 401)
         status, body = self.request("POST", "/api/sign-in", body={"username": "operator", "password": "wrong password"})
         self.assertEqual((status, body["error"]), (403, "Wrong name or password."))
         self.assertEqual(self.request("POST", "/api/sign-in", body={"username": "operator"})[0], 400)
         status, body = self.request("POST", "/api/sign-in", body={"username": "operator", "password": "correct horse 1"})
         self.assertEqual((status, body["name"]), (200, "operator"))
         token = body["token"]
-        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": token})[0], 200)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Eidolarium-Token": token})[0], 200)
         self.assertEqual(self.request("GET", "/api/state?token=" + token)[0], 200)
-        status, _ = self.request("POST", "/api/command", {"X-Prism-Token": token}, {"type": "action", "id": "tap"})
+        status, _ = self.request("POST", "/api/command", {"X-Eidolarium-Token": token}, {"type": "action", "id": "tap"})
         self.assertEqual(status, 200)
         self.assertEqual(self.hub.commands[-1][1]["source"], "remote")
         self.assertIsNone(self.hub.info()["pin"])
         self.assertEqual(self.hub.info()["remoteSignIn"], "account")
-        self.assertEqual(self.request("POST", "/api/sign-out", {"X-Prism-Token": token})[0], 200)
-        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Token": token})[0], 401)
+        self.assertEqual(self.request("POST", "/api/sign-out", {"X-Eidolarium-Token": token})[0], 200)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Eidolarium-Token": token})[0], 401)
 
     def test_too_many_wrong_passwords_are_slowed_down(self):
         self.start(True)
@@ -301,7 +301,7 @@ class RemoteSignInTests(unittest.TestCase):
     def test_pin_still_works_without_sign_in(self):
         self.start(False)
         self.assertEqual(self.request("GET", "/api/sign-in-kind"), (200, {"signIn": "pin"}))
-        self.assertEqual(self.request("GET", "/api/state", {"X-Prism-Pin": self.hub.pin})[0], 200)
+        self.assertEqual(self.request("GET", "/api/state", {"X-Eidolarium-Pin": self.hub.pin})[0], 200)
         self.assertEqual(self.request("POST", "/api/sign-in", body={"username": "operator", "password": "correct horse 1"})[0], 404)
         self.assertEqual(self.hub.info()["pin"], self.hub.pin)
 
@@ -343,7 +343,7 @@ class PhoneMediaTests(unittest.TestCase):
     def post(self, path, body, kind, pin=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
-            conn.request("POST", path, body=body, headers={"Content-Type": kind, "X-Prism-Pin": pin or self.hub.pin})
+            conn.request("POST", path, body=body, headers={"Content-Type": kind, "X-Eidolarium-Pin": pin or self.hub.pin})
             r = conn.getresponse()
             return r.status, json.loads(r.read())
         finally:
@@ -418,7 +418,7 @@ class LanBridgeTests(unittest.TestCase):
 
     def test_lan_mode_needs_a_signed_in_page(self):
         self.assertEqual(self.request(True, "GET", "/api/info").status, 403)
-        self.assertEqual(self.request(True, "GET", "/api/info", {"Cookie": "prism_session=forged"}).status, 403)
+        self.assertEqual(self.request(True, "GET", "/api/info", {"Cookie": "eidolarium_session=forged"}).status, 403)
         self.assertEqual(self.request(True, "GET", "/api/info", {"Cookie": self.cookie}).status, 200)
 
     def test_lan_mode_keeps_the_same_site_checks(self):
@@ -428,8 +428,8 @@ class LanBridgeTests(unittest.TestCase):
         self.assertEqual(self.request(True, "GET", "/api/info", {**signed, "Origin": "http://evil.example"}).status, 403)
         self.assertEqual(self.request(True, "GET", "/api/info", {**signed, "Origin": "http://studio.lan:%d" % port}).status, 200)
         write = {**signed, "Content-Type": "application/json"}
-        self.assertEqual(self.request(True, "POST", "/api/tempo", write, b"{}").status, 403, "writes need X-Prism-Bridge")
-        self.assertEqual(self.request(True, "POST", "/api/tempo", {**write, "X-Prism-Bridge": "1"}, b"{}").status, 200)
+        self.assertEqual(self.request(True, "POST", "/api/tempo", write, b"{}").status, 403, "writes need X-Eidolarium-Bridge")
+        self.assertEqual(self.request(True, "POST", "/api/tempo", {**write, "X-Eidolarium-Bridge": "1"}, b"{}").status, 200)
 
     def test_requests_through_a_local_proxy_must_sign_in(self):
         port = self.servers[True].server_address[1]
@@ -442,7 +442,7 @@ class LanBridgeTests(unittest.TestCase):
 
     def test_launcher_refuses_lan_mode_without_sign_in(self):
         script = pathlib.Path(launch.__file__)
-        env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("PRISM_")}
+        env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("EIDOLARIUM_")}
         result = self.subprocess.run([sys.executable, str(script), "--bridge-lan", "--no-browser", "--host", "0.0.0.0"],
                                      capture_output=True, text=True, timeout=20, env=env)
         self.assertNotEqual(result.returncode, 0)

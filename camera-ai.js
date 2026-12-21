@@ -174,7 +174,7 @@ export function createPersonMask({ maxRate = 30, model = {} } = {}) {
   const runner = createModelRunner(kind, (msg) => {
     mask.write(msg, ease);
     // Draw again now the mask for this frame has arrived (also while paused).
-    globalThis.dispatchEvent?.(new Event('prism-person-mask'));
+    globalThis.dispatchEvent?.(new Event('eidolarium-person-mask'));
   }, options);
   return {
     // Returns the mask canvas, or null while the model loads or before the first mask.

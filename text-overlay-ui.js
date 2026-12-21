@@ -1,6 +1,6 @@
 // Live stage panel for the text and lyrics overlay: type a line and show it,
 // or paste lyrics and step through them line by line.
-const LINES_KEY = 'prism-stage.text-lines.v1';
+const LINES_KEY = 'eidolarium.text-lines.v1';
 
 export function mountTextOverlay(host, { fx, notify }) {
   const box = document.createElement('details');

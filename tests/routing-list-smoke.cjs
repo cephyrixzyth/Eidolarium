@@ -1,11 +1,11 @@
 // Exercise the live studio and a real popup. No attached projector is required.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--disable-accelerated-2d-canvas', '--disable-background-timer-throttling'],
   });
   try {
@@ -29,7 +29,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
       );
       assert.ok((await cell.textContent()).includes(expected));
     };
-    await page.goto(process.env.PRISM_URL || 'http://127.0.0.1:4863/', {
+    await page.goto(process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/', {
       waitUntil: 'domcontentloaded',
     });
     await page.locator('[data-page=stage]').click();

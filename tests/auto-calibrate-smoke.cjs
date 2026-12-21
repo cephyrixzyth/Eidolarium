@@ -2,9 +2,9 @@
 // window with Chromium's fake camera, and reports that it could not see the
 // projector (the fake camera shows its own test picture). Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({
@@ -50,7 +50,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.click('[data-cal="apply"]');
     assert.match(await p.textContent('[data-cal="status"]'), /Warp applied/);
     await p.waitForTimeout(600);
-    const mesh = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).projection.outputs[0].mesh);
+    const mesh = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).projection.outputs[0].mesh);
     assert.equal(mesh.length, 25);
     const near = (a, b) => Math.abs(a - b) < 0.04;
     assert.ok(near(mesh[0][0], 0.03) && near(mesh[0][1], 0.03), 'top left ' + mesh[0]);

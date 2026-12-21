@@ -1,17 +1,17 @@
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME,
+    executablePath: process.env.EIDOLARIUM_CHROME,
     headless: true,
     args: ['--disable-accelerated-2d-canvas'],
   });
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(35000);
-    const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+    const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await page.goto(new URL('guide.html', base).href);
     const report = await page.evaluate(async () => {
       const { flameLab, exportFlameXml, importFlameXml, renderFlameStill } = await import(
@@ -184,7 +184,7 @@ const path = require('node:path');
     await b('Export flame XML').click();
     const file = await dl;
     const xml = await fs.readFile(await file.path(), 'utf8');
-    assert.match(xml, /prism_binding=/);
+    assert.match(xml, /eidolarium_binding=/);
     const state = await page.evaluate(async (text) => {
       const { importFlameXml } = await import('./flame-lab-model.js');
       return importFlameXml(text);
@@ -196,7 +196,7 @@ const path = require('node:path');
     await w('take').click();
     await page.waitForFunction(
       () =>
-        JSON.parse(localStorage.getItem('prism-stage.workshop.v1'))?.model.layers[0].settings.layers[0]
+        JSON.parse(localStorage.getItem('eidolarium.workshop.v1'))?.model.layers[0].settings.layers[0]
           .transforms[0].binding?.driver === 'z',
     );
     console.log('Flame spatial Workshop and pixel checks passed', report);

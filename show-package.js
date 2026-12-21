@@ -2,10 +2,11 @@
 // and every local video clip it uses, so a show opens on another computer (or
 // after its clips were cleaned up here) without relinking.
 //
-// Layout: show.prism.json, then clips/<hash>.<ext> and clips/<hash>.json (the
+// Layout: show.eidolarium.json, then clips/<hash>.<ext> and clips/<hash>.json (the
 // clip's name and type). Video is already compressed, so entries are stored.
+import { OLD_PACKAGE_SHOW } from './legacy-names.js';
 
-export const PACKAGE_SHOW = 'show.prism.json';
+export const PACKAGE_SHOW = 'show.eidolarium.json';
 const MAX_SHOW_BYTES = 4 * 8 * 1048576; // 8 MiB of characters, at up to four bytes each.
 const LIMIT = 0xfffffffe; // No ZIP64: each entry and the whole file stay under 4 GiB.
 
@@ -173,7 +174,7 @@ export async function packShow(showText, hashes, getRecord) {
  */
 export async function unpackShow(file, storeClip, { acceptShow, isCurrent = () => true } = {}) {
   const entries = await readZip(file);
-  const show = entries.find((e) => e.name === PACKAGE_SHOW);
+  const show = entries.find((e) => e.name === PACKAGE_SHOW) || entries.find((e) => e.name === OLD_PACKAGE_SHOW);
   if (!show) throw new Error('This package has no show file in it.');
   // A show is at most 8 MiB of text; do not read a mislabelled video into memory to find that out.
   if (show.blob.size > MAX_SHOW_BYTES) throw new Error('Maximum show file size is 8 MiB.');

@@ -1,12 +1,12 @@
 // Start the local studio, then run this build tool with Playwright and Chromium.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const fs = require('node:fs/promises'),
   path = require('node:path');
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const dir = path.join(__dirname, '../preset-thumbs');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: [
       '--enable-unsafe-swiftshader',
       '--use-angle=swiftshader',

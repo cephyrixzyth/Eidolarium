@@ -1,10 +1,10 @@
 // Start the local studio first. This fixture contains 0.8 seconds each of red,
 // green and blue video at 10 fps, generated locally and encoded as WebM/VP9.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict'),
   fs = require('node:fs/promises'),
   path = require('node:path');
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 async function openPage(context) {
   const p = await context.newPage();
   await p.goto(new URL('output.html', origin).href);
@@ -28,7 +28,7 @@ async function openPage(context) {
 async function test() {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
   });
   const fixture = await fs.readFile(path.join(__dirname, 'fixtures', 'media-rgb.webm'));

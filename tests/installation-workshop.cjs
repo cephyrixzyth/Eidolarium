@@ -1,11 +1,11 @@
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict'),
   fs = require('node:fs/promises'),
   path = require('node:path');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
@@ -41,10 +41,10 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
       await ready();
       assert.equal(await page.locator('.ws-layer-name').count(), 1);
     }
-    const source = await fs.readFile(path.join(__dirname, '../examples/twin-arch.prism.json'));
+    const source = await fs.readFile(path.join(__dirname, '../examples/twin-arch.eidolarium.json'));
     await page
       .locator('#show-file')
-      .setInputFiles({ name: 'Twin Arch.prism.json', mimeType: 'application/json', buffer: source });
+      .setInputFiles({ name: 'Twin Arch.eidolarium.json', mimeType: 'application/json', buffer: source });
     await page.waitForFunction(() => document.querySelector('#show-name').value === 'Twin Arch');
     assert.equal(await page.locator('#cue-list .cue-row').count(), 3);
     await page.waitForFunction(() => {

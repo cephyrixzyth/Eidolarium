@@ -3,7 +3,7 @@
 // forwards the bridge settings. Without the launcher (another web server, a
 // file URL) it reports itself unavailable and does nothing else.
 
-const HEADERS = { 'Content-Type': 'application/json', 'X-Prism-Bridge': '1' };
+const HEADERS = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
 const CONFIG_KEYS = /^(bridge|dmx|video)\.|^tempo\.(source|djPlayer)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
@@ -136,7 +136,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     let next = null;
     try {
       const r = await post('/api/config', JSON.stringify(bridgeConfig(settings.values())), 'application/json',
-        { 'X-Prism-Studio': current.token, 'X-Prism-Config-Revision': String(++current.revision) }, current.abort.signal);
+        { 'X-Eidolarium-Studio': current.token, 'X-Eidolarium-Config-Revision': String(++current.revision) }, current.abort.signal);
       if (r.ok) next = await r.json();
     } catch {}
     current.configBusy = false;

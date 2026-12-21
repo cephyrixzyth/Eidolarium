@@ -113,11 +113,11 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
         lastFrame = now;
         if (stalled) {
           stalled = false;
-          track.dispatchEvent?.(new Event('prism-resumed'));
+          track.dispatchEvent?.(new Event('eidolarium-resumed'));
         }
       } else if (!stalled && now - lastFrame > STALL_MS) {
         stalled = true;
-        track.dispatchEvent?.(new Event('prism-stalled'));
+        track.dispatchEvent?.(new Event('eidolarium-stalled'));
       }
       if (misses > 2) await new Promise((r) => setTimeout(r, Math.min(1000, misses * 50)));
     }

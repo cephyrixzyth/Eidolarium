@@ -1,11 +1,11 @@
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function run() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
@@ -18,7 +18,7 @@ async function run() {
     const click = (id) => page.locator('#' + id).click();
     const active = () => page.locator('.cue-row.active > span').first().innerText();
     const status = () => page.locator('#cue-status').innerText();
-    const show = () => page.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')));
+    const show = () => page.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')));
     await page.locator('#cue-order').selectOption('shuffle');
     await click('sequence');
     await click('cue-hold');
@@ -51,7 +51,7 @@ async function run() {
       .getByRole('button', { name: 'Capture current live look into cue 1', exact: true })
       .click();
     await page.waitForFunction(
-      () => JSON.parse(localStorage.getItem('prism-stage.show.v1'))?.cues[0].controls.hue === 0.37,
+      () => JSON.parse(localStorage.getItem('eidolarium.show.v1'))?.cues[0].controls.hue === 0.37,
     );
     const stored = await show();
     assert.equal(stored.cues[0].scene, 'orbital-loom');
@@ -96,7 +96,7 @@ async function run() {
     assert.equal(result.legacyOrder, 'ordered');
     assert.ok(result.rejected);
     assert.ok(result.colors > 100, 'Ember Arc should render visible color in the standard import deck');
-    await page.locator('#show-file').setInputFiles(path.join(__dirname, '../examples/lantern-rehearsal.prism.json'));
+    await page.locator('#show-file').setInputFiles(path.join(__dirname, '../examples/lantern-rehearsal.eidolarium.json'));
     await page.waitForFunction(() => document.querySelector('#show-name').value === 'Lantern Rehearsal');
     assert.equal(await page.locator('.cue-row').count(), 4);
     await click('sequence');

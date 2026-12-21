@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 async function main() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: [
       '--enable-unsafe-swiftshader',
       '--use-angle=swiftshader',
@@ -67,7 +67,7 @@ async function main() {
     const name = await b('title').innerText();
     const artwork = await getDownload(() => b('save').click());
     const art = JSON.parse(artwork.contents);
-    assert.equal(art.format, 'prism-artwork');
+    assert.equal(art.format, 'eidolarium-artwork');
     assert.equal(art.name, name);
     assert.equal(art.model.layers.length, 2);
     await b('star').click();
@@ -196,7 +196,7 @@ async function main() {
     ]) {
       const example = await page.evaluate(
         async ({ file }) => {
-          const doc = await (await fetch('examples/' + file + '.prism.json')).text();
+          const doc = await (await fetch('examples/' + file + '.eidolarium.json')).text();
           const { readShow } = await import('./project.js');
           const parsed = await readShow(doc);
           return {

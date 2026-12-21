@@ -3,9 +3,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -16,7 +16,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.goto(url + '#stage');
     await p.evaluate(() => {
       localStorage.clear();
-      localStorage.setItem('prism-stage.settings.v1', JSON.stringify({ 'safety.limiter': false, 'strobe.rate': 8 }));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify({ 'safety.limiter': false, 'strobe.rate': 8 }));
     });
     await p.reload();
     await waitForStudio(p);
@@ -36,7 +36,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.ok(await p.locator('#clip-1-1 .flash-mark').count());
     assert.match(await p.textContent('#clip-flash-result'), /Flash risk: up to [4-5](\.\d)? flashes a second from bright flashes/);
     // An 8 Hz strobe with the limiter off: the scene check flags it.
-    const scene = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).scene);
+    const scene = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).scene);
     await p.click('#strobe-toggle');
     await p.click('#flash-check');
     await p.waitForFunction(() => /Flash risk/.test(document.getElementById('flash-check-result').textContent), null, { timeout: 20000 });

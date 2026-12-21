@@ -1,9 +1,9 @@
 // Cue list › Import markers: a CSV of song sections becomes timed cues, and
 // Undo brings the old list back. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
@@ -15,7 +15,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await waitForStudio(page);
     await page.evaluate(() => (location.hash = '#cues'));
     await page.locator('#cues-page').waitFor({ state: 'visible' });
-    const cues = () => page.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).cues.map((c) => [c.seconds, c.label || '']));
+    const cues = () => page.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).cues.map((c) => [c.seconds, c.label || '']));
     const rows = () => page.locator('.cue-row').count();
     const before = await rows();
     const chooser = page.waitForEvent('filechooser');
@@ -26,7 +26,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
       buffer: Buffer.from('Name,Start\nVerse,0:08\nChorus,0:39.6\nBridge,1:10\nOutro,1:41\n'),
     });
     await page.waitForFunction(() => /Imported 4 markers from CSV/.test(document.body.innerText));
-    await page.waitForFunction((n) => JSON.parse(localStorage.getItem('prism-stage.show.v1'))?.cues.length === n, 5);
+    await page.waitForFunction((n) => JSON.parse(localStorage.getItem('eidolarium.show.v1'))?.cues.length === n, 5);
     const after = await cues();
     assert.deepEqual(after.slice(0, 4), [
       [8, 'Intro'],
@@ -36,7 +36,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     ]);
     assert.equal(after[4][1], 'Outro');
     await page.click('#cue-undo');
-    await page.waitForFunction((n) => JSON.parse(localStorage.getItem('prism-stage.show.v1'))?.cues.length === n, before);
+    await page.waitForFunction((n) => JSON.parse(localStorage.getItem('eidolarium.show.v1'))?.cues.length === n, before);
     const restored = await cues();
     assert.equal(await rows(), before);
     // A file with no markers says so and leaves the list alone.

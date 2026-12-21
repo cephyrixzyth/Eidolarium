@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Turn a Resolume composition (.avc) into a Eidolarium show package.
+"""Turn a Resolume composition (.avc) into an Eidolarium show package.
 
     python tools/import_resolume.py "My Pack/My Pack.avc" -o my-pack.zip
 
 Reads the composition's layers and clip slots, converts every clip it uses with
 ffmpeg into a video a browser can play (Resolume's DXV and other codecs cannot
-play in a browser), and writes a "show with media" package: open it in Prism
+play in a browser), and writes a "show with media" package: open it in Eidolarium
 Stage with Open show, and the clips arrive in the Clip layers panel in the same
 layers and columns, with the layer names, opacity and blend modes.
 
@@ -15,7 +15,7 @@ second run only converts what changed.
 
 What does not carry over is listed in a report printed at the end and saved as
 <package>.report.txt: Resolume effects, generators, mask layers, BPM-synced
-playback and other settings Prism's clip layers do not have.
+playback and other settings Eidolarium's clip layers do not have.
 
 Needs ffmpeg and ffprobe on PATH (or --ffmpeg / --ffprobe). Python 3.9+, no
 other packages.
@@ -41,7 +41,7 @@ MAX_LAYERS = 32
 MAX_COLUMNS = 32
 # show-package.js reads plain zips without ZIP64: each entry and the whole file under 4 GiB.
 ZIP_LIMIT = 0xFFFFFFFE
-# Prism's show formats (project.js FORMATS).
+# Eidolarium's show formats (project.js FORMATS).
 FORMATS = {
     "hd": (1280, 720),
     "full": (1920, 1080),
@@ -51,7 +51,7 @@ FORMATS = {
     "dome": (2048, 2048),
     "dome4k": (4096, 4096),
 }
-# Resolume mixers and the canvas blend modes Prism's clip layers use (clip-layers.js CLIP_BLENDS).
+# Resolume mixers and the canvas blend modes Eidolarium's clip layers use (clip-layers.js CLIP_BLENDS).
 BLENDS = {
     "add": "lighter",
     "screen": "screen",
@@ -366,11 +366,11 @@ def _speed(clip, notes, where):
     speed = clip.get("speed") or 1.0
     if clip.get("tempo_synced"):
         beats = clip.get("beats")
-        notes.append("%s: BPM-synced in Resolume%s; Prism plays it at its own speed." % (
+        notes.append("%s: BPM-synced in Resolume%s; Eidolarium plays it at its own speed." % (
             where, " (%g beats)" % beats if beats else ""))
         return 1.0
     if speed < 0.1 or speed > 4:
-        notes.append("%s: speed %.2fx is outside Prism's 0.1x to 4x; set to %.2fx." % (where, speed, min(4, max(0.1, speed))))
+        notes.append("%s: speed %.2fx is outside Eidolarium's 0.1x to 4x; set to %.2fx." % (where, speed, min(4, max(0.1, speed))))
     return round(min(4.0, max(0.1, speed)), 3)
 
 
@@ -385,14 +385,14 @@ def build_grid(comp, assets, args, report):
         source_layers = used_layers
     if len(source_layers) > MAX_LAYERS:
         dropped = source_layers[MAX_LAYERS:]
-        report["skipped"].append("Resolume layers %s: Prism's clip grid holds %d layers." % (
+        report["skipped"].append("Resolume layers %s: Eidolarium's clip grid holds %d layers." % (
             ", ".join(str(i + 1) for i in dropped), MAX_LAYERS))
         source_layers = source_layers[:MAX_LAYERS]
     columns = max([c for _, c in assets] + [-1]) + 1
     if args.keep_empty_layers:
         columns = max(columns, max([c["column"] for c in comp["clips"]] + [-1]) + 1)
     if columns > MAX_COLUMNS:
-        report["skipped"].append("Columns %d and up: Prism's clip grid holds %d columns." % (MAX_COLUMNS + 1, MAX_COLUMNS))
+        report["skipped"].append("Columns %d and up: Eidolarium's clip grid holds %d columns." % (MAX_COLUMNS + 1, MAX_COLUMNS))
         columns = MAX_COLUMNS
     columns = max(1, columns)
 
@@ -402,12 +402,12 @@ def build_grid(comp, assets, args, report):
         label = "Resolume layer %d%s" % (index + 1, " (%s)" % source["name"] if source["name"] else "")
         blend = BLENDS.get((source["blend"] or "add").lower())
         if blend is None:
-            report["notes"].append("%s: blend mode %s is not in Prism; it uses Add." % (label, source["blend"]))
+            report["notes"].append("%s: blend mode %s is not in Eidolarium; it uses Add." % (label, source["blend"]))
             blend = "lighter"
         if source["effects"]:
             report["effects"].append("%s: %s" % (label, ", ".join(source["effects"])))
         if index != target:
-            report["moved"].append("%s is Prism layer %d." % (label, target + 1))
+            report["moved"].append("%s is Eidolarium layer %d." % (label, target + 1))
         layer = {
             "opacity": round(source["opacity"], 4),
             "blend": blend,
@@ -435,7 +435,7 @@ SOLO_PROJECTION = {
 def build_show(comp, grid, args):
     resolution = args.resolution or pick_resolution(comp["width"], comp["height"])
     return {
-        "format": "prism-stage",
+        "format": "eidolarium",
         "version": 1,
         "name": (args.name or comp["name"])[:72].strip() or "Imported composition",
         "resolution": resolution,
@@ -451,7 +451,7 @@ def build_show(comp, grid, args):
 
 
 def write_package(show, files, out_path):
-    """A stored zip in the layout show-package.js reads: show.prism.json, then
+    """A stored zip in the layout show-package.js reads: show.eidolarium.json, then
     clips/<hash>.<ext> and clips/<hash>.json. files: [(hash, path, name, mime)]."""
     total = sum(os.path.getsize(p) for _, p, _, _ in files) + 1024 * (len(files) + 2)
     if total > ZIP_LIMIT:
@@ -461,7 +461,7 @@ def write_package(show, files, out_path):
             "composition with --layers." % (total / 1e9))
     part = out_path.with_name(out_path.name + ".part")
     with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_STORED, allowZip64=False) as z:
-        z.writestr("show.prism.json", json.dumps(show, indent=1))
+        z.writestr("show.eidolarium.json", json.dumps(show, indent=1))
         for digest, path, name, mime in files:
             ext = {"video/webm": "webm", "video/mp4": "mp4"}[mime]
             z.write(path, "clips/%s.%s" % (digest, ext))
@@ -496,7 +496,7 @@ def run(args, log=print):
     if not ffmpeg or not ffprobe:
         raise ImportError_("This needs ffmpeg and ffprobe. Install ffmpeg (https://ffmpeg.org) or pass --ffmpeg and --ffprobe.")
     comp = parse_composition(avc, args.deck)
-    out_path = Path(args.output) if args.output else avc.with_suffix(".prism.zip")
+    out_path = Path(args.output) if args.output else avc.with_suffix(".eidolarium.zip")
     if out_path.suffix.lower() != ".zip":
         out_path = out_path.with_name(out_path.name + ".zip")
     cache_dir = Path(args.cache) if args.cache else out_path.with_name(out_path.name.removesuffix(".zip") + "-clips")
@@ -583,19 +583,19 @@ def run(args, log=print):
             opts["speed"] = speed
         mode = PLAY_MODES.get(clip.get("play_mode", 0))
         if mode is None:
-            report["notes"].append("%s: Random play mode is not in Prism; it loops." % where)
+            report["notes"].append("%s: Random play mode is not in Eidolarium; it loops." % where)
         elif mode != "loop":
             opts["end"] = mode
         if clip.get("direction") == 0:
-            report["notes"].append("%s: plays backwards in Resolume; Prism plays it forwards." % where)
+            report["notes"].append("%s: plays backwards in Resolume; Eidolarium plays it forwards." % where)
         elif clip.get("direction") == 1:
-            report["notes"].append("%s: paused in Resolume; Prism plays it." % where)
+            report["notes"].append("%s: paused in Resolume; Eidolarium plays it." % where)
         if clip.get("blend"):
             blend = BLENDS.get(clip["blend"].lower())
             if blend:
                 opts["blend"] = blend
             else:
-                report["notes"].append("%s: blend mode %s is not in Prism; it uses the layer's." % (where, clip["blend"]))
+                report["notes"].append("%s: blend mode %s is not in Eidolarium; it uses the layer's." % (where, clip["blend"]))
         if clip["effects"]:
             report["effects"].append("%s: %s" % (where, ", ".join(clip["effects"])))
         if job["info"]["audio"]:
@@ -639,9 +639,9 @@ def run(args, log=print):
 
 def parser():
     p = argparse.ArgumentParser(
-        description="Turn a Resolume composition (.avc) into a Eidolarium show package with its clips.")
+        description="Turn a Resolume composition (.avc) into an Eidolarium show package with its clips.")
     p.add_argument("composition", help="the .avc file")
-    p.add_argument("-o", "--output", help="the package to write (default: beside the .avc, .prism.zip)")
+    p.add_argument("-o", "--output", help="the package to write (default: beside the .avc, .eidolarium.zip)")
     p.add_argument("--media", action="append", help="another folder to look for clips in (repeatable)")
     p.add_argument("--deck", help="the deck to import, by number or name (default: the open deck)")
     p.add_argument("--layers", help="only these Resolume layers, such as 1-5,9")

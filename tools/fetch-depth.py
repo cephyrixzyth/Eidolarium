@@ -40,7 +40,7 @@ MODEL_FILE = "model.onnx"
 
 
 def fetch(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "prism-stage-fetch"})
+    request = urllib.request.Request(url, headers={"User-Agent": "eidolarium-fetch"})
     with urllib.request.urlopen(request, timeout=120) as response:
         return response.read()
 
