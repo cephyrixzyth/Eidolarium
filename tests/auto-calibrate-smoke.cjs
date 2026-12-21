@@ -44,6 +44,8 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     });
     await p.fill('[data-cal="delay"]', '250');
     await p.click('[data-cal="start"]');
+    // The first run's result stays on screen until this run starts.
+    await p.waitForFunction(() => /Pattern \d+ of 38/.test(document.querySelector('[data-cal="status"]').textContent));
     await p.waitForFunction(() => /Drag the four corners|Could not see/.test(document.querySelector('[data-cal="status"]').textContent), null, { timeout: 60000 });
     assert.match(await p.textContent('[data-cal="status"]'), /Drag the four corners/);
     await p.selectOption('[data-cal="nodes"]', '5');
