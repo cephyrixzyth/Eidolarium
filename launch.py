@@ -18,6 +18,7 @@ import webbrowser
 from accounts import AccountApi, default_path as default_accounts_path, open_store
 from bridge import Hub, StudioApi
 import tls_cert
+import web_guard
 
 ROOT = pathlib.Path(__file__).resolve().parent
 
@@ -110,6 +111,7 @@ class WebHandler(AccountApi, http.server.SimpleHTTPRequestHandler):
             self.send_error(404, "Not found")
     def end_headers(self):
         self.send_header("Cache-Control","no-cache")
+        web_guard.send_security_headers(self, web_guard.page_policy(getattr(self, "path", "")))
         super().end_headers()
     def log_message(self, fmt, *args):
         if args and str(args[1] if len(args)>1 else "")[:1] in ("4","5"):
@@ -231,7 +233,14 @@ def main():
         default=env("PRISM_BRIDGE", "").strip().lower() in ("lan", "on", "1", "true", "yes"),
         help="Run the hardware bridge (lights, OSC, Link, NDI, projectors) for signed-in studio pages on "
              "other computers too. Needs --accounts. Overrides --web-only. Env PRISM_BRIDGE=lan.")
+    parser.add_argument("--trusted-proxies", default=env("PRISM_TRUSTED_PROXIES", ""), metavar="ADDRESSES",
+        help="Addresses or networks of your reverse proxy, comma separated, such as 172.17.0.1 or 172.16.0.0/12. "
+             "Failed sign-ins are then counted per visitor instead of per proxy. Env PRISM_TRUSTED_PROXIES.")
     args=parser.parse_args()
+    try:
+        proxies = web_guard.parse_proxies(args.trusted_proxies)
+    except ValueError as exc:
+        parser.error("--trusted-proxies: %s" % exc)
     if args.bridge_lan:
         if not args.accounts:
             parser.error("LAN bridge mode needs sign-in: add --accounts (Docker: PRISM_ACCOUNTS=on).")
@@ -252,7 +261,7 @@ def main():
         except Exception as exc:  # A bad admin name or password, or an unwritable folder.
             parser.exit(1, "Cannot start sign-in (%s).\n" % exc)
     base = WebHandler if args.web_only else StudioHandler
-    extra = {"accounts": accounts} if accounts else {}
+    extra = {"accounts": accounts, "proxies": proxies} if accounts else {}
     if args.bridge_lan:
         extra["lan"] = True
     handler_class = type(base.__name__, (base,), extra) if extra else base

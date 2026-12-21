@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: container-release
@@ -20,12 +19,15 @@ jobs:
   publish:
     if: inputs.mirror_version == ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     outputs:
       digest: ${{ steps.publish.outputs.digest }}
       version: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
       # Depth effects ship in the image: the runtime and model are not in Git.
@@ -33,9 +35,9 @@ jobs:
       - run: python tools/fetch-depth.py --check
       - run: node --test --test-timeout=30000 tests/*.test.mjs
       - run: python -m unittest discover -s tests
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Build smoke-test image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           load: true
@@ -73,7 +75,7 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           fi
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         if: steps.version.outputs.tag != ''
         with:
           registry: ghcr.io
@@ -81,11 +83,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: publish
         if: steps.version.outputs.tag != ''
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          # Lists what is in the image and how it was built.
+          sbom: true
+          provenance: mode=max
           tags: |
             ghcr.io/cephyrixzyth/prism-stage:${{ steps.version.outputs.tag }}
             ghcr.io/cephyrixzyth/prism-stage:latest
@@ -115,7 +120,7 @@ jobs:
       DIGEST: ${{ needs.publish.outputs.digest }}
       VERSION: ${{ needs.publish.outputs.version || inputs.mirror_version }}
     steps:
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Resolve and validate the source image
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -123,7 +128,7 @@ jobs:
             digest=$(docker buildx imagetools inspect --raw "$SOURCE:$VERSION" | sha256sum)
             echo "DIGEST=sha256:${digest%% *}" >> "$GITHUB_ENV"
           fi
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: cephyrixzyth
           password: ${{ secrets.DOCKERHUB_TOKEN || secrets.PRISM_STAGE_DH }}
@@ -143,7 +148,7 @@ jobs:
               verify_digest "$DESTINATION:latest"
             fi
           done
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: docs/dockerhub-overview.md
           sparse-checkout-cone-mode: false
@@ -151,7 +156,7 @@ jobs:
       # leaves the published images untouched.
       - name: Update the Docker Hub overview
         continue-on-error: true
-        uses: peter-evans/dockerhub-description@v4
+        uses: peter-evans/dockerhub-description@432a30c9e07499fd01da9f8a49f0faf9e0ca5b77 # v4.0.2
         with:
           username: cephyrixzyth
           password: ${{ secrets.DOCKERHUB_TOKEN || secrets.PRISM_STAGE_DH }}
@@ -160,7 +165,7 @@ jobs:
           readme-filepath: docs/dockerhub-overview.md
       - name: Update the Docker Hub overview (eidolarium)
         continue-on-error: true
-        uses: peter-evans/dockerhub-description@v4
+        uses: peter-evans/dockerhub-description@432a30c9e07499fd01da9f8a49f0faf9e0ca5b77 # v4.0.2
         with:
           username: cephyrixzyth
           password: ${{ secrets.DOCKERHUB_TOKEN || secrets.PRISM_STAGE_DH }}

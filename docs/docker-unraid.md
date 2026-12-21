@@ -48,12 +48,13 @@ Sign-in is off by default. Turn it on when several people use one server, or whe
 | --- | --- |
 | `PRISM_ACCOUNTS=on` | Ask everyone to sign in, and keep each person's shows on the server. |
 | `PRISM_ADMIN_USER` and `PRISM_ADMIN_PASSWORD` | Create the first administrator at startup, when nobody has an account yet. Ignored after that, so you can remove them once you have signed in. |
+| `PRISM_TRUSTED_PROXIES` | Behind a reverse proxy: its address or network as the container sees it, for example `172.17.0.1` or `172.16.0.0/12` (comma separated for several). See below. |
 
 Accounts and saved shows are kept in `/config/accounts.db`, and video clips in `/config/clips`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back them up with your appdata.
 
 If you do not set an administrator, the server log shows a setup code such as `Sign-in is on and nobody has an account yet. Open the studio and use setup code 4F2A-91C0-7B3E`. Open the studio, enter that code, and choose the administrator name and password.
 
-The administrator adds people under **My shows > Manage people**, and can give someone a new password or remove them (with their saved shows). Everyone can change their own password there. Passwords are stored as scrypt hashes, sign-ins last 30 days, and repeated wrong passwords make the server pause sign-ins for that name for 15 minutes. If the only administrator forgets their password, set a new one from the Unraid console:
+The administrator adds people under **My shows > Manage people**, and can give someone a new password or remove them (with their saved shows). Everyone can change their own password there. Passwords are stored as scrypt hashes, sign-ins last 30 days or until a browser has not been used for 14 days, and eight wrong passwords within 15 minutes make the server pause sign-ins for that name. The sign-in page warns before that happens and says how long is left. One address pauses as a whole only after 40 failures, so one person's mistakes do not lock out the household. If the only administrator forgets their password, set a new one from the Unraid console:
 
 ```
 docker exec -it prism-stage python accounts.py reset-password NAME
@@ -61,13 +62,19 @@ docker exec -it prism-stage python accounts.py reset-password NAME
 
 `python accounts.py create-user NAME --admin` and `python accounts.py list` work the same way.
 
+**My shows > Signed-in devices** lists the browsers and phone remotes signed in as you, with when each was last used. Sign out one of them, or all the others at once, for example after using a borrowed laptop. A signed-out tab loses the lights and other bridge outputs within a few seconds.
+
+The server log records sign-ins, failed and paused sign-ins with the address they came from, password changes, and people added or removed.
+
+Behind a reverse proxy, every request reaches the server from the proxy's address. The address the proxy passes on (`X-Forwarded-For`) is used only when `PRISM_TRUSTED_PROXIES` names that proxy, because anyone who can reach the server directly could write a false one. Without it sign-in still works, but everyone behind the proxy shares the 40-failure limit. The first request through an unnamed proxy logs a line with the address to use.
+
 Things to know:
 
 - Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings.
 - Video clips are copied to your account as you import or use them, and kept in `/config/clips`. Open a saved show in another browser and its clips download from the server the first time they play. **My shows** lists how much clip space you use and can remove clips that none of your saved shows use. One clip can be up to 2 GB and each person can keep 20 GB; change these with `PRISM_CLIP_MAX_MB` and `PRISM_CLIP_QUOTA_MB` (sizes in MB).
 - The studio still keeps a working copy in the browser as you edit, separately for each person, so two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.
 - Projector receivers and output windows on other devices are pages of the studio too, so each of those devices signs in once.
-- The phone remote (bridge mode only) asks for a name and password instead of the PIN. It stays signed in until you tap **Sign out** on the phone. Its own port has no HTTPS, so on an untrusted network use it only through a VPN such as Tailscale.
+- The phone remote (bridge mode only) asks for a name and password instead of the PIN. It stays signed in until you tap **Sign out** on the phone, or as long as any other sign-in. Its own port has no HTTPS, so on an untrusted network use it only through a VPN such as Tailscale.
 - Use sign-in together with HTTPS (built-in or a proxy), so passwords are not sent in plain text.
 
 The workstation launcher takes `--accounts` and `--accounts-db FILE` (default `~/.prism-stage/accounts.db`).
@@ -107,6 +114,10 @@ The workstation launcher takes `--bridge-lan` (with `--accounts` and `--host 0.0
 ## HTTPS through a reverse proxy
 
 Leave `PRISM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. With sign-in on, raise the proxy's upload limit so video clips can reach the server: in Nginx Proxy Manager add `client_max_body_size 2048m;` under the host's **Advanced** tab. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
+
+## Browser security headers
+
+Every page tells the browser to run only Eidolarium's own scripts, never to guess file types, and not to let other sites show the studio inside a frame. The studio can still connect to stream, audio and Audiotheca addresses you type in. If you embed the studio in another site's page (an `iframe` in a dashboard, for example), it no longer appears there; open it in its own tab.
 
 ## Workstation launcher
 

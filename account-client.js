@@ -31,7 +31,8 @@ export async function accountRequest(path, body, { fetchImpl = globalThis.fetch 
 
 /** Only same-site paths, so a crafted sign-in link cannot send people elsewhere. */
 export function safeNext(value) {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\'))
+  // Browsers drop tabs and newlines, so '/<tab>/other.site' would become '//other.site'.
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(value))
     return '/';
   return value;
 }

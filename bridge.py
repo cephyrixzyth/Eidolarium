@@ -39,7 +39,8 @@ from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from share_in import share_inputs
 from desktop_audio import DesktopAudio
-from accounts import AccountError
+from accounts import AccountError, device_name
+from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -1187,7 +1188,14 @@ class StudioApi:
             def closed():
                 if token:
                     hub.close_studio(token[0])
-            stream(self, hub, produce, on_open=opened, on_close=closed)
+            checked = [time.monotonic()]
+            def alive():
+                # Signing this device out also takes the bridge away from its open tab.
+                if self.lan and time.monotonic() - checked[0] > 5:
+                    checked[0] = time.monotonic()
+                    return self.local_studio()
+                return True
+            stream(self, hub, produce, on_open=opened, on_close=closed, alive=alive)
         elif method == "GET" and path == "/api/video-in/sources":
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
@@ -1397,6 +1405,10 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def end_headers(self):
+        send_security_headers(self, PLAIN_POLICY)
+        super().end_headers()
+
     def credential(self, header, name):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         return self.headers.get(header) or (query.get(name) or [""])[0]
@@ -1424,10 +1436,10 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         if not isinstance(name, str) or not isinstance(password, str) or len(name) > 64 or len(password) > 1024:
             return send_json(self, {"error": "Enter your name and password."}, 400)
         try:
-            user = store.login(name, password, client="remote:" + self.client_address[0])
+            user = store.login(name, password, client=self.client_address[0])
         except AccountError as e:
             return send_json(self, {"error": str(e)}, e.status)
-        return send_json(self, {"token": store.start_session(user), "name": user["name"]})
+        return send_json(self, {"token": store.start_session(user, "Phone remote, " + device_name(self.headers.get("User-Agent"))), "name": user["name"]})
 
     def static(self, name):
         target = ROOT / name
@@ -1439,7 +1451,6 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", REMOTE_FILES[name])
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-cache")
-        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(data)
 

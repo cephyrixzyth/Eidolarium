@@ -154,3 +154,6 @@
   gap: 8px;
   margin: 10px 0 0;
 }
+.account-devices > button {
+  margin-top: 10px;
+}
