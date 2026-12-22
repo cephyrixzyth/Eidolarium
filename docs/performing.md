@@ -375,3 +375,17 @@ on('bar', () => {
 ```
 
 A script runs apart from the studio. It cannot reach the network, your files, or your saved shows, except by sending the messages a cue can send. One that hangs is stopped. **Start with the show** only works on a computer where somebody has pressed **Run** on exactly that script before, so a show from someone else never starts code by itself.
+
+## The camera and the microphone as live data
+
+Two kinds of live data watch and listen. Add **What the camera sees** under Live data and press **Turn on the camera** (it uses the default camera). It can watch for:
+
+- **movement** in a zone, or **how much of the zone is covered**: a hand on a wall, someone in a doorway. The zone is set in % of the picture;
+- **moving shapes**: how many, and where the first one is. A shape keeps its place in line while it moves;
+- **hands**: how many, where, how far thumb and finger are apart, and **hand signs** such as an open hand, a fist, a thumb up or a V;
+- **things**, such as cups, bottles, people or balls: how many are in view;
+- **QR codes**: the text of the code, or on and off for one particular code.
+
+Link a source to a button, such as Next cue, and it presses the button as the value passes halfway. All of this runs on your computer and nothing is sent away. Hands and things are heavier than the rest.
+
+**What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers, and it does not work in Firefox.

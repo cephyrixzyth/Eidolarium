@@ -7,16 +7,16 @@ const BLOCKS = [
   [10, [1, 16]], [16, [1, 28]], [26, [1, 44]], [18, [2, 32]], [24, [2, 43]],
   [16, [4, 27]], [18, [4, 31]], [22, [2, 38], [2, 39]], [22, [3, 36], [2, 37]], [26, [4, 43], [1, 44]],
 ];
-const ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+export const ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
 
-const EXP = new Uint8Array(512),
+export const EXP = new Uint8Array(512),
   LOG = new Uint8Array(256);
 for (let i = 0, x = 1; i < 255; i++) {
   EXP[i] = EXP[i + 255] = x;
   LOG[x] = i;
   x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
 }
-const mul = (a, b) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
+export const mul = (a, b) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
 
 /** Reed-Solomon check bytes for a block. */
 export function checkBytes(data, count) {
@@ -62,7 +62,7 @@ function codewords(bytes, version) {
   return out;
 }
 
-const MASKS = [
+export const MASKS = [
   (r, c) => (r + c) % 2 === 0,
   (r) => r % 2 === 0,
   (r, c) => c % 3 === 0,
@@ -72,7 +72,7 @@ const MASKS = [
   (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
   (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0,
 ];
-function bch(value, poly, bits) {
+export function bch(value, poly, bits) {
   const top = 31 - Math.clz32(poly);
   let rest = value << top;
   for (let i = bits + top - 1; i >= top; i--) if ((rest >> i) & 1) rest ^= poly << (i - top);
@@ -104,12 +104,8 @@ function penalty(m) {
   return score + Math.floor(Math.abs((dark * 20) / (n * n) - 10)) * 10;
 }
 
-/** Rows of true (dark) and false for a text, without the quiet border. Throws when it is too long. */
-export function qrCode(text) {
-  const bytes = [...new TextEncoder().encode(String(text))];
-  let version = 1;
-  while (version <= 10 && bytes.length + (version < 10 ? 2 : 3) > capacity(version)) version++;
-  if (version > 10) throw new Error('This is too long for a QR code: ' + bytes.length + ' of 213 characters. Use a shorter link.');
+// The fixed parts of a code: marks, timing lines and version. null is room for data.
+function frame(version) {
   const n = 17 + version * 4;
   const m = Array.from({ length: n }, () => Array(n).fill(null));
   const finder = (r0, c0) => {
@@ -147,6 +143,19 @@ export function qrCode(text) {
       m[a][b] = m[b][a] = on;
     }
   }
+  return { m, format };
+}
+/** Which modules of a version carry no data. */
+export const functionMask = (version) => frame(version).m.map((row) => row.map((v) => v !== null));
+
+/** Rows of true (dark) and false for a text, without the quiet border. Throws when it is too long. */
+export function qrCode(text) {
+  const bytes = [...new TextEncoder().encode(String(text))];
+  let version = 1;
+  while (version <= 10 && bytes.length + (version < 10 ? 2 : 3) > capacity(version)) version++;
+  if (version > 10) throw new Error('This is too long for a QR code: ' + bytes.length + ' of 213 characters. Use a shorter link.');
+  const { m, format } = frame(version),
+    n = m.length;
   const free = m.map((row) => row.map((v) => v === null));
   const words = codewords(bytes, version);
   let at = 0;
