@@ -57,16 +57,17 @@ export function createWorkshop({
   download,
   sample,
   notify,
+  updateLive = () => false,
 }) {
   host.innerHTML = `
  <div class="ws-toolbar"><label class="ws-name">Composition<input data-w="name" maxlength="96" value="Untitled composition"></label>
  <div class="ws-buttons"><label class="ws-example"><select data-w="example" aria-label="Open an example composition"><option value="">Open example…</option><option value="gilded-current">Gilded Current · flame &amp; rings</option><option value="glass-observatory">Glass Observatory · field &amp; guide</option><option value="feedback-lantern">Feedback Lantern · pattern &amp; temporal filter</option><option value="afterimage-relay">Afterimage Relay · double deck &amp; shader</option><option value="copper-weave">Copper Weave · named shader texture</option><option value="beacon-bloom">Beacon Bloom · double deck &amp; sprite</option><option value="folded-lantern">Folded Lantern · 3D flame</option><option value="tidal-helix">Tidal Helix · XYZ expressions</option></select></label><button class="secondary" data-w="new">New</button><button class="secondary" data-w="undo">Undo</button><button class="secondary" data-w="redo">Redo</button><button class="secondary" data-w="load">Open artwork</button><button class="secondary" data-w="export">Export artwork</button></div></div>
  <div class="ws-desk"><section class="panel ws-monitor"><div class="panel-title"><h2>Composition preview</h2><span data-w="state" role="status"></span></div>
  <div class="ws-frame"><canvas data-w="canvas" width="640" height="360" aria-label="Animated composition draft"></canvas></div>
- <div class="ws-transport"><button class="secondary" data-w="play">Pause</button><button class="secondary" data-w="start" title="Return to start">↶</button><input type="range" data-w="scrub" aria-label="Composition playhead" min="0" max="12" step=".01" value="0"><output data-w="time"></output></div></section>
+ <div class="ws-transport"><button class="secondary" data-w="play">Pause</button><button class="secondary" data-w="start" title="Return to start">↶</button><button class="secondary" data-w="back" aria-label="One frame back" title="One frame back">‹</button><button class="secondary" data-w="step" aria-label="One frame on" title="One frame on">›</button><input type="range" data-w="scrub" aria-label="Composition playhead" min="0" max="12" step=".01" value="0"><output data-w="time"></output></div></section>
  <section class="panel ws-stack"><div class="panel-title"><h2>Layers</h2><span data-w="count"></span></div>
  <div class="ws-stack-scroll" data-w="layers"></div><div class="ws-insert"><label>Visual engine<select data-w="engine"></select></label><button class="secondary" data-w="add">Add layer</button><button class="secondary" data-w="forget-template" hidden>Forget template</button></div>
- <div class="ws-stack-actions"><button class="secondary" data-w="save">Save to library</button><button class="primary" data-w="take">Take live</button></div></section></div>
+ <div class="ws-stack-actions"><button class="secondary" data-w="save">Save to library</button><button class="primary" data-w="take">Take live</button><label data-w="follow-label" title="Every edit that works shows on the program at once. Take live first."><input type="checkbox" data-w="follow"> Edits go live at once</label></div></section></div>
  <section class="panel ws-inspector"><div class="ws-inspect-head"><div><small data-w="family"></small><h2 data-w="title"></h2></div>
  <div class="ws-tabs" aria-label="Layer controls"><button data-tab="engine">Engine</button><button data-tab="surface">Compositing</button><button data-tab="motion">Animation</button></div></div>
  <div data-w="engine-body" class="ws-body"></div><div data-w="surface-body" class="ws-body" hidden></div><div data-w="motion-body" class="ws-body" hidden></div></section>
@@ -287,6 +288,7 @@ export function createWorkshop({
         validRevision = revision;
         ready = true;
         state('Preview ready');
+        followLive();
       } catch (e) {
         if (token !== generation) return;
         ready = false;
@@ -757,20 +759,37 @@ export function createWorkshop({
     editKey = '';
     apply({ name: v.name, model: v.model, origin: v.origin }, v.layerId);
   }
+  function entryFor(id) {
+    return {
+      id,
+      name: draft.name,
+      kind: 'artwork',
+      family: 'Composition',
+      source: JSON.stringify(prepared.model),
+      descriptor: prepared,
+      description: 'Layered studio composition',
+      colors: ['#508e84', '#adb891', '#d8a975'],
+    };
+  }
+  let sentRevision = -1;
+  function followLive() {
+    if (!q('follow').checked || !draft.origin || sentRevision === revision) return;
+    sentRevision = revision;
+    try {
+      state(updateLive(entryFor(draft.origin)) ? 'Edit is live' : 'Preview ready. This composition is not on the program, so press Take live.');
+    } catch (e) {
+      state('Not sent live: ' + e.message);
+    }
+  }
+  q('follow').onchange = () => {
+    sentRevision = -1;
+    if (ready && q('follow').checked) followLive();
+  };
   async function takeOrSave(live) {
     if (!ready || validRevision !== revision) return;
     try {
       const id = live && draft.origin ? draft.origin : 'user-' + studioId();
-      const entry = {
-        id,
-        name: draft.name,
-        kind: 'artwork',
-        family: 'Composition',
-        source: JSON.stringify(prepared.model),
-        descriptor: prepared,
-        description: 'Layered studio composition',
-        colors: ['#508e84', '#adb891', '#d8a975'],
-      };
+      const entry = entryFor(id);
       const thumb = document.createElement('canvas');
       thumb.width = 280;
       thumb.height = 145;
@@ -953,6 +972,8 @@ export function createWorkshop({
   q('start').onclick = () => seek(0);
   q('scrub').oninput = () => seek(q('scrub').valueAsNumber);
   q('save').onclick = () => takeOrSave(false);
+  q('back').onclick = () => seek(time - 1 / 60);
+  q('step').onclick = () => seek(time + 1 / 60);
   q('take').onclick = () => takeOrSave(true);
   q('export').onclick = () =>
     download(

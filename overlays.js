@@ -1,6 +1,7 @@
 // Overlays: text, clocks, countdowns, tickers, logos, flyers, QR codes, lower
 // thirds and scoreboards that lie over any look. Saved with the show and drawn
 // on the finished picture. Everything but drawOverlays is pure.
+import { codeWindow } from './code-view.js';
 import { qrCode } from './qr.js';
 
 export const MAX_OVERLAYS = 24;
@@ -14,6 +15,7 @@ export const KINDS = [
   ['qr', 'QR code'],
   ['lower', 'Lower third'],
   ['score', 'Scoreboard'],
+  ['code', 'Live code'],
 ];
 export const FONTS = [
   ['system-ui, sans-serif', 'Sans serif'],
@@ -29,8 +31,8 @@ const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
 
 export const newId = () => 'o' + Math.random().toString(36).slice(2, 12).padEnd(8, '0');
 export function defaultOverlay(kind = 'text') {
-  const place = { text: [0.5, 0.85], clock: [0.9, 0.08], countdown: [0.5, 0.5], image: [0.88, 0.12], qr: [0.9, 0.82], lower: [0.05, 0.82], score: [0.5, 0.08] }[kind] || [0.5, 0.5];
-  const size = { text: 0.07, clock: 0.05, countdown: 0.2, image: 0.15, qr: 0.2, lower: 0.055, score: 0.05 }[kind];
+  const place = { text: [0.5, 0.85], clock: [0.9, 0.08], countdown: [0.5, 0.5], image: [0.88, 0.12], qr: [0.9, 0.82], lower: [0.05, 0.82], score: [0.5, 0.08], code: [0.04, 0.08] }[kind] || [0.5, 0.5];
+  const size = { text: 0.07, clock: 0.05, countdown: 0.2, image: 0.15, qr: 0.2, lower: 0.055, score: 0.05, code: 0.028 }[kind];
   return { id: newId(), kind, name: KINDS.find(([k]) => k === kind)?.[1] || 'Text', on: false, x: place[0], y: place[1], size };
 }
 
@@ -62,6 +64,7 @@ export function validateOverlays(raw) {
       out.images = (Array.isArray(o.images) ? o.images : []).filter((i) => typeof i === 'string' && i.length <= MAX_IMAGE_CHARS && IMAGE.test(i)).slice(0, MAX_IMAGES);
       if (num(o.every, 1, 3600, 8) !== 8) out.every = num(o.every, 1, 3600, 8);
     }
+    if (o.kind === 'code' && Math.round(num(o.rows, 3, 40, 18)) !== 18) out.rows = Math.round(num(o.rows, 3, 40, 18));
     if (o.kind === 'qr') out.text = str(o.text, 213);
     if (o.kind === 'lower') Object.assign(out, { title: str(o.title, 120), subtitle: str(o.subtitle, 160) });
     if (o.kind === 'score') Object.assign(out, { home: str(o.home, 40, 'Home'), away: str(o.away, 40, 'Away'), homeScore: Math.round(num(o.homeScore, 0, 999, 0)), awayScore: Math.round(num(o.awayScore, 0, 999, 0)) });
@@ -175,6 +178,36 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
       ctx.drawImage(p, x - pw / 2, y - ph / 2, pw, ph);
       return false;
     }
+    if (o.kind === 'code') {
+      const view = info.code;
+      if (!view?.text) return false;
+      const { lines, caretLine, caretColumn } = codeWindow(view, o.rows || 18);
+      ctx.font = Math.round(size) + 'px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textBaseline = 'middle';
+      ctx.direction = 'ltr';
+      const letter = ctx.measureText('m').width,
+        row = size * 1.35;
+      ctx.shadowBlur = 0;
+      lines.forEach((line, i) => {
+        const top = y + i * row;
+        // A dark strip behind each line, as long as the line, keeps the picture visible.
+        if (line.trim()) {
+          ctx.fillStyle = o.back || '#000000';
+          ctx.globalAlpha *= 0.62;
+          ctx.fillRect(x - size * 0.3, top - row / 2, line.length * letter + size * 0.6, row);
+          ctx.globalAlpha /= 0.62;
+        }
+        ctx.fillStyle = color;
+        ctx.fillText(line, x, top + size * 0.05);
+      });
+      // The caret shows while someone is working on the code.
+      const working = info.stamp - view.at < 10_000;
+      if (working && Math.floor(info.stamp / 500) % 2 === 0) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + caretColumn * letter, y + (caretLine - 0.5) * row + size * 0.12, Math.max(2, size * 0.12), size * 1.1);
+      }
+      return working;
+    }
     if (o.kind === 'qr') {
       const m = code(fillIn(o.text, info.data));
       if (!m) return false;
@@ -269,7 +302,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
     lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * size * 1.2, w));
     return o.kind === 'countdown' || (o.kind === 'clock' && o.seconds) || !!o.every;
   }
-  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {} } = {}) => {
+  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {}, code: view = null } = {}) => {
     let moving = false;
     for (const o of items) {
       let s = live.get(o.id);
@@ -288,7 +321,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
       if (level <= 0) continue;
       ctx.save();
       ctx.globalAlpha = level * (o.opacity ?? 1);
-      const moves = draw(ctx, w, h, o, { now: clock, since: s.since, data, level });
+      const moves = draw(ctx, w, h, o, { now: clock, since: s.since, data, level, code: view, stamp: now });
       ctx.restore();
       moving = moving || moves || k < 1;
     }

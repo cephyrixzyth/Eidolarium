@@ -325,9 +325,10 @@ async function decodeRecording(page, file) {
     await s('apply').click();
     await page.waitForFunction(
       () =>
-        document.querySelector('[data-w=take]').disabled &&
-        /error|shader|undeclared/i.test(document.querySelector('[data-w=state]')?.textContent ?? ''),
+        /Line \d+: 'missingShaderSymbol'/.test(document.querySelector('.sh-problems')?.textContent ?? ''),
     );
+    // The draft keeps its last shader that worked.
+    assert.ok(!(await page.evaluate(() => localStorage.getItem('eidolarium.workshop.v1') || '')).includes('missingShaderSymbol'), 'a broken shader entered the draft');
     assert.ok((await signature()) === heldAfterAudio, 'draft editing changed the held program frame');
     await s('source').fill(shader);
     await s('apply').click();
