@@ -48,6 +48,7 @@ from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 import legacy
 import ptz
 from ai_bridge import Budget, chat
+from media_search import MediaSearch
 from accounts import AccountError, device_name
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
@@ -609,6 +610,7 @@ class Hub:
         # Questions the studio answers with JSON (AI assistants), by the same kind of id.
         self.answers = {}
         self.ai_budget = Budget()
+        self.media_search = MediaSearch()
         self.studio_seen = 0.0
         self.studio_streams = 0
         self.remote_streams = 0
@@ -1544,6 +1546,23 @@ class StudioApi:
                     send_json(self, {"error": "This studio tab is not in charge of the bridge."}, code)
                 else:
                     send_json(self, {"error": "A newer bridge configuration is already active."}, code)
+        elif method == "POST" and path == "/api/media-search":
+            send_json(self, hub.media_search.search(read_json(self)))
+        elif method == "GET" and path == "/api/media-found":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            if legacy.header(self.headers, "Bridge") != "1":
+                send_json(self, {"error": "Found media requires a studio request."}, 403)
+            else:
+                mime, data = hub.media_search.fetch((query.get("id") or [""])[0], (query.get("thumb") or [""])[0] == "1")
+                if mime is None:
+                    send_json(self, {"error": data}, 502)
+                else:
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(data)
         elif method == "GET" and path.startswith("/api/phone-media/"):
             item = hub.take_phone_media(path.rsplit("/", 1)[1])
             if legacy.header(self.headers, "Bridge") != "1":

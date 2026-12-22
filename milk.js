@@ -14,6 +14,12 @@ import { hasClassicBody } from './milk-lab-format.js';
 import { createShaderSpectrum } from './milk-spectrum.js';
 import { createMilkLive } from './milk-inputs.js';
 let library;
+// How finely the picture is bent: points across. More makes smoother swirls and
+// costs processor time for every point's equation. Presets opened later use it.
+let mesh = 32;
+export function setMilkMesh(value) {
+  mesh = [32, 48, 64, 96].includes(Number(value)) ? Number(value) : 32;
+}
 export function loadMilkLibrary() {
   if (!library)
     library = new Promise((resolve, reject) => {
@@ -101,8 +107,8 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
     visualizer = api.createVisualizer(null, gpu, {
       width: gpu.width,
       height: gpu.height,
-      meshWidth: 32,
-      meshHeight: 24,
+      meshWidth: mesh,
+      meshHeight: (mesh * 3) / 4,
       pixelRatio: 1,
       textureRatio: 1,
     });

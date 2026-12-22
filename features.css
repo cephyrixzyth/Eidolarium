@@ -133,7 +133,8 @@
   line-height: 1.4;
   pointer-events: none;
 }
-.sm-dialog {
+.sm-dialog,
+.media-search {
   width: min(960px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   padding: 14px;
@@ -142,7 +143,8 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.sm-dialog::backdrop {
+.sm-dialog::backdrop,
+.media-search::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
 .sm-dialog-head {
@@ -1973,4 +1975,48 @@ button.secondary {
 }
 .patch-dot.out {
   margin-right: -12px;
+}
+.media-search {
+  width: min(960px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 16px;
+}
+.media-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.media-search-form input {
+  flex: 1 1 220px;
+}
+.media-search-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 10px 0;
+}
+.media-search-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.media-search-card img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: #000;
+}
+.media-search-card button {
+  margin-top: auto;
+}
+.media-search-note {
+  color: var(--accent);
+}
+.media-credits ul {
+  margin: 8px 0;
+  padding-left: 18px;
+  font-size: 12px;
 }

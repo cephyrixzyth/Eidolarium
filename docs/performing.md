@@ -202,6 +202,10 @@ The **Data Looper** card on the Performance panel records a slider move and repe
 
 **Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
 
+**Find online…** searches Wikimedia Commons (pictures and clips) or Openverse (pictures) and puts what you pick in the next empty slot. The launcher asks the library only when you press Search, so your browser never contacts it. Every result shows its licence, with a warning when paid shows or changes are not allowed. The maker and licence are saved with the show under **Media credits**, where you can copy them or save them as text. The same button is in the Media layer of the Workshop. Check the licence yourself before a public show; the libraries can be wrong.
+
+**Recent looks**, next to the scene marks, lists the looks that were on before, with their controls. Pick one to bring it back. The list lasts until you close the page.
+
 - Tap a clip to play it on its layer, and tap it again to stop. A layer plays one clip at a time, so tapping another clip on the same layer replaces it. **Stop all** clears every layer.
 - Each layer has its own opacity and blend mode (Screen, Add, Normal, Multiply, Overlay, Difference, Lighten). Layer 3 is drawn on top.
 - **Start** sets when a tapped clip begins: at once, on the next beat or on the next bar of the current tempo source. A clip waiting for its beat flashes.

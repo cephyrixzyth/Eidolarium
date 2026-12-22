@@ -95,7 +95,7 @@ import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
-import { receivePhoneMedia } from './phone-media.js';
+import { receivePhoneMedia, stillToVideo } from './phone-media.js';
 import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { mountControlSurface } from './control-surface-ui.js';
 import { validateSurfaces } from './control-surface.js';
@@ -140,6 +140,10 @@ import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
 import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
+import { addCredit } from './media-credits.js';
+import { mountMediaCredits, onMediaCredit, openMediaSearch } from './media-search-ui.js';
+import { mountRecentLooks, recentLooks } from './recent-looks.js';
+import { setMilkMesh } from './milk.js';
 import { codeView } from './code-view.js';
 import { createLiveData, mountLiveData, watchList } from './live-data.js';
 import { createEventFinder, createScriptRunner, mountScripts } from './user-scripts.js';
@@ -191,6 +195,7 @@ const state = {
   sequencer: validateSequencer(null),
   moves: [],
   overlays: [],
+  mediaCredits: [],
   dataSources: [],
   scripts: [],
   sceneParams: {},
@@ -571,6 +576,8 @@ const flashScans = createFlashScans();
 const clipboard = createClipboard();
 const actionLog = createActionLog();
 const silenceWatch = createSilenceWatch();
+setMilkMesh(settings.get('quality.milkMesh'));
+settings.subscribe((keys) => keys.includes('quality.milkMesh') && setMilkMesh(settings.get('quality.milkMesh')));
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
@@ -944,6 +951,7 @@ function showObject() {
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
+    ...(state.mediaCredits.length && { mediaCredits: state.mediaCredits }),
     ...(state.dataSources.length && { dataSources: state.dataSources }),
     ...(state.scripts.length && { scripts: state.scripts }),
     sceneParams: state.sceneParams,
@@ -1480,10 +1488,14 @@ function warmNextCue() {
     ? requestIdleCallback(run, { timeout: 1500 })
     : setTimeout(run, 50);
 }
+const recents = recentLooks();
+let recentUi = null,
+  creditsUi = null;
 function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready = null) {
   const deck = ready || takePrepared(scene, controls) || create(scene, state.resolution, controls);
   mixer.take(deck, state.playing ? fade : 0, style);
   if (scene.factory) factoryScenes.set(scene.id, scene);
+  if (state.scene !== scene.id) recents.left(state.scene, state.controls);
   state.scene = scene.id;
   keepUsedFactoryScenes();
   state.controls = { ...controls };
@@ -1496,6 +1508,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
   workshop?.refresh();
   perf?.sync();
   marksUi?.sync();
+  recentUi?.sync();
   sceneParamsUi?.render();
   showSceneNote();
   midi?.sceneChanged?.({ id: scene.id, name: scene.name });
@@ -2783,6 +2796,7 @@ function applyShow(show) {
     sequencer: show.sequencer || validateSequencer(null),
     moves: show.moves || [],
     overlays: show.overlays || [],
+    mediaCredits: show.mediaCredits || [],
     dataSources: show.dataSources || [],
     scripts: show.scripts || [],
     sceneParams: show.sceneParams || {},
@@ -2799,6 +2813,7 @@ function applyShow(show) {
   controlMoves.halt();
   movesUi?.render();
   overlaysUi?.render();
+  creditsUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
   openedShowScripts();
@@ -3712,6 +3727,21 @@ async function start() {
     .catch(() => {
       $('performance-midi').textContent = 'MIDI controls unavailable.';
     });
+  creditsUi = mountMediaCredits({
+    host: $('media-credits-host'),
+    getCredits: () => state.mediaCredits,
+    change(credits) {
+      state.mediaCredits = credits;
+      changed();
+    },
+    download,
+    notify,
+  });
+  onMediaCredit((item) => {
+    state.mediaCredits = addCredit(state.mediaCredits, item);
+    creditsUi.render();
+    changed();
+  });
   notesUi = mountNotes({
     host: $('notes-host'),
     getNotes: () => state.notes,
@@ -3854,6 +3884,19 @@ async function start() {
       changed(options);
     },
     store: (file) => storeClip(file),
+    findOnline() {
+      openMediaSearch({
+        kinds: ['video', 'image'],
+        // Clip layers play video, so a picture becomes a short still clip.
+        async use(file, item) {
+          if (item.kind === 'image') {
+            const still = await stillToVideo(file);
+            file = new File([still], file.name.replace(/\.\w+$/, '.webm'), { type: 'video/webm' });
+          }
+          return Boolean(await clipUi.place(file));
+        },
+      });
+    },
     flashScans,
     clipboard,
     async scanClip(asset) {
@@ -4077,6 +4120,20 @@ async function start() {
   });
   gamepad = createGamepad({ settings, run: (id) => local.run(id), notify });
   hud = createPerfHud({ settings, host: $('monitor-screen'), program: preview, notify });
+  recentUi = mountRecentLooks({
+    host: $('scene-marks-host'),
+    recents,
+    notify,
+    nameOf: (id) => {
+      const s = sceneById(id);
+      return s?.realName ?? s?.name ?? '';
+    },
+    take(id, controls) {
+      if (!state.playing) togglePlay();
+      selectScene(sceneById(id), controls, state.fade);
+      stopSequence();
+    },
+  });
   marksUi = mountSceneMarks({
     marks,
     settings,
