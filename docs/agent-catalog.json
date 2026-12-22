@@ -6655,6 +6655,41 @@
     ]
    ],
    "default": "off"
+  },
+  {
+   "key": "mqtt.host",
+   "section": "Live data (MQTT)",
+   "label": "Broker address",
+   "type": "text",
+   "max": 120,
+   "default": ""
+  },
+  {
+   "key": "mqtt.port",
+   "section": "Live data (MQTT)",
+   "label": "Port",
+   "type": "number",
+   "min": 1,
+   "max": 65535,
+   "default": 1883,
+   "help": "Usually 1883. Encrypted connections (8883) are not supported."
+  },
+  {
+   "key": "mqtt.user",
+   "section": "Live data (MQTT)",
+   "label": "User name",
+   "type": "text",
+   "max": 120,
+   "default": ""
+  },
+  {
+   "key": "mqtt.password",
+   "section": "Live data (MQTT)",
+   "label": "Password",
+   "type": "text",
+   "max": 120,
+   "default": "",
+   "help": "Kept in this browser as plain text, and included when you export settings."
   }
  ]
 }
