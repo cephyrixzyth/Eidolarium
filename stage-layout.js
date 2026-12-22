@@ -9,6 +9,7 @@ export const LAYOUT_KEY = 'eidolarium.layout.v1';
 // [block id, label, selector of the top-level element on the Live stage]
 export const BLOCKS = [
   ['monitor', 'Monitor and scene controls', '.workbench'],
+  ['scene-params', 'Scene parameters', '#scene-params-host'],
   ['performance', 'Performance (macros, A/B, LFOs, strobe)', '#performance-host'],
   ['clips', 'Clip layers', '#clip-grid-host'],
   ['looks', 'Effect looks', '#fx-looks-host'],
@@ -25,7 +26,7 @@ export const BLOCKS = [
 ];
 const IDS = BLOCKS.map(([id]) => id);
 // Blocks that can move into their own window (popout.js).
-export const POP_OUT = ['performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'sequencer', 'text'];
+export const POP_OUT = ['scene-params', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'sequencer', 'text'];
 
 // A title-bar button that moves `el` into its own window and back.
 export function popOutButton(el, title, notify = () => {}) {
@@ -48,12 +49,12 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'clips', 'performance', 'library', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
     hidden: ['notes', 'scopes', 'multiview', 'triggers', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'library', 'performance', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },
