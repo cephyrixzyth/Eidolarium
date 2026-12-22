@@ -810,3 +810,25 @@ html:has(.eidolarium-output),
   cursor: crosshair;
   touch-action: none;
 }
+.mp-model canvas {
+  display: block;
+  width: 100%;
+  max-width: 860px;
+  aspect-ratio: 2;
+  margin-top: 10px;
+  border: 1px solid var(--mp-border);
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.mp-layout .mp-model-overlay button[data-node] {
+  width: 24px;
+  height: 24px;
+  border-color: #78dcff;
+  border-radius: 50%;
+  color: #fff;
+  font: 700 11px/1 system-ui, sans-serif;
+}
+.mp-layout .mp-model-overlay button[aria-pressed='true'] {
+  border-color: #ffcf8f;
+}

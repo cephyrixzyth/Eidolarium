@@ -152,8 +152,15 @@ export function createSurfaceTracking({ makeBodyTracker = () => import('./camera
     if (!s || !m || performance.now() - s.at > maxAge) return null;
     return s.quad.map((p) => project(m, p));
   }
+  // The middle of a target in the camera picture, without any lining up.
+  function seenAt(to, maxAge = 1000) {
+    want(to);
+    const s = seen.get(to);
+    return s && performance.now() - s.at <= maxAge ? middle(s.quad) : null;
+  }
   return {
     place,
+    seenAt,
     // The output's surfaces with the following ones moved. When a target is
     // lost, its surfaces stay where they were last seen.
     apply(output, surfaces) {

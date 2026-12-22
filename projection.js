@@ -12,6 +12,8 @@ import { blackLift, blendAlpha, neutralBlend, placedCorners, quarterTurn } from 
 import { drawWithGl } from './output-gl.js';
 import { advancedEditor } from './projection-advanced-editor.js';
 import { drawSurfaces } from './surface-gl.js';
+import { drawModel } from './model-gl.js';
+import { mountModel } from './model-ui.js';
 import { mountSurfaces } from './surfaces-ui.js';
 import { mountOutputTools, mountSourceView } from './output-tools.js';
 import { mountAutoCalibration } from './auto-calibrate.js';
@@ -298,7 +300,7 @@ function delayed(target, frame, config, sourceW, sourceH) {
     target.ring = null;
     return null;
   }
-  const [x, y, w, h] = config.surfaces ? [0, 0, 1, 1] : config.crop;
+  const [x, y, w, h] = config.surfaces || config.model ? [0, 0, 1, 1] : config.crop;
   const cw = Math.max(1, Math.round(w * sourceW)),
     ch = Math.max(1, Math.round(h * sourceH));
   const ring = (target.ring ??= { frames: [], at: 0 });
@@ -340,7 +342,7 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
   const [boxW, boxH] = turned ? [height, width] : [width, height];
   // The sliced master is the source resolution; browsers can upscale it on a large display.
   // Surfaces are drawn at the display's own resolution, so their edges stay sharp.
-  const mapped = config.surfaces?.length;
+  const mapped = config.surfaces?.length || config.model;
   const pixelW = Math.max(1, Math.min(Math.round(boxW * dpr), mapped ? 3840 : Math.ceil(sourceW * config.crop[2])));
   const pixelH = Math.max(1, Math.min(Math.round(boxH * dpr), mapped ? 2400 : Math.ceil(sourceH * config.crop[3])));
   if (canvas.width !== pixelW || canvas.height !== pixelH) {
@@ -354,8 +356,12 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
   }
   const [x, y, w, h] = config.crop;
   const late = live && !grid ? delayed(target, frame, config, sourceW, sourceH) : null;
+  const beatNow = stage.beat ?? (performance.now() / 1000) * 2;
+  // A 3D model takes the whole output, so surfaces are not drawn with it.
+  const solid = config.model && drawModel({ model: config.model, picture: late ?? frame, crop: config.crop, w: pixelW, h: pixelH, aspect: boxW / boxH, beat: beatNow, eye: config.model.head && stage.viewer ? stage.viewer(config.model) : null });
   const scene =
-    mapped &&
+    config.surfaces?.length &&
+    !solid &&
     drawSurfaces({
       surfaces: stage.tracked ? stage.tracked(config, config.surfaces) : config.surfaces,
       groups: config.surfaceGroups,
@@ -365,11 +371,12 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
       w: pixelW,
       h: pixelH,
       aspect: boxW / boxH,
-      beat: stage.beat ?? (performance.now() / 1000) * 2,
+      beat: beatNow,
       pictureOf: grid ? () => frame : stage.pictureOf,
       everything: !!stage.everything,
     });
-  if (scene) ctx.drawImage(scene, 0, 0, pixelW, pixelH, 0, 0, pixelW, pixelH);
+  if (solid) ctx.drawImage(solid, 0, 0, pixelW, pixelH, 0, 0, pixelW, pixelH);
+  else if (scene) ctx.drawImage(scene, 0, 0, pixelW, pixelH, 0, 0, pixelW, pixelH);
   else if (late) ctx.drawImage(late, 0, 0, pixelW, pixelH);
   else ctx.drawImage(frame, x * sourceW, y * sourceH, w * sourceW, h * sourceH, 0, 0, pixelW, pixelH);
   if (config.lut) {
@@ -689,6 +696,23 @@ export function createProjection({
       renderFrame();
     },
   });
+  const modelPanel = mountModel(root, stage, {
+    output,
+    changed,
+    onStatus,
+    active: () => advanced.tool() === 'model',
+    activate: () => advanced.setTool('model'),
+    cornerMatrix,
+    // A dome's projectors each show the whole picture and make their own slice.
+    setRing(models) {
+      const columns = Math.min(models.length, 4);
+      const next = layoutConfig('custom', 0, { columns, rows: Math.ceil(models.length / columns), count: models.length });
+      next.grid = conf.grid;
+      next.outputs.forEach((out, i) => Object.assign(out, { crop: [0, 0, 1, 1], model: models[i] }));
+      restore(next);
+      changed();
+    },
+  });
   const sourceView = mountSourceView(root.querySelector('.mp-crops').parentElement, {
     config: () => conf,
     select(i) {
@@ -738,6 +762,7 @@ export function createProjection({
   function syncCorners() {
     advanced.draw();
     surfaces.draw();
+    modelPanel.draw();
     const c = output().corners;
     pins.forEach((pin, i) => {
       pin.style.left = c[i][0] * 100 + '%';
@@ -841,6 +866,7 @@ export function createProjection({
     advanced.sync();
     tools.sync();
     surfaces.sync();
+    modelPanel.sync();
     stage.style.aspectRatio = '16 / 9';
     syncCorners();
     syncWindow();
@@ -1100,7 +1126,7 @@ export function createProjection({
     if (!w || !h) return;
     const black = isBlackout();
     const frame = master;
-    const scene = { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked };
+    const scene = { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked, viewer: surfaces.viewer };
     media?.setFrozen(!!isFrozen());
     for (const [index, entry] of windows) {
       if (entry.win.closed) {
@@ -1174,6 +1200,7 @@ export function createProjection({
     advanced.dispose();
     tools.dispose();
     surfaces.dispose();
+    modelPanel.dispose();
     media?.dispose();
     releaseSurface(preview);
     root.remove();

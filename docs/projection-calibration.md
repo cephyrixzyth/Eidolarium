@@ -72,6 +72,28 @@ The four dots work for one flat wall. Objects well in front of it or behind it l
 
 **Follow the camera** makes a surface move with a printed marker (**Print markers**) or with a person's head, hands or body. Line the camera up as above, choose what to follow, put it where the surface should be and choose **Attach here**. **Turn and scale too** also follows a marker's angle and size. More smoothing is steadier but later. When the camera loses the target, the surface waits where it was. The camera must stay where it was when you lined it up. The browser window of the stage does the tracking, so receivers show surfaces where they were placed.
 
+## 3D models
+
+For a box, column, stage set or building model, open **3D model** on the Projection page.
+
+1. Choose a simple shape and type its size, or open a GLB, OBJ, STL or PLY file. Set the file's units and up axis first. Files with more than 40,000 triangles need simplifying in a 3D program. Blender turns FBX, DAE and E57 files into one of these. A PLY scan without faces is drawn as points.
+2. Open the output on the projector. Click a corner on the grey model, then drag its numbered point on the output preview until it sits on the same corner of the real object. After four corners the picture snaps onto the object. Six or more, not all on one flat side, also work out the lens shift.
+3. Each corner shows how many pixels it is off. One large number usually means the wrong corner; all of them large means the size is wrong.
+
+| Picture | How it lies on the object |
+| --- | --- |
+| From the front | As a slide shone from the front |
+| One picture on each face | Every wall or step shows the whole picture; round sides are wrapped |
+| Wrapped round | Once round the object |
+| The model's own texture layout | As painted in the 3D program |
+| Right for one viewer | Looks flat and undistorted from the viewer's place. With **Follow the head** the picture follows them: enter how many metres wide the camera sees at their distance |
+| Domemaster | A round fulldome picture on a dome |
+| As a mask only | The plain picture, only where the object is |
+
+**Look** adds glowing edges, keeps the picture near the edges, on the tops or on the sides, or sends a band of light up the object on the beat. Corner pins, warp, masks and blends still apply on top, for small corrections. An output with a 3D model does not show its surfaces.
+
+**Ring of dome projectors** sets one output per projector round a dome, each lighting its own slice and blending into its neighbours. Use a square domemaster as the program. The coverage figure assumes 16:10 projectors aimed 40 degrees up; line each one up afterwards by matching corners or with its warp. This was checked by calculation and in the preview, not on a real dome.
+
 ## Output options
 
 These settings belong to the selected output and are saved with the show.
