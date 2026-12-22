@@ -25,6 +25,7 @@ const pages = [
   ['workshop', 'Scene workshop'],
   ['cues', 'Cue list'],
   ['mapping', 'Projection'],
+  ['venue', 'Plan'],
 ];
 
 // Keyboard bindings use KeyboardEvent.code with an optional "Shift+" prefix, so

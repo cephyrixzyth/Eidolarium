@@ -13,7 +13,7 @@ export function musicVideoSupported() {
   return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 }
 
-async function pickVideoCodec(width, height, fps, bitrate) {
+export async function pickVideoCodec(width, height, fps, bitrate) {
   for (const [codec, id] of [
     ['vp09.00.40.08', 'V_VP9'],
     ['vp09.00.10.08', 'V_VP9'],
