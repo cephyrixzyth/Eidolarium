@@ -35,6 +35,58 @@ export function sanitizeMarks(raw) {
   return out;
 }
 
+// ── Ratings as a file ──
+// Scenes go by name as well as id, because an imported preset gets a new id on
+// every computer. `nameOf(id)` gives a scene's name, `scenes` is [{ id, name }].
+export function marksFile(data, nameOf) {
+  const clean = sanitizeMarks(data);
+  const ref = (id) => ({ id, name: nameOf(id) || '' });
+  return JSON.stringify(
+    {
+      format: 'eidolarium-ratings',
+      version: 1,
+      // A hotkey belongs to one keyboard and one set, so it stays behind.
+      scenes: Object.entries(clean.scenes).map(([id, { hotkey, ...mark }]) => ({ ...ref(id), ...mark })).filter((s) => Object.keys(s).length > 2),
+      playlists: Object.fromEntries(Object.entries(clean.playlists).map(([name, ids]) => [name, ids.map(ref)])),
+    },
+    null,
+    1,
+  );
+}
+/** Adds a ratings file to `data`. Returns { data, matched, missing: [name] }. */
+export function mergeMarksFile(text, data, scenes) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    raw = null;
+  }
+  if (raw?.format !== 'eidolarium-ratings' || !Array.isArray(raw.scenes)) throw new Error('Choose a ratings file saved from Eidolarium.');
+  const ids = new Set(scenes.map((s) => s.id)),
+    names = new Map(scenes.map((s) => [s.name.trim().toLowerCase(), s.id]));
+  const missing = new Set();
+  let matched = 0;
+  const find = (s) => {
+    const id = ids.has(s?.id) ? s.id : names.get(String(s?.name || '').trim().toLowerCase());
+    if (!id) missing.add(String(s?.name || s?.id || 'a scene without a name'));
+    return id;
+  };
+  const next = structuredClone(data);
+  for (const s of raw.scenes) {
+    const id = find(s);
+    if (!id) continue;
+    matched++;
+    const { rating, color, skip } = s;
+    next.scenes[id] = { ...next.scenes[id], ...(rating && { rating }), ...(color && { color }), ...(skip && { skip }) };
+  }
+  for (const [name, list] of Object.entries(raw.playlists || {})) {
+    if (!Array.isArray(list)) continue;
+    const n = name.trim().slice(0, 40);
+    next.playlists[n] = [...new Set([...(next.playlists[n] || []), ...list.map(find).filter(Boolean)])];
+  }
+  return { data: sanitizeMarks(next), matched, missing: [...missing] };
+}
+
 export function createSceneMarks(storage = globalThis.localStorage) {
   let data = sanitizeMarks(null);
   try {
@@ -97,6 +149,13 @@ export function createSceneMarks(storage = globalThis.localStorage) {
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
+    },
+    file: (nameOf) => marksFile(data, nameOf),
+    merge(text, scenes) {
+      const result = mergeMarksFile(text, data, scenes);
+      data = result.data;
+      save();
+      return result;
     },
     // Replaces everything with marks saved by another tab.
     adopt(text) {

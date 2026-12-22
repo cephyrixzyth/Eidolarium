@@ -118,14 +118,14 @@ export function createRehearsal() {
     },
     // how: 'go' (manual), 'timer', 'follow', 'clock', 'jump'. seconds: this cue's
     // planned hold, or null when it waits for Go (then the next take has no plan).
-    take(index, label, now, how, seconds, fade = 0) {
+    take(index, label, now, how, seconds, fade = 0, skip = () => false) {
       if (start === null) {
         start = now;
         plan = 0;
       }
       // A jump or a shuffled show skips cues on purpose; only a skip by hand counts as missed.
       if (expectedIndex !== null && index > expectedIndex && how !== 'jump' && how !== 'shuffle')
-        for (let i = expectedIndex; i < index; i++) rows.push({ cue: i + 1, label: '', at: null, planned: null, late: null, how: 'missed' });
+        for (let i = expectedIndex; i < index; i++) if (!skip(i)) rows.push({ cue: i + 1, label: '', at: null, planned: null, late: null, how: 'missed' });
       const at = (now - start) / 1000;
       const late = plan === null ? null : rows.length ? at - plan : 0;
       rows.push({ cue: index + 1, label, at: round(at), planned: plan === null ? null : round(plan), late: late === null ? null : round(late), how });

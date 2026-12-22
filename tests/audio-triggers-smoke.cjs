@@ -3,7 +3,7 @@
 // `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const { waitForStudio } = require('./readiness.cjs');
+const { savedShow, waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
@@ -22,8 +22,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.click('#triggers-add');
     const row = panel.locator('.trigger-row').first();
     await row.locator('input[type=range]').evaluate((e) => ((e.value = '0.5'), e.dispatchEvent(new Event('change'))));
-    await p.waitForTimeout(400);
-    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).audioTriggers);
+    const saved = (await savedShow(p)).audioTriggers;
     assert.deepEqual([saved.list[0].source, saved.list[0].threshold, saved.list[0].action], ['kick', 0.5, 'go']);
     assert.equal(saved.armed, undefined);
 

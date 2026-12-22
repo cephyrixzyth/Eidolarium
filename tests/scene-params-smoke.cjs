@@ -3,7 +3,7 @@
 // animates a studio control. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const { waitForStudio } = require('./readiness.cjs');
+const { savedShow, waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 const shader = `/*{"ISFVSN":"2","CREDIT":"Test, MIT licence","INPUTS":[
@@ -64,8 +64,7 @@ void main(){ vec3 c = red ? vec3(1.,0.,0.) : tint.rgb; gl_FragColor = vec4(c*lev
     await p.selectOption('#scene-param-4', { label: 'Half' });
     await until(([, , b]) => b < 20, 'left half is dark');
     await p.selectOption('#scene-param-4', { label: 'Whole' });
-    await p.waitForTimeout(2600);
-    const saved = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('eidolarium.show.v1')).sceneParams)[0]);
+    const saved = Object.values((await savedShow(p)).sceneParams)[0];
     assert.equal(Object.keys(saved).length, 4);
     await p.reload();
     await waitForStudio(p);

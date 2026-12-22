@@ -524,7 +524,11 @@ export function mountMidi(host, actions = {}) {
       } else if (bytes[0] >= 0xf8) {
         actions.onRealtime?.(bytes[0], performance.now());
         logMidi(bytes, 'MIDI clock and transport (tempo source)');
-      } else logMidi(bytes, router.receive(bytes));
+      } else {
+        actions.onActivity?.();
+        const song = (bytes[0] & 0xf0) === 0x90 && bytes[2] > 0 ? actions.onNote?.(bytes[1]) : '';
+        logMidi(bytes, song || router.receive(bytes));
+      }
     },
   });
   const supports = typeof nav?.requestMIDIAccess === 'function';

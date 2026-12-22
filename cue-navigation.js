@@ -15,7 +15,8 @@ export function jumpNavigation(cursor, target) {
 
 // Keep a short history of actual takes and a separate bag for the current shuffle cycle.
 // Return a proposal so a failed deck preparation cannot consume a cue.
-export function nextNavigation(cursor, count, order, direction = 1, random = Math.random) {
+// skip(index) leaves out cues that do not play on their own.
+export function nextNavigation(cursor, count, order, direction = 1, random = Math.random, skip = () => false) {
   if (!count) return null;
   const { current, past, future } = cursor;
   let { visited } = cursor;
@@ -31,12 +32,17 @@ export function nextNavigation(cursor, count, order, direction = 1, random = Mat
   let next;
   if (future.length) next = future.at(-1);
   else if (order === 'shuffle') {
-    const newCycle = visited.length >= count;
-    const exclude = newCycle ? (count > 1 ? [current] : []) : visited;
-    const pool = Array.from({ length: count }, (_, i) => i).filter((i) => !exclude.includes(i));
+    const playable = Array.from({ length: count }, (_, i) => i).filter((i) => !skip(i));
+    if (!playable.length) return null;
+    const newCycle = playable.every((i) => visited.includes(i));
+    const exclude = newCycle ? (playable.length > 1 ? [current] : []) : visited;
+    const pool = playable.filter((i) => !exclude.includes(i));
     next = pool[Math.floor(random() * pool.length)];
     visited = newCycle ? [next] : [...visited, next];
-  } else next = (current + 1) % count;
+  } else {
+    next = (current + 1) % count;
+    for (let i = 0; i < count && skip(next); i++) next = (next + 1) % count;
+  }
   return {
     current: next,
     past: current < 0 ? [] : [...past.slice(-255), current],

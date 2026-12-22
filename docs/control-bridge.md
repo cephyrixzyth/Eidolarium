@@ -35,6 +35,12 @@ When sign-in is on (`--accounts`), the remote asks for an Eidolarium name and pa
 
 Without sign-in, anyone on the network who knows the PIN can run the show. Eight wrong PINs from one device lock it out for a minute. The remote port serves only the remote page and its PIN-checked commands, never the studio, files or settings. Turn the remote off when you do not need it. Your computer's firewall may ask to allow Python on the network the first time.
 
+## Stage display
+
+Any screen on the network can show the performers or the crew where the show is. Turn on **Phone and tablet remote**, then open the address under **Cue list › Stage display** (the remote's address with `stage.html` at the end) and enter the same PIN. A device that already runs the phone remote is signed in.
+
+The big view has the running cue, its remaining time, its notes, the next cue with its notes, and a clock. **Rundown** lists every cue with its start time and length, marks the running one and says how late or early the show is against the plan. The remaining time turns red for the last ten seconds, and a cue that waits for Go says so. A message typed on the Cue list, or sent to `/eidolarium/stage` over OSC, appears across the top until you take it down. The page only reads: nothing on it can change the show.
+
 ## OSC
 
 Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open Stage Control, QLab, Bitfocus Companion (Stream Deck), lighting desks and DAWs can then send these messages. Buttons act when their value is above 0.5, so a button that sends 1 on press and 0 on release fires once.
@@ -49,6 +55,8 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 | `/eidolarium/cut` | Cut to the next cue |
 | `/eidolarium/back` | Previous cue |
 | `/eidolarium/cue/3` or `/eidolarium/cue 3` | Take cue 3 |
+| `/eidolarium/song/2`, `/eidolarium/song/next`, `/eidolarium/song/prev` | Start a song of the cue list |
+| `/eidolarium/stage "Two minutes"` | Show a message on the stage display (an empty string takes it down) |
 | `/eidolarium/blackout`, `/eidolarium/play`, `/eidolarium/freeze`, `/eidolarium/fade`, `/eidolarium/strobe`, `/eidolarium/autopilot`, `/eidolarium/tap` | The matching button |
 | `/eidolarium/scene/next`, `/eidolarium/scene/prev`, `/eidolarium/scene/random` | Step through the library |
 | `/eidolarium/macro/1 0.5` | Set macro 1 to 50% |
@@ -109,6 +117,8 @@ Opening windows, presenting fullscreen, Learn, Settings and the help panel need 
 | `nextCue` | Go to next cue (crossfade) |
 | `cutCue` | Cut to next cue |
 | `prevCue` | Back to previous cue |
+| `nextSong` | Next song in the cue list |
+| `prevSong` | Previous song in the cue list |
 | `nextScene` | Next scene in library |
 | `prevScene` | Previous scene in library |
 | `randomScene` | Random scene |

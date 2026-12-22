@@ -19,4 +19,13 @@ async function waitForStudio(page, timeout = readyTimeout) {
   await page.locator('.scene-card').first().waitFor({ timeout });
 }
 
-module.exports = { readyTimeout, waitForStudio };
+// The saved show, once every edit is in it. Saving waits for a quiet moment, up
+// to 3.5 s and longer on a slow machine, so no fixed wait is long enough. The
+// tab title carries a mark until the show is saved.
+async function savedShow(page) {
+  await page.waitForTimeout(200);
+  await page.waitForFunction(() => !/^(\u2022|Saving)/.test(document.title), null, { timeout: 20000, polling: 50 });
+  return page.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')));
+}
+
+module.exports = { readyTimeout, savedShow, waitForStudio };
