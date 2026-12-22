@@ -65,7 +65,7 @@ test('each native artwork rebuilds with stable, distinct settings', async () => 
 test('factory cue references restore alongside older shows and reject absent IDs', async () => {
   const id = 'factory-v1-iris-machines-001';
   const base = {
-    format: 'prism-stage',
+    format: 'eidolarium',
     version: 1,
     name: 'Recall',
     projection: layoutConfig(),

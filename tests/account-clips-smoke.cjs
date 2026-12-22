@@ -2,7 +2,7 @@
 // person's account and found again from another browser. Starts its own
 // web-only server with sign-in on, so it needs no running studio.
 //   node tests/account-clips-smoke.cjs
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
 const { spawn, spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -30,10 +30,10 @@ async function signIn(browser, errors) {
 }
 
 async function test() {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-clips-'));
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'eidolarium-clips-'));
   const server = spawn(python, ['launch.py', '--web-only', '--no-browser', '--accounts', '--port', String(port)], {
     cwd: root,
-    env: { ...process.env, PRISM_DATA: data, PRISM_ADMIN_USER: 'admin', PRISM_ADMIN_PASSWORD: 'admin password' },
+    env: { ...process.env, EIDOLARIUM_DATA: data, EIDOLARIUM_ADMIN_USER: 'admin', EIDOLARIUM_ADMIN_PASSWORD: 'admin password' },
   });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('server did not start')), 15000);
@@ -41,7 +41,7 @@ async function test() {
     server.on('exit', (code) => reject(new Error('server exited ' + code)));
   });
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const errors = [];

@@ -246,7 +246,7 @@ export function createLocalStage({
   const clickOut = el('select', 'ls-click-output');
   clickOut.id = 'metronome-output';
   clickOut.setAttribute('aria-label', 'Metronome output');
-  const OUTPUT_KEY = 'prism-stage.metronome-output.v1';
+  const OUTPUT_KEY = 'eidolarium.metronome-output.v1';
   let metronome = null;
   const savedOutput = () => {
     try {

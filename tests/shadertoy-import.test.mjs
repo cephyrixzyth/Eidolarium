@@ -15,7 +15,7 @@ test('shadertoy code is detected and wrapped as valid ISF', () => {
   assert.equal(isShadertoy(isf), false);
   const checked = shaderLab.validate({ source: isf, values: {} });
   assert.equal(checked.source, isf);
-  assert.match(isf, /mainImage\(prismColor, isf_FragNormCoord \* RENDERSIZE\)/);
+  assert.match(isf, /mainImage\(eidolariumColor, isf_FragNormCoord \* RENDERSIZE\)/);
 });
 
 test('code that defines main is refused', () => {
@@ -43,7 +43,7 @@ test('a Shadertoy JSON export becomes a multipass ISF shader', async () => {
   assert.match(isf, /#define shade pA_shade[\s\S]*#undef shade[\s\S]*#define shade pB_shade/);
   assert.match(isf, /#undef STEP[\s\S]*#define STEP 2\.0/);
   // Buffer B: its channel 1 is Buffer A, and the keyboard on channel 0 reads black.
-  assert.match(isf, /---- Buffer B\n#define iChannel0 prismBlack\n#define iChannel1 bufferA/);
+  assert.match(isf, /---- Buffer B\n#define iChannel0 eidolariumBlack\n#define iChannel1 bufferA/);
   assert.match(isf, /if \(PASSINDEX == 2\) pImage_mainImage/);
   // Common code is shared once, before the passes.
   assert.equal(isf.match(/float level\(/g).length, 1);

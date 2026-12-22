@@ -51,7 +51,7 @@ export function popOut(el, { title, width = 900, height = 640, doc = document, o
     return popped.get(el).win;
   }
   const view = doc.defaultView;
-  const win = view.open('', 'prism-pop-' + (el.id || 'panel'), 'popup,width=' + width + ',height=' + height);
+  const win = view.open('', 'eidolarium-pop-' + (el.id || 'panel'), 'popup,width=' + width + ',height=' + height);
   if (!win) throw new Error('The browser blocked the new window. Allow pop-ups for this address and try again.');
   patchLookups(doc);
   const pd = win.document;

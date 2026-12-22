@@ -17,7 +17,7 @@ test('a show package round-trips the show and its clips', async () => {
   );
   assert.equal(clips, 1);
   assert.deepEqual(missing, [other]);
-  const file = new File([blob], 'Show.prismshow.zip');
+  const file = new File([blob], 'Show.eidolshow.zip');
   assert.equal(await isZip(file), true);
   const stored = [];
   const result = await unpackShow(file, async (f, h) => {
@@ -51,7 +51,7 @@ test('a package writes clips only after the show is accepted and while it is cur
 });
 
 test('a cut-off or oversized package is reported as such', async () => {
-  const zip = await writeZip([{ name: 'show.prism.json', data: '{}' }, { name: 'clips/a.bin', data: 'abc' }]);
+  const zip = await writeZip([{ name: 'show.eidolarium.json', data: '{}' }, { name: 'clips/a.bin', data: 'abc' }]);
   const bytes = new Uint8Array(await zip.arrayBuffer());
   // The directory claims more entries than it holds.
   const more = bytes.slice();
@@ -62,6 +62,6 @@ test('a cut-off or oversized package is reported as such', async () => {
   const dirOffset = new DataView(astray.buffer).getUint32(astray.length - 22 + 16, true);
   new DataView(astray.buffer).setUint32(dirOffset + 42, 0xfffffff0, true);
   await assert.rejects(readZip(new Blob([astray])), /damaged/);
-  const huge = await writeZip([{ name: 'show.prism.json', data: new Blob([new Uint8Array(33 * 1048576)]) }]);
+  const huge = await writeZip([{ name: 'show.eidolarium.json', data: new Blob([new Uint8Array(33 * 1048576)]) }]);
   await assert.rejects(unpackShow(huge, async () => {}), /8 MiB/);
 });

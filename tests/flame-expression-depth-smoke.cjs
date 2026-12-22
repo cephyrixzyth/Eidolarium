@@ -1,12 +1,12 @@
-// Run with a local Prism server and the same browser variables as the flame workshop smoke.
+// Run with a local Eidolarium server and the same browser variables as the flame workshop smoke.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 (async () => {
-  const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+  const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
   const b = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--disable-accelerated-2d-canvas'],
   });
@@ -19,7 +19,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
       );
       const { flamePoseAt } = await import('./flame-lab-model.js');
       const { parseFlame, createFlamePlayer } = await import('./flame-import.js');
-      const source = await (await fetch('examples/tidal-helix.prism.flame')).text();
+      const source = await (await fetch('examples/tidal-helix.eidolarium.flame')).text();
       const s = importFlameXml(source),
         clone = structuredClone;
       const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -142,14 +142,14 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
         mid.final.expression.z ===
           f.layers[0].final.expression
             .z, 'Interpolate matching XYZ sources and mix different Z outputs');
-      const xml = exportFlameXml(moved, { prismExpressions: true }),
+      const xml = exportFlameXml(moved, { eidolariumExpressions: true }),
         restored = importFlameXml(xml);
       require(same(
         restored,
         flameLab.validate(moved),
       ), 'Round trip active morph endpoints, XYZ formula and binding');
       require(diff(await still(moved), await still(restored), 0) ===
-        0, 'Morph still changed in Prism XML round-trip');
+        0, 'Morph still changed in Eidolarium XML round-trip');
       const plain = parseFlame(source),
         classicCanvas = make(),
         classic = createFlamePlayer(classicCanvas, plain);
@@ -159,8 +159,8 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
         require(count > 200, key + ' affected ' + count + ' pixels');
       for (const [invalid, expected] of [
         [source.replace('z + d * sin(b*x)', 'bad(z)'), /Z expression/],
-        [source.replace(/prism_expression="[^"]+"/, 'prism_expression="{"'), /metadata/],
-        [xml.replace(/prism_morph="[^"]+"/, 'prism_morph="null"'), /Prism morph/],
+        [source.replace(/eidolarium_expression="[^"]+"/, 'eidolarium_expression="{"'), /metadata/],
+        [xml.replace(/eidolarium_morph="[^"]+"/, 'eidolarium_morph="null"'), /Eidolarium morph/],
       ]) {
         let message = '';
         try {
@@ -184,8 +184,8 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     await action('Camera & file').click();
     await page
       .locator('.fl-editor input[type=file]')
-      .setInputFiles(path.resolve(__dirname, '../examples/tidal-helix.prism.flame'));
-    await page.getByText('Imported tidal-helix.prism.flame.').waitFor();
+      .setInputFiles(path.resolve(__dirname, '../examples/tidal-helix.eidolarium.flame'));
+    await page.getByText('Imported tidal-helix.eidolarium.flame.').waitFor();
     await action('Transforms').click();
     const z = page.getByLabel('Z expression', { exact: true }),
       apply = action('Apply expression');
@@ -196,14 +196,14 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     await apply.click();
     await action('Camera & file').click();
     const dl = page.waitForEvent('download');
-    await action('Export Prism expression XML').click();
+    await action('Export Eidolarium expression XML').click();
     const xml = await fs.readFile(await (await dl).path(), 'utf8');
     assert.match(xml, /z - .33 \* cos\(b\*x\)/);
     await page.waitForFunction(() => !document.querySelector('[data-w=take]').disabled);
     await w('take').click();
     await page.waitForFunction(
       () =>
-        JSON.parse(localStorage.getItem('prism-stage.workshop.v1'))?.model.layers[0].settings.layers[0]
+        JSON.parse(localStorage.getItem('eidolarium.workshop.v1'))?.model.layers[0].settings.layers[0]
           .transforms[0].expression?.z === 'z - .33 * cos(b*x)',
     );
     const saved = page.waitForEvent('download');
@@ -214,7 +214,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
       'z - .33 * cos(b*x)',
     );
     await w('file').setInputFiles({
-      name: 'Tidal.prismart.json',
+      name: 'Tidal.eidolart.json',
       mimeType: 'application/json',
       buffer: Buffer.from(native),
     });

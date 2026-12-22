@@ -1,8 +1,8 @@
 # Eidolarium on Docker and Unraid
 
-Run on a trusted LAN with `docker run -d --name prism-stage --restart unless-stopped -p 4863:4863 ghcr.io/cephyrixzyth/prism-stage:latest`. Open `http://SERVER:4863/` for the browser studio. In Unraid, use bridge networking and map host TCP port 4863 to container TCP port 4863. The same image runs as a non-root user with no special devices or volume mounts.
+Run on a trusted LAN with `docker run -d --name eidolarium --restart unless-stopped -p 4863:4863 ghcr.io/cephyrixzyth/eidolarium:latest`. Open `http://SERVER:4863/` for the browser studio. In Unraid, use bridge networking and map host TCP port 4863 to container TCP port 4863. The same image runs as a non-root user with no special devices or volume mounts.
 
-Docker Hub also publishes the same image as `cephyrixzyth/prism-stage:latest`, or pin a release such as `cephyrixzyth/prism-stage:0.3.1`. Release numbers are listed under the repository's tags.
+Docker Hub also publishes the same image as `cephyrixzyth/eidolarium:latest`, or pin a release such as `cephyrixzyth/eidolarium:0.4.0`. Release numbers are listed under the repository's tags. The settings below start with `EIDOLARIUM_`. Releases up to v0.4.0 only know them as `PRISM_`, and later ones accept both.
 
 The browser does the rendering and keeps shows, media, and settings in its own storage. Export shows with media for backup or transfer. Use one consistent browser address. A change of hostname, port, or protocol creates a separate storage origin.
 
@@ -14,21 +14,21 @@ Built-in HTTPS is off by default. Turn it on with environment variables:
 
 | Variable | What it does |
 | --- | --- |
-| `PRISM_TLS=self-signed` | Serve HTTPS with Eidolarium's own certificate. |
-| `PRISM_TLS_NAMES` | Comma-separated addresses browsers use for the studio, for example `192.168.1.20,nas.local`. They go into the self-signed certificate. `localhost` is always included. |
-| `PRISM_TLS_CERT` and `PRISM_TLS_KEY` | Use your own PEM certificate chain and private key instead, for example from Let's Encrypt. Mount them into the container read-only. |
+| `EIDOLARIUM_TLS=self-signed` | Serve HTTPS with Eidolarium's own certificate. |
+| `EIDOLARIUM_TLS_NAMES` | Comma-separated addresses browsers use for the studio, for example `192.168.1.20,nas.local`. They go into the self-signed certificate. `localhost` is always included. |
+| `EIDOLARIUM_TLS_CERT` and `EIDOLARIUM_TLS_KEY` | Use your own PEM certificate chain and private key instead, for example from Let's Encrypt. Mount them into the container read-only. |
 
-Map a host folder to `/config` so the certificate survives container updates. On Unraid the template uses `/mnt/user/appdata/prism-stage`. The container runs as user 10001, so make the folder writable for it once, with `chown 10001 /mnt/user/appdata/prism-stage` from the Unraid terminal. If the folder is not writable, HTTPS still works, but the certificate changes at every restart.
+Map a host folder to `/config` so the certificate survives container updates. On Unraid the template uses `/mnt/user/appdata/eidolarium`. The container runs as user 10001, so make the folder writable for it once, with `chown 10001 /mnt/user/appdata/eidolarium` from the Unraid terminal. If the folder is not writable, HTTPS still works, but the certificate changes at every restart.
 
 ```
-docker run -d --name prism-stage --restart unless-stopped -p 4863:4863 \
-  -e PRISM_TLS=self-signed -e PRISM_TLS_NAMES=192.168.1.20 \
-  -v /srv/prism-stage:/config ghcr.io/cephyrixzyth/prism-stage:latest
+docker run -d --name eidolarium --restart unless-stopped -p 4863:4863 \
+  -e EIDOLARIUM_TLS=self-signed -e EIDOLARIUM_TLS_NAMES=192.168.1.20 \
+  -v /srv/eidolarium:/config ghcr.io/cephyrixzyth/eidolarium:latest
 ```
 
 Then open `https://SERVER:4863/`. The same port serves HTTPS, and a plain `http://` address on it is redirected to `https://`.
 
-In self-signed mode, Eidolarium makes a small certificate authority of its own the first time it starts and signs the server certificate with it. Until a device trusts that authority, the browser shows a certificate warning that you can click through. Camera and microphone still work after you click through, but to remove the warning, download `https://SERVER:4863/prism-stage-ca.crt` on each device and install it:
+In self-signed mode, Eidolarium makes a small certificate authority of its own the first time it starts and signs the server certificate with it. Until a device trusts that authority, the browser shows a certificate warning that you can click through. Camera and microphone still work after you click through, but to remove the warning, download `https://SERVER:4863/eidolarium-ca.crt` on each device and install it:
 
 - **Windows:** open the file, choose **Install Certificate**, pick **Local Machine**, and place it in **Trusted Root Certification Authorities**.
 - **macOS:** open it in Keychain Access, then set it to **Always Trust**.
@@ -36,7 +36,7 @@ In self-signed mode, Eidolarium makes a small certificate authority of its own t
 - **Android:** install it under **Settings > Security > Encryption & credentials > Install a certificate > CA certificate**.
 - **Firefox** keeps its own list: **Settings > Privacy & Security > Certificates > View Certificates > Authorities > Import**.
 
-Only install it on devices you control. Anyone holding the `prism-stage-ca.key` file in the config folder could make certificates those devices trust, so keep that folder private. The authority lasts ten years. The server certificate lasts 397 days and is renewed automatically on a start within 30 days of expiry, or when `PRISM_TLS_NAMES` changes. Devices do not need to install anything again for either.
+Only install it on devices you control. Anyone holding the `eidolarium-ca.key` file in the config folder could make certificates those devices trust, so keep that folder private. The authority lasts ten years. The server certificate lasts 397 days and is renewed automatically on a start within 30 days of expiry, or when `EIDOLARIUM_TLS_NAMES` changes. Devices do not need to install anything again for either.
 
 Changing from `http://` to `https://` gives the browser a new storage origin, so export your shows first and import them at the new address.
 
@@ -46,9 +46,9 @@ Sign-in is off by default. Turn it on when several people use one server, or whe
 
 | Variable | What it does |
 | --- | --- |
-| `PRISM_ACCOUNTS=on` | Ask everyone to sign in, and keep each person's shows on the server. |
-| `PRISM_ADMIN_USER` and `PRISM_ADMIN_PASSWORD` | Create the first administrator at startup, when nobody has an account yet. Ignored after that, so you can remove them once you have signed in. |
-| `PRISM_TRUSTED_PROXIES` | Behind a reverse proxy: its address or network as the container sees it, for example `172.17.0.1` or `172.16.0.0/12` (comma separated for several). See below. |
+| `EIDOLARIUM_ACCOUNTS=on` | Ask everyone to sign in, and keep each person's shows on the server. |
+| `EIDOLARIUM_ADMIN_USER` and `EIDOLARIUM_ADMIN_PASSWORD` | Create the first administrator at startup, when nobody has an account yet. Ignored after that, so you can remove them once you have signed in. |
+| `EIDOLARIUM_TRUSTED_PROXIES` | Behind a reverse proxy: its address or network as the container sees it, for example `172.17.0.1` or `172.16.0.0/12` (comma separated for several). See below. |
 
 Accounts and saved shows are kept in `/config/accounts.db`, and video clips in `/config/clips`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back them up with your appdata.
 
@@ -57,7 +57,7 @@ If you do not set an administrator, the server log shows a setup code such as `S
 The administrator adds people under **My shows > Manage people**, and can give someone a new password or remove them (with their saved shows). Everyone can change their own password there. Passwords are stored as scrypt hashes, sign-ins last 30 days or until a browser has not been used for 14 days, and eight wrong passwords within 15 minutes make the server pause sign-ins for that name. The sign-in page warns before that happens and says how long is left. One address pauses as a whole only after 40 failures, so one person's mistakes do not lock out the household. If the only administrator forgets their password, set a new one from the Unraid console:
 
 ```
-docker exec -it prism-stage python accounts.py reset-password NAME
+docker exec -it eidolarium python accounts.py reset-password NAME
 ```
 
 `python accounts.py create-user NAME --admin` and `python accounts.py list` work the same way.
@@ -66,18 +66,18 @@ docker exec -it prism-stage python accounts.py reset-password NAME
 
 The server log records sign-ins, failed and paused sign-ins with the address they came from, password changes, and people added or removed.
 
-Behind a reverse proxy, every request reaches the server from the proxy's address. The address the proxy passes on (`X-Forwarded-For`) is used only when `PRISM_TRUSTED_PROXIES` names that proxy, because anyone who can reach the server directly could write a false one. Without it sign-in still works, but everyone behind the proxy shares the 40-failure limit. The first request through an unnamed proxy logs a line with the address to use.
+Behind a reverse proxy, every request reaches the server from the proxy's address. The address the proxy passes on (`X-Forwarded-For`) is used only when `EIDOLARIUM_TRUSTED_PROXIES` names that proxy, because anyone who can reach the server directly could write a false one. Without it sign-in still works, but everyone behind the proxy shares the 40-failure limit. The first request through an unnamed proxy logs a line with the address to use.
 
 Things to know:
 
 - Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings.
-- Video clips are copied to your account as you import or use them, and kept in `/config/clips`. Open a saved show in another browser and its clips download from the server the first time they play. **My shows** lists how much clip space you use and can remove clips that none of your saved shows use. One clip can be up to 2 GB and each person can keep 20 GB; change these with `PRISM_CLIP_MAX_MB` and `PRISM_CLIP_QUOTA_MB` (sizes in MB).
+- Video clips are copied to your account as you import or use them, and kept in `/config/clips`. Open a saved show in another browser and its clips download from the server the first time they play. **My shows** lists how much clip space you use and can remove clips that none of your saved shows use. One clip can be up to 2 GB and each person can keep 20 GB; change these with `EIDOLARIUM_CLIP_MAX_MB` and `EIDOLARIUM_CLIP_QUOTA_MB` (sizes in MB).
 - The studio still keeps a working copy in the browser as you edit, separately for each person, so two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.
 - Projector receivers and output windows on other devices are pages of the studio too, so each of those devices signs in once.
 - The phone remote (bridge mode only) asks for a name and password instead of the PIN. It stays signed in until you tap **Sign out** on the phone, or as long as any other sign-in. Its own port has no HTTPS, so on an untrusted network use it only through a VPN such as Tailscale.
 - Use sign-in together with HTTPS (built-in or a proxy), so passwords are not sent in plain text.
 
-The workstation launcher takes `--accounts` and `--accounts-db FILE` (default `~/.prism-stage/accounts.db`).
+The workstation launcher takes `--accounts` and `--accounts-db FILE` (default `~/.eidolarium/accounts.db`).
 
 ## Lights, OSC, Link and NDI from Docker (LAN bridge mode)
 
@@ -87,15 +87,15 @@ LAN bridge mode turns the bridge on for signed-in studio pages on any computer. 
 
 | Variable | What it does |
 | --- | --- |
-| `PRISM_BRIDGE=lan` | Run the bridge for signed-in studio pages on other computers. The server refuses to start in this mode unless `PRISM_ACCOUNTS=on`. |
-| `PRISM_NDI_LIBRARY` | Path inside the container to the NDI runtime (`libndi.so.6`), for NDI output and input. The image does not include it; mount it from the host. |
+| `EIDOLARIUM_BRIDGE=lan` | Run the bridge for signed-in studio pages on other computers. The server refuses to start in this mode unless `EIDOLARIUM_ACCOUNTS=on`. |
+| `EIDOLARIUM_NDI_LIBRARY` | Path inside the container to the NDI runtime (`libndi.so.6`), for NDI output and input. The image does not include it; mount it from the host. |
 
 ```
-docker run -d --name prism-stage --restart unless-stopped --network host \
-  -e PRISM_BRIDGE=lan -e PRISM_ACCOUNTS=on \
-  -e PRISM_ADMIN_USER=admin -e PRISM_ADMIN_PASSWORD='choose a password' \
-  -e PRISM_TLS=self-signed -e PRISM_TLS_NAMES=192.168.1.20 \
-  -v /srv/prism-stage:/config ghcr.io/cephyrixzyth/prism-stage:latest
+docker run -d --name eidolarium --restart unless-stopped --network host \
+  -e EIDOLARIUM_BRIDGE=lan -e EIDOLARIUM_ACCOUNTS=on \
+  -e EIDOLARIUM_ADMIN_USER=admin -e EIDOLARIUM_ADMIN_PASSWORD='choose a password' \
+  -e EIDOLARIUM_TLS=self-signed -e EIDOLARIUM_TLS_NAMES=192.168.1.20 \
+  -v /srv/eidolarium:/config ghcr.io/cephyrixzyth/eidolarium:latest
 ```
 
 On Unraid, set **Network Type** to **Host** in the template, set **Bridge mode** to `lan`, and turn on sign-in. With host networking the port mapping is ignored and the studio is at port 4863 of the server itself; the phone remote uses 4864, OSC listens on 9000, and Pro DJ Link uses 50000 to 50002, so keep those ports free on the server.
@@ -107,13 +107,13 @@ How it behaves:
 - One studio tab at a time is in charge of the lights and outputs, as on a workstation. Another signed-in tab shows "Another studio tab is sending the lights".
 - Use HTTPS (built-in or a proxy) so passwords and the session cookie are not sent in plain text.
 
-What works from Docker on Linux: DMX over Art-Net and sACN, OSC in and out, PJ-Link, the phone remote, Pro DJ Link, and following an Ableton Link session with the built-in listener. NDI works once the runtime is mounted and `PRISM_NDI_LIBRARY` points at it; if sources do not appear, give NDI the senders' addresses with an `ndi-config.v1.json` in a folder named by `NDI_CONFIG_DIR`. Spout, Syphon and desktop audio capture need the Windows or macOS launcher.
+What works from Docker on Linux: DMX over Art-Net and sACN, OSC in and out, PJ-Link, the phone remote, Pro DJ Link, and following an Ableton Link session with the built-in listener. NDI works once the runtime is mounted and `EIDOLARIUM_NDI_LIBRARY` points at it; if sources do not appear, give NDI the senders' addresses with an `ndi-config.v1.json` in a folder named by `NDI_CONFIG_DIR`. Spout, Syphon and desktop audio capture need the Windows or macOS launcher.
 
 The workstation launcher takes `--bridge-lan` (with `--accounts` and `--host 0.0.0.0`) for the same mode.
 
 ## HTTPS through a reverse proxy
 
-Leave `PRISM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. With sign-in on, raise the proxy's upload limit so video clips can reach the server: in Nginx Proxy Manager add `client_max_body_size 2048m;` under the host's **Advanced** tab. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
+Leave `EIDOLARIUM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. With sign-in on, raise the proxy's upload limit so video clips can reach the server: in Nginx Proxy Manager add `client_max_body_size 2048m;` under the host's **Advanced** tab. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
 
 ## Browser security headers
 
@@ -121,7 +121,7 @@ Every page tells the browser to run only Eidolarium's own scripts, never to gues
 
 ## Workstation launcher
 
-`launch.py` takes the same settings as command-line options: `--tls self-signed`, `--tls-names`, `--tls-cert`, `--tls-key`, and `--tls-dir`. Without `--tls-dir`, certificates are kept in `~/.prism-stage/tls`.
+`launch.py` takes the same settings as command-line options: `--tls self-signed`, `--tls-names`, `--tls-cert`, `--tls-key`, and `--tls-dir`. Without `--tls-dir`, certificates are kept in `~/.eidolarium/tls`.
 
 ## Bridge features
 

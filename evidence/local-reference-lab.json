@@ -51,7 +51,7 @@
           "inputSha256": "4b47ecf9b45cfcdb1624defd9e7bcb72bd786e607682ef16aa26cd831620a730",
           "pngSha256": "51491004360e9e843b8639256fc5be90c012db4bd5be27e8f15f8b3c4b56999b",
           "distinctRGB": 8727,
-          "name": "Prism factory fern"
+          "name": "Eidolarium factory fern"
         },
         {
           "inputSha256": "40f07e6eff52bb90dfdb8bbf7bad14733c3ea7e0f1aef8ce0a766a3ac2d57d8d",
@@ -122,7 +122,7 @@
     "signingTeam": "KH97KZU7A7",
     "inspection": "Signed root-volume installer and component inventory only."
   },
-  "prismValidation": {
+  "eidolariumValidation": {
     "cueAndFlame": {
       "shuffleSequence": [
         "01",
@@ -163,7 +163,7 @@
       "restoredOriginalClosedGuideOnUndo": true,
       "redoAndPointEditing": true
     },
-    "sampleRehearsalShow": "examples/lantern-rehearsal.prism.json",
+    "sampleRehearsalShow": "examples/lantern-rehearsal.eidolarium.json",
     "rectangularMeshes": {
       "nodeRange": [
         2,

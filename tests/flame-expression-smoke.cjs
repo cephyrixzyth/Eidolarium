@@ -1,12 +1,12 @@
-// Run with the local studio running. Supports PRISM_URL, PRISM_PLAYWRIGHT and PRISM_CHROME.
+// Run with the local studio running. Supports EIDOLARIUM_URL, EIDOLARIUM_PLAYWRIGHT and EIDOLARIUM_CHROME.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 
 (async () => {
-  const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+  const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--disable-accelerated-2d-canvas'],
   });
@@ -167,14 +167,14 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
         } catch (e) {
           msg = e.message;
         }
-        must(/\.prismart/.test(msg), 'XML must reject authored expressions in either endpoint');
+        must(/\.eidolart/.test(msg), 'XML must reject authored expressions in either endpoint');
       }
       const artwork = newArt(),
         slot = await newLayer('flame');
       slot.settings = morph;
       artwork.layers = [slot];
       const { model } = await prepareArtwork(JSON.parse(JSON.stringify(artwork)));
-      const document = { format: 'prism-artwork', version: 1, name: 'Programmable flame test', model };
+      const document = { format: 'eidolarium-artwork', version: 1, name: 'Programmable flame test', model };
       return { document, measurements: { orbitPixels, parameterPixels, finalPixels, middlePixels } };
     });
 
@@ -188,7 +188,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
         !document.querySelector('[data-w=take]').disabled,
     );
     await w('file').setInputFiles({
-      name: 'Expression.prismart.json',
+      name: 'Expression.eidolart.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(document)),
     });
@@ -222,7 +222,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     await p.getByRole('button', { name: 'Add variation expression', exact: true }).waitFor();
     assert.equal(await x.count(), 0);
     await w('file').setInputFiles({
-      name: 'Saved.prismart.json',
+      name: 'Saved.eidolart.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(saved)),
     });

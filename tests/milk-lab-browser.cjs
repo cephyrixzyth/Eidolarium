@@ -1,18 +1,18 @@
-// Set PRISM_URL to a running local studio. Optional PRISM_MILK2 exercises an external double preset.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+// Set EIDOLARIUM_URL to a running local studio. Optional EIDOLARIUM_MILK2 exercises an external double preset.
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const fs = require('node:fs/promises');
 const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--autoplay-policy=no-user-gesture-required'],
   });
   try {
     const page = await browser.newPage();
-    await page.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
-    const imported = process.env.PRISM_MILK2
-      ? await fs.readFile(process.env.PRISM_MILK2, 'utf8')
+    await page.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
+    const imported = process.env.EIDOLARIUM_MILK2
+      ? await fs.readFile(process.env.EIDOLARIUM_MILK2, 'utf8')
       : null;
     const result = await page.evaluate(async (raw) => {
       const { milkLab } = await import('./milk-lab.js'),

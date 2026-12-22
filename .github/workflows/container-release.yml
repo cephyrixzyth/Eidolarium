@@ -41,30 +41,30 @@ jobs:
         with:
           context: .
           load: true
-          tags: prism-stage:smoke
+          tags: eidolarium:smoke
       - name: Test web-only startup with a read-only filesystem
         run: |
-          docker run -d --name prism-smoke --read-only -p 127.0.0.1:4863:4863 prism-stage:smoke
-          trap 'docker logs prism-smoke; docker rm -f prism-smoke' EXIT
+          docker run -d --name eidolarium-smoke --read-only -p 127.0.0.1:4863:4863 eidolarium:smoke
+          trap 'docker logs eidolarium-smoke; docker rm -f eidolarium-smoke' EXIT
           curl -fsS --retry 10 --retry-delay 1 --retry-max-time 20 --retry-all-errors --max-time 3 http://127.0.0.1:4863/ -o /dev/null
           curl -fsS --max-time 10 http://127.0.0.1:4863/vendor/depth-anything/model.onnx -o /dev/null
-          test "$(docker exec prism-smoke id -u)" = 10001
+          test "$(docker exec eidolarium-smoke id -u)" = 10001
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4863/api/info)" = 404
       - name: Test built-in HTTPS with a self-signed certificate
         run: |
           # Outside the workspace: the container user owns these files, so the
           # publish build could not read them as part of its context.
-          work="$RUNNER_TEMP/prism-tls"
+          work="$RUNNER_TEMP/eidolarium-tls"
           mkdir -p "$work" && mkdir -m 777 "$work/config"
-          docker run -d --name prism-tls --read-only -v "$work/config:/config" \
-            -e PRISM_TLS=self-signed -e PRISM_TLS_NAMES=prism.test -p 127.0.0.1:4864:4863 prism-stage:smoke
-          trap 'docker logs prism-tls; docker rm -f prism-tls' EXIT
+          docker run -d --name eidolarium-tls --read-only -v "$work/config:/config" \
+            -e EIDOLARIUM_TLS=self-signed -e EIDOLARIUM_TLS_NAMES=eidolarium.test -p 127.0.0.1:4864:4863 eidolarium:smoke
+          trap 'docker logs eidolarium-tls; docker rm -f eidolarium-tls' EXIT
           curl -fsSk --retry 20 --retry-delay 1 --retry-max-time 40 --retry-all-errors --max-time 3 \
-            https://127.0.0.1:4864/prism-stage-ca.crt -o "$work/ca.crt"
-          curl -fsS --max-time 3 --cacert "$work/ca.crt" --resolve prism.test:4864:127.0.0.1 https://prism.test:4864/ -o /dev/null
+            https://127.0.0.1:4864/eidolarium-ca.crt -o "$work/ca.crt"
+          curl -fsS --max-time 3 --cacert "$work/ca.crt" --resolve eidolarium.test:4864:127.0.0.1 https://eidolarium.test:4864/ -o /dev/null
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4864/)" = 301
           for i in $(seq 1 40); do
-            status=$(docker inspect -f '{{.State.Health.Status}}' prism-tls)
+            status=$(docker inspect -f '{{.State.Health.Status}}' eidolarium-tls)
             [ "$status" = healthy ] && break
             sleep 2
           done
@@ -92,10 +92,10 @@ jobs:
           sbom: true
           provenance: mode=max
           tags: |
-            ghcr.io/cephyrixzyth/prism-stage:${{ steps.version.outputs.tag }}
-            ghcr.io/cephyrixzyth/prism-stage:latest
             ghcr.io/cephyrixzyth/eidolarium:${{ steps.version.outputs.tag }}
             ghcr.io/cephyrixzyth/eidolarium:latest
+            ghcr.io/cephyrixzyth/prism-stage:${{ steps.version.outputs.tag }}
+            ghcr.io/cephyrixzyth/prism-stage:latest
           # GHCR shows the multi-arch index's description on the package page.
           annotations: |
             index:org.opencontainers.image.description=Browser studio for audio-reactive visuals, live cue lists and projection mapping
@@ -113,10 +113,10 @@ jobs:
       contents: read
     environment: DOCKERHUB
     env:
-      SOURCE: ghcr.io/cephyrixzyth/prism-stage
+      SOURCE: ghcr.io/cephyrixzyth/eidolarium
       # The app is now called Eidolarium. Existing installs pull prism-stage,
       # so every release goes to both names.
-      DESTINATIONS: docker.io/cephyrixzyth/prism-stage docker.io/cephyrixzyth/eidolarium
+      DESTINATIONS: docker.io/cephyrixzyth/eidolarium docker.io/cephyrixzyth/prism-stage
       DIGEST: ${{ needs.publish.outputs.digest }}
       VERSION: ${{ needs.publish.outputs.version || inputs.mirror_version }}
     steps:
@@ -160,15 +160,15 @@ jobs:
         with:
           username: cephyrixzyth
           password: ${{ secrets.DOCKERHUB_TOKEN || secrets.PRISM_STAGE_DH }}
-          repository: cephyrixzyth/prism-stage
+          repository: cephyrixzyth/eidolarium
           short-description: Browser studio for audio-reactive visuals, live cue lists and projection mapping
           readme-filepath: docs/dockerhub-overview.md
-      - name: Update the Docker Hub overview (eidolarium)
+      - name: Update the Docker Hub overview (old name)
         continue-on-error: true
         uses: peter-evans/dockerhub-description@432a30c9e07499fd01da9f8a49f0faf9e0ca5b77 # v4.0.2
         with:
           username: cephyrixzyth
           password: ${{ secrets.DOCKERHUB_TOKEN || secrets.PRISM_STAGE_DH }}
-          repository: cephyrixzyth/eidolarium
+          repository: cephyrixzyth/prism-stage
           short-description: Browser studio for audio-reactive visuals, live cue lists and projection mapping
           readme-filepath: docs/dockerhub-overview.md

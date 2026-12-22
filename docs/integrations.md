@@ -15,7 +15,7 @@ Open **Settings → Tempo and autopilot → Tempo source**:
 | Ableton Link | rekordbox, Serato DJ Pro, Traktor, djay, VirtualDJ, Engine DJ, Mixxx (2.4 and later), Ableton Live, Bitwig, Reason and many phone apps on the same network | Nothing to follow; LinkPython or Carabiner to send tempo (below) |
 | Pioneer Pro DJ Link | CDJ and XDJ players, DJM mixers with Link, and rekordbox in Performance mode with Pro DJ Link | The same network as the players |
 
-While a source other than tap is chosen, the beat light, autopilot, beat-synced LFOs and strobe, quantised cues and the `prismBeat` values in scenes follow it. **Connection status** at the top of the Connections part of Settings shows what is being followed.
+While a source other than tap is chosen, the beat light, autopilot, beat-synced LFOs and strobe, quantised cues and the `eidolariumBeat` values in scenes follow it. **Connection status** at the top of the Connections part of Settings shows what is being followed.
 
 ### Ableton Link
 
@@ -40,9 +40,9 @@ Pro DJ Link sends tempo and the beat within the bar, including pitch changes. If
 
 For anything else, such as beat-link-trigger, Mixxx controller scripts, a DAW or a lighting desk, send OSC to the port set under **Listen for OSC**:
 
-- `/prism/bpm 128` sets the tempo.
-- `/prism/beat` marks a downbeat now. `/prism/beat 3` marks beat 3 of the bar.
-- `/prism/tap` taps the tempo.
+- `/eidolarium/bpm 128` sets the tempo.
+- `/eidolarium/beat` marks a downbeat now. `/eidolarium/beat 3` marks beat 3 of the bar.
+- `/eidolarium/tap` taps the tempo.
 
 ## Sharing the picture with other video software
 
@@ -92,9 +92,9 @@ In either browser on Windows, install **PyAudioWPatch** using the Python that st
 
 ## Audiotheca master feed
 
-Use builds containing the Eidolarium send and receive controls. In Audiotheca Studio or DJ, open **Send master to Eidolarium** and generate an offer. In Eidolarium, open **Stage → Pair Audiotheca master**, paste the offer and create the answer. Paste the answer back into Audiotheca, then press **Connect**. A successful connection selects **Audiotheca master** in Prism's audio input menu. Use **Stop send** or **Disconnect** to end the connection.
+Use builds containing the Eidolarium send and receive controls. In Audiotheca Studio or DJ, open **Send master to Eidolarium** and generate an offer. In Eidolarium, open **Stage → Pair Audiotheca master**, paste the offer and create the answer. Paste the answer back into Audiotheca, then press **Connect**. A successful connection selects **Audiotheca master** in Eidolarium's audio input menu. Use **Stop send** or **Disconnect** to end the connection.
 
-This same-computer workflow sends the DJ post-fader output or Studio master bus over an audio-only WebRTC connection. Monitor and headphone cue are separate. The Studio send represents its stereo master bus, so a bus patched directly to a surround speaker may require a separate stereo mix in Studio. Prism analyzes the feed and can record it with the program. The receiver stays silent at the speakers.
+This same-computer workflow sends the DJ post-fader output or Studio master bus over an audio-only WebRTC connection. Monitor and headphone cue are separate. The Studio send represents its stereo master bus, so a bus patched directly to a surround speaker may require a separate stereo mix in Studio. Eidolarium analyzes the feed and can record it with the program. The receiver stays silent at the speakers.
 
 ## Camera person effects
 
@@ -151,7 +151,7 @@ Eidolarium does not run image-generation models itself, but it can feed one and 
 1. **Send the program out.** Turn on the NDI or Spout output above. Real-time diffusion models work on small pictures, so set **Picture size** to 640 × 360 or 960 × 540; a bigger picture only costs time.
 2. **Run the model.** In the other app, take the *Eidolarium* source as the input image (image-to-image), write the prompt, and share the result back as its own NDI or Spout source. A strength around half keeps the shapes and motion of the visuals and repaints their surface.
 3. **Bring the result back.** In the Workshop, add a media layer with **Camera** as its source and pick the returning source from the live video picker. Put it on top with a blend mode or opacity below 100% so the original visuals still carry the beat, or give it its own scene.
-4. **Drive it from the music.** With **Send OSC feedback to** pointed at the other app, it receives `/prism/audio/level`, `/prism/audio/bass`, `/prism/audio/mid`, `/prism/audio/treble`, `/prism/audio/hit`, `/prism/beat`, the scene name and the macros (see [control-bridge.md](control-bridge.md)). Map them to denoise strength, the prompt mix or a seed change on each bar, so the AI layer moves with the same music.
+4. **Drive it from the music.** With **Send OSC feedback to** pointed at the other app, it receives `/eidolarium/audio/level`, `/eidolarium/audio/bass`, `/eidolarium/audio/mid`, `/eidolarium/audio/treble`, `/eidolarium/audio/hit`, `/eidolarium/beat`, the scene name and the macros (see [control-bridge.md](control-bridge.md)). Map them to denoise strength, the prompt mix or a seed change on each bar, so the AI layer moves with the same music.
 5. **Keep the loop out of itself.** Do not send a program that already contains the AI layer back into the model, or the picture feeds back into mush within seconds. Either keep the AI layer in a scene that the model never sees, or lower its opacity before it reaches the output.
 
 Expect a delay of a few frames to a few hundred milliseconds, depending on the GPU and the model. Pick steady visuals for the input (slow generators, camera footage) rather than strobes, because most real-time models smooth over fast flashes. Most of these pipelines are built for NVIDIA GPUs; check the other app's own requirements.

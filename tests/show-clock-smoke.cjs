@@ -1,9 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME,
+    executablePath: process.env.EIDOLARIUM_CHROME,
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   });
   try {
@@ -30,7 +30,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
         }
       };
     });
-    const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+    const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await page.goto(base);
     // Freeze local playback so a slow test host can inspect the exact located countdown.
     await page.locator('#play[aria-label="Pause animation"]').click();
@@ -53,7 +53,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     await p('cue-clock-origin').fill('01:00:00:00');
     await p('cue-clock-origin').press('Tab');
     await page.locator('[data-page="stage"]').click();
-    await page.locator('#performance-midi .prism-midi > summary').click();
+    await page.locator('#performance-midi .eidolarium-midi > summary').click();
     await page.getByRole('button', { name: 'Connect MIDI', exact: true }).click();
     await page.getByLabel('MIDI input', { exact: true }).selectOption('test-mtc');
     await page.locator('[data-page="cues"]').click();
@@ -76,7 +76,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     await p('cue-clock-origin').fill('00:00:00:00');
     await p('cue-clock-origin').press('Tab');
     await p('show-file').setInputFiles({
-      name: 'clock.prism.json',
+      name: 'clock.eidolarium.json',
       mimeType: 'application/json',
       buffer: bytes,
     });

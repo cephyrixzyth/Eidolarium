@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

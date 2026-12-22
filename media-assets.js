@@ -1,3 +1,4 @@
+import { moveMedia } from './legacy-names.js';
 import { signedInName } from './account-client.js';
 const STORE = 'clips';
 // Version 2 adds a store for large show snapshots (recovery copies that do not
@@ -8,8 +9,9 @@ const cache = new Map();
 const events = new EventTarget();
 const referenceSources = new Set();
 let connection;
+let oldClip = null; // Reads clips still waiting in the old database, if any.
 // Hashes of clips this tab has seen unreferenced, with the time first seen.
-export const ORPHAN_LEDGER_KEY = 'prism-stage-clip-orphans';
+export const ORPHAN_LEDGER_KEY = 'eidolarium-clip-orphans';
 // A clip must stay unreferenced this long before it is deleted. The delay
 // covers unsaved edits in other open tabs, undo history, and exported show
 // files that may be opened again soon.
@@ -20,7 +22,7 @@ function openDatabase() {
   connection = new Promise((resolve, reject) => {
     let request;
     try {
-      request = indexedDB.open('prism-stage-local-media', DB_VERSION);
+      request = indexedDB.open('eidolarium-local-media', DB_VERSION);
     } catch {
       reject(new Error('Local video storage is unavailable in this browser.'));
       return;
@@ -41,7 +43,13 @@ function openDatabase() {
       db.onclose = () => {
         connection = null;
       };
-      resolve(db);
+      // Clips and snapshots saved before the app was renamed.
+      moveMedia(db)
+        .then((reader) => {
+          oldClip = reader;
+        })
+        .catch(() => {})
+        .finally(() => resolve(db));
     };
     request.onerror = () =>
       reject(new Error('Cannot open local video storage. Check browser storage permissions.'));
@@ -296,7 +304,7 @@ export function uploadClip(hash, blob) {
       const sent = await fetch('/account/clips/upload?hash=' + hash, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/octet-stream', 'X-Prism-Account': '1' },
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Eidolarium-Account': '1' },
         body: blob,
       });
       if (!sent.ok) throw await serverError(sent);
@@ -387,7 +395,7 @@ export async function storeClip(file, expectedHash, options = {}) {
 export async function prepareClip(asset) {
   if (!asset) return null;
   if (cache.has(asset.hash)) return cache.get(asset.hash);
-  const record = await storage('readonly', (store) => store.get(asset.hash));
+  const record = await getClipRecord(asset.hash);
   if (!record) return downloadClip(asset);
   // Clips stored here before sign-in was turned on reach the server too.
   uploadInBackground(asset.hash, record.blob);
@@ -397,7 +405,7 @@ export async function prepareClip(asset) {
   return source;
 }
 export async function getClipRecord(hash) {
-  return (await storage('readonly', (store) => store.get(hash))) || null;
+  return (await storage('readonly', (store) => store.get(hash))) || (await oldClip?.(hash)) || null;
 }
 // Large text snapshots (show recovery copies) that do not fit in localStorage.
 export const snapshotStore = {

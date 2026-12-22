@@ -2,12 +2,12 @@
 // runtime the test checks that the live video picker still works and offers no
 // NDI sources. With the stand-in runtime (tests/fixtures/fake-ndi.c, see its
 // header) it starts NDI input from the picker and checks the picture.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.PRISM_CHROME || undefined });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.EIDOLARIUM_CHROME || undefined });
   try {
     const p = await browser.newPage();
     const errors = [];

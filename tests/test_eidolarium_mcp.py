@@ -1,4 +1,4 @@
-"""prism_mcp.py: the MCP handshake, tool calls forwarded to a stand-in control bridge, and errors."""
+"""eidolarium_mcp.py: the MCP handshake, tool calls forwarded to a stand-in control bridge, and errors."""
 
 import base64
 import json
@@ -11,7 +11,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SERVER = ROOT / "prism_mcp.py"
+SERVER = ROOT / "eidolarium_mcp.py"
 
 
 class FakeBridge(BaseHTTPRequestHandler):
@@ -50,7 +50,7 @@ class FakeBridge(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if self.path != "/api/command" or self.headers.get("X-Prism-Bridge") != "1":
+        if self.path != "/api/command" or self.headers.get("X-Eidolarium-Bridge") != "1":
             return self.reply({}, 403)
         FakeBridge.commands.append(body)
         self.reply({"ok": True})
@@ -58,7 +58,7 @@ class FakeBridge(BaseHTTPRequestHandler):
 
 class McpSession:
     def __init__(self, url):
-        env = dict(os.environ, PRISM_URL=url)
+        env = dict(os.environ, EIDOLARIUM_URL=url)
         self.proc = subprocess.Popen(
             [sys.executable, "-I", str(SERVER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
         )
@@ -84,7 +84,7 @@ class McpSession:
         self.proc.stdout.close()
 
 
-class PrismMcpTest(unittest.TestCase):
+class EidolariumMcpTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), FakeBridge)
@@ -187,7 +187,7 @@ class PrismMcpTest(unittest.TestCase):
         self.assertIn("no studio tab is open", text)
 
 
-class PrismMcpOfflineTest(unittest.TestCase):
+class EidolariumMcpOfflineTest(unittest.TestCase):
     def test_reports_a_stopped_studio(self):
         mcp = McpSession("http://127.0.0.1:9/")
         try:

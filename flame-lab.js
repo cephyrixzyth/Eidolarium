@@ -878,15 +878,15 @@ function mountEditor(host, settings, onEdit) {
           }),
           ...(hasFlameExpressions(state)
             ? [
-                button('Export Prism expression XML', () => {
+                button('Export Eidolarium expression XML', () => {
                   try {
                     download(
-                      new Blob([exportFlameXml(state, { prismExpressions: true })], {
+                      new Blob([exportFlameXml(state, { eidolariumExpressions: true })], {
                         type: 'application/xml',
                       }),
-                      shortFile(state.name) + '.prism.flame',
+                      shortFile(state.name) + '.eidolarium.flame',
                     );
-                    note('Exported editable expressions for Prism.');
+                    note('Exported editable expressions for Eidolarium.');
                   } catch (error) {
                     note(error.message);
                   }
@@ -1108,17 +1108,17 @@ function mountEditor(host, settings, onEdit) {
           row(
             button('Vary selected', () => generateBatch(selected(), name + ' parent'), buildingBatch),
             button(
-              hasFlameExpressions(selected()) ? 'Export selected Prism XML' : 'Export selected .flame',
+              hasFlameExpressions(selected()) ? 'Export selected Eidolarium XML' : 'Export selected .flame',
               () => {
                 const candidate = selected();
                 const suffix = '-s' + batch.seed + '-v' + (batch.selected + 1);
                 const custom = hasFlameExpressions(candidate);
                 try {
                   download(
-                    new Blob([exportFlameXml(candidate, { prismExpressions: custom })], {
+                    new Blob([exportFlameXml(candidate, { eidolariumExpressions: custom })], {
                       type: 'application/xml',
                     }),
-                    shortFile(candidate.name) + suffix + (custom ? '.prism.flame' : '.flame'),
+                    shortFile(candidate.name) + suffix + (custom ? '.eidolarium.flame' : '.flame'),
                   );
                 } catch (error) {
                   note(error.message);

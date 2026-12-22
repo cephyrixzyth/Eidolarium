@@ -1,15 +1,15 @@
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const fs = require('node:fs/promises'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
     const page = await browser.newPage({ acceptDownloads: true });
-    await page.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await page.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     await page.evaluate(async () => {
       const { milkLab } = await import('./milk-lab.js'),
         host = document.createElement('section');
@@ -23,11 +23,11 @@ const fs = require('node:fs/promises'),
     await editor
       .locator('input[type=file]')
       .setInputFiles(path.join(__dirname, '../examples/beacon-bloom.milk2'));
-    await editor.getByText(/Image unresolved.*prism-beacon.png/).waitFor();
+    await editor.getByText(/Image unresolved.*eidolarium-beacon.png/).waitFor();
     await editor
       .getByLabel('Relink sprite image')
-      .setInputFiles(path.join(__dirname, '../examples/sprites/prism-beacon.png'));
-    await editor.getByText(/Embedded prism-beacon.png/).waitFor();
+      .setInputFiles(path.join(__dirname, '../examples/sprites/eidolarium-beacon.png'));
+    await editor.getByText(/Embedded eidolarium-beacon.png/).waitFor();
     await editor.getByLabel('Horizontal offset', { exact: true }).fill('0.21');
     await editor.getByLabel('Horizontal offset', { exact: true }).press('Tab');
     const download = page.waitForEvent('download');
@@ -36,7 +36,7 @@ const fs = require('node:fs/promises'),
     assert.match(text, /SpriteX=0.21/);
     assert.match(text, /code_1=new_scale=/);
     assert.ok(!text.includes('data:image'));
-    const opts = { fullPair: process.env.PRISM_MILK_SPRITE_FULL === '1' };
+    const opts = { fullPair: process.env.EIDOLARIUM_MILK_SPRITE_FULL === '1' };
     if (process.argv.length >= 4) {
       opts.realPair = await fs.readFile(process.argv[2], 'latin1');
       opts.image = await fs.readFile(process.argv[3], 'base64');
@@ -141,7 +141,7 @@ const fs = require('node:fs/promises'),
           'Static location/opacity ' + centre,
         );
         check(half[0] > 54 && half[0] < 76, 'Image alpha multiplied by sprite alpha ' + half);
-        const offlineDoc = await (await fetch('./examples/beacon-bloom.prismart.json')).json();
+        const offlineDoc = await (await fetch('./examples/beacon-bloom.eidolart.json')).json();
         offlineDoc.model.layers[0].settings = settings;
         const desc = await A.prepareArtwork(offlineDoc.model);
         const out = cv(),
@@ -257,7 +257,7 @@ const fs = require('node:fs/promises'),
         check(worstBlendError <= 3, 'Overlay blend table error: ' + worstBlendError);
         const metadata = S.parseSprite(block({}, 'code_1=unsupported(time);'));
         check(metadata.diagnostics.length === 1, 'Unsupported expression fallback');
-        const sourceDoc = await (await fetch('./examples/beacon-bloom.prismart.json')).json();
+        const sourceDoc = await (await fetch('./examples/beacon-bloom.eidolart.json')).json();
         const art = await A.prepareArtwork(sourceDoc.model),
           master = cv(),
           demo = A.createArtworkPlayer(master, art);

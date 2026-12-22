@@ -1,3 +1,4 @@
+import { OLD_SHADER_DEFINES, OLD_SHADER_NAMES } from './legacy-names.js';
 import { feedbackLantern } from './feedback-lantern.js';
 import { fromShadertoy, isShadertoy } from './shadertoy-import.js';
 import { shadertoyReport } from './import-report.js';
@@ -51,12 +52,13 @@ const reserved = new Set([
   'PASSINDEX',
   'DATE',
   'isf_FragNormCoord',
-  'prismAudio',
-  'prismControls',
-  'prismBeat',
-  'prismSpectrum',
-  'prismSpectrumHistory',
-  'prismBlack',
+  'eidolariumAudio',
+  'eidolariumControls',
+  'eidolariumBeat',
+  'eidolariumSpectrum',
+  'eidolariumSpectrumHistory',
+  'eidolariumBlack',
+  ...OLD_SHADER_NAMES,
   'main',
   'constructor',
   'prototype',
@@ -240,7 +242,8 @@ function player(canvas, s, prepared, options = {}) {
       ...passes.filter((p) => p.TARGET).map((p) => 'uniform sampler2D ' + p.TARGET + ';'),
     ].join('\n');
     const frag =
-      '#version 300 es\nprecision highp float;precision highp int;in vec2 isf_FragNormCoord;out vec4 outColor;uniform vec2 RENDERSIZE;uniform float TIME,TIMEDELTA;uniform int FRAMEINDEX,PASSINDEX;uniform vec4 DATE,prismAudio,prismControls,prismBeat;uniform sampler2D prismSpectrum,prismSpectrumHistory,prismBlack;\n#define gl_FragColor outColor\n#define IMG_NORM_PIXEL(s,p) texture(s,p)\n#define IMG_THIS_NORM_PIXEL(s) texture(s,isf_FragNormCoord)\n#define IMG_PIXEL(s,p) texture(s,(p)/vec2(textureSize(s,0)))\n#define IMG_SIZE(s) vec2(textureSize(s,0))\n' +
+      '#version 300 es\nprecision highp float;precision highp int;in vec2 isf_FragNormCoord;out vec4 outColor;uniform vec2 RENDERSIZE;uniform float TIME,TIMEDELTA;uniform int FRAMEINDEX,PASSINDEX;uniform vec4 DATE,eidolariumAudio,eidolariumControls,eidolariumBeat;uniform sampler2D eidolariumSpectrum,eidolariumSpectrumHistory,eidolariumBlack;\n#define gl_FragColor outColor\n#define IMG_NORM_PIXEL(s,p) texture(s,p)\n#define IMG_THIS_NORM_PIXEL(s) texture(s,isf_FragNormCoord)\n#define IMG_PIXEL(s,p) texture(s,(p)/vec2(textureSize(s,0)))\n#define IMG_SIZE(s) vec2(textureSize(s,0))\n' +
+      OLD_SHADER_DEFINES +
       uniforms +
       '\n#line 1\n' +
       body;
@@ -266,7 +269,7 @@ function player(canvas, s, prepared, options = {}) {
           persistent: !!p.PERSISTENT,
         });
     for (const i of inputs) if (types[i.TYPE] === 'sampler2D') sources.set(i.NAME, texture(1, 1));
-    spectrumTextures = { prismSpectrum: texture(1, 1), prismSpectrumHistory: texture(1, 1), prismBlack: texture(1, 1) };
+    spectrumTextures = { eidolariumSpectrum: texture(1, 1), eidolariumSpectrumHistory: texture(1, 1), eidolariumBlack: texture(1, 1) };
   } catch (e) {
     dispose();
     throw e;
@@ -324,10 +327,10 @@ function player(canvas, s, prepared, options = {}) {
         now.getDate(),
         now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000,
       );
-      gl.uniform4f(u('prismAudio'), a.bass || 0, a.mid || 0, a.treble || 0, a.level || 0);
-      gl.uniform4f(u('prismControls'), c.intensity, c.scale, c.motion, c.hue);
+      gl.uniform4f(u('eidolariumAudio'), a.bass || 0, a.mid || 0, a.treble || 0, a.level || 0);
+      gl.uniform4f(u('eidolariumControls'), c.intensity, c.scale, c.motion, c.hue);
       // Beat phase, bar phase, tempo in BPM and the decaying hit pulse.
-      gl.uniform4f(u('prismBeat'), a.beatPhase || 0, a.barPhase || 0, a.bpm || 120, a.hit || 0);
+      gl.uniform4f(u('eidolariumBeat'), a.beatPhase || 0, a.barPhase || 0, a.bpm || 120, a.hit || 0);
       let unit = 0;
       for (const i of inputs) {
         const loc = u(i.NAME),
@@ -364,16 +367,16 @@ function player(canvas, s, prepared, options = {}) {
       }
       // Log-frequency spectrum (64 x 1) and its last 64 frames (64 x 64, newest
       // row at the bottom, y = 0), bound only when the shader reads them.
-      // prismBlack is an empty texture for channels with nothing connected.
-      const black = u('prismBlack');
+      // eidolariumBlack is an empty texture for channels with nothing connected.
+      const black = u('eidolariumBlack');
       if (black) {
         gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, spectrumTextures.prismBlack);
+        gl.bindTexture(gl.TEXTURE_2D, spectrumTextures.eidolariumBlack);
         gl.uniform1i(black, unit++);
       }
       for (const [name, data, rows] of [
-        ['prismSpectrum', a.logSpectrum, 1],
-        ['prismSpectrumHistory', a.history, HISTORY_ROWS],
+        ['eidolariumSpectrum', a.logSpectrum, 1],
+        ['eidolariumSpectrumHistory', a.history, HISTORY_ROWS],
       ]) {
         const loc = u(name);
         if (!loc) continue;
@@ -417,7 +420,7 @@ function player(canvas, s, prepared, options = {}) {
 function mount(host, initial, edit, context = {}) {
   let s = structuredClone(initial);
   host.innerHTML =
-    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option></select></label><label>Import ISF or Shadertoy file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><p class="ws-hint">Paste ISF source, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. prismBeat holds beat phase, bar phase, BPM and hit. prismSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and prismSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
+    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option></select></label><label>Import ISF or Shadertoy file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><p class="ws-hint">Paste ISF source, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
   const q = (k) => host.querySelector('[data-s="' + k + '"]');
   function refresh() {
     q('source').value = s.source;
@@ -496,7 +499,7 @@ function mount(host, initial, edit, context = {}) {
   q('download').onclick = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([q('source').value], { type: 'text/plain' }));
-    a.download = 'prism-shader.fs';
+    a.download = 'eidolarium-shader.fs';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };

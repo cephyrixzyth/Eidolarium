@@ -73,7 +73,7 @@ While edits wait to be saved, the browser tab shows a dot before the show name; 
 
 Use the search box to find a setting, *Reset section* to restore one group, and *Export / Import rig file* to copy your whole setup (settings, shortcuts, macros, LFOs, saved presets, snapshots and every MIDI mapping) to another computer.
 
-**Storage & backup** at the end of the page shows whether the browser has agreed to keep Eidolarium data when the disk is nearly full (*Keep my data* asks again), how much of the roughly 5-million-character local space each record uses, and how much the clip database holds. *Export show with media* saves a `.prismshow.zip` with the show and every video clip it uses; *Open show* reads it back on any computer. Export does the same automatically for shows that use local clips.
+**Storage & backup** at the end of the page shows whether the browser has agreed to keep Eidolarium data when the disk is nearly full (*Keep my data* asks again), how much of the roughly 5-million-character local space each record uses, and how much the clip database holds. *Export show with media* saves a `.eidolshow.zip` with the show and every video clip it uses; *Open show* reads it back on any computer. Export does the same automatically for shows that use local clips.
 
 If the studio closes unexpectedly during a show, reopening it within 15 minutes goes back to the same cue, time in the cue, play and blackout state (*Settings → Startup → Resume the show after a crash*).
 
@@ -119,7 +119,7 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Control-source priorities.** Settings › Remote control and OSC › *When two sources move the same control* picks an order for the studio, MIDI, OSC, the phone remote and REST/MCP. The source earlier in the order keeps a control (a macro, a scene control, the crossfader or a look slider) while it is moving it; a lower source's changes to that control are ignored until it has been still for *Hold a control for*. Your own hands on the studio always win. A line under the performance panel shows who holds which control and the last change that was ignored. Off (the default) means the last change wins, as before.
 
-**Column launch.** The row of ▶ buttons above the clip grid starts one column: every layer with a clip in that slot starts it, following each clip's start setting. A clip already playing keeps playing, and layers with an empty slot are left as they are. Untick *Starts with its column* in a clip's settings to leave it out. OSC `/prism/clip/column/3` and REST `{"type": "clip", "column": 2}` (counting from 0) do the same.
+**Column launch.** The row of ▶ buttons above the clip grid starts one column: every layer with a clip in that slot starts it, following each clip's start setting. A clip already playing keeps playing, and layers with an empty slot are left as they are. Untick *Starts with its column* in a clip's settings to leave it out. OSC `/eidolarium/clip/column/3` and REST `{"type": "clip", "column": 2}` (counting from 0) do the same.
 
 **Picture-in-picture.** In a clip's settings, *Size %* below 100 shrinks the clip into a box over the program and *Place* puts it in a corner, along an edge or in the centre (with a small margin). Fit applies inside the box. Use it for a camera or a logo box over the show, with a clip layer as the downstream key.
 

@@ -1,14 +1,14 @@
 // Start the launcher with the compiled tests/fixtures/fake-ndi.c runtime.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { waitForStudio } = require('./readiness.cjs');
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {

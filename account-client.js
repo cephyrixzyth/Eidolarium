@@ -1,4 +1,5 @@
 // Talks to the server's sign-in and saved-show endpoints (accounts.py).
+import { OLD_USER_COOKIE } from './legacy-names.js';
 
 /** GET when `body` is omitted, otherwise a JSON POST. Resolves with the parsed reply. */
 export async function accountRequest(path, body, { fetchImpl = globalThis.fetch } = {}) {
@@ -7,7 +8,7 @@ export async function accountRequest(path, body, { fetchImpl = globalThis.fetch 
     : {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Prism-Account': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-Eidolarium-Account': '1' },
         body: JSON.stringify(body),
       };
   let response;
@@ -39,14 +40,13 @@ export function safeNext(value) {
 
 /** The signed-in name the server set for this page, or '' when sign-in is off. */
 export function signedInName(cookie = globalThis.document?.cookie ?? '') {
+  const jar = new Map();
   for (const part of cookie.split(';')) {
     const [key, ...rest] = part.trim().split('=');
-    if (key === 'prism_user') {
-      const name = rest.join('=');
-      return /^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$/.test(name) ? name : '';
-    }
+    if (!jar.has(key)) jar.set(key, rest.join('='));
   }
-  return '';
+  const name = jar.get('eidolarium_user') ?? jar.get(OLD_USER_COOKIE) ?? '';
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$/.test(name) ? name : '';
 }
 
 /** Keeps each person's in-browser copy apart on a shared computer. */

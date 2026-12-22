@@ -1,10 +1,11 @@
 // Live stage layout: show, hide, reorder and collapse the panels, and keep
 // named layouts ("Perform", "Compact" and your own). Saved on this computer.
 
+import { isFormat } from './legacy-names.js';
 import { icon } from './icons.js';
 import { bringBack, isPoppedOut, popOut } from './popout.js';
 
-export const LAYOUT_KEY = 'prism-stage.layout.v1';
+export const LAYOUT_KEY = 'eidolarium.layout.v1';
 // [block id, label, selector of the top-level element on the Live stage]
 export const BLOCKS = [
   ['monitor', 'Monitor and scene controls', '.workbench'],
@@ -80,13 +81,13 @@ export function cleanInspectorWidth(w) {
 }
 
 // Layouts as a file, to move them to another computer.
-export const LAYOUT_FILE_FORMAT = 'prism-stage-layouts';
+export const LAYOUT_FILE_FORMAT = 'eidolarium-layouts';
 export function layoutsFile(saved) {
   return { format: LAYOUT_FILE_FORMAT, version: 1, layouts: saved };
 }
 export function readLayoutsFile(data) {
-  if (!data || data.format !== LAYOUT_FILE_FORMAT || !data.layouts || typeof data.layouts !== 'object')
-    throw new Error('That file is not a Eidolarium layouts file.');
+  if (!data || !isFormat(data.format, LAYOUT_FILE_FORMAT) || !data.layouts || typeof data.layouts !== 'object')
+    throw new Error('That file is not an Eidolarium layouts file.');
   const out = {};
   for (const [name, layout] of Object.entries(data.layouts)) {
     const n = String(name).trim().slice(0, 32);
@@ -391,7 +392,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
         renderMenu();
         notify('Added ' + Object.keys(added).length + ' layout' + (Object.keys(added).length === 1 ? '' : 's') + ': ' + Object.keys(added).join(', ') + '.');
       } catch (e) {
-        notify(e instanceof SyntaxError ? 'That file is not a Eidolarium layouts file.' : e.message);
+        notify(e instanceof SyntaxError ? 'That file is not an Eidolarium layouts file.' : e.message);
       }
     };
     const importBtn = arrow('Import…', 'Add layouts from a file', false, () => file.click());

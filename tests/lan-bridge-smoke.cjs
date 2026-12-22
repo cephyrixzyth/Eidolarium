@@ -1,18 +1,18 @@
 // LAN bridge mode: a signed-in studio page on another computer reaches the
 // bridge, and the same request without sign-in is refused.
 // Start the launcher first, bound to the LAN with sign-in on, for example:
-//   PRISM_ADMIN_USER=admin PRISM_ADMIN_PASSWORD='admin password' \
+//   EIDOLARIUM_ADMIN_USER=admin EIDOLARIUM_ADMIN_PASSWORD='admin password' \
 //     python3 launch.py --bridge-lan --accounts --host 0.0.0.0 --port 4865 --no-browser
-// then run with PRISM_URL=http://<this computer's LAN address>:4865/
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+// then run with EIDOLARIUM_URL=http://<this computer's LAN address>:4865/
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL;
+const url = process.env.EIDOLARIUM_URL;
 
 async function test() {
-  assert.ok(url && !/\/\/(127\.0\.0\.1|localhost)[:/]/.test(url), 'PRISM_URL must be a LAN address, not loopback');
+  assert.ok(url && !/\/\/(127\.0\.0\.1|localhost)[:/]/.test(url), 'EIDOLARIUM_URL must be a LAN address, not loopback');
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const errors = [];
@@ -24,8 +24,8 @@ async function test() {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(url + '#settings');
     await page.waitForURL(/login\.html/);
-    await page.fill('#username', process.env.PRISM_ADMIN_USER || 'admin');
-    await page.fill('#password', process.env.PRISM_ADMIN_PASSWORD || 'admin password');
+    await page.fill('#username', process.env.EIDOLARIUM_ADMIN_USER || 'admin');
+    await page.fill('#password', process.env.EIDOLARIUM_ADMIN_PASSWORD || 'admin password');
     await page.click('#submit');
     await page.waitForURL((u) => !u.pathname.endsWith('login.html'));
     await waitForStudio(page);

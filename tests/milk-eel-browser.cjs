@@ -1,14 +1,14 @@
 // Probe the pinned converter, actual Butterchurn equation callbacks and GPU output.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
     const page = await browser.newPage();
-    await page.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await page.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     const result = await page.evaluate(async () => {
       const { parseMilk, createMilkPlayer } = await import('./milk.js');
       const { putCode } = await import('./milk-lab-format.js');
@@ -61,7 +61,7 @@ const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
     assert.ok(Math.abs(result.conditional.red - 153) <= 3, JSON.stringify(result.conditional));
     assert.ok(Math.abs(result.bulk.red - 102) <= 3, JSON.stringify(result.bulk));
     for (const key of ['infinite', 'excessive']) {
-      assert.equal(result[key].code, 'PRISM_EEL_BUDGET');
+      assert.equal(result[key].code, 'EIDOLARIUM_EEL_BUDGET');
       assert.ok(result[key].elapsedMs < 5000, JSON.stringify(result[key]));
     }
     assert.match(result.infinite.error, /initialization exceeded/);

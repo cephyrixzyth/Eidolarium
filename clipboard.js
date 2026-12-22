@@ -1,7 +1,7 @@
 // Copy and paste between items of the same kind: a cue's timing, a clip's
 // settings, a surface's warp. One slot per kind, kept on this computer so a
 // value copied in one tab can be pasted in another.
-export const CLIPBOARD_KEY = 'prism-stage.clipboard.v1';
+export const CLIPBOARD_KEY = 'eidolarium.clipboard.v1';
 const MAX_CHARS = 200000;
 
 export function createClipboard(storage = globalThis.localStorage) {

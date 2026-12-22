@@ -1,7 +1,7 @@
 // Sign-in and "My shows" in a real browser. Starts its own web-only server with
 // sign-in on and a throwaway accounts file, so it needs no running studio.
 //   node tests/account-smoke.cjs
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
 const { spawn, spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -15,10 +15,10 @@ const port = 21000 + Math.floor(Math.random() * 20000);
 const url = `http://127.0.0.1:${port}/`;
 
 async function test() {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-accounts-'));
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'eidolarium-accounts-'));
   const server = spawn(python, ['launch.py', '--web-only', '--no-browser', '--accounts', '--port', String(port)], {
     cwd: root,
-    env: { ...process.env, PRISM_DATA: data, PRISM_ADMIN_USER: 'admin', PRISM_ADMIN_PASSWORD: 'admin password' },
+    env: { ...process.env, EIDOLARIUM_DATA: data, EIDOLARIUM_ADMIN_USER: 'admin', EIDOLARIUM_ADMIN_PASSWORD: 'admin password' },
   });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('server did not start')), 15000);
@@ -26,7 +26,7 @@ async function test() {
     server.on('exit', (code) => reject(new Error('server exited ' + code)));
   });
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
@@ -64,9 +64,9 @@ async function test() {
     assert.equal(await page.locator('#account-dialog').evaluate((d) => d.open), false);
 
     // The in-browser copy is kept under this person's own key.
-    const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('prism-stage.show.v1')));
-    assert.ok(keys.includes('prism-stage.show.v1@admin'), keys.join(', '));
-    assert.ok(!keys.includes('prism-stage.show.v1'), keys.join(', '));
+    const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('eidolarium.show.v1')));
+    assert.ok(keys.includes('eidolarium.show.v1@admin'), keys.join(', '));
+    assert.ok(!keys.includes('eidolarium.show.v1'), keys.join(', '));
 
     // A second device shows up in the list and can be signed out from here.
     const other = await browser.newContext();
@@ -80,7 +80,7 @@ async function test() {
     await page.getByRole('button', { name: 'Signed-in devices' }).click();
     await page.waitForFunction(() => document.querySelectorAll('.account-devices li').length === 2);
     assert.equal(await page.locator('.account-devices li:has-text("this device")').count(), 1);
-    if (process.env.PRISM_SHOT) await page.screenshot({ path: process.env.PRISM_SHOT });
+    if (process.env.EIDOLARIUM_SHOT) await page.screenshot({ path: process.env.EIDOLARIUM_SHOT });
     await page.getByRole('button', { name: 'Sign out all other devices' }).click();
     await page.waitForFunction(() => document.querySelectorAll('.account-devices li').length === 1);
     await otherPage.goto(url);

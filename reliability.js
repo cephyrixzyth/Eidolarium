@@ -40,7 +40,7 @@ export function watchContext(canvas, onLost) {
 
 // Counts starts that never settled. After `limit` in a row the next start is
 // safe: the saved show stays stored but is not opened until asked.
-export function createBootGuard(storage, { key = 'prism-stage.boot.v1', limit = 3, force = false } = {}) {
+export function createBootGuard(storage, { key = 'eidolarium.boot.v1', limit = 3, force = false } = {}) {
   let count = 0;
   try {
     count = Number(storage.getItem(key)) || 0;
@@ -118,35 +118,35 @@ export function createWakeLock({ wakeLock = globalThis.navigator?.wakeLock, doc 
 // by the browser needs nothing). Contexts released on purpose through
 // WEBGL_lose_context are ignored.
 export function trackGlContexts({ owner, onLost, power = null, proto = globalThis.HTMLCanvasElement?.prototype }) {
-  if (!proto || proto.getContext.prismTracked) return;
+  if (!proto || proto.getContext.eidolariumTracked) return;
   const original = proto.getContext;
   function getContext(type, options) {
     // The graphics-chip setting goes to every new WebGL context.
     if (power && /webgl/.test(type)) options = { ...(options || {}), powerPreference: power };
     const ctx = original.call(this, type, options);
-    if (!ctx || !/webgl/.test(type) || this.prismOwner !== undefined) return ctx;
+    if (!ctx || !/webgl/.test(type) || this.eidolariumOwner !== undefined) return ctx;
     const canvas = this;
-    canvas.prismOwner = owner() || null;
+    canvas.eidolariumOwner = owner() || null;
     canvas.addEventListener('webglcontextlost', (e) => {
-      if (canvas.prismReleased) return;
+      if (canvas.eidolariumReleased) return;
       e.preventDefault();
       onLost(canvas);
     });
     const getExtension = ctx.getExtension;
     ctx.getExtension = function (name) {
       const ext = getExtension.call(ctx, name);
-      if (ext && /lose_context/i.test(name) && !ext.prismWrapped) {
+      if (ext && /lose_context/i.test(name) && !ext.eidolariumWrapped) {
         const lose = ext.loseContext;
         ext.loseContext = function () {
-          canvas.prismReleased = true;
+          canvas.eidolariumReleased = true;
           return lose.call(ext);
         };
-        ext.prismWrapped = true;
+        ext.eidolariumWrapped = true;
       }
       return ext;
     };
     return ctx;
   }
-  getContext.prismTracked = true;
+  getContext.eidolariumTracked = true;
   proto.getContext = getContext;
 }

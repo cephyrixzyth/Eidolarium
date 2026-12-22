@@ -1,12 +1,12 @@
 // Start the local studio first. Projection mapping changes can be undone and redone
 // with the buttons and with Ctrl+Z / Ctrl+Shift+Z on the Projection page.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.PRISM_CHROME || undefined });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.EIDOLARIUM_CHROME || undefined });
   try {
     const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     const errors = [];

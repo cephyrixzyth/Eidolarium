@@ -42,8 +42,8 @@ const finish = `
 void main() {
   vec2 p=(isf_FragNormCoord*2.0-1.0)*vec2(RENDERSIZE.x/RENDERSIZE.y,1.0);
   float t=T*TIME/period+phase;
-  float amplitude=movement*(.45+prismControls.z);
-  p/=mix(.72,1.28,prismControls.y);
+  float amplitude=movement*(.45+eidolariumControls.z);
+  p/=mix(.72,1.28,eidolariumControls.y);
   if(motionStyle==0) p+=amplitude*vec2(.13*sin(t),.065*cos(t));
   if(motionStyle==1) p=turn(.09*amplitude*sin(t))*p+amplitude*.09*vec2(cos(t),sin(t));
   if(motionStyle==2) p*=1.0+.10*amplitude*cos(t);
@@ -53,8 +53,8 @@ void main() {
   float lit=clamp(material.z,0.0,1.0);
   vec3 col=trimPass?mix(lightColor.rgb,glint.rgb,lit):pigment(level);
   float alpha=trimPass?clamp(material.y,0.0,1.0):1.0;
-  float exposure=.70+.44*prismControls.x;
-  gl_FragColor=vec4(shiftHue(col,prismControls.w*T)*exposure,alpha);
+  float exposure=.70+.44*eidolariumControls.x;
+  gl_FragColor=vec4(shiftHue(col,eidolariumControls.w*T)*exposure,alpha);
 }`;
 
 const facade = `
@@ -76,7 +76,7 @@ vec3 geometry(vec2 p,float t) {
   float glass=inside(aperture);
   float panes=(stroke(q.x,.012)+stroke(q.y+.07,.014))*glass;
   float wall=.10+.08*inside(abs(q.y+.43)-.025)+.06*(q.y+.5);
-  float lamp=.45+.22*sin(T*seed+t)+.14*(q.y+.5)+.10*prismAudio.x;
+  float lamp=.45+.22*sin(T*seed+t)+.14*(q.y+.5)+.10*eidolariumAudio.x;
   float trim=max(stroke(aperture-.025,.017*widthControl),stroke(q.y+.405,.012*widthControl));
   return vec3(mix(wall,clamp(lamp,.13,.93),glass)*(1.0-.65*min(1.0,panes)),trim,.3+.7*seed);
 }`;
@@ -96,7 +96,7 @@ vec3 geometry(vec2 p,float t) {
   float lee=smoothstep(0.,.19,fracH)*.18;
   float crest=cycleLine(v,.031*widthControl)+.42*cycleLine(v-.18,.017*widthControl);
   float indexLine=1.0-step(.5,mod(band,4.0));
-  return vec3(bank+lee-.1,crest,.15+.7*indexLine+.14*prismAudio.y);
+  return vec3(bank+lee-.1,crest,.15+.7*indexLine+.14*eidolariumAudio.y);
 }`;
 
 const arcade = `
@@ -193,7 +193,7 @@ vec3 geometry(vec2 p,float t) {
     across=length(q)*1.7;
   }
   sector=floor(blades); depth=fract(blades);
-  float openAmount=.49+.22*sin(t+sector*.47+across*.55)+.08*prismAudio.x;
+  float openAmount=.49+.22*sin(t+sector*.47+across*.55)+.08*eidolariumAudio.x;
   float leaf=inside(depth-openAmount);
   float coat=.30+.29*depth/max(.12,openAmount)+.13*(.5+.5*cos(across*2.0+phase));
   float rim=stroke(depth-openAmount,.025*widthControl);

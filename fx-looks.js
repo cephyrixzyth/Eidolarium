@@ -28,7 +28,7 @@ const STARTER = [
 ];
 export const STARTER_LOOKS = STARTER.map(([name, fx]) => ({ name, starter: true, fx: { ...FX_OFF, ...fx } }));
 export const LOOK_LIMIT = 48;
-const STORE_KEY = 'prism-stage.fx-looks.v1';
+const STORE_KEY = 'eidolarium.fx-looks.v1';
 
 // The master effect values that make up a look (every key, so applying one is complete).
 export function lookOf(values) {

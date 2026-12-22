@@ -2,9 +2,9 @@
 // stay live, and come back when the window closes. Start
 // `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -16,7 +16,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.evaluate(() => localStorage.clear());
     await p.reload();
     await waitForStudio(p);
-    const cueCount = () => p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1') || '{"cues":[]}').cues.length);
+    const cueCount = () => p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1') || '{"cues":[]}').cues.length);
 
     // Cue list: pop out, add a cue in the new window, the studio saves it.
     await p.evaluate(() => (location.hash = '#cues'));

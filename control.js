@@ -3,8 +3,8 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const PIN_KEY = 'prism-remote-pin';
-  const TOKEN_KEY = 'prism-remote-token';
+  const PIN_KEY = 'eidolarium-remote-pin';
+  const TOKEN_KEY = 'eidolarium-remote-token';
   const BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'miniMonitor', 'hud']);
   let pin = '';
   // 'pin' or 'account'; the remote port says which on load.
@@ -15,6 +15,16 @@
   let previewTimer = 0;
   const dragging = new Set();
 
+  // Saved under the old app name before the rename. This page is served on its
+  // own port without the studio's modules, so it moves its two keys itself.
+  try {
+    for (const [old, key] of [['prism-remote-pin', PIN_KEY], ['prism-remote-token', TOKEN_KEY]]) {
+      const value = localStorage.getItem(old);
+      if (value === null) continue;
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+      localStorage.removeItem(old);
+    }
+  } catch {}
   try {
     pin = localStorage.getItem(PIN_KEY) || '';
     token = localStorage.getItem(TOKEN_KEY) || '';
@@ -29,7 +39,7 @@
     } catch {}
     history.replaceState(null, '', location.pathname + location.search);
   }
-  const auth = () => (kind === 'account' ? { 'X-Prism-Token': token } : { 'X-Prism-Pin': pin });
+  const auth = () => (kind === 'account' ? { 'X-Eidolarium-Token': token } : { 'X-Eidolarium-Pin': pin });
   const authQuery = () => (kind === 'account' ? 'token=' + encodeURIComponent(token) : 'pin=' + encodeURIComponent(pin));
   const refusedText = () =>
     kind === 'account' ? 'You were signed out. Sign in again.' : 'The PIN was not accepted. Check it in Eidolarium.';

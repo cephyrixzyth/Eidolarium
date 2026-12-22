@@ -56,11 +56,11 @@ function beginRequest(port, target, { method = 'GET', headers = {}, body, defer 
   });
   return { done, finish: () => req.end(body.slice(1)), abort: () => req.destroy() };
 }
-const studio = { 'Content-Type': 'application/json', 'X-Prism-Bridge': '1' };
+const studio = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
 function configOptions(role, revision, config) {
   return {
     method: 'POST',
-    headers: { ...studio, 'X-Prism-Studio': role.token ?? '', 'X-Prism-Config-Revision': revision },
+    headers: { ...studio, 'X-Eidolarium-Studio': role.token ?? '', 'X-Eidolarium-Config-Revision': revision },
     body: JSON.stringify(config),
   };
 }
@@ -118,18 +118,18 @@ test('bridge API, OSC, remote PIN, Art-Net and PJ-Link', { skip: !python && 'no 
       const send = (address, value) => new Promise((resolve, reject) =>
         udp.send(osc(address, value), oscPort, '127.0.0.1', (err) => err ? reject(err) : resolve()),
       );
-      await send('/prism/go', 1);
+      await send('/eidolarium/go', 1);
       await until(() => stream.got.length >= 2);
-      await send('/prism/macro/2', 0.25);
+      await send('/eidolarium/macro/2', 0.25);
       await until(() => stream.got.length >= 3);
-      await send('/prism/go', 0); // release: ignored
+      await send('/eidolarium/go', 0); // release: ignored
     } finally {
       udp.close();
     }
     await request(port, '/api/command', { method: 'POST', headers: studio, body: JSON.stringify({ type: 'cue', index: 1 }) });
     const remote = await request(remotePort, '/api/command', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Prism-Pin': '2468' },
+      headers: { 'Content-Type': 'application/json', 'X-Eidolarium-Pin': '2468' },
       body: JSON.stringify({ type: 'set', target: 'look.dimmer', value: 0.5 }),
     });
     assert.equal(remote.status, 200);
@@ -153,7 +153,7 @@ test('bridge API, OSC, remote PIN, Art-Net and PJ-Link', { skip: !python && 'no 
     // The remote port serves only its page and a PIN-checked API.
     assert.equal((await request(remotePort, '/')).status, 200);
     assert.equal((await request(remotePort, '/app.js')).status, 404);
-    assert.equal((await request(remotePort, '/api/state', { headers: { 'X-Prism-Pin': '1111' } })).status, 401);
+    assert.equal((await request(remotePort, '/api/state', { headers: { 'X-Eidolarium-Pin': '1111' } })).status, 401);
     await request(port, '/api/state', { method: 'POST', headers: studio, body: JSON.stringify({ scene: 'Tidal Knot' }) });
     assert.equal((await request(remotePort, '/api/state?pin=2468')).json.scene, 'Tidal Knot');
     assert.equal((await request(port, '/api/command', { method: 'POST', headers: studio, body: '{"type":"cue","index":-4}' })).status, 400);
@@ -170,7 +170,7 @@ test('bridge API, OSC, remote PIN, Art-Net and PJ-Link', { skip: !python && 'no 
       once(artnet, 'message', { signal: AbortSignal.timeout(5000) }),
       request(port, '/api/dmx', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream', 'X-Prism-Bridge': '1' },
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Eidolarium-Bridge': '1' },
         body: frame,
       }),
     ]);
@@ -189,7 +189,7 @@ test('bridge API, OSC, remote PIN, Art-Net and PJ-Link', { skip: !python && 'no 
       }));
       const large = await request(port, '/api/dmx', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream', 'X-Prism-Bridge': '1' },
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Eidolarium-Bridge': '1' },
         body: largePatch,
       });
       assert.equal(large.status, 200);
@@ -337,7 +337,7 @@ test('one studio tab leads the bridge; PIN changes sign phones out; sACN univers
     frame.writeUInt16BE(3, 2);
     const sent = await request(port, '/api/dmx', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-Prism-Bridge': '1' },
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Eidolarium-Bridge': '1' },
       body: frame,
     });
     assert.equal(sent.json.ok, false);
@@ -428,7 +428,7 @@ test('studio waits for leadership, retries unchanged failed state, and previews 
   stream.role(true, 'second-tab');
   await until(() => stateAttempts === 2);
   const config = calls.find(([path]) => path === '/api/config')[1];
-  assert.equal(config.headers['X-Prism-Studio'], 'second-tab');
+  assert.equal(config.headers['X-Eidolarium-Studio'], 'second-tab');
   assert.equal(calls.some(([path]) => path === '/api/preview'), false);
 
   phones = 1;
@@ -448,7 +448,7 @@ test('studio waits for leadership, retries unchanged failed state, and previews 
   resumeConfig();
   await until(() => configPosts().length === 3);
   assert.deepEqual(configPosts().slice(1).map((r) => JSON.parse(r.body).pin), ['3333', '5555']);
-  assert.deepEqual(configPosts().map((r) => Number(r.headers['X-Prism-Config-Revision'])), [1, 2, 3]);
+  assert.deepEqual(configPosts().map((r) => Number(r.headers['X-Eidolarium-Config-Revision'])), [1, 2, 3]);
 
   stream.onerror();
   assert.equal(bridge.lead, false);
@@ -456,8 +456,8 @@ test('studio waits for leadership, retries unchanged failed state, and previews 
   assert.equal(configPosts().length, 3, 'a disconnected studio waits for its next election');
   stream.role(true, 'reconnected-tab');
   await until(() => configPosts().length === 4);
-  assert.equal(configPosts()[3].headers['X-Prism-Studio'], 'reconnected-tab');
-  assert.equal(configPosts()[3].headers['X-Prism-Config-Revision'], '1');
+  assert.equal(configPosts()[3].headers['X-Eidolarium-Studio'], 'reconnected-tab');
+  assert.equal(configPosts()[3].headers['X-Eidolarium-Config-Revision'], '1');
 });
 
 test('phone sensors and corner nudges reach the studio', () => {

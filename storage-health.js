@@ -3,13 +3,13 @@
 export const LOCAL_LIMIT = 5 * 1024 * 1024; // characters; Chrome and Firefox allow about this much.
 
 const LABELS = [
-  [/^prism-stage\.show\.v1$/, 'Show autosave'],
-  [/^prism-stage\.show\.v1:recovery$/, 'Previous show (recovery copy)'],
-  [/^prism-stage\.workshop\.v1$/, 'Workshop draft'],
-  [/^prism-stage\.workshop\.v1:recovery$/, 'Previous workshop draft'],
-  [/^prism-stage\.settings\.v1$/, 'Settings'],
-  [/^prism-stage\.performance\.v1$/, 'Macros, LFOs, snapshots and Learn'],
-  [/^prism-stage\.midi\.v1$/, 'MIDI panel mappings'],
+  [/^eidolarium\.show\.v1$/, 'Show autosave'],
+  [/^eidolarium\.show\.v1:recovery$/, 'Previous show (recovery copy)'],
+  [/^eidolarium\.workshop\.v1$/, 'Workshop draft'],
+  [/^eidolarium\.workshop\.v1:recovery$/, 'Previous workshop draft'],
+  [/^eidolarium\.settings\.v1$/, 'Settings'],
+  [/^eidolarium\.performance\.v1$/, 'Macros, LFOs, snapshots and Learn'],
+  [/^eidolarium\.midi\.v1$/, 'MIDI panel mappings'],
 ];
 
 /** localStorage records grouped by what they hold, largest first. */

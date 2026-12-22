@@ -1,14 +1,14 @@
 // Control-source priorities: a slider moved in the studio keeps its value
 // against a REST change until it has been still for the hold time.
 // Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const errors = [];
@@ -20,7 +20,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     const command = (body) =>
       fetch(url + 'api/command', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Prism-Bridge': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' },
         body: JSON.stringify(body),
       });
     const macro = () => p.locator('#macro-1').evaluate((n) => Number(n.value));

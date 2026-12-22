@@ -65,7 +65,7 @@ export const arcade = makeShader(
   float id=floor(xx), x=fract(xx)-0.5;
   float hz=0.5+0.49*sin(id*0.71+origin);
   float settle=0.36+0.27*cos(id*(0.45+0.6*bend)-t*0.36)+0.13*sin(id*1.6+t);
-  float level=clamp(settle+0.49*energy(hz)+0.14*prismAudio.x,0.04,1.18);
+  float level=clamp(settle+0.49*energy(hz)+0.14*eidolariumAudio.x,0.04,1.18);
   float y=p.y+0.37;
   float halfSpan=0.29+0.10*bend;
   if(form==1){y=abs(p.y)*1.52+0.025;halfSpan-=0.11*smoothstep(0.00,0.5,y);}
@@ -115,7 +115,7 @@ export const oscilloscope = makeShader(
       float radius=.22+.15*cos(2.0*theta+n*.27+t*.13)+.035*cos(4.0*theta-z)*bend;
       d=r-radius-trace(theta/TAU+n*.027)*.093;
     }
-    float width=(.0014+.0015*weight)*(1.+.35*prismAudio.w);
+    float width=(.0014+.0015*weight)*(1.+.35*eidolariumAudio.w);
     float line=stroke(d,width);
     col=mix(col,ramp(.30+.57*spread),line*.93);
     halo+=.12*exp(-abs(d)/(width*3.5));distanceToTrace=min(distanceToTrace,abs(d));
@@ -133,7 +133,7 @@ export const tessera = makeShader(
   if(form==3)q.x+=floor(q.y)*.5;
   vec2 id=floor(q),z=fract(q)-.5;
   float note=fract(dot(id,vec2(.38197,.23607))+origin*.16);
-  float strength=energy(note),beat=.33*prismAudio.x+.23*strength;
+  float strength=energy(note),beat=.33*eidolariumAudio.x+.23*strength;
   float phase=TAU*note+t*.54;
   float span=.27+.06*cos(phase)+.105*(bend+beat);
   vec2 v=turn(z,0.34*sin(phase)*(0.25+bend)+beat*(mod(id.x+id.y,2.0)-.5));
@@ -165,14 +165,14 @@ export const polar = makeShader(
   if(form==2)radius+=.046*cos(a*(3.0+floor(spokes*.25))+t*.40)+.026*sin(a*spokes)*bend;
   if(form==3)radius=length(p+(.044+.044*bend)*vec2(sin(3.*a-t*.44),cos(2.*a+t*.31)));
   float groove=fract(radius*(9.0+spokes*.45)-.10*t+.24*band),d=abs(groove-.5);
-  float ink=stroke(d,.035*weight+.014*prismAudio.z);
+  float ink=stroke(d,.035*weight+.014*eidolariumAudio.z);
   float hand=abs(fract(a/TAU*spokes-radius*(form==1?1.8:.52)+t*.07)-.5);
   float rays=stroke(hand,.018*weight);
   float envelope=smoothstep(.026,.075,r)*(1.0-smoothstep(.38,.51,radius+.024*sin(3.*a+t)));
   float bevel=.5+.5*cos(TAU*groove);
   vec3 plate=ramp(.19+.17*bevel+.09*carrier+.12*band);
   col=mix(col,plate,envelope*.87);
-  col=mix(col,ramp(.45+.38*carrier+.13*prismAudio.x),ink*envelope);
+  col=mix(col,ramp(.45+.38*carrier+.13*eidolariumAudio.x),ink*envelope);
   col+=signalInk.rgb*rays*envelope*(.26+.38*bend);
   float rim=stroke(radius-(.34+.045*sin(t*.26)+.035*band),.0028*weight);
   col=mix(col,highlight.rgb,rim*envelope*.92);
@@ -191,7 +191,7 @@ export const loom = makeShader(
   float v=q.x*pitch+.20*cos(q.y*9.0+t*.37)*(0.4+bend)+.23*trace(q.y*.81+t*.025);
   float row=floor(h),colId=floor(v);
   float a=abs(fract(h)-.5),b=abs(fract(v)-.5);
-  float w=.16+.085*weight+.047*prismAudio.x;
+  float w=.16+.085*weight+.047*eidolariumAudio.x;
   float crossA=1.0-smoothstep(w-.009,w+.009,a),crossB=1.0-smoothstep(w-.009,w+.009,b);
   float over=mod(row+colId*(form==1?2.0:1.0),form==1?3.0:2.0)<1.0?1.0:0.0;
   float wa=crossA*(1.0-crossB*(1.0-over)),wb=crossB*(1.0-crossA*over);
@@ -209,7 +209,7 @@ export const strata = makeShader(
   `
   col=mix(ground.rgb,shade.rgb,clamp(.28+p.y*.42,0.,.65));
   float dSun=length(p-vec2(.27*sin(origin),.17));
-  float sun=(1.0-smoothstep(.056,.059,dSun))*(.52+.17*prismAudio.z);
+  float sun=(1.0-smoothstep(.056,.059,dSun))*(.52+.17*eidolariumAudio.z);
   col=mix(col,mix(signalInk.rgb,highlight.rgb,.25),sun);
   int ridges=int(clamp(floor(repeats*.55),4.0,12.0));
   for(int i=0;i<12;i++){
@@ -228,7 +228,7 @@ export const strata = makeShader(
     float color=.22+.42*(1.0-z)+.065*sin(float(i)*1.77+origin);
     vec3 rock=ramp(color)*(.83+.15*exp(-abs(d)*23.));
     col=mix(col,rock,mask);
-    col=mix(col,ramp(.56+.32*(1.0-z)),stroke(d,.0011*weight)*(0.67+prismAudio.y*.22));
+    col=mix(col,ramp(.56+.32*(1.0-z)),stroke(d,.0011*weight)*(0.67+eidolariumAudio.y*.22));
   }
 `,
 );

@@ -63,7 +63,7 @@ def parse_beat_packet(data):
 def parse_status_packet(data):
     """Return {"player", "master", "playing", "onAir"} from a CDJ status packet, or None.
 
-    Players send these to port 50002 of the devices they know about. Prism
+    Players send these to port 50002 of the devices they know about. Eidolarium
     Stage only listens (it never announces itself as a player), so they arrive
     only where the network or the gear delivers them here, for example older
     players or a mirrored switch port. When they do, auto mode follows the

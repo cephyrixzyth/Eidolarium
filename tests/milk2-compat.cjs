@@ -1,5 +1,5 @@
 // Supply one or more original .milk2 files for an independent, real-deck pixel check.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict'),
   fs = require('node:fs/promises'),
   path = require('node:path'),
@@ -8,12 +8,12 @@ const assert = require('node:assert/strict'),
   const files = process.argv.slice(2);
   if (!files.length) throw Error('Pass one or more .milk2 files.');
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
     const page = await browser.newPage();
-    await page.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await page.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     for (const file of files) {
       const bytes = await fs.readFile(file);
       const result = await page.evaluate(async (raw) => {

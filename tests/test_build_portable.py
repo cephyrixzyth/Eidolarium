@@ -27,7 +27,7 @@ class PortableLauncherTests(unittest.TestCase):
             expected = b"#!/bin/sh\nexec python3 launch.py\n"
             (source / command).write_bytes(script)
             (source / command).chmod(0o644)
-            (release / portable.START).write_text('<a href="prism-stage">Studio</a>', encoding="utf-8")
+            (release / portable.START).write_text('<a href="eidolarium">Studio</a>', encoding="utf-8")
             with patch.object(portable, "REPO", source):
                 portable.copy_studio(release, [command])
                 portable.write_zip(release, [command])

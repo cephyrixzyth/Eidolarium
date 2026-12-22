@@ -5,11 +5,11 @@ import { PERFORMANCE_KEY } from './performance-model.js';
 import { createProfiles, changedKeys } from './ui-prefs.js';
 import { localUsage, storageStatus, requestPersistence, formatBytes } from './storage-health.js';
 
-const MIDI_KEY = 'prism-stage.midi.v1';
+const MIDI_KEY = 'eidolarium.midi.v1';
 // A rig file being imported waits here across the reload that applies it.
-export const PENDING_RIG_KEY = 'prism-stage.pending-rig';
+export const PENDING_RIG_KEY = 'eidolarium.pending-rig';
 // Other per-computer stores that travel in a rig file (light fixtures, projectors).
-export const RIG_STORES = ['prism-stage.dmx-fixtures.v1', 'prism-stage.projectors.v1'];
+export const RIG_STORES = ['eidolarium.dmx-fixtures.v1', 'eidolarium.projectors.v1'];
 
 // Called at startup, before settings or panels read their stores.
 export function applyPendingRig(session = globalThis.sessionStorage, storage = globalThis.localStorage) {

@@ -104,7 +104,7 @@ test('profiles stop at the limit and survive bad storage', () => {
   for (let i = 0; i < MAX_PROFILES; i++) p.save('P' + i, defaults());
   assert.throws(() => p.save('one more', defaults()), /Delete one/);
   p.save('P0', defaults());
-  store.setItem('prism-stage.settings-profiles.v1', '[not json');
+  store.setItem('eidolarium.settings-profiles.v1', '[not json');
   assert.deepEqual(createProfiles(store).names(), []);
 });
 
