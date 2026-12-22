@@ -79,6 +79,8 @@ import { mountMultiview } from './multiview.js';
 import { receivePhoneMedia } from './phone-media.js';
 import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { STEMS } from './stems.js';
+import { mountNowPlaying } from './now-playing-ui.js';
+import { trackOfFile, validateNowPlaying } from './now-playing.js';
 import { STRUCTURE_KEYS } from './music-structure.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
@@ -150,6 +152,7 @@ const state = {
   clipGrid: defaultClipGrid(),
   notes: [],
   audioTriggers: validateTriggers(null),
+  nowPlaying: validateNowPlaying(null),
   sequencer: validateSequencer(null),
   sceneParams: {},
   animations: [],
@@ -161,6 +164,8 @@ const state = {
 let planUi = null;
 let notesUi = null;
 let triggersUi = null;
+let nowPlayingUi = null;
+const cueName = (c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
 const triggerWatch = createTriggerWatch();
 // Audio threshold triggers (audio-triggers.js) acting on the show.
 function runAudioTriggers(audio, stamp) {
@@ -178,6 +183,7 @@ function runShowAction(t, who) {
     } else if (t.action === 'clip') {
       if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
     } else if (t.action === 'stop-clips') clipPlayer.stopAll();
+    else if (t.action === 'cue' && state.cues[t.cue]) takeCue(t.cue);
   } catch (e) {
     notify(who + ': ' + e.message);
   }
@@ -677,6 +683,7 @@ function showObject() {
     clipGrid: state.clipGrid,
     notes: state.notes,
     audioTriggers: { list: state.audioTriggers.list },
+    nowPlaying: { ...state.nowPlaying, armed: undefined },
     sequencer: { tracks: state.sequencer.tracks },
     sceneParams: state.sceneParams,
     animations: state.animations,
@@ -1377,6 +1384,7 @@ function actionButton(label, ico, fn) {
   return b;
 }
 function renderCues() {
+  nowPlayingUi?.render();
   $('cue-badge').textContent = state.cues.length;
   $('cue-empty').hidden = state.cues.length > 0;
   const rows = state.cues.map((c, i) => {
@@ -1859,12 +1867,14 @@ function applyShow(show) {
     clipGrid: show.clipGrid,
     notes: show.notes || [],
     audioTriggers: show.audioTriggers || validateTriggers(null),
+    nowPlaying: show.nowPlaying || validateNowPlaying(null),
     sequencer: show.sequencer || validateSequencer(null),
     sceneParams: show.sceneParams || {},
     animations: show.animations || [],
     plan: show.plan,
   });
   triggersUi?.render();
+  nowPlayingUi?.render();
   seqUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
@@ -2398,7 +2408,10 @@ function bind() {
     if (!f) return;
     try {
       // A later source choice supersedes this file; only announce the track still selected.
-      if (await signal.useTrack(f)) notify('Playing ' + f.name + '.');
+      if (await signal.useTrack(f)) {
+        notify('Playing ' + f.name + '.');
+        trackOfFile(f).then((track) => signal.mode === 'track' && nowPlayingUi?.announce(track));
+      }
     } catch (e) {
       notify('Audio file: ' + e.message);
     }
@@ -2809,6 +2822,21 @@ async function start() {
       if (listChanged) changed();
     },
     level: (source) => lastAudio?.[source],
+  });
+  nowPlayingUi = mountNowPlaying({
+    host: $('now-playing-host'),
+    getShow: () => state.nowPlaying,
+    change(next) {
+      const saved = (s) => JSON.stringify({ ...s, armed: 0 });
+      const edited = saved(next) !== saved(state.nowPlaying);
+      state.nowPlaying = next;
+      if (edited) changed();
+    },
+    cueNames: () => state.cues.map(cueName),
+    showText: (text) => masterFx?.setText(text),
+    shownText: () => masterFx?.text || '',
+    act: (action) => runShowAction(action, 'Now playing'),
+    notify,
   });
   clipUi = mountClipGrid({
     host: $('clip-grid-host'),
@@ -3223,7 +3251,7 @@ function bridgeState() {
     sceneId: state.scene,
     cue: $('cue-status').textContent,
     cueIndex,
-    cues: state.cues.slice(0, 99).map((c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1)),
+    cues: state.cues.slice(0, 99).map(cueName),
     playing: state.playing,
     blackout: state.blackout,
     frozen: local.frozen,
@@ -3237,6 +3265,7 @@ function bridgeState() {
     audio: lastAudio
       ? Object.fromEntries(BRIDGE_AUDIO.map((k) => [k, level2(lastAudio[k])]))
       : null,
+    track: nowPlayingUi?.track || null,
     beatsPerBar: v['tempo.beatsPerBar'] || 4,
     beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),
@@ -3407,6 +3436,7 @@ function mountConnections() {
     targets: PERF_TARGET,
     applyTarget: (t, value) => perf.applyTarget(t, value),
     showText: (text) => masterFx.setText(text),
+    track: (track) => nowPlayingUi?.announce(track),
     setTempo(bpm) {
       settings.set('tempo.bpm', bpm);
       if (settings.get('tempo.detect')) settings.set('tempo.detect', false);

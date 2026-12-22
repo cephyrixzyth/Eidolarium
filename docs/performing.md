@@ -76,6 +76,22 @@ Build-ups are read from the last few seconds, so they need about 6 seconds of mu
 
 **Stems:** when you play a *Local audio file* and have its stems, press **Add stems…** under the player and pick the files. The names say which is which (*drums*, *bass*, *vocals* or *vox*). Their real levels then replace the three estimates and follow the play position. The stems themselves are not played, and they are forgotten when you choose another track.
 
+## Now playing
+
+The **Now playing** panel on Live stage knows which track is on. It can put the title on screen and start a cue or clip when the track changes. Choose where it reads from:
+
+- **This computer's media player** asks the computer the launcher runs on. On Windows that is the player the volume flyout and media keys show (Spotify, browsers, Windows Media Player and others). On Linux install `playerctl`. On a Mac it asks Music and Spotify, and macOS wants your permission the first time.
+- **An app's window title (Windows)** is for players and DJ software that do not report to Windows. Enter the program's name (`vlc`) and a pattern for its title, such as `{artist} - {title} - VLC media player`. `{any}` skips over text. Only the window of the program you name is read.
+- A **local audio file** you open under Audio input announces itself from its tags, or from its name.
+- **OSC and REST** can send a track: `/eidolarium/track "Title" "Artist"`, or `{"type": "track", "title": "…", "artist": "…"}` to `/api/command`.
+- **Set track** takes *Artist - Title* typed by hand.
+
+**Show each new track on screen** writes it to the text overlay, in the style set under *Settings › Text and lyrics overlay*. The text is a template with `{title}`, `{artist}` and `{album}`; a line with nothing to show is left out.
+
+**Arm** the panel to let tracks run the show. A rule matches any part of the artist and title, whatever the case and accents, and `*` stands for anything in between: `daft punk * live`. The first rule that matches takes a cue, launches a clip or does nothing. Without a match the panel can take the next cue, or the cue whose name contains the title. Rules are saved with the show, and opening a show always leaves the panel disarmed.
+
+Titles come from the player. The studio does not recognise music by listening to it, so a vinyl set needs its tracks typed or sent.
+
 **Delay audio reactions** (*Settings › Audio response*, 0 to 500 ms) makes the visuals react later, for rooms where the sound is heard after the picture is seen (delay towers, a long wireless chain, a delayed stream). For the opposite case, a projector or LED processor that shows the picture late, use **Picture runs late by** under *Tempo*: beat-synced cue changes, the autopilot, clip launches on the beat and the beat ramps run that much early, so they land on the beat in the room.
 
 Shaders (ISF, Shadertoy and the Shader Lab) can read two more audio textures without declaring them:

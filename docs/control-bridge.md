@@ -54,6 +54,7 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 | `/eidolarium/raw/look.hue 45` | Set a control in its own units |
 | `/eidolarium/action/<id>` | Any action from the table below |
 | `/eidolarium/text "Hello"` | Show a line on the text overlay (an empty string hides it) |
+| `/eidolarium/track "Title" "Artist" "Album"` | Say which track is on, for the *Now playing* panel; artist and album are optional |
 | `/eidolarium/bpm 128` | Set the tempo, for DJ software or scripts that send tempo over OSC |
 | `/eidolarium/beat` or `/eidolarium/beat 3` | Mark a downbeat now, or beat 3 of the bar (counting from 1) |
 
@@ -61,7 +62,7 @@ Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon are in [integrations.md
 
 Set **Send OSC feedback to** and its port to receive changes back: `/eidolarium/scene`, `/eidolarium/cue`, `/eidolarium/bpm`, `/eidolarium/dimmer`, `/eidolarium/crossfader`, `/eidolarium/speed`, `/eidolarium/playing`, `/eidolarium/blackout`, `/eidolarium/autopilot`, `/eidolarium/strobe`, `/eidolarium/frozen` and `/eidolarium/macro/1` to `/eidolarium/macro/8`. Use them to light buttons and move faders on a control surface.
 
-The studio also sends the music it hears, five times a second while it changes: `/eidolarium/audio/level`, `/eidolarium/audio/bass`, `/eidolarium/audio/mid`, `/eidolarium/audio/treble`, `/eidolarium/audio/hit`, and the drum triggers `/eidolarium/audio/kick`, `/eidolarium/audio/snare` and `/eidolarium/audio/hat`, the fixed bands `/eidolarium/audio/sub`, `lowMid`, `highMid` and `air` (0 to 1, after the gain and gate in Settings › Audio), the music structure `/eidolarium/audio/percussive`, `harmonic`, `drums`, `bassline`, `voice`, `build`, `drop` and `section`, `/eidolarium/beat` (the beat count, an integer), and with it `/eidolarium/bar` and `/eidolarium/beatInBar` (both counted from 1, using the beats per bar in Settings › Tempo). Lighting desks, TouchDesigner or an AI video setup can follow the same music as the visuals without a second audio input. For tight beat sync use Ableton Link instead; OSC feedback is only as fresh as its last update.
+The studio also sends the music it hears, five times a second while it changes: `/eidolarium/audio/level`, `/eidolarium/audio/bass`, `/eidolarium/audio/mid`, `/eidolarium/audio/treble`, `/eidolarium/audio/hit`, and the drum triggers `/eidolarium/audio/kick`, `/eidolarium/audio/snare` and `/eidolarium/audio/hat`, the fixed bands `/eidolarium/audio/sub`, `lowMid`, `highMid` and `air` (0 to 1, after the gain and gate in Settings › Audio), the music structure `/eidolarium/audio/percussive`, `harmonic`, `drums`, `bassline`, `voice`, `build`, `drop` and `section`, `/eidolarium/beat` (the beat count, an integer), and with it `/eidolarium/bar` and `/eidolarium/beatInBar` (both counted from 1, using the beats per bar in Settings › Tempo). A new track is sent as `/eidolarium/track` with its title, artist and album. Lighting desks, TouchDesigner or an AI video setup can follow the same music as the visuals without a second audio input. For tight beat sync use Ableton Link instead; OSC feedback is only as fresh as its last update.
 
 ### Controls for `/eidolarium/set`
 
