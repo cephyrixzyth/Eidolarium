@@ -38,6 +38,12 @@ Choose **Live camera**, then **Enable camera**. The browser requests video acces
 
 Camera permission belongs to this browser session and device. Run the studio on localhost or HTTPS. If the operating system or browser denies the request, the editor displays the access error. Live shows can use the device as an input. For a repeatable offline export, use a saved clip or disable the camera layer. [Browser camera capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 
+## 360, fisheye and letterboxed sources
+
+**360 and fisheye** tells the layer how the picture was taken: a 2:1 panorama, a 180° fisheye or a domemaster. The layer then shows a flat view into it. Pan, tilt, roll and angle of view can be animated or bound like the other media controls.
+
+**Crop black bars** watches a camera, NDI, Spout or video layer and cuts away matching black bars at the top and bottom or at the sides. It waits until the bars hold still for a second and a half, and shows the whole picture again at once when they go.
+
 ## Chroma key and alpha
 
 Choose the key color and enable the key. Tolerance controls which chroma differences become transparent and edge softness controls the transition to the original alpha. The algorithm compares the two chroma components of the source pixel to the chosen key color and multiplies the result by its existing alpha. Media alpha multiplies the whole layer. The live chroma pass uses up to about 460,800 pixels and scales the result to the layer surface. Use a venue test to judge edge detail at your projector resolution.

@@ -46,6 +46,7 @@
         <button id="copy" type="button">Copy answer</button>
         <p>Paste this answer on the stage computer and choose Connect receiver.</p>
       </div>
+      <label class="lan-hold"><input id="hold" type="checkbox" /> Hold the last picture if the signal is lost</label>
       <p id="state" role="status">Waiting for a pairing offer.</p>
       <p id="stream-profile"></p>
       <p id="measurements">Waiting for decoded video.</p>
@@ -53,6 +54,18 @@
         <button id="project" type="button" disabled>Project fullscreen</button
         ><button id="disconnect" type="button" hidden>Disconnect</button>
       </div>
+      <details class="lan-address">
+        <summary>Corrections at this projector</summary>
+        <p>
+          While projecting, press N, then use the arrow keys to move the whole picture, or 1 to 4 to pick a
+          corner. Corrections stay on this computer and do not change the show.
+        </p>
+        <div class="lan-actions">
+          <button id="nudge-save" type="button">Save corrections…</button
+          ><button id="nudge-load" type="button">Load corrections…</button
+          ><input id="nudge-file" type="file" accept=".json,application/json" hidden />
+        </div>
+      </details>
       <p>
         Move this window to the projector before entering fullscreen. Double-click the image or press
         Escape to return to pairing.

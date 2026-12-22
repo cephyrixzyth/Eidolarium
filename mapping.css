@@ -68,6 +68,7 @@
   font-size: 12px;
 }
 .mp-layout select,
+.mp-layout input[type='text'],
 .mp-layout input[type='number'],
 .mp-layout button:not([data-pin]) {
   margin: 0;
@@ -644,4 +645,190 @@ html:has(.eidolarium-output),
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+}
+
+/* Warp brush, painted masks, loupe, guides and reference photo */
+.mp-extra-overlay[data-tool='push'],
+.mp-extra-overlay[data-tool='paint'] {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.mp-extra-overlay > .mp-brush {
+  inset: auto;
+  border: 1px solid #fff;
+  outline: 1px solid #000;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.mp-loupe {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 144px;
+  height: 144px;
+  border: 1px solid #edba78;
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 3;
+}
+.mp-loupe.mp-loupe-left {
+  right: auto;
+  left: 8px;
+}
+.mp-photo,
+.mp-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mp-photo {
+  object-fit: fill;
+}
+.mp-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+.mp-options-row input[type='number'] {
+  max-width: 76px;
+}
+.mp-options {
+  grid-column: 1 / -1;
+}
+.mp-options .mp-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+}
+.mp-options [data-opt='lut-name'] {
+  align-self: center;
+}
+.mp-options h4 {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.mp-source-view {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 10px;
+  border: 1px solid var(--mp-border);
+  border-radius: 4px;
+  touch-action: none;
+  cursor: move;
+}
+
+/* Surfaces inside one output */
+.mp-surface-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+  cursor: default;
+  outline: none;
+}
+.mp-surface-overlay > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mp-layout .mp-surface-overlay button[data-node] {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  min-width: 0;
+  padding: 0;
+  border: 2px solid #ffcf8f;
+  border-radius: 2px;
+  background: #24251d;
+  touch-action: none;
+  cursor: grab;
+}
+.mp-layout .mp-surface-overlay button[data-kind='in'],
+.mp-layout .mp-surface-overlay button[data-kind='out'],
+.mp-layout .mp-surface-overlay button[data-kind='turn'] {
+  border-radius: 50%;
+}
+.mp-layout .mp-surface-overlay button[data-kind='scale'],
+.mp-layout .mp-surface-overlay button[data-kind='turn'] {
+  border-color: #78dcff;
+}
+.mp-surface-list,
+.mp-surface-media {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.mp-surface-list button[aria-pressed='true'] {
+  border-color: #edba78;
+  background: #3a3424;
+}
+.mp-surface-list button.is-hidden {
+  text-decoration: line-through;
+}
+.mp-surfaces h4 {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.mp-surfaces details {
+  margin-top: 12px;
+}
+.mp-surfaces summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.mp-surfaces .mp-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+}
+.mp-surfaces [hidden] {
+  display: none;
+}
+.mp-camera-map canvas {
+  display: block;
+  width: 100%;
+  max-width: 860px;
+  height: auto;
+  margin-top: 10px;
+  border: 1px solid var(--mp-border);
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.mp-model canvas {
+  display: block;
+  width: 100%;
+  max-width: 860px;
+  aspect-ratio: 2;
+  margin-top: 10px;
+  border: 1px solid var(--mp-border);
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.mp-layout .mp-model-overlay button[data-node] {
+  width: 24px;
+  height: 24px;
+  border-color: #78dcff;
+  border-radius: 50%;
+  color: #fff;
+  font: 700 11px/1 system-ui, sans-serif;
+}
+.mp-layout .mp-model-overlay button[aria-pressed='true'] {
+  border-color: #ffcf8f;
 }
