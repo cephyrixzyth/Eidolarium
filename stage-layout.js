@@ -3,6 +3,7 @@
 
 import { isFormat } from './legacy-names.js';
 import { icon } from './icons.js';
+import { helpButton } from './help-line.js';
 import { bringBack, isPoppedOut, popOut } from './popout.js';
 
 export const LAYOUT_KEY = 'eidolarium.layout.v1';
@@ -157,7 +158,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
           apply();
           persist();
         };
-        bar.append(b);
+        bar.append(helpButton(BLOCKS.find(([x]) => x === id)[1], bar), b);
         panel.dataset.layoutPanel = id;
         if (POP_OUT.includes(id)) bar.append(popOutButton(el, BLOCKS.find(([x]) => x === id)[1], notify));
       }

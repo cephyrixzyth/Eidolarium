@@ -2105,3 +2105,310 @@ button.secondary {
   margin: 0 0 8px;
   font-size: 18px;
 }
+
+/* Help line, help card and ? buttons (help-line.js) */
+.help-line {
+  position: fixed;
+  z-index: 9;
+  left: var(--rail-width);
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  padding: 4px 24px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--rail);
+  border-top: 1px solid var(--line);
+  pointer-events: none;
+}
+.with-help-line main {
+  padding-bottom: 26px;
+}
+.with-help-line #notice {
+  bottom: 38px;
+}
+.with-help-line .ls-mini[data-corner^='bottom'] {
+  margin-bottom: 26px;
+}
+@media (max-width: 720px), (hover: none) {
+  .help-line {
+    display: none;
+  }
+  .with-help-line main {
+    padding-bottom: 0;
+  }
+}
+.help-card {
+  position: fixed;
+  z-index: 40;
+  width: max-content;
+  max-width: 320px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: 0 6px 24px #000a;
+}
+.help-card[hidden] {
+  display: none;
+}
+.help-card p {
+  margin: 0 0 6px;
+}
+.help-card a {
+  color: var(--accent);
+}
+.panel-help {
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+  color: var(--muted);
+}
+
+/* First-run checklist and tour (first-run.js) */
+.first-run {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.first-run[hidden] {
+  display: none;
+}
+.first-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.first-head strong {
+  font: 400 20px var(--serif);
+}
+.first-head small {
+  color: var(--muted);
+  margin-right: auto;
+}
+.first-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.first-steps button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 11px 4px 7px;
+  border: 1px solid #6c7568;
+  border-radius: 16px;
+  background: var(--input);
+  color: var(--ink);
+  cursor: pointer;
+}
+.first-steps button:hover {
+  border-color: var(--accent);
+}
+.first-mark {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #7d8778;
+  border-radius: 50%;
+}
+.first-mark svg {
+  width: 12px;
+  height: 12px;
+}
+.first-steps [data-done='true'] button {
+  color: var(--muted);
+}
+.first-steps [data-done='true'] .first-mark {
+  border-color: var(--green);
+  color: var(--green);
+}
+.guide-ring {
+  position: fixed;
+  z-index: 30;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 0 0 4px #0008;
+  pointer-events: none;
+}
+.guide-note {
+  position: fixed;
+  z-index: 31;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  padding: 13px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: 0 8px 30px #000b;
+}
+.guide-ring[hidden],
+.guide-note[hidden] {
+  display: none;
+}
+.guide-note strong {
+  font: 400 21px var(--serif);
+}
+.guide-note p {
+  margin: 4px 0 10px;
+}
+.guide-hidden {
+  color: var(--accent);
+}
+.guide-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.guide-foot small {
+  color: var(--muted);
+  margin-right: auto;
+}
+
+/* Start window (start-window.js) */
+.start-window {
+  width: min(940px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.start-window::backdrop {
+  background: #000a;
+}
+.start-window h3 {
+  margin: 20px 0 2px;
+  font: 400 20px var(--serif);
+}
+.start-window section > p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.start-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.start-quick svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+}
+.start-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px;
+}
+.start-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.start-card strong {
+  font-weight: 500;
+  margin-top: 6px;
+}
+.start-card small,
+.start-recent small {
+  color: var(--muted);
+}
+.start-art,
+.start-sketch {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: #0b0e0c;
+  background-size: cover;
+}
+.start-card:hover :is(.start-art, .start-sketch),
+.start-card:focus-visible :is(.start-art, .start-sketch) {
+  border-color: var(--accent);
+}
+.start-card[aria-busy='true'] {
+  opacity: 0.55;
+}
+.start-sketch rect {
+  fill: #161b17;
+  stroke: #566052;
+  stroke-width: 0.4;
+}
+.start-sketch polygon {
+  fill: color-mix(in srgb, var(--accent) 26%, transparent);
+  stroke: var(--accent);
+  stroke-width: 0.35;
+}
+.start-recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.start-recent button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.start-recent button:hover {
+  border-color: var(--accent);
+}
+.start-window .first-steps {
+  margin-bottom: 6px;
+}
+.start-always {
+  display: block;
+  margin-top: 18px;
+  color: var(--muted);
+}
+@media (max-width: 700px) {
+  .first-steps {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .first-steps button {
+    white-space: nowrap;
+  }
+}
+/* No room beside the page name: the Cue list, the checklist and Quick find open it too. */
+@media (max-width: 420px) {
+  #start-open {
+    display: none;
+  }
+}

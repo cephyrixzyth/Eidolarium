@@ -20,7 +20,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       p.evaluate(() =>
         [...document.getElementById('stage-page').children]
           .map((c) => c.id || c.className.split(' ')[0])
-          .filter((x) => x && x !== 'stage-layout-bar'),
+          .filter((x) => x && x !== 'stage-layout-bar' && x !== 'first-run-host'),
       );
     assert.equal((await order())[0], 'workbench');
     await p.click('#layout-toggle');

@@ -752,6 +752,10 @@ export function mountMidi(host, actions = {}) {
   lastState = connection.snapshot();
   paint();
   return {
+    /** How many controls this input drives. */
+    get mappingCount() {
+      return Object.keys(known()?.mappings ?? {}).length;
+    },
     /** Plays a recorded message as if it had just come in. */
     replay(bytes) {
       if (!disposed && !router.learning) router.receive(bytes);

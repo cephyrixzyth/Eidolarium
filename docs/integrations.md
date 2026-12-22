@@ -64,7 +64,7 @@ The picture is the program after master effects, the dimmer and the flash limite
 With NDI Tools installed, the launcher can receive any NDI source on the network: a camera, OBS, a second computer running Resolume or TouchDesigner, or NDI Screen Capture.
 
 1. In the **Workshop**, add a media layer and choose **Camera** as its source.
-2. In the live video picker, choose **NDI: *source name***. Sources appear a few seconds after they start on the network; reopen the layer to refresh the list.
+2. In the live video picker, choose **NDI: [source name]**. Sources appear a few seconds after they start on the network; reopen the layer to refresh the list.
 3. Press **Start NDI input**. The picture behaves like a camera: fit, mirror, opacity and the person effects below all apply, and every camera layer in the show shares it.
 
 **Stop camera** ends it, and the launcher lets go of the source a few seconds later. Frames travel from the launcher to the browser uncompressed, so a 1080p source costs much more than a 720p one; for a background layer, sending a smaller picture from the other app keeps things smooth. This needs the launcher with its bridge (`launch.py` or the desktop app). The Docker image runs without the bridge, so it has no NDI input.
@@ -74,7 +74,7 @@ With NDI Tools installed, the launcher can receive any NDI source on the network
 The launcher can also receive video that another app on the same computer shares through Spout (Windows) or Syphon (macOS), such as Resolume, TouchDesigner, MadMapper or OBS. It uses the same modules as the outputs above, so install them once and restart Eidolarium.
 
 1. In the **Workshop**, add a media layer and choose **Camera** as its source.
-2. In the live video picker, choose **Spout: *sender name*** or **Syphon: *app - server name***. Reopen the layer to refresh the list.
+2. In the live video picker, choose **Spout: [sender name]** or **Syphon: [app - server name]**. Reopen the layer to refresh the list.
 3. Press **Start Spout input** or **Start Syphon input**. The picture behaves like a camera, just like NDI input.
 
 Frames travel to the browser uncompressed, so a smaller sender picture keeps things smooth. If nothing arrives, the picker says why: a missing module, or a sender that has stopped. The Docker image has no launcher bridge, so it has no Spout or Syphon input.

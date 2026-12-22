@@ -1,4 +1,6 @@
+import { slug } from './help-topics.js';
 const topics = [
+  ['start', 'Start here'],
   ['workshop', 'Scene workshop'],
   ['preset-library', 'Preset library'],
   ['kinetic-studies', 'Kinetic studies'],
@@ -15,6 +17,12 @@ const topics = [
   ['midi', 'MIDI performance'],
   ['projection-calibration', 'Projection calibration'],
   ['plan', 'Plan a room in 3D'],
+  ['performing', 'Performing'],
+  ['single-machine', 'One computer & settings'],
+  ['control-bridge', 'Remote control & lights'],
+  ['integrations', 'Tempo & video sharing'],
+  ['installs', 'Installations & scripts'],
+  ['resolume-import', 'Resolume import'],
 ];
 const nav = document.querySelector('nav'),
   article = document.querySelector('article');
@@ -29,20 +37,21 @@ for (const [id, name] of topics) {
   nav.append(a);
 }
 function inline(host, line) {
-  const tokens = /(\*\*([^*]+)\*\*)|(`([^`]+)`)|(\[([^\]]+)\]\(([^\s)]+)\))/g;
+  const tokens = /(\*\*([^*]+)\*\*)|(`([^`]+)`)|(\[([^\]]+)\]\(([^\s)]+)\))|(\*([^*\s][^*]*)\*)/g;
   let last = 0;
   for (const t of line.matchAll(tokens)) {
     host.append(line.slice(last, t.index));
     last = t.index + t[0].length;
     if (t[2]) host.append(make('strong', t[2]));
     else if (t[4]) host.append(make('code', t[4]));
+    else if (t[9]) host.append(make('em', t[9]));
     else {
       const a = make('a', t[6]);
       const u = new URL(t[7], new URL('docs/', location.href));
       if (['http:', 'https:'].includes(u.protocol)) a.href = u.href;
       if (u.origin === location.origin) {
         const topic = topics.find(([id]) => u.pathname.endsWith('/docs/' + id + '.md'));
-        if (topic) a.href = '#' + topic[0];
+        if (topic) a.href = '#' + topic[0] + (u.hash ? '/' + u.hash.slice(1) : '');
         if (u.pathname.includes('/examples/') || u.pathname.endsWith('.zip')) a.download = '';
       }
       host.append(a);
@@ -51,8 +60,10 @@ function inline(host, line) {
   host.append(line.slice(last));
 }
 let token = 0;
+// #chapter or #chapter/section-heading.
 async function read() {
-  const id = topics.find((t) => t[0] === location.hash.slice(1))?.[0] || 'workshop',
+  const [chapter, section] = location.hash.slice(1).split('/');
+  const id = topics.find((t) => t[0] === chapter)?.[0] || 'workshop',
     rev = ++token;
   for (const a of nav.children) {
     if (a.hash === '#' + id) a.setAttribute('aria-current', 'page');
@@ -108,6 +119,7 @@ async function read() {
         if (head) {
           elem = make('h' + head[1].length);
           content = head[2];
+          elem.id = slug(content.replace(/[*`]/g, ''));
           body.append(elem);
         } else if (item) {
           const tag = item[1] === '-' ? 'ul' : 'ol';
@@ -127,7 +139,9 @@ async function read() {
     }
     article.replaceChildren(body);
     document.title = article.querySelector('h1').textContent + ' · Eidolarium';
-    window.scrollTo(0, 0);
+    const at = section && document.getElementById(decodeURIComponent(section));
+    if (at) at.scrollIntoView();
+    else window.scrollTo(0, 0);
   } catch (e) {
     if (rev === token) article.textContent = e.message;
   }
