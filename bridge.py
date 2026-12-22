@@ -43,6 +43,7 @@ from share_in import share_inputs
 from now_playing import NowPlaying
 from desktop_audio import DesktopAudio
 from desk_input import DeskInput
+from live_data import LiveData
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 import legacy
 import ptz
@@ -634,6 +635,8 @@ class Hub:
         # A lighting desk or tracking system steering the studio.
         self.desk = DeskInput(self.desk_changed, self.receive_artnet, lambda cmd: self.push(cmd, "artnet"),
                               osc_parse, self.own_socket, SACN_CID.hex())
+        # MQTT topics and OSC addresses the show watches.
+        self.live_data = LiveData(self.desk_changed)
         self.wled_count = 0
         self.open_rgb = OpenRgb()
         self.hue = Hue()
@@ -872,6 +875,8 @@ class Hub:
                     self.failures.clear()
                     # Phones signed in with the old PIN lose their live stream.
                     self.cond.notify_all()
+        if isinstance(cfg.get("data"), dict):
+            self.live_data.configure(cfg["data"])
         timecode = cfg.get("timecode")
         if isinstance(timecode, dict) and bool(timecode.get("artnet")) != self.timecode_in["enabled"]:
             self.timecode_in.update(enabled=bool(timecode.get("artnet")), last="")
@@ -999,6 +1004,7 @@ class Hub:
                 for address, args in osc_parse(data):
                     cmd = osc_to_command(address, args)
                     self.log_osc(address, args, cmd)
+                    self.live_data.heard_osc(address, args)
                     if cmd:
                         self.osc_received += 1
                         self.push(cmd, "osc")
@@ -1169,6 +1175,7 @@ class Hub:
             "dmx": {k: v for k, v in self.dmx.items() if k != "hueKey"},
             "desk": self.desk.info(),
             "timecode": dict(self.timecode_in),
+            "data": self.live_data.info(),
             "addresses": lan_addresses(),
             "sync": self.tempo_sync.info(),
             "video": self.video.info(),
@@ -1202,6 +1209,7 @@ class Hub:
         self.restart_osc()
         self.timecode_in["enabled"] = False
         self.desk.close()
+        self.live_data.close()
         self.remote["enabled"] = False
         self.restart_remote()
         self.out_sock.close()
@@ -1431,7 +1439,7 @@ class StudioApi:
             token = []
             def produce(cursor):
                 if cursor is None:
-                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1)
+                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0)
                 lead = hub.leader == token[0]
                 items = []
                 if lead != cursor[2]:
@@ -1448,7 +1456,12 @@ class StudioApi:
                 desk = hub.desk.version
                 if lead and desk != cursor[4] and hub.desk.active:
                     items.append(hub.desk.event())
-                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1)
+                data = hub.live_data.version
+                if lead and data != cursor[5]:
+                    event = hub.live_data.event(cursor[5])
+                    if event:
+                        items.append(event)
+                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0)
             def opened():
                 token.append(hub.open_studio())
             def closed():
@@ -1610,6 +1623,8 @@ class StudioApi:
             send_json(self, hub.hue.pair(host) if host and valid_host(host) else {"ok": False, "error": "Enter the Hue Bridge's address in Send to address first."})
         elif method == "POST" and path == "/api/osc-send":
             send_json(self, hub.send_cue_osc(read_json(self)))
+        elif method == "POST" and path == "/api/mqtt":
+            send_json(self, hub.live_data.publish(read_json(self)))
         elif method == "POST" and path == "/api/frame":
             self.receive_frame(hub)
         elif method == "POST" and path == "/api/ptz":

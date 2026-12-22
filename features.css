@@ -1806,3 +1806,53 @@ button.secondary {
 .sh-tools [hidden] {
   display: none;
 }
+
+/* Live data and scripts (live-data.js, user-scripts.js) */
+.data-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.data-row .data-value,
+.data-row .script-last {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.data-row meter {
+  width: 70px;
+}
+.data-row.running b::before {
+  content: '▶ ';
+}
+.script-last.bad,
+.script-log .bad {
+  color: var(--ink);
+  font-weight: 600;
+}
+.script-last.bad::before,
+.script-log .bad::before {
+  content: '⚠ ';
+}
+.script-edit .script-code {
+  width: 100%;
+  font: 13px/1.5 ui-monospace, monospace;
+  tab-size: 2;
+}
+.script-log {
+  width: 100%;
+  max-height: 140px;
+  overflow: auto;
+  font: 12px/1.5 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.script-help {
+  padding: 0 15px 15px;
+}
+.script-help dd {
+  margin: 0 0 8px;
+}

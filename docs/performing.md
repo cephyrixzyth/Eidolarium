@@ -346,3 +346,32 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
 
 A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).
+
+## Live data
+
+**Live data** on the Live stage brings in numbers and words from outside: the weather, air quality, the height of the sun, the time of day, a JSON web address, an MQTT topic, an OSC address, or a value a script sets.
+
+Give each source a short name, then use it in three ways:
+
+- **On screen:** write `{name}` in any overlay.
+- **On a control:** in the mapping card, choose the source under **Drive a control from**, press **Link to a control** and click the control. **Control at its lowest at** and **at its highest at** set the range; swap them to turn it round. Linked to a button, it presses the button as the value passes halfway.
+- **In a script:** read `data.name`, or react with `on('data', 'name', …)`.
+
+For JSON, **Value inside JSON** says where to look, such as `main.temp` or `list[0].name`. Some sites do not let web pages read them (CORS); those cannot be used directly. Weather and air quality come from Open-Meteo.com, which gets the place rounded to about 1 km. It is free for non-commercial use.
+
+MQTT needs the launcher and the broker's address in **Settings > Live data (MQTT)**. Encrypted connections are not supported. A cue can send a message too: type `mqtt home/lamp ON` among the messages it sends.
+
+## Scripts
+
+**Scripts** are small JavaScript programs saved with the show. They react to cues, scenes, beats, bars, drum hits, drops and live data, run timers, and work the studio with the same commands a phone remote has. Start from an example and open **Help** in the panel for all the words.
+
+```js
+// New look every 16 bars
+let bars = 0;
+on('bar', () => {
+  bars++;
+  if (bars % 16 === 0) go();
+});
+```
+
+A script runs apart from the studio. It cannot reach the network, your files, or your saved shows, except by sending the messages a cue can send. One that hangs is stopped. **Start with the show** only works on a computer where somebody has pressed **Run** on exactly that script before, so a show from someone else never starts code by itself.

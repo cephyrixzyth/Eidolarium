@@ -45,6 +45,8 @@ STUDIO_POLICY = _policy(
 )
 # The sign-in page and the phone remote need none of that, and nothing may frame them.
 PLAIN_POLICY = _policy(frame_ancestors="'none'")
+# Where the scripts of a show run (script-sandbox.js): nothing but their own code.
+SCRIPT_POLICY = "default-src 'none'; script-src 'self' 'unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 PLAIN_PAGES = frozenset(("/login.html", "/control.html", "/stage.html"))
 
 
@@ -53,6 +55,8 @@ def page_policy(url_path):
     path = urllib.parse.unquote(urllib.parse.urlsplit(url_path).path).lower()
     if not path.endswith((".html", "/")):
         return None
+    if path == "/script-sandbox.html":
+        return SCRIPT_POLICY
     return PLAIN_POLICY if path in PLAIN_PAGES else STUDIO_POLICY
 
 

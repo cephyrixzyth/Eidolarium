@@ -36,8 +36,10 @@ export const MOD_SOURCES = [
   ['audio:padY', 'Phone pad Y'],
 ];
 const CONTINUOUS = new Map(MOD_SOURCES);
-export const isContinuous = (source) => CONTINUOUS.has(source);
-export const continuousLabel = (source) => CONTINUOUS.get(source) || source;
+// Live data sources (live-data.js) are named by the show: data:<name>.
+const DATA = /^data:[a-z][a-z0-9_]{0,23}$/;
+export const isContinuous = (source) => CONTINUOUS.has(source) || DATA.test(source);
+export const continuousLabel = (source) => CONTINUOUS.get(source) || (DATA.test(source) ? 'Live data: ' + source.slice(5) : source);
 
 export const TAKEOVERS = [
   ['jump', 'Jump'],
@@ -139,11 +141,15 @@ export function createTakeover(tolerance = 0.04) {
 }
 
 // Value of a continuous source in 0..1.
-// ctx: { audio: { level, bass, ... }, lfos, seconds, bpm, beats, beatsPerBar }
+// ctx: { audio: { level, bass, ... }, data: { name: 0..1 }, lfos, seconds, bpm, beats, beatsPerBar }
 export function sourceValue(source, ctx = {}) {
   const [kind, name] = source.split(':');
   if (kind === 'audio') {
     const v = ctx.audio?.[name];
+    return typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : 0;
+  }
+  if (kind === 'data') {
+    const v = ctx.data?.[name];
     return typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : 0;
   }
   if (kind === 'lfo') {

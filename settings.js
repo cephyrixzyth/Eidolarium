@@ -648,6 +648,18 @@ export const SECTIONS = [
         options: [['off', 'Off'], ['psn', 'PosiStageNet (stage trackers)'], ['tuio', 'TUIO (touch tables, reacTIVision)']] },
     ],
   },
+  {
+    id: 'mqtt',
+    title: 'Live data (MQTT)',
+    description: 'The broker of a home automation or sensor network. Its topics can drive controls and overlays, and cues and scripts can send to it. Choose topics in Live data on the Live stage. Needs launch.py.',
+    items: [
+      { key: 'mqtt.host', label: 'Broker address', type: 'text', default: '', max: 120, pattern: /^([A-Za-z0-9.-]+)?$/, placeholder: 'Blank for off', invalid: 'Enter an IP address or host name.' },
+      { key: 'mqtt.port', label: 'Port', type: 'number', default: 1883, min: 1, max: 65535, step: 1, help: 'Usually 1883. Encrypted connections (8883) are not supported.' },
+      { key: 'mqtt.user', label: 'User name', type: 'text', default: '', max: 120, placeholder: 'Blank for none' },
+      { key: 'mqtt.password', label: 'Password', type: 'text', default: '', max: 120, placeholder: 'Blank for none',
+        help: 'Kept in this browser as plain text, and included when you export settings.' },
+    ],
+  },
 ];
 
 export const ITEMS = new Map(SECTIONS.flatMap((s) => s.items.map((item) => [item.key, { ...item, section: s.id }])));
