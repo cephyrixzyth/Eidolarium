@@ -674,6 +674,8 @@ export function createLocalStage({
     nextCue: actions.nextCue,
     cutCue: actions.cutCue,
     prevCue: actions.prevCue,
+    nextSong: () => actions.stepSong(1),
+    prevSong: () => actions.stepSong(-1),
     nextScene: () => actions.stepScene(1),
     prevScene: () => actions.stepScene(-1),
     randomScene: actions.randomScene,
@@ -886,6 +888,9 @@ export function createLocalStage({
     },
     get presenting() {
       return presenting;
+    },
+    get fadedOut() {
+      return fade.to < 0.5;
     },
     get fading() {
       return fade.level !== fade.to;

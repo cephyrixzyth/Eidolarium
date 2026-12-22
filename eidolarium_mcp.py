@@ -27,7 +27,7 @@ TIMEOUT = 5
 # and help need a click in the studio, so they are left out (REMOTE_BLOCKED in
 # bridge-client.js).
 ACTIONS = [
-    "togglePlay", "blackout", "fadeBlack", "freeze", "nextCue", "cutCue", "prevCue",
+    "togglePlay", "blackout", "fadeBlack", "freeze", "nextCue", "cutCue", "prevCue", "nextSong", "prevSong",
     "nextScene", "prevScene", "randomScene", "speedUp", "speedDown", "speedReset",
     "dimUp", "dimDown", "tap", "autopilot", "strobe", "xfadeAuto", "swapAB",
     "textNext", "textPrev", "textClear", "fxReset", "still", "record",

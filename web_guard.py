@@ -45,7 +45,7 @@ STUDIO_POLICY = _policy(
 )
 # The sign-in page and the phone remote need none of that, and nothing may frame them.
 PLAIN_POLICY = _policy(frame_ancestors="'none'")
-PLAIN_PAGES = frozenset(("/login.html", "/control.html"))
+PLAIN_PAGES = frozenset(("/login.html", "/control.html", "/stage.html"))
 
 
 def page_policy(url_path):

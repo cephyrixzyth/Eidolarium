@@ -1,3 +1,5 @@
+import { inFlow } from './show-flow.js';
+
 // Show preflight: a quick check before the doors open. Each result is
 // { state: 'ready' | 'attention' | 'info', message, actions? }, where an action
 // is { kind, label, index } for the studio to offer as a button.
@@ -42,7 +44,7 @@ export function cueScheduleCheck(cues, { showFade = 0, sceneExists = () => true 
     if (!sceneExists(cue.scene)) missing.push(i + 1);
     if (mode === 'timer' && cue.seconds < fade)
       problems.push('cue ' + (i + 1) + ' holds ' + cue.seconds + ' s but fades for ' + fade + ' s');
-    if (waitsAt < 0) {
+    if (waitsAt < 0 && inFlow(cues, i)) {
       if (mode === 'manual') waitsAt = i;
       else autoRun += (cue.preWait || 0) + (mode === 'follow' ? Math.max(0.05, fade) : cue.seconds);
     }

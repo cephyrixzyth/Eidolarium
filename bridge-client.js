@@ -40,6 +40,12 @@ export function routeCommand(cmd, api) {
       return '';
     case 'cue':
       return api.takeCue(cmd.index) ? '' : 'There is no cue ' + (cmd.index + 1) + '.';
+    case 'song':
+      return api.takeSong?.(cmd.index) ? '' : 'There is no song ' + (cmd.index + 1) + '.';
+    case 'stage':
+      if (!api.stageMessage) return 'Unknown command.';
+      api.stageMessage(cmd.text);
+      return '';
     case 'scene':
       return api.takeScene(cmd.id) ? '' : 'That scene is not in this show.';
     case 'macro':

@@ -93,16 +93,19 @@ export function createQuarterFrameDecoder() {
     },
   };
 }
+// Cues that run with the one above, or only when called, take no time of their own.
+const span = (cue, index) => ((cue.group && index > 0) || cue.skip ? 0 : cue.seconds);
 export function locateCue(cues, seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return null;
   let start = 0;
   for (const [index, cue] of cues.entries()) {
-    if (seconds < start + cue.seconds) return { index, elapsed: seconds - start };
-    start += cue.seconds;
+    const length = span(cue, index);
+    if (seconds < start + length) return { index, elapsed: seconds - start };
+    start += length;
   }
   return null;
 }
-export function mountShowClock({ node, cues, locate, getOrigin, setOrigin }) {
+export function mountShowClock({ node, cues, locate, getOrigin, setOrigin, locateSong = () => undefined }) {
   const position = node('cue-position'),
     start = node('cue-clock-origin'),
     follow = node('cue-chase'),
@@ -161,9 +164,11 @@ export function mountShowClock({ node, cues, locate, getOrigin, setOrigin }) {
       if (!follow.checked || !clock) return;
       last = performance.now();
       try {
-        const seconds = elapsedFromClock(clock, getOrigin()),
-          label = clockLabel(clock);
-        if (takeAt(seconds, true)) status.textContent = label + ' · cue chase';
+        const label = clockLabel(clock);
+        // Songs with their own start timecode take over from the show start.
+        const song = locateSong(clock);
+        if (song) locate(song, true);
+        if (song || (song === undefined && takeAt(elapsedFromClock(clock, getOrigin()), true))) status.textContent = label + ' · cue chase';
         else status.textContent = label + ' · outside the cue list';
       } catch (e) {
         status.textContent = e.message;

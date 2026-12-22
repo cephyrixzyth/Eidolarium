@@ -3,13 +3,15 @@
 // cues up with music. Click to locate, double-click to take a cue from its
 // start, drag a block's right edge to change its hold.
 
+import { cueSpan } from './show-flow.js';
+
 export function cueStarts(cues) {
   const starts = [];
   let t = 0;
-  for (const c of cues) {
+  cues.forEach((_, i) => {
     starts.push(t);
-    t += c.seconds;
-  }
+    t += cueSpan(cues, i);
+  });
   return { starts, total: t };
 }
 
@@ -155,8 +157,10 @@ export function mountCueTimeline(host, { cues, position, cueName, locate, take, 
     }
     // Cue blocks
     list.forEach((c, i) => {
+      const span = cueSpan(list, i);
+      if (!span) return;
       const x = starts[i] * k,
-        w = Math.max(2, c.seconds * k);
+        w = Math.max(2, span * k);
       if (x > left + view || x + w < left) return;
       const active = i === position().index;
       g.fillStyle = active ? accent : i === hover ? '#3a4138' : '#2a302a';
@@ -195,6 +199,7 @@ export function mountCueTimeline(host, { cues, position, cueName, locate, take, 
     let index = -1,
       edge = false;
     list.forEach((c, i) => {
+      if (!cueSpan(list, i)) return;
       const end = (starts[i] + c.seconds) * pps();
       if (Math.abs(x - end) <= 6) {
         index = i;

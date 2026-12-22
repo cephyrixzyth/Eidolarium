@@ -40,6 +40,8 @@ export const ACTIONS = [
   ['nextCue', 'Go to next cue (crossfade)', 'ArrowRight'],
   ['cutCue', 'Cut to next cue', 'Shift+ArrowRight'],
   ['prevCue', 'Back to previous cue', 'ArrowLeft'],
+  ['nextSong', 'Next song in the cue list', 'Shift+ArrowDown'],
+  ['prevSong', 'Previous song in the cue list', 'Shift+ArrowUp'],
   ['nextScene', 'Next scene in library', 'Period'],
   ['prevScene', 'Previous scene in library', 'Comma'],
   ['randomScene', 'Random scene', 'KeyR'],

@@ -49,6 +49,9 @@ REMOTE_FILES = {
     "control.html": "text/html; charset=utf-8",
     "control.js": "text/javascript",
     "control.css": "text/css",
+    "stage.html": "text/html; charset=utf-8",
+    "stage-display.js": "text/javascript",
+    "stage-display.css": "text/css",
     "mark.svg": "image/svg+xml",
 }
 TARGET_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
@@ -89,6 +92,10 @@ def clean_command(cmd):
         return {"type": "macro", "index": cmd["index"], "value": float(cmd["value"])}
     if kind == "cue" and isinstance(cmd.get("index"), int) and 0 <= cmd["index"] < 10000:
         return {"type": "cue", "index": cmd["index"]}
+    if kind == "song" and isinstance(cmd.get("index"), int) and 0 <= cmd["index"] < 256:
+        return {"type": "song", "index": cmd["index"]}
+    if kind == "stage" and isinstance(cmd.get("text"), str):
+        return {"type": "stage", "text": cmd["text"][:200]}
     if kind == "scene" and isinstance(cmd.get("id"), str) and 0 < len(cmd["id"]) <= 200:
         return {"type": "scene", "id": cmd["id"]}
     if kind == "text" and isinstance(cmd.get("text"), str) and len(cmd["text"]) <= 400:
@@ -248,6 +255,14 @@ def osc_to_command(address, args):
         if len(parts) == 1 and num is not None and num >= 1:
             return clean_command({"type": "cue", "index": int(num) - 1})
         return None
+    # Songs in the cue list: /eidolarium/song/2, /eidolarium/song/next and /prev.
+    if len(parts) == 2 and parts[0] == "song" and pressed:
+        if parts[1].isdigit():
+            return clean_command({"type": "song", "index": int(parts[1]) - 1})
+        ids = {"next": "nextSong", "prev": "prevSong"}
+        return clean_command({"type": "action", "id": ids.get(parts[1])})
+    if parts == ["stage"] and isinstance(first, str):
+        return clean_command({"type": "stage", "text": first})
     if len(parts) == 2 and parts[0] == "macro" and parts[1].isdigit() and num is not None:
         return clean_command({"type": "macro", "index": int(parts[1]) - 1, "value": float(num)})
     if len(parts) == 2 and parts[0] == "set" and num is not None:
