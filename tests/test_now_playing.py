@@ -1,0 +1,107 @@
+import io
+import json
+import time
+import types
+import unittest
+
+import bridge
+from now_playing import NowPlaying, clean, read_mac, read_playerctl
+
+
+def wait(check, seconds=3):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+class FakeProcess:
+    def __init__(self, lines):
+        self.stdout = io.BytesIO(b"".join(lines))
+        self.killed = False
+
+    def poll(self):
+        return 0 if self.killed else None
+
+    def kill(self):
+        self.killed = True
+
+    def wait(self):
+        return 0
+
+
+class NowPlayingTest(unittest.TestCase):
+    def test_playerctl_prefers_the_player_that_plays(self):
+        out = "Paused\tOld\tA\t\tvlc\nPlaying\tNew\tB\tAlbum\tspotify\n"
+        run = lambda *a, **k: types.SimpleNamespace(stdout=out, stderr="", returncode=0)
+        got = read_playerctl(run)
+        self.assertEqual((got["title"], got["artist"], got["playing"]), ("New", "B", True))
+        run = lambda *a, **k: types.SimpleNamespace(stdout="", stderr="No players found", returncode=1)
+        self.assertEqual(read_playerctl(run), {"playing": False})
+
+    def test_mac(self):
+        run = lambda *a, **k: types.SimpleNamespace(stdout="Song\nBand\nAlbum\nSpotify\n", stderr="", returncode=0)
+        self.assertEqual(read_mac(run)["artist"], "Band")
+        run = lambda *a, **k: types.SimpleNamespace(stdout="\n", stderr="", returncode=0)
+        self.assertFalse(read_mac(run)["playing"])
+
+    def test_clean(self):
+        got = clean({"playing": True, "title": " A\nB ", "artist": 5, "album": "x" * 900})
+        self.assertEqual(got["title"], "A B")
+        self.assertNotIn("artist", got)
+        self.assertEqual(len(got["album"]), 300)
+        self.assertEqual(clean([]), {"playing": False})
+
+    def test_reads_while_asked_and_then_stops(self):
+        calls = []
+        def reader():
+            calls.append(1)
+            return {"playing": True, "title": "T%d" % len(calls)}
+        now = NowPlaying(reader=reader, idle=0.15, poll=0.01)
+        now.get()
+        self.assertTrue(wait(lambda: now.get().get("title")))
+        time.sleep(0.4)
+        count = len(calls)
+        time.sleep(0.1)
+        self.assertEqual(len(calls), count, "stops when nobody asks")
+        now.get()
+        self.assertTrue(wait(lambda: len(calls) > count), "starts again")
+        now.close()
+
+    def test_windows_lines_and_app_name(self):
+        seen = {}
+        lines = [b"noise\n", json.dumps({"window": "A - B", "app": "vlc", "playing": True}).encode() + b"\n"]
+        process = FakeProcess(lines)
+        def popen(command, **kwargs):
+            seen["command"], seen["env"] = command, kwargs["env"]
+            return process
+        now = NowPlaying(platform="win32", popen=popen)
+        now.get("vlc.exe; $(calc)")
+        self.assertTrue(wait(lambda: process.killed))
+        self.assertEqual(seen["env"]["EIDOLARIUM_NOW_PLAYING_APP"], "vlc.exe calc")
+        self.assertNotIn("calc", " ".join(seen["command"]))
+        process = FakeProcess(lines)
+        now.get("VLC.exe")
+        self.assertTrue(wait(lambda: seen["env"]["EIDOLARIUM_NOW_PLAYING_APP"] == "VLC"))
+
+    def test_unsupported(self):
+        now = NowPlaying(platform="linux", which=lambda n: None)
+        self.assertIn("playerctl", now.get()["error"])
+        self.assertIn("Windows only", now.get("vlc")["error"])
+
+    def test_commands_and_feedback(self):
+        got = bridge.osc_to_command("/eidolarium/track", ["Roygbiv", "BoC"])
+        self.assertEqual(got, {"type": "track", "title": "Roygbiv", "artist": "BoC", "album": ""})
+        self.assertIsNone(bridge.osc_to_command("/eidolarium/track", [3.0]))
+        self.assertIsNone(bridge.clean_command({"type": "track", "title": " "}))
+        self.assertIsNone(bridge.clean_command({"type": "track", "title": "x" * 301}))
+        track = {"title": "T", "artist": "A", "album": ""}
+        out = bridge.state_messages({"track": track}, {})
+        self.assertEqual(list(bridge.osc_parse(out[0]))[0][0], "/eidolarium/track")
+        self.assertEqual(bridge.state_messages({"track": dict(track)}, {"track": track}), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

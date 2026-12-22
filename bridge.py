@@ -37,6 +37,7 @@ from tempo_sync import TempoSync
 from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from share_in import share_inputs
+from now_playing import NowPlaying
 from desktop_audio import DesktopAudio
 import legacy
 from accounts import AccountError, device_name
@@ -93,6 +94,12 @@ def clean_command(cmd):
         return {"type": "scene", "id": cmd["id"]}
     if kind == "text" and isinstance(cmd.get("text"), str) and len(cmd["text"]) <= 400:
         return {"type": "text", "text": cmd["text"]}
+    if kind == "track":
+        fields = {k: cmd.get(k) for k in ("title", "artist", "album")}
+        if any(v is not None and (not isinstance(v, str) or len(v) > 300) for v in fields.values()):
+            return None
+        fields = {k: (v or "").strip() for k, v in fields.items()}
+        return dict(fields, type="track") if fields["title"] or fields["artist"] else None
     if kind == "tempo" and number(cmd.get("bpm")) and 20 <= cmd["bpm"] <= 300:
         return {"type": "tempo", "bpm": float(cmd["bpm"])}
     if kind == "clip":
@@ -256,6 +263,9 @@ def osc_to_command(address, args):
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": False})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
+    # Now playing, from DJ software or a script: /eidolarium/track "Title" "Artist" "Album".
+    if len(parts) == 1 and parts[0] == "track" and args and all(isinstance(a, str) for a in args[:3]):
+        return clean_command(dict(zip(("title", "artist", "album"), args[:3]), type="track"))
     # Clip layers: /eidolarium/clip/2/5 plays layer 2 slot 5 (again stops it),
     # /eidolarium/clip/2/stop stops layer 2, /eidolarium/clip/stop stops every layer,
     # /eidolarium/clip/column/3 launches column 3.
@@ -296,6 +306,9 @@ def state_messages(state, previous):
     for key in ("playing", "blackout", "autopilot", "strobe", "frozen"):
         if key in state and changed(key):
             out.append(osc_message("/eidolarium/" + key, 1 if state[key] else 0))
+    track = state.get("track")
+    if isinstance(track, dict) and changed("track"):
+        out.append(osc_message("/eidolarium/track", *(str(track.get(k) or "") for k in ("title", "artist", "album"))))
     macros = state.get("macros") or []
     old = previous.get("macros") or []
     for i, m in enumerate(macros[:16]):
@@ -548,6 +561,7 @@ class Hub:
         self.share_in = share_inputs()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
+        self.now_playing = NowPlaying()
 
     def set_tempo_report(self, report):
         with self.cond:
@@ -960,6 +974,7 @@ class Hub:
         for receiver in self.share_in.values():
             receiver.close()
         self.audio_in.close()
+        self.now_playing.close()
         self.desktop_audio.close()
         self.osc["enabled"] = False
         self.restart_osc()
@@ -1215,6 +1230,9 @@ class StudioApi:
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
             self.send_ndi_input(hub.video_in)
+        elif method == "GET" and path == "/api/now-playing":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            send_json(self, hub.now_playing.get((query.get("app") or [""])[0]))
         elif method == "GET" and path == "/api/share-in/sources":
             send_json(self, {kind: receiver.info() for kind, receiver in hub.share_in.items()})
         elif method == "GET" and path == "/api/share-in/frame":

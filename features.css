@@ -1083,6 +1083,62 @@ button.secondary {
   outline: 2px solid var(--accent);
 }
 
+/* Now playing (now-playing-ui.js) */
+.now-playing-panel .panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.now-playing-panel.armed .triggers-arm {
+  color: var(--accent);
+  font-weight: 600;
+}
+.np-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 15px 12px;
+}
+.np-body p {
+  margin: 0;
+  padding: 0;
+}
+.np-body #now-playing-status:empty {
+  display: none;
+}
+.np-track {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.np-track.np-none {
+  color: var(--muted);
+  font-weight: 400;
+}
+.np-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+.np-body label:not([hidden]) {
+  display: grid;
+  gap: 4px;
+}
+.np-body label.np-check {
+  display: flex;
+  align-items: center;
+  align-self: center;
+}
+.np-row > input[type='text'] {
+  flex: 1 1 200px;
+}
+.np-body input[type='number'] {
+  width: 80px;
+}
+.now-playing-panel .trigger-row input[type='text'] {
+  flex: 1 1 160px;
+}
+
 /* Auto tempo reading (tempo-detect.js) */
 .ls-tempo {
   flex-wrap: wrap;

@@ -54,6 +54,10 @@ export function routeCommand(cmd, api) {
     case 'text':
       api.showText(cmd.text);
       return '';
+    case 'track':
+      if (!api.track || (!cmd.title && !cmd.artist)) return 'A track needs a title or an artist.';
+      api.track({ title: cmd.title, artist: cmd.artist, album: cmd.album });
+      return '';
     case 'tempo':
       if (!api.setTempo || !(cmd.bpm >= 20 && cmd.bpm <= 300)) return 'Tempo must be 20 to 300 BPM.';
       api.setTempo(cmd.bpm);
