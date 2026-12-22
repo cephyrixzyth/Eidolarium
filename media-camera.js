@@ -1,4 +1,5 @@
 import { isNdiChoice, NDI_PREFIX, openNdiStream } from './ndi-input.js';
+import { isPhoneChoice, openPhoneStream, onPhones, PHONE, phoneLabel } from './phone-camera.js';
 import { isShareChoice, openShareStream } from './share-input.js';
 const subscribers = new Set();
 const audioListeners = new Set();
@@ -138,6 +139,7 @@ export async function listCameras() {
 function requestVideo(choice) {
   if (isNdiChoice(choice)) return openNdiStream(choice.slice(NDI_PREFIX.length));
   if (isShareChoice(choice)) return openShareStream(choice);
+  if (isPhoneChoice(choice)) return openPhoneStream(choice);
   if (choice === 'screen') {
     if (!navigator.mediaDevices?.getDisplayMedia)
       throw new Error('Screen capture is not available in this browser.');
@@ -160,7 +162,7 @@ function requestVideo(choice) {
 // This is called only by the explicit Enable camera button.
 export async function enableCamera(choice = liveVideoChoice()) {
   if (stream || requesting) return;
-  if (!isNdiChoice(choice) && !isShareChoice(choice) && !navigator.mediaDevices?.getUserMedia)
+  if (!isNdiChoice(choice) && !isShareChoice(choice) && !isPhoneChoice(choice) && !navigator.mediaDevices?.getUserMedia)
     throw new Error('Camera input needs a secure localhost or HTTPS page and browser camera support.');
   const ticket = ++generation;
   requesting = true;
@@ -190,6 +192,7 @@ export async function enableCamera(choice = liveVideoChoice()) {
   } catch (e) {
     if (ticket !== generation) return;
     if (isNdiChoice(choice)) throw new Error(e.message || 'NDI input could not start.');
+    if (isPhoneChoice(choice)) throw e;
     if (isShareChoice(choice)) throw new Error(e.message || 'Spout or Syphon input could not start.');
     const note =
       e.name === 'NotAllowedError' && choice === 'screen'
@@ -208,3 +211,10 @@ export async function enableCamera(choice = liveVideoChoice()) {
   }
 }
 if (typeof window !== 'undefined') window.addEventListener('pagehide', stopCamera);
+
+// A phone that starts sending takes over at once where phones are the chosen
+// live video and a camera layer waits for it.
+onPhones(({ name, on }) => {
+  const choice = liveVideoChoice();
+  if (on && owners && !stream && !requesting && (choice === PHONE || phoneLabel(choice) === 'Phone: ' + name)) enableCamera(choice).catch(() => {});
+});
