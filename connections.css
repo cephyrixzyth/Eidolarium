@@ -308,3 +308,57 @@
   background: #fff;
   border-radius: 4px;
 }
+.cx-extra {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.cx-extra > * + * {
+  margin-top: 8px;
+}
+.cx-extra summary {
+  cursor: pointer;
+  width: max-content;
+}
+.cx-extra .cx-toolbar[hidden],
+.cx-toolbar[hidden],
+.cx-field[hidden] {
+  display: none;
+}
+.cx-extra select,
+#desk-universe,
+#desk-start,
+.cx-extra input[type='number'],
+#fixture-modes select {
+  padding: 5px 7px;
+  border: 1px solid #42483f;
+  border-radius: 5px;
+  background: var(--input);
+  color: var(--ink);
+}
+.cx-monitor {
+  width: 100%;
+  max-width: 640px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.cx-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.cx-fixture-head {
+  flex-wrap: wrap;
+}
+.cx-fixture {
+  min-width: 0;
+}
+.cx-fixture select {
+  max-width: 100%;
+}
+.cx-fixture-head button[aria-pressed='true'] {
+  color: #1b1a16;
+  background: var(--accent);
+  border-color: var(--accent);
+}

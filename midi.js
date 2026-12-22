@@ -526,6 +526,7 @@ export function mountMidi(host, actions = {}) {
         logMidi(bytes, 'MIDI clock and transport (tempo source)');
       } else {
         actions.onActivity?.();
+        actions.onMessage?.(bytes);
         const song = (bytes[0] & 0xf0) === 0x90 && bytes[2] > 0 ? actions.onNote?.(bytes[1]) : '';
         logMidi(bytes, song || router.receive(bytes));
       }
@@ -751,6 +752,10 @@ export function mountMidi(host, actions = {}) {
   lastState = connection.snapshot();
   paint();
   return {
+    /** Plays a recorded message as if it had just come in. */
+    replay(bytes) {
+      if (!disposed && !router.learning) router.receive(bytes);
+    },
     /** Call when the live scene changes ({ id, name } or null). */
     sceneChanged(scene) {
       if (disposed || (scene?.id === liveScene?.id && scene?.name === liveScene?.name)) return;
