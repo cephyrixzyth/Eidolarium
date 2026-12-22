@@ -1424,6 +1424,61 @@ button.secondary {
   background: repeating-conic-gradient(#2a2a2a 0 25%, #4a4a4a 0 50%) 0 0 / 16px 16px;
 }
 
+/* Show flow: setlist, running order, stage display and the run-through check */
+.setlist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 15px 12px;
+}
+.setlist button[aria-current='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#show-flow-host details {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+#show-flow-host summary {
+  cursor: pointer;
+  width: max-content;
+}
+#show-flow-host input[type='number'],
+#show-flow-host input[type='text'] {
+  width: 74px;
+  padding: 7px 9px;
+  color: var(--ink);
+  background: var(--input, #222723);
+  border: 1px solid var(--control-line, #6b7466);
+  border-radius: 4px;
+}
+#show-flow-host input.stage-message {
+  flex: 1;
+  min-width: 180px;
+}
+.run-report {
+  margin: 0 15px;
+  padding: 10px;
+  max-height: 320px;
+  overflow: auto;
+  font: 12px/1.5 var(--mono, ui-monospace, monospace);
+  background: var(--input, #222723);
+  border: 1px solid var(--line);
+}
+.cue-row.grouped {
+  margin-left: 28px;
+}
+.cue-row.called > :not(.cue-opts) {
+  opacity: 0.75;
+}
+.cue-song {
+  color: var(--accent);
+  font-size: 12px;
+}
+.cue-opts input.invalid {
+  outline: 1px solid #e05a5a;
+}
+
 /* Scene parameters and animations (scene-params-ui.js, param-animation-ui.js) */
 .scene-params-panel {
   margin-top: 16px;
@@ -1575,4 +1630,66 @@ button.secondary {
   .sp-xy {
     grid-column: auto;
   }
+}
+
+/* Schedule */
+.schedule-row {
+  padding-block: 6px;
+}
+#show-flow-host .schedule-row input[type='text'] {
+  width: 130px;
+}
+.schedule-days {
+  display: inline-flex;
+  gap: 3px;
+}
+.schedule-days button {
+  padding: 5px 7px;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.schedule-days button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+
+/* Timeline lanes, markers and cue sounds */
+.ct-lanes,
+.lane-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ct-lanes[hidden] {
+  display: none;
+}
+.ct-lanes input[type='number'],
+.ct-lanes input[type='text'],
+.ct-lanes select,
+.cue-sound input[type='number'] {
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--input, #222723);
+  border: 1px solid var(--control-line, #6b7466);
+  border-radius: 4px;
+}
+.ct-lanes input[type='number'],
+.cue-sound input[type='number'] {
+  width: 74px;
+}
+.ct-lanes input[type='text'] {
+  width: 130px;
+}
+.cue-sound {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }

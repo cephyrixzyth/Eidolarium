@@ -29,6 +29,9 @@ export function mountSceneMarks({
   addVariantCue,
   refreshGallery,
   notify,
+  scenes = () => [],
+  sceneName = () => '',
+  download,
 }) {
   const bar = el('div', 'sm-bar');
   bar.setAttribute('aria-label', 'Scene marks');
@@ -76,7 +79,30 @@ export function mountSceneMarks({
   bar.append(stars, color, skip, hotkey, playlist, toggleList, variations);
   host.append(bar);
 
+  // Ratings, labels and playlists as a file, for another computer or a backup.
+  const ratings = el('input');
+  Object.assign(ratings, { type: 'file', accept: '.json', hidden: true, id: 'ratings-file' });
+  bar.append(ratings);
+  ratings.onchange = async () => {
+    const file = ratings.files[0];
+    ratings.value = '';
+    if (!file) return;
+    try {
+      const { matched, missing } = marks.merge(await file.text(), scenes());
+      notify('Read the marks of ' + matched + (matched === 1 ? ' scene.' : ' scenes.') + (missing.length ? ' Not in this library: ' + missing.slice(0, 3).join(', ') + (missing.length > 3 ? ' and ' + (missing.length - 3) + ' more' : '') + '.' : ''));
+    } catch (e) {
+      notify(e.message);
+    }
+  };
   playlist.onchange = () => {
+    if (playlist.value === '__save') {
+      playlist.value = marks.active;
+      return download(new Blob([marks.file(sceneName)], { type: 'application/json' }), 'eidolarium ratings.json');
+    }
+    if (playlist.value === '__load') {
+      playlist.value = marks.active;
+      return ratings.click();
+    }
     if (playlist.value === '__new') {
       const name = prompt('Playlist name');
       playlist.value = marks.active;
@@ -138,6 +164,7 @@ export function mountSceneMarks({
     for (const name of marks.playlists()) playlist.append(new Option(name + ' (' + marks.playlist(name).length + ')', name));
     playlist.append(new Option('New playlist…', '__new'));
     if (marks.active) playlist.append(new Option('Delete this playlist', '__delete'));
+    playlist.append(new Option('Save ratings and playlists…', '__save'), new Option('Read a ratings file…', '__load'));
     playlist.value = marks.active;
     const inList = marks.active && marks.playlist(marks.active).includes(id);
     toggleList.textContent = inList ? '− Playlist' : '+ Playlist';

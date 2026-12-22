@@ -26,9 +26,24 @@ import {
   readShow,
 } from './project.js';
 import { icon, mountIcons } from './icons.js';
-import { mountShowClock, locateCue } from './show-clock.js';
-import { mountCueTimeline } from './cue-timeline.js';
+import { clockFromArtnet, clockLabel, elapsedToFrame, mountShowClock, locateCue, readClockOrigin } from './show-clock.js';
+import { createTimecodeOut, rateOf } from './timecode-out.js';
+import { defaultSchedule, findTarget, packSchedule } from './schedule.js';
+import { mountSchedule } from './schedule-ui.js';
+import { createProjectorRun } from './projector-run.js';
+import { createPlayLog } from './play-log.js';
+import { tidyNames } from './clean-names.js';
+import { carryLanes, createMarkWatch, findMark, laneValue, layoutLanes } from './show-lanes.js';
+import { createCueSounds } from './cue-sounds.js';
+import { audioOutputs } from './metronome.js';
+import { cueStarts, mountCueTimeline } from './cue-timeline.js';
 import { jumpNavigation, nextNavigation, startNavigation } from './cue-navigation.js';
+import {
+  createIdleWatch, createInterval, createJumpCounter, cueSpan, defaultFlow, endOfCue, followMoves, groupOf, inFlow, isGrouped, locateSong,
+  packFlow, runDelay, skipper, songAt, songsOf,
+} from './show-flow.js';
+import { mountShowFlow } from './show-flow-ui.js';
+import { cueCsv, cuesFromCsv, isCueSheet } from './cue-csv.js';
 import { createRehearsal, followTarget, midiBytes, oscArgs } from './show-control.js';
 import { defaultNetworkSettings } from './network-stream.js';
 import {
@@ -41,7 +56,10 @@ import {
   prepareClip,
   restoreClipFromAccount,
   snapshotStore,
+  soundBlob,
   storeClip,
+  storeMedia,
+  storeSound,
 } from './media-assets.js';
 import { coerceParam, createLiveParams, flatParams, fromUnitParam, unitParam } from './scene-params.js';
 import { mountSceneParams } from './scene-params-ui.js';
@@ -97,7 +115,7 @@ import { REMOTE_BLOCKED, createBridge, routeCommand } from './bridge-client.js';
 import { PRIORITY_ORDERS, SOURCE_LABELS, controlKey, createArbiter, mountOwnerBadge } from './control-priority.js';
 import { createVideoShare } from './video-share.js';
 import { createBodyControl } from './body-control.js';
-import { mountBridgeStatus, mountLights, mountProjectors } from './connections-ui.js';
+import { mountBridgeStatus, mountLights, mountProjectors, savedProjectors } from './connections-ui.js';
 import { TARGET as PERF_TARGET } from './performance-model.js';
 import { createPerformance } from './performance.js';
 import { createTabPresence } from './tab-presence.js';
@@ -161,6 +179,8 @@ const state = {
   sceneParams: {},
   animations: [],
   plan: defaultPlan(),
+  flow: defaultFlow(),
+  schedule: defaultSchedule(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
   playing: true,
@@ -211,6 +231,20 @@ function studioControl(key) {
   if (!t || (!PERF_TARGET.has(key) && (t.type !== 'range' || !/^(fx|look|playback)\./.test(key)))) return null;
   const value = key.startsWith('control.') ? state.controls[key.slice(8)] : key === 'perf.crossfader' ? perf.crossfader() : settings.get(key);
   return { min: t.min, max: t.max, value };
+}
+// The automation lanes at this moment of the show, as offsets like the animations.
+// A look that is not part of the plan (an interlude, a called cue) is left alone.
+let laid = null; // layoutLanes() of the cue list, until it changes
+const lanesNow = () => (laid ||= layoutLanes(state.cues));
+function runLanes(mods) {
+  if (cueIndex < 0 || comeBack || !inFlow(state.cues, cueIndex)) return;
+  const { lanes } = lanesNow();
+  if (!lanes.size) return;
+  const t = showSeconds();
+  for (const [id, points] of lanes) {
+    const c = studioControl(id);
+    if (c) mods.set(id, (mods.get(id) || 0) + laneValue(points, t) - c.value);
+  }
 }
 // Runs every animation for this frame. Studio controls the performance panel
 // knows get an offset, so LFOs still add to them; other settings are replaced.
@@ -372,6 +406,7 @@ function controlMods(now) {
   const beats = local?.beatInfo(now)?.beats;
   const { mods, fire } = seqClock(state.sequencer, beats);
   runAnimations(now, beats, mods);
+  runLanes(mods);
   for (const t of fire) runShowAction(t, 'Step sequencer');
   seqUi?.paint(now);
   return mods;
@@ -626,6 +661,8 @@ const showClock = mountShowClock({
     state.clockOrigin = value;
     changed();
   },
+  locateSong: (clock) => locateSong(state.cues, clock),
+  options: () => ({ freewheel: settings.get('timecode.freewheel'), offset: settings.get('timecode.inOffset') }),
   locate(hit, fromClock) {
     if (cueIndex !== hit.index || !fromClock)
       takeCue(hit.index, 0, startNavigation(hit.index), fromClock);
@@ -637,8 +674,9 @@ const showClock = mountShowClock({
   },
 });
 // Timeline on the Cue list page: locate, take and change holds by pointer.
+let timeline = null;
 function mountTimeline() {
-  mountCueTimeline($('cue-timeline'), {
+  timeline = mountCueTimeline($('cue-timeline'), {
     cues: () => state.cues,
     position: () => ({ index: cueIndex, elapsed: cueElapsed }),
     cueName: (i) => state.cues[i]?.label || sceneById(state.cues[i]?.scene)?.name || '',
@@ -673,8 +711,44 @@ function mountTimeline() {
         changed();
       }
     },
+    liveValue: (id) => studioControl(id)?.value ?? 0,
+    changed,
+    download,
+    async playSong(file) {
+      if (!state.cues.length) return notify('Add a cue first.');
+      const asset = await storeCueSound(file);
+      if (!asset) return;
+      state.cues[0].sound = { hash: asset.hash, name: asset.name, duration: asset.duration, carry: true };
+      renderCues();
+      changed();
+      notify(asset.name + ' plays from cue 1 and on under the cues after it.');
+    },
+    cutCues(markers, duration, name) {
+      try {
+        const cues = cuesFromMarkers(state.cues, markers, { fallbackScene: state.scene });
+        const last = cues.at(-1);
+        last.seconds = Math.min(3600, Math.max(1, Math.round(duration) - Math.round(markers.at(-1).time)));
+        for (const c of cues) if (!c.controls || !Object.keys(c.controls).length) c.controls = { ...state.controls };
+        carryLanes(state.cues, cues);
+        if (cueIndex >= 0) stopSequence();
+        state.cues = cues;
+        renderCues();
+        changed();
+        notify('Made ' + cues.length + ' cues from ' + name + '. Undo brings the old list back.');
+      } catch (e) {
+        notify(e.message);
+      }
+    },
     notify,
   });
+}
+async function storeCueSound(file) {
+  try {
+    return await storeSound(file);
+  } catch (e) {
+    notify(e.message);
+    return null;
+  }
 }
 const thumbCache = new Map();
 $('notice').addEventListener('click', () => {
@@ -735,6 +809,8 @@ function notify(message) {
   }, settings.get('ui.noticeSeconds') * 1000);
 }
 function showObject() {
+  const flow = packFlow(state.flow),
+    schedule = packSchedule(state.schedule);
   return {
     format: 'eidolarium',
     version: 1,
@@ -758,6 +834,8 @@ function showObject() {
     sceneParams: state.sceneParams,
     animations: state.animations,
     plan: state.plan,
+    ...(flow && { flow }),
+    ...(schedule && { schedule }),
   };
 }
 // Writes only when this tab has its own edits, so an untouched or stale tab
@@ -800,6 +878,7 @@ function persist(options, { quiet = false } = {}) {
 // Live moves (sliders, macros, MIDI) save after a longer pause, in idle time, so
 // a large show is not rewritten mid-gesture. Leaving the page still saves at once.
 function changed({ live = false } = {}) {
+  laid = null;
   if (cueHistory.track(state.cues)) syncUndo();
   autosave.touch();
   if (titleStatus.status !== 'failed') titleStatus.set('pending');
@@ -914,7 +993,7 @@ async function exportShow({ media = 'auto' } = {}) {
 async function openPackage(file, rev) {
   notify('Opening the show package…');
   const isCurrent = () => rev === showRevision;
-  const result = await unpackShow(file, (clip, hash) => storeClip(clip, hash, { isCurrent }), {
+  const result = await unpackShow(file, (clip, hash) => storeMedia(clip, hash, { isCurrent }), {
     acceptShow: (text) => openShow(text, rev),
     isCurrent,
   });
@@ -973,12 +1052,12 @@ let lastAudio = null;
 // file is offered as a replacement for every place the missing clip is used.
 function relinkClip({ hash, name }, item) {
   const input = document.createElement('input');
-  Object.assign(input, { type: 'file', accept: 'video/*,.mp4,.webm,.ogv,.avi' });
+  Object.assign(input, { type: 'file', accept: 'video/*,audio/*,.mp4,.webm,.ogv,.avi' });
   input.onchange = async () => {
     const file = input.files[0];
     if (!file) return;
     try {
-      await storeClip(file, hash);
+      await storeMedia(file, hash);
       notify(name + ' is relinked.');
       checkShow();
     } catch (error) {
@@ -996,7 +1075,7 @@ function relinkClip({ hash, name }, item) {
 }
 async function replaceClip(hash, file) {
   try {
-    const asset = await storeClip(file);
+    const asset = await storeMedia(file);
     const swap = (value) => {
       if (!value || typeof value !== 'object') return;
       if (Array.isArray(value)) return value.forEach(swap);
@@ -1252,11 +1331,11 @@ function takePrepared(scene, controls) {
 }
 // The cue that comes after the current one: its jump target, or the next in order.
 function forwardNavigation() {
-  const target = followTarget(state.cues[cueIndex], state.cues.length);
-  return target === null
-    ? nextNavigation(cueNavigation, state.cues.length, state.cueOrder, 1)
-    : jumpNavigation(cueNavigation, target);
+  return jumping()
+    ? jumpNavigation(cueNavigation, followTarget(state.cues[cueIndex], state.cues.length))
+    : nextNavigation(cueNavigation, state.cues.length, state.cueOrder, 1, Math.random, skipper(state.cues));
 }
+const jumping = () => followTarget(state.cues[cueIndex], state.cues.length) !== null && jumps.ready(state.cues[cueIndex], cueIndex);
 function warmNextCue() {
   if (prepareTask || cueIndex < 0 || !state.playing || !settings.get('playback.prewarm')) return;
   const cue = state.cues[cueIndex];
@@ -1310,6 +1389,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
 function stopSequence() {
   dropPrepared();
   takes.cancel();
+  clearFlow();
   showClock.disarm();
   cueIndex = -1;
   cueElapsed = 0;
@@ -1321,10 +1401,13 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   if (!fromClock) showClock.disarm();
   const cue = state.cues[index],
     scene = sceneById(cue.scene);
+  // Taken by hand, a grouped cue only does its own part; the running cue stays.
+  if (isGrouped(state.cues, index)) return runCueSends(cue, index);
   takes.cancel();
   fade = cueFade(cue, fade, state.fade);
   const how = fromClock ? 'clock' : takeHow;
   takeHow = 'go';
+  leaveFlow(index);
   try {
     // A trigger-only cue keeps the look on screen and only sends its messages.
     if (!cue.keepLook) selectScene(scene, cue.controls, fade, cue);
@@ -1346,17 +1429,555 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   cueFadeSeconds = state.playing && !cue.keepLook ? fade : 0;
   syncSequence();
   announce('Cue ' + (index + 1) + (cue.label ? ', ' + cue.label : '') + ': ' + (scene?.name || '') + ' live.');
-  runCueSends(cue, index);
+  if (!returning) {
+    runCueSends(cue, index);
+    for (const i of groupOf(state.cues, index))
+      groupTimers.push(setTimeout(() => runCueSends(state.cues[i], i), (state.cues[i].preWait || 0) * 1000));
+  }
+  cueSounds.take(cue.sound);
+  soundMark = 0;
+  if (cue.sound && settings.get('cues.soundVisuals')) hearCueSounds();
+  markWatch.reset(inFlow(state.cues, index) ? cueStarts(state.cues).starts[index] : null);
   animClock.cue();
-  if (rehearsing) {
-    rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds);
+  if (cue.bpm) settings.set('tempo.bpm', cue.bpm);
+  logPlay();
+  // An interlude, an attract cue and the way back are not part of the plan.
+  if (rehearsing && !returning) {
+    rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds, (i) => !inFlow(state.cues, i));
     renderRehearsal();
   }
+}
+// ── Show flow: the end of the list, songs, interludes and the attract cue ──
+let returning = false, // Going back to an interrupted cue: its messages were already sent.
+  flowHeld = false, // The timer is held because a song or the list is over, not by the operator.
+  ended = '', // '', 'hold' or 'black' once the list is over.
+  comeBack = null, // What an interlude or the attract cue interrupted.
+  runStart = null,
+  stageMessage = '',
+  flowUi = null,
+  groupTimers = [];
+const jumps = createJumpCounter(),
+  interlude = createInterval(),
+  idleWatch = createIdleWatch(performance.now());
+function clearFlow() {
+  groupTimers.forEach(clearTimeout);
+  groupTimers = [];
+  jumps.reset();
+  interlude.reset();
+  flowHeld = false;
+  ended = '';
+  comeBack = null;
+  runStart = null;
+  markWatch.reset();
+  markJumps.clear();
+  cueSounds.stop();
+  playLog.end();
+}
+// A cue is about to be taken: whatever the last one was waiting for is over.
+function leaveFlow(index) {
+  groupTimers.forEach(clearTimeout);
+  groupTimers = [];
+  if (flowHeld) cueHeld = false;
+  if (ended === 'black' && local?.fadedOut) local.toggleFadeBlack();
+  if (cueIndex < 0 || ended) runStart = { index, at: performance.now() };
+  flowHeld = markHeld = false;
+  ended = '';
+  comeBack = null;
+}
+function holdHere(message) {
+  cueHeld = flowHeld = true;
+  syncSequence();
+  if (message) notify(message);
+}
+function finishShow(black) {
+  if (black && !local.fadedOut) local.toggleFadeBlack();
+  ended = black ? 'black' : 'hold';
+  holdHere('The cue list is over. Go starts it again.');
+}
+const flowEnd = (manual) =>
+  endOfCue(state.cues, cueIndex, { end: state.flow.end, order: state.cueOrder, visited: cueNavigation.visited, manual, jumping: jumping() });
+// The running cue's time is up.
+function cueDone() {
+  const cue = state.cues[cueIndex];
+  if (comeBack?.kind === 'interlude') return goBack();
+  // An attract cue outside the running order plays on until somebody comes back.
+  const step = comeBack?.kind === 'idle' && cue.skip ? { kind: 'repeat' } : flowEnd(false);
+  if (step.kind === 'finish') return finishShow(step.black);
+  if (step.kind === 'hold') return holdHere();
+  const attract = comeBack?.kind === 'idle' ? comeBack : null;
+  if (step.kind === 'cue') {
+    takeHow = 'jump';
+    takeCue(step.index);
+  } else if (step.kind === 'next') stepCue(1, state.fade, { manual: false });
+  else {
+    cueElapsed = 0;
+    mixer.active.locate(time, 0);
+    if (!attract) runCueSends(cue, cueIndex);
+  }
+  // An attract list goes on from cue to cue and still remembers the way back.
+  if (attract) comeBack = attract;
+}
+function interrupt(kind, index) {
+  if (!state.cues[index] || isGrouped(state.cues, index)) return;
+  const saved = {
+    kind, cueIndex, elapsed: cueElapsed, held: cueHeld, flowHeld, ended, navigation: cueNavigation, runStart,
+    scene: state.scene, controls: { ...state.controls },
+  };
+  const logging = rehearsing;
+  rehearsing = false;
+  try {
+    takeCue(index, state.fade, { ...cueNavigation, current: index });
+  } finally {
+    rehearsing = logging;
+  }
+  comeBack = saved;
+  updateCountdown();
+}
+function goBack() {
+  const back = comeBack;
+  comeBack = null;
+  if (!back) return;
+  if (back.cueIndex < 0) {
+    const scene = sceneById(back.scene);
+    if (scene) selectScene(scene, back.controls, state.fade);
+    return stopSequence();
+  }
+  returning = true;
+  try {
+    takeHow = 'jump';
+    takeCue(back.cueIndex, state.fade, back.navigation);
+  } finally {
+    returning = false;
+  }
+  if (back.ended) return finishShow(back.ended === 'black');
+  runStart = back.runStart;
+  cueElapsed = back.elapsed;
+  mixer.active.locate(time, back.elapsed);
+  cueHeld = back.held;
+  flowHeld = back.flowHeld;
+  syncSequence();
+}
+// ── Timeline markers and cue sounds ──
+const markWatch = createMarkWatch();
+const markJumps = new Map(); // how often each counted jump has been made
+let markHeld = false, // The list waits for Go at a marker.
+  soundMark = 0; // where the running cue was on the last frame
+const cueSounds = createCueSounds({ load: soundBlob, notify });
+function marksTick() {
+  if (cueIndex < 0 || comeBack || ended || showClock.following || !state.playing || !inFlow(state.cues, cueIndex)) return markWatch.reset();
+  if (cueHeld || takes.pending) return;
+  const { marks } = lanesNow();
+  if (!marks.length) return;
+  for (const m of markWatch.pass(showSeconds(), marks)) {
+    if (m.action === 'stop') {
+      stopSequence();
+      return notify('Marker "' + m.name + '" stopped the cue list.');
+    }
+    if (m.action === 'hold') {
+      markHeld = true;
+      holdHere('Waiting at "' + m.name + '". Go carries on.');
+      return;
+    }
+    if (m.action !== 'jump') continue;
+    const goal = findMark(marks, m.to);
+    if (!goal || goal === m) continue;
+    const id = m.cue + ':' + m.index;
+    const made = markJumps.get(id) || 0;
+    if (m.times && made >= m.times) {
+      markJumps.delete(id);
+      continue;
+    }
+    if (goal.cue !== cueIndex) {
+      takeHow = 'jump';
+      takeCue(goal.cue, state.fade);
+    }
+    markJumps.set(id, made + 1);
+    cueElapsed = state.cues[goal.cue].marks[goal.index].t;
+    mixer.active.locate(time, cueElapsed);
+    dirty = true;
+    markWatch.reset(goal.t + 0.001);
+    updateCountdown();
+    return;
+  }
+}
+// Keeps the cue timer and its sound together. The sound leads, so a stutter in
+// the picture never shows as a skip in the music; a locate or timecode moves it.
+function soundTick(dt) {
+  const cue = state.cues[cueIndex];
+  const waiting = cueHeld && (!flowHeld || markHeld);
+  cueSounds.pause(!state.playing || waiting);
+  if (cue?.sound && !cue.sound.loop) {
+    const at = cueSounds.elapsed;
+    const jumped = Math.abs(cueElapsed - soundMark) > 0.5;
+    if (jumped || (showClock.following && at !== null && Math.abs(at - cueElapsed) > 0.25)) cueSounds.locate(cueElapsed);
+    else if (!showClock.following && !cueHeld && state.playing && at !== null && Math.abs(at - cueElapsed) > 0.05 && Math.abs(at - cueElapsed) < 5) cueElapsed = at;
+  }
+  cueSounds.tick();
+  if (cueIndex >= 0 && state.playing && !cueHeld && !showClock.following) cueElapsed += dt;
+  soundMark = cueElapsed;
+}
+async function hearCueSounds() {
+  if (heardSounds?.active) return;
+  try {
+    heardSounds = cueSounds.stream();
+    if (await signal.useShared(heardSounds)) {
+      $('audio-status') && ($('audio-status').textContent = 'Listening to the cue sounds.');
+    }
+  } catch (e) {
+    notify('Cue sounds: ' + e.message);
+  }
+}
+let heardSounds = null;
+function flowTick(dt, stamp) {
+  marksTick();
+  const running = cueIndex >= 0 && state.playing && !cueHeld && !showClock.following;
+  if (running && !comeBack && !takes.pending && cueIndex !== state.flow.interlude.cue && interlude.tick(dt, state.flow.interlude.minutes))
+    interrupt('interlude', state.flow.interlude.cue);
+  const attract = comeBack?.kind === 'idle';
+  const heard = !['off', 'pulse', 'test'].includes(signal.mode) && (lastAudio?.level || 0) > 0.08;
+  // A list that runs on its own, a deliberate blackout or a pause is not an idle studio.
+  const busy =
+    !attract &&
+    ((running && state.cues[cueIndex].advance !== 'manual') || state.blackout || !state.playing || (local.fadedOut && !ended) || showClock.following);
+  if (heard || busy || benchmarking) return noteActivity(stamp);
+  if (idleWatch.tick(stamp, state.flow.idle.minutes)) interrupt('idle', state.flow.idle.cue);
+}
+function noteActivity(stamp = performance.now()) {
+  if (!idleWatch.active(stamp) || comeBack?.kind !== 'idle') return;
+  try {
+    goBack();
+  } catch (e) {
+    notify(e.message);
+  }
+}
+for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, () => noteActivity(), { capture: true, passive: true });
+function takeSong(k) {
+  const song = songsOf(state.cues)[k];
+  if (!song) return false;
+  if (!state.playing) togglePlay();
+  takeCue(song.start);
+  return true;
+}
+function stepSong(direction) {
+  const songs = songsOf(state.cues);
+  if (!songs.length) return notify('No cue starts a song yet. Name one under the gear button of a cue.');
+  const at = songAt(songs, cueIndex);
+  takeSong(at < 0 ? (direction > 0 ? 0 : songs.length - 1) : Math.min(songs.length - 1, Math.max(0, at + direction)));
+}
+const cueTitle = (i) => state.cues[i]?.label || sceneById(state.cues[i]?.scene)?.name || 'Cue ' + (i + 1);
+// The cue that Go would bring, or null at the end of the show or when a shuffle has not picked yet.
+function nextUp() {
+  if (cueIndex >= 0 && comeBack) return comeBack.cueIndex;
+  if (state.cueOrder === 'shuffle' && !jumping()) return prepared?.navigation?.current ?? null;
+  if (cueIndex >= 0 && !ended && flowEnd(true).kind === 'finish') return null;
+  return forwardNavigation()?.current ?? null;
+}
+// What the stage display shows. Whole seconds, so it is sent once a second.
+function stageState() {
+  const { starts } = cueStarts(state.cues);
+  const cue = state.cues[cueIndex];
+  const songs = songsOf(state.cues);
+  return {
+    index: cueIndex,
+    next: nextUp(),
+    song: songs[songAt(songs, cueIndex)]?.name || '',
+    left: cue ? Math.max(0, Math.ceil(cue.seconds - cueElapsed)) : 0,
+    held: cueHeld,
+    waits: cue?.advance === 'manual' || !!ended,
+    late:
+      cue && runStart && !comeBack && !ended && state.cueOrder === 'ordered'
+        ? runDelay(state.cues, runStart.index, cueIndex, cueElapsed, (performance.now() - runStart.at) / 1000)
+        : null,
+    message: stageMessage,
+    rundown: state.cues.map((c, i) => ({
+      name: cueTitle(i), song: c.song, notes: c.notes, starts: starts[i], seconds: cueSpan(state.cues, i), waits: c.advance === 'manual' || undefined,
+    })),
+  };
+}
+// ── Unattended shows: the schedule, its projectors and the play log ──
+let scheduleUi = null;
+// Switches of this computer. They are kept out of the settings, so a rig file or
+// a settings profile cannot start a schedule somewhere else.
+const localSwitch = (key) => ({
+  get: () => localStorage.getItem(key) === 'on',
+  set(on) {
+    try {
+      if (on) localStorage.setItem(key, 'on');
+      else localStorage.removeItem(key);
+    } catch (e) {
+      notify('This browser cannot store that choice.');
+    }
+  },
+});
+const scheduleArmed = localSwitch('eidolarium.schedule-armed.v1'),
+  playLogging = localSwitch('eidolarium.play-logging.v1');
+const playLog = createPlayLog({ onError: (e) => notify('Play log: ' + (e?.message || 'the browser could not store it')) });
+const projectorRun = createProjectorRun({
+  projectors: savedProjectors,
+  async ask({ host, port, password }, command) {
+    try {
+      return await (await bridge.post('/api/pjlink', JSON.stringify({ host, port, password, command }))).json();
+    } catch (e) {
+      return { ok: false, message: 'the launcher did not answer' };
+    }
+  },
+  log: (message) => notify('Projector: ' + message),
+});
+function runScheduled({ action, target, name, late }) {
+  const title = name || target;
+  if (action === 'warm') {
+    notify('Schedule: projectors are warming up for ' + (title || 'the show') + '.');
+    return projectorRun.warm();
+  }
+  if (action === 'stop') {
+    // Already dark? Then only the projectors are left to do.
+    if (!local.fadedOut) local.toggleFadeBlack();
+    setTimeout(() => {
+      if (local.fadedOut) stopSequence();
+    }, settings.get('playback.fadeBlackSeconds') * 1000 + 200);
+    notify('Schedule: the show is closed.');
+    return state.schedule.warmup ? projectorRun.close() : undefined;
+  }
+  if (!state.cues.length) return notify('Schedule: the cue list is empty, so nothing was started.');
+  const songs = songsOf(state.cues);
+  const hit = findTarget(target, state.cues, songs, cueTitle);
+  if (action === 'cue' && hit.missing) return notify('Schedule: there is no song or cue called "' + target + '".');
+  try {
+    if (!state.playing) togglePlay();
+    if (state.blackout) blackout();
+    if (local.fadedOut) local.toggleFadeBlack();
+    if (hit.whole) {
+      stopSequence();
+      stepCue(1, state.fade, { immediate: true });
+    } else takeCue(hit.index);
+    if (action === 'start' && state.schedule.warmup) projectorRun.open();
+    notify('Schedule: ' + (late ? 'opened late with ' : 'started ') + (hit.whole ? 'the cue list' : cueTitle(hit.index)) + '.');
+  } catch (e) {
+    notify('Schedule: ' + e.message);
+  }
+}
+function logPlay() {
+  if (!playLogging.get()) return;
+  const cue = state.cues[cueIndex];
+  if (!cue) return playLog.end();
+  const songs = songsOf(state.cues);
+  playLog.start({
+    start: Date.now(), show: $('show-name').value.trim(), song: songs[songAt(songs, cueIndex)]?.name || '', cue: cueIndex + 1,
+    name: cue.label || '', scene: sceneById(cue.keepLook ? state.scene : cue.scene)?.name || '', outputs: projection.getSummary().open,
+    note: state.blackout ? 'in blackout' : comeBack?.kind === 'idle' ? 'attract' : '',
+  });
+}
+// ── Timecode output ──
+const showSeconds = () => (cueIndex < 0 ? 0 : cueStarts(state.cues).starts[cueIndex] + Math.min(cueElapsed, state.cues[cueIndex]?.seconds || 0));
+const timecodeOut = createTimecodeOut({
+  options: () => ({
+    midi: settings.get('timecode.outMidi'), midiPort: settings.get('timecode.midiPort'), ltc: settings.get('timecode.outLtc'), device: settings.get('timecode.device'),
+    rate: settings.get('timecode.outRate'), offset: settings.get('timecode.outOffset'), level: settings.get('timecode.outLevel'),
+  }),
+  position() {
+    if (settings.get('timecode.outSource') === 'clock') {
+      const d = new Date();
+      return { running: true, seconds: d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000 };
+    }
+    // An interlude or attract cue is outside the plan, so the code waits for the way back.
+    return { running: cueIndex >= 0 && state.playing && !cueHeld && !comeBack && !ended && !state.cues[cueIndex].skip && showSeconds() < cueEnd(), seconds: showSeconds() };
+  },
+  origin: () => (settings.get('timecode.outSource') === 'clock' ? '00:00:00:00' : state.clockOrigin),
+  midiOutputs: async () => [...(await midiAccess()).outputs.values()],
+  notify,
+  onState(message, clock) {
+    const text = message || (clock ? 'Sending ' + clockLabel(clock) : '');
+    if ($('timecode-state') && $('timecode-state').textContent !== text) $('timecode-state').textContent = text;
+  },
+});
+// A cue that waits for Go stops the code at the end of its hold, like a held cue.
+const cueEnd = () => cueStarts(state.cues).starts[cueIndex] + (state.cues[cueIndex]?.seconds || 0);
+function mountSoundPanel() {
+  const box = node('details');
+  box.id = 'cue-sounds';
+  const row = node('div', 'cue-settings');
+  const device = node('select');
+  device.id = 'cue-sound-device';
+  const label = node('label', null, 'Play through ');
+  label.append(device);
+  const hear = node('button', 'secondary', 'Let the visuals listen');
+  hear.type = 'button';
+  hear.title = 'Makes the cue sounds the audio input';
+  hear.onclick = hearCueSounds;
+  row.append(label, hear);
+  box.append(node('summary', null, 'Cue sounds'), node('p', 'cue-note', 'Choose a sound file for a cue under its gear button. A sound follows its cue: it pauses, holds and jumps with it.'), row);
+  $('show-flow-host').append(box);
+  const fill = async () => {
+    const list = await audioOutputs().catch(() => []);
+    const chosen = settings.get('cues.soundDevice');
+    device.replaceChildren(new Option('Default audio output', ''), ...list.filter((d) => d.id && d.id !== 'default').map((d) => new Option(d.label, d.id)));
+    if (chosen && ![...device.options].some((o) => o.value === chosen)) device.append(new Option('Not connected now', chosen));
+    device.value = chosen;
+  };
+  device.onchange = () => settings.set('cues.soundDevice', device.value);
+  const apply = () => cueSounds.configure({ device: settings.get('cues.soundDevice'), level: settings.get('cues.soundLevel') });
+  box.ontoggle = fill;
+  settings.subscribe((keys) => keys.some((k) => k.startsWith('cues.sound')) && (apply(), fill()));
+  apply();
+  fill();
+}
+function mountTimecodeOut() {
+  const host = $('timecode-out');
+  const choose = (id, key, first) => {
+    const pick = node('select');
+    pick.id = id;
+    pick.append(new Option(first, ''));
+    pick.onchange = () => settings.set(key, pick.value);
+    return pick;
+  };
+  const toggle = (id, key, text) => {
+    const box = node('input');
+    box.type = 'checkbox';
+    box.id = id;
+    box.onchange = () => settings.set(key, box.checked);
+    const label = node('label');
+    label.append(box, ' ' + text);
+    return [label, box];
+  };
+  const [midiLabel, midiOn] = toggle('timecode-midi', 'timecode.outMidi', 'Send MIDI timecode to'),
+    [ltcLabel, ltcOn] = toggle('timecode-ltc', 'timecode.outLtc', 'Send LTC audio to');
+  const port = choose('timecode-midi-port', 'timecode.midiPort', 'Every MIDI output'),
+    device = choose('timecode-device', 'timecode.device', 'Default audio output');
+  port.setAttribute('aria-label', 'MIDI output for timecode');
+  device.setAttribute('aria-label', 'Audio output for LTC');
+  const status = node('span');
+  status.id = 'timecode-state';
+  host.append(midiLabel, port, ltcLabel, device, status);
+  const fill = (pick, key, list) => {
+    const chosen = settings.get(key);
+    pick.replaceChildren(pick.options[0], ...list.map(([id, name]) => new Option(name, id)));
+    if (chosen && !list.some(([id]) => id === chosen)) pick.append(new Option('Not connected now', chosen));
+    pick.value = chosen;
+  };
+  async function ports() {
+    if (settings.get('timecode.outMidi')) fill(port, 'timecode.midiPort', await midiAccess().then((a) => [...a.outputs.values()].map((x) => [x.id, x.name || 'MIDI output']), () => []));
+    const devices = (await navigator.mediaDevices?.enumerateDevices?.().catch(() => [])) || [];
+    fill(device, 'timecode.device', devices.filter((d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default').map((d, i) => [d.deviceId, d.label || 'Output ' + (i + 1)]));
+  }
+  const sync = () => {
+    midiOn.checked = settings.get('timecode.outMidi');
+    ltcOn.checked = settings.get('timecode.outLtc');
+    ports();
+    timecodeOut.apply();
+  };
+  settings.subscribe((keys) => keys.some((k) => k.startsWith('timecode.')) && sync());
+  // A browser starts sound only once somebody has clicked in the page.
+  window.addEventListener('pointerdown', () => settings.get('timecode.outLtc') && timecodeOut.apply(), { once: true });
+  sync();
+}
+// Run-through check: a cue on a deck of its own, away from the program.
+function drawn(deck, probe) {
+  // Reading a pixel back waits until the graphics chip has really finished.
+  probe.drawImage(deck.canvas, 0, 0, 8, 8);
+  probe.getImageData(0, 0, 1, 1);
+}
+const cueClips = (cue) => {
+  const asset = state.assets.find((a) => a.id === cue.scene);
+  return asset ? clipReferences({ assets: [packAsset(asset)] }) : [];
+};
+function beginRunCheck() {
+  if (cueIndex >= 0 && state.playing && !cueHeld) throw new Error('Stop the cue list before checking it.');
+  const probe = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }).getContext('2d', { willReadFrequently: true });
+  return {
+    fps: Number(settings.get('playback.fpsCap')) || 60,
+    async measure(cue) {
+      const scene = sceneById(cue.scene);
+      if (!scene) throw new Error('its scene is no longer in this show');
+      const start = performance.now();
+      for (const clip of cueClips(cue)) {
+        const record = await getClipRecord(clip.hash);
+        if (!record) continue;
+        const player = openClip(record.blob);
+        try {
+          await player.ready;
+        } finally {
+          player.dispose();
+        }
+      }
+      const deck = create(scene, state.resolution, cue.controls);
+      try {
+        drawn(deck, probe);
+        const readyMs = performance.now() - start;
+        const times = [];
+        for (let i = 0; i < 30; i++) {
+          await new Promise((done) => setTimeout(done, 0));
+          const t = performance.now();
+          deck.render(time + i / 60, signal.sample(time));
+          drawn(deck, probe);
+          times.push(performance.now() - t);
+        }
+        return { readyMs, times };
+      } finally {
+        deck.dispose();
+      }
+    },
+    async missing(cue) {
+      const names = [];
+      for (const clip of cueClips(cue)) if (!(await getClipRecord(clip.hash))) names.push(clip.name);
+      return names;
+    },
+  };
+}
+function mountFlow() {
+  flowUi = mountShowFlow($('show-flow-host'), $('setlist'), {
+    cues: () => state.cues,
+    flow: () => state.flow,
+    cueName: cueTitle,
+    current: () => cueIndex,
+    changed,
+    takeSong(k) {
+      try {
+        takeSong(k);
+      } catch (e) {
+        notify(e.message);
+      }
+    },
+    stageAddress: () => bridge?.status().info?.remote?.addresses?.[0] || '',
+    sendMessage: (text) => (stageMessage = text.slice(0, 200)),
+    message: () => stageMessage,
+    check: { begin: beginRunCheck },
+    notify,
+    download,
+    showName: () => $('show-name').value.trim(),
+  });
+  flowUi.render();
+  scheduleUi = mountSchedule($('show-flow-host'), {
+    get: () => state.schedule,
+    changed,
+    names: () => [...songsOf(state.cues).map((s) => s.name), ...state.cues.map((_, i) => cueTitle(i))],
+    armed: scheduleArmed.get,
+    setArmed: scheduleArmed.set,
+    logging: playLogging.get,
+    setLogging(on) {
+      playLogging.set(on);
+      if (on) logPlay();
+      else playLog.end();
+    },
+    playLog,
+    // With the launcher, its one tab in charge; without it, a tab that is alone.
+    ready: () => document.documentElement.dataset.studio === 'ready' && !benchmarking && (bridge?.available ? bridge.lead : !presence.others()),
+    run: runScheduled,
+    download,
+    notify,
+  });
+  mountTimecodeOut();
+  mountSoundPanel();
+  settings.subscribe((keys) => {
+    if (!keys.includes('ui.cleanNames')) return;
+    renderGallery();
+    renderCues();
+  });
 }
 // ── Show control: what a cue sends when it is taken, and the rehearsal log ──
 let takeHow = 'go',
   rehearsing = false,
   midiOut = null;
+const midiAccess = () => (midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess() : Promise.reject(new Error('MIDI is unavailable in this browser.')));
 const rehearsal = createRehearsal();
 async function sendCueMessage(send, index) {
   const where = 'Cue ' + (index + 1) + ': ';
@@ -1365,8 +1986,7 @@ async function sendCueMessage(send, index) {
       const r = await bridge?.sendOsc({ address: send.address, args: oscArgs(send.args), host: send.host, port: send.port });
       if (!r?.ok) notify(where + (r?.error || 'OSC needs the launcher.'));
     } else if (send.kind === 'midi') {
-      midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess() : Promise.reject(new Error('MIDI is unavailable in this browser.'));
-      const access = await midiOut;
+      const access = await midiAccess();
       const outs = [...access.outputs.values()];
       if (!outs.length) notify(where + 'no MIDI output is connected.');
       for (const out of outs) out.send(midiBytes(send));
@@ -1380,22 +2000,33 @@ async function sendCueMessage(send, index) {
 }
 function runCueSends(cue, index) {
   for (const send of cue.sends || []) sendCueMessage(send, index);
+  if (cue.sound && isGrouped(state.cues, index)) cueSounds.also(cue.sound);
 }
 // Manual Go waits for the next beat or bar when Settings › Cues quantises Go;
 // a cue's pre-wait delays its take however it was triggered.
 function stepCue(direction, fade = state.fade, { manual = false, immediate = false } = {}) {
+  if (direction > 0 && manual && markHeld) {
+    markHeld = flowHeld = cueHeld = false;
+    return syncSequence();
+  }
+  if (direction > 0 && manual && cueIndex >= 0 && !ended) {
+    if (comeBack?.kind === 'interlude') return goBack();
+    const step = flowEnd(true);
+    if (step.kind === 'finish') return finishShow(step.black);
+  }
   // Use the warmed-up proposal so a shuffled show plays the cue that was prepared.
   const next =
     direction > 0 && prepared?.from === cueNavigation && prepared.navigation
       ? prepared.navigation
       : direction > 0
         ? forwardNavigation()
-        : nextNavigation(cueNavigation, state.cues.length, state.cueOrder, direction);
+        : nextNavigation(cueNavigation, state.cues.length, state.cueOrder, direction, Math.random, skipper(state.cues));
   if (!next) return;
   const cue = state.cues[next.current];
-  const how = state.cueOrder === 'shuffle' && direction > 0 ? 'shuffle' : manual ? 'go' : direction < 0 ? 'back' : followTarget(state.cues[cueIndex], state.cues.length) !== null ? 'jump' : state.cues[cueIndex]?.advance === 'follow' ? 'follow' : 'timer';
+  const how = state.cueOrder === 'shuffle' && direction > 0 ? 'shuffle' : manual ? 'go' : direction < 0 ? 'back' : jumping() ? 'jump' : state.cues[cueIndex]?.advance === 'follow' ? 'follow' : 'timer';
   const take = () => {
     takeHow = how;
+    if (direction > 0) jumps.leave(state.cues[cueIndex], cueIndex, how === 'jump');
     takeCue(next.current, fade, next);
   };
   if (immediate) return take();
@@ -1423,6 +2054,7 @@ function syncSequence() {
       if (i === cueIndex) row.setAttribute('aria-current', 'true');
       else row.removeAttribute('aria-current');
     });
+  flowUi?.renderSongs();
   updateCountdown();
 }
 function updateCountdown() {
@@ -1439,6 +2071,12 @@ function updateCountdown() {
   const waiting = takes.status();
   const full = waiting
     ? (status ? status + ' · ' : '') + waiting
+    : ended
+    ? 'The list is over · Go starts it again'
+    : cue && comeBack
+    ? status + (comeBack.kind === 'idle' ? ' · attract' : ' · interlude, then back to cue ' + (comeBack.cueIndex + 1))
+    : flowHeld
+    ? 'Cue ' + (cueIndex + 1) + ' of ' + state.cues.length + ' · end of the song, waiting for Go'
     : cue?.advance === 'manual'
       ? status.replace(/\d+ s remaining( · held)?/, 'waiting for Go')
       : cue?.advance === 'follow'
@@ -1466,7 +2104,16 @@ function actionButton(label, ico, fn) {
   b.addEventListener('click', fn);
   return b;
 }
+// Puts the cues in a new order, or leaves some out; jumps follow their cue.
+function moveCues(order) {
+  const old = state.cues;
+  state.cues = order.map((i) => old[i]);
+  followMoves(state.cues, state.flow, order);
+}
 function renderCues() {
+  laid = null;
+  timeline?.render();
+  flowUi?.render();
   nowPlayingUi?.render();
   $('cue-badge').textContent = state.cues.length;
   $('cue-empty').hidden = state.cues.length > 0;
@@ -1474,6 +2121,8 @@ function renderCues() {
     const row = node('li', 'cue-row'),
       name = sceneById(c.scene).name;
     if (c.color) row.dataset.color = c.color;
+    row.classList.toggle('grouped', isGrouped(state.cues, i));
+    row.classList.toggle('called', !!c.skip);
     labelTarget(row, () => ({
       title: 'Cue ' + (i + 1),
       name: c.label || '',
@@ -1505,7 +2154,8 @@ function renderCues() {
       const { intensity, scale, motion, hue } = c.controls;
       look.textContent = (c.label ? name + ' · ' : '') + 'Intensity ' + percent(intensity) +
         ' · Scale ' + percent(scale) + ' · Motion ' + percent(motion) +
-        ' · Hue ' + Math.round(hue * 360) + '°';
+        ' · Hue ' + Math.round(hue * 360) + '°' +
+        (isGrouped(state.cues, i) ? ' · runs with the cue above' : c.skip ? ' · only when called' : '');
     };
     describeLook();
     label.onchange = () => {
@@ -1515,6 +2165,7 @@ function renderCues() {
       describeLook();
       changed();
     };
+    if (c.song) identity.append(node('span', 'cue-song', 'Song: ' + c.song));
     identity.append(label, look);
     const play = actionButton('Run from ' + name, 'play', () => {
       try {
@@ -1541,7 +2192,9 @@ function renderCues() {
     hold.append(sec, ' s');
     const move = (direction) => {
       stopSequence();
-      [state.cues[i], state.cues[i + direction]] = [state.cues[i + direction], state.cues[i]];
+      const order = state.cues.map((_, k) => k);
+      [order[i], order[i + direction]] = [i + direction, i];
+      moveCues(order);
       renderCues();
       changed();
     };
@@ -1578,6 +2231,8 @@ function renderCues() {
         changed();
         updateCountdown();
       },
+      onFlow: renderCues,
+      onSound: storeCueSound,
     });
     row.append(
       node('span', null, String(i + 1).padStart(2, '0')),
@@ -1590,7 +2245,7 @@ function renderCues() {
       down,
       actionButton('Remove ' + name, 'trash', () => {
         stopSequence();
-        state.cues.splice(i, 1);
+        moveCues(state.cues.map((_, k) => k).filter((k) => k !== i));
         keepUsedFactoryScenes();
         renderCues();
         changed();
@@ -1615,9 +2270,32 @@ function setShowLock(on) {
   $('show-lock').setAttribute('aria-pressed', String(on));
   $('show-lock').textContent = on ? 'Unlock show' : 'Lock show';
   for (const id of ['add-cue', 'import-markers']) $(id).disabled = on;
+  for (const el of $('flow-order').querySelectorAll('input, select')) el.disabled = on;
   syncUndo();
   document.documentElement.classList.toggle('show-locked', on);
   renderCues();
+}
+// Where a cue starts on the show clock, at the frame rate that is sent.
+function cueTimecode(i) {
+  const song = songsOf(state.cues).findLast((s) => s.start <= i && s.clock);
+  const { starts } = cueStarts(state.cues);
+  const rate = rateOf(settings.get('timecode.outRate'));
+  const frame = elapsedToFrame(starts[i] - (song ? starts[song.start] : 0), song ? readClockOrigin(song.clock) : state.clockOrigin, rate);
+  return frame === null || !inFlow(state.cues, i) ? '' : clockLabel({ frame: Math.round(frame), rate });
+}
+function importCueSheet(text) {
+  const { cues, problems, order } = cuesFromCsv(text, state.cues, { scenes: catalog(), fallback: state.scene });
+  followMoves([], state.flow, order);
+  stopSequence();
+  state.cues = cues;
+  keepUsedFactoryScenes();
+  renderCues();
+  changed();
+  notify(
+    'Read ' + cues.length + ' cues from the sheet. ' +
+      (problems.length ? problems.slice(0, 3).join(' ') + (problems.length > 3 ? ' And ' + (problems.length - 3) + ' more.' : '') + ' ' : '') +
+      'Undo brings back the old list.',
+  );
 }
 function renderRehearsal() {
   const rows = rehearsal.rows;
@@ -1720,6 +2398,7 @@ const galleryObserver = new IntersectionObserver((entries) => {
   }
 });
 function renderGallery() {
+  tidyNames(state.assets, settings.get('ui.cleanNames'));
   galleryObserver.disconnect();
   const all = catalog(),
     filter = $('family').value,
@@ -1956,7 +2635,10 @@ function applyShow(show) {
     sceneParams: show.sceneParams || {},
     animations: show.animations || [],
     plan: show.plan,
+    flow: show.flow,
+    schedule: show.schedule,
   });
+  scheduleUi?.render();
   triggersUi?.render();
   nowPlayingUi?.render();
   surfaceUi?.render();
@@ -1991,6 +2673,8 @@ function applyShow(show) {
   outputSummary();
   perf?.sync();
   navigate();
+  // Tells automation (tools/run-through.cjs) that another show is open now.
+  document.documentElement.dataset.show = String(Number(document.documentElement.dataset.show || 0) + 1);
 }
 async function loadPreset(file, rev) {
   const ext = file.name.split('.').pop().toLowerCase();
@@ -2234,9 +2918,13 @@ function bind() {
     const file = $('import-markers-file').files[0];
     if (!file) return;
     try {
+      if (/\.(csv|tsv|txt)$/i.test(file.name)) {
+        const text = await file.text();
+        if (isCueSheet(text)) return importCueSheet(text);
+      }
       // Timecode frames in a marker list are read at 30 fps.
       const { markers, source, detail } = await readMarkerFile(file, 30);
-      const cues = cuesFromMarkers(state.cues, markers, { fallbackScene: state.scene });
+      const cues = carryLanes(state.cues, cuesFromMarkers(state.cues, markers, { fallbackScene: state.scene }));
       state.cues = cues;
       renderCues();
       changed();
@@ -2272,7 +2960,12 @@ function bind() {
   $('cue-hold').onclick = () => {
     showClock.disarm();
     cueHeld = !cueHeld;
+    if (!cueHeld) markHeld = flowHeld = false;
     syncSequence();
+  };
+  $('save-cue-sheet').onclick = () => {
+    const csv = cueCsv(state.cues, { sceneName: (id) => sceneById(id)?.name || '', starts: cueStarts(state.cues).starts, timecode: cueTimecode });
+    download(new Blob(['\uFEFF' + csv], { type: 'text/csv' }), ($('show-name').value || 'show').replace(/[^\w -]+/g, '') + ' cues.csv');
   };
   $('cue-order').onchange = () => {
     state.cueOrder = $('cue-order').value;
@@ -2542,6 +3235,9 @@ function bind() {
       lights?.dispose();
       persist();
       ltcInput?.stop();
+      timecodeOut.dispose();
+      cueSounds.dispose();
+      playLog.end();
       signal.dispose();
       mixer.dispose();
       remote?.dispose();
@@ -2593,6 +3289,8 @@ function saveLive(clean = false) {
         cueIndex,
         cueElapsed,
         cueHeld,
+        // An interlude is not repeated: a restart goes on with the cue it interrupted.
+        back: comeBack?.cueIndex >= 0 ? { cueIndex: comeBack.cueIndex, cueElapsed: comeBack.elapsed, cueHeld: comeBack.held } : undefined,
         playing: state.playing,
         blackout: state.blackout,
       }),
@@ -2606,6 +3304,7 @@ function resumeAfterCrash() {
   try {
     live = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null');
   } catch {}
+  if (live?.back) Object.assign(live, live.back);
   if (!live || live.clean || Date.now() - live.at > 15 * 60 * 1000) return;
   if (live.show !== $('show-name').value || !settings.get('startup.resume') || presence.others()) return;
   try {
@@ -2689,10 +3388,11 @@ function animate(stamp) {
     frameCount = 0;
   }
   try {
+    soundTick(dt);
     if (cueIndex >= 0 && state.playing && !cueHeld && !showClock.following) {
-      cueElapsed += dt;
-      if (!takes.pending && shouldAdvance(state.cues[cueIndex], cueElapsed, cueFadeSeconds)) stepCue(1, state.fade, { manual: false });
+      if (!takes.pending && shouldAdvance(state.cues[cueIndex], cueElapsed, cueFadeSeconds)) cueDone();
     }
+    flowTick(dt, stamp);
     const workStart = performance.now();
     if (state.playing) takes.tick(stamp);
     const a = signal.sample(time);
@@ -2818,6 +3518,18 @@ async function start() {
         setControl: (name, value) => claimControl('midi', 'control.' + name) && setControl(name, value),
         nextCue: () => jump(1),
         previousCue: () => jump(-1),
+        onActivity: () => noteActivity(),
+        // A note that starts a song says so in the signal monitor.
+        onNote(note) {
+          const k = songsOf(state.cues).findIndex((s) => s.note === note);
+          if (k < 0) return '';
+          try {
+            takeSong(k);
+          } catch (e) {
+            notify(e.message);
+          }
+          return 'Song ' + (k + 1);
+        },
         toggleBlackout: blackout,
         togglePlay,
         notify,
@@ -2918,7 +3630,8 @@ async function start() {
       state.nowPlaying = next;
       if (edited) changed();
     },
-    cueNames: () => state.cues.map(cueName),
+    // A cue that starts a song goes by the song's name.
+    cueNames: () => state.cues.map((c, i) => c.song || cueName(c, i)),
     showText: (text) => masterFx?.setText(text),
     shownText: () => masterFx?.text || '',
     act: (action) => runShowAction(action, 'Now playing'),
@@ -3094,6 +3807,7 @@ async function start() {
       nextCue: (fade = state.fade) => cueAction(1, fade),
       cutCue: () => cueAction(1, 0, true),
       prevCue: () => cueAction(-1, state.fade),
+      stepSong,
       takeCue(index) {
         if (index >= state.cues.length) return;
         if (!state.playing) togglePlay();
@@ -3150,6 +3864,12 @@ async function start() {
     currentControls: () => ({ ...state.controls }),
     notify,
     refreshGallery: () => renderGallery(),
+    scenes: catalog,
+    sceneName: (id) => {
+      const s = sceneById(id);
+      return s?.realName ?? s?.name ?? '';
+    },
+    download,
     takeScene(id) {
       const scene = sceneById(id);
       if (!scene) throw new Error('That scene is not in this show.');
@@ -3211,6 +3931,7 @@ async function start() {
     { log: actionLog, download, notify },
   );
   mountTimeline();
+  mountFlow();
   void mountXrStage($('xr-stage'), {
     getCanvas: () => $('program'),
     setMacro: (index, value) => perf.setMacro(index, value),
@@ -3232,8 +3953,9 @@ async function start() {
       move(from, to) {
         if (!state.cues[from] || !state.cues[to] || from === to) return;
         stopSequence();
-        const [cue] = state.cues.splice(from, 1);
-        state.cues.splice(to, 0, cue);
+        const order = state.cues.map((_, k) => k);
+        order.splice(to, 0, ...order.splice(from, 1));
+        moveCues(order);
         renderCues();
         changed();
       },
@@ -3305,6 +4027,10 @@ async function start() {
   syncRecovery();
   bind();
   if (!boot.safe) resumeAfterCrash();
+  if (!boot.safe && state.flow.startup && cueIndex < 0 && state.cues.length && !presence.others()) {
+    if (!state.playing) togglePlay();
+    stepCue(1, 0, { immediate: true });
+  }
   // Fifteen seconds of running counts as a good start.
   setTimeout(() => boot.settled(), 15000);
   // Closing or reloading normally is not a failed start; a crash never gets here.
@@ -3382,6 +4108,7 @@ function bridgeState() {
     clipLayers: state.clipGrid.layers.length,
     clipColumns: state.clipGrid.layers[0]?.slots.length || 0,
     actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })),
+    stage: stageState(),
   };
 }
 // Everything Quick find can reach, read fresh each time it opens.
@@ -3534,6 +4261,11 @@ function mountConnections() {
       takeCue(index);
       return true;
     },
+    takeSong,
+    stageMessage(text) {
+      stageMessage = String(text || '').slice(0, 200);
+      flowUi?.render();
+    },
     takeScene(id) {
       const scene = sceneById(id);
       if (!scene) return false;
@@ -3592,6 +4324,7 @@ function mountConnections() {
     notify,
     getState: bridgeState,
     onCommand(cmd) {
+      noteActivity();
       // A phone, OSC or REST change to a control another source is holding is ignored.
       const key = cmd?.type === 'macro' ? 'macro.' + (cmd.index + 1) : cmd?.type === 'set' ? cmd.target : '';
       if (key && ['osc', 'remote', 'api'].includes(cmd.source) && !arbiter.claim(cmd.source, key))
@@ -3599,6 +4332,7 @@ function mountConnections() {
       return routeCommand(cmd, api);
     },
     onTempo: receiveExternalTempo,
+    onTimecode: (msg) => showClock.receive(clockFromArtnet(msg)),
   });
   settings.subscribe(sendTempoToLink);
   videoShare = createVideoShare({

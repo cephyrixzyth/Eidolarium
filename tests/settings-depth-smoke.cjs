@@ -3,7 +3,7 @@
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const { waitForStudio } = require('./readiness.cjs');
+const { savedShow, waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
@@ -90,8 +90,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     // Add a cue: 42 s long.
     await p.evaluate(() => (location.hash = '#cues'));
     await p.click('#add-cue');
-    await p.waitForTimeout(500);
-    const seconds = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).cues.at(-1).seconds);
+    const seconds = (await savedShow(p)).cues.at(-1).seconds;
     assert.equal(seconds, 42);
     assert.deepEqual(errors, []);
     console.log('settings depth ok');

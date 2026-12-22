@@ -32,6 +32,16 @@ class CueOscTest(unittest.TestCase):
         self.assertIn("Send OSC feedback to", missing["error"])
         self.assertFalse(hub.send_cue_osc("nope")["ok"])
 
+    def test_songs_and_stage_messages_arrive_as_commands(self):
+        def command(address, *args):
+            return bridge.osc_to_command(address, list(args))
+        self.assertEqual(command("/eidolarium/song/2", 1), {"type": "song", "index": 1})
+        self.assertIsNone(command("/eidolarium/song/2", 0))
+        self.assertIsNone(command("/eidolarium/song/0", 1))
+        self.assertEqual(command("/eidolarium/song/next", 1), {"type": "action", "id": "nextSong"})
+        self.assertIsNone(command("/eidolarium/song/sideways", 1))
+        self.assertEqual(command("/eidolarium/stage", "Two minutes"), {"type": "stage", "text": "Two minutes"})
+
 
 if __name__ == "__main__":
     unittest.main()

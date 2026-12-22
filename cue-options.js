@@ -1,10 +1,12 @@
 // Per-cue timing panel: fade time and curve, transition, advance mode,
 // pre-wait and operator notes. Folded away under a gear button on each row.
 import { icon } from './icons.js';
+import { readClockOrigin } from './show-clock.js';
 import { ADVANCE, CURVES, TRANSITIONS } from './cue-timing.js';
 import { GL_TRANSITION_NAMES } from './gl-transition-names.js';
 import { MAX_SENDS, parseSendText, sendText } from './show-control.js';
 import { pickCueTiming } from './clipboard.js';
+import { SONG_ENDS } from './show-flow.js';
 
 let ids = 0;
 function field(labelText, control) {
@@ -23,9 +25,9 @@ function select(options, value) {
 }
 
 const customised = (cue) =>
-  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined;
+  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined || cue.group || cue.skip || cue.song || cue.bpm || cue.sound;
 
-export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null }) {
+export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null, onFlow = () => {}, onSound = null }) {
   const panelId = 'cue-opts-' + ++ids;
   const button = document.createElement('button');
   button.type = 'button';
@@ -147,7 +149,74 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
   then.onchange = () => {
     if (then.value === '') delete cue.jump;
     else cue.jump = Number(then.value);
+    syncTimes();
     done();
+  };
+  const number = (key, min, max, step, placeholder = '') => {
+    const input = document.createElement('input');
+    Object.assign(input, { type: 'number', min, max, step, placeholder, value: cue[key] ?? '' });
+    input.onchange = () => {
+      const v = Number(input.value);
+      if (input.value === '') delete cue[key];
+      else if (Number.isFinite(v) && v >= min && v <= max) cue[key] = step === 1 ? Math.round(v) : v;
+      input.value = cue[key] ?? '';
+      done();
+    };
+    return input;
+  };
+  // A jump can be taken a set number of times before the show moves on.
+  const times = number('jumpTimes', 1, 999, 1, 'Always');
+  times.title = 'Empty jumps every time. 3 jumps three times, then goes on to the next cue.';
+  const timesField = field('Jump this often', times);
+  const syncTimes = () => {
+    if (cue.jump === undefined) delete cue.jumpTimes;
+    timesField.hidden = cue.jump === undefined;
+  };
+  syncTimes();
+  const plays = select([['', 'In its turn'], ...(index ? [['group', 'Together with the cue above']] : []), ['skip', 'Only when called']], cue.group && index ? 'group' : cue.skip ? 'skip' : '');
+  plays.title = 'Together with the cue above: it sends its messages when that cue is taken, after its own pre-wait, and the look stays. Only when called: the list passes over it; use it for interludes, attract looks and extras you start by hand.';
+  plays.onchange = () => {
+    delete cue.group;
+    delete cue.skip;
+    if (plays.value) cue[plays.value] = true;
+    done();
+    onFlow();
+  };
+  const bpm = number('bpm', 20, 300, 0.1, 'Unchanged');
+  bpm.title = 'Sets the tempo when this cue is taken';
+  // Songs: a named stretch of the list that a note or its own timecode can start.
+  const song = document.createElement('input');
+  Object.assign(song, { type: 'text', maxLength: 72, value: cue.song || '', placeholder: 'Not the start of a song' });
+  const songEnd = select(SONG_ENDS, cue.songEnd || 'next');
+  pick(songEnd, 'songEnd', 'next');
+  const songNote = number('songNote', 0, 127, 1, 'None');
+  songNote.title = 'A MIDI note, 0 to 127 (middle C is 60), on any channel that starts this song';
+  const songClock = document.createElement('input');
+  Object.assign(songClock, { type: 'text', maxLength: 11, value: cue.songClock || '', placeholder: '01:00:00:00', spellcheck: false });
+  songClock.title = 'With Follow timecode on, this song plays from this address';
+  songClock.onchange = () => {
+    const t = songClock.value.trim();
+    try {
+      if (t) cue.songClock = readClockOrigin(t);
+      else delete cue.songClock;
+      songClock.classList.remove('invalid');
+      songClock.title = '';
+      done();
+    } catch (e) {
+      songClock.classList.add('invalid');
+      songClock.title = e.message;
+    }
+  };
+  const songFields = [field('When the song ends', songEnd), field('Start on MIDI note', songNote), field('Start timecode', songClock)];
+  const syncSong = () => songFields.forEach((f) => (f.hidden = !cue.song));
+  syncSong();
+  song.onchange = () => {
+    const t = song.value.trim();
+    if (t) cue.song = t;
+    else for (const key of ['song', 'songEnd', 'songNote', 'songClock']) delete cue[key];
+    syncSong();
+    done();
+    onFlow();
   };
   const keep = document.createElement('input');
   keep.type = 'checkbox';
@@ -206,6 +275,73 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
     return row;
   }
   renderSends();
+  // A sound file that plays with the cue.
+  const soundBox = document.createElement('div');
+  soundBox.className = 'cue-sound';
+  const renderSound = () => {
+    const s = cue.sound;
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'text-button';
+    pick.textContent = s ? 'Change' : 'Choose a file';
+    pick.setAttribute('aria-label', 'Cue ' + (index + 1) + (s ? ': change the sound' : ': choose a sound file'));
+    const file = document.createElement('input');
+    Object.assign(file, { type: 'file', accept: 'audio/*', hidden: true, className: 'cue-sound-file' });
+    pick.onclick = () => file.click();
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      pick.disabled = true;
+      const asset = await onSound?.(file.files[0]);
+      if (asset) {
+        cue.sound = { ...cue.sound, from: undefined, hash: asset.hash, name: asset.name, duration: asset.duration };
+        done();
+      }
+      renderSound();
+    };
+    if (!s) return soundBox.replaceChildren(pick, file);
+    const name = document.createElement('span');
+    name.textContent = s.name + ' (' + Math.floor(s.duration / 60) + ':' + String(Math.floor(s.duration % 60)).padStart(2, '0') + ')';
+    const num = (label, key, def, max, step, scale = 1) => {
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'number', min: 0, max, step, value: Math.round((s[key] ?? def) * scale * 100) / 100 });
+      input.onchange = () => {
+        const v = Math.min(max, Math.max(0, Number(input.value) || 0)) / scale;
+        if (v === def) delete s[key];
+        else s[key] = v;
+        input.value = Math.round(v * scale * 100) / 100;
+        done();
+      };
+      const wrap = document.createElement('label');
+      wrap.append(label + ' ', input);
+      return wrap;
+    };
+    const check = (label, key) => {
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = !!s[key];
+      input.onchange = () => {
+        if (input.checked) s[key] = true;
+        else delete s[key];
+        done();
+      };
+      const wrap = document.createElement('label');
+      wrap.append(input, ' ' + label);
+      return wrap;
+    };
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'text-button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Cue ' + (index + 1) + ': remove the sound');
+    remove.onclick = () => {
+      delete cue.sound;
+      renderSound();
+      done();
+    };
+    soundBox.replaceChildren(name, pick, file, remove, num('Level %', 'level', 1, 200, 1, 100), num('Start at s', 'from', 0, Math.floor(s.duration), 0.1), num('Fade in s', 'fadeIn', 0, 60, 0.1),
+      num('Fade out s', 'fadeOut', 0.5, 60, 0.1), check('Repeat', 'loop'), check('Play on under the next cues', 'carry'));
+  };
+  renderSound();
   panel.append(
     field('Fade time', n(fade, 's')),
     field('Fade curve', curve),
@@ -213,9 +349,15 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
     field('Moves on', advance),
     field('Pre-wait', n(pre, 's')),
     field('Notes', notes),
+    field('Plays', plays),
     field('Then', then),
+    timesField,
+    field('Tempo', n(bpm, 'BPM')),
+    field('Starts the song', song),
+    ...songFields,
     field('Trigger only', Object.assign(document.createElement('span'), { className: 'cue-opt-unit' })),
     field('Send on take', sends),
+    field('Sound', soundBox),
   );
   const trig = panel.querySelectorAll('.cue-opt-unit');
   trig[trig.length - 1].append(keep, ' Keep the current look (only send)');

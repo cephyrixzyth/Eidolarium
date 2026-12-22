@@ -20,8 +20,9 @@ export function parseLtcFrame(bits) {
   return { hours, minutes, seconds, frames, drop: bits[10] === 1 };
 }
 
-// Builds the 80 bits for an address (used by tests and as documentation).
-export function ltcBits({ hours, minutes, seconds, frames, drop = false }) {
+// Builds the 80 bits for an address. The bit that keeps each frame's polarity
+// even is number 59 at 25 fps and 27 at the other rates.
+export function ltcBits({ hours, minutes, seconds, frames, drop = false }, nominal = 30) {
   const bits = new Array(80).fill(0);
   const put = (start, count, v) => {
     for (let i = 0; i < count; i++) bits[start + i] = (v >> i) & 1;
@@ -36,9 +37,8 @@ export function ltcBits({ hours, minutes, seconds, frames, drop = false }) {
   put(48, 4, hours % 10);
   put(56, 2, Math.floor(hours / 10));
   SYNC.forEach((b, i) => (bits[64 + i] = b));
-  // Biphase polarity correction bit (27) keeps the frame's zero count even.
   const zeros = bits.filter((b) => b === 0).length;
-  if (zeros % 2) bits[27] = 1;
+  if (zeros % 2) bits[nominal === 25 ? 59 : 27] = 1;
   return bits;
 }
 

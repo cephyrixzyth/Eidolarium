@@ -46,9 +46,16 @@ jobs:
       - run: python -m unittest discover -s tests
 
   smoke:
+    # In parts, side by side: all browser checks after each other take about 20 minutes.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      PART: ${{ matrix.part }}
+      PARTS: 3
       PLAYWRIGHT_VERSION: 1.63.0
       EIDOLARIUM_URL: http://127.0.0.1:4863/
       EIDOLARIUM_READY_TIMEOUT: '180000'
@@ -70,24 +77,51 @@ jobs:
         run: |
           python launch.py --no-browser > launcher.log 2>&1 &
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:4863/ -o /dev/null
-      # A core set of browser checks that run reliably without a GPU, about two minutes in all.
+      # A core set of browser checks that run reliably without a GPU, about seven minutes for each part.
       # The rest of tests/*.cjs can be run locally against a started studio.
       - name: Browser smoke tests
         run: |
-          for t in studio-smoke features-smoke compact-layout-smoke connections-smoke \
-                   show-autosave-smoke routing-list-smoke review-fixes-smoke paused-redraw-smoke \
-                   receiver-lifecycle-smoke show-clock-smoke performance-smoke cue-undo-smoke mapping-undo-smoke ndi-input-smoke perf-presets-smoke xr-stage-smoke production-stage-smoke account-smoke show-safety-smoke import-report-smoke account-clips-smoke program-snapshot-smoke remote-signin-smoke audio-textures-smoke shadertoy-multipass-smoke clip-layers-smoke depth-smoke signal-monitor-smoke quick-wins-smoke benchmark-smoke cells-grain-smoke master-glitch-smoke face-smoke fx-looks-smoke layer-templates-smoke marker-import-smoke loop-prep-smoke moving-head-smoke fulldome-smoke modulation-smoke drum-smoke data-looper-smoke gl-transitions-smoke show-control-smoke plan-smoke reliability-smoke param-controls-smoke stage-layout-smoke auto-calibrate-smoke settings-depth-smoke flash-check-smoke input-failover-smoke revisions-smoke copy-paste-smoke action-log-smoke labels-smoke notes-smoke simple-view-smoke popout-smoke announce-smoke hive-presets-smoke scopes-smoke audio-triggers-smoke sequencer-smoke multiview-smoke live-sampler-smoke control-priority-smoke metronome-smoke audio-url-smoke spatial-mix-smoke phone-sensors-smoke legacy-names-smoke scene-params-smoke music-structure-smoke now-playing-smoke control-surface-smoke output-options-smoke surfaces-smoke camera-map-smoke model3d-smoke; do
+          tests=(
+            studio-smoke features-smoke compact-layout-smoke connections-smoke show-autosave-smoke
+            routing-list-smoke review-fixes-smoke paused-redraw-smoke receiver-lifecycle-smoke show-clock-smoke
+            performance-smoke cue-undo-smoke mapping-undo-smoke ndi-input-smoke perf-presets-smoke
+            xr-stage-smoke production-stage-smoke account-smoke show-safety-smoke import-report-smoke
+            account-clips-smoke program-snapshot-smoke remote-signin-smoke audio-textures-smoke
+            shadertoy-multipass-smoke clip-layers-smoke depth-smoke signal-monitor-smoke quick-wins-smoke
+            benchmark-smoke cells-grain-smoke master-glitch-smoke face-smoke fx-looks-smoke
+            layer-templates-smoke marker-import-smoke loop-prep-smoke moving-head-smoke fulldome-smoke
+            modulation-smoke drum-smoke data-looper-smoke gl-transitions-smoke show-control-smoke plan-smoke
+            reliability-smoke param-controls-smoke stage-layout-smoke auto-calibrate-smoke settings-depth-smoke
+            flash-check-smoke input-failover-smoke revisions-smoke copy-paste-smoke action-log-smoke
+            labels-smoke notes-smoke simple-view-smoke popout-smoke announce-smoke hive-presets-smoke
+            scopes-smoke audio-triggers-smoke sequencer-smoke multiview-smoke live-sampler-smoke
+            control-priority-smoke metronome-smoke audio-url-smoke spatial-mix-smoke phone-sensors-smoke
+            legacy-names-smoke scene-params-smoke music-structure-smoke now-playing-smoke control-surface-smoke
+            output-options-smoke surfaces-smoke camera-map-smoke model3d-smoke show-flow-smoke schedule-smoke
+            timeline-smoke
+          )
+          # This part's share, in order. Every check runs, so one failure does not hide the next.
+          from=$(( (PART - 1) * ${#tests[@]} / PARTS ))
+          to=$(( PART * ${#tests[@]} / PARTS ))
+          failed=()
+          for t in "${tests[@]:from:to-from}"; do
             echo "::group::$t"
-            node "tests/$t.cjs"
+            node "tests/$t.cjs" || failed+=("$t")
             echo "::endgroup::"
           done
+          if (( ${#failed[@]} )); then
+            echo "Failed: ${failed[*]}"
+            exit 1
+          fi
       - name: Verify NDI audio and video with the fake runtime
+        if: matrix.part == 1
         run: |
           gcc -shared -fPIC -o "$RUNNER_TEMP/libfakendi.so" tests/fixtures/fake-ndi.c
           EIDOLARIUM_NDI_LIBRARY="$RUNNER_TEMP/libfakendi.so" python launch.py --no-browser --port 4864 > ndi-launcher.log 2>&1 &
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:4864/ -o /dev/null
           EIDOLARIUM_URL=http://127.0.0.1:4864/ node tests/ndi-audio-smoke.cjs
       - name: Verify LAN bridge mode with sign-in
+        if: matrix.part == 1
         env:
           EIDOLARIUM_ADMIN_USER: admin
           EIDOLARIUM_ADMIN_PASSWORD: admin password

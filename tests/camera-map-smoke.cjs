@@ -2,7 +2,7 @@
 // the output window, then attaches a surface to a printed marker and moves it.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const { waitForStudio } = require('./readiness.cjs');
+const { savedShow, waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
@@ -19,8 +19,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.evaluate(() => (location.hash = '#mapping'));
     const status = () => p.textContent('[data-cm="status"]');
     const surfaces = async () => {
-      await p.waitForTimeout(700);
-      return p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).projection.outputs[0].surfaces || []);
+      return (await savedShow(p)).projection.outputs[0].surfaces || [];
     };
     const near = (a, b, e, what) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < e, what + ': ' + a + ' expected ' + b));
     await p.evaluate(() => {

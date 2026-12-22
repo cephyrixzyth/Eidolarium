@@ -4,7 +4,7 @@
 // file URL) it reports itself unavailable and does nothing else.
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
-const CONFIG_KEYS = /^(bridge|dmx|video)\.|^tempo\.(source|djPlayer)$/;
+const CONFIG_KEYS = /^(bridge|dmx|video)\.|^timecode\.artnet$|^tempo\.(source|djPlayer)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
 // The launcher notices a closed studio page within half a second.
@@ -22,6 +22,7 @@ export function bridgeConfig(v) {
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'] },
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false },
+    timecode: { artnet: !!v['timecode.artnet'] },
     sync: {
       mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
@@ -40,6 +41,12 @@ export function routeCommand(cmd, api) {
       return '';
     case 'cue':
       return api.takeCue(cmd.index) ? '' : 'There is no cue ' + (cmd.index + 1) + '.';
+    case 'song':
+      return api.takeSong?.(cmd.index) ? '' : 'There is no song ' + (cmd.index + 1) + '.';
+    case 'stage':
+      if (!api.stageMessage) return 'Unknown command.';
+      api.stageMessage(cmd.text);
+      return '';
     case 'scene':
       return api.takeScene(cmd.id) ? '' : 'That scene is not in this show.';
     case 'macro':
@@ -92,7 +99,7 @@ export function routeCommand(cmd, api) {
   }
 }
 
-export function createBridge({ settings, getState, onCommand, onTempo = () => {}, program, notify = () => {}, fetchImpl = globalThis.fetch }) {
+export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, program, notify = () => {}, fetchImpl = globalThis.fetch }) {
   let available = false,
     info = null,
     events = null,
@@ -219,6 +226,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
         return;
       }
       if (msg?.kind === 'tempo') return onTempo(msg);
+      if (msg?.kind === 'timecode') return onTimecode(msg);
       if (msg?.kind !== 'command' || !lead) return;
       if (msg.type === 'snapshot') return sendSnapshot(msg);
       const error = onCommand(msg);
