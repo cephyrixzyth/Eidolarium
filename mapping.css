@@ -645,3 +645,80 @@ html:has(.eidolarium-output),
   gap: 6px;
   margin-top: 8px;
 }
+
+/* Warp brush, painted masks, loupe, guides and reference photo */
+.mp-extra-overlay[data-tool='push'],
+.mp-extra-overlay[data-tool='paint'] {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.mp-extra-overlay > .mp-brush {
+  inset: auto;
+  border: 1px solid #fff;
+  outline: 1px solid #000;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.mp-loupe {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 144px;
+  height: 144px;
+  border: 1px solid #edba78;
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 3;
+}
+.mp-loupe.mp-loupe-left {
+  right: auto;
+  left: 8px;
+}
+.mp-photo,
+.mp-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mp-photo {
+  object-fit: fill;
+}
+.mp-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+.mp-options-row input[type='number'] {
+  max-width: 76px;
+}
+.mp-options {
+  grid-column: 1 / -1;
+}
+.mp-options .mp-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+}
+.mp-options [data-opt='lut-name'] {
+  align-self: center;
+}
+.mp-options h4 {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.mp-source-view {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 10px;
+  border: 1px solid var(--mp-border);
+  border-radius: 4px;
+  touch-action: none;
+  cursor: move;
+}

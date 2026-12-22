@@ -8,7 +8,10 @@ import {
   fillPattern,
   snapPoint,
 } from './projection-advanced.js';
+import { blackLift, blendAlpha, neutralBlend, placedCorners, quarterTurn } from './output-depth.js';
+import { drawWithGl } from './output-gl.js';
 import { advancedEditor } from './projection-advanced-editor.js';
+import { mountOutputTools, mountSourceView } from './output-tools.js';
 import { mountAutoCalibration } from './auto-calibrate.js';
 import { createClipboard, pickWarp, validWarp } from './clipboard.js';
 const clipboard = createClipboard();
@@ -244,7 +247,7 @@ function surface(canvas) {
   };
 }
 
-function featherMask(width, height, feather) {
+function featherMask(width, height, feather, blend = neutralBlend()) {
   if (EDGES.every((edge) => feather[edge] === 0)) return null;
   const mask = document.createElement('canvas');
   mask.width = width;
@@ -258,9 +261,8 @@ function featherMask(width, height, feather) {
     const endX = x + (edge === 'left' ? f : edge === 'right' ? -f : 0) * width;
     const endY = y + (edge === 'top' ? f : edge === 'bottom' ? -f : 0) * height;
     const grad = ctx.createLinearGradient(x, y, endX, endY);
-    // Opposite ramps add in linear light on a nominal 2.2 gamma display.
-    for (let i = 0; i <= 24; i++)
-      grad.addColorStop(i / 24, 'rgba(0,0,0,' + (1 - (i / 24) ** (1 / 2.2)) + ')');
+    // Opposite ramps add in linear light, on a nominal 2.2 gamma display unless set otherwise.
+    for (let i = 0; i <= 24; i++) grad.addColorStop(i / 24, 'rgba(0,0,0,' + blendAlpha(i / 24, blend) + ')');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
   }
@@ -287,8 +289,38 @@ function patternFrame(sourceW, sourceH, kind = 'grid') {
   return c;
 }
 
-function paint(target, frame, config, width, height, dpr, blackout, grid = false) {
+// Holds a frame back by config.delay frames, to line up a fast projector with a
+// slower one. Only the output's own crop is kept.
+function delayed(target, frame, config, sourceW, sourceH) {
+  if (!config.delay) {
+    target.ring = null;
+    return null;
+  }
+  const [x, y, w, h] = config.crop;
+  const cw = Math.max(1, Math.round(w * sourceW)),
+    ch = Math.max(1, Math.round(h * sourceH));
+  const ring = (target.ring ??= { frames: [], at: 0 });
+  ring.frames.length = Math.min(ring.frames.length, config.delay + 1);
+  const slot = ring.at % (config.delay + 1);
+  const c = (ring.frames[slot] ??= document.createElement('canvas'));
+  if (c.width !== cw || c.height !== ch) {
+    c.width = cw;
+    c.height = ch;
+  }
+  c.getContext('2d', { alpha: false }).drawImage(frame, x * sourceW, y * sourceH, w * sourceW, h * sourceH, 0, 0, cw, ch);
+  ring.at++;
+  return ring.frames[ring.at % (config.delay + 1)] ?? c;
+}
+
+function paint(target, frame, config, width, height, dpr, blackout, grid = false, live = false) {
   const { canvas, ctx } = target;
+  if (live && config.fps && !blackout && !grid) {
+    const now = performance.now(),
+      gap = 1000 / config.fps;
+    // A little early still counts, so a 30 fps cap on a 60 Hz loop is not 20.
+    if (now - (target.paintedAt ?? -Infinity) < gap - 3) return;
+    target.paintedAt = now - (target.paintedAt ?? 0) < 2 * gap ? target.paintedAt + gap : now;
+  } else target.paintedAt = undefined;
   if (blackout) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -302,26 +334,47 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
     sourceW = frame.width;
     sourceH = frame.height;
   }
+  const turned = quarterTurn(config.rotate);
+  const [boxW, boxH] = turned ? [height, width] : [width, height];
   // The sliced master is the source resolution; browsers can upscale it on a large display.
-  const pixelW = Math.max(1, Math.min(Math.round(width * dpr), Math.ceil(sourceW * config.crop[2])));
-  const pixelH = Math.max(1, Math.min(Math.round(height * dpr), Math.ceil(sourceH * config.crop[3])));
+  const pixelW = Math.max(1, Math.min(Math.round(boxW * dpr), Math.ceil(sourceW * config.crop[2])));
+  const pixelH = Math.max(1, Math.min(Math.round(boxH * dpr), Math.ceil(sourceH * config.crop[3])));
   if (canvas.width !== pixelW || canvas.height !== pixelH) {
     canvas.width = pixelW;
     canvas.height = pixelH;
   }
-  const geometry = width + '/' + height + '/' + config.corners.join('/');
+  const geometry = width + '/' + height + '/' + config.corners.join('/') + '/' + (config.rotate || 0);
   if (target.geometry !== geometry) {
     target.geometry = geometry;
-    canvas.style.transform = 'matrix3d(' + cornerMatrix(config.corners, width, height).join(',') + ')';
+    canvas.style.transform = 'matrix3d(' + cornerMatrix(placedCorners(config.corners, config.rotate), width, height).join(',') + ')';
   }
   const [x, y, w, h] = config.crop;
-  ctx.drawImage(frame, x * sourceW, y * sourceH, w * sourceW, h * sourceH, 0, 0, pixelW, pixelH);
-  const maskKey = pixelW + '/' + pixelH + '/' + EDGES.map((edge) => config.feather[edge]).join('/');
+  const late = live && !grid ? delayed(target, frame, config, sourceW, sourceH) : null;
+  if (late) ctx.drawImage(late, 0, 0, pixelW, pixelH);
+  else ctx.drawImage(frame, x * sourceW, y * sourceH, w * sourceW, h * sourceH, 0, 0, pixelW, pixelH);
+  if (config.lut) {
+    const graded = drawWithGl(canvas, pixelW, pixelH, { lut: config.lut });
+    if (graded) ctx.drawImage(graded, 0, 0, pixelW, pixelH, 0, 0, pixelW, pixelH);
+  }
+  const blend = config.blend ?? neutralBlend();
+  const maskKey =
+    pixelW + '/' + pixelH + '/' + EDGES.map((edge) => config.feather[edge]).join('/') + '/' + blend.gamma + '/' + blend.curve;
   if (target.maskKey !== maskKey) {
     target.maskKey = maskKey;
-    target.mask = featherMask(pixelW, pixelH, config.feather);
+    target.mask = featherMask(pixelW, pixelH, config.feather, blend);
   }
   if (target.mask) ctx.drawImage(target.mask, 0, 0);
+  if (blend.lift) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const { x: lx, y: ly, w: lw, h: lh, level } of blackLift(config.feather, blend)) {
+      const v = Math.round(level * 255);
+      ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+      const x0 = Math.round(lx * pixelW),
+        y0 = Math.round(ly * pixelH);
+      ctx.fillRect(x0, y0, Math.round((lx + lw) * pixelW) - x0, Math.round((ly + lh) * pixelH) - y0);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
   finishMapping(target, config, pixelW, pixelH);
 }
 
@@ -354,7 +407,7 @@ export function createMappedOutput(canvas) {
   });
   return {
     render(frame, config, { width, height, dpr = 1, grid = false, blackout = false }) {
-      paint(target, frame, config, width, height, dpr, blackout, grid);
+      paint(target, frame, config, width, height, dpr, blackout, grid, true);
     },
     dispose() {
       releaseSurface(target);
@@ -440,6 +493,27 @@ function markup() {
     </div></div>`;
 }
 
+// Used when the page has no browser database to keep reference photos in.
+function memoryStore() {
+  const kept = new Map();
+  return { get: async (k) => kept.get(k), put: async (k, v) => void kept.set(k, v), delete: async (k) => void kept.delete(k) };
+}
+// The output's blend and masks as a greyscale picture (white shows), before the corner pins.
+async function alphaPicture(config, width, height) {
+  const canvas = document.createElement('canvas');
+  const white = document.createElement('canvas');
+  white.width = width;
+  white.height = height;
+  const ctx = white.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, width, height);
+  const target = surface(canvas);
+  const plain = { ...config, crop: [0, 0, 1, 1], tone: undefined, lut: undefined, rotate: 0, blend: config.blend && { ...config.blend, lift: 0 } };
+  paint(target, white, plain, width, height, 1, false);
+  releaseSurface(target);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+
 export function createProjection({
   container,
   getFrame,
@@ -447,6 +521,7 @@ export function createProjection({
   onChange = () => {},
   isBlackout = () => false,
   windowFeatures = () => 'popup,width=960,height=540',
+  photoStore = memoryStore(),
 }) {
   container.innerHTML = markup();
   const root = container.querySelector('.mp-layout');
@@ -552,6 +627,45 @@ export function createProjection({
   });
 
   const advanced = advancedEditor(root, stage, output, changed, onStatus, cornerMatrix);
+  // Another screen's size, or a full HD picture when its window is closed.
+  function windowSize(i = conf.selected) {
+    const entry = windows.get(i);
+    if (!entry || entry.win.closed || !entry.win.innerWidth) return { width: 1920, height: 1080 };
+    const dpr = entry.win.devicePixelRatio || 1;
+    return { width: Math.round(entry.win.innerWidth * dpr), height: Math.round(entry.win.innerHeight * dpr) };
+  }
+  const tools = mountOutputTools(root.querySelector('.mp-settings'), stage, {
+    output,
+    config: () => conf,
+    replace(next) {
+      const valid = validateProjection(next);
+      conf = valid;
+      syncForm();
+      changed();
+    },
+    changed,
+    onStatus,
+    windowSize,
+    alphaPicture,
+    photoStore,
+  });
+  const sourceView = mountSourceView(root.querySelector('.mp-crops').parentElement, {
+    config: () => conf,
+    select(i) {
+      conf.selected = i;
+      selectedCorner = 0;
+      syncForm();
+      changed();
+    },
+    onCrop(crop) {
+      if (!validCrop(crop)) return;
+      output().crop = crop;
+      cropInputs.forEach((field, i) => {
+        field.value = percent(crop[i]);
+      });
+      changed();
+    },
+  });
   mountAutoCalibration(root.querySelector('.mp-advanced'), {
     selected: () => conf.selected,
     name: (i) => outputName(i),
@@ -684,6 +798,7 @@ export function createProjection({
       reads[i].textContent = v + '%';
     });
     advanced.sync();
+    tools.sync();
     stage.style.aspectRatio = '16 / 9';
     syncCorners();
     syncWindow();
@@ -985,7 +1100,9 @@ export function createProjection({
         entry.win.devicePixelRatio || 1,
         black,
         conf.grid,
+        true,
       );
+      tools.markProjector(entry.win, index === conf.selected ? advanced.shapes() : null);
       if (index === conf.selected && w && h) stage.style.aspectRatio = w + ' / ' + h;
     }
     if (previewDue) {
@@ -999,6 +1116,7 @@ export function createProjection({
         black,
         conf.grid,
       );
+      sourceView.draw(frame);
       previewDirty = false;
       lastPreview = now;
     }
@@ -1007,6 +1125,7 @@ export function createProjection({
     disposed = true;
     closeExtra(0);
     advanced.dispose();
+    tools.dispose();
     releaseSurface(preview);
     root.remove();
     window.removeEventListener('pagehide', onPageHide);

@@ -9,7 +9,7 @@ For a vertical stack or an irregular wall, choose **Arrangement → Custom wall*
 Set **Tile overlap %** and click **Apply layout**. Adjacent occupied tiles receive matching source overlap and edge feather. The master region behind an empty cell has no route. Applying a new arrangement recalculates the source crops and blend edges, retains perspective, mesh, masks and color by output number, and closes surplus routes. Export the show to keep the arrangement and any later manual crop or feather adjustments. Local windows and network receivers use the same numbered routes.
 
 1. **Set perspective.** Choose **Perspective corners**. Aim the projector and align the projected frame using the four corner handles.
-2. **Shape the surface.** Choose **Mesh warp** and click **Enable mesh**. The grid starts with three horizontal and three vertical nodes. Increase **Horizontal nodes** for a wide arch or **Vertical nodes** for a tall column, then click **Resize mesh**. Each axis accepts two through seven nodes, including its endpoints. A five-by-three mesh has four horizontal divisions and two vertical divisions. Drag the nodes to align the image with the surface. Select a row and column and enter X or Y percentages for a measured adjustment.
+2. **Shape the surface.** Choose **Mesh warp** and click **Enable mesh**. The grid starts with three horizontal and three vertical nodes. Increase **Horizontal nodes** for a wide arch or **Vertical nodes** for a tall column, then click **Resize mesh**. Each axis accepts 2 to 33 nodes, including its endpoints. A five-by-three mesh has four horizontal divisions and two vertical divisions. Drag the nodes to align the image with the surface. Select a row and column and enter X or Y percentages for a measured adjustment.
    **Bend** curves the whole mesh in one step for curved walls and domed props: *Arc* bows the top and bottom edges, *Arc sideways* bows the sides and *Bulge* pushes the middle out (a negative amount pulls it in). Set **Amount %** and click **Bend mesh**; bends add up, and **Reset mesh** starts again. Corner pins, mesh nodes and mask points snap to the output edges, the centre lines and the other points as you drag them close; hold Alt to place a point freely.
    **Auto-calibrate with a camera** builds the mesh for you. Open the output's window on the projector, point a webcam (or a phone shared as a webcam) at the wall so it sees the whole projected area, dim the room and click **Start**. The projector shows 38 black-and-white stripe patterns (Gray code) while the camera watches; keep it still. Raise **Wait per pattern** if the camera is slow to adjust. Afterwards the camera picture appears with the area it saw the projector tinted green. Drag the four corners to where the image should sit (the corners of a screen, a wall panel or a prop) and click **Apply warp**: the content then looks square from the camera's position, so put the camera where the audience sits. **Whole projected area** puts the corners back. The result is an ordinary mesh: fine-tune it with Mesh warp, and Undo reverses it.
 3. **Mask the edges.** Choose **Masks**, click **Add mask**, and place the vertices. Use **Exclude area** for an obstruction or doorway. **Include area** reveals only the union of the included polygons. Exclusions take precedence. Insert a point between the selected vertex and the next one, or remove a selected vertex. Each output supports up to four simple polygons with three to twelve vertices each. Set **Shape** to **Circle or ellipse** to fill the four-corner frame of the mask with an ellipse that follows the wall's keystone, or **Smooth curve** to draw a rounded outline through the vertices. **Soft edge %** blurs the mask edge by up to 25 % of the output width. **Rounded rectangle** fills the frame with rounded corners; set **Corner radius %** (0 to 50 % of the frame).
@@ -20,12 +20,48 @@ Set **Tile overlap %** and click **Apply layout**. Adjacent occupied tiles recei
 
 Mask vertices use normalized coordinates on the output plane after mesh deformation. Corner perspective applies to the whole plane. Brightness, gamma and channel gains use the browser compositor’s color-transfer filter. They adjust emitted pixel values and do not measure projector output. The linear triangle mesh approximates a curved surface. Calibrate the physical wall and confirm performance at native resolution with all devices active.
 
-Preview, local projector windows and network receivers use the same triangular mapping. A deformed two-by-two mesh draws two triangles per frame. A deformed seven-by-seven mesh draws 72. The renderer skips deformation while all nodes remain at their original positions. Higher densities can increase the rendering cost at each output. Chromium checks measured a shifted color boundary in a five-by-three projector window and in a seven-by-five WebRTC receiver on the same Mac. Test frame timing and alignment on the installation hardware.
+Preview, local projector windows and network receivers use the same triangular mapping. A deformed two-by-two mesh draws two triangles per frame. A deformed seven-by-seven mesh draws 72. Meshes with more than 36 cells, and smooth meshes, are drawn with WebGL instead, so a 33-by-33 mesh costs about the same as a small one. The renderer skips deformation while all nodes remain at their original positions. Higher densities can increase the rendering cost at each output. Chromium checks measured a shifted color boundary in a five-by-three projector window and in a seven-by-five WebRTC receiver on the same Mac. Test frame timing and alignment on the installation hardware.
 
 Resolume’s output transformation documentation describes four-corner perspective, point-grid warping, masks and color correction for intensity matching. Its edge-blending guide explains the physical alignment and source-region overlap that precede feathering. [Output transformation](https://resolume.com/support/en/output-transformation) · [Edge blending](https://resolume.com/support/en/edge-blending)
 
 Isadora’s shipped IzzyMap Editor has independent horizontal and vertical grid divisions. Eidolarium exposes each axis as a node count so an operator can match the mesh density to the surface. [Local inspection](local-reference-lab.md) · [IzzyMap](https://support.troikatronix.com/support/solutions/articles/13000014931-getting-started-with-projection-mapping-in-isadora)
 
+
+## Fine warp editing
+
+- **Smooth curves** draws the mesh as a smooth surface through its nodes instead of flat triangles, so a curved wall needs fewer nodes.
+- **Soft radius %** makes nearby nodes follow the one you drag, less the farther away they are.
+- Shift-click selects several points, and **Select row** and **Select column** pick a whole line of them. Dragging one moves them all.
+- Hold Ctrl (Cmd on a Mac) while dragging to move at a tenth of the speed. Alt ignores snapping. A 4× close-up shows the picture around the point.
+- **Edit on preview → Warp brush** pushes the picture like a finger on wet paint. It turns the mesh into a smooth 17 × 17 one if it was coarser.
+- **Edit on preview → Paint a mask** hides or shows areas with a soft brush. The mask is kept in the show as a small greyscale picture (white shows, black hides). Save it as a PNG to finish it in a paint program, then load it back.
+- **Follows the warp** on a mask cuts it before the mesh bends the picture. Leave it off to mask fixed places on the wall.
+
+## Output options
+
+These settings belong to the selected output and are saved with the show.
+
+- **Rotate** turns the picture by 90, 180 or 270 degrees, for projectors and screens mounted on their side.
+- **Frame rate cap** draws this output less often, to spare the graphics card. **Delay (frames)** holds it back by up to 12 frames to line it up with a slower projector or receiver. Local previews are never delayed.
+- **Blend** sets the display gamma the edge fades assume (2.2 by default) and how steep they are. Both sides of an overlap need the same values: **Use on all outputs** copies them. To check a blend, choose the **White field** pattern and turn on the calibration grid; the wall should look evenly lit.
+- **Black level %** lifts the black outside the overlaps to match the glow of two projectors inside them. Dim the room, show black, and raise it until the bands disappear.
+- **Colour LUT** loads a 1D or 3D `.cube` file. Tables larger than 33 points a side are resampled to 33.
+- **Guides** and **Reference photo** help you draw shapes and are never projected. The photo stays in this browser.
+- **Show the outline on the projector** draws the shape being edited, with a crosshair through the active point, on the open output window.
+- The small picture under **Source region** shows every output's area on the master. Drag one to move it, or its corner to resize it. It snaps to halves, thirds and quarters; Alt places it freely.
+
+### Warp and layout files
+
+| File | Saves | Opens |
+| --- | --- | --- |
+| Warp mesh (`.data`, Paul Bourke's format) | The selected output's whole warp | Rectangular meshes (type 2), onto the selected output |
+| MPCDI (`.mpcdi`, 2D media profile) | Every output's source region, warp and blend picture | Source regions and warps. Alpha and colour files inside are not used |
+| Blend and masks (`.png`) | The selected output's fades and masks | Load it with **Paint a mask → Load PNG** |
+| Layout table (`.csv`) | Source regions, corners, blend widths and rotation | The same columns, in any order; missing ones keep their value |
+
+An opened warp becomes a 17 × 17 mesh and replaces the output's corners and mesh. Undo brings the old one back. The files round-trip through Eidolarium in the automatic tests. They have not been checked against a media server yet, so compare a test grid before relying on one.
+
+On a network receiver, **Hold the last picture if the signal is lost** keeps the last frame up instead of going black. A blackout from the stage still blanks it. The setting is kept on the receiver.
 
 **Undo** and **Redo** at the top of the Projection page step back and forward through the last 50 mapping changes: layouts, corners, masks, crops, blends and output settings. Ctrl+Z (Cmd+Z on a Mac) undoes and Ctrl+Shift+Z or Ctrl+Y redoes while the Projection page is showing and no text box has focus. Choosing which output to edit is not an undo step.
 ## Sixteen-output software check

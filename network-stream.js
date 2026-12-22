@@ -199,3 +199,37 @@ export function describeReport(d) {
     .filter(Boolean)
     .join(' · ');
 }
+
+// A route with a dense mesh, a LUT and a mask picture is too large for one
+// data channel message, so it travels in numbered parts.
+export const MAX_ROUTE = 900000;
+const PART = 15000;
+export function splitMessage(text, id) {
+  if (text.length <= PART) return [text];
+  const of = Math.ceil(text.length / PART);
+  return Array.from({ length: of }, (_, i) => JSON.stringify({ type: 'part', id, i, of, text: text.slice(i * PART, (i + 1) * PART) }));
+}
+export function createParts() {
+  let id = null,
+    list = [];
+  return {
+    // Returns the whole message once its last part arrives, else null.
+    add(m) {
+      if (!Number.isInteger(m.i) || !Number.isInteger(m.of) || m.of < 1 || m.of > MAX_ROUTE / PART || typeof m.text !== 'string') return null;
+      if (m.i === 0) {
+        id = m.id;
+        list = [];
+      }
+      if (m.id !== id || m.i !== list.length) {
+        id = null;
+        return null;
+      }
+      list.push(m.text);
+      if (list.length < m.of) return null;
+      const whole = list.join('');
+      id = null;
+      list = [];
+      return whole;
+    },
+  };
+}
