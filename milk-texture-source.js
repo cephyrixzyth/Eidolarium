@@ -17,7 +17,7 @@ const builtIns = new Set([
   'pw_noise_lq',
 ]);
 const logicalName = /^[a-z0-9_]{1,80}$/i;
-export const registryName = (name) => 'prismasset_' + name.toLowerCase();
+export const registryName = (name) => 'eidolariumasset_' + name.toLowerCase();
 export function validTextureName(name) {
   return typeof name === 'string' && logicalName.test(name) && !builtIns.has(name.toLowerCase());
 }

@@ -379,24 +379,24 @@ class LinkTests(unittest.TestCase):
 
 class OscTempoTests(unittest.TestCase):
     def test_osc_tempo(self):
-        self.assertEqual(osc_to_command("/prism/bpm", [128.0]), {"type": "tempo", "bpm": 128.0})
-        self.assertIsNone(osc_to_command("/prism/bpm", [5.0]))
-        self.assertEqual(osc_to_command("/prism/beat", []), {"type": "beat", "beat": None})
-        self.assertEqual(osc_to_command("/prism/beat", [3]), {"type": "beat", "beat": 2})
-        self.assertEqual(osc_to_command("/prism/beat", [1.0]), {"type": "beat", "beat": None})
-        self.assertIsNone(osc_to_command("/prism/beat", [0.0]))
+        self.assertEqual(osc_to_command("/eidolarium/bpm", [128.0]), {"type": "tempo", "bpm": 128.0})
+        self.assertIsNone(osc_to_command("/eidolarium/bpm", [5.0]))
+        self.assertEqual(osc_to_command("/eidolarium/beat", []), {"type": "beat", "beat": None})
+        self.assertEqual(osc_to_command("/eidolarium/beat", [3]), {"type": "beat", "beat": 2})
+        self.assertEqual(osc_to_command("/eidolarium/beat", [1.0]), {"type": "beat", "beat": None})
+        self.assertIsNone(osc_to_command("/eidolarium/beat", [0.0]))
         self.assertIsNone(clean_command({"type": "tempo", "bpm": "fast"}))
 
     def test_osc_clip_layers(self):
-        self.assertEqual(osc_to_command("/prism/clip/2/5", []), {"type": "clip", "layer": 1, "slot": 4})
-        self.assertEqual(osc_to_command("/prism/clip/2/5", [1.0]), {"type": "clip", "layer": 1, "slot": 4})
-        self.assertIsNone(osc_to_command("/prism/clip/2/5", [0.0]), "a button release does nothing")
-        self.assertEqual(osc_to_command("/prism/clip/3/stop", []), {"type": "clip", "layer": 2, "slot": None})
-        self.assertEqual(osc_to_command("/prism/clip/stop", []), {"type": "clip", "layer": None, "slot": None})
+        self.assertEqual(osc_to_command("/eidolarium/clip/2/5", []), {"type": "clip", "layer": 1, "slot": 4})
+        self.assertEqual(osc_to_command("/eidolarium/clip/2/5", [1.0]), {"type": "clip", "layer": 1, "slot": 4})
+        self.assertIsNone(osc_to_command("/eidolarium/clip/2/5", [0.0]), "a button release does nothing")
+        self.assertEqual(osc_to_command("/eidolarium/clip/3/stop", []), {"type": "clip", "layer": 2, "slot": None})
+        self.assertEqual(osc_to_command("/eidolarium/clip/stop", []), {"type": "clip", "layer": None, "slot": None})
         # A grown grid: up to 32 layers of 32 slots.
-        self.assertEqual(osc_to_command("/prism/clip/22/8", []), {"type": "clip", "layer": 21, "slot": 7})
-        self.assertEqual(osc_to_command("/prism/clip/4/12", []), {"type": "clip", "layer": 3, "slot": 11})
-        for bad in ("/prism/clip/33/1", "/prism/clip/1/33", "/prism/clip/0/1", "/prism/clip/x/1", "/prism/clip"):
+        self.assertEqual(osc_to_command("/eidolarium/clip/22/8", []), {"type": "clip", "layer": 21, "slot": 7})
+        self.assertEqual(osc_to_command("/eidolarium/clip/4/12", []), {"type": "clip", "layer": 3, "slot": 11})
+        for bad in ("/eidolarium/clip/33/1", "/eidolarium/clip/1/33", "/eidolarium/clip/0/1", "/eidolarium/clip/x/1", "/eidolarium/clip"):
             self.assertIsNone(osc_to_command(bad, []), bad)
         self.assertIsNone(clean_command({"type": "clip", "layer": None, "slot": 2}))
         self.assertIsNone(clean_command({"type": "clip", "layer": True, "slot": 0}))

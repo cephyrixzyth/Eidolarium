@@ -69,7 +69,7 @@ test('GL tracking tags the owner and ignores deliberate releases', () => {
   }
   const lost = [];
   let owner = 'deck A';
-  trackGlContexts({ owner: () => owner, onLost: (c) => lost.push(c.prismOwner), proto: Canvas.prototype });
+  trackGlContexts({ owner: () => owner, onLost: (c) => lost.push(c.eidolariumOwner), proto: Canvas.prototype });
   const a = new Canvas();
   a.getContext('webgl');
   owner = 'deck B';
@@ -78,7 +78,7 @@ test('GL tracking tags the owner and ignores deliberate releases', () => {
   a.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
   gl.getExtension('WEBGL_lose_context').loseContext();
   assert.deepEqual(lost, ['deck A']);
-  assert.equal(new Canvas().getContext('2d').prismOwner, undefined);
+  assert.equal(new Canvas().getContext('2d').eidolariumOwner, undefined);
 });
 
 test('graphics chip preference is added to new WebGL contexts only', () => {

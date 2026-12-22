@@ -20,6 +20,8 @@ import sys
 import threading
 import time
 
+import legacy
+
 MAX_WIDTH = 3840
 MAX_HEIGHT = 2160
 GL_RGBA = 0x1908
@@ -61,7 +63,7 @@ class NdiVideoFrame(ctypes.Structure):
 
 
 def ndi_library_candidates():
-    override = os.environ.get("PRISM_NDI_LIBRARY")
+    override = legacy.env("NDI_LIBRARY")
     if override:
         yield override
     if sys.platform.startswith("win"):

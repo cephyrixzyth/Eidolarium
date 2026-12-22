@@ -1,9 +1,9 @@
 // Moving heads in Settings › Light fixtures: a head on a figure of eight sends
 // changing pan and tilt with its colour. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
@@ -21,7 +21,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     const card = fixtures.locator('.cx-fixture').first();
     await card.getByText('6 channels').waitFor();
     await card.locator('label').filter({ hasText: 'Movement' }).locator('select').selectOption('sweep');
-    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.dmx-fixtures.v1'))[0]);
+    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.dmx-fixtures.v1'))[0]);
     assert.equal(stored.type, 'mover');
     assert.equal(stored.move, 'sweep');
     const frames = [];

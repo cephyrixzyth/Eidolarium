@@ -2,7 +2,7 @@
 // checkpoints every few minutes while the show changes. The show text lives in
 // the browser database (snapshotStore, which the clip sweep also reads, so the
 // clips a revision uses are kept); a small list lives in localStorage.
-export const REVISIONS_KEY = 'prism-stage.revisions.v1';
+export const REVISIONS_KEY = 'eidolarium.revisions.v1';
 export const MAX_NAMED = 50;
 const PREFIX = 'revision:';
 

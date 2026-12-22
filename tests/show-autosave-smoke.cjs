@@ -1,13 +1,13 @@
 // Run against a local studio with Playwright available to Node.
 // Exercises stale tabs, edits during show parsing, and recovery under quota pressure.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
 const assert = require('node:assert/strict');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
-const KEY = 'prism-stage.show.v1';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
+const KEY = 'eidolarium.show.v1';
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
@@ -48,7 +48,7 @@ async function test() {
     assert.equal((await stored(first)).name, 'Newer work 2');
 
     // 1b. The same holds for Workshop drafts, which used to be saved on disposal.
-    const DRAFT = 'prism-stage.workshop.v1';
+    const DRAFT = 'eidolarium.workshop.v1';
     const draftName = (p) =>
       p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null')?.name, DRAFT);
     const toWorkshop = async (p) => {
@@ -120,7 +120,7 @@ async function test() {
     await first.waitForFunction(() => document.querySelector('#show-name').value === 'Edit during parsing');
 
     // 3. An unreadable saved show survives a reload, and is kept once editing starts.
-    const broken = JSON.stringify({ format: 'prism-stage', version: 99, name: 'Future show' });
+    const broken = JSON.stringify({ format: 'eidolarium', version: 99, name: 'Future show' });
     await first.evaluate(([k, v]) => {
       localStorage.setItem(k, v);
       localStorage.removeItem(k + ':meta');

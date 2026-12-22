@@ -6,9 +6,9 @@ const path = require('node:path');
 const os = require('node:os');
 const { promisify } = require('node:util');
 const { execFile } = require('node:child_process');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const exec = promisify(execFile);
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const showName = 'Workshop integration';
 const shader = `/*{"ISFVSN":"2","INPUTS":[{"NAME":"gain","TYPE":"float","DEFAULT":0.15,"MIN":0,"MAX":1},{"NAME":"under","TYPE":"image"}]}*/
 void main() {
@@ -179,7 +179,7 @@ async function decodeRecording(page, file) {
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: [
       '--disable-accelerated-2d-canvas',
@@ -188,12 +188,12 @@ async function decodeRecording(page, file) {
       '--disable-renderer-backgrounding',
     ],
   });
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'prism-workshop-smoke-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'eidolarium-workshop-smoke-'));
   let step = 'startup';
   let debugPage;
   function mark(value) {
     step = value;
-    if (process.env.PRISM_DEBUG) console.log(value);
+    if (process.env.EIDOLARIUM_DEBUG) console.log(value);
   }
   try {
     const ctx = await browser.newContext({
@@ -352,7 +352,7 @@ async function decodeRecording(page, file) {
     const broken = structuredClone(art);
     broken.name = 'Malformed artwork';
     broken.model.layers[0].id = broken.model.layers[1].id;
-    await w('file').setInputFiles(jsonFile('bad.prismart.json', broken));
+    await w('file').setInputFiles(jsonFile('bad.eidolart.json', broken));
     await page.waitForFunction(() =>
       /invalid/i.test(document.querySelector('[data-w=state]')?.textContent ?? ''),
     );
@@ -361,7 +361,7 @@ async function decodeRecording(page, file) {
     const badShader = structuredClone(art);
     badShader.name = 'Uncompiled source';
     badShader.model.layers[1].settings.source = shader.replace('vec4(gain,', 'vec4(unknownInput,');
-    await w('file').setInputFiles(jsonFile('bad-shader.prismart.json', badShader));
+    await w('file').setInputFiles(jsonFile('bad-shader.eidolart.json', badShader));
     await page.waitForFunction(() =>
       /unknownInput|undeclared|compil/i.test(document.querySelector('[data-w=state]')?.textContent ?? ''),
     );

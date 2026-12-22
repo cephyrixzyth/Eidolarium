@@ -1,11 +1,11 @@
 // Single-computer mode and Settings page. Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling'],
   });
@@ -55,7 +55,7 @@ async function test() {
     await p.keyboard.press('Minus');
     assert.equal(await p.inputValue('#master-dimmer'), '90');
     await p.waitForTimeout(400);
-    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.settings.v1')));
+    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.settings.v1')));
     assert.equal(stored['look.dimmer'], 0.9);
 
     // Dimmer darkens the program itself (so outputs and recordings see it).
@@ -138,10 +138,10 @@ async function test() {
     await p.goto(url + '#stage');
     await p.waitForTimeout(400);
     await p.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('prism-stage.settings.v1'));
+      const s = JSON.parse(localStorage.getItem('eidolarium.settings.v1'));
       s['output.width'] = 640;
       s['output.height'] = 360;
-      localStorage.setItem('prism-stage.settings.v1', JSON.stringify(s));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify(s));
     });
     await p.reload();
     await p.waitForSelector('#master-strip');

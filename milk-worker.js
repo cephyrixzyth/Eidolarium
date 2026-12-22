@@ -30,7 +30,7 @@ function lowerCountedWhile(shader) {
   const loop =
     /(?:int|float)\s+(\w+)\s*=\s*(\d+)\s*;\s*(?:int|float)\s+(\w+)\s*=\s*(\d+)\s*;\s*while\s*\(\s*\3\s*(<=?)\s*\1\s*\)\s*\{([^{}]*)\}/g;
   return shader.replace(loop, (full, limit, stop, counter, start, op, body) => {
-    if (counter === limit || /\bprismWhileStep\b/.test(shader)) return full;
+    if (counter === limit || /\beidolariumWhileStep\b/.test(shader)) return full;
     const increment = new RegExp('\\b' + counter + '\\s*\\+\\+\\s*;\\s*$');
     const count = Number(stop) - Number(start) + (op === '<=' ? 1 : 0);
     if (!increment.test(body) || count < 0 || count > 128) return full;
@@ -52,9 +52,9 @@ function lowerCountedWhile(shader) {
       counter +
       '=' +
       start +
-      '; for (int prismWhileStep=0; prismWhileStep<' +
+      '; for (int eidolariumWhileStep=0; eidolariumWhileStep<' +
       count +
-      '; prismWhileStep++) {' +
+      '; eidolariumWhileStep++) {' +
       body +
       '}'
     );
@@ -83,7 +83,7 @@ function simpleShader(source, pass, textureShader) {
   const textureInfo = textureShader(shaderText);
   if (textureInfo.unsupported.length)
     throw Error('Only named 2D shader textures are supported: ' + textureInfo.unsupported.join(', '));
-  const shader = self.prismMilkShaderWidths(textureInfo.shader);
+  const shader = self.eidolariumMilkShaderWidths(textureInfo.shader);
   const body = /^([\s\S]*?)\bshader_body\s*\{([\s\S]*)\}\s*$/.exec(shader);
   if (
     !body ||
@@ -240,13 +240,13 @@ function simpleShader(source, pass, textureShader) {
   let header = body[1].replace(
     /\bstatic\s+(?:const\s+)?(float(?:[2-4](?:x[2-4])?)?)\s+([^;]+);/g,
     (_, type, decls) => {
-      const parts = self.prismMilkShaderArgs(decls),
+      const parts = self.eidolariumMilkShaderArgs(decls),
         names = [], assignments=[];
       for (const part of parts) {
         const m = /^\s*(\w+)\s*=\s*([\s\S]+)$/.exec(part);
         if (!m) return _;
         names.push(m[1]);
-        assignments.push(m[1] + '=' + self.prismMilkShaderInitializer(m[2],type,shader) + ';');
+        assignments.push(m[1] + '=' + self.eidolariumMilkShaderInitializer(m[2],type,shader) + ';');
       }
       init.push(...assignments);
       return type + ' ' + names.join(',') + ';';

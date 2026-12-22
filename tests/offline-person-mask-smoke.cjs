@@ -3,9 +3,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const worker = `
   self.onmessage = ({ data: msg }) => {
     if (msg.type === 'load') {
@@ -30,7 +30,7 @@ const worker = `
 `;
 
 async function main() {
-  const browser = await chromium.launch({ executablePath: process.env.PRISM_CHROME || undefined });
+  const browser = await chromium.launch({ executablePath: process.env.EIDOLARIUM_CHROME || undefined });
   try {
     const page = await browser.newPage({ acceptDownloads: true });
     await page.route('**/camera-ai-worker.js', (route) =>
@@ -46,7 +46,7 @@ async function main() {
       const clip = await storeClip(new File([Uint8Array.from(atob(bytes), (s) => s.charCodeAt(0))], 'rgb.webm', { type: 'video/webm' }));
       const layer = await newLayer('media');
       Object.assign(layer.settings, { source: 'video', clip, effect: 'cutout', effectSoftness: 0, fit: 'stretch' });
-      return { format: 'prism-artwork', version: 1, name: 'Offline mask', model: { ...newArt(), background: '#000000', layers: [layer] } };
+      return { format: 'eidolarium-artwork', version: 1, name: 'Offline mask', model: { ...newArt(), background: '#000000', layers: [layer] } };
     }, fixture.toString('base64'));
     const result = await page.evaluate(async ({ model }) => {
       const { createArtworkPlayer, prepareArtwork } = await import('./artwork.js');
@@ -88,7 +88,7 @@ async function main() {
     // Render the first still via the operator's UI and inspect the downloaded PNG.
     const workshop = (key) => page.locator('[data-w="' + key + '"]');
     await workshop('file').setInputFiles({
-      name: 'mask.prismart.json',
+      name: 'mask.eidolart.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(artwork)),
     });

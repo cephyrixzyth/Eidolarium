@@ -73,7 +73,7 @@
     parts.push(source.slice(start));
     return parts;
   }
-  self.prismMilkShaderArgs = splitArgs;
+  self.eidolariumMilkShaderArgs = splitArgs;
   const relational = {
     '<': 'lessThan',
     '>': 'greaterThan',
@@ -343,10 +343,10 @@
       },
     );
   }
-  self.prismMilkShaderInitializer = (rhs, type, shader) => {
+  self.eidolariumMilkShaderInitializer = (rhs, type, shader) => {
     return /^float[234]?$/.test(type)
       ? convertExpression(rhs, localWidths(shader), Number(type.slice(5)) || 1)
       : rhs;
   };
-  self.prismMilkShaderWidths = lowerShaderWidths;
+  self.eidolariumMilkShaderWidths = lowerShaderWidths;
 })();

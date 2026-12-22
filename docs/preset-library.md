@@ -28,10 +28,10 @@ The generated collections each combine four designed structures, eight palettes 
 
 Select a built-in show in **Cue list → Example shows**, or download a show and use **Open show**. Export your current show first if you want to keep it.
 
-- **Courtyard at Dusk** is a 1080p single-projector show. Four cues move from illuminated windows to botanical forms, contour lines and a drawn curtain. Three-second fades give you time to see how the new cue reads from the audience. [Download Courtyard at Dusk](../examples/courtyard-at-dusk.prism.json)
-- **Signal Gallery** is a 3840 × 2160 master for a two-by-two wall. Six cues move from perspective geometry into audio-driven architecture and woven light. Each adjoining pair starts with 12% overlap. Open the calibration grid and align it to the actual displays before running the show. [Download Signal Gallery](../examples/signal-gallery.prism.json)
-- **Kinetic Score** is a six-cue exhibition for a two-by-two wall. It includes a 4K30 receiver profile and 250 ms presentation delay. [Download Kinetic Score](../examples/kinetic-score.prism.json)
-- **Five Windows** places three outputs above two. Its five cues combine weighted rings, an XYZ flame, flocking, a sprite-bearing MilkDrop pair and a geometric instrument. The show file carries both imported assets, including the sprite image. [Download Five Windows](../examples/five-windows.prism.json)
+- **Courtyard at Dusk** is a 1080p single-projector show. Four cues move from illuminated windows to botanical forms, contour lines and a drawn curtain. Three-second fades give you time to see how the new cue reads from the audience. [Download Courtyard at Dusk](../examples/courtyard-at-dusk.eidolarium.json)
+- **Signal Gallery** is a 3840 × 2160 master for a two-by-two wall. Six cues move from perspective geometry into audio-driven architecture and woven light. Each adjoining pair starts with 12% overlap. Open the calibration grid and align it to the actual displays before running the show. [Download Signal Gallery](../examples/signal-gallery.eidolarium.json)
+- **Kinetic Score** is a six-cue exhibition for a two-by-two wall. It includes a 4K30 receiver profile and 250 ms presentation delay. [Download Kinetic Score](../examples/kinetic-score.eidolarium.json)
+- **Five Windows** places three outputs above two. Its five cues combine weighted rings, an XYZ flame, flocking, a sprite-bearing MilkDrop pair and a geometric instrument. The show file carries both imported assets, including the sprite image. [Download Five Windows](../examples/five-windows.eidolarium.json)
 
 ## Fractal and simulation collections
 

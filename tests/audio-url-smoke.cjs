@@ -1,9 +1,9 @@
 // Internet radio / stream address as the audio input.
 // Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 // Ten seconds of a loud 110 Hz square wave, 16-bit mono WAV.
 function wav(seconds = 10, rate = 22050) {
@@ -27,7 +27,7 @@ function wav(seconds = 10, rate = 22050) {
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
   });
   const errors = [];
@@ -55,7 +55,7 @@ function wav(seconds = 10, rate = 22050) {
       for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 200) lit++;
       return lit > 20;
     }, null, { timeout: 10000 });
-    assert.equal(await p.evaluate(() => localStorage.getItem('prism-stage.audio-url.v1')), 'https://radio.example/stream.wav');
+    assert.equal(await p.evaluate(() => localStorage.getItem('eidolarium.audio-url.v1')), 'https://radio.example/stream.wav');
     await p.selectOption('#audio-source', 'pulse');
     assert.equal(await p.locator('#audio-url-input').isHidden(), true);
     assert.deepEqual(errors, []);

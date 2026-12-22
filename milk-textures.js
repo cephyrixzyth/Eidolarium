@@ -26,7 +26,7 @@ export function missingTexturesError(names) {
       names.join(', ') +
       ' in the MilkDrop mixer.',
   );
-  error.code = 'PRISM_MISSING_MILK_TEXTURES';
+  error.code = 'EIDOLARIUM_MISSING_MILK_TEXTURES';
   return error;
 }
 export async function prepareShaderTextures(settings) {

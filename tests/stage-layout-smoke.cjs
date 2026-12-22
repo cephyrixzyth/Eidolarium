@@ -1,9 +1,9 @@
 // Live stage layout: hide, reorder, collapse, saved layouts, kept after reload.
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -65,7 +65,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     await p.focus('#workbench-splitter');
     await p.keyboard.press('ArrowRight');
     assert.ok((await inspectorWidth()) < wider);
-    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.layout.v1')).current.inspector);
+    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.layout.v1')).current.inspector);
     assert.ok(stored > before);
     await p.dblclick('#workbench-splitter');
     assert.equal(await inspectorWidth(), before);

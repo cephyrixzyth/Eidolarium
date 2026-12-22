@@ -1,15 +1,15 @@
 // Run against a locally served Eidolarium with Playwright available.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--disable-accelerated-2d-canvas'],
   });
   try {
     const p = await browser.newPage({ viewport: { width: 1050, height: 900 } });
-    await p.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await p.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     const report = await p.evaluate(async () => {
       const { defaultGuide, validateGuide, drawGuide, mountGuideEditor } = await import(
         './guide-path.js'

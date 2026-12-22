@@ -18,7 +18,7 @@ test('clip names get an extension that fits', () => {
 test('a phone video lands in a free slot and can start at once', async () => {
   const calls = [];
   const fetchImpl = async (url, init) => {
-    calls.push([url, init.headers['X-Prism-Bridge']]);
+    calls.push([url, init.headers['X-Eidolarium-Bridge']]);
     return { ok: true, blob: async () => new Blob(['v'], { type: 'video/mp4' }) };
   };
   const placed = [];

@@ -163,7 +163,7 @@ wave_0_per_point4=y=0.52+t2*sin(t1);
 [PRESET2_END]
 
 [SPRITE1_BEGIN]
-SpriteName=sprites\prism-beacon.png
+SpriteName=sprites\eidolarium-beacon.png
 SpriteColorKey=0x000000
 SpriteLayer=0
 SpriteBlend=4

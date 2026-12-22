@@ -3,9 +3,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
@@ -30,7 +30,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.match(await p.getAttribute('#clip-2-3', 'aria-label'), /rgb loop\.webm/);
     const asset = await p.waitForFunction(
       () => {
-        const a = JSON.parse(localStorage.getItem('prism-stage.show.v1') || 'null')?.clipGrid?.layers?.[1]?.slots?.[2];
+        const a = JSON.parse(localStorage.getItem('eidolarium.show.v1') || 'null')?.clipGrid?.layers?.[1]?.slots?.[2];
         return a?.name === 'rgb loop.webm' && a;
       },
     );

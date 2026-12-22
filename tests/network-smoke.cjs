@@ -4,10 +4,10 @@
 // can distinguish crop, feather, blackout and calibration independently of a preset.
 const assert = require('node:assert/strict');
 const { waitForStudio } = require('./readiness.cjs');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 
-const studioURL = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
-const lanIP = process.env.PRISM_LAN_IP;
+const studioURL = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
+const lanIP = process.env.EIDOLARIUM_LAN_IP;
 const timeout = 20000;
 
 async function changeNumber(locator, value) {
@@ -46,7 +46,7 @@ async function readPairingCode(page, field) {
 
 async function run() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: [
       '--disable-background-timer-throttling',
@@ -67,7 +67,7 @@ async function run() {
       const nativeRequest = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = (callback) => {
         const dispatch = (timestamp) => {
-          if (window.prismTestStallFrames) nativeRequest(dispatch);
+          if (window.eidolariumTestStallFrames) nativeRequest(dispatch);
           else callback(timestamp);
         };
         return nativeRequest(dispatch);
@@ -113,7 +113,7 @@ async function run() {
       throw new Error(
         'LAN pairing failed (' +
           note +
-          '). On networks without mDNS, set PRISM_LAN_IP to this test computer’s private IPv4 address.',
+          '). On networks without mDNS, set EIDOLARIUM_LAN_IP to this test computer’s private IPv4 address.',
         { cause: error },
       );
     }
@@ -148,7 +148,7 @@ async function run() {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await receiver.waitForFunction(() =>
-      document.querySelector('#screen canvas').style.filter.includes('prism-calibration-tone'),
+      document.querySelector('#screen canvas').style.filter.includes('eidolarium-calibration-tone'),
     );
     await stage.locator('[data-tone="red"]').evaluate((input) => {
       input.value = '1';
@@ -208,7 +208,7 @@ async function run() {
     await receiver.locator('#project').click();
     await receiver.waitForFunction(() => document.body.classList.contains('projecting'));
     await stage.evaluate(() => {
-      window.prismTestStallFrames = true;
+      window.eidolariumTestStallFrames = true;
     });
     try {
       await signalState(receiver, 'black');
@@ -216,7 +216,7 @@ async function run() {
       assert.equal(await receiver.locator('#pair-console').isVisible(), false);
     } finally {
       await stage.evaluate(() => {
-        window.prismTestStallFrames = false;
+        window.eidolariumTestStallFrames = false;
       });
     }
     await signalState(receiver, 'live');

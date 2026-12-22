@@ -51,7 +51,7 @@ export async function stillToVideo(blob, seconds = STILL_SECONDS) {
 
 // Collects one drop from the launcher and places it. Returns a short message.
 export async function receivePhoneMedia(cmd, { place, trigger, fetchImpl = globalThis.fetch }) {
-  const r = await fetchImpl('/api/phone-media/' + encodeURIComponent(cmd.id), { headers: { 'X-Prism-Bridge': '1' }, cache: 'no-store' });
+  const r = await fetchImpl('/api/phone-media/' + encodeURIComponent(cmd.id), { headers: { 'X-Eidolarium-Bridge': '1' }, cache: 'no-store' });
   if (!r.ok) throw new Error('The phone media was not there any more.');
   let blob = await r.blob();
   let name = mediaFileName(cmd.name, cmd.mime);

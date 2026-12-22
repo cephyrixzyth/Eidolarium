@@ -1,3 +1,4 @@
+import { OLD_SPRITE_NAME } from './legacy-names.js';
 import { namedTextureRefs, embedShaderTexture } from './milk-textures.js';
 import {
   embedSprite,
@@ -335,7 +336,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
         const image = await embedSprite(file);
         if (dead || at !== spriteTicket || !conf.spriteSource) return;
         conf.spriteImage = image;
-        if (!c.SpriteName || c.SpriteName === 'sprites\\prism-sprite.png')
+        if (!c.SpriteName || c.SpriteName === 'sprites\\eidolarium-sprite.png' || c.SpriteName === OLD_SPRITE_NAME)
           conf.spriteSource = spriteField(
             conf.spriteSource,
             'SpriteName',
@@ -747,14 +748,14 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
       m.value = Number(values[i]) || 0;
     });
   }
-  context?.previewCanvas?.addEventListener('prism-milk-meter', receive);
+  context?.previewCanvas?.addEventListener('eidolarium-milk-meter', receive);
   buildMix();
   buildSprite();
   refreshTextures();
   buildDeck();
   return () => {
     dead = true;
-    context?.previewCanvas?.removeEventListener('prism-milk-meter', receive);
+    context?.previewCanvas?.removeEventListener('eidolarium-milk-meter', receive);
     bank.oninput = null;
     outer.remove();
   };

@@ -1,12 +1,12 @@
 // Run against the matching local studio to compile its eight original EEL decks.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const fs = require('node:fs/promises'),
   path = require('node:path');
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.PRISM_CHROME || undefined });
+  const browser = await chromium.launch({ executablePath: process.env.EIDOLARIUM_CHROME || undefined });
   try {
     const page = await browser.newPage();
-    await page.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await page.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     const rows = await page.evaluate(async () => {
       const { pressDecks, orbitalDecks } = await import('./preset-audio-milk.js');
       const { parseMilk } = await import('./milk.js'),

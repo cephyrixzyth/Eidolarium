@@ -52,7 +52,7 @@ export function createInput(player, onEnded) {
     sampleRate: 44100,
     waveform,
     // Fixed bands for LFOs (see EXTRA_BANDS), a log-frequency spectrum and its
-    // scrolling history for shaders (prismSpectrum, prismSpectrumHistory).
+    // scrolling history for shaders (eidolariumSpectrum, eidolariumSpectrumHistory).
     sub: 0,
     lowMid: 0,
     highMid: 0,
@@ -475,7 +475,7 @@ export function createInput(player, onEnded) {
       recordModule ||= context.audioWorklet.addModule(new URL('./record-worklet.js', import.meta.url));
       await recordModule;
       const source = analyser,
-        tap = new AudioWorkletNode(context, 'prism-record-tap', {
+        tap = new AudioWorkletNode(context, 'eidolarium-record-tap', {
           numberOfOutputs: 0,
           channelCount: 2,
           channelCountMode: 'explicit',

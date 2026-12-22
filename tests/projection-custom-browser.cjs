@@ -1,9 +1,9 @@
 // Use the real studio, show file, projector popup and a locally paired WebRTC receiver.
 const assert = require('node:assert/strict'),
   fs = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
-const base = process.env.PRISM_URL || 'http://127.0.0.1:4863/',
-  ip = process.env.PRISM_LAN_IP || '127.0.0.1';
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
+const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/',
+  ip = process.env.EIDOLARIUM_LAN_IP || '127.0.0.1';
 const selector = (page, key) => page.locator('[data-role="' + key + '"]');
 async function exportShow(stage) {
   const [download] = await Promise.all([
@@ -81,7 +81,7 @@ async function pair(stage, receiver) {
 }
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: [
       '--disable-background-timer-throttling',
@@ -154,7 +154,7 @@ async function pair(stage, receiver) {
     await stage
       .locator('#show-file')
       .setInputFiles({
-        name: 'five-output-wall.prism',
+        name: 'five-output-wall.eidolarium',
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(show)),
       });

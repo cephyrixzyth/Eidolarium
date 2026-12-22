@@ -460,7 +460,7 @@ export function createProjection({
   const reads = [...root.querySelectorAll('[data-reading]')];
   const openButton = root.querySelector('[data-act="open"]'),
     closeButton = root.querySelector('[data-act="close"]');
-  const prefix = 'prismstage_' + Math.random().toString(36).slice(2) + '_';
+  const prefix = 'eidolarium_' + Math.random().toString(36).slice(2) + '_';
   const windows = new Map();
   // Output windows showing a calibration pattern instead of the show.
   const overrides = new Map();
@@ -969,7 +969,7 @@ export function createProjection({
       }
       if (entry.target?.canvas !== canvas) entry.target = surface(canvas);
       // Heartbeat for the output window's stall notice.
-      entry.win.prismFrameAt = Date.now();
+      entry.win.eidolariumFrameAt = Date.now();
       const w = entry.win.innerWidth,
         h = entry.win.innerHeight;
       if (overrides.has(index)) {

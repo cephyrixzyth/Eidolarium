@@ -6,8 +6,8 @@ const singleFrameLoopLimit = 4096;
 // Native nseel_asm_repeat clamps a rounded count to NSEEL_LOOPFUNC_SUPPORT_MAXLEN.
 const nativeLoopLimit = 1048576;
 const bulkCellLimit = 2 * nativeLoopLimit;
-const slot = Symbol.for('prism.milkdrop.counted-loop-budget');
-const emittedBinding = 'globalThis[Symbol.for("prism.milkdrop.counted-loop-budget")]';
+const slot = Symbol.for('eidolarium.milkdrop.counted-loop-budget');
+const emittedBinding = 'globalThis[Symbol.for("eidolarium.milkdrop.counted-loop-budget")]';
 function countIterations(value) {
   if (!Number.isFinite(value) || value <= 0) return 0;
   const base = Math.floor(value);
@@ -15,7 +15,7 @@ function countIterations(value) {
 }
 function exceeded(message) {
   const error = Error(message);
-  error.code = 'PRISM_EEL_BUDGET';
+  error.code = 'EIDOLARIUM_EEL_BUDGET';
   throw error;
 }
 export function withLoopBudget(limited, limit, stage, run, now = () => performance.now()) {
@@ -197,7 +197,7 @@ function instrument(raw, part, init) {
         index +
         "']=0; a['" +
         index +
-        "']=prismBudget.clear(a," +
+        "']=eidolariumBudget.clear(a," +
         JSON.stringify(buffers) +
         ',' +
         count +
@@ -232,7 +232,7 @@ function instrument(raw, part, init) {
         index +
         '=0,' +
         end +
-        '=prismBudget.count(' +
+        '=eidolariumBudget.count(' +
         expr +
         ',' +
         label +
@@ -242,14 +242,14 @@ function instrument(raw, part, init) {
         end +
         ';' +
         index +
-        '++){prismBudget.step(' +
+        '++){eidolariumBudget.step(' +
         label +
         ');';
     } else if (token[0] === 'do') {
       m = conditionalStart.exec(rest);
       if (!m) throw Error('Unrecognized condition-controlled loop in MilkDrop EEL ' + part + '.');
       open.push([m[1], m[2]]);
-      replacement = 'do{prismBudget.step(' + label + ',' + m[1] + ');' + m[0].slice(3);
+      replacement = 'do{eidolariumBudget.step(' + label + ',' + m[1] + ');' + m[0].slice(3);
     } else {
       m = conditionalEnd.exec(rest);
       const pair = open.pop();
@@ -266,12 +266,12 @@ function instrument(raw, part, init) {
   if (open.length)
     throw Error('Incomplete condition-controlled loop in MilkDrop EEL ' + part + '.');
   return (
-    'var prismBudget=' +
+    'var eidolariumBudget=' +
     emittedBinding +
-    ';prismBudget.enter();try{' +
+    ';eidolariumBudget.enter();try{' +
     output +
     raw.slice(mark) +
-    '}finally{prismBudget.leave(' +
+    '}finally{eidolariumBudget.leave(' +
     label +
     ');}'
   );

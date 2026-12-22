@@ -1,16 +1,16 @@
 // Clip layers on the live stage: fill a slot, play it over the scene, stop it,
 // start one on the next beat, and keep the grid in the saved show.
 // Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
   });
   const errors = [];
@@ -90,7 +90,7 @@ async function test() {
     const command = (body) =>
       fetch(url + 'api/command', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Prism-Bridge': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' },
         body: JSON.stringify(body),
       });
     await panel.locator('#clip-launch').selectOption('now');
@@ -144,8 +144,8 @@ async function test() {
     await p.waitForTimeout(300);
     assert.equal(await panel.locator('#clip-1-1.playing, #clip-1-1.waiting').count(), 1, 'a Normal clip restarts');
     await panel.locator('#clip-stop-all').click();
-    await p.waitForFunction(() => JSON.parse(localStorage.getItem('prism-stage.show.v1'))?.clipGrid?.layers[0].slots[0]?.opts?.fit === 'fit');
-    const opts = await p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.show.v1')).clipGrid.layers[0].slots[0].opts);
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.show.v1'))?.clipGrid?.layers[0].slots[0]?.opts?.fit === 'fit');
+    const opts = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).clipGrid.layers[0].slots[0].opts);
     assert.deepEqual(opts, { trigger: 'normal', speed: 1.5, fit: 'fit' });
 
     // Picture-in-picture: a quarter-size box in the top left corner.
@@ -171,7 +171,7 @@ async function test() {
     await p.evaluate(async () => {
       const hash = document.querySelector('#clip-1-1').closest('.clip-slot') && null;
       const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open('prism-stage-local-media');
+        const request = indexedDB.open('eidolarium-local-media');
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });

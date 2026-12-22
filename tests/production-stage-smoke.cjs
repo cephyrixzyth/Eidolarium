@@ -1,8 +1,8 @@
 const assert = require('node:assert/strict');
 const { readFile, writeFile } = require('node:fs/promises');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const origin = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 function timingTone() {
   const rate = 16000, samples = rate * 5;
@@ -27,22 +27,22 @@ function timingTone() {
 
 async function test() {
   const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-  if (process.env.PRISM_TEST_SOFTWARE_2D === '1') args.push('--disable-accelerated-2d-canvas');
+  if (process.env.EIDOLARIUM_TEST_SOFTWARE_2D === '1') args.push('--disable-accelerated-2d-canvas');
   const browser = await chromium.launch({ args });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-    // PRISM_TEST_CPU_THROTTLE=4 slows the page like a busy or software-rendered
+    // EIDOLARIUM_TEST_CPU_THROTTLE=4 slows the page like a busy or software-rendered
     // machine, which is where encoder delay used to push video behind audio.
-    const throttle = Number(process.env.PRISM_TEST_CPU_THROTTLE || 0);
+    const throttle = Number(process.env.EIDOLARIUM_TEST_CPU_THROTTLE || 0);
     if (throttle > 1) {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
     }
-    await page.addInitScript((settings) => localStorage.setItem('prism-stage.settings.v1', JSON.stringify(settings)), {
-      'capture.recordSize': process.env.PRISM_TEST_RECORD_SIZE || 'program',
-      'capture.recordFormat': process.env.PRISM_TEST_RECORD_FORMAT || 'auto',
+    await page.addInitScript((settings) => localStorage.setItem('eidolarium.settings.v1', JSON.stringify(settings)), {
+      'capture.recordSize': process.env.EIDOLARIUM_TEST_RECORD_SIZE || 'program',
+      'capture.recordFormat': process.env.EIDOLARIUM_TEST_RECORD_FORMAT || 'auto',
     });
-    if (process.env.PRISM_TRACE_AV_SYNC === '1') await page.addInitScript(() => {
+    if (process.env.EIDOLARIUM_TRACE_AV_SYNC === '1') await page.addInitScript(() => {
       const start = MediaRecorder.prototype.start;
       MediaRecorder.prototype.start = function (...args) {
         window.recordStart = performance.now();
@@ -110,12 +110,12 @@ async function test() {
         values: {},
       };
       layer.liveBindings = [{ target: 'opacity', macro: 1, lo: 0, hi: 1 }];
-      return JSON.stringify({ format: 'prism-artwork', version: 1, name: 'Live Binding Probe', model: {
+      return JSON.stringify({ format: 'eidolarium-artwork', version: 1, name: 'Live Binding Probe', model: {
         ...newArt(), background: '#000000', layers: [layer],
       } });
     });
     await page.locator('#preset-file').setInputFiles({
-      name: 'live-binding-probe.prismart.json', mimeType: 'application/json', buffer: Buffer.from(artwork),
+      name: 'live-binding-probe.eidolart.json', mimeType: 'application/json', buffer: Buffer.from(artwork),
     });
     await page.waitForFunction(() => document.querySelector('#scene-name').textContent.includes('Live Binding Probe'));
     async function redIs(expected) {
@@ -163,12 +163,12 @@ async function test() {
     // Pixel readbacks during capture stall the renderer and alter the timing
     // under measurement. Observe frame pixels only in the downloaded file.
     await page.waitForFunction(() => document.querySelector('#audio-player').currentTime > 3.2);
-    if (process.env.PRISM_TRACE_AV_SYNC === '1') console.log('Capture stream marker:',
+    if (process.env.EIDOLARIUM_TRACE_AV_SYNC === '1') console.log('Capture stream marker:',
       await page.evaluate(() => ({ requested: window.markerSentAt,
         wallMs: window.markerWallAt, drawAt: window.captureDrawAt, capture: window.captureMarker })));
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
     const body = await readFile(await download.path());
-    if (process.env.PRISM_TIMING_ARTIFACT) await writeFile(process.env.PRISM_TIMING_ARTIFACT, body);
+    if (process.env.EIDOLARIUM_TIMING_ARTIFACT) await writeFile(process.env.EIDOLARIUM_TIMING_ARTIFACT, body);
     const playback = await browser.newPage();
     const extension = download.suggestedFilename().endsWith('.mp4') ? 'mp4' : 'webm';
     const url = new URL('/recording-timing-fixture.' + extension, origin).href;
@@ -214,7 +214,7 @@ async function test() {
     assert.ok(timestamps.audioAt > 0.2 && timestamps.videoAt > 0.2, JSON.stringify(timestamps));
     const skew = Math.abs(timestamps.audioAt - timestamps.videoAt);
     console.log('Full Stage A/V markers:', { ...timestamps, skewMs: Math.round(skew * 1000) });
-    if (process.env.PRISM_STRICT_AV_SYNC === '1') {
+    if (process.env.EIDOLARIUM_STRICT_AV_SYNC === '1') {
       assert.ok(skew < 0.25, JSON.stringify(timestamps));
     }
   } finally {

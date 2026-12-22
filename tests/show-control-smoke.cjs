@@ -3,9 +3,9 @@
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const rx = dgram.createSocket('udp4');
@@ -51,7 +51,7 @@ const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
     assert.ok(received.some((m) => m.startsWith('/smoke/go')), 'cue 1 sent its OSC message');
     // The show keeps the settings.
     const saved = await p.evaluate(() => {
-      const key = Object.keys(localStorage).find((k) => k.startsWith('prism-stage.show.v1'));
+      const key = 'eidolarium.show.v1';
       return JSON.parse(localStorage.getItem(key)).cues;
     });
     assert.equal(saved[1].jump, 0);

@@ -1,11 +1,11 @@
 // LFO and macro presets in the performance panel. Start `python3 launch.py --no-browser` first.
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
-const url = process.env.PRISM_URL || 'http://127.0.0.1:4863/';
+const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 async function test() {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
@@ -16,7 +16,7 @@ async function test() {
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(url);
     await p.waitForSelector('#perf-panel');
-    const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('prism-stage.performance.v1') || 'null'));
+    const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.performance.v1') || 'null'));
 
     // A built-in LFO preset sets every field and switches the LFO on.
     await p.selectOption('#lfo-2-preset', 'breathe');

@@ -1,5 +1,6 @@
 // What arrived from MIDI and OSC, in words, for the monitors in the MIDI panel
 // and on Connections. Pure, so it is unit tested in Node.
+import { OLD_OSC_ROOT } from './legacy-names.js';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 // MIDI note 60 is C4 (the convention most controllers print).
@@ -31,9 +32,9 @@ export function describeOsc({ address, args = [], command }) {
   const text = address + (args.length ? ' ' + args.join(' ') : '');
   const result = command
     ? '→ ' + command
-    : address.startsWith('/prism/')
+    : address.startsWith('/eidolarium/') || address.startsWith(OLD_OSC_ROOT)
       ? 'no action (unknown address, or a button value of 0.5 or less)'
-      : 'ignored (not a /prism address)';
+      : 'ignored (not a /eidolarium address)';
   return { text, result };
 }
 

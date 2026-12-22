@@ -125,7 +125,7 @@ test('conditional loops run once and preserve post-test magnitude, threshold, or
 test('nonterminating equations stop by count or elapsed equation time; later decks retain fresh budgets', () => {
   const f = compile(conditional('a.n++;return 1;'));
   const a = { n: 0 };
-  assert.throws(() => withLoopBudget(true, 10, 'frame', () => f(a)), { code: 'PRISM_EEL_BUDGET' });
+  assert.throws(() => withLoopBudget(true, 10, 'frame', () => f(a)), { code: 'EIDOLARIUM_EEL_BUDGET' });
   assert.equal(a.n, 10);
   let ticks = 0;
   assert.throws(

@@ -3,7 +3,7 @@
 import { createQuarterFrameDecoder } from './show-clock.js';
 import { claimedElsewhere, claimMidi, midiSource, registerMidiOwner } from './midi-claims.js';
 import { createSignalLog, describeMidi, midiKey } from './signal-monitor.js';
-const STORE_KEY = 'prism-stage.midi.v1';
+const STORE_KEY = 'eidolarium.midi.v1';
 const TARGETS = Object.freeze({
   intensity: 'Intensity',
   scale: 'Scale',
@@ -371,10 +371,10 @@ export function createMidiConnection({
 }
 
 function style(doc) {
-  if (doc.getElementById('prism-midi-style')) return;
+  if (doc.getElementById('eidolarium-midi-style')) return;
   const css = doc.createElement('style');
-  css.id = 'prism-midi-style';
-  css.textContent = `.prism-midi{color:inherit;border-top:1px solid #374036;padding:10px 0;font:inherit}.prism-midi summary{cursor:pointer;font-weight:600}.prism-midi .midi-status{font-size:.76rem;color:#bdc7b4;margin:6px 0;line-height:1.4}.prism-midi .midi-bar,.prism-midi .midi-device{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.prism-midi label{font-size:.75rem}.prism-midi button,.prism-midi select{font:inherit;font-size:.75rem;color:inherit;border:1px solid #444d40;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px}.prism-midi button{cursor:pointer}.prism-midi button:disabled{opacity:.45;cursor:default}.prism-midi button[aria-pressed=true]{border-color:#e1bb7c;color:#f3d39f}.prism-midi .midi-mapping{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 0}.prism-midi .midi-mapping span{font-size:.78rem}.prism-midi .midi-mapping small{display:block;font-size:.68rem;color:#a9b29f}.prism-midi select{max-width:100%}.prism-midi .midi-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}.prism-midi .midi-presets input{font:inherit;font-size:.75rem;color:inherit;border:1px solid #6e776c;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px;width:9rem}.prism-midi .midi-scene-link{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.prism-midi .midi-mapping small.midi-scene-binding{color:#f3d39f}.prism-midi .signal-monitor{margin-top:8px}.prism-midi .signal-monitor summary{font-weight:500;font-size:.8rem}.signal-list{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto;font-size:.72rem;font-variant-numeric:tabular-nums}.signal-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 0;border-top:1px solid #2c332a}.signal-list li small{grid-column:1/-1;color:#a9b29f}.signal-list .signal-count{color:#e1bb7c}.signal-empty{font-size:.72rem;color:#a9b29f;margin:6px 0 0}`;
+  css.id = 'eidolarium-midi-style';
+  css.textContent = `.eidolarium-midi{color:inherit;border-top:1px solid #374036;padding:10px 0;font:inherit}.eidolarium-midi summary{cursor:pointer;font-weight:600}.eidolarium-midi .midi-status{font-size:.76rem;color:#bdc7b4;margin:6px 0;line-height:1.4}.eidolarium-midi .midi-bar,.eidolarium-midi .midi-device{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.eidolarium-midi label{font-size:.75rem}.eidolarium-midi button,.eidolarium-midi select{font:inherit;font-size:.75rem;color:inherit;border:1px solid #444d40;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px}.eidolarium-midi button{cursor:pointer}.eidolarium-midi button:disabled{opacity:.45;cursor:default}.eidolarium-midi button[aria-pressed=true]{border-color:#e1bb7c;color:#f3d39f}.eidolarium-midi .midi-mapping{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 0}.eidolarium-midi .midi-mapping span{font-size:.78rem}.eidolarium-midi .midi-mapping small{display:block;font-size:.68rem;color:#a9b29f}.eidolarium-midi select{max-width:100%}.eidolarium-midi .midi-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}.eidolarium-midi .midi-presets input{font:inherit;font-size:.75rem;color:inherit;border:1px solid #6e776c;background:#242923;border-radius:4px;padding:4px 7px;min-height:29px;width:9rem}.eidolarium-midi .midi-scene-link{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.eidolarium-midi .midi-mapping small.midi-scene-binding{color:#f3d39f}.eidolarium-midi .signal-monitor{margin-top:8px}.eidolarium-midi .signal-monitor summary{font-weight:500;font-size:.8rem}.signal-list{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto;font-size:.72rem;font-variant-numeric:tabular-nums}.signal-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 0;border-top:1px solid #2c332a}.signal-list li small{grid-column:1/-1;color:#a9b29f}.signal-list .signal-count{color:#e1bb7c}.signal-empty{font-size:.72rem;color:#a9b29f;margin:6px 0 0}`;
   doc.head.append(css);
 }
 
@@ -402,7 +402,7 @@ export function mountMidi(host, actions = {}) {
     bar = create('div'),
     deviceRow = create('label'),
     rows = create('div');
-  details.className = 'prism-midi';
+  details.className = 'eidolarium-midi';
   status.className = 'midi-status';
   status.setAttribute('role', 'status');
   bar.className = 'midi-bar';

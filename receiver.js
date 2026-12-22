@@ -1,3 +1,4 @@
+import './legacy-names.js'; // First: moves this browser's saved settings to their new names.
 import { localSignal, readSignal, copyCode } from './remote.js';
 import { createMappedOutput, layoutConfig, validateProjection } from './projection.js';
 import {
@@ -268,7 +269,7 @@ async function begin() {
     };
     peer.ondatachannel = (event) => {
       const channel = event.channel;
-      if (channel.label !== 'prism-mapping' || record.channel) {
+      if (channel.label !== 'eidolarium-mapping' || record.channel) {
         channel.close();
         return;
       }

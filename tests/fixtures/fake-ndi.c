@@ -1,7 +1,7 @@
 /* A stand-in NDI runtime for tests/ndi-input-smoke.cjs: one source, "FAKE (Bars)",
    with colored video quadrants and a stereo square wave.
    Build: gcc -shared -fPIC -o /tmp/libfakendi.so tests/fixtures/fake-ndi.c
-   Run:   PRISM_NDI_LIBRARY=/tmp/libfakendi.so python3 launch.py --no-browser */
+   Run:   EIDOLARIUM_NDI_LIBRARY=/tmp/libfakendi.so python3 launch.py --no-browser */
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>

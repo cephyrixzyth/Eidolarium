@@ -1,3 +1,4 @@
+import { renameFlameAttributes } from './legacy-names.js';
 import { CAMERA_FIELDS, DEPTH_PLANES, radians, validateBinding } from './flame-spatial.js';
 import { FLAME_VARIATIONS, FLAME_PARAMETERS, flameVariation, parseFlame } from './flame-import.js';
 
@@ -283,7 +284,7 @@ export function importFlameXml(xml) {
     throw Error('Expected local flame XML of at most 1 MiB.');
   const d = new DOMParser().parseFromString(xml, 'application/xml');
   if (d.querySelector('parsererror')) throw Error('Invalid flame XML.');
-  let root = d.documentElement;
+  let root = renameFlameAttributes(d.documentElement);
   if (root.tagName === 'flames' && root.children.length === 1) root = root.firstElementChild;
   const isLayered = root.tagName === 'jwf-flame';
   if (!isLayered && root.tagName !== 'flame') throw Error('Select a single flame or jwf-flame.');
@@ -291,19 +292,19 @@ export function importFlameXml(xml) {
   if (!layers.length || layers.length > 8 || (isLayered && layers.some((l) => l.tagName !== 'layer')))
     throw Error('Expected 1–8 flame layers.');
   let camera, tone, size, preserveZ, morph;
-  if (root.hasAttribute('prism_morph')) {
+  if (root.hasAttribute('eidolarium_morph')) {
     try {
-      morph = JSON.parse(root.getAttribute('prism_morph'));
+      morph = JSON.parse(root.getAttribute('eidolarium_morph'));
     } catch {
-      throw Error('Invalid Prism morph metadata.');
+      throw Error('Invalid Eidolarium morph metadata.');
     }
     if (!morph || typeof morph !== 'object' || !Array.isArray(morph.endLayers))
-      throw Error('Invalid Prism morph endpoint.');
+      throw Error('Invalid Eidolarium morph endpoint.');
   }
   const data = layers.map((layer, i) => {
     const basic = d.createElement('flame');
     for (const attr of root.attributes)
-      if (attr.name !== 'prism_morph') basic.setAttribute(attr.name, attr.value);
+      if (attr.name !== 'eidolarium_morph') basic.setAttribute(attr.name, attr.value);
     for (const element of layer.children) basic.appendChild(element.cloneNode(true));
     if (
       isLayered &&
@@ -338,12 +339,12 @@ export function importFlameXml(xml) {
       throw Error('Invalid layer visibility.');
     const weight = isLayered && layer.hasAttribute('weight') ? Number(layer.getAttribute('weight')) : 1;
     let stops = gradient(parsed.colors.map(toHex));
-    // Prism metadata retains sparse, editable stops. Check against the 256
+    // Eidolarium metadata retains sparse, editable stops. Check against the 256
     // rendered colors so stale metadata can never replace the actual palette.
-    if (layer.hasAttribute('prism_stops')) {
+    if (layer.hasAttribute('eidolarium_stops')) {
       let metadata;
       try {
-        metadata = JSON.parse(layer.getAttribute('prism_stops'));
+        metadata = JSON.parse(layer.getAttribute('eidolarium_stops'));
       } catch {
         metadata = null;
       }
@@ -386,7 +387,7 @@ export function importFlameXml(xml) {
     name: root.getAttribute('name') || 'Imported flame',
     size,
     preserveZ,
-    seed: root.hasAttribute('prism_seed') ? Number(root.getAttribute('prism_seed')) : 6773241,
+    seed: root.hasAttribute('eidolarium_seed') ? Number(root.getAttribute('eidolarium_seed')) : 6773241,
     camera,
     tone,
     layers: data,
@@ -406,17 +407,17 @@ export function hasFlameExpressions(s) {
     layers?.some((layer) => layer.transforms.some((f) => f.expression) || layer.final?.expression),
   );
 }
-export function exportFlameXml(settings, { prismExpressions = false } = {}) {
+export function exportFlameXml(settings, { eidolariumExpressions = false } = {}) {
   const saved = validateFlameLab(settings);
-  if (!prismExpressions && hasFlameExpressions(saved))
+  if (!eidolariumExpressions && hasFlameExpressions(saved))
     throw Error(
-      'Custom variations require Prism XML or native .prismart artwork. Remove expressions from both poses to export standard flame XML.',
+      'Custom variations require Eidolarium XML or native .eidolart artwork. Remove expressions from both poses to export standard flame XML.',
     );
-  const s = prismExpressions ? saved : flamePoseAt(saved),
+  const s = eidolariumExpressions ? saved : flamePoseAt(saved),
     { camera: c, tone: t } = s;
   const layered = s.layers.length > 1 || s.layers[0].opacity !== 1 || !s.layers[0].visible;
   const tag = layered ? 'jwf-flame' : 'flame';
-  const stopsAttr = (l) => attr('prism_stops', JSON.stringify(l.gradient));
+  const stopsAttr = (l) => attr('eidolarium_stops', JSON.stringify(l.gradient));
   let xml =
     '<?xml version="1.0" encoding="UTF-8"?>\n<' +
     tag +
@@ -440,8 +441,8 @@ export function exportFlameXml(settings, { prismExpressions = false } = {}) {
         .map((v) => v / 255)
         .join(' '),
     ) +
-    attr('prism_seed', s.seed) +
-    (prismExpressions && s.morph.endLayers ? attr('prism_morph', JSON.stringify(s.morph)) : '') +
+    attr('eidolarium_seed', s.seed) +
+    (eidolariumExpressions && s.morph.endLayers ? attr('eidolarium_morph', JSON.stringify(s.morph)) : '') +
     (layered ? '' : attr('layer_name', s.layers[0].name) + stopsAttr(s.layers[0])) +
     '>\n';
   function form(tag, f) {
@@ -457,8 +458,8 @@ export function exportFlameXml(settings, { prismExpressions = false } = {}) {
       DEPTH_PLANES.filter((k) => f[k])
         .map((k) => attr(k, f[k].join(' ')))
         .join('') +
-      (f.binding ? attr('prism_binding', JSON.stringify(f.binding)) : '') +
-      (prismExpressions && f.expression ? attr('prism_expression', JSON.stringify(f.expression)) : '') +
+      (f.binding ? attr('eidolarium_binding', JSON.stringify(f.binding)) : '') +
+      (eidolariumExpressions && f.expression ? attr('eidolarium_expression', JSON.stringify(f.expression)) : '') +
       (f.chaos ? attr('chaos', f.chaos.join(' ')) : '') +
       f.variations
         .map(
@@ -493,8 +494,8 @@ export function exportFlameXml(settings, { prismExpressions = false } = {}) {
     if (layered) xml += '  </layer>\n';
   }
   xml += '</' + tag + '>\n';
-  if (prismExpressions && new TextEncoder().encode(xml).length > 1048576)
-    throw Error('This Prism XML exceeds 1 MiB. Save the Workshop artwork as .prismart.json.');
+  if (eidolariumExpressions && new TextEncoder().encode(xml).length > 1048576)
+    throw Error('This Eidolarium XML exceeds 1 MiB. Save the Workshop artwork as .eidolart.json.');
   return xml;
 }
 

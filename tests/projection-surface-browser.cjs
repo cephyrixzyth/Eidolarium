@@ -1,13 +1,13 @@
 const assert = require('node:assert/strict');
-const { chromium } = require(process.env.PRISM_PLAYWRIGHT || 'playwright');
+const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.PRISM_CHROME || undefined,
+    executablePath: process.env.EIDOLARIUM_CHROME || undefined,
     headless: true,
   });
   try {
     const p = await browser.newPage({ viewport: { width: 900, height: 700 } });
-    await p.goto(new URL('guide.html', process.env.PRISM_URL || 'http://127.0.0.1:4863/').href);
+    await p.goto(new URL('guide.html', process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/').href);
     const result = await p.evaluate(async () => {
       const { layoutConfig, createProjection, createMappedOutput } = await import('./projection.js');
       const { regularMesh, resampleMesh } = await import('./projection-advanced.js');

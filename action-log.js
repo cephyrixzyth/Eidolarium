@@ -3,7 +3,7 @@
 // replayed on another computer. Only your own actions are logged (MIDI, LFOs,
 // OSC and the show itself are not), and text fields, passwords and anything
 // marked [data-no-log] are left out.
-export const ACTION_LOG_KEY = 'prism-stage.action-log.v1';
+export const ACTION_LOG_KEY = 'eidolarium.action-log.v1';
 export const MAX_ENTRIES = 2000;
 const SKIP = 'textarea, [data-no-log], [data-no-log] *, #account-page *, .account *';
 // Typed text is never logged (input.type covers inputs with no type attribute).

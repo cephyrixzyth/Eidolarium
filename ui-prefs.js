@@ -3,7 +3,7 @@
 // profiles. The pure parts are exported for tests.
 import { ITEMS, defaults, sanitize } from './settings.js';
 
-export const PROFILES_KEY = 'prism-stage.settings-profiles.v1';
+export const PROFILES_KEY = 'eidolarium.settings-profiles.v1';
 export const MAX_PROFILES = 30;
 const NAME_MAX = 40;
 
@@ -55,10 +55,10 @@ export function powerPreference(values) {
   return p === 'high-performance' || p === 'low-power' ? p : null;
 }
 export function preferWebGpuPower(power, gpu = globalThis.navigator?.gpu) {
-  if (!power || !gpu?.requestAdapter || gpu.requestAdapter.prismPower) return;
+  if (!power || !gpu?.requestAdapter || gpu.requestAdapter.eidolariumPower) return;
   const original = gpu.requestAdapter.bind(gpu);
   const wrapped = (options) => original({ powerPreference: power, ...(options || {}) });
-  wrapped.prismPower = power;
+  wrapped.eidolariumPower = power;
   gpu.requestAdapter = wrapped;
 }
 
