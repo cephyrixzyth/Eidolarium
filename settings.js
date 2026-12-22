@@ -535,6 +535,29 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'ai-pictures',
+    title: 'AI pictures',
+    description:
+      'The image model behind AI pictures on the Live stage. Your prompts are sent to it, and the picture on screen when a prompt starts from that. Nothing is sent until you make a picture.',
+    items: [
+      { key: 'aiPictures.kind', label: 'Kind of server', type: 'select', default: 'webui',
+        options: [['webui', 'Stable Diffusion WebUI (AUTOMATIC1111, Forge, SD.Next)'], ['openai', 'OpenAI-style (LocalAI, OpenAI)']],
+        help: 'A WebUI must be started with --api.' },
+      { key: 'aiPictures.url', label: 'Server address', type: 'text', default: '', max: 300, pattern: /^(https?:\/\/[^\s?#]+)?$/,
+        placeholder: 'http://127.0.0.1:7860', invalid: 'Enter an address starting with http:// or https://.',
+        help: 'A WebUI’s own address, or an OpenAI-style address ending in /v1.' },
+      { key: 'aiPictures.model', label: 'Model name', type: 'text', default: '', max: 200, placeholder: 'Blank for the WebUI’s current model' },
+      { key: 'aiPictures.key', label: 'Key', type: 'text', default: '', max: 300, placeholder: 'Blank for a model on this computer',
+        help: 'Kept in this browser as plain text, and included when you export settings.' },
+      { key: 'aiPictures.size', label: 'Picture size', type: 'select', default: '1024x576',
+        options: ['768x432', '1024x576', '1024x1024', '1344x768', '1536x1024', '1792x1024'].map((v) => [v, v.replace('x', ' × ')]),
+        help: 'Services accept only some sizes; their answer says which.' },
+      { key: 'aiPictures.steps', label: 'Steps (WebUI)', type: 'number', min: 1, max: 100, step: 1, default: 20, help: 'Fewer is faster. Turbo and Lightning models need about 4 to 8.' },
+      { key: 'aiPictures.limit', label: 'Most pictures in an hour', type: 'number', min: 0, max: 3600, step: 1, default: 60, help: '0 for no limit.' },
+      { key: 'aiPictures.price', label: 'Price of one picture', type: 'number', min: 0, max: 100, step: 0.001, default: 0, help: 'What the service charges, to see the running total on the panel.' },
+    ],
+  },
+  {
     id: 'timecode',
     title: 'Timecode',
     description:
