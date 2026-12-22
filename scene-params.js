@@ -176,3 +176,40 @@ export function createLiveParams({ sceneValues, animated = () => [] }) {
   }
   return { forScene, describe: paramsOf };
 }
+
+/** Every parameter in panel order, own ones first. A control surface numbers them this way. */
+export const flatParams = (info) => info.groups.flatMap((g) => g.params);
+
+const hex2 = (x) => Math.round(clamp(x, 0, 1) * 255).toString(16).padStart(2, '0');
+/** A value as a surface shows it: 0..1, [x, y] for a pad, '#rrggbb' for a colour. */
+export function unitParam(param, value) {
+  const part = (v, lo, hi) => clamp((v - lo) / (hi - lo || 1), 0, 1);
+  switch (param.type) {
+    case 'bool':
+      return value ? 1 : 0;
+    case 'choice':
+      return param.options.findIndex(([v]) => v === value) / Math.max(1, param.options.length - 1);
+    case 'color':
+      return '#' + value.slice(0, 3).map(hex2).join('');
+    case 'xy':
+      return value.map((v, i) => part(v, param.min[i], param.max[i]));
+    default:
+      return part(value, param.min, param.max);
+  }
+}
+/** The other way: a surface's 0..1 (for one axis of a pad) or '#rrggbb' as a value, or undefined. */
+export function fromUnitParam(param, unit, now, axis = null) {
+  if (param.type === 'color') {
+    if (!/^#[0-9a-f]{6}$/i.test(unit)) return undefined;
+    return coerceParam(param, [...[1, 3, 5].map((i) => parseInt(unit.slice(i, i + 2), 16) / 255), now[3]]);
+  }
+  if (!finite(unit)) return undefined;
+  const u = clamp(unit, 0, 1);
+  if (param.type === 'bool') return u >= 0.5;
+  if (param.type === 'choice') return param.options[Math.round(u * (param.options.length - 1))]?.[0];
+  if (param.type === 'xy') {
+    const i = axis === 'y' ? 1 : 0;
+    return coerceParam(param, now.map((v, k) => (k === i ? param.min[i] + u * (param.max[i] - param.min[i]) : v)));
+  }
+  return coerceParam(param, param.min + u * (param.max - param.min));
+}

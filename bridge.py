@@ -50,6 +50,9 @@ REMOTE_FILES = {
     "control.html": "text/html; charset=utf-8",
     "control.js": "text/javascript",
     "control.css": "text/css",
+    "control-surface.css": "text/css",
+    "control-surface.js": "text/javascript",
+    "surface-view.js": "text/javascript",
     "mark.svg": "image/svg+xml",
 }
 TARGET_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
@@ -94,6 +97,19 @@ def clean_command(cmd):
         return {"type": "scene", "id": cmd["id"]}
     if kind == "text" and isinstance(cmd.get("text"), str) and len(cmd["text"]) <= 400:
         return {"type": "text", "text": cmd["text"]}
+    if kind == "param":
+        # The running scene's parameters by number, from 0; axis for a two-way pad.
+        index, axis = cmd.get("index"), cmd.get("axis")
+        if isinstance(index, int) and not isinstance(index, bool) and 0 <= index < 1000 \
+                and number(cmd.get("value")) and axis in (None, "x", "y"):
+            return {"type": "param", "index": index, "value": min(1.0, max(0.0, float(cmd["value"]))), "axis": axis}
+        return None
+    if kind == "color":
+        value = cmd.get("value")
+        if ident(cmd.get("target")) and isinstance(value, str) and len(value) == 7 and value[0] == "#" \
+                and set(value[1:].lower()) <= set("0123456789abcdef"):
+            return {"type": "color", "target": cmd["target"], "value": value.lower()}
+        return None
     if kind == "track":
         fields = {k: cmd.get(k) for k in ("title", "artist", "album")}
         if any(v is not None and (not isinstance(v, str) or len(v) > 300) for v in fields.values()):
@@ -259,6 +275,13 @@ def osc_to_command(address, args):
         return clean_command({"type": "macro", "index": int(parts[1]) - 1, "value": float(num)})
     if len(parts) == 2 and parts[0] == "set" and num is not None:
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": True})
+    # The running scene's own parameters by number: /eidolarium/param/3 0.5, or
+    # /eidolarium/param/3/x and /y for a two-way pad.
+    if parts[:1] == ["param"] and len(parts) in (2, 3) and parts[1].isdigit() and num is not None:
+        return clean_command({"type": "param", "index": int(parts[1]) - 1, "value": float(num),
+                              "axis": parts[2] if len(parts) == 3 else None})
+    if len(parts) == 2 and parts[0] == "color" and isinstance(first, str):
+        return clean_command({"type": "color", "target": parts[1], "value": first})
     if len(parts) == 2 and parts[0] == "raw" and num is not None:
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": False})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
@@ -508,6 +531,8 @@ class Hub:
         self.cond = threading.Condition()
         self.commands = collections.deque(maxlen=256)
         self.phone_media = collections.OrderedDict()
+        self.surfaces = {"pages": []}
+        self.surfaces_version = ""
         self.seq = 0
         self.state = {}
         self.state_version = 0
@@ -669,6 +694,15 @@ class Hub:
             return True
 
     def set_state(self, state):
+        # Control surface pages are large and change rarely: phones get a version
+        # with each state and fetch the pages from /api/surfaces when it changes.
+        state = dict(state)
+        surfaces = state.pop("surfaces", None)
+        surfaces = surfaces if isinstance(surfaces, dict) else {"pages": []}
+        if surfaces != self.surfaces:
+            self.surfaces = surfaces
+            self.surfaces_version = secrets.token_hex(6)
+        state["surfacesVersion"] = self.surfaces_version if surfaces.get("pages") else ""
         with self.cond:
             previous = self.state
             self.state = state
@@ -1250,7 +1284,7 @@ class StudioApi:
             else:
                 self.send_ndi_input(hub.desktop_audio)
         elif method == "POST" and path == "/api/state":
-            data = read_json(self, 262144)
+            data = read_json(self, MAX_BODY)
             if not isinstance(data, dict):
                 return send_json(self, {"error": "Expected a JSON object."}, 400) or True
             hub.set_state(data)
@@ -1502,6 +1536,8 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return self.refused()
         if path == "/api/state":
             return send_json(self, hub.state)
+        if path == "/api/surfaces":
+            return send_json(self, dict(hub.surfaces, version=hub.surfaces_version))
         if path == "/api/stream":
             server, pin, store = self.server, hub.pin, hub.accounts
             token = self.credential("Token", "token")

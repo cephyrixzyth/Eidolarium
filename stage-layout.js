@@ -13,6 +13,7 @@ export const BLOCKS = [
   ['performance', 'Performance (macros, A/B, LFOs, strobe)', '#performance-host'],
   ['clips', 'Clip layers', '#clip-grid-host'],
   ['looks', 'Effect looks', '#fx-looks-host'],
+  ['surface', 'Control surface', '#surface-host'],
   ['notes', 'Notes', '#notes-host'],
   ['scopes', 'Video scopes', '#scopes-host'],
   ['multiview', 'Multiview', '#multiview-host'],
@@ -27,7 +28,7 @@ export const BLOCKS = [
 ];
 const IDS = BLOCKS.map(([id]) => id);
 // Blocks that can move into their own window (popout.js).
-export const POP_OUT = ['scene-params', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'text'];
+export const POP_OUT = ['scene-params', 'surface', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'text'];
 
 // A title-bar button that moves `el` into its own window and back.
 export function popOutButton(el, title, notify = () => {}) {
@@ -50,12 +51,12 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },

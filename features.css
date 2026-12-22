@@ -1135,6 +1135,16 @@ button.secondary {
 .np-body input[type='number'] {
   width: 80px;
 }
+.now-playing-panel :is(input[type='text'], input[type='number'], textarea),
+.surface-panel :is(input[type='text'], input[type='number']) {
+  min-height: 32px;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--input);
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  font: inherit;
+}
 .now-playing-panel .trigger-row input[type='text'] {
   flex: 1 1 160px;
 }

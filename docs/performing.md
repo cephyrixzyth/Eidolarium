@@ -76,6 +76,20 @@ Build-ups are read from the last few seconds, so they need about 6 seconds of mu
 
 **Stems:** when you play a *Local audio file* and have its stems, press **Add stems…** under the player and pick the files. The names say which is which (*drums*, *bass*, *vocals* or *vox*). Their real levels then replace the three estimates and follow the play position. The stems themselves are not played, and they are forgotten when you choose another track.
 
+## Control surface
+
+The **Control surface** panel on Live stage is a page of controls you lay out yourself: faders, buttons, multi-sliders, XY pads, colour wheels, text and a text field. Press **Start with a ready-made page**, then **Edit** to change it.
+
+- **Add** puts a widget in the first free place. Drag it to move it, drag its corner to size it, or use the arrow keys, with Shift to size and Delete to remove.
+- Choose a widget to pick what it moves: a studio control, a macro or a parameter of the running scene. Buttons can also run any action, cue, clip, column or scene, and hold a value while pressed or switch it on and off. Colour wheels set the text overlay, the oscilloscope or a scene's colour parameter.
+- Scene parameters are connected **by number**, so *parameter 1* is the first one of whichever scene is on air. The order is that of the *Scene parameters* panel, and an XY pad counts as one.
+- A **Text** widget shows `{scene}`, `{cue}`, `{track}`, `{title}`, `{artist}`, `{bpm}` or `{show}` as they change.
+- Add pages with **+ Page**, up to 12, and set each page's columns and rows.
+
+Pages are saved with the show and appear on the [phone remote](control-bridge.md#phone-and-tablet-remote), where **Fill the screen** hides everything else. Several fingers can move several widgets at once.
+
+**Export** saves every page as a file and **Import…** adds the pages of one. Import also reads TouchOSC layouts (`.tosc`, the current TouchOSC). Faders, radials, encoders, buttons, XY pads, radars and labels come across with their place, name and colour. Those that send an `/eidolarium` address stay connected; connect the others in *Edit*. Radio buttons, scripts and MIDI messages are left out, and layouts from the first TouchOSC (Mk1) have to be opened and saved in the current one first.
+
 ## Now playing
 
 The **Now playing** panel on Live stage knows which track is on. It can put the title on screen and start a cue or clip when the track changes. Choose where it reads from:

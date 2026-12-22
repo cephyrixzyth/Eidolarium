@@ -5,6 +5,7 @@ import { prepareArtwork } from './artwork.js';
 import { validateNetworkSettings } from './network-stream.js';
 import { validateClipGrid } from './clip-layers.js';
 import { validateNotes } from './notes.js';
+import { validateSurfaces } from './control-surface.js';
 import { validateNowPlaying } from './now-playing.js';
 import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
@@ -118,6 +119,7 @@ export async function readShow(text) {
   const notes = validateNotes(data.notes);
   const audioTriggers = validateTriggers(data.audioTriggers);
   const nowPlaying = validateNowPlaying(data.nowPlaying);
+  const surfaces = validateSurfaces(data.surfaces);
   const sequencer = validateSequencer(data.sequencer);
   const sceneParams = cleanSceneParams(data.sceneParams);
   const animations = validateAnimations(data.animations);
@@ -156,6 +158,7 @@ export async function readShow(text) {
     notes,
     audioTriggers,
     nowPlaying,
+    surfaces,
     sequencer,
     sceneParams,
     animations,
