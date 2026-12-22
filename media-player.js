@@ -103,6 +103,28 @@ function paint(ctx, w, h, s, source, t, part = [0, 0, 1, 1]) {
   }
   ctx.restore();
 }
+// A browser can report a seek as done before the new picture can be drawn, so a
+// paused program would keep the old one. Call this before the seek; the function it
+// returns, called after, asks for a redraw once the picture is there. After a
+// quarter second it asks anyway, and once more if the picture still comes.
+function nextShownFrame(video, target, redraw) {
+  let there = !video.requestVideoFrameCallback,
+    waiting = null;
+  const wait = () => video.requestVideoFrameCallback?.((now, frame) => {
+    // The first frame of a clip that just loaded can still come in between.
+    if (Math.abs(frame.mediaTime - target) > 0.25 && !there) return wait();
+    there = true;
+    if (waiting) {
+      clearTimeout(waiting);
+      redraw();
+    }
+  });
+  wait();
+  return () => {
+    if (there) return redraw();
+    waiting = setTimeout(redraw, 250);
+  };
+}
 export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}) {
   const ctx = canvas.getContext('2d', { alpha: true });
   const scratch = document.createElement('canvas'),
@@ -220,6 +242,8 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
         ) {
           const rev = generation;
           liveSeeking = true;
+          const again = () => rev === generation && !disposed && requestFrame();
+          const shown = nextShownFrame(video, target, again);
           seekVideo(video, target)
             .catch((e) => {
               if (rev === generation) error = e.message;
@@ -228,8 +252,8 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
               if (rev !== generation || disposed) return;
               liveSeeking = false;
               settledTarget = target;
-              // The frame drawn while seeking was stale; draw again now the target frame is decoded.
-              requestFrame();
+              // The frame drawn while seeking was stale; draw again once the target frame can be drawn.
+              shown();
             });
         }
       }

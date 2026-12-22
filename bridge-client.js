@@ -4,14 +4,14 @@
 // file URL) it reports itself unavailable and does nothing else.
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
-const CONFIG_KEYS = /^(bridge|dmx|video|desk)\.|^timecode\.artnet$|^tempo\.(source|djPlayer)$/;
+const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt)\.|^timecode\.artnet$|^tempo\.(source|djPlayer)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
 // The launcher notices a closed studio page within half a second.
 const FOLLOW_NOTICE_MS = 1500;
 export const REMOTE_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'miniMonitor', 'hud']);
 
-export function bridgeConfig(v, universes = []) {
+export function bridgeConfig(v, universes = [], watch = {}) {
   return {
     osc: {
       enabled: v['bridge.oscEnabled'],
@@ -23,6 +23,7 @@ export function bridgeConfig(v, universes = []) {
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '' },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off' },
+    data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
     timecode: { artnet: !!v['timecode.artnet'] },
     sync: {
       mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
@@ -62,6 +63,8 @@ export function routeCommand(cmd, api) {
     case 'text':
       api.showText(cmd.text);
       return '';
+    case 'overlay':
+      return api.overlay ? api.overlay(cmd) : 'Unknown command.';
     case 'param': {
       if (!api.param || !Number.isInteger(cmd.index)) return 'Unknown command.';
       return api.param(cmd.index, cmd.value, cmd.axis ?? null);
@@ -100,7 +103,7 @@ export function routeCommand(cmd, api) {
   }
 }
 
-export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, deskUniverses = () => [], program, notify = () => {}, fetchImpl = globalThis.fetch }) {
+export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, onData = () => {}, onAsk = null, deskUniverses = () => [], watch = () => ({}), program, notify = () => {}, fetchImpl = globalThis.fetch }) {
   let available = false,
     info = null,
     events = null,
@@ -154,7 +157,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     current.configPending = false;
     let next = null;
     try {
-      const r = await post('/api/config', JSON.stringify(bridgeConfig(settings.values(), deskUniverses())), 'application/json',
+      const r = await post('/api/config', JSON.stringify(bridgeConfig(settings.values(), deskUniverses(), watch())), 'application/json',
         { 'X-Eidolarium-Studio': current.token, 'X-Eidolarium-Config-Revision': String(++current.revision) }, current.abort.signal);
       if (r.ok) next = await r.json();
     } catch {}
@@ -229,8 +232,10 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       if (msg?.kind === 'tempo') return onTempo(msg);
       if (msg?.kind === 'timecode') return onTimecode(msg);
       if (msg?.kind === 'desk') return onDesk(msg);
+      if (msg?.kind === 'data') return onData(msg.values || {});
       if (msg?.kind !== 'command' || !lead) return;
       if (msg.type === 'snapshot') return sendSnapshot(msg);
+      if (msg.type === 'ask') return answerAsk(msg);
       const error = onCommand(msg);
       if (error) notify('Remote: ' + error);
     };
@@ -252,6 +257,18 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       'image/jpeg',
       0.88,
     );
+  }
+  // A question from an AI assistant (ai-assistant.js), answered with JSON.
+  async function answerAsk(msg) {
+    const current = session;
+    let answer;
+    try {
+      answer = onAsk ? await onAsk(msg.question) : { error: 'This studio does not answer assistants.' };
+    } catch (e) {
+      answer = { error: e.message };
+    }
+    if (session === current && canSend())
+      post('/api/answer?id=' + msg.id, JSON.stringify(answer || {}), 'application/json', {}, current.abort.signal).catch(() => {});
   }
   async function sendState() {
     if (!canSend()) return;
@@ -329,6 +346,15 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       try {
         const r = await post('/api/osc-send', JSON.stringify(message), 'application/json', {});
         return await r.json();
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    },
+    /** Publishes one MQTT message. Resolves to { ok, error }. */
+    async publish(topic, value, retain = false) {
+      if (!available) return { ok: false, error: 'The launcher is not running, so MQTT cannot be sent.' };
+      try {
+        return await (await post('/api/mqtt', JSON.stringify({ topic, value, retain }))).json();
       } catch (e) {
         return { ok: false, error: e.message };
       }

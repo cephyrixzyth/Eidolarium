@@ -15,6 +15,8 @@ http://127.0.0.1:4863/.
 import base64
 import json
 import os
+import pathlib
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -22,6 +24,9 @@ import urllib.request
 SERVER_INFO = {"name": "eidolarium", "version": "1.0.0"}
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 TIMEOUT = 5
+# The studio may be asking its operator first (Settings, AI assistants).
+ASK_TIMEOUT = 40
+MAX_SHADER = 128000
 
 # Actions a remote controller may run. Opening windows, fullscreen, Learn, Settings
 # and help need a click in the studio, so they are left out (REMOTE_BLOCKED in
@@ -131,6 +136,61 @@ TOOLS = [
         "description": "Set the show tempo in beats per minute, from 20 to 300.",
         "inputSchema": _schema({"bpm": {"type": "number", "minimum": 20, "maximum": 300}}, ["bpm"]),
     },
+    {
+        "name": "preview_scene",
+        "title": "Try a scene out of sight",
+        "description": "Draw a scene from the library, or ISF or Shadertoy shader source, away from the program and "
+        "return a picture. The audience sees nothing. A shader that does not compile returns the compiler's error with "
+        "its line numbers. Do this before load_scene or add_shader.",
+        "inputSchema": _schema({
+            "scene_id": {"type": "string", "minLength": 1, "maxLength": 200},
+            "shader_source": {"type": "string", "maxLength": MAX_SHADER},
+            "seconds": {"type": "number", "minimum": 0, "maximum": 20, "description": "How far into the scene. Default 2."},
+        }),
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "add_shader",
+        "title": "Add a shader to the show",
+        "description": "Save ISF or Shadertoy shader source as a new scene in this show, without making it live. "
+        "Returns the scene id for load_scene.",
+        "inputSchema": _schema({
+            "name": {"type": "string", "minLength": 1, "maxLength": 96},
+            "shader_source": {"type": "string", "minLength": 1, "maxLength": MAX_SHADER},
+        }, ["name", "shader_source"]),
+    },
+    {
+        "name": "list_scene_parameters",
+        "title": "List the live scene's parameters",
+        "description": "List the parameters of the scene that is live, with their number, range and current value.",
+        "inputSchema": _schema({}),
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "set_scene_parameter",
+        "title": "Move a scene parameter",
+        "description": "Move a parameter of the live scene, by its number from list_scene_parameters, to a position "
+        "from 0 to 1 across its range.",
+        "inputSchema": _schema(
+            {"parameter": {"type": "integer", "minimum": 1, "maximum": 1000}, "value": {"type": "number", "minimum": 0, "maximum": 1}},
+            ["parameter", "value"],
+        ),
+    },
+    {
+        "name": "get_diagnostics",
+        "title": "Read messages and errors",
+        "description": "Read the studio's latest notices and errors, the picture size and the graphics chip. "
+        "Use it when a change did not do what was expected.",
+        "inputSchema": _schema({}),
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "search_docs",
+        "title": "Search the manual",
+        "description": "Search Eidolarium's own documentation and return the sections that fit best. Works without a studio open.",
+        "inputSchema": _schema({"query": {"type": "string", "minLength": 2, "maxLength": 200}}, ["query"]),
+        "annotations": {"readOnlyHint": True},
+    },
 ]
 
 
@@ -142,16 +202,22 @@ class Studio:
     def __init__(self, base):
         self.base = base.rstrip("/") + "/"
 
-    def _call(self, method, path, body=None):
+    def _call(self, method, path, body=None, timeout=TIMEOUT):
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(self.base + path, data=data, method=method)
         req.add_header("X-Eidolarium-Bridge", "1")
+        req.add_header("X-Eidolarium-Client", "mcp")
         if data is not None:
             req.add_header("Content-Type", "application/json")
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as res:
+            with urllib.request.urlopen(req, timeout=timeout) as res:
                 return json.loads(res.read() or b"null")
         except urllib.error.HTTPError as e:
+            if e.code in (429, 503, 504):
+                try:
+                    raise ToolError(str(json.loads(e.read())["error"]))
+                except (ValueError, KeyError, TypeError):
+                    pass
             if e.code == 400:
                 raise ToolError("Eidolarium rejected the command.")
             if e.code in (403, 404):
@@ -185,10 +251,75 @@ class Studio:
         return {"studioConnected": self.connected(), "state": self._call("GET", "api/state")}
 
     def send(self, command):
-        self._call("POST", "api/command", command)
+        answer = self._call("POST", "api/command", command, ASK_TIMEOUT)
+        if isinstance(answer, dict) and answer.get("error"):
+            raise ToolError(str(answer["error"]))
         if not self.connected():
             return "Sent, but no studio tab is open, so nothing will happen until one is. Open the studio in a browser."
         return "Done."
+
+    def ask(self, kind, **details):
+        answer = self._call("POST", "api/ask", dict(details, kind=kind), ASK_TIMEOUT)
+        if not isinstance(answer, dict):
+            raise ToolError("The studio's answer could not be read.")
+        if answer.get("error"):
+            raise ToolError(str(answer["error"]))
+        return answer
+
+
+# Notes about other programs and pages about publishing, not the manual.
+NOT_MANUAL = re.compile(r"competitor|-review|dockerhub|renamed|local-reference")
+SMALL_WORDS = set("a an and are can do does for from how in is it my of on or set the to up use using what with you".split())
+
+
+def doc_sections(folder):
+    """(page, heading, text) for each section of the manual."""
+    root = pathlib.Path(folder)
+    for page in [root / "README.md"] + sorted((root / "docs").glob("*.md")):
+        if NOT_MANUAL.search(page.name):
+            continue
+        try:
+            text = page.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        heading, lines = page.stem, []
+        for line in text.splitlines():
+            if re.match(r"#{1,4} ", line):
+                if any(x.strip() for x in lines):
+                    yield page.name, heading, "\n".join(lines).strip()
+                heading, lines = line.lstrip("# ").strip(), []
+            else:
+                lines.append(line)
+        if any(x.strip() for x in lines):
+            yield page.name, heading, "\n".join(lines).strip()
+
+
+def search_docs(query, folder=None, limit=4, length=1800):
+    words = {w for w in re.findall(r"[\w-]+", query.lower()) if len(w) > 1} - SMALL_WORDS
+    # "projectors" should find "projector" as well.
+    stems = {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in words}
+    sections = list(doc_sections(folder or pathlib.Path(__file__).resolve().parent))
+    rarity = {w: sum(w in (h + " " + t).lower() for _, h, t in sections) for w in stems}
+    ranked = []
+    for page, heading, text in sections:
+        low, title = text.lower(), heading.lower()
+        score = 0.0
+        for w in stems:
+            if rarity[w]:
+                hits = low.count(w)
+                score += (hits / (hits + 2.0) + (2 if w in title else 0)) * (len(sections) / rarity[w]) ** 0.5
+        if score:
+            ranked.append((score, page, heading, text, low))
+    ranked.sort(key=lambda r: -r[0])
+    found = []
+    for _, page, heading, text, low in ranked[:limit]:
+        if len(text) > length:
+            # The part of a long section around its first match.
+            first = min((low.find(w) for w in stems if w in low), default=0)
+            start = max(0, min(first - length // 4, len(text) - length))
+            text = ("..." if start else "") + text[start:start + length] + ("..." if start + length < len(text) else "")
+        found.append("# %s (%s)\n%s" % (heading, page, text))
+    return "\n\n".join(found)
 
 
 def _number(args, key, lo=None, hi=None):
@@ -247,6 +378,41 @@ def run_tool(studio, name, args):
         return [{"type": "image", "data": base64.b64encode(jpeg).decode("ascii"), "mimeType": "image/jpeg"}]
     if name == "set_tempo":
         return studio.send({"type": "tempo", "bpm": _number(args, "bpm", 20, 300)})
+    if name == "preview_scene":
+        scene, source = args.get("scene_id"), args.get("shader_source")
+        if isinstance(source, str) and source:
+            question = {"source": source}
+        elif isinstance(scene, str) and 0 < len(scene) <= 200:
+            question = {"sceneId": scene}
+        else:
+            raise ToolError("Give a scene_id from get_show_state, or shader_source.")
+        if len(source or "") > MAX_SHADER:
+            raise ToolError("The shader is too long.")
+        question["seconds"] = 2 if args.get("seconds") is None else _number(args, "seconds", 0, 20)
+        head, _, data = str(studio.ask("preview", **question).get("image")).partition(",")
+        if head != "data:image/jpeg;base64" or not data:
+            raise ToolError("The studio could not draw that scene.")
+        return [{"type": "image", "data": data, "mimeType": "image/jpeg"}]
+    if name == "add_shader":
+        title, source = args.get("name"), args.get("shader_source")
+        if not isinstance(title, str) or not 0 < len(title.strip()) <= 96:
+            raise ToolError("name must be a string of 1 to 96 characters.")
+        if not isinstance(source, str) or not 0 < len(source) <= MAX_SHADER:
+            raise ToolError("shader_source must be shader code of up to %d characters." % MAX_SHADER)
+        answer = studio.ask("add_shader", name=title, source=source)
+        return "Added. Its scene id is %s." % answer.get("sceneId")
+    if name == "list_scene_parameters":
+        return json.dumps(studio.ask("parameters").get("parameters"), indent=1)
+    if name == "set_scene_parameter":
+        index = _integer(args, "parameter", 1, 1000)
+        return studio.send({"type": "param", "index": index - 1, "value": _number(args, "value", 0, 1)})
+    if name == "get_diagnostics":
+        return json.dumps(studio.ask("diagnostics"), indent=1)
+    if name == "search_docs":
+        query = args.get("query")
+        if not isinstance(query, str) or not 2 <= len(query.strip()) <= 200:
+            raise ToolError("query must be a string of 2 to 200 characters.")
+        return search_docs(query) or "Nothing in the manual matches that."
     raise KeyError(name)
 
 
@@ -270,7 +436,9 @@ def handle(studio, message):
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": SERVER_INFO,
-            "instructions": "Controls a running Eidolarium show. Call get_show_state first to see the cues and scenes.",
+            "instructions": "Controls a running Eidolarium show. "
+            "Call get_show_state first to see the cues and scenes, and preview_scene before putting anything live. "
+            "The operator may be asked to allow each change; do not repeat a change they refused.",
         })
     if method == "ping":
         return ok({})

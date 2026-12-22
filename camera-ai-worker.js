@@ -38,6 +38,19 @@ async function load(which) {
       runningMode: 'VIDEO',
       minDetectionConfidence: 0.5,
     });
+  else if (which === 'hands')
+    task = await vision.GestureRecognizer.createFromOptions(FILESET, {
+      baseOptions: { modelAssetPath: BASE + 'gesture_recognizer.task', delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      numHands: 2,
+    });
+  else if (which === 'things')
+    task = await vision.ObjectDetector.createFromOptions(FILESET, {
+      baseOptions: { modelAssetPath: BASE + 'efficientdet_lite0.tflite', delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      scoreThreshold: 0.45,
+      maxResults: 20,
+    });
   else
     task = await vision.PoseLandmarker.createFromOptions(FILESET, {
       baseOptions: { modelAssetPath: BASE + 'pose_landmarker_lite.task', delegate: 'CPU' },
@@ -90,6 +103,16 @@ self.onmessage = async (e) => {
         score: d.categories?.[0]?.score ?? 0,
       }));
       self.postMessage({ type: 'faces', id: msg.id, ms: performance.now() - started, faces });
+    } else if (kind === 'hands') {
+      const result = task.recognizeForVideo(msg.bitmap, stamp);
+      const hands = (result.landmarks || []).map((points, i) => {
+        const best = result.gestures?.[i]?.[0];
+        return { points: points.map(({ x, y }) => ({ x, y })), sign: best && best.score > 0.5 && best.categoryName !== 'None' ? best.categoryName : '' };
+      });
+      self.postMessage({ type: 'hands', id: msg.id, ms: performance.now() - started, hands });
+    } else if (kind === 'things') {
+      const result = task.detectForVideo(msg.bitmap, stamp);
+      self.postMessage({ type: 'things', id: msg.id, ms: performance.now() - started, things: (result.detections || []).map((d) => d.categories?.[0]?.categoryName || '') });
     } else {
       const result = task.detectForVideo(msg.bitmap, stamp);
       const landmarks = result.landmarks?.[0]?.map((l) => ({ x: l.x, y: l.y, z: l.z, visibility: l.visibility })) || null;

@@ -37,7 +37,7 @@ RUNTIME_DIRS = {
     "thumbs": (frozenset((".webp",)), False),
     "vendor": (frozenset((".js",)), False),
 }
-# Person detection for camera effects: the MediaPipe runtime and its three models.
+# Person detection for camera effects: the MediaPipe runtime and its models.
 RUNTIME_FILES = frozenset((
     "vendor/mediapipe/vision_bundle.mjs",
     "vendor/mediapipe/vision_wasm_internal.js",
@@ -45,6 +45,8 @@ RUNTIME_FILES = frozenset((
     "vendor/mediapipe/selfie_segmenter.tflite",
     "vendor/mediapipe/pose_landmarker_lite.task",
     "vendor/mediapipe/blaze_face_short_range.tflite",
+    "vendor/mediapipe/gesture_recognizer.task",
+    "vendor/mediapipe/efficientdet_lite0.tflite",
     # Depth effects: ONNX Runtime Web and Depth Anything V2 Small (tools/fetch-depth.py).
     "vendor/onnxruntime/ort.webgpu.bundle.min.mjs",
     "vendor/onnxruntime/ort-wasm-simd-threaded.asyncify.mjs",

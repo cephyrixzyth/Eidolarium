@@ -8,6 +8,8 @@ export const SEND_KINDS = [
   ['midi', 'MIDI note or CC'],
   ['http', 'Web request (URL)'],
   ['camera', 'PTZ camera position'],
+  ['overlay', 'Overlay on or off'],
+  ['mqtt', 'MQTT message'],
 ];
 export const MAX_SENDS = 4;
 
@@ -44,6 +46,16 @@ export function cleanSend(raw) {
       preset = clampInt(Number(raw.preset), 1, 128);
     if (!name || preset === null) throw new Error('Type camera, its name and a position from 1 to 128.');
     return { kind: 'camera', name, preset };
+  }
+  if (raw.kind === 'overlay') {
+    const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name) throw new Error('Type overlay, its name, and on or off.');
+    return { kind: 'overlay', name, on: raw.on !== false };
+  }
+  if (raw.kind === 'mqtt') {
+    const topic = String(raw.topic || '').trim();
+    if (!topic || topic.length > 250 || /[\s+#]/.test(topic)) throw new Error('Type mqtt, a topic without spaces, + or #, and the message.');
+    return { kind: 'mqtt', topic, value: String(raw.value ?? '').slice(0, 1000) };
   }
   if (raw.kind === 'http') {
     let url;
@@ -157,6 +169,8 @@ const round = (x) => Math.round(x * 100) / 100;
 //   /lights/go 1 0.5 "intro" @192.168.1.20:8000   (OSC; @host:port optional)
 //   note 1 60 127   or   cc 1 20 64              (MIDI channel, number, value)
 //   camera Stage left 3                          (a PTZ camera's name and position)
+//   overlay Sponsor logo on                     (or off)
+//   mqtt home/lamp ON                           (topic, then the message)
 //   https://example.com/hook   or   POST https://example.com/hook
 export function parseSendText(text) {
   const t = String(text || '').trim();
@@ -178,13 +192,19 @@ export function parseSendText(text) {
     return cleanSend({ kind: 'midi', type: midi[1].toLowerCase(), channel: Number(midi[2]), number: Number(midi[3]), value: midi[4] === undefined ? 127 : Number(midi[4]) });
   const camera = /^camera\s+(.+?)\s+(\d+)$/i.exec(t);
   if (camera) return cleanSend({ kind: 'camera', name: camera[1], preset: Number(camera[2]) });
+  const overlay = /^overlay\s+(.+?)\s+(on|off)$/i.exec(t);
+  if (overlay) return cleanSend({ kind: 'overlay', name: overlay[1], on: overlay[2].toLowerCase() === 'on' });
+  const mqtt = /^mqtt\s+(\S+)(?:\s+(.*))?$/i.exec(t);
+  if (mqtt) return cleanSend({ kind: 'mqtt', topic: mqtt[1], value: mqtt[2] || '' });
   const http = /^(?:(GET|POST)\s+)?(https?:\/\/\S+)$/i.exec(t);
   if (http) return cleanSend({ kind: 'http', method: (http[1] || 'GET').toUpperCase(), url: http[2] });
-  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, or http:// for a web request.');
+  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, overlay for an overlay, mqtt for an MQTT message, or http:// for a web request.');
 }
 export function sendText(send) {
   if (send.kind === 'osc')
     return [send.address, send.args, send.host ? '@' + send.host + (send.port ? ':' + send.port : '') : ''].filter(Boolean).join(' ');
+  if (send.kind === 'overlay') return ['overlay', send.name, send.on ? 'on' : 'off'].join(' ');
+  if (send.kind === 'mqtt') return ['mqtt', send.topic, send.value].filter(Boolean).join(' ');
   if (send.kind === 'camera') return ['camera', send.name, send.preset].join(' ');
   if (send.kind === 'midi') return [send.type, send.channel, send.number, send.value].join(' ');
   return (send.method === 'POST' ? 'POST ' : '') + send.url;

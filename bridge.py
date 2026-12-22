@@ -43,15 +43,19 @@ from share_in import share_inputs
 from now_playing import NowPlaying
 from desktop_audio import DesktopAudio
 from desk_input import DeskInput
+from live_data import LiveData
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 import legacy
 import ptz
+from ai_bridge import Budget, chat
 from accounts import AccountError, device_name
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MAX_BODY = 1 << 20
+# What an AI assistant may ask the studio besides sending it commands.
+ASK_KINDS = ("diagnostics", "parameters", "preview", "add_shader")
 REMOTE_FILES = {
     "control.html": "text/html; charset=utf-8",
     "control.js": "text/javascript",
@@ -110,6 +114,16 @@ def clean_command(cmd):
         return {"type": "scene", "id": cmd["id"]}
     if kind == "text" and isinstance(cmd.get("text"), str) and len(cmd["text"]) <= 400:
         return {"type": "text", "text": cmd["text"]}
+    if kind == "overlay":
+        # Switches an overlay, counted from 0, or changes one of its texts or scores.
+        index, on, field, value = cmd.get("index"), cmd.get("on"), cmd.get("field"), cmd.get("value")
+        if type(index) is not int or not 0 <= index < 24:
+            return None
+        if field in ("homeScore", "awayScore") and number(value) and 0 <= value <= 999:
+            return {"type": "overlay", "index": index, "field": field, "value": int(value)}
+        if field in ("text", "title", "subtitle", "home", "away") and isinstance(value, str) and len(value) <= 400:
+            return {"type": "overlay", "index": index, "field": field, "value": value}
+        return {"type": "overlay", "index": index, "on": on} if field is None and isinstance(on, bool) else None
     if kind == "param":
         # The running scene's parameters by number, from 0; axis for a two-way pad.
         index, axis = cmd.get("index"), cmd.get("axis")
@@ -305,6 +319,11 @@ def osc_to_command(address, args):
         return clean_command({"type": "color", "target": parts[1], "value": first})
     if len(parts) == 2 and parts[0] == "raw" and num is not None:
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": False})
+    if len(parts) in (2, 3) and parts[0] == "overlay" and parts[1].isascii() and parts[1].isdigit():
+        index = int(parts[1]) - 1
+        if len(parts) == 2:
+            return clean_command({"type": "overlay", "index": index, "on": first > 0.5}) if isinstance(first, (int, float)) else None
+        return clean_command({"type": "overlay", "index": index, "field": parts[2], "value": first})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
     # Now playing, from DJ software or a script: /eidolarium/track "Title" "Artist" "Album".
@@ -587,6 +606,9 @@ class Hub:
         # Full-size program snapshots asked for over REST or MCP, by request id.
         self.snapshot_seq = 0
         self.snapshots = {}
+        # Questions the studio answers with JSON (AI assistants), by the same kind of id.
+        self.answers = {}
+        self.ai_budget = Budget()
         self.studio_seen = 0.0
         self.studio_streams = 0
         self.remote_streams = 0
@@ -613,6 +635,8 @@ class Hub:
         # A lighting desk or tracking system steering the studio.
         self.desk = DeskInput(self.desk_changed, self.receive_artnet, lambda cmd: self.push(cmd, "artnet"),
                               osc_parse, self.own_socket, SACN_CID.hex())
+        # MQTT topics and OSC addresses the show watches.
+        self.live_data = LiveData(self.desk_changed)
         self.wled_count = 0
         self.open_rgb = OpenRgb()
         self.hue = Hue()
@@ -741,6 +765,41 @@ class Hub:
                 self.cond.wait(left)
             return self.snapshots.pop(sid, None)
 
+    def ask(self, question, timeout=35.0):
+        """Put a question from an AI assistant to the studio in charge and wait for its
+        JSON answer. The studio may be asking its operator, so this can take a while."""
+        busy = self.ai_budget.enter()
+        if busy:
+            return {"error": busy}, 429
+        try:
+            with self.cond:
+                if not self.leader:
+                    return {"error": "No studio tab is open. Open the studio in a browser."}, 503
+                self.snapshot_seq += 1
+                qid = self.snapshot_seq
+                self.answers[qid] = None
+                self.seq += 1
+                self.commands.append((self.seq, {"type": "ask", "id": qid, "question": question}))
+                self.cond.notify_all()
+                deadline = time.monotonic() + timeout
+                while self.answers.get(qid) is None and not self.closed:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        break
+                    self.cond.wait(left)
+                answer = self.answers.pop(qid, None)
+        finally:
+            self.ai_budget.leave()
+        return (answer, 200) if answer is not None else ({"error": "The studio did not answer in time."}, 504)
+
+    def set_answer(self, qid, answer):
+        with self.cond:
+            if qid not in self.answers or not isinstance(answer, dict):
+                return False
+            self.answers[qid] = answer
+            self.cond.notify_all()
+            return True
+
     def set_snapshot(self, sid, data):
         with self.cond:
             if sid not in self.snapshots:
@@ -816,6 +875,8 @@ class Hub:
                     self.failures.clear()
                     # Phones signed in with the old PIN lose their live stream.
                     self.cond.notify_all()
+        if isinstance(cfg.get("data"), dict):
+            self.live_data.configure(cfg["data"])
         timecode = cfg.get("timecode")
         if isinstance(timecode, dict) and bool(timecode.get("artnet")) != self.timecode_in["enabled"]:
             self.timecode_in.update(enabled=bool(timecode.get("artnet")), last="")
@@ -943,6 +1004,7 @@ class Hub:
                 for address, args in osc_parse(data):
                     cmd = osc_to_command(address, args)
                     self.log_osc(address, args, cmd)
+                    self.live_data.heard_osc(address, args)
                     if cmd:
                         self.osc_received += 1
                         self.push(cmd, "osc")
@@ -1113,6 +1175,7 @@ class Hub:
             "dmx": {k: v for k, v in self.dmx.items() if k != "hueKey"},
             "desk": self.desk.info(),
             "timecode": dict(self.timecode_in),
+            "data": self.live_data.info(),
             "addresses": lan_addresses(),
             "sync": self.tempo_sync.info(),
             "video": self.video.info(),
@@ -1146,6 +1209,7 @@ class Hub:
         self.restart_osc()
         self.timecode_in["enabled"] = False
         self.desk.close()
+        self.live_data.close()
         self.remote["enabled"] = False
         self.restart_remote()
         self.out_sock.close()
@@ -1375,7 +1439,7 @@ class StudioApi:
             token = []
             def produce(cursor):
                 if cursor is None:
-                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1)
+                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0)
                 lead = hub.leader == token[0]
                 items = []
                 if lead != cursor[2]:
@@ -1392,7 +1456,12 @@ class StudioApi:
                 desk = hub.desk.version
                 if lead and desk != cursor[4] and hub.desk.active:
                     items.append(hub.desk.event())
-                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1)
+                data = hub.live_data.version
+                if lead and data != cursor[5]:
+                    event = hub.live_data.event(cursor[5])
+                    if event:
+                        items.append(event)
+                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0)
             def opened():
                 token.append(hub.open_studio())
             def closed():
@@ -1431,8 +1500,34 @@ class StudioApi:
             hub.set_state(data)
             send_json(self, {"ok": True, "remoteClients": hub.remote_streams})
         elif method == "POST" and path == "/api/command":
-            ok = hub.push(read_json(self), "api")
-            send_json(self, {"ok": ok}, 200 if ok else 400)
+            data = read_json(self)
+            if self.headers.get("X-Eidolarium-Client") == "mcp" and hub.leader:
+                # The studio checks what an assistant may do and says what came of it.
+                command = clean_command(data)
+                if command is None:
+                    send_json(self, {"ok": False}, 400)
+                else:
+                    answer, code = hub.ask({"kind": "command", "command": command})
+                    send_json(self, dict(answer, ok=not answer.get("error")), code)
+            else:
+                ok = hub.push(data, "api")
+                send_json(self, {"ok": ok}, 200 if ok else 400)
+        elif method == "POST" and path == "/api/ask":
+            data = read_json(self, 256 * 1024)
+            if not isinstance(data, dict) or data.get("kind") not in ASK_KINDS:
+                send_json(self, {"error": "Unknown question."}, 400)
+            else:
+                answer, code = hub.ask(data)
+                send_json(self, answer, code)
+        elif method == "POST" and path == "/api/answer":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                qid = int((query.get("id") or [""])[0])
+            except ValueError:
+                qid = -1
+            send_json(self, {"ok": hub.set_answer(qid, read_json(self, 8 * 1048576))})
+        elif method == "POST" and path == "/api/llm":
+            send_json(self, chat(read_json(self, 512 * 1024)))
         elif method == "POST" and path == "/api/config":
             data = read_json(self)
             try:
@@ -1528,6 +1623,8 @@ class StudioApi:
             send_json(self, hub.hue.pair(host) if host and valid_host(host) else {"ok": False, "error": "Enter the Hue Bridge's address in Send to address first."})
         elif method == "POST" and path == "/api/osc-send":
             send_json(self, hub.send_cue_osc(read_json(self)))
+        elif method == "POST" and path == "/api/mqtt":
+            send_json(self, hub.live_data.publish(read_json(self)))
         elif method == "POST" and path == "/api/frame":
             self.receive_frame(hub)
         elif method == "POST" and path == "/api/ptz":

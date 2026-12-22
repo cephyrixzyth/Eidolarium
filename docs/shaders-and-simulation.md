@@ -4,7 +4,24 @@
 
 Create an **ISF shader** layer. The Feedback ink starter renders a luminous curve into a named persistent buffer and samples the prior frame to make its trail. The Kaleidoscope starter uses the composed image from lower visible layers. For the filter, add a scene underneath, choose Normal blending on the shader layer, and change the fold count.
 
-The source editor accepts a JSON metadata comment followed by the fragment body. Apply the source to compile both metadata and GLSL. The editor builds controls for declared numeric, Boolean, point and color inputs. Float inputs also appear in the workshop timeline. An invalid program shows its compiler diagnostic in the draft monitor. A working show remains live during editing.
+The source editor accepts a JSON metadata comment followed by the fragment body. Apply the source to compile both metadata and GLSL. The editor builds controls for declared numeric, Boolean, point and color inputs. Float inputs also appear in the workshop timeline. A shader that does not compile lists its errors under the text, and the last working version stays in the draft and on screen. A working show remains live during editing.
+
+### While you edit
+
+- **Apply while typing** compiles shortly after each change. Feedback buffers, time and simulations carry on through an edit; **Clear feedback history** starts them over. Ctrl+Enter applies at once.
+- Click an error to go to its line.
+- With the caret in a number, use the **Value at the caret** box or slider, or Alt+Up and Alt+Down (with Shift, ten times as far). In a `vec3` or `vec4` of values from 0 to 1, a colour picker appears.
+- Names that finish the word you are typing are listed below the text; Ctrl+Space takes the first.
+- **Helper** inserts a ready function (noise, clouds, palettes, shapes, a kaleidoscope fold, beat and frequency-band levels) together with whatever it needs. **Type it out** writes it letter by letter.
+- Hold the pointer over the preview to read a pixel's colour, and use **‹** and **›** under it to go one frame at a time.
+
+### Live coding
+
+Press **Take live**, then tick **Edits go live at once**: each edit that compiles changes the scene on the program without a restart, and one that does not is left out. Add a **Live code** overlay on the Live stage to draw the code over the picture, following the caret.
+
+### Shaders from elsewhere
+
+Paste or import code from Shadertoy, GLSL Sandbox, The Book of Shaders or Bonzomatic, or any ISF 2 file, and it is turned into ISF. Mouse input becomes a point control, Bonzomatic's spectrum follows the stage's audio, and its texture images are black. Keep the author's credit and follow their licence.
 
 The WebGL 2 renderer supports five full-resolution passes, including the final output pass, up to 24 inputs, and up to twelve sampled textures. A named TARGET creates a pair of RGBA8 textures. PERSISTENT retains the prior frame. Later passes see the output of completed passes in the current frame. Non-persistent targets clear on the next frame. The live shader buffer is bounded to approximately 1280 × 720 pixels. Offline stills and frame sequences evaluate the shader at the requested composition size.
 
@@ -17,3 +34,9 @@ Select **Reaction diffusion**. Two concentrations evolve on a regular grid using
 Click the seed canvas to add discs of the second chemical. Adjust the brush size before placing a large cluster or a line of small seeds. The random seed also determines reproducible initial placements. Wrap boundaries connect opposite edges. Sealed boundaries use adjacent boundary values. Grid size changes both detail and simulation workload.
 
 Use Density to inspect the concentration, Contours to reveal repeating bands, and Relief to highlight gradients. Set the low, middle and high colors. Key the feed or kill rate over several seconds to move between regimes, or map audio to contrast. Use the offline render queue to evolve the grid from its initial conditions for a reproducible silent clip. [Pearson's reaction-diffusion study](https://doi.org/10.1126/science.261.5118.189)
+
+## Shaders written by a language model
+
+The ISF shader layer in the Workshop has **Write it with AI**. Describe a picture and press **Write a new shader**, or press **Change this shader** to have the present one altered. A shader that does not compile goes back to the model with the error, up to four tries, and only a working one replaces what you have. Undo in the Workshop brings the old one back.
+
+Choose the model under **Settings › AI assistants**: the address of any server with OpenAI-style chat, and the model's name. [Ollama](https://ollama.com) (`http://127.0.0.1:11434/v1`) and LM Studio (`http://127.0.0.1:1234/v1`) run models on this computer, so nothing leaves it. A service on the internet needs a key, and gets your description and the shader's code. This needs the launcher.

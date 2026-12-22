@@ -1700,3 +1700,277 @@ button.secondary {
   align-items: center;
   gap: 6px 12px;
 }
+
+/* Overlays (overlays-ui.js) */
+.overlay-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.overlay-edit .overlay-text {
+  width: 320px;
+  max-width: 100%;
+}
+.overlay-edit textarea,
+.overlay-edit select,
+.overlay-edit input:not([type='checkbox'], [type='color'], [type='file']) {
+  padding: 6px 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 5px;
+  background: var(--input);
+  color: var(--ink);
+}
+.overlay-edit input[type='number'] {
+  width: 84px;
+}
+.overlay-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.overlay-images img {
+  height: 36px;
+  max-width: 90px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.seq-head button[aria-pressed='true'] {
+  color: #1b1a16;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.ai-ask {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  max-width: 380px;
+  padding: 14px 16px;
+  background: var(--panel, #1b201c);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 45%);
+}
+.ai-ask p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+[data-s='wish'] {
+  display: block;
+  width: 100%;
+}
+.sh-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin: 8px 0;
+}
+.sh-values {
+  min-height: 34px;
+}
+.sh-tools label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sh-tools input[type='number'] {
+  width: 90px;
+}
+.sh-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sh-words button {
+  min-height: 24px;
+  padding: 2px 8px;
+  font: 12px ui-monospace, monospace;
+}
+.sh-pixel {
+  margin-left: auto;
+  font: 12px ui-monospace, monospace;
+}
+.sh-problems button {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  text-align: left;
+  font: 12px ui-monospace, monospace;
+  border-color: #c96f5d;
+}
+.sh-tools [hidden] {
+  display: none;
+}
+
+/* Live data and scripts (live-data.js, user-scripts.js) */
+.data-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.data-row .data-value,
+.data-row .script-last {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.data-row meter {
+  width: 70px;
+}
+.data-row.running b::before {
+  content: '▶ ';
+}
+.script-last.bad,
+.script-log .bad {
+  color: var(--ink);
+  font-weight: 600;
+}
+.script-last.bad::before,
+.script-log .bad::before {
+  content: '⚠ ';
+}
+.script-edit .script-code {
+  width: 100%;
+  font: 13px/1.5 ui-monospace, monospace;
+  tab-size: 2;
+}
+.script-log {
+  width: 100%;
+  max-height: 140px;
+  overflow: auto;
+  font: 12px/1.5 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.script-help {
+  padding: 0 15px 15px;
+}
+.script-help dd {
+  margin: 0 0 8px;
+}
+
+/* The Patch layer's board (patch-lab.js) */
+.patch-board {
+  height: 460px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+  resize: vertical;
+}
+.patch-field {
+  position: relative;
+}
+.patch-field svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.patch-field path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+.patch-field path.image {
+  stroke: #6fc7a8;
+  stroke-width: 3;
+}
+.patch-field path.loose {
+  stroke-dasharray: 5 4;
+}
+.patch-block {
+  position: absolute;
+  width: 200px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.patch-block header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 0 0 10px;
+  border-bottom: 1px solid var(--line);
+  cursor: move;
+  touch-action: none;
+}
+.patch-block header b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.patch-row {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+.patch-row label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 4px 0 6px;
+  font-size: 12px;
+}
+.patch-row label span {
+  flex: 1;
+}
+.patch-row label i {
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.patch-row input,
+.patch-row select {
+  width: 74px;
+  min-height: 24px;
+  padding: 2px 4px;
+}
+.patch-dot,
+.patch-star {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.patch-dot {
+  cursor: crosshair;
+  touch-action: none;
+}
+.patch-dot::before {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.patch-dot.image::before {
+  border-color: #6fc7a8;
+}
+.patch-dot[aria-pressed='true']::before {
+  background: currentColor;
+}
+.patch-dot.in {
+  margin-left: -12px;
+}
+.patch-dot.out {
+  margin-right: -12px;
+}
