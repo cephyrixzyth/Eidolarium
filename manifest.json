@@ -1,0 +1,12 @@
+{
+  "name": "Eidolarium",
+  "short_name": "Eidolarium",
+  "description": "A live visuals studio in the browser.",
+  "id": "/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101410",
+  "theme_color": "#101410",
+  "icons": [{ "src": "mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

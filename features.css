@@ -2036,3 +2036,20 @@ button.secondary {
   border: 1px solid var(--line);
   border-radius: 5px;
 }
+.system-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 240px minmax(150px, 1.4fr);
+  gap: 12px;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.system-permissions {
+  padding-left: 18px;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .system-row {
+    grid-template-columns: 1fr;
+  }
+}

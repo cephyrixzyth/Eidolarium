@@ -140,6 +140,9 @@ import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
 import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
+import { mountSystem } from './system-ui.js';
+import { setOffline } from './offline.js';
+import { linkedScene, readLink } from './link-options.js';
 import { createAiPictures, createSpend, mountAiPictures, usesAiPictures, validateAiPictures } from './ai-pictures.js';
 import { addCredit } from './media-credits.js';
 import { mountMediaCredits, onMediaCredit, openMediaSearch } from './media-search-ui.js';
@@ -609,6 +612,18 @@ const flashScans = createFlashScans();
 const clipboard = createClipboard();
 const actionLog = createActionLog();
 const silenceWatch = createSilenceWatch();
+if (settings.get('ui.offline')) setOffline(true);
+settings.subscribe(async (keys) => {
+  if (!keys.includes('ui.offline')) return;
+  const on = settings.get('ui.offline');
+  const error = await setOffline(on);
+  if (error) return notify(error);
+  if (!on) return;
+  // Files loaded before the worker was there are stored now.
+  const { active } = await navigator.serviceWorker.ready;
+  active.postMessage({ keep: performance.getEntriesByType('resource').map((r) => r.name) });
+  notify('This browser now keeps a copy of the studio for offline use.');
+});
 setMilkMesh(settings.get('quality.milkMesh'));
 settings.subscribe((keys) => keys.includes('quality.milkMesh') && setMilkMesh(settings.get('quality.milkMesh')));
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
@@ -997,8 +1012,14 @@ function showObject() {
 }
 // Writes only when this tab has its own edits, so an untouched or stale tab
 // never replaces newer work saved from another tab.
+// Set by a link (link-options.js): the show on screen is not this browser's own.
+let viewOnly = false;
 function persist(options, { quiet = false } = {}) {
   clearTimeout(saveTimer);
+  if (viewOnly) {
+    titleStatus.set('saved');
+    return 'clean';
+  }
   if (!projection) return 'failed';
   const failed = () => {
     titleStatus.set('failed');
@@ -1146,6 +1167,34 @@ async function exportShow({ media = 'auto' } = {}) {
     'Exported the show with ' + clips + (clips === 1 ? ' video clip.' : ' video clips.') +
       (missing.length ? ' ' + missing.length + ' referenced clip(s) are not stored here and were left out.' : ''),
   );
+}
+// What the address asked for: a show, a scene or cue, playing or not, and the
+// program alone on the screen.
+async function followLink(link) {
+  if (link.show) {
+    const boot = link.show === 'boot';
+    const r = await fetch(boot ? '/api/boot-show' : 'examples/' + encodeURIComponent(link.show) + '.eidolarium.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error((boot && (await r.json().catch(() => null))?.error) || 'There is no show called ' + link.show + '.');
+    const file = await r.blob();
+    const accept = async (text) => {
+      applyShow(await readShow(text));
+      return true;
+    };
+    if (await isZip(file)) await unpackShow(file, (clip, hash) => storeMedia(clip, hash), { acceptShow: accept, isCurrent: () => true });
+    else await accept(await file.text());
+  }
+  if (link.view) setShowLock(true);
+  if (link.scene) {
+    const scene = linkedScene(catalog(), link.scene);
+    if (!scene) throw new Error('There is no scene called ' + link.scene + '.');
+    selectScene(scene, DEFAULTS, 0);
+  }
+  if (link.play !== null && link.play !== state.playing) togglePlay();
+  if (link.cue) {
+    if (!state.cues[link.cue - 1]) throw new Error('There is no cue ' + link.cue + '.');
+    takeCue(link.cue - 1);
+  }
+  if (link.exhibit) await local.exhibit();
 }
 async function openPackage(file, rev) {
   notify('Opening the show package…');
@@ -3698,6 +3747,8 @@ function offerSavedShow(stored, failedStarts) {
   document.body.prepend(bar);
 }
 async function start() {
+  const link = readLink(location.search);
+  viewOnly = Boolean(link?.view);
   const boot = createBootGuard(localStorage, { force: new URLSearchParams(location.search).has('safe') });
   let stored = null;
   try {
@@ -4393,6 +4444,7 @@ async function start() {
     pop.id = 'cue-popout';
     cuePanel.querySelector('.panel-title').append(pop);
   }
+  if (link) await followLink(link).catch((e) => notify('The link could not be followed. ' + e.message));
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
 }
@@ -4411,6 +4463,12 @@ function remoteScenes() {
 const level4 = (x) => Math.round(x * 1e4) / 1e4;
 const level2 = (x) => (Number.isFinite(x) ? Math.round(Math.min(1, Math.max(0, x)) * 100) / 100 : 0);
 const BRIDGE_AUDIO = ['level', 'bass', 'mid', 'treble', 'hit', 'kick', 'snare', 'hat', 'sub', 'lowMid', 'highMid', 'air', ...STRUCTURE_KEYS];
+// For alerts and metrics. The beat changes every five seconds, so the launcher
+// also notices a page that is open but stuck.
+function studioHealth() {
+  const f = frameHealth.summary();
+  return { fps: Math.round(f.fps), worstMs: Math.round(f.worstMs), stalls: f.stalls, outputs: projection.getSummary().open, receivers: remote?.getConnectedCount() || 0, beat: Math.floor(performance.now() / 5000) };
+}
 function bridgeState() {
   const v = perf.values();
   return {
@@ -4445,6 +4503,7 @@ function bridgeState() {
     beatsPerBar: v['tempo.beatsPerBar'] || 4,
     beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),
+    health: studioHealth(),
     clipLayers: state.clipGrid.layers.length,
     clipColumns: state.clipGrid.layers[0]?.slots.length || 0,
     actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })),
@@ -4753,6 +4812,13 @@ function mountConnections() {
     before: 'connections',
   });
   mountBridgeStatus(status.content, { bridge, settings, notify });
+  const systemPanel = addSettingsPanel(host, {
+    id: 'system',
+    title: 'This computer',
+    description: 'How hard this computer is working, and what the browser lets the studio use.',
+    before: 'alerts',
+  });
+  mountSystem(systemPanel.content, { bridge, settings, frames: () => frameHealth.summary(), notify });
   const lightsPanel = addSettingsPanel(host, {
     id: 'fixtures',
     title: 'Light fixtures',

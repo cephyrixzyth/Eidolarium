@@ -1263,3 +1263,10 @@ html.learning .learn-pending {
     outline: 3px solid Highlight !important;
   }
 }
+/* Kiosks: nothing but the picture. */
+.ls-present.ls-exhibit {
+  cursor: none;
+}
+.ls-exhibit .ls-hud {
+  display: none;
+}

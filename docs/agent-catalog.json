@@ -2278,6 +2278,14 @@
    "default": 280
   },
   {
+   "key": "ui.offline",
+   "section": "Interface",
+   "label": "Keep a copy for offline use",
+   "type": "bool",
+   "default": false,
+   "help": "Stores the studio’s files in this browser as you use them, so it opens when the server can’t be reached. Presets and effects you never opened are not in the copy."
+  },
+  {
    "key": "ui.confirmClose",
    "section": "Interface",
    "label": "Ask before closing a live studio",
@@ -6789,6 +6797,82 @@
     ]
    ],
    "default": "off"
+  },
+  {
+   "key": "alerts.kind",
+   "section": "Alerts",
+   "label": "Send through",
+   "type": "select",
+   "options": [
+    [
+     "json",
+     "A web address (JSON)"
+    ],
+    [
+     "ntfy",
+     "ntfy"
+    ],
+    [
+     "discord",
+     "Discord"
+    ],
+    [
+     "slack",
+     "Slack"
+    ],
+    [
+     "telegram",
+     "Telegram"
+    ]
+   ],
+   "default": "json"
+  },
+  {
+   "key": "alerts.url",
+   "section": "Alerts",
+   "label": "Address",
+   "type": "text",
+   "max": 500,
+   "default": "",
+   "help": "The web hook of your channel, https://ntfy.sh/your-topic, or https://api.telegram.org/bot<token>/sendMessage. Anyone with it can post there. Kept in this browser as plain text, and included when you export settings."
+  },
+  {
+   "key": "alerts.chat",
+   "section": "Alerts",
+   "label": "Telegram chat id",
+   "type": "text",
+   "max": 80,
+   "default": ""
+  },
+  {
+   "key": "alerts.name",
+   "section": "Alerts",
+   "label": "Name of this installation",
+   "type": "text",
+   "max": 80,
+   "default": ""
+  },
+  {
+   "key": "alerts.fps",
+   "section": "Alerts",
+   "label": "Tell me below",
+   "type": "number",
+   "min": 0,
+   "max": 240,
+   "unit": "fps",
+   "default": 20,
+   "help": "After 30 seconds of a slower picture. 0 for never."
+  },
+  {
+   "key": "alerts.silence",
+   "section": "Alerts",
+   "label": "Tell me after silence of",
+   "type": "number",
+   "min": 0,
+   "max": 1440,
+   "unit": "min",
+   "default": 0,
+   "help": "0 for never."
   },
   {
    "key": "mqtt.host",

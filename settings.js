@@ -87,7 +87,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -437,6 +437,8 @@ export const SECTIONS = [
       { key: 'ui.miniCorner', label: 'Mini monitor position', type: 'select', default: 'bottom-right',
         options: [['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'], ['top-right', 'Top right'], ['top-left', 'Top left']] },
       { key: 'ui.miniSize', label: 'Mini monitor width', type: 'number', unit: 'px', min: 160, max: 640, step: 10, default: 280 },
+      { key: 'ui.offline', label: 'Keep a copy for offline use', type: 'bool', default: false,
+        help: 'Stores the studio’s files in this browser as you use them, so it opens when the server can’t be reached. Presets and effects you never opened are not in the copy.' },
       { key: 'ui.confirmClose', label: 'Ask before closing a live studio', type: 'bool', default: true,
         help: 'When output windows, network receivers or a recording are running, closing or reloading the studio asks first.' },
       { key: 'ui.reduceMotion', label: 'Reduce interface animation', type: 'select', default: 'auto',
@@ -672,6 +674,21 @@ export const SECTIONS = [
         help: 'Macro and show numbers take the cue with that number. The keys space, B and F are next cue, blackout and freeze.' },
       { key: 'desk.tracking', label: 'Tracking', type: 'select', default: 'off',
         options: [['off', 'Off'], ['psn', 'PosiStageNet (stage trackers)'], ['tuio', 'TUIO (touch tables, reacTIVision)']] },
+    ],
+  },
+  {
+    id: 'alerts',
+    title: 'Alerts',
+    description: 'For installations: a message to your phone or chat when the studio page closes or stops responding, an output window closes, the picture runs slowly or the sound stops, and again when it is over. Sent by the launcher, so it works while the page is stuck. Needs launch.py.',
+    items: [
+      { key: 'alerts.kind', label: 'Send through', type: 'select', default: 'json',
+        options: [['json', 'A web address (JSON)'], ['ntfy', 'ntfy'], ['discord', 'Discord'], ['slack', 'Slack'], ['telegram', 'Telegram']] },
+      { key: 'alerts.url', label: 'Address', type: 'text', default: '', max: 500, pattern: /^(https?:\/\/\S+)?$/, placeholder: 'Blank for off', invalid: 'Enter an address starting with http:// or https://.',
+        help: 'The web hook of your channel, https://ntfy.sh/your-topic, or https://api.telegram.org/bot<token>/sendMessage. Anyone with it can post there. Kept in this browser as plain text, and included when you export settings.' },
+      { key: 'alerts.chat', label: 'Telegram chat id', type: 'text', default: '', max: 80 },
+      { key: 'alerts.name', label: 'Name of this installation', type: 'text', default: '', max: 80, placeholder: 'For example: Lobby wall' },
+      { key: 'alerts.fps', label: 'Tell me below', type: 'number', unit: 'fps', min: 0, max: 240, step: 1, default: 20, help: 'After 30 seconds of a slower picture. 0 for never.' },
+      { key: 'alerts.silence', label: 'Tell me after silence of', type: 'number', unit: 'min', min: 0, max: 1440, step: 1, default: 0, help: '0 for never.' },
     ],
   },
   {
