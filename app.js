@@ -95,7 +95,7 @@ import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
-import { receivePhoneMedia } from './phone-media.js';
+import { receivePhoneMedia, stillToVideo } from './phone-media.js';
 import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { mountControlSurface } from './control-surface-ui.js';
 import { validateSurfaces } from './control-surface.js';
@@ -140,6 +140,11 @@ import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
 import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
+import { createAiPictures, createSpend, mountAiPictures, usesAiPictures, validateAiPictures } from './ai-pictures.js';
+import { addCredit } from './media-credits.js';
+import { mountMediaCredits, onMediaCredit, openMediaSearch } from './media-search-ui.js';
+import { mountRecentLooks, recentLooks } from './recent-looks.js';
+import { setMilkMesh } from './milk.js';
 import { codeView } from './code-view.js';
 import { createLiveData, mountLiveData, watchList } from './live-data.js';
 import { createEventFinder, createScriptRunner, mountScripts } from './user-scripts.js';
@@ -191,6 +196,8 @@ const state = {
   sequencer: validateSequencer(null),
   moves: [],
   overlays: [],
+  mediaCredits: [],
+  aiPictures: validateAiPictures(null),
   dataSources: [],
   scripts: [],
   sceneParams: {},
@@ -291,12 +298,13 @@ function scriptState(audio) {
 function runLiveData(audio, stamp) {
   if (state.dataSources.length) liveData.tick();
   dataUi?.paint(stamp);
-  if (!scripts.any) {
+  if (!scripts.any && !aiPictures.armed) {
     scriptEvents = [];
     return;
   }
   const s = scriptState(audio);
   const events = findEvents({ cueTakes, cue: s.show.cue, cueName: s.show.cueName, scene: s.show.scene, beats: s.show.beat, beatsPerBar: settings.get('tempo.beatsPerBar'), audio });
+  aiPictures.events(events);
   scripts.tick([...events, ...scriptEvents], s);
   scriptEvents = [];
 }
@@ -309,6 +317,36 @@ function followSources() {
   if (next !== watched) bridge?.refreshConfig();
   watched = next;
 }
+// ── AI pictures ──
+const aiSpend = createSpend();
+let aiPicturesUi = null;
+const aiPicturesReady = () =>
+  !bridge?.available ? 'AI pictures need the launcher.' : !settings.get('aiPictures.url') ? 'Set the picture server under Settings, AI pictures first.' : aiSpend.check(settings.get('aiPictures.limit'));
+const aiPictures = createAiPictures({
+  get: () => state.aiPictures,
+  allowed: aiPicturesReady,
+  notify,
+  onChange() {
+    dirty = true;
+    aiPicturesUi?.sync();
+  },
+  words: () => ({ ...overlayData(), ...liveData.raws() }),
+  async ask(prompt) {
+    const [width, height] = settings.get('aiPictures.size').split('x').map(Number);
+    const kind = settings.get('aiPictures.kind'),
+      { from, change, avoid } = state.aiPictures;
+    const request = { kind, url: settings.get('aiPictures.url'), key: settings.get('aiPictures.key'), model: settings.get('aiPictures.model'), steps: settings.get('aiPictures.steps'), prompt, avoid, width, height };
+    if (from === 'program' && kind === 'webui') {
+      const c = Object.assign(document.createElement('canvas'), { width, height });
+      c.getContext('2d').drawImage(preview, 0, 0, width, height);
+      Object.assign(request, { start: c.toDataURL('image/jpeg', 0.9).split(',')[1], change });
+    }
+    const r = await bridge.post('/api/ai-picture', JSON.stringify(request));
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || 'The launcher answered ' + r.status + '. Restart it if it is older than the studio.');
+    aiSpend.add(settings.get('aiPictures.price'));
+    return r.blob();
+  },
+});
 let scriptsReady = false; // set once the studio runs
 function openedShowScripts(start = true) {
   if (!scriptsReady) return;
@@ -571,6 +609,8 @@ const flashScans = createFlashScans();
 const clipboard = createClipboard();
 const actionLog = createActionLog();
 const silenceWatch = createSilenceWatch();
+setMilkMesh(settings.get('quality.milkMesh'));
+settings.subscribe((keys) => keys.includes('quality.milkMesh') && setMilkMesh(settings.get('quality.milkMesh')));
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
@@ -944,6 +984,8 @@ function showObject() {
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
+    ...(usesAiPictures(state.aiPictures) && { aiPictures: state.aiPictures }),
+    ...(state.mediaCredits.length && { mediaCredits: state.mediaCredits }),
     ...(state.dataSources.length && { dataSources: state.dataSources }),
     ...(state.scripts.length && { scripts: state.scripts }),
     sceneParams: state.sceneParams,
@@ -1480,10 +1522,14 @@ function warmNextCue() {
     ? requestIdleCallback(run, { timeout: 1500 })
     : setTimeout(run, 50);
 }
+const recents = recentLooks();
+let recentUi = null,
+  creditsUi = null;
 function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready = null) {
   const deck = ready || takePrepared(scene, controls) || create(scene, state.resolution, controls);
   mixer.take(deck, state.playing ? fade : 0, style);
   if (scene.factory) factoryScenes.set(scene.id, scene);
+  if (state.scene !== scene.id) recents.left(state.scene, state.controls);
   state.scene = scene.id;
   keepUsedFactoryScenes();
   state.controls = { ...controls };
@@ -1496,6 +1542,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
   workshop?.refresh();
   perf?.sync();
   marksUi?.sync();
+  recentUi?.sync();
   sceneParamsUi?.render();
   showSceneNote();
   midi?.sceneChanged?.({ id: scene.id, name: scene.name });
@@ -2112,6 +2159,9 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
       const k = state.overlays.findIndex((o) => o.name.toLowerCase() === send.name.toLowerCase());
       if (k < 0) notify(where + 'there is no overlay called ' + send.name + '.');
       else changeOverlay(k, { on: send.on });
+    } else if (send.kind === 'picture') {
+      const error = aiPictures.cue(send.name);
+      if (error) notify(where + error);
     } else if (send.kind === 'mqtt') {
       const r = await bridge?.publish(send.topic, send.value);
       if (!r?.ok) notify(where + (r?.error || 'MQTT needs the launcher.'));
@@ -2783,6 +2833,8 @@ function applyShow(show) {
     sequencer: show.sequencer || validateSequencer(null),
     moves: show.moves || [],
     overlays: show.overlays || [],
+    mediaCredits: show.mediaCredits || [],
+    aiPictures: show.aiPictures || validateAiPictures(null),
     dataSources: show.dataSources || [],
     scripts: show.scripts || [],
     sceneParams: show.sceneParams || {},
@@ -2799,6 +2851,10 @@ function applyShow(show) {
   controlMoves.halt();
   movesUi?.render();
   overlaysUi?.render();
+  creditsUi?.render();
+  aiPictures.armed = false;
+  aiPictures.clear();
+  aiPicturesUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
   openedShowScripts();
@@ -3712,6 +3768,38 @@ async function start() {
     .catch(() => {
       $('performance-midi').textContent = 'MIDI controls unavailable.';
     });
+  aiPicturesUi = mountAiPictures({
+    host: $('ai-pictures-host'),
+    pictures: aiPictures,
+    get: () => state.aiPictures,
+    change(next) {
+      state.aiPictures = next;
+      dirty = true;
+      changed();
+    },
+    ready: aiPicturesReady,
+    spendText: () => aiSpend.text(settings.get('aiPictures.price')),
+    async toClip(item) {
+      const still = await stillToVideo(item.blob);
+      await clipUi.place(new File([still], (item.text.replace(/[^\p{L}\p{N} ]+/gu, ' ').trim().slice(0, 60) || 'AI picture') + '.webm', { type: 'video/webm' }));
+    },
+    notify,
+  });
+  creditsUi = mountMediaCredits({
+    host: $('media-credits-host'),
+    getCredits: () => state.mediaCredits,
+    change(credits) {
+      state.mediaCredits = credits;
+      changed();
+    },
+    download,
+    notify,
+  });
+  onMediaCredit((item) => {
+    state.mediaCredits = addCredit(state.mediaCredits, item);
+    creditsUi.render();
+    changed();
+  });
   notesUi = mountNotes({
     host: $('notes-host'),
     getNotes: () => state.notes,
@@ -3854,6 +3942,19 @@ async function start() {
       changed(options);
     },
     store: (file) => storeClip(file),
+    findOnline() {
+      openMediaSearch({
+        kinds: ['video', 'image'],
+        // Clip layers play video, so a picture becomes a short still clip.
+        async use(file, item) {
+          if (item.kind === 'image') {
+            const still = await stillToVideo(file);
+            file = new File([still], file.name.replace(/\.\w+$/, '.webm'), { type: 'video/webm' });
+          }
+          return Boolean(await clipUi.place(file));
+        },
+      });
+    },
     flashScans,
     clipboard,
     async scanClip(asset) {
@@ -4017,6 +4118,7 @@ async function start() {
     program: preview,
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
+      if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView })) dirty = true;
     },
     invalidate: () => {
@@ -4077,6 +4179,20 @@ async function start() {
   });
   gamepad = createGamepad({ settings, run: (id) => local.run(id), notify });
   hud = createPerfHud({ settings, host: $('monitor-screen'), program: preview, notify });
+  recentUi = mountRecentLooks({
+    host: $('scene-marks-host'),
+    recents,
+    notify,
+    nameOf: (id) => {
+      const s = sceneById(id);
+      return s?.realName ?? s?.name ?? '';
+    },
+    take(id, controls) {
+      if (!state.playing) togglePlay();
+      selectScene(sceneById(id), controls, state.fade);
+      stopSequence();
+    },
+  });
   marksUi = mountSceneMarks({
     marks,
     settings,

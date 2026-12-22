@@ -87,3 +87,11 @@ Run `node --test tests/milk-sprite.test.mjs` and `node tests/milk-sprite-browser
 
 
 Run `node --test tests/milk-eel-budget.test.mjs` for rounding, post-test thresholds, nested budgets, deadline checks, zero-fill equivalence and cursor limits. Run `node tests/milk-eel-browser.cjs` to read GPU pixels from converted equations and check that a deliberately nonterminating initialization and excessive conditional frame loop stop. Run `node tests/milk-eel-profile.cjs /path/to/pair.milk2 A 90` to measure a selected original deck’s guarded equations. Set `EIDOLARIUM_MILK_SPRITE_FULL=1` when passing a pair and its image to `tests/milk-sprite-browser.cjs` to require complete deck rendering in addition to the isolated sprite. Run `node tests/milk-sprite-pack.cjs /path/to/extracted/Milkdrop3` to repeat the full sprite-pair inventory and render sweep. The runner prints the image reference, source hash, lit pixel count or deck error for each pair.
+
+## Mash-ups and detail
+
+**Mash-up** in the deck editor builds a new preset from both decks: choose which deck gives the motion, the warp shader, the colour shader, the waves and the shapes, then press **Make on this deck**. **Surprise me** picks the parts by chance. **Turn the colours** shifts every colour of the deck by a random amount. In the Workshop, Undo brings the old deck back. A shader that relies on values set in the other preset's equations can look different or go dark; try another combination.
+
+**Settings › MilkDrop detail** sets how finely presets bend the picture, from 32 × 24 to 96 × 72 points. Finer looks smoother and costs processor time. It applies from the next preset that opens.
+
+The player has four custom waves and four custom shapes. Presets made for MilkDrop 3 with sixteen of each show the first four.

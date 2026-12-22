@@ -1,6 +1,7 @@
 import { LENSES } from './sphere-view.js';
 import { buildForm, clamp, copy, element } from './lab-form.js';
 import { discardClip, embedImage, prepareClip, storeClip } from './media-assets.js';
+import { openMediaSearch } from './media-search-ui.js';
 import { filesToClip, imageSequenceSupported } from './image-sequence.js';
 import {
   cameraStatus,
@@ -223,25 +224,35 @@ function mountEditor(host, settings, onEdit) {
     box.append(button, input);
     return button;
   }
+  // The same choice from a free online library; resolves to whether it was used.
+  function findButton(box, kind, action) {
+    const button = element('button', 'Find online…');
+    button.type = 'button';
+    button.onclick = () => openMediaSearch({ kinds: [kind], use: action });
+    box.append(button);
+  }
+  async function chooseImage(file) {
+    const n = ++sequence;
+    imageHint.textContent = 'Decoding and embedding image…';
+    try {
+      const image = await embedImage(file);
+      if (!disposed && n === sequence) {
+        form.change({ image });
+        imageHint.textContent =
+          image.name + ' · ' + image.width + ' × ' + image.height + ' · embedded';
+        return true;
+      }
+    } catch (error) {
+      if (!disposed && n === sequence) imageHint.textContent = error.message;
+    }
+  }
   fileButton(
     images,
     'Choose image',
     'image/png,image/jpeg,image/webp,image/bmp,image/gif,image/avif',
-    async (file) => {
-      const n = ++sequence;
-      imageHint.textContent = 'Decoding and embedding image…';
-      try {
-        const image = await embedImage(file);
-        if (!disposed && n === sequence) {
-          form.change({ image });
-          imageHint.textContent =
-            image.name + ' · ' + image.width + ' × ' + image.height + ' · embedded';
-        }
-      } catch (error) {
-        if (!disposed && n === sequence) imageHint.textContent = error.message;
-      }
-    },
+    chooseImage,
   );
+  findButton(images, 'image', chooseImage);
   images.append(imageHint);
   async function uploadVideo(file, relink) {
     const n = ++sequence;
@@ -266,11 +277,13 @@ function mountEditor(host, settings, onEdit) {
       });
       videoHint.textContent =
         clip.name + ' · ' + clip.duration.toFixed(2) + ' s · stored on this computer.';
+      return true;
     } catch (error) {
       if (!disposed && n === sequence) videoHint.textContent = error.message;
     }
   }
   fileButton(videos, 'Choose or replace clip', 'video/*', (file) => uploadVideo(file, false));
+  findButton(videos, 'video', (file) => uploadVideo(file, false));
   const relink = fileButton(videos, 'Relink original file', 'video/*', (file) =>
     uploadVideo(file, true),
   );

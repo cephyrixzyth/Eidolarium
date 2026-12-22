@@ -11,6 +11,8 @@ import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
 import { validateMoves } from './control-moves.js';
 import { validateOverlays } from './overlays.js';
+import { validateAiPictures } from './ai-pictures.js';
+import { validateCredits } from './media-credits.js';
 import { validateSources } from './live-data.js';
 import { validateScripts } from './user-scripts.js';
 import { validateFlow } from './show-flow.js';
@@ -132,6 +134,8 @@ export async function readShow(text) {
   const sequencer = validateSequencer(data.sequencer);
   const moves = validateMoves(data.moves);
   const overlays = validateOverlays(data.overlays);
+  const aiPictures = validateAiPictures(data.aiPictures);
+  const mediaCredits = validateCredits(data.mediaCredits);
   const dataSources = validateSources(data.dataSources);
   const scripts = validateScripts(data.scripts);
   const sceneParams = cleanSceneParams(data.sceneParams);
@@ -177,6 +181,8 @@ export async function readShow(text) {
     sequencer,
     moves,
     overlays,
+    mediaCredits,
+    aiPictures,
     dataSources,
     scripts,
     sceneParams,
