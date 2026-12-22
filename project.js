@@ -22,6 +22,8 @@ export const FORMATS = {
   uhd: [3840, 2160],
   dual: [3840, 1080],
   portrait: [1080, 1920],
+  portrait4k: [2160, 3840],
+  square: [1080, 1080],
   dome: [2048, 2048],
   dome4k: [4096, 4096],
 };

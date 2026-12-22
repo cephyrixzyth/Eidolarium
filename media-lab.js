@@ -1,3 +1,4 @@
+import { LENSES } from './sphere-view.js';
 import { buildForm, clamp, copy, element } from './lab-form.js';
 import { discardClip, embedImage, prepareClip, storeClip } from './media-assets.js';
 import { filesToClip, imageSequenceSupported } from './image-sequence.js';
@@ -424,6 +425,15 @@ function mountEditor(host, settings, onEdit) {
   ])
     form.range(placement, k, n, mediaLimits[k], u);
   form.check(placement, 'mirror', 'Mirror horizontally');
+  form.select(placement, 'lens', '360 and fisheye', Object.fromEntries(LENSES));
+  for (const [k, n] of [
+    ['lookPan', 'Look: pan'],
+    ['lookTilt', 'Look: tilt'],
+    ['lookRoll', 'Look: roll'],
+    ['lookAngle', 'Look: angle of view'],
+  ])
+    form.range(placement, k, n, mediaLimits[k], '°');
+  form.check(placement, 'autoCrop', 'Crop black bars off cameras and videos');
   const people = form.group('Person effects');
   form.select(people, 'effect', 'Effect', Object.fromEntries(EFFECTS));
   form.range(people, 'effectSoftness', 'Edge softness', mediaLimits.effectSoftness);
