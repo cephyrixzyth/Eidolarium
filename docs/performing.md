@@ -198,6 +198,17 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 
 The **Data Looper** card on the Performance panel records a slider move and repeats it, locked to the bar. Pick a length (1, 2, 4 or 8 bars), press **Record a move**, then grab any slider in the studio (a macro, a Settings slider, a master effect) and move it. Recording runs for one loop length from that moment; after that the move repeats every loop at the same place in the bar, following the tempo. Grab the slider again to take it back (the loop stops), or use **Play** and **Stop** on the card. Up to four loops run at once, one per slider, and they are kept with the Performance panel.
 
+## AI pictures
+
+**AI pictures** on the Live stage asks an image model for pictures and lays them over the running look, fading and drifting from one to the next. It needs the launcher and a server you choose under **Settings › AI pictures**: a Stable Diffusion WebUI started with `--api`, or a server with OpenAI-style picture requests. Nothing is sent until you make a picture.
+
+- Type a description and press **Make**, or keep prompts with the show. Each line of a prompt is one picture, used in turn. `{artist}`, `{title}`, `{bpm}` and your live data names are filled in.
+- A cue starts a prompt with the message `picture Prompt name`, and `picture off` fades the pictures away.
+- With **Follow the music** on, prompts run every few bars, on a drop, a build-up or a new section. It is always off when a show opens, and switches itself off when the server fails.
+- **Start from** the picture on screen sends that picture along, so the model repaints your look (WebUI only).
+- One picture is made at a time and only the newest request waits. **Most pictures in an hour** stops a paid service from running on; enter the price of a picture to see the total.
+- The pictures themselves are not saved. **To a clip slot** keeps one as a clip.
+
 ## Clip layers
 
 **Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
