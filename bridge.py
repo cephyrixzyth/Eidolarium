@@ -48,6 +48,7 @@ from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 import legacy
 import ptz
 from ai_bridge import Budget, chat
+from ai_media import MAX_START, make_picture
 from media_search import MediaSearch
 from accounts import AccountError, device_name
 from web_guard import PLAIN_POLICY, send_security_headers
@@ -1546,6 +1547,17 @@ class StudioApi:
                     send_json(self, {"error": "This studio tab is not in charge of the bridge."}, code)
                 else:
                     send_json(self, {"error": "A newer bridge configuration is already active."}, code)
+        elif method == "POST" and path == "/api/ai-picture":
+            mime, data = make_picture(read_json(self, MAX_START))
+            if mime is None:
+                send_json(self, {"error": data}, 502)
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
         elif method == "POST" and path == "/api/media-search":
             send_json(self, hub.media_search.search(read_json(self)))
         elif method == "GET" and path == "/api/media-found":

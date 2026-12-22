@@ -140,6 +140,7 @@ import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
 import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
+import { createAiPictures, createSpend, mountAiPictures, usesAiPictures, validateAiPictures } from './ai-pictures.js';
 import { addCredit } from './media-credits.js';
 import { mountMediaCredits, onMediaCredit, openMediaSearch } from './media-search-ui.js';
 import { mountRecentLooks, recentLooks } from './recent-looks.js';
@@ -196,6 +197,7 @@ const state = {
   moves: [],
   overlays: [],
   mediaCredits: [],
+  aiPictures: validateAiPictures(null),
   dataSources: [],
   scripts: [],
   sceneParams: {},
@@ -296,12 +298,13 @@ function scriptState(audio) {
 function runLiveData(audio, stamp) {
   if (state.dataSources.length) liveData.tick();
   dataUi?.paint(stamp);
-  if (!scripts.any) {
+  if (!scripts.any && !aiPictures.armed) {
     scriptEvents = [];
     return;
   }
   const s = scriptState(audio);
   const events = findEvents({ cueTakes, cue: s.show.cue, cueName: s.show.cueName, scene: s.show.scene, beats: s.show.beat, beatsPerBar: settings.get('tempo.beatsPerBar'), audio });
+  aiPictures.events(events);
   scripts.tick([...events, ...scriptEvents], s);
   scriptEvents = [];
 }
@@ -314,6 +317,36 @@ function followSources() {
   if (next !== watched) bridge?.refreshConfig();
   watched = next;
 }
+// ── AI pictures ──
+const aiSpend = createSpend();
+let aiPicturesUi = null;
+const aiPicturesReady = () =>
+  !bridge?.available ? 'AI pictures need the launcher.' : !settings.get('aiPictures.url') ? 'Set the picture server under Settings, AI pictures first.' : aiSpend.check(settings.get('aiPictures.limit'));
+const aiPictures = createAiPictures({
+  get: () => state.aiPictures,
+  allowed: aiPicturesReady,
+  notify,
+  onChange() {
+    dirty = true;
+    aiPicturesUi?.sync();
+  },
+  words: () => ({ ...overlayData(), ...liveData.raws() }),
+  async ask(prompt) {
+    const [width, height] = settings.get('aiPictures.size').split('x').map(Number);
+    const kind = settings.get('aiPictures.kind'),
+      { from, change, avoid } = state.aiPictures;
+    const request = { kind, url: settings.get('aiPictures.url'), key: settings.get('aiPictures.key'), model: settings.get('aiPictures.model'), steps: settings.get('aiPictures.steps'), prompt, avoid, width, height };
+    if (from === 'program' && kind === 'webui') {
+      const c = Object.assign(document.createElement('canvas'), { width, height });
+      c.getContext('2d').drawImage(preview, 0, 0, width, height);
+      Object.assign(request, { start: c.toDataURL('image/jpeg', 0.9).split(',')[1], change });
+    }
+    const r = await bridge.post('/api/ai-picture', JSON.stringify(request));
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || 'The launcher answered ' + r.status + '. Restart it if it is older than the studio.');
+    aiSpend.add(settings.get('aiPictures.price'));
+    return r.blob();
+  },
+});
 let scriptsReady = false; // set once the studio runs
 function openedShowScripts(start = true) {
   if (!scriptsReady) return;
@@ -951,6 +984,7 @@ function showObject() {
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
+    ...(usesAiPictures(state.aiPictures) && { aiPictures: state.aiPictures }),
     ...(state.mediaCredits.length && { mediaCredits: state.mediaCredits }),
     ...(state.dataSources.length && { dataSources: state.dataSources }),
     ...(state.scripts.length && { scripts: state.scripts }),
@@ -2125,6 +2159,9 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
       const k = state.overlays.findIndex((o) => o.name.toLowerCase() === send.name.toLowerCase());
       if (k < 0) notify(where + 'there is no overlay called ' + send.name + '.');
       else changeOverlay(k, { on: send.on });
+    } else if (send.kind === 'picture') {
+      const error = aiPictures.cue(send.name);
+      if (error) notify(where + error);
     } else if (send.kind === 'mqtt') {
       const r = await bridge?.publish(send.topic, send.value);
       if (!r?.ok) notify(where + (r?.error || 'MQTT needs the launcher.'));
@@ -2797,6 +2834,7 @@ function applyShow(show) {
     moves: show.moves || [],
     overlays: show.overlays || [],
     mediaCredits: show.mediaCredits || [],
+    aiPictures: show.aiPictures || validateAiPictures(null),
     dataSources: show.dataSources || [],
     scripts: show.scripts || [],
     sceneParams: show.sceneParams || {},
@@ -2814,6 +2852,9 @@ function applyShow(show) {
   movesUi?.render();
   overlaysUi?.render();
   creditsUi?.render();
+  aiPictures.armed = false;
+  aiPictures.clear();
+  aiPicturesUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
   openedShowScripts();
@@ -3727,6 +3768,23 @@ async function start() {
     .catch(() => {
       $('performance-midi').textContent = 'MIDI controls unavailable.';
     });
+  aiPicturesUi = mountAiPictures({
+    host: $('ai-pictures-host'),
+    pictures: aiPictures,
+    get: () => state.aiPictures,
+    change(next) {
+      state.aiPictures = next;
+      dirty = true;
+      changed();
+    },
+    ready: aiPicturesReady,
+    spendText: () => aiSpend.text(settings.get('aiPictures.price')),
+    async toClip(item) {
+      const still = await stillToVideo(item.blob);
+      await clipUi.place(new File([still], (item.text.replace(/[^\p{L}\p{N} ]+/gu, ' ').trim().slice(0, 60) || 'AI picture') + '.webm', { type: 'video/webm' }));
+    },
+    notify,
+  });
   creditsUi = mountMediaCredits({
     host: $('media-credits-host'),
     getCredits: () => state.mediaCredits,
@@ -4060,6 +4118,7 @@ async function start() {
     program: preview,
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
+      if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView })) dirty = true;
     },
     invalidate: () => {
