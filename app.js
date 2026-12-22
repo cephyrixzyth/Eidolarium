@@ -134,6 +134,8 @@ import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cu
 import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
+import { createAskCard, createAssistant, createGate } from './ai-assistant.js';
+import { setModelService } from './ai-shader.js';
 import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
 import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js';
@@ -4333,6 +4335,55 @@ function mountSceneBenchmark() {
     download,
   });
 }
+// What an AI assistant can ask for (ai-assistant.js).
+function assistantStudio(run) {
+  const shaderScene = async (source, name) =>
+    imported({
+      kind: 'artwork',
+      id: 'user-' + studioId(),
+      name: String(name || 'Assistant shader').trim().slice(0, 96) || 'Assistant shader',
+      source: JSON.stringify(await sceneToArtwork({ kind: 'shader', name: 'ISF shader', source: isShadertoy(source) ? fromShadertoy(source) : source })),
+    });
+  // Compiling first gives the compiler's own message.
+  const checked = async (source) => {
+    if (typeof source !== 'string' || !source.trim()) throw new Error('Send the shader source.');
+    const { testCompile } = await import('./shader-lab.js');
+    testCompile(isShadertoy(source) ? fromShadertoy(source) : source);
+    return source;
+  };
+  return {
+    run,
+    names: () => ({ actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })), cues: state.cues.map(cueName), sceneName: (id) => sceneById(id)?.name }),
+    diagnostics: () => ({
+      notices: noticeLog.entries().slice(0, 20).map((e) => ({ time: noticeTime(e.at), message: e.message, times: e.count })),
+      picture: { width: preview.width, height: preview.height, playing: state.playing, blackout: state.blackout, graphics: rendererName() },
+      scene: sceneById(state.scene)?.name || '',
+    }),
+    parameters: () =>
+      sceneParamList().map((p, i) => ({ number: i + 1, label: p.label, type: p.type, min: p.min, max: p.max, options: p.options?.map(([, label]) => label), value: sceneParamValue(p) })),
+    async preview({ sceneId, source, seconds }) {
+      const scene = source ? await shaderScene(await checked(source)) : sceneById(sceneId);
+      if (!scene) return { error: 'That scene is not in this show.' };
+      const deck = makeDeck(scene, [640, 360], DEFAULTS);
+      try {
+        const end = Math.min(20, Math.max(0, Number(seconds) || 2));
+        // A run-up of a second, for scenes that build on their last frame.
+        for (let n = 29; n >= 0; n--) {
+          const t = Math.max(0, end - n / 30);
+          deck.render(t, lastAudio ? { ...lastAudio, beatPhase: (t * 2) % 1 } : signal.sample(t));
+        }
+        return { image: deck.canvas.toDataURL('image/jpeg', 0.85) };
+      } finally {
+        deck.dispose();
+      }
+    },
+    async addShader({ source, name }) {
+      const entry = await shaderScene(await checked(source), name);
+      commitAsset(entry, { live: false });
+      return { sceneId: entry.id, name: entry.name };
+    },
+  };
+}
 function mountConnections() {
   const host = $('settings-page');
   const api = (studioApi = {
@@ -4406,6 +4457,7 @@ function mountConnections() {
       return '';
     },
   });
+  const aiGate = createGate({ mode: () => settings.get('ai.control'), ask: createAskCard() });
   function runBridgeCommand(cmd) {
     noteActivity();
     // A phone, OSC or REST change to a control another source is holding is ignored.
@@ -4422,11 +4474,14 @@ function mountConnections() {
     getState: bridgeState,
     onCommand: runBridgeCommand,
     onDesk: (msg) => deskControl?.receive(msg),
+    onAsk: createAssistant({ gate: aiGate, log: (text) => noticeLog.add(text), studio: assistantStudio(runBridgeCommand) }),
     // With merging on, the desk's levels for the lights' own universes are needed too.
     deskUniverses: () => [...new Set([...(deskControl?.universes || []), ...(settings.get('dmx.merge') !== 'off' ? lights?.universes || [] : [])])],
     onTempo: receiveExternalTempo,
     onTimecode: (msg) => showClock.receive(clockFromArtnet(msg)),
   });
+  setModelService({ settings, post: bridge.post, available: () => bridge.available });
+  settings.subscribe((keys) => keys.includes('ai.control') && aiGate.close());
   settings.subscribe(sendTempoToLink);
   videoShare = createVideoShare({
     settings,
