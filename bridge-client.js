@@ -21,7 +21,7 @@ export function bridgeConfig(v) {
     },
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'] },
     pin: v['bridge.pin'],
-    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false },
+    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'] },
     timecode: { artnet: !!v['timecode.artnet'] },
     sync: {
       mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
