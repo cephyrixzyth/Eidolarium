@@ -57,6 +57,9 @@
         >
       </nav>
       <div class="rail-foot">
+        <button id="start-open" aria-label="Start" title="Starter shows, recent shows, venue layouts and the tour">
+          <i data-icon="play"></i><span>Start</span>
+        </button>
         <button id="ui-depth" aria-pressed="false" title="Switch between the Simple and Full views">
           <i data-icon="controls"></i><span>Simple view</span>
         </button>
@@ -123,6 +126,7 @@
           <button class="primary" id="open-output"><i data-icon="external"></i> Open output</button>
         </div>
         <div id="stage-page">
+          <section id="first-run-host" class="first-run" aria-label="Getting started" hidden></section>
           <div class="workbench">
             <section class="panel monitor">
               <div class="panel-title">
@@ -427,19 +431,10 @@
             <div id="cue-timeline"></div>
             <ol id="cue-list"></ol>
             <p class="cue-empty" id="cue-empty">
-              Select a scene on the live stage, then add it here to build a sequence.
+              No cues yet. Choose a look on the <a href="#stage">Live stage</a>, set it up the way you like, then press
+              Add current scene here. Repeat for the next look, and press Run sequence to play them in order.
             </p>
-            <label class="cue-example">Example shows
-              <select id="cue-example" aria-label="Open an example show">
-                <option value="">Open an example show…</option>
-                <option value="courtyard-at-dusk">Courtyard at Dusk · single projector</option>
-                <option value="lantern-rehearsal">Lantern Rehearsal · four cues</option>
-                <option value="twin-arch">Twin Arch · two projectors</option>
-                <option value="signal-gallery">Signal Gallery · four-output wall</option>
-                <option value="kinetic-score">Kinetic Score · four-output wall</option>
-                <option value="five-windows">Five Windows · staggered five-output wall</option>
-              </select>
-            </label>
+            <p class="cue-example"><button id="cue-example" type="button" class="secondary">Starter and example shows…</button></p>
           </section>
         </div>
         <div id="mapping-page" hidden></div>

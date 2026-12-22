@@ -5,6 +5,10 @@ const { waitForStudio } = require('./readiness.cjs');
 const assert = require('node:assert/strict');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const KEY = 'eidolarium.show.v1';
+const openExample = async (page, id) => {
+  await page.locator('#cue-example').click();
+  await page.locator('#start-window [data-example="' + id + '"]').click();
+};
 async function test() {
   const browser = await chromium.launch({
     executablePath: process.env.EIDOLARIUM_CHROME || undefined,
@@ -85,7 +89,7 @@ async function test() {
       await route.continue();
     }, { times: 1 });
     await first.locator('[data-page="cues"]').click();
-    await first.locator('#cue-example').selectOption('five-windows');
+    await openExample(first, 'five-windows');
     await parsing;
     await first.evaluate((key) => {
       const set = Storage.prototype.setItem;
@@ -108,7 +112,7 @@ async function test() {
     await first.evaluate(() => window.restorePrimaryStorage());
     await first.waitForFunction(() => document.getElementById('notice').textContent.includes('was kept'));
     // A second example does not push the person's own show out of recovery.
-    await first.locator('#cue-example').selectOption('twin-arch');
+    await openExample(first, 'twin-arch');
     await first.waitForFunction(() => document.querySelector('#show-name').value === 'Twin Arch');
     await first.locator('#recover').click();
     await first.waitForFunction(() => document.querySelector('#show-name').value === 'Edit during parsing');
@@ -169,7 +173,7 @@ async function test() {
       return message;
     });
     const [confirmation] = await Promise.all([
-      confirmReplacement, reloaded.locator('#cue-example').selectOption('twin-arch'),
+      confirmReplacement, openExample(reloaded, 'twin-arch'),
     ]);
     assert.match(confirmation, /Unsaved quota edit/);
     assert.equal(await reloaded.locator('#show-name').inputValue(), 'Unsaved quota edit');

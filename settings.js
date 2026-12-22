@@ -407,6 +407,9 @@ export const SECTIONS = [
     title: 'Startup',
     description: 'What the studio does when it opens. Your saved show always reopens.',
     items: [
+      { key: 'startup.window', label: 'Show the Start window', type: 'select', default: 'never',
+        options: [['never', 'Only when I open it'], ['always', 'Every time the studio opens']],
+        help: 'Starter shows, recent shows, example shows and venue layouts. It is always under Start in the rail. After a crash the show comes back without it.' },
       { key: 'startup.page', label: 'Open on', type: 'select', options: pages, default: 'remember' },
       { key: 'startup.paused', label: 'Start paused', type: 'bool', default: false },
       { key: 'startup.blackout', label: 'Start in blackout', type: 'bool', default: false },
@@ -440,6 +443,8 @@ export const SECTIONS = [
       { key: 'ui.miniSize', label: 'Mini monitor width', type: 'number', unit: 'px', min: 160, max: 640, step: 10, default: 280 },
       { key: 'ui.offline', label: 'Keep a copy for offline use', type: 'bool', default: false,
         help: 'Stores the studio’s files in this browser as you use them, so it opens when the server can’t be reached. Presets and effects you never opened are not in the copy.' },
+      { key: 'ui.helpLine', label: 'Help line', type: 'bool', default: true,
+        help: 'A line at the foot of the studio that says what the control under the pointer does. Hold Alt over a control for a card with a link into the manual, or press F1 to go there.' },
       { key: 'ui.confirmClose', label: 'Ask before closing a live studio', type: 'bool', default: true,
         help: 'When output windows, network receivers or a recording are running, closing or reloading the studio asks first.' },
       { key: 'ui.reduceMotion', label: 'Reduce interface animation', type: 'select', default: 'auto',
