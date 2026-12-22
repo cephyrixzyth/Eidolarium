@@ -20,6 +20,7 @@ MAX_PEERS = 16
 HEARTBEAT = 1.0
 # At most this many messages a second while a fader moves.
 FASTEST = 0.05
+PIN_AGAIN = 10.0
 FIND_PORT = 4865
 FIND_WORD = b"EIDOLARIUM?1"
 
@@ -52,6 +53,7 @@ class Peer:
         self.closed = False
         self.connection = None
         self.show = None
+        self.refused = (None, 0.0)  # the PIN it did not accept, and when
         threading.Thread(target=self.run, daemon=True).start()
 
     def connect(self):
@@ -62,10 +64,11 @@ class Peer:
         return http.client.HTTPConnection(self.host, self.port, timeout=4)
 
     def ask(self, path, body, kind="application/json", timeout=4):
+        pin = self.studios.pin
         connection = self.connection = self.connect()
         try:
             connection.timeout = timeout
-            connection.request("POST", path, body, {"Content-Type": kind, "X-Eidolarium-Pin": self.studios.pin})
+            connection.request("POST", path, body, {"Content-Type": kind, "X-Eidolarium-Pin": pin})
             answer = connection.getresponse()
             data = answer.read(65536)
         finally:
@@ -75,6 +78,7 @@ class Peer:
         except ValueError:
             data = {}
         if answer.status == 401:
+            self.refused = (pin, time.monotonic())
             return {"ok": False, "error": "It did not accept the PIN."}
         if answer.status != 200 or not isinstance(data, dict):
             return {"ok": False, "error": data.get("error") if isinstance(data, dict) and data.get("error") else "It is not an Eidolarium remote."}
@@ -87,6 +91,15 @@ class Peer:
             if self.closed:
                 return
             show, self.show = self.show, None
+            # Eight wrong PINs lock this computer out for a minute, so a
+            # refused PIN waits until another one is typed, or some seconds in
+            # case it was changed over there.
+            pin, when = self.refused
+            if not self.studios.pin or (pin == self.studios.pin and time.monotonic() - when < PIN_AGAIN):
+                if not self.studios.pin:
+                    self.status = {"ok": False, "error": "Enter its PIN."}
+                sent = version
+                continue
             try:
                 if show is not None:
                     self.status = dict(self.status, sending=True)

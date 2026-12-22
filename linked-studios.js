@@ -6,6 +6,7 @@
 // next cue a moment before the lead does; only a difference that stays is put right.
 const SETTLE_MS = 3000;
 const FIRST_WAIT = 60;
+const LATE_MS = 1500;
 
 /** Follows one lead. `studio` gives the state now and does the changes. Pure apart from it. */
 export function createFollower({ studio, now = () => performance.now() }) {
@@ -52,7 +53,9 @@ export function createStandby({ now = () => performance.now() } = {}) {
     seconds = 5,
     heard = now(),
     met = false,
-    tookOver = false;
+    tookOver = false,
+    looked = now(),
+    late = false;
   return {
     configure(nextRole, wait) {
       seconds = wait;
@@ -73,8 +76,14 @@ export function createStandby({ now = () => performance.now() } = {}) {
       tookOver = false;
       heard = now();
     },
-    // True once, at the moment it takes over by itself.
+    // True once, at the moment it takes over by itself. A page that stood still
+    // for a moment has words from the lead waiting unread, so the first look
+    // after that does not count.
     tick() {
+      const gap = now() - looked;
+      looked = now();
+      late = gap > LATE_MS && !late;
+      if (late) return false;
       if (role !== 'backup' || tookOver || now() - heard < this.wait * 1000) return false;
       tookOver = true;
       return true;

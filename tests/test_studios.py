@@ -71,6 +71,17 @@ class Pair(unittest.TestCase):
         self.assertTrue(until(lambda: "PIN" in self.peer()["error"]))
         self.assertEqual(self.followed(), [])
 
+    def test_typing_the_pin_late_does_not_lock_the_lead_out(self):
+        self.link("")
+        self.assertTrue(until(lambda: self.peer()["error"] == "Enter its PIN."))
+        self.link("1111")
+        self.assertTrue(until(lambda: "PIN" in self.peer()["error"] and "accept" in self.peer()["error"]))
+        for blackout in (True, False) * 6:
+            self.lead.set_state({"show": "Gala", "blackout": blackout})
+            time.sleep(0.06)
+        self.link()
+        self.assertTrue(until(lambda: self.peer()["ok"]))
+
     def test_a_studio_that_works_alone_refuses(self):
         self.follower.configure({"studios": {"role": "off"}})
         self.link()
