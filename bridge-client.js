@@ -54,6 +54,13 @@ export function routeCommand(cmd, api) {
     case 'text':
       api.showText(cmd.text);
       return '';
+    case 'param': {
+      if (!api.param || !Number.isInteger(cmd.index)) return 'Unknown command.';
+      return api.param(cmd.index, cmd.value, cmd.axis ?? null);
+    }
+    case 'color':
+      if (!api.color || typeof cmd.target !== 'string' || !/^#[0-9a-f]{6}$/i.test(cmd.value)) return 'Unknown command.';
+      return api.color(cmd.target, cmd.value);
     case 'track':
       if (!api.track || (!cmd.title && !cmd.artist)) return 'A track needs a title or an artist.';
       api.track({ title: cmd.title, artist: cmd.artist, album: cmd.album });

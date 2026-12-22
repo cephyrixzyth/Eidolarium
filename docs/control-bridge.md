@@ -23,6 +23,8 @@ settings again on its own; there is no need to reload.
 
 The remote has Go, Back and Cut, blackout, fade, freeze, play, tap tempo, autopilot, strobe, scene stepping, the A/B decks, the master dimmer and crossfader, all eight macros, every cue, a scene grid and a text field for the lyrics overlay. **Every action** lists the remaining keyboard actions. The scene grid shows the active playlist, else scenes rated three stars or more, else the scenes in the cue list. A small picture of the program refreshes up to the rate set in **Picture on the remote**.
 
+**Control surface:** pages laid out under *Live stage › Control surface* appear on the remote too. **Fill the screen** shows just the page, and several fingers can move several widgets at once.
+
 **Phone sensors:** tick **Send tilt and compass** on the remote (an iPhone asks for permission first) and drag on the **touch pad**. Tilt left-right, tilt forward-back, the compass heading and the pad's X and Y arrive in the studio as values from 0 to 1, about 15 times a second. Use them as LFO shapes (*Follow phone tilt*, *Follow phone pad X* and so on) or as sources on the Performance panel (**Phone tilt left-right**, **Phone pad X**…). They hold their last value when the phone stops sending. REST and MCP clients can send the same thing: `{"type":"sensor","values":{"padX":0.5}}`.
 
 **Send a photo or video:** pick a photo or video on the phone, choose a clip layer (or *Any layer*) and tap **Send**. It goes into the next empty slot of that layer, and **Play it now** starts it at once. Photos become a 4-second still clip at up to 1920 × 1080; the phone turns HEIC and very large photos into JPEG before sending. Videos go as they are (MP4, WebM or MOV; the browser has to be able to play them). The limit is 100 MB per file (`EIDOLARIUM_PHONE_MEDIA_MB`); behind a reverse proxy, raise its body size limit too. The clip is stored like any other clip, so it is saved with the show.
@@ -54,6 +56,8 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 | `/eidolarium/raw/look.hue 45` | Set a control in its own units |
 | `/eidolarium/action/<id>` | Any action from the table below |
 | `/eidolarium/text "Hello"` | Show a line on the text overlay (an empty string hides it) |
+| `/eidolarium/param/3 0.5` | Move the running scene's third parameter, 0 to 1; `/eidolarium/param/3/x` and `/y` for a two-way pad |
+| `/eidolarium/color/text "#ff8800"` | Set a colour: `text`, `scope` (the oscilloscope) or `param.0` (the scene's first parameter, counted from 0) |
 | `/eidolarium/track "Title" "Artist" "Album"` | Say which track is on, for the *Now playing* panel; artist and album are optional |
 | `/eidolarium/bpm 128` | Set the tempo, for DJ software or scripts that send tempo over OSC |
 | `/eidolarium/beat` or `/eidolarium/beat 3` | Mark a downbeat now, or beat 3 of the bar (counting from 1) |

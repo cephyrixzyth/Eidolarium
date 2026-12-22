@@ -95,6 +95,19 @@ def build_tree(state=None, actions=None):
                           num(macros[i].get("value")) if i < len(macros) and isinstance(macros[i], dict) else None, 0, 1)
         for i in range(8)
     })
+    params = state.get("params") if isinstance(state.get("params"), list) else []
+    contents = {}
+    for i, p in enumerate(params[:64]):
+        if not isinstance(p, dict) or isinstance(p.get("v"), str):
+            continue
+        path, label = "/eidolarium/param/%d" % (i + 1), str(p.get("label") or "Parameter %d" % (i + 1))
+        if isinstance(p.get("v"), list):
+            contents[str(i + 1)] = _container(path, label, {
+                axis: _node(path + "/" + axis, "f", READ_WRITE, label + " " + axis.upper(), num(v), 0, 1)
+                for axis, v in zip("xy", p["v"])})
+        else:
+            contents[str(i + 1)] = _node(path, "f", READ_WRITE, label, num(p.get("v")), 0, 1)
+    eidolarium["param"] = _container("/eidolarium/param", "The running scene's own parameters, 0 to 1", contents)
     eidolarium["set"] = _container("/eidolarium/set", "Controls, 0 to 1 across their range", {
         key: _node("/eidolarium/set/" + key, "f", WRITE, label + " (0 to 1)", None, 0, 1) for key, label, _, _ in SET_TARGETS
     })

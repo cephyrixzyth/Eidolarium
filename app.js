@@ -43,7 +43,7 @@ import {
   snapshotStore,
   storeClip,
 } from './media-assets.js';
-import { createLiveParams } from './scene-params.js';
+import { coerceParam, createLiveParams, flatParams, fromUnitParam, unitParam } from './scene-params.js';
 import { mountSceneParams } from './scene-params-ui.js';
 import { animId, createAnimationClock, validateAnimations } from './param-animation.js';
 import { createAnimationEditor } from './param-animation-ui.js';
@@ -78,6 +78,8 @@ import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
 import { receivePhoneMedia } from './phone-media.js';
 import { recordCanvas, sampleSeconds } from './live-sampler.js';
+import { mountControlSurface } from './control-surface-ui.js';
+import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
@@ -90,7 +92,7 @@ import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } 
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
-import { createBridge, routeCommand } from './bridge-client.js';
+import { REMOTE_BLOCKED, createBridge, routeCommand } from './bridge-client.js';
 import { PRIORITY_ORDERS, SOURCE_LABELS, controlKey, createArbiter, mountOwnerBadge } from './control-priority.js';
 import { createVideoShare } from './video-share.js';
 import { createBodyControl } from './body-control.js';
@@ -153,6 +155,7 @@ const state = {
   notes: [],
   audioTriggers: validateTriggers(null),
   nowPlaying: validateNowPlaying(null),
+  surfaces: validateSurfaces(null),
   sequencer: validateSequencer(null),
   sceneParams: {},
   animations: [],
@@ -165,6 +168,8 @@ let planUi = null;
 let notesUi = null;
 let triggersUi = null;
 let nowPlayingUi = null;
+let surfaceUi = null;
+let studioApi = null; // what remote commands and the control surface may do
 const cueName = (c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
 const triggerWatch = createTriggerWatch();
 // Audio threshold triggers (audio-triggers.js) acting on the show.
@@ -235,6 +240,69 @@ function setSceneParam(key, value) {
   dirty = true;
   $('scene-params-reset').disabled = !all[state.scene];
   changed({ live: true });
+}
+// The running scene's parameters by number, for control surfaces, OSC and the
+// phone. value is 0..1, or '#rrggbb' for a colour.
+const SURFACE_COLORS = { text: 'text.color', scope: 'fx.scopeColor' };
+const PARAMS_SENT = 64;
+const sceneParamList = () => flatParams(liveParams.describe(sceneById(state.scene)));
+function sceneParamValue(p) {
+  return coerceParam(p, state.sceneParams[state.scene]?.[p.key]) ?? p.value;
+}
+let paramsRedraw = 0;
+function moveSceneParam(index, value, axis = null) {
+  const p = sceneParamList()[index];
+  if (!p) return 'This scene has no parameter ' + (index + 1) + '.';
+  const next = fromUnitParam(p, value, sceneParamValue(p), axis);
+  if (next === undefined) return p.label + ' does not take that value.';
+  setSceneParam(p.key, next);
+  // The sliders catch up a few times a second while a remote fader moves.
+  paramsRedraw ||= setTimeout(() => {
+    paramsRedraw = 0;
+    sceneParamsUi?.render();
+  }, 150);
+  return '';
+}
+// What a control surface widget can be connected to, in groups.
+function surfaceChoices(kind) {
+  const params = sceneParamList().slice(0, PARAMS_SENT);
+  const numbered = (p, i) => i + 1 + '. ' + p.label;
+  if (kind === 'color')
+    return [
+      ['Colours', [['color:text', 'Text overlay'], ['color:scope', 'Oscilloscope']]],
+      ['Scene parameters', params.flatMap((p, i) => (p.type === 'color' ? [['color:param.' + i, numbered(p, i)]] : []))],
+    ];
+  const values = [
+    ['Studio', [...PERF_TARGET.values()].map((t) => ['set:' + t.id, t.label])],
+    ['Macros', perf.macros().map((m, i) => ['macro:' + i, i + 1 + '. ' + m.name])],
+    [
+      'Scene parameters (by number, so they follow the scene)',
+      params.flatMap((p, i) =>
+        p.type === 'color'
+          ? []
+          : p.type === 'xy'
+            ? ['x', 'y'].map((axis) => ['param:' + i + ':' + axis, numbered(p, i) + ' ' + axis.toUpperCase()])
+            : [['param:' + i, numbered(p, i)]],
+      ),
+    ],
+  ];
+  if (kind !== 'button') return values;
+  const { layers } = state.clipGrid;
+  return [
+    ['Actions', KEY_ACTIONS.filter(([id]) => !REMOTE_BLOCKED.has(id)).map(([id, label]) => ['action:' + id, label])],
+    ['Cues', state.cues.map((c, i) => ['cue:' + i, i + 1 + '. ' + cueName(c, i)])],
+    ['Clips', layers.flatMap((l, i) => l.slots.flatMap((s, k) => (s ? [['clip:' + i + ':' + k, 'Layer ' + (i + 1) + ': ' + s.name]] : [])))],
+    [
+      'Clip launch',
+      [
+        ...(layers[0]?.slots || []).map((_, k) => ['column:' + k, 'Launch column ' + (k + 1)]),
+        ...layers.map((_, i) => ['clip:' + i + ':stop', 'Stop layer ' + (i + 1)]),
+        ['clips:stop', 'Stop every layer'],
+      ],
+    ],
+    ['Scenes', remoteScenes().map((s) => ['scene:' + s.id, s.name])],
+    ...values,
+  ];
 }
 function saveAnimation(next) {
   const i = state.animations.findIndex((a) => animId(a) === animId(next));
@@ -684,6 +752,7 @@ function showObject() {
     notes: state.notes,
     audioTriggers: { list: state.audioTriggers.list },
     nowPlaying: { ...state.nowPlaying, armed: undefined },
+    surfaces: state.surfaces,
     sequencer: { tracks: state.sequencer.tracks },
     sceneParams: state.sceneParams,
     animations: state.animations,
@@ -1868,6 +1937,7 @@ function applyShow(show) {
     notes: show.notes || [],
     audioTriggers: show.audioTriggers || validateTriggers(null),
     nowPlaying: show.nowPlaying || validateNowPlaying(null),
+    surfaces: show.surfaces || validateSurfaces(null),
     sequencer: show.sequencer || validateSequencer(null),
     sceneParams: show.sceneParams || {},
     animations: show.animations || [],
@@ -1875,6 +1945,7 @@ function applyShow(show) {
   });
   triggersUi?.render();
   nowPlayingUi?.render();
+  surfaceUi?.render();
   seqUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
@@ -2642,6 +2713,7 @@ function animate(stamp) {
     } else if (failedInRow && !mixer.active?.failed && (cueIndex < 0 || cueElapsed > 1)) failedInRow = 0;
     frameWork = performance.now() - workStart;
     runSideParts(stamp);
+    surfaceUi?.paint(stamp, bridgeState);
     if (meterAge > 0.12) {
       warmNextCue();
       if (stamp - liveSavedAt > 2000) {
@@ -2836,6 +2908,21 @@ async function start() {
     showText: (text) => masterFx?.setText(text),
     shownText: () => masterFx?.text || '',
     act: (action) => runShowAction(action, 'Now playing'),
+    notify,
+  });
+  surfaceUi = mountControlSurface({
+    host: $('surface-host'),
+    getSurfaces: () => state.surfaces,
+    change(next) {
+      state.surfaces = next;
+      changed();
+    },
+    send(cmd) {
+      const error = studioApi ? routeCommand(cmd, studioApi) : 'The studio is still starting.';
+      if (error) notify(error);
+    },
+    choices: surfaceChoices,
+    download: (name, text) => download(new Blob([text], { type: 'application/json' }), name),
     notify,
   });
   clipUi = mountClipGrid({
@@ -3241,6 +3328,7 @@ function remoteScenes() {
     .slice(0, 48)
     .map((p) => ({ id: p.id, name: p.name }));
 }
+const level4 = (x) => Math.round(x * 1e4) / 1e4;
 const level2 = (x) => (Number.isFinite(x) ? Math.round(Math.min(1, Math.max(0, x)) * 100) / 100 : 0);
 const BRIDGE_AUDIO = ['level', 'bass', 'mid', 'treble', 'hit', 'kick', 'snare', 'hat', 'sub', 'lowMid', 'highMid', 'air', ...STRUCTURE_KEYS];
 function bridgeState() {
@@ -3266,6 +3354,14 @@ function bridgeState() {
       ? Object.fromEntries(BRIDGE_AUDIO.map((k) => [k, level2(lastAudio[k])]))
       : null,
     track: nowPlayingUi?.track || null,
+    surfaces: state.surfaces.pages.length ? state.surfaces : null,
+    controls: Object.fromEntries([...PERF_TARGET.values()].map((t) => [t.id, level4((studioControl(t.id).value - t.min) / (t.max - t.min))])),
+    colors: Object.fromEntries(Object.entries(SURFACE_COLORS).map(([k, key]) => [k, v[key]])),
+    params: sceneParamList().slice(0, PARAMS_SENT).map((p) => {
+      const x = unitParam(p, sceneParamValue(p));
+      return { label: p.label, v: Array.isArray(x) ? x.map(level4) : typeof x === 'number' ? level4(x) : x };
+    }),
+    clipsOn: clipPlayer.state().map((p) => (p ? p.slot : null)),
     beatsPerBar: v['tempo.beatsPerBar'] || 4,
     beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),
@@ -3415,7 +3511,7 @@ function mountSceneBenchmark() {
 }
 function mountConnections() {
   const host = $('settings-page');
-  const api = {
+  const api = (studioApi = {
     actions: KEY_ACTIONS.map(([id]) => id),
     run: (id) => local.run(id),
     takeCue(index) {
@@ -3467,7 +3563,15 @@ function mountConnections() {
       if (!Number.isInteger(column) || column < 0 || column >= (state.clipGrid.layers[0]?.slots.length || 0)) return 'There is no clip column ' + (column + 1) + '.';
       return clipPlayer.triggerColumn(state.clipGrid, column) ? '' : 'Column ' + (column + 1) + ' has nothing to start.';
     },
-  };
+    param: moveSceneParam,
+    color(target, value) {
+      if (target.startsWith('param.')) return moveSceneParam(Number(target.slice(6)), value);
+      const key = SURFACE_COLORS[target];
+      if (!key) return 'Unknown colour ' + target + '.';
+      settings.set(key, value);
+      return '';
+    },
+  });
   bridge = createBridge({
     settings,
     program: preview,

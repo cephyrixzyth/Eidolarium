@@ -347,3 +347,51 @@ label.check {
 .media-form select {
   min-height: 44px;
 }
+
+/* Control surface pages laid out in the studio */
+.surface-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.surface-top h2 {
+  flex: 1;
+  margin: 0;
+}
+.surface-top button {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.surface-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.surface-stage .cs-grid {
+  height: calc(var(--rows, 14) * 30px);
+}
+.surface.full {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  background: var(--bg);
+}
+.surface.full h2 {
+  display: none;
+}
+.surface.full .surface-pages {
+  flex: 1;
+}
+.surface.full .surface-stage {
+  flex: 1;
+  min-height: 0;
+}
+.surface.full .cs-grid {
+  height: 100%;
+}

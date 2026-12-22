@@ -183,6 +183,63 @@
     }
   }
 
+  // ── Control surface: the pages laid out in the studio ──
+  // surface-view.js is loaded the first time the show has a page.
+  const PAGE_KEY = 'eidolarium-remote-surface-page';
+  let surfaceView = null,
+    surfacePages = [],
+    surfaceVersion = '',
+    surfacePage = Number(sessionStorage.getItem(PAGE_KEY)) || 0;
+  async function syncSurface() {
+    const version = state.surfacesVersion || '';
+    if (version !== surfaceVersion) {
+      surfaceVersion = version;
+      if (!version) surfacePages = [];
+      else {
+        try {
+          const r = await fetch('/api/surfaces', { headers: auth(), cache: 'no-store' });
+          if (!r.ok) throw new Error();
+          const data = await r.json();
+          surfacePages = Array.isArray(data.pages) ? data.pages : [];
+          const { createSurfaceView } = await import('./surface-view.js');
+          surfaceView ||= createSurfaceView({ host: $('surface-stage'), send, wait: 50 });
+        } catch {
+          surfaceVersion = ''; // try again with the next state
+          return;
+        }
+      }
+      showSurface();
+    }
+    surfaceView?.update(state);
+  }
+  function showSurface() {
+    surfacePage = Math.min(surfacePage, Math.max(0, surfacePages.length - 1));
+    $('surface-section').hidden = !surfacePages.length;
+    if (!surfacePages.length) fillScreen(false);
+    $('surface-pages').replaceChildren(
+      ...(surfacePages.length < 2 ? [] : surfacePages).map((p, i) => {
+        const b = button(p.name, () => {
+          surfacePage = i;
+          sessionStorage.setItem(PAGE_KEY, i);
+          showSurface();
+        });
+        b.setAttribute('aria-pressed', String(i === surfacePage));
+        return b;
+      }),
+    );
+    const page = surfacePages[surfacePage];
+    if (page && surfaceView) {
+      $('surface-stage').style.setProperty('--rows', page.rows);
+      surfaceView.render(page);
+    }
+  }
+  function fillScreen(on) {
+    $('surface-section').classList.toggle('full', on);
+    $('surface-full').textContent = on ? 'Back to the remote' : 'Fill the screen';
+    $('surface-full').setAttribute('aria-pressed', String(on));
+  }
+  $('surface-full').addEventListener('click', () => fillScreen(!$('surface-section').classList.contains('full')));
+
   function connect() {
     events?.close();
     events = new EventSource('/api/stream?' + authQuery());
@@ -201,6 +258,7 @@
         if (msg.kind === 'state') {
           state = msg.state || {};
           render();
+          syncSurface();
         }
       } catch {}
     };
@@ -242,6 +300,7 @@
     $('login').hidden = true;
     $('app').hidden = false;
     render();
+    syncSurface();
     connect();
     return '';
   }
