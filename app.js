@@ -47,6 +47,7 @@ import { coerceParam, createLiveParams, flatParams, fromUnitParam, unitParam } f
 import { mountSceneParams } from './scene-params-ui.js';
 import { animId, createAnimationClock, validateAnimations } from './param-animation.js';
 import { createAnimationEditor } from './param-animation-ui.js';
+import { createSurfaceMedia } from './surface-media.js';
 import { createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
@@ -1074,7 +1075,10 @@ mappingTools.innerHTML =
   '<button id="mapping-undo" class="secondary" title="Undo the last mapping change (Ctrl+Z)" disabled>Undo</button>' +
   '<button id="mapping-redo" class="secondary" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>';
 $('mapping-page').append(mappingTools, mappingControls, remoteControls);
-const mappingState = (conf) => ({ ...conf, selected: 0 });
+// Keys go in one order: the same settings must read as the same step however they were set.
+const inOrder = (v) =>
+  Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v;
+const mappingState = (conf) => inOrder({ ...conf, selected: 0 });
 function syncMappingUndo() {
   $('mapping-undo').disabled = !mappingHistory.canUndo;
   $('mapping-redo').disabled = !mappingHistory.canRedo;
@@ -1092,12 +1096,21 @@ function stepMappingHistory(direction) {
 }
 $('mapping-undo').onclick = () => stepMappingHistory(-1);
 $('mapping-redo').onclick = () => stepMappingHistory(1);
+// Beats since the tempo clock started, for surface chases and outline effects.
+const mappingBeat = () => {
+  const b = local?.beatInfo();
+  return b ? b.beats : (performance.now() / 1000) * 2;
+};
 projection = createProjection({
   container: mappingControls,
   getFrame: () => preview,
   isBlackout: () => state.blackout,
   onStatus: notify,
   windowFeatures: () => local?.windowFeatures() || 'popup,width=960,height=540',
+  photoStore: snapshotStore,
+  beat: mappingBeat,
+  media: createSurfaceMedia({ onError: (e) => notify(e.message) }),
+  isFrozen: () => !!local?.frozen,
   onChange: (conf) => {
     if (mappingHistory.track(mappingState(conf))) syncMappingUndo();
     outputSummary();
@@ -1118,6 +1131,7 @@ import('./remote.js')
       getFrame: () => preview,
       getMapping: () => projection.serialize(),
       isBlackout: () => state.blackout,
+      getBeat: () => ({ beat: mappingBeat(), bpm: settings.get('tempo.bpm') }),
       onStatus: notify,
     });
   })
@@ -3587,7 +3601,12 @@ function mountConnections() {
     onTempo: receiveExternalTempo,
   });
   settings.subscribe(sendTempoToLink);
-  videoShare = createVideoShare({ settings, bridge, program: preview });
+  videoShare = createVideoShare({
+    settings,
+    bridge,
+    program: preview,
+    region: (which) => (which === 'all' ? null : projection.sourceRegion(which === 'selected' ? undefined : Number(which) - 1)),
+  });
   const status = addSettingsPanel(host, {
     id: 'bridge-status',
     title: 'Connection status',

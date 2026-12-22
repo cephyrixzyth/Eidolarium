@@ -1,3 +1,7 @@
+import { normalizeDepth, smoothMesh } from './output-depth.js';
+import { drawWithGl } from './output-gl.js';
+import { cleanModel } from './model3d.js';
+import { cleanGroups, cleanSurfaces } from './surfaces.js';
 export const patterns = {
   grid: 'Registration grid',
   bars: 'Color bars',
@@ -6,7 +10,7 @@ export const patterns = {
   white: 'White field',
 };
 export const MIN_MESH_NODES = 2;
-export const MAX_MESH_NODES = 7;
+export const MAX_MESH_NODES = 33;
 const defaultSize = Object.freeze([3, 3]);
 export const meshDimensions = (output) =>
   output.meshSize === undefined ? defaultSize : output.meshSize;
@@ -20,6 +24,9 @@ const grids = new Map();
 // every output with these dimensions. Only the destination points are editable.
 function topology(columns, rows) {
   if (!validCount(columns) || !validCount(rows)) throw new Error('Invalid mesh dimensions.');
+  return gridTopology(columns, rows);
+}
+function gridTopology(columns, rows) {
   const key = columns + 'x' + rows;
   if (grids.has(key)) return grids.get(key);
   const unit = [],
@@ -207,6 +214,18 @@ export function resampleMesh(mesh, from, to) {
     throw new Error('This size would fold the calibrated surface. Choose another mesh size.');
   return next;
 }
+// Like the other extras, nothing is stored until an output has surfaces.
+export function normalizeSurfaces(o) {
+  const model = o.model ? { model: cleanModel(o.model) } : {};
+  if (!o.surfaces?.length) return model;
+  const groups = cleanGroups(o.surfaceGroups);
+  return {
+    ...model,
+    surfaces: cleanSurfaces(o.surfaces),
+    ...(Object.keys(groups).length ? { surfaceGroups: groups } : {}),
+    ...(o.surfacesOver ? { surfacesOver: true } : {}),
+  };
+}
 export function normalizeExtras(o) {
   const mesh = o.mesh === undefined ? null : o.mesh,
     masks = o.masks === undefined ? [] : o.masks,
@@ -226,7 +245,8 @@ export function normalizeExtras(o) {
         (m.shape !== undefined && !MASK_SHAPES.some(([s]) => s === m.shape)) ||
         (framed(m.shape) && m.points.length !== 4) ||
         (m.radius !== undefined && (m.shape !== 'rounded' || !numeric(m.radius, 0, MAX_MASK_RADIUS))) ||
-        (m.feather !== undefined && !numeric(m.feather, 0, MAX_MASK_FEATHER)),
+        (m.feather !== undefined && !numeric(m.feather, 0, MAX_MASK_FEATHER)) ||
+        (m.follow !== undefined && typeof m.follow !== 'boolean'),
     ) ||
     !tone ||
     !numeric(tone.brightness, 0, 2) ||
@@ -246,9 +266,12 @@ export function normalizeExtras(o) {
       ...(m.shape && m.shape !== 'polygon' ? { shape: m.shape } : {}),
       ...(m.feather ? { feather: m.feather } : {}),
       ...(m.shape === 'rounded' && m.radius !== undefined ? { radius: m.radius } : {}),
+      ...(m.follow ? { follow: true } : {}),
     })),
     tone: Object.fromEntries(Object.keys(neutralColor()).map((k) => [k, tone[k]])),
     pattern,
+    ...normalizeDepth(o),
+    ...normalizeSurfaces(o),
   };
 }
 
@@ -301,9 +324,7 @@ export function releaseSurface(target) {
 
 /* Solve a 2-D affine map per triangular cell. The full-projector perspective transform
    still acts on the result. The tiny clip overlap avoids hairline gaps on shared edges. */
-function warpTriangles(target, config, w, h) {
-  const [columns, rows] = meshDimensions(config);
-  const mesh = config.mesh;
+function warpTriangles(target, mesh, columns, rows, w, h) {
   const prior = target.meshPlan;
   if (
     prior &&
@@ -314,7 +335,7 @@ function warpTriangles(target, config, w, h) {
     mesh.every(([x, y], i) => x === prior.points[i][0] && y === prior.points[i][1])
   )
     return prior.triangles;
-  const { unit, faces } = topology(columns, rows);
+  const { unit, faces } = gridTopology(columns, rows);
   const triangles = [];
   target.meshPlan = { width: w, height: h, columns, rows, points: mesh.map((p) => [...p]), triangles };
   if (mesh.every(([x, y], i) => Math.abs(x - unit[i][0]) < 1e-10 && Math.abs(y - unit[i][1]) < 1e-10))
@@ -369,10 +390,10 @@ function polygon(ctx, verts, w, h) {
   ctx.closePath();
   ctx.fill();
 }
-function maskImage(target, masks, w, h) {
+function maskImage(target, masks, w, h, slot = 'stencil') {
   const key = w + '/' + h + '/' + JSON.stringify(masks);
-  if (target.stencilKey === key) return target.stencil;
-  const c = target.stencil ?? target.canvas.ownerDocument.createElement('canvas');
+  if (target[slot + 'Key'] === key) return target[slot];
+  const c = target[slot] ?? target.canvas.ownerDocument.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d');
@@ -391,24 +412,92 @@ function maskImage(target, masks, w, h) {
     ctx.globalCompositeOperation = 'source-over';
   }
   for (const m of masks) if (m.type === 'exclude') shapeOf(m);
-  target.stencilKey = key;
-  target.stencil = c;
+  target[slot + 'Key'] = key;
+  target[slot] = c;
   return c;
+}
+// Mask pictures are data URLs: decoded once, then turned into a black layer
+// whose opacity is the darkness of the picture.
+const pictures = new Map();
+export function maskPicture(url, onReady) {
+  const known = pictures.get(url);
+  if (known) {
+    if (!known.canvas && onReady) known.waiting.push(onReady);
+    return known.canvas;
+  }
+  const entry = { canvas: null, waiting: onReady ? [onReady] : [] };
+  pictures.set(url, entry);
+  if (pictures.size > 24) pictures.delete(pictures.keys().next().value);
+  const image = new Image();
+  image.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = image.naturalWidth;
+    c.height = image.naturalHeight;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(image, 0, 0);
+    const data = ctx.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < data.data.length; i += 4) {
+      data.data[i + 3] = 255 - Math.round((data.data[i] * 77 + data.data[i + 1] * 150 + data.data[i + 2] * 29) / 256);
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = 0;
+    }
+    ctx.putImageData(data, 0, 0);
+    entry.canvas = c;
+    for (const fn of entry.waiting.splice(0)) fn();
+  };
+  image.src = url;
+  return null;
+}
+// The mesh as drawn: the nodes themselves, or a finer grid through them.
+function drawnMesh(target, config) {
+  const [columns, rows] = meshDimensions(config);
+  if (!config.smooth) return { points: config.mesh, columns, rows };
+  const last = target.smoothed;
+  if (last && last.columns === columns && last.rows === rows && last.from.length === config.mesh.length && config.mesh.every((p, i) => p[0] === last.from[i][0] && p[1] === last.from[i][1]))
+    return last.grid;
+  const steps = Math.max(2, Math.min(8, Math.floor(64 / Math.max(columns - 1, rows - 1))));
+  const grid = smoothMesh(config.mesh, columns, rows, steps);
+  target.smoothed = { columns, rows, from: config.mesh.map((p) => [...p]), grid };
+  return grid;
+}
+// Past this many cells the 2D canvas clip per triangle costs too much.
+const FLAT_CELLS = 36;
+// The input layer: masks that follow the warp are cut before it bends.
+function cutLayers(target, config, w, h, follow) {
+  const { ctx } = target;
+  const masks = config.masks?.filter((m) => !!m.follow === follow);
+  if (masks?.length) ctx.drawImage(maskImage(target, masks, w, h, follow ? 'innerStencil' : 'stencil'), 0, 0);
+  if (config.maskPicture && !!config.maskFollows === follow) {
+    const picture = maskPicture(config.maskPicture);
+    if (picture) ctx.drawImage(picture, 0, 0, w, h);
+  }
 }
 export function finishMapping(target, config, w, h) {
   const { canvas, ctx } = target;
   applyTone(target, config.tone);
-  const triangles = meshActive(config) ? warpTriangles(target, config, w, h) : null;
-  if (triangles?.length) {
-    const c = target.meshInput ?? (target.meshInput = canvas.ownerDocument.createElement('canvas'));
-    if (c.width !== w || c.height !== h) {
-      c.width = w;
-      c.height = h;
+  cutLayers(target, config, w, h, true);
+  if (meshActive(config)) {
+    const mesh = drawnMesh(target, config);
+    const cells = (mesh.columns - 1) * (mesh.rows - 1);
+    const drawn = cells > FLAT_CELLS ? drawWithGl(canvas, w, h, { owner: target, mesh }) : null;
+    if (drawn) ctx.drawImage(drawn, 0, 0, w, h, 0, 0, w, h);
+    else {
+      // Without WebGL a smooth or dense mesh is drawn from its own nodes.
+      const plan = cells > FLAT_CELLS ? { points: config.mesh, columns: meshDimensions(config)[0], rows: meshDimensions(config)[1] } : mesh;
+      const triangles = warpTriangles(target, plan.points, plan.columns, plan.rows, w, h);
+      if (triangles.length) {
+        const c = target.meshInput ?? (target.meshInput = canvas.ownerDocument.createElement('canvas'));
+        if (c.width !== w || c.height !== h) {
+          c.width = w;
+          c.height = h;
+        }
+        c.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0);
+        meshWarp(ctx, c, triangles, w, h);
+      }
     }
-    c.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0);
-    meshWarp(ctx, c, triangles, w, h);
   }
-  if (config.masks?.length) ctx.drawImage(maskImage(target, config.masks, w, h), 0, 0);
+  cutLayers(target, config, w, h, false);
 }
 export function fillPattern(canvas, kind) {
   const ctx = canvas.getContext('2d'),

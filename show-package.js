@@ -105,8 +105,8 @@ export async function isZip(file) {
   return head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4;
 }
 
-/** Reads a stored (uncompressed) zip. Returns [{ name, blob }]. */
-export async function readZip(file) {
+/** Reads a stored (uncompressed) zip. Returns [{ name, blob }]. `inflate` also accepts compressed entries. */
+export async function readZip(file, { inflate = false } = {}) {
   const tail = Math.min(file.size, 65557);
   const end = new DataView(await file.slice(file.size - tail).arrayBuffer());
   let at = -1;
@@ -135,11 +135,12 @@ export async function readZip(file) {
     if (p + 46 + nameLen > dir.byteLength) throw new Error('The show package is damaged.');
     const name = dec.decode(new Uint8Array(dir.buffer, p + 46, nameLen));
     p += 46 + nameLen + extraLen + commentLen;
-    if (method !== 0) throw new Error('This package was re-compressed. Export it again from Eidolarium.');
+    if (method !== 0 && !(inflate && method === 8)) throw new Error('This package was re-compressed. Export it again from Eidolarium.');
     const head = new DataView(await file.slice(local, local + 30).arrayBuffer());
     if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) throw new Error('The show package is damaged.');
     const start = local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
-    out.push({ name, blob: file.slice(start, start + size) });
+    const stored = file.slice(start, start + size);
+    out.push({ name, blob: method === 8 ? await new Response(stored.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : stored });
   }
   return out;
 }
