@@ -34,6 +34,7 @@ export const mediaDefaults = {
   spin: 0,
   opacity: 1,
   mirror: false,
+  autoCrop: false,
   chroma: false,
   keyColor: '#00ff00',
   keyTolerance: 0.13,
@@ -103,7 +104,7 @@ function assetName(name) {
   return name;
 }
 export function validateMedia(raw) {
-  const s = validateOptions(raw, mediaDefaults, mediaLimits, choices, ['mirror', 'chroma', 'loop']);
+  const s = validateOptions(raw, mediaDefaults, mediaLimits, choices, ['mirror', 'autoCrop', 'chroma', 'loop']);
   s.points = copy(raw.points ?? mediaDefaults.points);
   if (
     !Array.isArray(s.points) ||

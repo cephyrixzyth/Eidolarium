@@ -59,6 +59,19 @@ One projector often lights several things: windows, a screen, a row of boxes. Un
 
 Surfaces are saved with the show and can be undone. They need WebGL. A network receiver draws them too, but it only has the videos stored in its own browser; the program, colours and pictures always work.
 
+### Map from a camera or photo
+
+Under **Surfaces**, open **Map from a camera or photo** to turn real objects into surfaces.
+
+1. Open the output on the projector.
+2. **Take a camera picture** shows four dots, finds them, then lights the wall white and takes the picture. Or choose **Show the dots**, photograph the wall, **Load a photo** and drag 1 to 4 onto the dots yourself, then choose **Dots are lined up**.
+3. Click things in the picture to pick them by colour, or use **Find shapes** for bright areas, dark areas or areas inside outlines. Click a pick to leave it out.
+4. **Make surfaces** places them where the projector hits the objects. Fine-tune them on the preview.
+
+The four dots work for one flat wall. Objects well in front of it or behind it land a little off, because the camera sees them from another angle; put the camera close to the projector lens to keep that small.
+
+**Follow the camera** makes a surface move with a printed marker (**Print markers**) or with a person's head, hands or body. Line the camera up as above, choose what to follow, put it where the surface should be and choose **Attach here**. **Turn and scale too** also follows a marker's angle and size. More smoothing is steadier but later. When the camera loses the target, the surface waits where it was. The camera must stay where it was when you lined it up. The browser window of the stage does the tracking, so receivers show surfaces where they were placed.
+
 ## Output options
 
 These settings belong to the selected output and are saved with the show.
@@ -84,6 +97,8 @@ These settings belong to the selected output and are saved with the show.
 An opened warp becomes a 17 × 17 mesh and replaces the output's corners and mesh. Undo brings the old one back. The files round-trip through Eidolarium in the automatic tests. They have not been checked against a media server yet, so compare a test grid before relying on one.
 
 On a network receiver, **Hold the last picture if the signal is lost** keeps the last frame up instead of going black. A blackout from the stage still blanks it. The setting is kept on the receiver.
+
+To correct the picture at a receiver without touching the show, press **N** while projecting. Arrow keys move the whole picture, 1 to 4 pick a corner (Shift for 10 pixels, Alt for a tenth), R resets and N ends. Corrections stay on that computer, on top of what the stage sends. **Corrections at this projector** on the pairing page saves and loads them as a file.
 
 **Undo** and **Redo** at the top of the Projection page step back and forward through the last 50 mapping changes: layouts, corners, masks, crops, blends and output settings. Ctrl+Z (Cmd+Z on a Mac) undoes and Ctrl+Shift+Z or Ctrl+Y redoes while the Projection page is showing and no text box has focus. Choosing which output to edit is not an undo step.
 ## Sixteen-output software check

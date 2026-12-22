@@ -90,7 +90,7 @@ export function mountOutputTools(parent, stage, { output, config, replace, chang
   function edit(patch, target = output()) {
     try {
       const clean = normalizeDepth({ ...target, ...patch });
-      for (const k of ['rotate', 'fps', 'delay', 'smooth', 'blend', 'lut', 'maskPicture', 'maskFollows']) delete target[k];
+      for (const k of ['rotate', 'fps', 'delay', 'smooth', 'blend', 'lut', 'maskPicture', 'maskFollows', 'cameraDots']) delete target[k];
       Object.assign(target, clean);
     } catch (error) {
       onStatus(error.message);

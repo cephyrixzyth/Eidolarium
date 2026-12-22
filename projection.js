@@ -357,7 +357,7 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
   const scene =
     mapped &&
     drawSurfaces({
-      surfaces: stage.tracked ? stage.tracked(config.surfaces) : config.surfaces,
+      surfaces: stage.tracked ? stage.tracked(config, config.surfaces) : config.surfaces,
       groups: config.surfaceGroups,
       master: late ?? frame,
       crop: config.crop,
@@ -680,7 +680,14 @@ export function createProjection({
     active: () => advanced.tool() === 'surfaces',
     activate: () => advanced.setTool('surfaces'),
     cornerMatrix,
-    masterSize: () => [masterWidth || 1920, masterHeight || 1080],
+
+    hasWindow: () => windows.get(conf.selected)?.win.closed === false,
+    show(canvas) {
+      const i = conf.selected;
+      overrides.clear();
+      if (canvas) overrides.set(i, canvas);
+      renderFrame();
+    },
   });
   const sourceView = mountSourceView(root.querySelector('.mp-crops').parentElement, {
     config: () => conf,
@@ -1178,5 +1185,5 @@ export function createProjection({
   window.addEventListener('pagehide', onPageHide);
   syncLayoutForm();
   syncForm();
-  return { renderFrame, serialize, restore, getSummary: summary, openSelected, openOutput, setGrid, nudgeCorner, dispose };
+  return { renderFrame, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, dispose };
 }
