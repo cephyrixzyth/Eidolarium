@@ -34,6 +34,16 @@ export function makeDeck(scene, size, controls, liveMacros, liveParams) {
   return {
     scene,
     canvas,
+    // The same composition with edits: layers that did not change, and shaders
+    // that still compile, carry on from where they are. Throws and changes
+    // nothing when the edit does not work.
+    update:
+      scene.kind === 'artwork'
+        ? function (next) {
+            player.update(next.descriptor);
+            this.scene = next;
+          }
+        : null,
     controls: { ...controls },
     locate(t, elapsed) {
       locatedAt = t - elapsed;

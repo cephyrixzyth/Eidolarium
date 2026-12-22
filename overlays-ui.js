@@ -162,6 +162,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       number('opacity', 'Opacity %', o.opacity ?? 1, 0, 100, 1, 100),
       number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
     );
+    if (o.kind === 'code') box.append(number('rows', 'Lines', o.rows ?? 18, 3, 40, 1));
     if (!['image', 'qr'].includes(o.kind)) {
       const font = el('select');
       font.append(...FONTS.map(([v, l]) => new Option(l, v)));

@@ -49,7 +49,7 @@ export function fineDrag(start, dx, width, min, max, fine = 0.1) {
 // The text a screen reader should hear: the visible readout if there is one.
 export function valueText(input, doc = input.ownerDocument) {
   const out = input.id && doc.querySelector(`output[for="${CSS.escape(input.id)}"]`);
-  const shown = out?.textContent.trim();
+  const shown = out ? out.textContent.trim() : '';
   if (shown) return shown;
   return input.value + (input.dataset.unit ? ' ' + input.dataset.unit : '');
 }

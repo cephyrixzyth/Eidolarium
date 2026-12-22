@@ -138,7 +138,9 @@ import { createAskCard, createAssistant, createGate } from './ai-assistant.js';
 import { setModelService } from './ai-shader.js';
 import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
-import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js';
+import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
+import { shaderOrigin, toIsf } from './shader-import.js';
+import { codeView } from './code-view.js';
 import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
 import { mountFxLooks } from './fx-looks.js';
@@ -2755,7 +2757,7 @@ async function loadPreset(file, rev) {
   if (toy) kind = 'shader';
   const asset = {
     kind,
-    source: toy ? fromShadertoy(raw) : raw,
+    source: kind === 'shader' ? toIsf(raw) : raw,
     id: 'user-' + studioId(),
     name:
       (toy && String(shadertoyJson(raw)?.info?.name || '').slice(0, 96)) ||
@@ -2794,7 +2796,7 @@ async function loadPreset(file, rev) {
   if (rev !== showRevision) return;
   commitAsset(entry);
   // What came through from the other tool; anything that differs opens the report.
-  const report = toy ? shadertoyReport(raw) : importReport(kind, raw);
+  const report = toy ? shadertoyReport(raw) : kind === 'shader' && shaderOrigin(raw) ? null : importReport(kind, raw);
   notify(
     'Imported ' +
       entry.name +
@@ -3553,6 +3555,15 @@ async function start() {
     download,
     sample: (t) => signal.sample(t),
     notify,
+    // A Workshop edit of the scene on air, drawn from the next frame on without a restart.
+    updateLive(entry) {
+      if (state.scene !== entry.id || !mixer.active?.update) return false;
+      mixer.active.update(entry);
+      dropPrepared();
+      commitAsset(entry, { live: false });
+      dirty = true;
+      return true;
+    },
   });
   import('./midi.js')
     .then(({ mountMidi }) => {
@@ -3903,7 +3914,7 @@ async function start() {
     program: preview,
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData() })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
@@ -4342,13 +4353,13 @@ function assistantStudio(run) {
       kind: 'artwork',
       id: 'user-' + studioId(),
       name: String(name || 'Assistant shader').trim().slice(0, 96) || 'Assistant shader',
-      source: JSON.stringify(await sceneToArtwork({ kind: 'shader', name: 'ISF shader', source: isShadertoy(source) ? fromShadertoy(source) : source })),
+      source: JSON.stringify(await sceneToArtwork({ kind: 'shader', name: 'ISF shader', source: toIsf(source) })),
     });
   // Compiling first gives the compiler's own message.
   const checked = async (source) => {
     if (typeof source !== 'string' || !source.trim()) throw new Error('Send the shader source.');
     const { testCompile } = await import('./shader-lab.js');
-    testCompile(isShadertoy(source) ? fromShadertoy(source) : source);
+    testCompile(toIsf(source));
     return source;
   };
   return {

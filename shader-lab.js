@@ -1,6 +1,7 @@
 import { OLD_SHADER_DEFINES, OLD_SHADER_NAMES } from './legacy-names.js';
 import { feedbackLantern } from './feedback-lantern.js';
-import { fromShadertoy, isShadertoy } from './shadertoy-import.js';
+import { shaderOrigin, toIsf } from './shader-import.js';
+import { mountShaderEditor } from './shader-editor.js';
 import { shadertoyReport } from './import-report.js';
 import { MAX_TRIES, askModel, modelReady, writeShader } from './ai-shader.js';
 import { LOG_BANDS, HISTORY_ROWS } from './audio-analysis.js';
@@ -191,20 +192,21 @@ function player(canvas, s, prepared, options = {}) {
       preserveDrawingBuffer: true,
     });
   if (!gl) throw new Error('Shader layers require WebGL 2.');
-  const { inputs, passes, body, line } = schema(s.source);
-  let program,
+  let inputs,
+    passes,
+    program,
+    fresh = null,
     buffer,
     framebuffer,
     spectrumTextures,
     lastTime = null,
     frame = 0;
-  const textures = [],
-    shaders = [],
+  const textures = new Set(),
     sources = new Map(),
     targets = new Map();
   function dispose() {
     for (const t of textures) gl.deleteTexture(t);
-    for (const sh of shaders) gl.deleteShader(sh);
+    if (fresh) gl.deleteProgram(fresh.program);
     gl.deleteBuffer(buffer);
     gl.deleteFramebuffer(framebuffer);
     gl.deleteProgram(program);
@@ -212,11 +214,13 @@ function player(canvas, s, prepared, options = {}) {
   }
   function shader(type, src) {
     const sh = gl.createShader(type);
-    shaders.push(sh);
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS))
-      throw new Error(gl.getShaderInfoLog(sh).slice(0, 900));
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const problem = String(gl.getShaderInfoLog(sh)).slice(0, 900);
+      gl.deleteShader(sh);
+      throw new Error(problem);
+    }
     return sh;
   }
   // FLOAT passes keep values outside 0..1 (simulations, Shadertoy buffers) where
@@ -224,7 +228,7 @@ function player(canvas, s, prepared, options = {}) {
   const floatTargets = Boolean(gl.getExtension('EXT_color_buffer_float'));
   function texture(width, height, float = false) {
     const t = gl.createTexture();
-    textures.push(t);
+    textures.add(t);
     gl.bindTexture(gl.TEXTURE_2D, t);
     for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
       gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
@@ -237,46 +241,81 @@ function player(canvas, s, prepared, options = {}) {
   }
   const vertex =
     '#version 300 es\nin vec2 pos;out vec2 isf_FragNormCoord;void main(){isf_FragNormCoord=(pos+1.)*.5;gl_Position=vec4(pos,0.,1.);}';
-  try {
+  function build(source) {
+    const next = schema(source);
     const uniforms = [
-      ...inputs.map((i) => 'uniform ' + types[i.TYPE] + ' ' + i.NAME + ';'),
-      ...passes.filter((p) => p.TARGET).map((p) => 'uniform sampler2D ' + p.TARGET + ';'),
+      ...next.inputs.map((i) => 'uniform ' + types[i.TYPE] + ' ' + i.NAME + ';'),
+      ...next.passes.filter((p) => p.TARGET).map((p) => 'uniform sampler2D ' + p.TARGET + ';'),
     ].join('\n');
     const frag =
       '#version 300 es\nprecision highp float;precision highp int;in vec2 isf_FragNormCoord;out vec4 outColor;uniform vec2 RENDERSIZE;uniform float TIME,TIMEDELTA;uniform int FRAMEINDEX,PASSINDEX;uniform vec4 DATE,eidolariumAudio,eidolariumControls,eidolariumBeat;uniform sampler2D eidolariumSpectrum,eidolariumSpectrumHistory,eidolariumBlack;\n#define gl_FragColor outColor\n#define IMG_NORM_PIXEL(s,p) texture(s,p)\n#define IMG_THIS_NORM_PIXEL(s) texture(s,isf_FragNormCoord)\n#define IMG_PIXEL(s,p) texture(s,(p)/vec2(textureSize(s,0)))\n#define IMG_SIZE(s) vec2(textureSize(s,0))\n' +
       OLD_SHADER_DEFINES +
       uniforms +
-      '\n#line ' + line + '\n' +
-      body;
-    program = gl.createProgram();
-    gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
-    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, frag));
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-      throw new Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);
+      '\n#line ' + next.line + '\n' +
+      next.body;
+    const made = gl.createProgram();
+    let vs, fs;
+    try {
+      gl.attachShader(made, (vs = shader(gl.VERTEX_SHADER, vertex)));
+      gl.attachShader(made, (fs = shader(gl.FRAGMENT_SHADER, frag)));
+      gl.bindAttribLocation(made, 0, 'pos');
+      gl.linkProgram(made);
+      if (!gl.getProgramParameter(made, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(made));
+    } catch (e) {
+      gl.deleteProgram(made);
+      throw e;
+    } finally {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+    }
+    return { ...next, program: made, source };
+  }
+  // Puts a compiled shader to work. Buffers and input textures of the same name
+  // are kept, so feedback, time and simulations carry on through an edit.
+  function use(next) {
+    const float = (p) => !!p.FLOAT;
+    const drop = (t) => {
+      textures.delete(t);
+      gl.deleteTexture(t);
+    };
+    const wanted = new Map(next.passes.filter((p) => p.TARGET).map((p) => [p.TARGET, p]));
+    for (const [name, t] of targets)
+      if (!wanted.has(name) || float(wanted.get(name)) !== t.float) {
+        drop(t.read);
+        drop(t.write);
+        targets.delete(name);
+      }
+    for (const [name, p] of wanted) {
+      const t = targets.get(name) || { read: texture(w, h, p.FLOAT), write: texture(w, h, p.FLOAT), float: float(p) };
+      t.persistent = !!p.PERSISTENT;
+      targets.set(name, t);
+    }
+    const images = new Set(next.inputs.filter((i) => types[i.TYPE] === 'sampler2D').map((i) => i.NAME));
+    for (const [name, t] of sources)
+      if (!images.has(name)) {
+        drop(t);
+        sources.delete(name);
+      }
+    for (const name of images) if (!sources.has(name)) sources.set(name, texture(1, 1));
+    if (program) gl.deleteProgram(program);
+    ({ inputs, passes, program } = next);
+    locations.clear();
+  }
+  const locations = new Map();
+  try {
+    use(build(s.source));
     buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(program, 'pos');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     framebuffer = gl.createFramebuffer();
-    for (const p of passes)
-      if (p.TARGET)
-        targets.set(p.TARGET, {
-          read: texture(w, h, p.FLOAT),
-          write: texture(w, h, p.FLOAT),
-          persistent: !!p.PERSISTENT,
-        });
-    for (const i of inputs) if (types[i.TYPE] === 'sampler2D') sources.set(i.NAME, texture(1, 1));
     spectrumTextures = { eidolariumSpectrum: texture(1, 1), eidolariumSpectrumHistory: texture(1, 1), eidolariumBlack: texture(1, 1) };
   } catch (e) {
     dispose();
     throw e;
   }
   const ctx = canvas.getContext('2d', { alpha: true }),
-    locations = new Map(),
     bytes = new Uint8Array(512 * 4),
     silence = new Uint8Array(LOG_BANDS * HISTORY_ROWS);
   const u = (n) => {
@@ -302,10 +341,19 @@ function player(canvas, s, prepared, options = {}) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return cleared;
     },
+    // A changed source is compiled here; one that fails throws and leaves the
+    // running shader as it was.
     canSetSettings(next) {
-      return next.source === s.source;
+      if (fresh) gl.deleteProgram(fresh.program);
+      fresh = null;
+      if (next.source !== s.source) fresh = build(next.source);
+      return true;
     },
     setSettings(next) {
+      if (fresh?.source === next.source) {
+        use(fresh);
+        fresh = null;
+      }
       s = next;
     },
     render(time, c, a, anim = {}, environment = {}) {
@@ -418,6 +466,17 @@ function player(canvas, s, prepared, options = {}) {
     },
   };
 }
+// Settings of inputs that are still there after an edit keep their value.
+function keptValues(source, old) {
+  const values = {};
+  for (const i of schema(source).inputs) {
+    if (types[i.TYPE] === 'sampler2D' || old.values?.[i.NAME] === undefined) continue;
+    try {
+      values[i.NAME] = inputValue(i, old.values[i.NAME]);
+    } catch {}
+  }
+  return values;
+}
 /** Compiles a shader away from the show and throws the compiler's message when it fails. */
 export function testCompile(source) {
   const canvas = document.createElement('canvas');
@@ -427,11 +486,12 @@ export function testCompile(source) {
 }
 function mount(host, initial, edit, context = {}) {
   let s = structuredClone(initial);
+  let editor = null;
   host.innerHTML =
-    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option></select></label><label>Import ISF or Shadertoy file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><details data-s="ai"><summary>Write it with AI</summary><label>Describe the picture<textarea data-s="wish" rows="2" maxlength="2000" placeholder="Slow ink clouds that bloom on the beat, deep blue to orange"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="write">Write a new shader</button><button class="secondary" data-s="revise">Change this shader</button><button class="secondary" data-s="stop" hidden>Stop</button><span data-s="ai-status" role="status"></span></div></details><p class="ws-hint">Paste ISF source, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
+    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option></select></label><label>Import a shader file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><details data-s="ai"><summary>Write it with AI</summary><label>Describe the picture<textarea data-s="wish" rows="2" maxlength="2000" placeholder="Slow ink clouds that bloom on the beat, deep blue to orange"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="write">Write a new shader</button><button class="secondary" data-s="revise">Change this shader</button><button class="secondary" data-s="stop" hidden>Stop</button><span data-s="ai-status" role="status"></span></div></details><p class="ws-hint">Paste ISF source, a GLSL Sandbox or Bonzomatic shader, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
   const q = (k) => host.querySelector('[data-s="' + k + '"]');
   function refresh() {
-    q('source').value = s.source;
+    if (q('source').value !== s.source) q('source').value = s.source;
     const { inputs, passes } = schema(s.source);
     q('clear').hidden = !passes.some((p) => p.PERSISTENT);
     q('clear').disabled = typeof context.clearHistory !== 'function';
@@ -473,21 +533,33 @@ function mount(host, initial, edit, context = {}) {
       q('inputs').append(l);
     }
   }
-  function apply(src) {
+  function apply(src, quiet = false) {
+    let converted = false;
     try {
-      const converted = isShadertoy(src);
-      const report = converted ? shadertoyReport(src) : null;
-      if (converted) src = fromShadertoy(src);
-      const checked = validate({ source: src, values: {} });
+      const from = shaderOrigin(src);
+      const report = from === 'Shadertoy' ? shadertoyReport(src) : null;
+      src = toIsf(src);
+      converted = !!from;
+      // The compiler's message, before the preview has to deal with it.
+      testCompile(src);
+      const checked = validate({ source: src, values: keptValues(src, s) });
       s = checked;
       edit(structuredClone(s));
       refresh();
       q('status').textContent = report
         ? [report.format === 'Shadertoy multipass shader' ? 'Shadertoy export converted to a multipass ISF shader.' : 'Shadertoy code wrapped as ISF.', ...report.changed, ...report.dropped].join(' ')
-        : '';
+        : from
+          ? from + ' shader turned into ISF.'
+          : '';
+      editor.problem('');
     } catch (e) {
-      q('status').textContent = e.message;
+      if (!quiet) q('status').textContent = '';
+      // An imported shader shows as converted, so the line numbers fit.
+      if (converted && q('source').value !== src) q('source').value = src;
+      editor.problem(e.message);
+      return false;
     }
+    return true;
   }
   q('apply').onclick = () => apply(q('source').value);
   let writing = 0;
@@ -555,7 +627,9 @@ function mount(host, initial, edit, context = {}) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
+  editor = mountShaderEditor(q('source'), { apply: (src) => apply(src, true), canvas: context.previewCanvas });
   refresh();
+  return () => editor.release();
 }
 export const shaderLab = {
   id: 'shader',

@@ -340,6 +340,7 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero.
 - **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
+- **Live code**: the shader text being edited in the Workshop, following the caret.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
