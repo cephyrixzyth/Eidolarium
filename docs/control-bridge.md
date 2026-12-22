@@ -191,7 +191,16 @@ Command shapes: `{"type":"action","id":"blackout"}`, `{"type":"cue","index":0}` 
 - **Claude Code:** `claude mcp add eidolarium -- python3 /path/to/eidolarium/eidolarium_mcp.py`
 - **Claude Desktop and other clients:** add a stdio server whose command is `python3` (on Windows `py`) with the argument `/path/to/eidolarium/eidolarium_mcp.py`.
 
-The assistant can read the show state (scene, cue list, tempo, dimmer, macros and scene ids), take a cue by number, run the remote-safe actions listed above, set any control from the `/eidolarium/set` table, move a macro, load a scene, show a line of text, set the tempo, and look at a still of the program output to check the result of a change. It cannot open windows, present fullscreen, Learn, or open Settings, for the same reason a remote controller cannot. If the studio is on another port, set `EIDOLARIUM_URL`, for example `EIDOLARIUM_URL=http://127.0.0.1:4870/`. The Docker image is web-only and has no REST API, so run the launcher on the workstation.
+The assistant can:
+
+- **Look:** read the show state (scene, cue list, tempo, dimmer, macros and scene ids), the live scene's parameters, and the latest notices and errors, and see a still of the program.
+- **Try out of sight:** draw any scene, or shader code it wrote, away from the program and look at the result. A shader that does not compile comes back with the compiler's error and line number.
+- **Change the show:** take a cue by number, run the remote-safe actions listed above, set any control from the `/eidolarium/set` table, move a macro or a scene parameter, load a scene, show a line of text, set the tempo, and add a shader to the show as a new scene (without making it live).
+- **Read the manual:** search these pages, with or without a studio open.
+
+**Settings › AI assistants › An assistant may change the show** decides what happens with changes: *Yes*, *Ask me each time* (a card in the corner of the studio with **Allow**, **Allow for 10 minutes** and **No**; no answer within 25 seconds counts as no), or *No, only look*. Every change is listed in the notice log with an [AI] tag. The launcher takes at most 10 assistant commands a second. These limits are for assistants using `eidolarium_mcp.py`; other REST clients on this computer are not held back.
+
+It cannot open windows, present fullscreen, Learn, or open Settings, for the same reason a remote controller cannot. [`agent-catalog.json`](agent-catalog.json) lists every action, control, built-in scene and setting with its range and OSC address, for assistants and scripts that want them in one file. If the studio is on another port, set `EIDOLARIUM_URL`, for example `EIDOLARIUM_URL=http://127.0.0.1:4870/`. The Docker image is web-only and has no REST API, so run the launcher on the workstation.
 
 ## Lights (DMX)
 

@@ -331,3 +331,61 @@ OSC, a REST API, a phone and tablet remote, DMX lights over Art-Net or sACN, and
 ## Not built yet
 
 Denon DJ sync, NDI receiving and Pioneer CDJ track data such as titles and waveforms are not built in. Ableton Link, Pro DJ Link, NDI, Spout and Syphon output and camera person effects are in [Tempo sync, video sharing and camera effects](integrations.md).
+
+## Overlays
+
+The **Overlays** panel on the Live stage puts graphics over any look, after the master effects. They are saved with the show, and each fades in and out with its own **On** button.
+
+- **Text**: one or more lines, all at once, one after the other, or running along as a ticker. Languages written from right to left run the other way.
+- **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero.
+- **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
+- **QR code**: any link, up to 213 characters, or the address of the phone remote.
+- **Live code**: the shader text being edited in the Workshop, following the caret.
+- **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
+
+Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
+
+A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).
+
+## Live data
+
+**Live data** on the Live stage brings in numbers and words from outside: the weather, air quality, the height of the sun, the time of day, a JSON web address, an MQTT topic, an OSC address, or a value a script sets.
+
+Give each source a short name, then use it in three ways:
+
+- **On screen:** write `{name}` in any overlay.
+- **On a control:** in the mapping card, choose the source under **Drive a control from**, press **Link to a control** and click the control. **Control at its lowest at** and **at its highest at** set the range; swap them to turn it round. Linked to a button, it presses the button as the value passes halfway.
+- **In a script:** read `data.name`, or react with `on('data', 'name', …)`.
+
+For JSON, **Value inside JSON** says where to look, such as `main.temp` or `list[0].name`. Some sites do not let web pages read them (CORS); those cannot be used directly. Weather and air quality come from Open-Meteo.com, which gets the place rounded to about 1 km. It is free for non-commercial use.
+
+MQTT needs the launcher and the broker's address in **Settings > Live data (MQTT)**. Encrypted connections are not supported. A cue can send a message too: type `mqtt home/lamp ON` among the messages it sends.
+
+## Scripts
+
+**Scripts** are small JavaScript programs saved with the show. They react to cues, scenes, beats, bars, drum hits, drops and live data, run timers, and work the studio with the same commands a phone remote has. Start from an example and open **Help** in the panel for all the words.
+
+```js
+// New look every 16 bars
+let bars = 0;
+on('bar', () => {
+  bars++;
+  if (bars % 16 === 0) go();
+});
+```
+
+A script runs apart from the studio. It cannot reach the network, your files, or your saved shows, except by sending the messages a cue can send. One that hangs is stopped. **Start with the show** only works on a computer where somebody has pressed **Run** on exactly that script before, so a show from someone else never starts code by itself.
+
+## The camera and the microphone as live data
+
+Two kinds of live data watch and listen. Add **What the camera sees** under Live data and press **Turn on the camera** (it uses the default camera). It can watch for:
+
+- **movement** in a zone, or **how much of the zone is covered**: a hand on a wall, someone in a doorway. The zone is set in % of the picture;
+- **moving shapes**: how many, and where the first one is. A shape keeps its place in line while it moves;
+- **hands**: how many, where, how far thumb and finger are apart, and **hand signs** such as an open hand, a fist, a thumb up or a V;
+- **things**, such as cups, bottles, people or balls: how many are in view;
+- **QR codes**: the text of the code, or on and off for one particular code.
+
+Link a source to a button, such as Next cue, and it presses the button as the value passes halfway. All of this runs on your computer and nothing is sent away. Hands and things are heavier than the rest.
+
+**What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers, and it does not work in Firefox.

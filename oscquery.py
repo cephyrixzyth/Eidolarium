@@ -79,6 +79,8 @@ def build_tree(state=None, actions=None):
     eidolarium["bar"] = _node("/eidolarium/bar", "i", READ, "Bar count, from 1", beat // per + 1 if counted else None)
     eidolarium["beatInBar"] = _node("/eidolarium/beatInBar", "i", READ, "Beat of the bar, from 1", beat % per + 1 if counted else None)
     eidolarium["text"] = _node("/eidolarium/text", "s", WRITE, "Show a line on the text overlay")
+    eidolarium["overlay"] = _container("/eidolarium/overlay", "Overlays, by their place in the list", {
+        str(i): _node("/eidolarium/overlay/%d" % i, "f", WRITE, "Switch overlay %d on or off" % i, None, 0, 1) for i in range(1, 25)})
     track = state.get("track") if isinstance(state.get("track"), dict) else {}
     eidolarium["track"] = _node("/eidolarium/track", "sss", READ_WRITE, "The track now playing: title, artist, album")
     if track:

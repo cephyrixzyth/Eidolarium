@@ -44,7 +44,7 @@ import {
 } from './show-flow.js';
 import { mountShowFlow } from './show-flow-ui.js';
 import { cueCsv, cuesFromCsv, isCueSheet } from './cue-csv.js';
-import { createRehearsal, followTarget, midiBytes, oscArgs } from './show-control.js';
+import { cleanSend, createRehearsal, followTarget, midiBytes, oscArgs, parseSendText } from './show-control.js';
 import { defaultNetworkSettings } from './network-stream.js';
 import {
   addClipReferences,
@@ -110,6 +110,8 @@ import { mountDeskControl } from './desk-control.js';
 import { mountMonitor } from './lights-extras-ui.js';
 import { createSoundSender } from './sound-send.js';
 import { mountPtz, recallByName } from './ptz-ui.js';
+import { createOverlayPainter, validateOverlays } from './overlays.js';
+import { mountOverlays } from './overlays-ui.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -132,9 +134,15 @@ import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cu
 import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
+import { createAskCard, createAssistant, createGate } from './ai-assistant.js';
+import { setModelService } from './ai-shader.js';
 import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
-import { fromShadertoy, isShadertoy, shadertoyJson } from './shadertoy-import.js';
+import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
+import { shaderOrigin, toIsf } from './shader-import.js';
+import { codeView } from './code-view.js';
+import { createLiveData, mountLiveData, watchList } from './live-data.js';
+import { createEventFinder, createScriptRunner, mountScripts } from './user-scripts.js';
 import { showImportReport } from './import-report-ui.js';
 import { createMasterFx } from './master-fx.js';
 import { mountFxLooks } from './fx-looks.js';
@@ -182,6 +190,9 @@ const state = {
   surfaces: validateSurfaces(null),
   sequencer: validateSequencer(null),
   moves: [],
+  overlays: [],
+  dataSources: [],
+  scripts: [],
   sceneParams: {},
   animations: [],
   plan: defaultPlan(),
@@ -219,6 +230,94 @@ function runShowAction(t, who) {
   } catch (e) {
     notify(who + ': ' + e.message);
   }
+}
+// ── Live data and scripts ─────────────────────────────────────────────────
+const liveData = createLiveData({
+  getSources: () => state.dataSources,
+  onValue: (name, value) => scripts.any && scriptEvents.push({ event: 'data', name, value }),
+});
+let scriptEvents = [],
+  cueTakes = 0;
+const findEvents = createEventFinder();
+const scripts = createScriptRunner({
+  onChange: () => scriptsUi?.render(),
+  onLog: (id, text, bad) => scriptsUi?.log(id, text, bad),
+  api: {
+    state: () => scriptState(lastAudio),
+    cues: () => state.cues.map(cueName),
+    scenes: () => catalog(),
+    overlays: () => state.overlays.map((o) => o.name),
+    command: (cmd) => (studioApi ? routeCommand(cmd, studioApi) : 'The studio is still starting.'),
+    put: (name, value) => liveData.put(name, value),
+    osc(address, args) {
+      const send = cleanSend({ kind: 'osc', address });
+      const list = args.flatMap((v) => (typeof v === 'boolean' ? [v ? 1 : 0] : typeof v === 'number' && Number.isFinite(v) ? [Number.isInteger(v) ? v : { float: v }] : typeof v === 'string' ? [v.slice(0, 200)] : []));
+      bridge?.sendOsc({ address: send.address, args: list }).then((r) => r.ok || notify('Script: ' + (r.error || 'OSC was not sent.')));
+      return bridge ? '' : 'OSC needs the launcher.';
+    },
+    mqtt(topic, value, keep) {
+      bridge?.publish(topic, value ?? '', keep).then((r) => r.ok || notify('Script: ' + r.error));
+      return bridge ? '' : 'MQTT needs the launcher.';
+    },
+    send(line) {
+      const send = parseSendText(line);
+      if (send) sendCueMessage(send, 0, 'Script: ');
+      return '';
+    },
+  },
+});
+const scriptControls = Object.fromEntries([...PERF_TARGET.values()].map((t) => [t.id, [t.min, t.max]]));
+function scriptState(audio) {
+  const info = local?.beatInfo?.() || {};
+  return {
+    show: {
+      name: $('show-name').value,
+      cue: cueIndex + 1,
+      cueName: state.cues[cueIndex] ? cueName(state.cues[cueIndex], cueIndex) : '',
+      cues: state.cues.map(cueName),
+      scene: sceneById(state.scene)?.name || '',
+      scenes: catalog().map((s) => s.name),
+      controls: scriptControls,
+      playing: state.playing,
+      blackout: state.blackout,
+      bpm: settings.get('tempo.bpm'),
+      beat: Number.isFinite(info.beats) ? info.beats : (performance.now() / 60000) * settings.get('tempo.bpm'),
+      seconds: performance.now() / 1000,
+    },
+    audio: Object.fromEntries(Object.entries(audio || {}).filter(([, v]) => typeof v === 'number')),
+    data: liveData.raws(),
+  };
+}
+function runLiveData(audio, stamp) {
+  if (state.dataSources.length) liveData.tick();
+  dataUi?.paint(stamp);
+  if (!scripts.any) {
+    scriptEvents = [];
+    return;
+  }
+  const s = scriptState(audio);
+  const events = findEvents({ cueTakes, cue: s.show.cue, cueName: s.show.cueName, scene: s.show.scene, beats: s.show.beat, beatsPerBar: settings.get('tempo.beatsPerBar'), audio });
+  scripts.tick([...events, ...scriptEvents], s);
+  scriptEvents = [];
+}
+// The launcher and the source menus follow the show's list.
+let watched = '';
+function followSources() {
+  liveData.tick();
+  perf?.setDataNames(state.dataSources.map((s) => s.name));
+  const next = JSON.stringify(watchList(state.dataSources));
+  if (next !== watched) bridge?.refreshConfig();
+  watched = next;
+}
+let scriptsReady = false; // set once the studio runs
+function openedShowScripts(start = true) {
+  if (!scriptsReady) return;
+  scripts.stopAll();
+  followSources();
+  dataUi?.render();
+  scriptsUi?.render();
+  const held = start ? scripts.startShow(state.scripts) : [];
+  if (held.length) notify('This show has ' + (held.length > 1 ? held.length + ' scripts' : 'a script') + ' that would start with it. Read ' + (held.length > 1 ? 'them' : 'it') + ' under Scripts on the Live stage, then press Run.');
 }
 let seqUi = null;
 const seqClock = createSequencerClock();
@@ -650,7 +749,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, body, lights, deskControl, soundSender, movesUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, body, lights, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -844,6 +943,9 @@ function showObject() {
     surfaces: state.surfaces,
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
+    ...(state.overlays.length && { overlays: state.overlays }),
+    ...(state.dataSources.length && { dataSources: state.dataSources }),
+    ...(state.scripts.length && { scripts: state.scripts }),
     sceneParams: state.sceneParams,
     animations: state.animations,
     plan: state.plan,
@@ -1438,6 +1540,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   }
   cueNavigation = navigation;
   cueIndex = index;
+  cueTakes++;
   cueElapsed = 0;
   cueFadeSeconds = state.playing && !cue.keepLook ? fade : 0;
   syncSequence();
@@ -1995,8 +2098,7 @@ let takeHow = 'go',
   midiOut = null;
 const midiAccess = () => (midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess() : Promise.reject(new Error('MIDI is unavailable in this browser.')));
 const rehearsal = createRehearsal();
-async function sendCueMessage(send, index) {
-  const where = 'Cue ' + (index + 1) + ': ';
+async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') {
   try {
     if (send.kind === 'osc') {
       const r = await bridge?.sendOsc({ address: send.address, args: oscArgs(send.args), host: send.host, port: send.port });
@@ -2006,6 +2108,13 @@ async function sendCueMessage(send, index) {
       const outs = [...access.outputs.values()];
       if (!outs.length) notify(where + 'no MIDI output is connected.');
       for (const out of outs) out.send(midiBytes(send));
+    } else if (send.kind === 'overlay') {
+      const k = state.overlays.findIndex((o) => o.name.toLowerCase() === send.name.toLowerCase());
+      if (k < 0) notify(where + 'there is no overlay called ' + send.name + '.');
+      else changeOverlay(k, { on: send.on });
+    } else if (send.kind === 'mqtt') {
+      const r = await bridge?.publish(send.topic, send.value);
+      if (!r?.ok) notify(where + (r?.error || 'MQTT needs the launcher.'));
     } else if (send.kind === 'camera') {
       const r = await recallByName(bridge, send.name, send.preset);
       if (!r.ok) notify(where + r.message);
@@ -2016,6 +2125,27 @@ async function sendCueMessage(send, index) {
   } catch (e) {
     notify(where + (e?.message || 'send failed'));
   }
+}
+// The words an overlay can fill in.
+const overlayData = () => ({
+  title: nowPlayingUi?.track?.title || '',
+  artist: nowPlayingUi?.track?.artist || '',
+  album: nowPlayingUi?.track?.album || '',
+  scene: sceneById(state.scene)?.name || '',
+  cue: state.cues[cueIndex]?.label || '',
+  show: $('show-name').value,
+  bpm: String(Math.round(perf?.values()['tempo.bpm'] || 0)),
+  time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  ...liveData.texts(),
+});
+function setOverlays(next) {
+  state.overlays = validateOverlays(next);
+  dirty = true;
+  changed();
+}
+function changeOverlay(index, patch) {
+  setOverlays(state.overlays.map((o, k) => (k === index ? { ...o, ...patch } : o)));
+  overlaysUi?.render();
 }
 function runCueSends(cue, index) {
   for (const send of cue.sends || []) sendCueMessage(send, index);
@@ -2652,6 +2782,9 @@ function applyShow(show) {
     surfaces: show.surfaces || validateSurfaces(null),
     sequencer: show.sequencer || validateSequencer(null),
     moves: show.moves || [],
+    overlays: show.overlays || [],
+    dataSources: show.dataSources || [],
+    scripts: show.scripts || [],
     sceneParams: show.sceneParams || {},
     animations: show.animations || [],
     plan: show.plan,
@@ -2665,8 +2798,10 @@ function applyShow(show) {
   seqUi?.render();
   controlMoves.halt();
   movesUi?.render();
+  overlaysUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
+  openedShowScripts();
   notesUi?.render();
   showSceneNote();
   showOutputNotes();
@@ -2723,7 +2858,7 @@ async function loadPreset(file, rev) {
   if (toy) kind = 'shader';
   const asset = {
     kind,
-    source: toy ? fromShadertoy(raw) : raw,
+    source: kind === 'shader' ? toIsf(raw) : raw,
     id: 'user-' + studioId(),
     name:
       (toy && String(shadertoyJson(raw)?.info?.name || '').slice(0, 96)) ||
@@ -2762,7 +2897,7 @@ async function loadPreset(file, rev) {
   if (rev !== showRevision) return;
   commitAsset(entry);
   // What came through from the other tool; anything that differs opens the report.
-  const report = toy ? shadertoyReport(raw) : importReport(kind, raw);
+  const report = toy ? shadertoyReport(raw) : kind === 'shader' && shaderOrigin(raw) ? null : importReport(kind, raw);
   notify(
     'Imported ' +
       entry.name +
@@ -3422,6 +3557,7 @@ function animate(stamp) {
     soundSender?.tick(a, stamp);
     controlMoves.tick();
     runAudioTriggers(a, stamp);
+    runLiveData(a, stamp);
     perf.hear(a);
     followTempo(stamp, a);
     if ((state.playing || dirty) && local.shouldRender(stamp)) {
@@ -3521,6 +3657,15 @@ async function start() {
     download,
     sample: (t) => signal.sample(t),
     notify,
+    // A Workshop edit of the scene on air, drawn from the next frame on without a restart.
+    updateLive(entry) {
+      if (state.scene !== entry.id || !mixer.active?.update) return false;
+      mixer.active.update(entry);
+      dropPrepared();
+      commitAsset(entry, { live: false });
+      dirty = true;
+      return true;
+    },
   });
   import('./midi.js')
     .then(({ mountMidi }) => {
@@ -3767,6 +3912,7 @@ async function start() {
   });
   perf = createPerformance({
     settings,
+    getData: () => (state.dataSources.length ? liveData.units() : null),
     beatInfo: () => local?.beatInfo(),
     extraMods: controlMods,
     extraValues() {
@@ -3866,12 +4012,46 @@ async function start() {
       record: () => $('record-program').click(),
     },
   });
+  const paintOverlays = createOverlayPainter({ onImage: () => (dirty = true) });
   masterFx = createMasterFx({
     program: preview,
     values: () => (perf ? perf.values() : settings.values()),
+    drawOver(ctx, w, h, now) {
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView })) dirty = true;
+    },
     invalidate: () => {
       dirty = true;
     },
+  });
+  overlaysUi = mountOverlays({
+    host: $('overlays-host'),
+    getOverlays: () => state.overlays,
+    change: setOverlays,
+    notify,
+    links: () => (bridge?.status().info?.remote?.enabled ? bridge.status().info.remote.addresses.slice(0, 2) : []),
+  });
+  dataUi = mountLiveData({
+    host: $('data-host'),
+    live: liveData,
+    getSources: () => state.dataSources,
+    change(next) {
+      state.dataSources = next;
+      followSources();
+      changed();
+    },
+    notify,
+    bridgeStatus: () => bridge?.status().info?.data || {},
+    place: () => state.schedule?.place,
+  });
+  scriptsUi = mountScripts({
+    host: $('scripts-host'),
+    runner: scripts,
+    getScripts: () => state.scripts,
+    change(next) {
+      state.scripts = next;
+      changed();
+    },
+    notify,
   });
   fxLooksUi = mountFxLooks($('fx-looks-host'), {
     settings,
@@ -3906,7 +4086,7 @@ async function start() {
     currentControls: () => ({ ...state.controls }),
     notify,
     refreshGallery: () => renderGallery(),
-    scenes: catalog,
+    scenes: () => catalog(),
     sceneName: (id) => {
       const s = sceneById(id);
       return s?.realName ?? s?.name ?? '';
@@ -4069,6 +4249,8 @@ async function start() {
   syncRecovery();
   bind();
   if (!boot.safe) resumeAfterCrash();
+  scriptsReady = true;
+  openedShowScripts(!boot.safe);
   if (!boot.safe && state.flow.startup && cueIndex < 0 && state.cues.length && !presence.others()) {
     if (!state.playing) togglePlay();
     stepCue(1, 0, { immediate: true });
@@ -4292,6 +4474,55 @@ function mountSceneBenchmark() {
     download,
   });
 }
+// What an AI assistant can ask for (ai-assistant.js).
+function assistantStudio(run) {
+  const shaderScene = async (source, name) =>
+    imported({
+      kind: 'artwork',
+      id: 'user-' + studioId(),
+      name: String(name || 'Assistant shader').trim().slice(0, 96) || 'Assistant shader',
+      source: JSON.stringify(await sceneToArtwork({ kind: 'shader', name: 'ISF shader', source: toIsf(source) })),
+    });
+  // Compiling first gives the compiler's own message.
+  const checked = async (source) => {
+    if (typeof source !== 'string' || !source.trim()) throw new Error('Send the shader source.');
+    const { testCompile } = await import('./shader-lab.js');
+    testCompile(toIsf(source));
+    return source;
+  };
+  return {
+    run,
+    names: () => ({ actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })), cues: state.cues.map(cueName), sceneName: (id) => sceneById(id)?.name }),
+    diagnostics: () => ({
+      notices: noticeLog.entries().slice(0, 20).map((e) => ({ time: noticeTime(e.at), message: e.message, times: e.count })),
+      picture: { width: preview.width, height: preview.height, playing: state.playing, blackout: state.blackout, graphics: rendererName() },
+      scene: sceneById(state.scene)?.name || '',
+    }),
+    parameters: () =>
+      sceneParamList().map((p, i) => ({ number: i + 1, label: p.label, type: p.type, min: p.min, max: p.max, options: p.options?.map(([, label]) => label), value: sceneParamValue(p) })),
+    async preview({ sceneId, source, seconds }) {
+      const scene = source ? await shaderScene(await checked(source)) : sceneById(sceneId);
+      if (!scene) return { error: 'That scene is not in this show.' };
+      const deck = makeDeck(scene, [640, 360], DEFAULTS);
+      try {
+        const end = Math.min(20, Math.max(0, Number(seconds) || 2));
+        // A run-up of a second, for scenes that build on their last frame.
+        for (let n = 29; n >= 0; n--) {
+          const t = Math.max(0, end - n / 30);
+          deck.render(t, lastAudio ? { ...lastAudio, beatPhase: (t * 2) % 1 } : signal.sample(t));
+        }
+        return { image: deck.canvas.toDataURL('image/jpeg', 0.85) };
+      } finally {
+        deck.dispose();
+      }
+    },
+    async addShader({ source, name }) {
+      const entry = await shaderScene(await checked(source), name);
+      commitAsset(entry, { live: false });
+      return { sceneId: entry.id, name: entry.name };
+    },
+  };
+}
 function mountConnections() {
   const host = $('settings-page');
   const api = (studioApi = {
@@ -4320,6 +4551,11 @@ function mountConnections() {
     targets: PERF_TARGET,
     applyTarget: (t, value) => perf.applyTarget(t, value),
     showText: (text) => masterFx.setText(text),
+    overlay({ index, on, field, value }) {
+      if (!state.overlays[index]) return 'There is no overlay ' + (index + 1) + '.';
+      changeOverlay(index, field ? { [field]: value } : { on });
+      return '';
+    },
     track: (track) => nowPlayingUi?.announce(track),
     setTempo(bpm) {
       settings.set('tempo.bpm', bpm);
@@ -4360,6 +4596,7 @@ function mountConnections() {
       return '';
     },
   });
+  const aiGate = createGate({ mode: () => settings.get('ai.control'), ask: createAskCard() });
   function runBridgeCommand(cmd) {
     noteActivity();
     // A phone, OSC or REST change to a control another source is holding is ignored.
@@ -4375,12 +4612,17 @@ function mountConnections() {
     notify,
     getState: bridgeState,
     onCommand: runBridgeCommand,
+    onData: (values) => liveData.receive(values),
+    watch: () => watchList(state.dataSources),
     onDesk: (msg) => deskControl?.receive(msg),
+    onAsk: createAssistant({ gate: aiGate, log: (text) => noticeLog.add(text), studio: assistantStudio(runBridgeCommand) }),
     // With merging on, the desk's levels for the lights' own universes are needed too.
     deskUniverses: () => [...new Set([...(deskControl?.universes || []), ...(settings.get('dmx.merge') !== 'off' ? lights?.universes || [] : [])])],
     onTempo: receiveExternalTempo,
     onTimecode: (msg) => showClock.receive(clockFromArtnet(msg)),
   });
+  setModelService({ settings, post: bridge.post, available: () => bridge.available });
+  settings.subscribe((keys) => keys.includes('ai.control') && aiGate.close());
   settings.subscribe(sendTempoToLink);
   videoShare = createVideoShare({
     settings,

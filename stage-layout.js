@@ -21,6 +21,9 @@ export const BLOCKS = [
   ['now-playing', 'Now playing', '#now-playing-host'],
   ['sequencer', 'Step sequencer', '#seq-host'],
   ['moves', 'Control recorder', '#moves-host'],
+  ['overlays', 'Overlays', '#overlays-host'],
+  ['data', 'Live data', '#data-host'],
+  ['scripts', 'Scripts', '#scripts-host'],
   ['text', 'Text and lyrics', '#text-overlay-host'],
   ['midi', 'MIDI controller', '#performance-midi'],
   ['preflight', 'Show preflight', 'details.capture-settings:has(#show-preflight-check)'],
@@ -29,7 +32,7 @@ export const BLOCKS = [
 ];
 const IDS = BLOCKS.map(([id]) => id);
 // Blocks that can move into their own window (popout.js).
-export const POP_OUT = ['scene-params', 'surface', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'text'];
+export const POP_OUT = ['scene-params', 'surface', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text'];
 
 // A title-bar button that moves `el` into its own window and back.
 export function popOutButton(el, title, notify = () => {}) {
@@ -52,12 +55,12 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },

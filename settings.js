@@ -515,6 +515,23 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'ai',
+    title: 'AI assistants',
+    description:
+      'What an assistant connected through eidolarium_mcp.py may do, and the language model that writes shaders for you in the Workshop.',
+    items: [
+      { key: 'ai.control', label: 'An assistant may change the show', type: 'select', default: 'allow',
+        options: [['allow', 'Yes'], ['ask', 'Ask me each time'], ['off', 'No, only look']],
+        help: 'Ask me each time shows every change here first; it is dropped when nobody answers within 25 seconds. An assistant can always read the show and try a scene or shader out of sight.' },
+      { key: 'ai.url', label: 'Language model server', type: 'text', default: 'http://127.0.0.1:11434/v1', max: 300, pattern: /^(https?:\/\/[^\s?#]+)?$/,
+        placeholder: 'http://127.0.0.1:11434/v1', invalid: 'Enter an address starting with http:// or https://.',
+        help: 'Any server with OpenAI-style chat: Ollama (port 11434), LM Studio (port 1234), or a service you have a key for. Descriptions and shader code are sent to it.' },
+      { key: 'ai.model', label: 'Model name', type: 'text', default: '', max: 120, placeholder: 'As the server lists it' },
+      { key: 'ai.key', label: 'Key', type: 'text', default: '', max: 300, placeholder: 'Blank for a model on this computer',
+        help: 'Kept in this browser as plain text, and included when you export settings.' },
+    ],
+  },
+  {
     id: 'timecode',
     title: 'Timecode',
     description:
@@ -629,6 +646,18 @@ export const SECTIONS = [
         help: 'Macro and show numbers take the cue with that number. The keys space, B and F are next cue, blackout and freeze.' },
       { key: 'desk.tracking', label: 'Tracking', type: 'select', default: 'off',
         options: [['off', 'Off'], ['psn', 'PosiStageNet (stage trackers)'], ['tuio', 'TUIO (touch tables, reacTIVision)']] },
+    ],
+  },
+  {
+    id: 'mqtt',
+    title: 'Live data (MQTT)',
+    description: 'The broker of a home automation or sensor network. Its topics can drive controls and overlays, and cues and scripts can send to it. Choose topics in Live data on the Live stage. Needs launch.py.',
+    items: [
+      { key: 'mqtt.host', label: 'Broker address', type: 'text', default: '', max: 120, pattern: /^([A-Za-z0-9.-]+)?$/, placeholder: 'Blank for off', invalid: 'Enter an IP address or host name.' },
+      { key: 'mqtt.port', label: 'Port', type: 'number', default: 1883, min: 1, max: 65535, step: 1, help: 'Usually 1883. Encrypted connections (8883) are not supported.' },
+      { key: 'mqtt.user', label: 'User name', type: 'text', default: '', max: 120, placeholder: 'Blank for none' },
+      { key: 'mqtt.password', label: 'Password', type: 'text', default: '', max: 120, placeholder: 'Blank for none',
+        help: 'Kept in this browser as plain text, and included when you export settings.' },
     ],
   },
 ];

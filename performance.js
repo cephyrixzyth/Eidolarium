@@ -87,6 +87,7 @@ export function createPerformance({
   setControl,
   sceneName,
   beatInfo = null,
+  getData = () => null,
   extraMods = null,
   // Whole-value overrides for this frame (an effect look pulsed on the beat).
   extraValues = null,
@@ -1048,6 +1049,17 @@ export function createPerformance({
   linkPick.id = 'mod-source';
   linkPick.setAttribute('aria-label', 'Source to link');
   for (const [id, label] of MOD_SOURCES) linkPick.append(new Option(label, id));
+  // Live data sources come and go with the show.
+  const dataGroup = el('optgroup');
+  dataGroup.label = 'Live data';
+  function setDataNames(names) {
+    const was = linkPick.value;
+    dataGroup.replaceChildren(...names.map((n) => new Option(n, 'data:' + n)));
+    if (names.length) linkPick.append(dataGroup);
+    else dataGroup.remove();
+    linkPick.value = was;
+    if (!linkPick.value) linkPick.selectedIndex = 0;
+  }
   const linkBtn = btn('mod-link', 'Link this source to a control: click the control next', 'Link to a control…', 'text-button');
   linkRow.append(el('span', null, 'Drive a control from'), linkPick, linkBtn);
   mapCard.append(mapHead, mapHint, linkRow, mapList);
@@ -1400,6 +1412,7 @@ export function createPerformance({
         const info = beatInfo?.();
         ctx = {
           audio: heard,
+          data: getData(),
           lfos: store.lfos,
           seconds: now / 1000,
           bpm: bpm(),
@@ -1643,6 +1656,7 @@ export function createPerformance({
     controls,
     tick,
     sense,
+    setDataNames,
     hear(audio) {
       heard = seen || phone ? { ...audio, ...seen, ...phone } : audio;
     },

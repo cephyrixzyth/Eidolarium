@@ -46,3 +46,29 @@ The supplied **Twin Arch** example is a three-cue show with a Dual HD master and
 ## Render a music video
 
 Open **Animation render queue**, choose **Choose song…** and pick an audio file. Set the long edge and frame rate. **From** and **To** count seconds into the song; leave **To** empty for the whole song. **Queue music video** renders each frame at a fixed time while the song is analysed at that same instant, using the analysis settings from *Settings › Audio analysis*. Feedback and simulations evolve from the start of the song, even when the range starts later. The result is a WebM file with VP9 (or VP8) video and Opus sound, up to 15 minutes long. It needs a browser with WebCodecs encoding, such as Chrome or Edge.
+
+## Line art and 3D objects
+
+Two layer types turn drawings, words and models into moving pictures.
+
+**Line art** draws text, an SVG, or the outlines traced from a picture. Lines can appear all at once, draw themselves in and out (over time or with the beat), or run round as a light. **Outlines of the layers below** traces whatever is underneath as it moves, video and camera included, for a laser-like look; **Contour steps** and **Outline detail** set how much is traced. The drawing's own colours or two of your own can be used, with glow, echoes and wobble. An SVG is stored as plain outlines: text and linked images in it are left out, so turn text into paths first, and gradients become one colour.
+
+**3D objects and text** pushes text or a drawing out into a solid, or shows a simple shape or your own **GLB, OBJ, STL or PLY** model (up to 40,000 triangles; the shape only, without its materials or animation). Choose matte, metal, glowing edges, glass, points, or the layers below as its surface. Turn it, swing it, twist it, burst it apart, and repeat it as a ring, row, grid or tunnel.
+
+To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask** and load the file there.
+
+## Wall illusions
+
+The **ISF shader** layer has starters that make a flat wall look deep: **blocks push out of the wall**, **the wall opens** and **a turning room**. Put one on a mapped surface and move **Where the viewer stands** to the spot most of the audience sees it from. **Marbling to stir** and **Beams in haze** are there too.
+
+## Patches: a look from blocks and wires
+
+The **Patch** layer builds a picture by wiring blocks together. Pick an example or **Add a block**, then press the dot on the right of one block and the dot of an input on another, or drag between them. A picture can feed a number (its brightness is used) and a number can feed a picture (as grey).
+
+- **Pictures:** the layers below, the frame before (for trails), a colour or a gradient.
+- **Shapes:** stripes, shapes with any number of corners, clouds, cells, sound bars.
+- **Bend:** move, turn, zoom, kaleidoscope, repeat, ripples, swirl, big pixels, a tunnel, or **Push by**, which shifts a picture where another one is bright.
+- **Colour** and **Mix:** colour by brightness, turn hues, outlines, blur, and the usual blends.
+- **Numbers:** time, sound, waves and sums. Link them to any number input, so size can follow the bass or the angle can follow time.
+
+Press ☆ beside a value to make it a control of the layer: it then appears on the Live stage, can be keyframed, and can be driven by MIDI, sound or live data. **Copy as ISF** gives the patch as a shader for the ISF layer or another program.

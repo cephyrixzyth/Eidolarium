@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Scripts of a show run in here: no network, no storage, no access to the studio's page.
+         launch.py sends the same rules as a header. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; worker-src blob:" />
+    <title>Script</title>
+    <script src="script-sandbox.js"></script>
+  </head>
+  <body></body>
+</html>
