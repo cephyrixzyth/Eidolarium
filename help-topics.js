@@ -7,6 +7,8 @@ export const slug = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-'
 // [selector, manual chapter, section heading or '']. The nearest match around
 // a control wins; the order only matters for two matches on one element.
 export const TOPICS = [
+  ['#start-window', 'start', ''],
+  ['#first-run-host', 'start', 'Getting started checklist'],
   ['.audio-block', 'performing', 'Audio input'],
   ['.inspector', 'performing', 'Sliders'],
   ['.monitor', 'single-machine', 'Present here'],

@@ -58,8 +58,8 @@ The **Settings** page in the sidebar holds every preference. They are saved on t
 | Tempo and autopilot | BPM, tempo source (tap, MIDI clock, Ableton Link, Pro DJ Link), autopilot, interval, what it picks, crossfade |
 | Strobe, flash safety and crossfader | Limiter, max flashes, flash threshold, strobe style, colour, timing, rate, length |
 | Defaults | What new things start with: cue length, deck A/B Auto crossfade time, and the trigger, fit and ending of clips added to the clip layers |
-| Startup | Page to open, start paused, start in blackout, graphics chip (fastest or battery saver, on laptops with two; applies after a reload) |
-| Interface | Accent colour, message duration, frame-rate readout, mini monitor position and size, reduced motion and contrast (both can follow the computer's own setting), interface size, save status in the tab title |
+| Startup | [Start window](start.md) on opening, page to open, start paused, start in blackout, graphics chip (fastest or battery saver, on laptops with two; applies after a reload) |
+| Interface | Accent colour, message duration, frame-rate readout, mini monitor position and size, reduced motion and contrast (both can follow the computer's own setting), interface size, save status in the tab title, [help line](start.md#help-while-you-work) |
 | Stills and recording | Image format and quality, recording frame rate and bit rate |
 | Keyboard shortcuts | Every shortcut is rebindable; clashes are refused |
 | Video sharing | NDI, Spout and Syphon output, source name, picture size and frame rate ([integrations.md](integrations.md)) |

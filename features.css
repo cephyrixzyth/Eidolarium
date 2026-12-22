@@ -2396,3 +2396,19 @@ button.secondary {
   margin-top: 18px;
   color: var(--muted);
 }
+@media (max-width: 700px) {
+  .first-steps {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .first-steps button {
+    white-space: nowrap;
+  }
+}
+/* No room beside the page name: the Cue list, the checklist and Quick find open it too. */
+@media (max-width: 420px) {
+  #start-open {
+    display: none;
+  }
+}
