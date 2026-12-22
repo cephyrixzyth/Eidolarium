@@ -37,13 +37,14 @@ for (const [id, name] of topics) {
   nav.append(a);
 }
 function inline(host, line) {
-  const tokens = /(\*\*([^*]+)\*\*)|(`([^`]+)`)|(\[([^\]]+)\]\(([^\s)]+)\))/g;
+  const tokens = /(\*\*([^*]+)\*\*)|(`([^`]+)`)|(\[([^\]]+)\]\(([^\s)]+)\))|(\*([^*\s][^*]*)\*)/g;
   let last = 0;
   for (const t of line.matchAll(tokens)) {
     host.append(line.slice(last, t.index));
     last = t.index + t[0].length;
     if (t[2]) host.append(make('strong', t[2]));
     else if (t[4]) host.append(make('code', t[4]));
+    else if (t[9]) host.append(make('em', t[9]));
     else {
       const a = make('a', t[6]);
       const u = new URL(t[7], new URL('docs/', location.href));
