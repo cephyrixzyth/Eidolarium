@@ -10,6 +10,7 @@ import { validateNowPlaying } from './now-playing.js';
 import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
 import { validateFlow } from './show-flow.js';
+import { validateSchedule } from './schedule.js';
 import { cleanSceneParams } from './scene-params.js';
 import { validateAnimations } from './param-animation.js';
 import { validatePlan } from './plan-model.js';
@@ -128,6 +129,7 @@ export async function readShow(text) {
   const animations = validateAnimations(data.animations);
   const plan = validatePlan(data.plan);
   const flow = validateFlow(data.flow);
+  const schedule = validateSchedule(data.schedule);
   const cues = data.cues.map((c) => {
     if (!c || !known(c.scene) || !Number.isInteger(c.seconds) || c.seconds < 1 || c.seconds > 3600)
       throw new Error('Invalid cue or duration.');
@@ -168,6 +170,7 @@ export async function readShow(text) {
     animations,
     plan,
     flow,
+    schedule,
     clockOrigin,
     assets,
   };

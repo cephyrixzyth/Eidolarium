@@ -1,7 +1,7 @@
 // "Follow LTC" for the show clock: listens to an audio input of its own (so it
 // never fights the visuals' audio input) and chases cues from SMPTE LTC.
 import { createLtcDecoder } from './ltc.js';
-import { clockFromAddress, clockLabel } from './show-clock.js';
+import { clockFromAddress, clockLabel, createRateGuess } from './show-clock.js';
 
 export function mountLtcInput(host, { receive, arm, notify }) {
   const row = document.createElement('div');
@@ -66,10 +66,11 @@ export function mountLtcInput(host, { receive, arm, notify }) {
       node = new AudioWorkletNode(owner, 'eidolarium-ltc-tap', { numberOfInputs: 1, numberOfOutputs: 0 });
       source.connect(node);
       const decoder = createLtcDecoder(owner.sampleRate);
+      const guess = createRateGuess();
       node.port.onmessage = (e) => {
         if (attempt !== generation) return;
         for (const f of decoder.push(e.data)) {
-          const clock = clockFromAddress(f, f.fps);
+          const clock = clockFromAddress(f, f.fps, guess);
           if (!clock) continue;
           lastAt = performance.now();
           q('status').textContent = 'LTC ' + clockLabel(clock) + ' · ' + Math.round(f.fps * 100) / 100 + ' fps';

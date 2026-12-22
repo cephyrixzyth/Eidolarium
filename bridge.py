@@ -391,6 +391,17 @@ SACN_PORT = 5568
 SACN_CID = uuid.uuid4().bytes
 
 
+def parse_artnet_timecode(data):
+    """(hours, minutes, seconds, frames, type) of an Art-Net timecode packet, or None.
+    Types: 0 is 24 fps, 1 is 25, 2 is 29.97 drop frame and 3 is 30."""
+    if len(data) < 19 or data[:8] != b"Art-Net\0" or data[8:10] != b"\x00\x97":
+        return None
+    frames, seconds, minutes, hours, kind = data[14:19]
+    if kind > 3 or hours > 23 or minutes > 59 or seconds > 59 or frames >= (24, 25, 30, 30)[kind]:
+        return None
+    return hours, minutes, seconds, frames, kind
+
+
 def artnet_packet(universe, data, sequence=0):
     data = bytes(data[:512])
     if len(data) % 2:
@@ -575,6 +586,11 @@ class Hub:
         self.remote = {"enabled": False, "port": 4864, "error": "", "addresses": []}
         self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "error": "", "frames": 0}
         self.dmx_lock = threading.Lock()
+        # Art-Net timecode from desks on the network, passed on to the studio.
+        self.timecode_in = {"enabled": False, "error": "", "last": ""}
+        self.timecode = None
+        self.timecode_version = 0
+        self.timecode_sock = None
         self.dmx_sock = None
         self.dmx_sock_for = None
         # Universes whose last frame had light in it, blacked out when the launcher stops.
@@ -775,6 +791,10 @@ class Hub:
                     self.failures.clear()
                     # Phones signed in with the old PIN lose their live stream.
                     self.cond.notify_all()
+        timecode = cfg.get("timecode")
+        if isinstance(timecode, dict) and bool(timecode.get("artnet")) != self.timecode_in["enabled"]:
+            self.timecode_in["enabled"] = bool(timecode.get("artnet"))
+            self.restart_timecode()
         remote = cfg.get("remote")
         if isinstance(remote, dict):
             port = remote.get("port")
@@ -805,6 +825,45 @@ class Hub:
         video = cfg.get("video")
         if isinstance(video, dict):
             self.video.configure(video)
+
+    def restart_timecode(self, port=ARTNET_PORT):
+        sock, self.timecode_sock = self.timecode_sock, None
+        if sock:
+            sock.close()
+        self.timecode_in.update(error="", last="")
+        if not self.timecode_in["enabled"] or self.closed:
+            return
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            # Other Art-Net software on this computer may be listening as well.
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.settimeout(1)
+            sock.bind(("0.0.0.0", port))
+        except OSError as exc:
+            self.timecode_in["error"] = "Cannot listen for Art-Net timecode on port %d (%s)." % (port, exc.strerror or exc)
+            return
+        self.timecode_sock = sock
+        threading.Thread(target=self._timecode_loop, args=(sock,), daemon=True).start()
+
+    def _timecode_loop(self, sock):
+        while self.timecode_sock is sock:
+            try:
+                data, sender = sock.recvfrom(2048)
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            code = parse_artnet_timecode(data)
+            if code:
+                with self.cond:
+                    self.timecode = code
+                    self.timecode_version += 1
+                    self.timecode_in["last"] = "%02d:%02d:%02d:%02d from %s" % (*code[:4], sender[0])
+                    self.cond.notify_all()
+
+    def timecode_event(self):
+        hours, minutes, seconds, frames, kind = self.timecode
+        return {"kind": "timecode", "hours": hours, "minutes": minutes, "seconds": seconds, "frames": frames, "type": kind}
 
     def restart_osc(self):
         if self.oscquery:
@@ -996,6 +1055,7 @@ class Hub:
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
             "dmx": dict(self.dmx),
+            "timecode": dict(self.timecode_in),
             "addresses": lan_addresses(),
             "sync": self.tempo_sync.info(),
             "video": self.video.info(),
@@ -1027,6 +1087,8 @@ class Hub:
         self.desktop_audio.close()
         self.osc["enabled"] = False
         self.restart_osc()
+        self.timecode_in["enabled"] = False
+        self.restart_timecode()
         self.remote["enabled"] = False
         self.restart_remote()
         self.out_sock.close()
@@ -1254,7 +1316,7 @@ class StudioApi:
             token = []
             def produce(cursor):
                 if cursor is None:
-                    cursor = (hub.seq, hub.tempo_version, None)
+                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version)
                 lead = hub.leader == token[0]
                 items = []
                 if lead != cursor[2]:
@@ -1266,7 +1328,9 @@ class StudioApi:
                     tempo = hub.tempo_event()
                     if tempo:
                         items.append(tempo)
-                return items, (hub.seq, hub.tempo_version, lead)
+                if lead and hub.timecode_version != cursor[3]:
+                    items.append(hub.timecode_event())
+                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version)
             def opened():
                 token.append(hub.open_studio())
             def closed():

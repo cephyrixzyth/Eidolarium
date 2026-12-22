@@ -6,7 +6,7 @@ import { splitRow } from './marker-import.js';
 import { followMoves } from './show-flow.js';
 
 const CONTROLS = ['intensity', 'scale', 'motion', 'hue'];
-export const COLUMNS = ['cue', 'song', 'name', 'scene', 'scene id', 'starts', 'seconds', 'moves on', 'fade', 'curve', 'transition', 'pre-wait', 'color', 'tempo', 'notes', ...CONTROLS];
+export const COLUMNS = ['cue', 'song', 'name', 'scene', 'scene id', 'starts', 'timecode', 'seconds', 'moves on', 'fade', 'curve', 'transition', 'pre-wait', 'color', 'tempo', 'notes', ...CONTROLS];
 
 const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 // A cell that a spreadsheet would run as a formula is kept as text with a leading apostrophe.
@@ -17,9 +17,9 @@ function cell(v) {
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
-export function cueCsv(cues, { sceneName = () => '', starts = [] } = {}) {
+export function cueCsv(cues, { sceneName = () => '', starts = [], timecode = () => '' } = {}) {
   const rows = cues.map((c, i) => [
-    i + 1, c.song || '', c.label || '', sceneName(c.scene), c.scene, clock(starts[i] || 0), c.seconds,
+    i + 1, c.song || '', c.label || '', sceneName(c.scene), c.scene, clock(starts[i] || 0), timecode(i), c.seconds,
     c.advance || 'timer', c.fade ?? '', c.curve || '', c.transition || '', c.preWait || '', c.color || '', c.bpm ?? '', c.notes || '',
     ...CONTROLS.map((k) => Math.round(c.controls[k] * 1000) / 1000),
   ]);

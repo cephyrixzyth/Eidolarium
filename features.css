@@ -1477,6 +1477,7 @@ button.secondary {
 }
 .cue-opts input.invalid {
   outline: 1px solid #e05a5a;
+}
 
 /* Scene parameters and animations (scene-params-ui.js, param-animation-ui.js) */
 .scene-params-panel {
@@ -1629,4 +1630,29 @@ button.secondary {
   .sp-xy {
     grid-column: auto;
   }
+}
+
+/* Schedule */
+.schedule-row {
+  padding-block: 6px;
+}
+#show-flow-host .schedule-row input[type='text'] {
+  width: 130px;
+}
+.schedule-days {
+  display: inline-flex;
+  gap: 3px;
+}
+.schedule-days button {
+  padding: 5px 7px;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.schedule-days button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--accent);
 }

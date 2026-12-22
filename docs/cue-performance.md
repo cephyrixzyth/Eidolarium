@@ -44,7 +44,7 @@ Give the first cue of each song a name in **Starts the song** under its gear but
 
 ## Edit the list as a spreadsheet
 
-**Save cue sheet** writes the list as a CSV file with songs, names, scenes, start times, lengths, fades, notes and the four live controls. Edit it in a spreadsheet and read it back with **Import markers**. A row whose *cue* number is in the current list keeps that cue's messages, jump and other settings, so you can reorder rows freely; rows without a number are new cues. *starts* is only for reading. Cells that make no sense are reported and skipped. **Undo** brings back the old list.
+**Save cue sheet** writes the list as a CSV file with songs, names, scenes, start times, lengths, fades, notes and the four live controls. Edit it in a spreadsheet and read it back with **Import markers**. A row whose *cue* number is in the current list keeps that cue's messages, jump and other settings, so you can reorder rows freely; rows without a number are new cues. *starts* and *timecode* (the address where the cue begins, at the rate in *Settings › Timecode*) are only for reading. Cells that make no sense are reported and skipped. **Undo** brings back the old list.
 
 ## Check every cue before the show
 
@@ -58,6 +58,21 @@ node tools/run-through.cjs show.eidolarium.json --json report.json --gpu
 ```
 
 It needs Playwright (`npm install playwright`). Without `--gpu` it draws on the processor, which is much slower than a show computer.
+
+## Open and close on a schedule
+
+**Schedule** on the Cue list runs an installation or venue without an operator.
+
+1. Click **Add a time** for each opening and closing. Write a time such as `19:30`, or `sunrise`, `sunset`, `sunset+30` or `sunrise-15` (minutes). Press the days it applies to.
+2. Choose what happens: start the show (or one song or cue, by name), take a cue, or close. Closing fades to black and stops the list.
+3. For sunrise and sunset, enter the place in degrees; south and west are negative.
+4. To follow a venue calendar, use **Import a calendar (ICS)**. Each event starts at its time and closes at its end. An event named like a song or cue plays that one, and any other name plays the whole list. Import the file again when the calendar changes.
+5. Set **Projectors on** to the minutes your projectors need. The ones saved under *Settings › Projectors (PJ-Link)* are switched on that long before a start with their shutters closed, opened at the start, and put in standby after closing. At 0 they are left alone.
+6. Tick **Run the schedule on this computer**. The times are saved with the show, but this switch belongs to the computer, so opening the show elsewhere switches nothing on.
+
+The line above the times lists what comes next. If the studio opens in the middle of a planned show, it starts at once. Keep the studio tab open and the computer awake; Eidolarium does not wake or shut down the computer. With several studio tabs, only the one in charge runs the schedule.
+
+**Play log** records every cue with its start, end, song, scene and number of open outputs, as proof of play. It stays in this browser and keeps the last 50,000 entries. **Save CSV** writes it out.
 
 ## Undo cue list changes
 
@@ -76,8 +91,8 @@ The timeline above the cue rows draws each cue as a block as wide as its hold. T
 
 Open **Show clock** on the Cue list. Enter **Elapsed seconds** and click **Locate cue**. For a list with 20-second holds, 24.5 seconds takes the second cue at 4.5 seconds into its hold. Locations follow the displayed cue order. Entering a time beyond the final hold keeps the current cue.
 
-To follow a DAW or other show controller, connect its MIDI input in **Live stage → MIDI controller**. Set **Show start timecode** to the address of the first cue, such as **01:00:00:00**, then enable **Follow MIDI timecode**. The show file saves the start address. The operator arms the input again after reopening a show.
+To follow a DAW or other show controller, connect its MIDI input in **Live stage → MIDI controller**. Set **Show start timecode** to the address of the first cue, such as **01:00:00:00**, then enable **Follow timecode**. The show file saves the start address. The operator arms the input again after reopening a show.
 
-The receiver reads forward and reverse MIDI quarter-frame sequences at 24, 25, 29.97 drop-frame and 30 fps. It compensates for the two frames used to transmit an address and follows cuts or relocates across midnight. Each valid address chooses the cue, updates its remaining time and locates the deck playhead. A stateful simulation keeps its own evolving particle or feedback history. If timecode stops, the cue timer holds its position while the artwork continues. **Go**, **Cut next**, a manual take or **Locate cue** returns control to the operator.
+The receiver reads forward and reverse MIDI quarter-frame sequences at 24, 25, 29.97 drop-frame and 30 fps. It compensates for the two frames used to transmit an address and follows cuts or relocates across midnight. Each valid address chooses the cue, updates its remaining time and locates the deck playhead. A stateful simulation keeps its own evolving particle or feedback history. If timecode stops, the cue timer holds its position while the artwork continues, or carries on first for the time set in *Settings › Timecode*. **Go**, **Cut next**, a manual take or **Locate cue** returns control to the operator.
 
-A DAW can send quarter frames through a virtual MIDI input on the same computer. This workflow uses standard MIDI input messages. Audio LTC and MIDI full-frame SysEx require conversion to running MTC quarter frames.
+A DAW can send quarter frames through a virtual MIDI input on the same computer. This workflow uses standard MIDI input messages. LTC from an audio input, Art-Net timecode and sending timecode are covered in the [performing guide](performing.md#timecode). MIDI full-frame SysEx messages are not read.

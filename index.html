@@ -394,9 +394,10 @@
                 <label>Elapsed seconds<input id="cue-position" type="number" min="0" step="any" value="0"></label>
                 <button id="cue-locate" class="secondary">Locate cue</button>
                 <label>Show start timecode<input id="cue-clock-origin" type="text" value="00:00:00:00" maxlength="11" spellcheck="false"></label>
-                <label><input id="cue-chase" type="checkbox"> Follow timecode (MIDI or LTC)</label>
+                <label><input id="cue-chase" type="checkbox"> Follow timecode (MIDI, LTC or Art-Net)</label>
               </div>
               <p id="cue-clock-state"></p>
+              <div id="timecode-out" class="cue-settings"></div>
             </details>
             <details class="cue-rehearsal" id="cue-rehearsal">
               <summary>Rehearsal log</summary>
