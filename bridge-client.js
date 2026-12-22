@@ -19,7 +19,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
       outHost: v['bridge.oscOutHost'],
       outPort: v['bridge.oscOutPort'],
     },
-    remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'] },
+    remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'], secure: !!v['bridge.remoteSecure'] },
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '' },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off' },
@@ -30,7 +30,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
       mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
     },
-    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], name: v['video.name'] || 'Eidolarium' },
+    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], webcam: !!v['video.webcam'], name: v['video.name'] || 'Eidolarium' },
   };
 }
 
@@ -92,6 +92,9 @@ export function routeCommand(cmd, api) {
     case 'media':
       if (!api.media || typeof cmd.id !== 'string') return 'Unknown command.';
       return api.media(cmd);
+    case 'phoneCamera':
+      if (!api.phoneCamera || typeof cmd.id !== 'string' || typeof cmd.sdp !== 'string') return 'Unknown command.';
+      return api.phoneCamera(cmd);
     case 'nudge':
       if (!api.nudge) return 'Unknown command.';
       return api.nudge(cmd.dx, cmd.dy, cmd.px, cmd.corner ?? null);

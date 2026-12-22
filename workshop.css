@@ -364,7 +364,18 @@
   gap: 12px;
 }
 .capture-settings div {
+  flex-wrap: wrap;
   margin-top: 6px;
+}
+.capture-settings .stream-status {
+  flex-basis: 100%;
+  margin: 0;
+}
+.capture-settings .stream-status:empty {
+  display: none;
+}
+.stream-status[data-state='live'] {
+  color: var(--ink);
 }
 .ws-export {
   padding: 10px 15px;

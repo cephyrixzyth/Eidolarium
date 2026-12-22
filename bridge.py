@@ -28,6 +28,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import secrets
 import select
 import socket
@@ -50,6 +51,9 @@ import legacy
 import ptz
 import watch
 from ai_bridge import Budget, chat
+import stream_out
+import tls_cert
+from tls_server import TlsServer
 from ai_media import MAX_START, make_picture
 from media_search import MediaSearch
 from accounts import AccountError, device_name
@@ -634,7 +638,7 @@ class Hub:
         self.accounts = None
         self.failures = {}
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
-        self.remote = {"enabled": False, "port": 4864, "error": "", "addresses": []}
+        self.remote = {"enabled": False, "port": 4864, "secure": False, "error": "", "addresses": []}
         self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "error": "", "frames": 0}
         self.dmx_lock = threading.Lock()
         # Art-Net timecode from desks on the network, passed on to the studio.
@@ -671,6 +675,9 @@ class Hub:
         self.tempo_version = 0
         self.tempo_sync = TempoSync(self.set_tempo_report)
         self.video = VideoOut()
+        self.stream_out = stream_out.StreamOut()
+        # Phones that offer their camera, and the studio's answers.
+        self.camera_answers = {}
         self.video_in = NdiInput()
         self.share_in = share_inputs()
         self.audio_in = NdiInput(audio=True)
@@ -751,6 +758,43 @@ class Hub:
             self.take_phone_media(mid)
             return None
         return mid
+
+    def offer_camera(self, sdp, name, timeout=20.0):
+        """Pass a phone's camera offer to the studio in charge and wait for its answer."""
+        cid = secrets.token_hex(8)
+        with self.cond:
+            if not self.studio_streams:
+                return {"error": "Eidolarium is not open on the computer."}
+            self.camera_answers[cid] = None
+            self.seq += 1
+            self.commands.append((self.seq, {"type": "phoneCamera", "id": cid, "name": name, "sdp": sdp, "source": "remote"}))
+            self.cond.notify_all()
+            deadline = time.monotonic() + timeout
+            while self.camera_answers.get(cid) is None and not self.closed:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self.cond.wait(left)
+            return self.camera_answers.pop(cid, None) or {"error": "Eidolarium did not answer. Try again."}
+
+    def answer_camera(self, data, address):
+        """The studio's answer. A browser hides its own address behind a .local
+        name that phones often cannot look up; `address` is what the launcher
+        knows it by, when the studio runs on this computer."""
+        data = data if isinstance(data, dict) else {}
+        cid, sdp, error = data.get("id"), data.get("sdp"), data.get("error")
+        if isinstance(sdp, str) and sdp.startswith("v=0") and len(sdp) <= stream_out.SDP_LIMIT:
+            answer = {"sdp": sdp, "local": address}
+        elif isinstance(error, str) and error:
+            answer = {"error": error[:200]}
+        else:
+            return False
+        with self.cond:
+            if not isinstance(cid, str) or cid not in self.camera_answers:
+                return False
+            self.camera_answers[cid] = answer
+            self.cond.notify_all()
+        return True
 
     def take_phone_media(self, mid):
         with self.cond:
@@ -905,7 +949,9 @@ class Hub:
             port = remote.get("port")
             port = port if isinstance(port, int) and 1024 <= port <= 65535 and port != self.studio_port else 4864
             enabled = bool(remote.get("enabled"))
-            if enabled != self.remote["enabled"] or port != self.remote["port"]:
+            secure = remote.get("secure") is True
+            if enabled != self.remote["enabled"] or port != self.remote["port"] or secure != self.remote["secure"]:
+                self.remote["secure"] = secure
                 self.remote["port"] = port
                 self.remote["enabled"] = enabled
                 self.restart_remote()
@@ -1053,12 +1099,18 @@ class Hub:
         if not self.remote["enabled"] or self.closed:
             return
         try:
+            tls = ca = None
+            if self.remote["secure"]:
+                # The same certificates as the studio's own HTTPS, so one install covers both.
+                cert, key, ca = tls_cert.ensure_self_signed(tls_cert.default_folder())
+                tls, ca = tls_cert.server_context(cert, key), ca.read_bytes()
             server = RemoteServer(("0.0.0.0", self.remote["port"]), RemoteHandler, self)
+            server.tls, server.ca_pem = tls, ca
         except OSError as exc:
             self.remote["error"] = "Cannot open the remote on port %d (%s)." % (self.remote["port"], exc.strerror or exc)
             return
         self.remote_server = server
-        self.remote["addresses"] = ["http://%s:%d/" % (ip, self.remote["port"]) for ip in lan_addresses()]
+        self.remote["addresses"] = ["%s://%s:%d/" % ("https" if tls else "http", ip, self.remote["port"]) for ip in lan_addresses()]
         threading.Thread(target=server.serve_forever, daemon=True).start()
 
     def dmx_socket(self):
@@ -1196,6 +1248,7 @@ class Hub:
             "addresses": lan_addresses(),
             "sync": self.tempo_sync.info(),
             "video": self.video.info(),
+            "stream": self.stream_out.info(),
         }
 
     def check_pin(self, ip, pin):
@@ -1216,6 +1269,7 @@ class Hub:
         self.closed = True
         self.tempo_sync.stop()
         self.video.close()
+        self.stream_out.close()
         self.video_in.close()
         for receiver in self.share_in.values():
             receiver.close()
@@ -1686,6 +1740,24 @@ class StudioApi:
             send_json(self, hub.send_cue_osc(read_json(self)))
         elif method == "POST" and path == "/api/mqtt":
             send_json(self, hub.live_data.publish(read_json(self)))
+        elif method == "POST" and path == "/api/stream-start":
+            send_json(self, hub.stream_out.start(read_json(self)))
+        elif method == "POST" and path == "/api/stream-data":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            data = read_body(self, stream_out.CHUNK_LIMIT)
+            session = (query.get("session") or [""])[0]
+            if data is None or not session.isdigit():
+                send_json(self, {"ok": False, "error": "Expected a piece of the stream."}, 400)
+            else:
+                send_json(self, hub.stream_out.feed(int(session), data))
+        elif method == "POST" and path == "/api/stream-stop":
+            read_json(self)
+            send_json(self, hub.stream_out.stop())
+        elif method == "POST" and path == "/api/whip":
+            send_json(self, stream_out.whip(read_json(self)))
+        elif method == "POST" and path == "/api/camera-answer":
+            local = ipaddress.ip_address(self.client_address[0]).is_loopback
+            send_json(self, {"ok": hub.answer_camera(read_json(self), local)})
         elif method == "POST" and path == "/api/frame":
             self.receive_frame(hub)
         elif method == "POST" and path == "/api/ptz":
@@ -1791,8 +1863,15 @@ class StudioApi:
         send_json(self, {"ok": True, "active": hub.video.active()})
 
 
-class RemoteServer(http.server.ThreadingHTTPServer):
-    daemon_threads = True
+def with_address(sdp, address):
+    """The SDP with browser-made .local host names replaced by a real address."""
+    if not address:
+        return sdp
+    return re.sub(r"(?m)^(a=candidate:\S+ \d+ \S+ \d+ )[0-9a-fA-F-]+\.local ", lambda m: m.group(1) + address + " ", sdp)
+
+
+class RemoteServer(TlsServer):
+    ca_pem = None
 
     def __init__(self, address, handler, hub):
         self.hub = hub
@@ -1861,6 +1940,12 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if path in ("/", "/index.html"):
             return self.static("control.html")
+        if path == "/" + tls_cert.CA_FILE and self.server.ca_pem:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-x509-ca-cert")
+            self.send_header("Content-Length", str(len(self.server.ca_pem)))
+            self.end_headers()
+            return self.wfile.write(self.server.ca_pem)
         if path.lstrip("/") in REMOTE_FILES:
             return self.static(path.lstrip("/"))
         if not path.startswith("/api/"):
@@ -1919,8 +2004,27 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         mid = self.server.hub.add_phone_media(data, mime, name, layer, (query.get("show") or ["0"])[0] == "1")
         return send_json(self, {"ok": bool(mid)}, 200 if mid else 400)
 
+    def receive_camera(self):
+        """A phone offers its camera: the studio's answer goes back to it."""
+        data = read_json(self)
+        data = data if isinstance(data, dict) else {}
+        sdp, name = data.get("sdp"), data.get("name")
+        if not isinstance(sdp, str) or not sdp.startswith("v=0") or len(sdp) > stream_out.SDP_LIMIT:
+            return send_json(self, {"error": "Expected a camera offer."}, 400)
+        name = "".join(c for c in name if c.isprintable())[:40].strip() if isinstance(name, str) else ""
+        answer = self.server.hub.offer_camera(with_address(sdp, self.client_address[0]), name or "Phone")
+        if "sdp" not in answer:
+            return send_json(self, {"error": answer["error"]}, 503)
+        # The studio on this computer is found at the address the phone already uses.
+        here = self.connection.getsockname()[0] if answer["local"] else None
+        return send_json(self, {"sdp": with_address(answer["sdp"], here)})
+
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/camera":
+            if not self.pin_ok():
+                return self.refused()
+            return self.receive_camera()
         if path == "/api/sign-in":
             return self.sign_in()
         if path == "/api/sign-out":

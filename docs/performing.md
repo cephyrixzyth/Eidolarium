@@ -243,7 +243,7 @@ Open **Text and lyrics** under the performance panel on the Live stage. Type a l
 
 ## Live video sources
 
-In a Media layer with the **Live camera or screen** source, a menu above **Enable camera** lists the attached cameras plus **Screen, window or tab**. Screen capture lets another app, a slide deck or a browser tab become a layer, the same idea as Hydra's screen source.
+In a Media layer with the **Live camera or screen** source, a menu above **Enable camera** lists the attached cameras plus **Screen, window or tab** and phones that send their camera through the [phone remote](control-bridge.md#phone-and-tablet-remote). Screen capture lets another app, a slide deck or a browser tab become a layer, the same idea as Hydra's screen source.
 
 ## Gamepad
 
@@ -315,6 +315,18 @@ To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Sen
 
 *Settings › Stills and recording* adds a **format** (automatic WebM, VP9, AV1 or MP4 H.264 where the browser can encode it, falling back to automatic otherwise), a **recording size** (program, half, 720p, 1080p or 2160p height) and a **file name pattern** with an optional date and time.
 
+## Live streaming
+
+**Go live**, next to *Record program* on the Live stage, sends the program and the selected sound input to a streaming service. Fill in *Settings › Live streaming* first:
+
+| Stream over | For | Needs |
+| --- | --- | --- |
+| RTMP | YouTube, Twitch, Facebook and most services: copy the server address and the stream key from the service | ffmpeg on the computer that runs `launch.py` (Windows: `winget install ffmpeg`), or its path in `EIDOLARIUM_FFMPEG` |
+| SRT | Venue and broadcast servers. The stream key becomes the stream id | ffmpeg |
+| WHIP | OBS, MediaMTX, Cloudflare and Twitch over WebRTC, usually less than a second late | Nothing extra |
+
+The key stays in this browser and is not saved in the show, but it is part of a settings file you export. Without a sound input the stream carries silence (WHIP: no sound track). If the connection drops, Eidolarium tries again five times over about a minute. A wrong address or key is reported at once. Streaming encodes the picture twice for RTMP and SRT, so check *This computer* in Settings before a long show, and keep the studio tab in front.
+
 ## Shadertoy import
 
 In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Eidolarium wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Keep the original author's credit and licence: Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise.
@@ -323,7 +335,7 @@ Shaders with buffers come in as a Shadertoy JSON export (the format the Shaderto
 
 ## Eidolarium into OBS, Zoom, streams and NDI
 
-Eidolarium can send NDI, Spout and Syphon itself through the launcher; see [Sharing the picture with other video software](integrations.md#sharing-the-picture-with-other-video-software). OBS is still the route into Zoom, Teams, Meet and streams, and works without installing anything in Eidolarium:
+Eidolarium can send NDI, Spout and Syphon and act as a camera itself through the launcher; see [Sharing the picture with other video software](integrations.md#sharing-the-picture-with-other-video-software). It can also [stream](#live-streaming) without OBS. OBS works too, without installing anything in Eidolarium:
 
 1. Open a projector window (**O**) or use **Present here** in a browser window without fullscreen.
 2. In OBS, add a **Window Capture** (macOS: *macOS Screen Capture* with the window) of that projector window. Crop the title bar if needed.

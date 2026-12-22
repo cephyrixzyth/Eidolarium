@@ -345,6 +345,7 @@
         localStorage.removeItem(TOKEN_KEY);
       } catch {}
     }
+    if (forget) stopCamera('');
     $('app').hidden = true;
     $('login').hidden = false;
     $('login-error').textContent = message || '';
@@ -391,6 +392,98 @@
       button.textContent = 'Send';
     }
   });
+
+  // Phone camera: straight to the studio over WebRTC. The launcher only passes
+  // the two connection descriptions along.
+  let camera = null;
+  function cameraName() {
+    const ua = navigator.userAgent;
+    return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : (/; ([^;)]+?)(?: Build[^)]*)?\)/.exec(ua) || [])[1]?.slice(0, 40) || 'Phone';
+  }
+  function stopCamera(text) {
+    const old = camera;
+    camera = null;
+    if (old) {
+      old.peer?.close();
+      old.stream?.getTracks().forEach((t) => t.stop());
+      old.lock?.release?.().catch(() => {});
+    }
+    $('camera-view').srcObject = null;
+    $('camera-view').hidden = true;
+    $('camera-start').textContent = 'Start';
+    $('camera-start').setAttribute('aria-pressed', 'false');
+    $('camera-status').textContent = text || '';
+  }
+  async function startCamera() {
+    const mine = (camera = {});
+    const alive = () => camera === mine;
+    $('camera-start').textContent = 'Stop';
+    $('camera-start').setAttribute('aria-pressed', 'true');
+    $('camera-status').textContent = 'Connecting…';
+    try {
+      const height = Number($('camera-size').value);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: $('camera-side').value, height: { ideal: height }, width: { ideal: Math.round((height * 16) / 9) }, frameRate: { ideal: 30 } },
+      });
+      if (!alive()) return stream.getTracks().forEach((t) => t.stop());
+      mine.stream = stream;
+      $('camera-view').srcObject = stream;
+      $('camera-view').hidden = false;
+      $('camera-view').play().catch(() => {});
+      const peer = (mine.peer = new RTCPeerConnection());
+      // Closing this channel tells the studio at once that the camera stopped.
+      peer.createDataChannel('eidolarium-camera');
+      for (const track of stream.getVideoTracks()) {
+        track.onended = () => alive() && stopCamera('The camera stopped.');
+        peer.addTrack(track, stream);
+      }
+      peer.onconnectionstatechange = () => {
+        if (!alive()) return;
+        if (peer.connectionState === 'connected') $('camera-status').textContent = 'Sending. In Eidolarium, choose this phone under Live video.';
+        else if (peer.connectionState === 'failed') stopCamera('The connection was lost. Phone and computer must be on the same network.');
+      };
+      await peer.setLocalDescription(await peer.createOffer());
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 2500);
+        peer.onicegatheringstatechange = () => {
+          if (peer.iceGatheringState !== 'complete') return;
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      if (!alive()) return;
+      const r = await fetch('/api/camera', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth() },
+        body: JSON.stringify({ sdp: peer.localDescription.sdp, name: cameraName() }),
+      });
+      if (!alive()) return;
+      if (r.status === 401) {
+        stopCamera('');
+        return logout(refusedText());
+      }
+      const answer = await r.json();
+      if (!r.ok) return stopCamera(answer.error || 'Eidolarium did not accept the camera.');
+      await peer.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
+      // A sleeping screen stops the camera.
+      navigator.wakeLock?.request('screen').then((lock) => (alive() ? (mine.lock = lock) : lock.release())).catch(() => {});
+    } catch (e) {
+      if (!alive()) return;
+      stopCamera(e.name === 'NotAllowedError' ? 'Camera access was refused. Allow it for this page in the browser.' : 'The camera could not start. ' + e.message);
+    }
+  }
+  $('camera-start').addEventListener('click', () => (camera ? stopCamera('') : startCamera()));
+  for (const id of ['camera-side', 'camera-size'])
+    $(id).addEventListener('change', () => {
+      if (!camera) return;
+      stopCamera('');
+      startCamera();
+    });
+  if (!navigator.mediaDevices?.getUserMedia) {
+    $('camera-start').disabled = true;
+    $('camera-note').textContent = 'Phones only share their camera with a secure page. Turn on Secure remote (HTTPS) in Eidolarium under Settings › Remote control and OSC, then open the new address.';
+  }
 
   // Phone sensors: tilt and compass from the motion sensors, and the touch pad,
   // sent at most 15 times a second as values 0..1.

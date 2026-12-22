@@ -354,11 +354,71 @@ class SyphonOutput:
         self.size = (0, 0)
 
 
+class WebcamOutput:
+    """The program as a camera other apps can choose (Zoom, Teams, OBS, a browser)."""
+
+    label = "Virtual camera"
+
+    def __init__(self, module=None):
+        self.module = module
+        self.np = None
+        self.sender = None
+        self.shape = None
+        self.tried = -60.0
+        self.error = ""
+        self.receivers = 0
+
+    def available(self):
+        if self.module is None:
+            try:
+                import pyvirtualcam  # type: ignore
+                self.module = pyvirtualcam
+            except Exception:
+                self.error = "The virtual camera needs the pyvirtualcam module: run  py -3 -m pip install pyvirtualcam  and restart Eidolarium."
+                return False
+        return True
+
+    def open(self, name):
+        # The camera needs a picture size, so it opens with the first frame.
+        return self.available()
+
+    def send(self, frame, width, height, fps):
+        if self.module is None:
+            return
+        shape = (width, height, fps)
+        if self.shape != shape:
+            self.close()
+            if time.monotonic() - self.tried < 5:
+                return
+            try:
+                self.sender = self.module.Camera(width=width, height=height, fps=fps)
+            except Exception as exc:
+                self.tried = time.monotonic()
+                self.error = ("The virtual camera could not start (%s). It needs OBS Studio's virtual camera on Windows "
+                              "and macOS, or v4l2loopback on Linux." % exc)
+                return
+            self.shape, self.error, self.tried = shape, "", -60.0
+        if self.np is None:
+            import numpy  # type: ignore  # Comes with pyvirtualcam.
+            self.np = numpy
+        picture = self.np.frombuffer(frame, dtype=self.np.uint8).reshape(height, width, 4)
+        self.sender.send(self.np.ascontiguousarray(picture[:, :, :3]))
+
+    def close(self):
+        if self.sender:
+            try:
+                self.sender.close()
+            except Exception:
+                pass
+        self.sender = None
+        self.shape = None
+
+
 class VideoOut:
     """Keeps the newest frame and hands it to every enabled output on one thread."""
 
     def __init__(self, outputs=None):
-        self.outputs = outputs or {"ndi": NdiOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput()}
+        self.outputs = outputs or {"ndi": NdiOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput(), "webcam": WebcamOutput()}
         self.enabled = {k: False for k in self.outputs}
         self.name = "Eidolarium"
         self.cond = threading.Condition()

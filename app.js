@@ -95,6 +95,8 @@ import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
+import { answerPhone } from './phone-camera.js';
+import { createStreamOut, mountStreamButton } from './stream-out.js';
 import { receivePhoneMedia, stillToVideo } from './phone-media.js';
 import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { mountControlSurface } from './control-surface-ui.js';
@@ -804,7 +806,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, body, lights, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, body, lights, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -3505,6 +3507,7 @@ function bind() {
       remote?.dispose();
       workshop?.dispose();
       recording?.dispose();
+      streamOut?.dispose();
       presetBrowser?.dispose();
       midi?.dispose();
       local?.dispose();
@@ -3598,6 +3601,7 @@ const sideParts = [
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
   ['Recording', () => recording?.render()],
+  ['Live streaming', (stamp) => streamOut?.frame(stamp)],
   ['Video sharing', (stamp) => videoShare?.frame(stamp)],
   ['Lights', () => lights?.frame(performance.now())],
   ['Body tracking', (stamp) => body?.tick(stamp)],
@@ -4748,6 +4752,10 @@ function mountConnections() {
       }).catch((e) => notify('Could not add ' + cmd.name + ' from the phone. ' + e.message));
       return '';
     },
+    phoneCamera(cmd) {
+      answerPhone(cmd, { post: bridge.post, notify }).catch((e) => notify('A phone camera could not connect. ' + e.message));
+      return '';
+    },
     nudge: (dx, dy, px, corner) => (projection ? projection.nudgeCorner(dx, dy, px, corner) : 'Projection mapping is not ready.'),
     // Clip layers from OSC, REST or the MCP server; returns an error message or ''.
     clip(layer, slot) {
@@ -4804,6 +4812,15 @@ function mountConnections() {
     bridge,
     program: preview,
     region: (which) => (which === 'all' ? null : projection.sourceRegion(which === 'selected' ? undefined : Number(which) - 1)),
+  });
+  let streamButton = null;
+  streamOut = createStreamOut({ settings, bridge, getCanvas: () => preview, input: signal, notify, onChange: () => streamButton?.show() });
+  streamButton = mountStreamButton({
+    button: $('stream-live'),
+    line: $('stream-status'),
+    stream: streamOut,
+    notify,
+    openSettings: () => (location.hash = '#settings'),
   });
   const status = addSettingsPanel(host, {
     id: 'bridge-status',
