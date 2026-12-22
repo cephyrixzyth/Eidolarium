@@ -78,6 +78,8 @@ import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
 import { receivePhoneMedia } from './phone-media.js';
 import { recordCanvas, sampleSeconds } from './live-sampler.js';
+import { STEMS } from './stems.js';
+import { STRUCTURE_KEYS } from './music-structure.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
 import { createActionLog } from './action-log.js';
@@ -1739,9 +1741,16 @@ function stepScene(direction, fade) {
   selectScene(next, DEFAULTS, fade);
   stopSequence();
 }
+function syncStems() {
+  const labels = Object.fromEntries(STEMS);
+  const names = signal.stems.map((s) => labels[s.stem]);
+  $('stems-status').textContent = names.length ? 'Following stems: ' + names.join(', ').toLowerCase() + '.' : '';
+  $('clear-stems').hidden = !names.length;
+}
 function syncInput() {
   $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode;
   $('track-tools').hidden = signal.mode !== 'track';
+  syncStems();
   if (signal.mode !== 'url' && $('audio-source').value !== 'url') $('audio-url-input').hidden = true;
   audioControls?.sync();
 }
@@ -2395,6 +2404,24 @@ function bind() {
     }
     syncInput();
     dirty = true;
+  };
+  $('add-stems').onclick = () => $('stem-files').click();
+  $('clear-stems').onclick = () => {
+    signal.clearStems();
+    syncStems();
+  };
+  $('stem-files').onchange = async () => {
+    const files = [...$('stem-files').files];
+    $('stem-files').value = '';
+    if (!files.length) return;
+    $('stems-status').textContent = 'Reading stems…';
+    try {
+      const problems = await signal.addStems(files);
+      if (problems.length) notify('Stems: ' + problems.join('; ') + '.');
+    } catch (e) {
+      notify('Stems: ' + e.message);
+    }
+    syncStems();
   };
   // Keyboard shortcuts are configurable and handled in local-stage.js.
   window.addEventListener('hashchange', navigate);
@@ -3187,6 +3214,7 @@ function remoteScenes() {
     .map((p) => ({ id: p.id, name: p.name }));
 }
 const level2 = (x) => (Number.isFinite(x) ? Math.round(Math.min(1, Math.max(0, x)) * 100) / 100 : 0);
+const BRIDGE_AUDIO = ['level', 'bass', 'mid', 'treble', 'hit', 'kick', 'snare', 'hat', 'sub', 'lowMid', 'highMid', 'air', ...STRUCTURE_KEYS];
 function bridgeState() {
   const v = perf.values();
   return {
@@ -3207,7 +3235,7 @@ function bridgeState() {
     crossfader: Math.round(perf.crossfader() * 1000) / 1000,
     macros: perf.macros(),
     audio: lastAudio
-      ? { level: level2(lastAudio.level), bass: level2(lastAudio.bass), mid: level2(lastAudio.mid), treble: level2(lastAudio.treble), hit: level2(lastAudio.hit), kick: level2(lastAudio.kick), snare: level2(lastAudio.snare), hat: level2(lastAudio.hat), sub: level2(lastAudio.sub), lowMid: level2(lastAudio.lowMid), highMid: level2(lastAudio.highMid), air: level2(lastAudio.air) }
+      ? Object.fromEntries(BRIDGE_AUDIO.map((k) => [k, level2(lastAudio[k])]))
       : null,
     beatsPerBar: v['tempo.beatsPerBar'] || 4,
     beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,

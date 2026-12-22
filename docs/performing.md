@@ -64,6 +64,18 @@ LFOs can also follow four fixed bands that do not move with the crossovers: **su
 
 **Drum triggers:** besides the general hit, the studio listens for the **kick** (40 to 120 Hz), the **snare** (its 180 to 280 Hz body together with its 1.5 to 5 kHz crack) and the **hi-hat** (7 to 14 kHz). Each jumps to 1 on a hit and decays. Use them as LFO shapes (*Follow kick drum*), as sources on the Performance panel (link **Kick drum** to *Next cue* to change on every kick, or **Hi-hat** to a strobe), and over OSC (`/eidolarium/audio/kick`, `snare`, `hat`). They share the **hit detection** threshold. They are estimates from the mixed signal, so a busy mix with a lot of low synth can fire the kick between drum hits; raise the threshold if it does.
 
+**Music structure:** the studio also estimates what the music is made of and where it is going. Use these wherever the drums are offered: LFO shapes, sources on the Performance panel, audio triggers and OSC feedback.
+
+- **Percussive sound** and **held notes** split each moment into hits and sustained tones.
+- **Drums**, **bass line** and **voice and lead** are built from that split. They are estimates, not separated tracks: a synth lead in the vocal range counts as voice.
+- **Build-up** rises while the music gets brighter and busier and the low end thins out. Link it to scale or strobe rate to wind the picture up with the track.
+- **Drop** jumps to 1 when the low end comes back after a build-up or a break, then fades over a second or two. In *Audio triggers*, *Drop* with *Next cue* changes the scene on the drop.
+- **Section change** jumps to 1 when the balance of the sound settles into something new, at most every 8 seconds.
+
+Build-ups are read from the last few seconds, so they need about 6 seconds of music first, and a quiet or unusual arrangement can be missed.
+
+**Stems:** when you play a *Local audio file* and have its stems, press **Add stems…** under the player and pick the files. The names say which is which (*drums*, *bass*, *vocals* or *vox*). Their real levels then replace the three estimates and follow the play position. The stems themselves are not played, and they are forgotten when you choose another track.
+
 **Delay audio reactions** (*Settings › Audio response*, 0 to 500 ms) makes the visuals react later, for rooms where the sound is heard after the picture is seen (delay towers, a long wireless chain, a delayed stream). For the opposite case, a projector or LED processor that shows the picture late, use **Picture runs late by** under *Tempo*: beat-synced cue changes, the autopilot, clip launches on the beat and the beat ramps run that much early, so they land on the beat in the room.
 
 Shaders (ISF, Shadertoy and the Shader Lab) can read two more audio textures without declaring them:

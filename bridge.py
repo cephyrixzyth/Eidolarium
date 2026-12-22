@@ -323,7 +323,8 @@ def state_messages(state, previous):
 # The largest clip grid (clip-layers.js MAX_CLIP_LAYERS / MAX_CLIP_SLOTS).
 MAX_CLIP_LAYERS = 32
 MAX_CLIP_SLOTS = 32
-AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air")
+AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
+                  "percussive", "harmonic", "drums", "bassline", "voice", "build", "drop", "section")
 # Keys that change many times a second; a change in only these does not wake state readers.
 LIVE_KEYS = ("audio", "beat")
 

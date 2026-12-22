@@ -37,7 +37,8 @@ BUTTONS = (
     ("fade", "Fade to black and back"), ("strobe", "Strobe on or off"), ("autopilot", "Autopilot on or off"),
     ("tap", "Tap tempo"),
 )
-AUDIO = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air")
+AUDIO = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
+         "percussive", "harmonic", "drums", "bassline", "voice", "build", "drop", "section")
 READ, WRITE, READ_WRITE = 1, 2, 3
 
 
