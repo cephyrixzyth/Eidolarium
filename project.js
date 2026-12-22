@@ -7,6 +7,7 @@ import { validateClipGrid } from './clip-layers.js';
 import { validateNotes } from './notes.js';
 import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
+import { validateFlow } from './show-flow.js';
 import { validatePlan } from './plan-model.js';
 import { PRESETS } from './synth.js';
 import { DISTANCE_PRESET } from './distance-field.js';
@@ -118,6 +119,7 @@ export async function readShow(text) {
   const audioTriggers = validateTriggers(data.audioTriggers);
   const sequencer = validateSequencer(data.sequencer);
   const plan = validatePlan(data.plan);
+  const flow = validateFlow(data.flow);
   const cues = data.cues.map((c) => {
     if (!c || !known(c.scene) || !Number.isInteger(c.seconds) || c.seconds < 1 || c.seconds > 3600)
       throw new Error('Invalid cue or duration.');
@@ -153,6 +155,7 @@ export async function readShow(text) {
     audioTriggers,
     sequencer,
     plan,
+    flow,
     clockOrigin,
     assets,
   };

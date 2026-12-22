@@ -1357,3 +1357,58 @@ button.secondary {
 .multiview-grid.checker canvas {
   background: repeating-conic-gradient(#2a2a2a 0 25%, #4a4a4a 0 50%) 0 0 / 16px 16px;
 }
+
+/* Show flow: setlist, running order, stage display and the run-through check */
+.setlist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 15px 12px;
+}
+.setlist button[aria-current='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#show-flow-host details {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+#show-flow-host summary {
+  cursor: pointer;
+  width: max-content;
+}
+#show-flow-host input[type='number'],
+#show-flow-host input[type='text'] {
+  width: 74px;
+  padding: 7px 9px;
+  color: var(--ink);
+  background: var(--input, #222723);
+  border: 1px solid var(--control-line, #6b7466);
+  border-radius: 4px;
+}
+#show-flow-host input.stage-message {
+  flex: 1;
+  min-width: 180px;
+}
+.run-report {
+  margin: 0 15px;
+  padding: 10px;
+  max-height: 320px;
+  overflow: auto;
+  font: 12px/1.5 var(--mono, ui-monospace, monospace);
+  background: var(--input, #222723);
+  border: 1px solid var(--line);
+}
+.cue-row.grouped {
+  margin-left: 28px;
+}
+.cue-row.called > :not(.cue-opts) {
+  opacity: 0.75;
+}
+.cue-song {
+  color: var(--accent);
+  font-size: 12px;
+}
+.cue-opts input.invalid {
+  outline: 1px solid #e05a5a;
+}

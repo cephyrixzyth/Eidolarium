@@ -17,7 +17,7 @@ export function parseTime(text, fps = 30) {
   return NaN;
 }
 
-function splitRow(line, sep) {
+export function splitRow(line, sep) {
   const out = [];
   let cell = '',
     quoted = false;

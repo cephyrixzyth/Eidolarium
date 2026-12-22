@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="mark.svg" />
+    <title>Eidolarium · Stage display</title>
+    <link rel="stylesheet" href="stage-display.css" />
+  </head>
+  <body>
+    <form id="login">
+      <h1>Stage display</h1>
+      <p id="login-hint">Enter the PIN shown in Eidolarium under Settings › Connection status.</p>
+      <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" aria-label="PIN" placeholder="PIN" />
+      <button type="submit">Open</button>
+      <p id="login-error" role="alert"></p>
+    </form>
+    <main id="app" hidden>
+      <header>
+        <span id="song"></span>
+        <time id="clock"></time>
+        <button id="view" type="button">Rundown</button>
+      </header>
+      <p id="message" role="status" hidden></p>
+      <section id="stage">
+        <p id="now-label">Now</p>
+        <h1 id="now"></h1>
+        <p id="left"></p>
+        <div id="bar"><i></i></div>
+        <p id="notes"></p>
+        <p id="next-label">Next</p>
+        <h2 id="next"></h2>
+        <p id="next-notes"></p>
+      </section>
+      <section id="rundown" hidden>
+        <p id="delay"></p>
+        <table>
+          <thead><tr><th>Cue</th><th>Name</th><th>Starts</th><th>Length</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+      <p id="lost" role="alert" hidden>No connection to Eidolarium. This may be out of date.</p>
+    </main>
+    <script src="stage-display.js"></script>
+  </body>
+</html>

@@ -16,6 +16,49 @@ Click the scene name in a cue row to give that look a performance name such as *
 
 For a dance performance, hold a cue during an improvised passage. Cut to the next look on the dancer’s gesture, then resume the timer for the timed section. On a mapped set, the output calibration stays with the virtual outputs throughout the sequence. [Projection calibration](projection-calibration.md)
 
+## Decide what happens at the end
+
+**Running order**, under the cue controls, sets how the whole list plays. It is saved with the show.
+
+- **After the last cue:** start again from the top, stay on the last cue, or fade to black. **Go** starts a finished list again and brings the picture back up. *Repeat every cue until Go* plays the running cue over and over instead of moving on.
+- **Start the list when the studio opens** is for unattended installs. It does nothing after a safe-mode start, or when another studio tab is already open.
+- **Interlude every … minutes** plays one cue once every so many minutes of a running list, then goes back to the interrupted cue with the time it had left. If the studio crashes during an interlude it resumes the interrupted cue. **Go** ends an interlude early.
+- **Attract cue after … minutes** takes a cue when nobody pressed a key, clicked, played a MIDI note or used the remote, and no sound came in. The next activity brings back what was on. It leaves a list that runs on its own timers alone, and a blackout or pause.
+
+Three more settings are under each cue's gear button:
+
+- **Plays › Together with the cue above** makes a group. When the cue above is taken, this one sends its messages too, after its own pre-wait. It keeps the look and takes no time in the list.
+- **Plays › Only when called** leaves a cue out of the running order. Use it for interludes, attract looks and extras you start with their play button.
+- **Then › Jump to cue …** now has **Jump this often**: 3 plays the loop three more times and then goes on. Jumps follow their target when you move cues.
+
+## Run a setlist
+
+Give the first cue of each song a name in **Starts the song** under its gear button. The song runs until the next cue that starts one, and every song appears as a button above the list. Then choose:
+
+- **When the song ends:** go on, hold its last cue until Go, or repeat the song until Go.
+- **Start on MIDI note:** a note from your DAW or a pad, on any channel, starts the song. It takes priority over a normal MIDI mapping of the same note.
+- **Start timecode:** with **Follow timecode** on, the song plays from this address. As soon as one song has a start timecode, the show start timecode is no longer used.
+- **Tempo** sets the studio's BPM when a cue is taken.
+
+**Shift+Down** and **Shift+Up** step through the songs, and `/eidolarium/song/2` starts one over OSC. Starting a song when the track changes is not built in yet.
+
+## Edit the list as a spreadsheet
+
+**Save cue sheet** writes the list as a CSV file with songs, names, scenes, start times, lengths, fades, notes and the four live controls. Edit it in a spreadsheet and read it back with **Import markers**. A row whose *cue* number is in the current list keeps that cue's messages, jump and other settings, so you can reorder rows freely; rows without a number are new cues. *starts* is only for reading. Cells that make no sense are reported and skipped. **Undo** brings back the old list.
+
+## Check every cue before the show
+
+**Run-through check** loads each cue out of sight, the way the show will take it, and reports how long it takes to its first picture, how many of the next 30 frames came late, and stored clips that are missing on this computer. Copy the report as text or save it as JSON. Run it on the show computer, with the program size you will use. It measures loading and drawing, not how long a camera or a web address takes to answer.
+
+The same check runs from a command line, for example before a venue's opening time. It exits with 0 when every cue is ready and 1 when one needs a look:
+
+```
+python launch.py --no-browser
+node tools/run-through.cjs show.eidolarium.json --json report.json --gpu
+```
+
+It needs Playwright (`npm install playwright`). Without `--gpu` it draws on the processor, which is much slower than a show computer.
+
 ## Undo cue list changes
 
 **Undo** and **Redo** beside *Add current scene* step back and forward through the last 50 cue list changes: adding, removing, reordering, renaming, hold times, cue timing and transitions, and captured looks. On the Cue list page, **Ctrl+Z** (Cmd+Z on a Mac) undoes and **Ctrl+Shift+Z** or **Ctrl+Y** redoes. Inside a text box those keys undo your typing instead. Undo stops a running sequence, like any other change to the list. Opening a show starts a fresh history.
