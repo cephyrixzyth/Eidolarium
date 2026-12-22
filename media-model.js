@@ -1,3 +1,4 @@
+import { LENSES } from './sphere-view.js';
 import { clamp, copy, targets, validateOptions } from './lab-form.js';
 function regular(n, inner = 1) {
   return Array.from({ length: n }, (_, i) => {
@@ -35,6 +36,11 @@ export const mediaDefaults = {
   opacity: 1,
   mirror: false,
   autoCrop: false,
+  lens: 'flat',
+  lookPan: 0,
+  lookTilt: 0,
+  lookRoll: 0,
+  lookAngle: 90,
   chroma: false,
   keyColor: '#00ff00',
   keyTolerance: 0.13,
@@ -61,6 +67,10 @@ export const mediaLimits = {
   turn: [-180, 180, 0.1],
   spin: [-90, 90, 0.1],
   opacity: [0, 1, 0.01],
+  lookPan: [-180, 180, 0.1],
+  lookTilt: [-90, 90, 0.1],
+  lookRoll: [-180, 180, 0.1],
+  lookAngle: [20, 150, 0.1],
   keyTolerance: [0, 0.75, 0.005],
   keySoftness: [0, 0.5, 0.005],
   effectSoftness: [0, 1, 0.01],
@@ -76,6 +86,8 @@ const choices = {
   source: ['sprite', 'text', 'image', 'video', 'camera'],
   font: ['sans-serif', 'serif', 'monospace'],
   fit: ['contain', 'cover', 'stretch'],
+  // How an image, video or camera picture was taken (sphere-view.js).
+  lens: LENSES.map(([id]) => id),
   // Person effects for camera and video layers (camera-ai.js).
   effect: ['none', 'cutout', 'silhouette', 'glow', 'outline', 'trails'],
   // Depth effects for camera and video layers (depth.js).
@@ -89,6 +101,10 @@ export const mediaTargets = targets(
     turn: 'Media angle',
     spin: 'Media rotation rate',
     opacity: 'Media opacity',
+    lookPan: 'Look around: pan',
+    lookTilt: 'Look around: tilt',
+    lookRoll: 'Look around: roll',
+    lookAngle: 'Look around: angle of view',
     keyTolerance: 'Key tolerance',
     keySoftness: 'Key softness',
     depthCut: 'Depth cut',

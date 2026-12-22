@@ -3,6 +3,7 @@
 // drawn shapes, moving, scaling and turning several at once).
 import { mountCameraMap } from './camera-map.js';
 import { createSurfaceTracking, FOLLOWS } from './surface-tracking.js';
+import { followHead } from './model3d.js';
 import { placedCorners } from './output-depth.js';
 import { cameraStatus, enableCamera, keepCamera } from './media-camera.js';
 import { embedImage, storeClip } from './media-assets.js';
@@ -866,6 +867,8 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     sync,
     draw,
     showAll: () => get('all').checked,
+    // The viewer a model's picture is right for, moved by their head (camera-ai.js).
+    viewer: (model) => followHead(model, tracking.seenAt('person:head')),
     tracked: (o, surfaces) => tracking.apply(o, surfaces),
     shapes() {
       if (!active()) return null;

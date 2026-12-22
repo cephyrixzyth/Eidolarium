@@ -29,7 +29,7 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
   const section = document.createElement('section');
   section.className = 'mp-panel mp-advanced';
   section.innerHTML = `<h3>Surface calibration</h3>
-    <div class="mp-adv-options"><label>Edit on preview<select data-extra="tool"><option value="perspective">Perspective corners</option><option value="mesh">Mesh warp</option><option value="push">Warp brush</option><option value="mask">Masks</option><option value="paint">Paint a mask</option><option value="surfaces">Surfaces</option></select></label>
+    <div class="mp-adv-options"><label>Edit on preview<select data-extra="tool"><option value="perspective">Perspective corners</option><option value="mesh">Mesh warp</option><option value="push">Warp brush</option><option value="mask">Masks</option><option value="paint">Paint a mask</option><option value="surfaces">Surfaces</option><option value="model">3D model</option></select></label>
     <label>Output test pattern<select data-extra="pattern"></select></label></div>
     <div class="mp-extra-sub" data-extra="mesh-tools"><label class="mp-check"><input type="checkbox" data-extra="use-mesh">Enable mesh</label>
     <label>Horizontal nodes<select data-extra="mesh-columns"></select></label><label>Vertical nodes<select data-extra="mesh-rows"></select></label>
@@ -135,7 +135,7 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
   }
   function draw() {
     const p = points() || [];
-    overlay.hidden = tool.value === 'perspective' || tool.value === 'surfaces';
+    overlay.hidden = ['perspective', 'surfaces', 'model'].includes(tool.value);
     stage.querySelectorAll('[data-pin]').forEach((pin) => {
       pin.hidden = tool.value !== 'perspective';
     });
@@ -260,6 +260,8 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
           : 'Enable the mesh to shape this output.'
         : tool.value === 'surfaces'
           ? 'Drag a surface or its corners. Shift adds to the selection, Alt ignores snapping.'
+        : tool.value === 'model'
+          ? 'Drag a numbered point to where that corner is on the real object.'
         : tool.value === 'push'
           ? 'Push the picture with the brush.'
         : tool.value === 'paint'

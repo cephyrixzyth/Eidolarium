@@ -1,5 +1,6 @@
 import { normalizeDepth, smoothMesh } from './output-depth.js';
 import { drawWithGl } from './output-gl.js';
+import { cleanModel } from './model3d.js';
 import { cleanGroups, cleanSurfaces } from './surfaces.js';
 export const patterns = {
   grid: 'Registration grid',
@@ -215,9 +216,11 @@ export function resampleMesh(mesh, from, to) {
 }
 // Like the other extras, nothing is stored until an output has surfaces.
 export function normalizeSurfaces(o) {
-  if (!o.surfaces?.length) return {};
+  const model = o.model ? { model: cleanModel(o.model) } : {};
+  if (!o.surfaces?.length) return model;
   const groups = cleanGroups(o.surfaceGroups);
   return {
+    ...model,
     surfaces: cleanSurfaces(o.surfaces),
     ...(Object.keys(groups).length ? { surfaceGroups: groups } : {}),
     ...(o.surfacesOver ? { surfacesOver: true } : {}),

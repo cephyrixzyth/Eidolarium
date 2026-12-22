@@ -3,6 +3,7 @@ import { mediaTargets, validateMedia, videoTime } from './media-model.js';
 import { prepareImage, prepareClip, onClipStored, openClip, seekVideo } from './media-assets.js';
 import { keepCamera } from './media-camera.js';
 import { createLetterbox } from './letterbox.js';
+import { sphereView } from './sphere-view.js';
 import { requestFrame } from './frame-request.js';
 import { createOfflinePersonMask, createPersonMask, personEffect } from './camera-ai.js';
 import { createDepthMap, createOfflineDepthMap, depthEffect } from './depth.js';
@@ -283,7 +284,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
   function draw(time, animated, preparedFrame) {
     if (preparedFrame && (preparedFrame.generation !== generation || preparedFrame.settings !== s))
       throw new Error('The media layer changed during offline rendering.');
-    const p = preparedFrame?.motion ?? withMotion(s, mediaTargets, animated);
+    let p = preparedFrame?.motion ?? withMotion(s, mediaTargets, animated);
     let source = preparedFrame ? preparedFrame.source : liveSource(p, time);
     if (preparedFrame) findBars(p, preparedFrame.source, (preparedFrame.elapsed ?? time) * 1000);
     if (preparedFrame?.mask)
@@ -292,8 +293,18 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     if (preparedFrame?.faces) source = faceEffect(faceOut, source, preparedFrame.faces, p, faceState);
     const w = canvas.width,
       h = canvas.height;
+    let crop = part;
+    if (p.lens !== 'flat' && source && ['image', 'video', 'camera'].includes(p.source)) {
+      // The view is worked out for the whole layer, so it fills it.
+      const seen = sphereView(source, p, w, h);
+      if (seen !== source) {
+        p = { ...p, fit: 'stretch' };
+        source = seen;
+        crop = undefined;
+      }
+    }
     if (!p.chroma) {
-      paint(ctx, w, h, p, source, time, part);
+      paint(ctx, w, h, p, source, time, crop);
       return;
     }
     const q = Math.min(1, Math.sqrt(460800 / (w * h))),
@@ -303,7 +314,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       scratch.width = sw;
       scratch.height = sh;
     }
-    paint(keyCtx, sw, sh, p, source, time, part);
+    paint(keyCtx, sw, sh, p, source, time, crop);
     keyAlpha(keyCtx, sw, sh, p);
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(scratch, 0, 0, w, h);
