@@ -8,6 +8,8 @@ import {
   describeReport,
   createClock,
   decodedRate,
+  createParts,
+  MAX_ROUTE,
 } from './network-stream.js';
 import { createPlayout } from './network-playout.js';
 
@@ -18,7 +20,8 @@ let painter = createMappedOutput(canvas);
 const status = el('state');
 const accept = el('accept');
 const project = el('project');
-let session = null,
+let held = false, // the last picture stays up after the connection closed
+  session = null,
   rendering = true,
   frameId = 0;
 
@@ -36,8 +39,25 @@ function blank() {
 // waits for fresh video instead of replaying the last pre-outage image.
 function interrupt(record) {
   record.playout.clear();
-  blank();
+  if (!holding(record)) blank();
 }
+// Option on this receiver: keep the last picture up while the signal is away
+// instead of going black. A stage blackout always wins.
+const HOLD_KEY = 'eidolarium.receiver-hold.v1';
+let hold = false;
+try {
+  hold = localStorage.getItem(HOLD_KEY) === '1';
+} catch {
+  /* Storage is blocked: the option lasts until the page closes. */
+}
+el('hold').checked = hold;
+el('hold').onchange = () => {
+  hold = el('hold').checked;
+  try {
+    localStorage.setItem(HOLD_KEY, hold ? '1' : '0');
+  } catch {}
+};
+const holding = (record) => hold && !!record && !record.black && el('screen').dataset.signal === 'live';
 // Immediate mode asks the browser for its smallest jitter buffer; a requested
 // delay is handled by the playout scheduler instead.
 function tuneReceiver(record) {
@@ -50,10 +70,11 @@ function tuneReceiver(record) {
     /* Older browsers keep their default buffering. */
   }
 }
-function reset(message) {
+function reset(message, keep = false) {
   const old = session;
   session = null;
-  blank();
+  if (!(keep && holding(old))) blank();
+  else held = true;
   if (old) {
     clearInterval(old.watcher);
     if (old.callback !== undefined) video.cancelVideoFrameCallback?.(old.callback);
@@ -76,14 +97,17 @@ function reset(message) {
   status.textContent = message;
 }
 function applyMessage(record, text) {
-  if (typeof text !== 'string' || text.length > 6000) return;
+  if (typeof text !== 'string' || text.length > MAX_ROUTE) return;
   let msg;
   try {
     msg = JSON.parse(text);
   } catch {
     return;
   }
-  if (msg?.type === 'route') {
+  if (msg?.type === 'part') {
+    const whole = record.parts.add(msg);
+    if (whole) applyMessage(record, whole);
+  } else if (msg?.type === 'route') {
     try {
       const one = layoutConfig();
       one.outputs[0] = msg.output;
@@ -244,10 +268,12 @@ async function begin() {
       clock: createClock(),
       settings: defaultNetworkSettings(),
       playout: createPlayout(video),
+      parts: createParts(),
       pendingClock: null,
       mark: -Infinity,
     };
     session = record;
+    held = false;
     accept.disabled = true;
     el('disconnect').hidden = false;
     blank();
@@ -264,7 +290,7 @@ async function begin() {
         if (session === record) interrupt(record);
       };
       event.track.onended = () => {
-        if (session === record) reset('The video stream ended. Pair again.');
+        if (session === record) reset('The video stream ended. Pair again.', true);
       };
     };
     peer.ondatachannel = (event) => {
@@ -279,17 +305,17 @@ async function begin() {
         if (session === record) applyMessage(record, e.data);
       };
       channel.onclose = () => {
-        if (session === record) reset('The network connection closed. Pair again.');
+        if (session === record) reset('The network connection closed. Pair again.', true);
       };
     };
     peer.onconnectionstatechange = () => {
       if (session !== record) return;
       if (peer.connectionState === 'failed' || peer.connectionState === 'closed')
-        reset('Connection lost. Create a fresh pairing.');
+        reset('Connection lost. Create a fresh pairing.', peer.connectionState === 'failed');
       else if (peer.connectionState === 'disconnected') {
         record.lastPulse = -Infinity;
         interrupt(record);
-        status.textContent = 'Signal lost. Output is black.';
+        status.textContent = holding(record) ? 'Signal lost. Holding the last picture.' : 'Signal lost. Output is black.';
       }
     };
     await peer.setRemoteDescription(signal.description);
@@ -336,9 +362,9 @@ function draw() {
     } else if (el('screen').dataset.signal !== 'live') blank();
   } else {
     if (s && el('screen').dataset.signal === 'live') s.playout.clear();
-    blank();
+    if (s ? !holding(s) : !held) blank();
     if (s && s.channel?.readyState === 'open' && now - s.lastPulse > 3500)
-      status.textContent = 'Stage heartbeat lost. Output is black.';
+      status.textContent = holding(s) ? 'Stage heartbeat lost. Holding the last picture.' : 'Stage heartbeat lost. Output is black.';
   }
   frameId = requestAnimationFrame(draw);
 }
@@ -367,7 +393,10 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && document.body.classList.contains('projecting')) returnToPairing();
 });
 el('copy').onclick = () => copyCode(el('answer'), status);
-el('disconnect').onclick = () => reset('Disconnected. Paste a fresh offer to pair again.');
+el('disconnect').onclick = () => {
+  held = false;
+  reset('Disconnected. Paste a fresh offer to pair again.');
+};
 accept.onclick = begin;
 if (!window.RTCPeerConnection || !window.isSecureContext) {
   accept.disabled = true;

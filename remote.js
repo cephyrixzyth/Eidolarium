@@ -7,6 +7,7 @@ import {
   receiverReport,
   configureSender,
   sourcePool,
+  splitMessage,
   PROFILES,
 } from './network-stream.js';
 // Pairing descriptions travel by hand. Only browser-discovered host candidates
@@ -275,7 +276,7 @@ export function createRemote({
     });
     try {
       if (route !== record.previousRoute) {
-        record.channel.send(route);
+        for (const part of splitMessage(route, (record.routeId = (record.routeId || 0) + 1))) record.channel.send(part);
         record.previousRoute = route;
       }
       record.channel.send(JSON.stringify({ type: 'pulse', black }));
