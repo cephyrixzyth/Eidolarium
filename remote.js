@@ -113,6 +113,7 @@ export function createRemote({
   getFrame,
   getMapping,
   isBlackout = () => false,
+  getBeat = () => null,
   onStatus = () => {},
   settings = defaultNetworkSettings(),
   onSettingsChange = () => {},
@@ -279,7 +280,7 @@ export function createRemote({
         for (const part of splitMessage(route, (record.routeId = (record.routeId || 0) + 1))) record.channel.send(part);
         record.previousRoute = route;
       }
-      record.channel.send(JSON.stringify({ type: 'pulse', black }));
+      record.channel.send(JSON.stringify({ type: 'pulse', black, ...getBeat() }));
     } catch {
       end(record, label(record.index) + ' disconnected.');
     }

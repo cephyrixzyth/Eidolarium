@@ -68,6 +68,7 @@
   font-size: 12px;
 }
 .mp-layout select,
+.mp-layout input[type='text'],
 .mp-layout input[type='number'],
 .mp-layout button:not([data-pin]) {
   margin: 0;
@@ -721,4 +722,80 @@ html:has(.eidolarium-output),
   border-radius: 4px;
   touch-action: none;
   cursor: move;
+}
+
+/* Surfaces inside one output */
+.mp-surface-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+  cursor: default;
+  outline: none;
+}
+.mp-surface-overlay > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mp-layout .mp-surface-overlay button[data-node] {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  min-width: 0;
+  padding: 0;
+  border: 2px solid #ffcf8f;
+  border-radius: 2px;
+  background: #24251d;
+  touch-action: none;
+  cursor: grab;
+}
+.mp-layout .mp-surface-overlay button[data-kind='in'],
+.mp-layout .mp-surface-overlay button[data-kind='out'],
+.mp-layout .mp-surface-overlay button[data-kind='turn'] {
+  border-radius: 50%;
+}
+.mp-layout .mp-surface-overlay button[data-kind='scale'],
+.mp-layout .mp-surface-overlay button[data-kind='turn'] {
+  border-color: #78dcff;
+}
+.mp-surface-list,
+.mp-surface-media {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.mp-surface-list button[aria-pressed='true'] {
+  border-color: #edba78;
+  background: #3a3424;
+}
+.mp-surface-list button.is-hidden {
+  text-decoration: line-through;
+}
+.mp-surfaces h4 {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.mp-surfaces details {
+  margin-top: 12px;
+}
+.mp-surfaces summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.mp-surfaces .mp-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+}
+.mp-surfaces [hidden] {
+  display: none;
 }

@@ -1,5 +1,6 @@
 import { normalizeDepth, smoothMesh } from './output-depth.js';
 import { drawWithGl } from './output-gl.js';
+import { cleanGroups, cleanSurfaces } from './surfaces.js';
 export const patterns = {
   grid: 'Registration grid',
   bars: 'Color bars',
@@ -212,6 +213,16 @@ export function resampleMesh(mesh, from, to) {
     throw new Error('This size would fold the calibrated surface. Choose another mesh size.');
   return next;
 }
+// Like the other extras, nothing is stored until an output has surfaces.
+export function normalizeSurfaces(o) {
+  if (!o.surfaces?.length) return {};
+  const groups = cleanGroups(o.surfaceGroups);
+  return {
+    surfaces: cleanSurfaces(o.surfaces),
+    ...(Object.keys(groups).length ? { surfaceGroups: groups } : {}),
+    ...(o.surfacesOver ? { surfacesOver: true } : {}),
+  };
+}
 export function normalizeExtras(o) {
   const mesh = o.mesh === undefined ? null : o.mesh,
     masks = o.masks === undefined ? [] : o.masks,
@@ -257,6 +268,7 @@ export function normalizeExtras(o) {
     tone: Object.fromEntries(Object.keys(neutralColor()).map((k) => [k, tone[k]])),
     pattern,
     ...normalizeDepth(o),
+    ...normalizeSurfaces(o),
   };
 }
 
