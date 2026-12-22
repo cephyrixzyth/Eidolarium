@@ -225,7 +225,7 @@ export function syncParts(sync) {
 export function videoParts(video) {
   if (!video) return [];
   const out = [];
-  for (const [key, label] of [['ndi', 'NDI'], ['spout', 'Spout'], ['syphon', 'Syphon']]) {
+  for (const [key, label] of [['ndi', 'NDI'], ['spout', 'Spout'], ['syphon', 'Syphon'], ['webcam', 'Virtual camera']]) {
     const o = video[key];
     if (!o?.enabled || o.error) continue;
     const who = key === 'ndi' ? (o.receivers === 1 ? '1 receiver' : o.receivers + ' receivers') : o.receivers ? 'in use' : 'ready';
