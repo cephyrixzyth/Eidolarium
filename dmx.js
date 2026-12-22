@@ -40,6 +40,7 @@ export const LAYOUTS = [
   ['ring', 'Ring'],
   ['grid', 'Grid, every row the same way'],
   ['snake', 'Grid, snake wiring'],
+  ['points', 'Own places (camera or file)'],
 ];
 export const TESTS = [
   ['white', 'White'],
@@ -153,6 +154,12 @@ export function sanitizeFixtures(raw) {
       if (f.white === true) fixture.white = true;
       if (LAYOUTS.some(([id]) => id === f.layout) && f.layout !== 'line') fixture.layout = f.layout;
       if (fixture.layout === 'curve') Object.assign(fixture, { cx: num(f.cx, -1, 2, (fixture.x + fixture.x2) / 2), cy: num(f.cy, -1, 2, (fixture.y + fixture.y2) / 2 - 0.2) });
+      // Each pixel's own place. A strip whose length has changed since goes back to a line.
+      if (fixture.layout === 'points') {
+        const points = Array.isArray(f.points) && f.points.length === count ? f.points : [];
+        if (points.length && points.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))) fixture.points = points.map((p) => [clamp(p[0], 0, 1), clamp(p[1], 0, 1)]);
+        else delete fixture.layout;
+      }
       if (['grid', 'snake'].includes(fixture.layout)) fixture.cols = int(f.cols, 1, count, Math.ceil(Math.sqrt(count)));
       if (num(f.maxAmps, 0, 200, 0)) fixture.maxAmps = num(f.maxAmps, 0, 200, 0);
     }
@@ -194,6 +201,7 @@ export function sampleRegion(pixels, width, height, cx, cy, half) {
 export function pixelPlaces(f, aspect = 16 / 9) {
   const at = (t) => [f.x + (f.x2 - f.x) * t, f.y + (f.y2 - f.y) * t];
   const n = f.count;
+  if (f.layout === 'points') return f.points;
   if (f.layout === 'curve') {
     // Even steps along the curve, not along its parameter.
     const point = (t) => [0, 1].map((k) => (1 - t) ** 2 * [f.x, f.y][k] + 2 * t * (1 - t) * [f.cx, f.cy][k] + t * t * [f.x2, f.y2][k]);
@@ -324,7 +332,7 @@ export function testColours(mode, count, ms) {
 // Writes every fixture into 512-slot universes. Later fixtures win overlaps.
 // `dither` (a Map kept between frames) carries each channel's rounding error over
 // to the next frame, so slow fades on dim lights do not move in steps.
-export function buildUniverses(fixtures, colours, master = 1, identify = -1, aims = [], { test = 'white', testMs = 0, dither = null } = {}) {
+export function buildUniverses(fixtures, colours, master = 1, identify = -1, aims = [], { test = 'white', testMs = 0, dither = null, testList = null } = {}) {
   const universes = new Map();
   const open = (universe) => {
     let data = universes.get(universe);
@@ -334,7 +342,7 @@ export function buildUniverses(fixtures, colours, master = 1, identify = -1, aim
   fixtures.forEach((f, i) => {
     const data = open(f.universe);
     const testing = i === identify;
-    const list = testing ? testColours(test, colours[i]?.length || 1, testMs) : colours[i] || [];
+    const list = testing ? testList || testColours(test, colours[i]?.length || 1, testMs) : colours[i] || [];
     const m = testing ? 1 : master;
     const at = f.address - 1;
     const put = (offset, value) => {

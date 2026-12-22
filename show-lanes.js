@@ -3,6 +3,7 @@
 // Points and markers are stored with the cue they fall in, at seconds into its
 // hold, so moving, copying or undoing a cue takes them along. For playing and
 // drawing they are laid out on the show's own time (cueStarts).
+import { TAKE_ID } from './control-moves.js';
 import { TARGET, TARGETS } from './performance-model.js';
 import { cueSpan } from './show-flow.js';
 
@@ -51,6 +52,11 @@ export function readCueLanes(c) {
     if (marks.length) out.marks = marks;
   }
   if (c.sound !== undefined) out.sound = cleanSound(c.sound);
+  // A take of the control recorder that starts with this cue.
+  if (c.moves !== undefined) {
+    if (typeof c.moves !== 'string' || !TAKE_ID.test(c.moves)) throw new Error('Invalid control take.');
+    out.moves = c.moves;
+  }
   return out;
 }
 function point(t, v, ease) {

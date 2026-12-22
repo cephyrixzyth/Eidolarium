@@ -1,21 +1,23 @@
 // Control-source priorities: when two sources move the same control, the one
 // higher in the chosen order keeps it until it has been still for the hold time.
-// Sources: studio (mouse, keys, touch on this page), midi, osc, remote (phone),
+// Sources: studio (mouse, keys, touch on this page), midi, osc, desk (a lighting
+// desk or tracker, ranked just after OSC), remote (phone),
 // api (REST and the MCP server). Modulation (audio, LFOs) is not a source.
 
 export const SOURCE_LABELS = Object.freeze({
   studio: 'Studio',
   midi: 'MIDI',
   osc: 'OSC',
+  desk: 'Lighting desk',
   remote: 'Phone',
   api: 'REST/MCP',
 });
 export const PRIORITY_ORDERS = Object.freeze({
   off: [],
-  'studio-midi': ['studio', 'midi', 'osc', 'remote', 'api'],
-  'studio-osc': ['studio', 'osc', 'midi', 'remote', 'api'],
-  'show-control': ['osc', 'api', 'studio', 'midi', 'remote'],
-  'phone-first': ['remote', 'studio', 'midi', 'osc', 'api'],
+  'studio-midi': ['studio', 'midi', 'osc', 'desk', 'remote', 'api'],
+  'studio-osc': ['studio', 'osc', 'desk', 'midi', 'remote', 'api'],
+  'show-control': ['osc', 'desk', 'api', 'studio', 'midi', 'remote'],
+  'phone-first': ['remote', 'studio', 'midi', 'osc', 'desk', 'api'],
 });
 export const PRIORITY_OPTIONS = [
   ['off', 'Off: the last change wins'],

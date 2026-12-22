@@ -1,5 +1,6 @@
 // Settings panels for the control bridge: connection status and the phone
 // remote address, DMX light fixtures, and PJ-Link projectors.
+import { mountLedFiles } from './led-files-ui.js';
 import { describeOsc } from './signal-monitor.js';
 import {
   FIXTURES_KEY,
@@ -29,7 +30,8 @@ import { applyPatterns } from './led-patterns.js';
 import { patchCsv, readFixtureFile } from './fixture-files.js';
 import { mountMonitor, mountPatterns, mountSerial } from './lights-extras-ui.js';
 
-export const PROJECTORS_KEY = 'eidolarium.projectors.v1';
+export const WATCH_KEY = 'eidolarium.projector-watch.v1';
+const PROJECTORS_KEY = 'eidolarium.projectors.v1';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -247,8 +249,13 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     lastTick = -1e9,
     lastError = '',
     releaseAfterSend = false,
-    blackedOut = false;
-  const save = () => write(FIXTURES_KEY, fixtures);
+    blackedOut = false,
+    mapping = null;
+  const save = () => {
+    write(FIXTURES_KEY, fixtures);
+    // Merging needs the desk's levels for the universes in use.
+    if (settings.get('dmx.merge') !== 'off') bridge.refreshConfig?.();
+  };
 
   const toolbar = el('div', 'cx-toolbar');
   const addLight = button('Add light');
@@ -266,7 +273,23 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   const modes = el('div', 'cx-toolbar');
   modes.id = 'fixture-modes';
   modes.hidden = true;
-  toolbar.append(addLight, addStrip, addMover, importBtn, exportBtn, importFile, status);
+  const pairHue = button('Pair with the Hue Bridge', 'secondary', 'Press the round button on the bridge, then this one within 30 seconds');
+  pairHue.id = 'hue-pair';
+  pairHue.onclick = async () => {
+    pairHue.disabled = true;
+    try {
+      const r = await (await bridge.post('/api/hue-pair', JSON.stringify({ host: settings.get('dmx.host') }))).json();
+      if (r.ok) settings.set('dmx.hueKey', r.key);
+      notify(r.ok ? 'Paired. Each light, or each pixel of a strip, now colours one Hue bulb, in the order of their addresses.' : r.error);
+    } catch {
+      notify('The launcher is not running, so the Hue Bridge cannot be reached.');
+    }
+    pairHue.disabled = false;
+  };
+  const showPair = () => (pairHue.hidden = settings.get('dmx.protocol') !== 'hue');
+  settings.subscribe((keys) => keys.includes('dmx.protocol') && showPair());
+  showPair();
+  toolbar.append(addLight, addStrip, addMover, importBtn, exportBtn, pairHue, importFile, status);
   importFile.onchange = async () => {
     const file = importFile.files[0];
     importFile.value = '';
@@ -560,6 +583,18 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   }
 
   const sentUniverses = new Set();
+  mountLedFiles(content, {
+    program,
+    download,
+    notify,
+    getStrip: () => (fixtures[selected]?.type === 'strip' ? fixtures[selected] : null),
+    place: (patch) => update(selected, patch),
+    light(list) {
+      mapping = list && { index: selected, list };
+      lastTick = -1e9;
+    },
+    canSend: () => (usb.connected || (settings.get('dmx.enabled') && bridge.available && bridge.lead) ? '' : 'Turn on Send to lights, or connect a USB output, so the LEDs can blink.'),
+  });
 
   async function tick() {
     const v = settings.values();
@@ -588,7 +623,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     let universes = null;
     if (network || usb.connected || (visible && monitor.open)) {
       if (!v['dmx.dither']) dither.clear();
-      universes = buildUniverses(fixtures, shown, v['dmx.master'], identify, aims, { test: testMode, testMs: performance.now() - identifyFrom, dither: v['dmx.dither'] ? dither : null });
+      universes = buildUniverses(fixtures, shown, mapping ? 0 : v['dmx.master'], mapping ? mapping.index : identify, aims, { testList: mapping?.list || null, test: testMode, testMs: performance.now() - identifyFrom, dither: v['dmx.dither'] ? dither : null });
       if (visible && monitor.open) monitor.draw(new Map(universes));
       if (usb.connected) usb.send(new Map(universes), fixtures, v['dmx.fps']);
     }
@@ -685,6 +720,9 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   return {
     frame,
     release,
+    get universes() {
+      return [...buildUniverses(fixtures, []).keys()];
+    },
     reload() {
       fixtures = sanitizeFixtures(read(FIXTURES_KEY, []));
       patterns.reload();
@@ -717,6 +755,17 @@ export function sanitizeProjectors(raw) {
   );
 }
 
+/** One projector's answers as a badge: { on, tone, text }. */
+export function projectorState(power, errors, lamp) {
+  if (!power.ok) return { on: false, tone: 'warn', text: power.message };
+  const faults = errors?.ok && errors.message !== 'No errors' ? errors.message : '';
+  return {
+    on: power.message === 'On' || power.message === 'Warming up',
+    tone: faults ? 'warn' : 'ok',
+    text: [power.message, faults, lamp?.ok && lamp.message].filter(Boolean).join(' · '),
+  };
+}
+
 export function mountProjectors(content, { bridge, notify }) {
   let projectors = sanitizeProjectors(read(PROJECTORS_KEY, []));
   const save = () => write(PROJECTORS_KEY, projectors);
@@ -734,8 +783,72 @@ export function mountProjectors(content, { bridge, notify }) {
     return b;
   });
   toolbar.append(add, allLabel, ...all);
+  // The dashboard: asks every projector how it is, now or every half minute.
+  const check = button('Check all');
+  check.id = 'projectors-check';
+  const watch = el('input');
+  watch.type = 'checkbox';
+  watch.id = 'projectors-watch';
+  watch.checked = read(WATCH_KEY, false) === true;
+  const watchLabel = el('label', 'cx-note');
+  watchLabel.append(watch, ' Check every 30 seconds');
+  const summary = el('span', 'cx-note');
+  summary.id = 'projectors-summary';
+  summary.setAttribute('role', 'status');
+  const board = el('div', 'cx-toolbar');
+  board.append(check, watchLabel, summary);
   const list = el('div', 'cx-projectors');
-  content.append(toolbar, list);
+  content.append(toolbar, board, list);
+  let states = [],
+    checking = false;
+  async function ask(p, command) {
+    const r = await bridge.post('/api/pjlink', JSON.stringify({ host: p.host, port: p.port, password: p.password, command }));
+    return r.json();
+  }
+  async function checkAll() {
+    if (checking) return;
+    if (!bridge.available) return void (summary.textContent = NOT_RUNNING);
+    checking = true;
+    check.disabled = true;
+    const asked = projectors;
+    const next = await Promise.all(
+      asked.map(async (p) => {
+        if (!p.host) return null;
+        try {
+          const power = await ask(p, 'power');
+          if (!power.ok) return projectorState(power);
+          return projectorState(power, await ask(p, 'errors'), await ask(p, 'lamp'));
+        } catch {
+          return projectorState({ ok: false, message: 'Could not reach the bridge.' });
+        }
+      }),
+    );
+    checking = false;
+    check.disabled = false;
+    // Projectors were added or removed meanwhile: these answers no longer line up.
+    if (asked !== projectors) return;
+    // Only what is new is worth interrupting for.
+    next.forEach((s, i) => s?.tone === 'warn' && states[i]?.text !== s.text && notify(asked[i].name + ': ' + s.text));
+    states = next;
+    paintStates();
+  }
+  function paintStates() {
+    states.forEach((s, i) => {
+      const badge = list.querySelector('[data-state="' + i + '"]');
+      if (!badge) return;
+      badge.textContent = s ? s.text : '';
+      badge.dataset.tone = s?.tone || '';
+    });
+    const known = states.filter(Boolean);
+    const bad = known.filter((s) => s.tone === 'warn').length;
+    summary.textContent = known.length ? known.filter((s) => s.on).length + ' of ' + known.length + ' on, ' + (bad ? bad + ' need attention.' : 'no faults.') : '';
+  }
+  check.onclick = checkAll;
+  watch.onchange = () => {
+    write(WATCH_KEY, watch.checked);
+    if (watch.checked) checkAll();
+  };
+  setInterval(() => watch.checked && bridge.available && bridge.lead && checkAll(), 30000);
 
   async function send(i, command, value) {
     const p = projectors[i];
@@ -806,16 +919,20 @@ export function mountProjectors(content, { bridge, notify }) {
       setInput.onclick = () => send(i, 'setInput', inputSel.value.trim());
       const remove = button('Remove', 'text-button');
       remove.onclick = () => {
-        projectors.splice(i, 1);
+        projectors = projectors.filter((_, k) => k !== i);
+        states.splice(i, 1);
         save();
         render();
       };
       actions.append(inputSel, setInput, remove);
       const out = el('output', 'cx-out');
       out.dataset.out = i;
-      row.append(fields, actions, out);
+      const badge = el('span', 'cx-out');
+      badge.dataset.state = i;
+      row.append(badge, fields, actions, out);
       list.append(row);
     });
+    paintStates();
   }
   render();
   return { reload: () => ((projectors = sanitizeProjectors(read(PROJECTORS_KEY, []))), render()) };

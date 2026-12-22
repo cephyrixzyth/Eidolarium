@@ -231,13 +231,14 @@ export function mountSerial(host, { notify, serial }) {
   };
 }
 
-export function mountMonitor(host) {
-  const box = make('details', { id: 'dmx-monitor', className: 'cx-extra' });
+export function mountMonitor(host, { id = 'dmx-monitor', title = 'Channel monitor', onOpen = () => {} } = {}) {
+  const box = make('details', { id, className: 'cx-extra' });
   const pickUniverse = make('select');
   pickUniverse.setAttribute('aria-label', 'Universe');
   const canvas = make('canvas', { width: 640, height: 320, className: 'cx-monitor' });
   const read = make('span', { className: 'cx-note', textContent: 'Point at a channel to read it.' });
-  box.append(make('summary', { textContent: 'Channel monitor' }), make('div', { className: 'cx-toolbar' }, field('Universe', pickUniverse), read), canvas);
+  box.append(make('summary', { textContent: title }), make('div', { className: 'cx-toolbar' }, field('Universe', pickUniverse), read), canvas);
+  box.addEventListener('toggle', () => box.open && onOpen());
   host.append(box);
   let last = new Map(),
     over = -1;
