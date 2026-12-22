@@ -100,7 +100,7 @@ test('resampling follows the original triangle diagonals and preserves coinciden
 test('rejects invalid dimensions, mismatched or folded rectangular grids and malformed bypass flags', () => {
   const show = layoutConfig(),
     out = show.outputs[0];
-  for (const dims of [[1, 4], [2, 8], [4, 3.5], [3], [2, 3, 2], ['4', 3], null, '4x3']) {
+  for (const dims of [[1, 4], [2, 34], [4, 3.5], [3], [2, 3, 2], ['4', 3], null, '4x3']) {
     out.meshSize = dims;
     assert.throws(() => validateProjection(show));
   }

@@ -520,6 +520,11 @@ export const SECTIONS = [
         help: 'Larger pictures cost more processor time. The height follows the program shape.' },
       { key: 'video.fps', label: 'Frames per second', type: 'select', default: '30',
         options: [['15', '15'], ['24', '24'], ['30', '30'], ['60', '60']] },
+      { key: 'video.region', label: 'Part to share', type: 'select', default: 'all',
+        options: [['all', 'The whole program'], ['selected', 'Selected output’s source region'], ...Array.from({ length: 16 }, (_, i) => [String(i + 1), 'Output ' + (i + 1) + '’s source region'])],
+        help: 'Source regions are set on the Projection page. The picture height follows the shape of the region.' },
+      { key: 'video.alpha', label: 'Make black transparent', type: 'bool', default: false,
+        help: 'Sends an alpha channel made from brightness, so the visuals can sit over another picture in OBS, vMix or a media server.' },
     ],
   },
   {
