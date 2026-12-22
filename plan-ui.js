@@ -50,7 +50,7 @@ function write(obj, path, value) {
 }
 const fmt = (v, n = 2) => String(Math.round(v * 10 ** n) / 10 ** n);
 
-export function mountPlan(container, { get, set, download, onStatus = () => {} }) {
+export function mountPlan(container, { get, set, download, onStatus = () => {}, openRoom = null }) {
   const root = document.createElement('details');
   root.className = 'plan-panel';
   root.id = 'plan-panel';
@@ -78,7 +78,8 @@ export function mountPlan(container, { get, set, download, onStatus = () => {} }
         <div class="plan-legend" id="plan-legend"></div>
         <canvas id="plan-top" width="640" height="220" aria-label="Top view of the throws"></canvas>
         <ul class="plan-summary" id="plan-summary"></ul>
-        <div class="plan-row"><button type="button" class="secondary" id="plan-csv">Export projector list (CSV)</button></div>
+        <div class="plan-row"><button type="button" class="secondary" id="plan-csv">Export projector list (CSV)</button>
+          <button type="button" class="secondary" id="plan-room" title="Copies this screen, its projectors and the audience to the Plan page. Undo there brings the old room back.">Open as a 3D room</button></div>
       </div>
     </div>`;
   container.append(root);
@@ -231,6 +232,9 @@ export function mountPlan(container, { get, set, download, onStatus = () => {} }
     render();
   };
   $('csv').onclick = () => download(planCsv(plan()), 'projector-plan.csv', 'text/csv');
+
+  $('room').hidden = !openRoom;
+  $('room').onclick = () => openRoom();
 
   function render() {
     const p = plan();

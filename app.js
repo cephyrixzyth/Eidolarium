@@ -69,6 +69,8 @@ import { createSurfaceMedia } from './surface-media.js';
 import { createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
+import { mountVenue } from './venue-page.js';
+import { defaultVenue, usesVenue } from './venue-model.js';
 import { enhanceControls } from './param-controls.js';
 import { createControlHistory, labelOf } from './control-history.js';
 import { mountStageLayout, popOutButton } from './stage-layout.js';
@@ -210,13 +212,15 @@ const state = {
   sceneParams: {},
   animations: [],
   plan: defaultPlan(),
+  venue: defaultVenue(),
   flow: defaultFlow(),
   schedule: defaultSchedule(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
   playing: true,
 };
-let planUi = null;
+let planUi = null,
+  venueUi = null;
 let notesUi = null;
 let triggersUi = null;
 let nowPlayingUi = null;
@@ -1010,6 +1014,7 @@ function showObject() {
     sceneParams: state.sceneParams,
     animations: state.animations,
     plan: state.plan,
+    ...(usesVenue(state.venue) && { venue: state.venue }),
     ...(flow && { flow }),
     ...(schedule && { schedule }),
   };
@@ -1436,6 +1441,30 @@ planUi = mountPlan($('mapping-page'), {
   },
   download: (text, name, type) => download(new Blob([text], { type }), name),
   onStatus: notify,
+  openRoom() {
+    location.hash = '#venue';
+    setTimeout(() => venueUi.fromPlan());
+  },
+});
+venueUi = mountVenue($('venue-page'), {
+  get: () => state.venue,
+  set(venue) {
+    state.venue = venue;
+    changed();
+  },
+  getPlan: () => state.plan,
+  program: preview,
+  getProjection: () => projection.serialize(),
+  setProjection(conf) {
+    projection.restore(conf);
+    mappingHistory.track(mappingState(projection.serialize()));
+    outputSummary();
+    changed();
+    syncMappingUndo();
+  },
+  liveLight: (n) => lights?.now(n) || null,
+  download,
+  notify,
 });
 function download(blob, filename) {
   const link = document.createElement('a'),
@@ -2825,6 +2854,7 @@ function navigate() {
     stage: ['Live stage', 'Shape a scene and send it to your displays.'],
     cues: ['Cue list', 'Sequence scenes, set hold times, and run a continuous show.'],
     mapping: ['Projection', 'Map the program canvas to your installation.'],
+    venue: ['Plan', 'Work out projectors, screens, LED walls and lights in a 3D room before the show.'],
     settings: ['Settings', 'Preferences for this computer: presenting, outputs, look, audio, keys and more.'],
   };
   let tab = location.hash.slice(1);
@@ -2844,6 +2874,7 @@ function navigate() {
   $('mobile-workspace').textContent = names[tab][0];
   $('page-description').textContent = names[tab][1];
   if (projection && tab === 'mapping') projection.renderFrame();
+  if (tab === 'venue') venueUi?.visit();
   if (tab === 'presets') visitPresetLibrary();
   else presetBrowser?.leave();
   if (tab === 'editor') editor?.visit();
@@ -2894,6 +2925,7 @@ function applyShow(show) {
     sceneParams: show.sceneParams || {},
     animations: show.animations || [],
     plan: show.plan,
+    venue: show.venue || defaultVenue(),
     flow: show.flow,
     schedule: show.schedule,
   });
@@ -2911,6 +2943,7 @@ function applyShow(show) {
   aiPicturesUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
+  venueUi?.reload();
   openedShowScripts();
   notesUi?.render();
   showSceneNote();

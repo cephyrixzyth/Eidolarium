@@ -720,6 +720,14 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   return {
     frame,
     release,
+    // What light number n does now, for the Plan page: its colour, level and
+    // where a moving head points in degrees.
+    now(n) {
+      const f = fixtures[n - 1], c = colours[n - 1]?.[0];
+      if (!f || !c) return null;
+      const level = Math.max(...c) / 255, aim = aims[n - 1];
+      return { level, colour: level ? c.map((v) => v / 255 / level) : [1, 1, 1], ...(aim && { pan: (aim[0] - 0.5) * 540, tilt: (aim[1] - 0.5) * 270 }) };
+    },
     get universes() {
       return [...buildUniverses(fixtures, []).keys()];
     },
