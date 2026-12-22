@@ -20,7 +20,14 @@ import {
   sanitizeFixtures,
   smoothAims,
   smoothColours,
+  LAYOUTS,
+  ROLES,
+  TESTS,
+  pixelPlaces,
 } from './dmx.js';
+import { applyPatterns } from './led-patterns.js';
+import { patchCsv, readFixtureFile } from './fixture-files.js';
+import { mountMonitor, mountPatterns, mountSerial } from './lights-extras-ui.js';
 
 export const PROJECTORS_KEY = 'eidolarium.projectors.v1';
 
@@ -226,13 +233,15 @@ export function videoParts(video) {
 }
 
 // ── Lights ───────────────────────────────────────────────────────────────
-export function mountLights(content, { settings, bridge, program, notify, getBeats = () => 0 }) {
+export function mountLights(content, { settings, bridge, program, notify, getBeats = () => 0, getLevel = () => 0, download = () => {} }) {
   let fixtures = sanitizeFixtures(read(FIXTURES_KEY, []));
   let colours = [],
     aims = [],
     selected = fixtures.length ? 0 : -1,
     identify = -1,
     identifyUntil = 0,
+    identifyFrom = 0,
+    testMode = 'white',
     timer = 0,
     sending = false,
     lastTick = -1e9,
@@ -246,7 +255,62 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   const addStrip = button('Add LED strip');
   const addMover = button('Add moving head');
   const status = el('span', 'cx-note');
-  toolbar.append(addLight, addStrip, addMover, status);
+  // Fixtures from a file, and the whole patch as a table.
+  const importFile = el('input');
+  Object.assign(importFile, { type: 'file', accept: '.csv,.json,.gdtf,.mvr', hidden: true, id: 'fixture-file' });
+  const importBtn = button('Import lights', 'secondary', 'A patch table (CSV), an Open Fixture Library file (JSON), a GDTF fixture or an MVR rig');
+  importBtn.onclick = () => importFile.click();
+  const exportBtn = button('Save patch (CSV)');
+  exportBtn.id = 'patch-export';
+  exportBtn.onclick = () => (fixtures.length ? download(new Blob([patchCsv(fixtures)], { type: 'text/csv' }), 'eidolarium lights.csv') : notify('There are no lights to save yet.'));
+  const modes = el('div', 'cx-toolbar');
+  modes.id = 'fixture-modes';
+  modes.hidden = true;
+  toolbar.append(addLight, addStrip, addMover, importBtn, exportBtn, importFile, status);
+  importFile.onchange = async () => {
+    const file = importFile.files[0];
+    importFile.value = '';
+    if (!file) return;
+    try {
+      const found = await readFixtureFile(file);
+      if (found.modes) return chooseMode(found.modes);
+      if (!found.fixtures.length) throw new Error('No lights were found in this file.' + (found.notes?.length ? ' ' + found.notes[0] : ''));
+      const before = fixtures.length;
+      fixtures = sanitizeFixtures([...fixtures, ...found.fixtures]);
+      selected = Math.min(before, fixtures.length - 1);
+      save();
+      render();
+      const added = fixtures.length - before,
+        left = found.fixtures.length - added;
+      notify('Added ' + added + (added === 1 ? ' light.' : ' lights.') + (left ? ' ' + left + ' did not fit: a rig holds 128.' : '') + (found.notes?.length ? ' ' + found.notes.slice(0, 3).join(' ') : ''));
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  // One fixture type: choose its DMX mode, then it goes after the last light.
+  function chooseMode(found) {
+    if (!found.length) return notify('This file has no DMX modes.');
+    const mode = el('select');
+    found.forEach((m, i) => mode.append(new Option((m.mode || 'Mode ' + (i + 1)) + ' (' + m.channels.length + ' channels)', i)));
+    mode.setAttribute('aria-label', 'DMX mode');
+    const go = button('Add');
+    go.onclick = () => {
+      const m = found[mode.value];
+      const f = defaultFixture(fixtures.length, fixtures.at(-1));
+      Object.assign(f, { name: m.name.slice(0, 60), type: 'custom', channels: m.channels.slice(0, 64) });
+      if (f.address + f.channels.length - 1 > 512) Object.assign(f, { universe: f.universe + 1, address: 1 });
+      fixtures = sanitizeFixtures([...fixtures, f]);
+      selected = fixtures.length - 1;
+      modes.hidden = true;
+      save();
+      render();
+      if (m.channels.length > 64) notify('This mode has ' + m.channels.length + ' channels. The first 64 are used.');
+    };
+    const cancel = button('Cancel', 'text-button');
+    cancel.onclick = () => (modes.hidden = true);
+    modes.replaceChildren(found[0].name + ': ', mode, go, cancel);
+    modes.hidden = false;
+  }
   // This computer's addresses, to pick the lighting network's adapter.
   const adapters = el('p', 'cx-note');
   adapters.hidden = true;
@@ -275,13 +339,18 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   const map = el('canvas', 'cx-map');
   map.width = 320;
   map.height = 180;
-  map.title = 'Click to place the selected light. Shift-click sets the far end of a strip.';
+  map.title = 'Click to place the selected light. Shift-click sets the far end of a strip, Alt-click the bend of a curved one.';
   map.setAttribute('aria-label', 'Picture with light positions');
   const list = el('div', 'cx-fixtures');
   layout.append(map, list);
   const warn = el('p', 'cx-error');
   warn.hidden = true;
-  content.append(toolbar, adapters, layout, warn);
+  content.append(toolbar, modes, adapters, layout, warn);
+  const groupNames = () => [...new Set(fixtures.map((f) => f.group).filter(Boolean))].sort();
+  const patterns = mountPatterns(content, { groups: groupNames });
+  const usb = mountSerial(content, { notify });
+  const monitor = mountMonitor(content);
+  const dither = new Map();
 
   const sampler = el('canvas');
   sampler.width = 64;
@@ -359,8 +428,14 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
       const ident = button('Identify', 'text-button', 'Light this fixture white for two seconds');
       ident.onclick = () => {
         identify = i;
-        identifyUntil = performance.now() + 2000;
+        identifyFrom = performance.now();
+        identifyUntil = identifyFrom + (testMode === 'white' ? 2000 : 8000);
       };
+      const test = selectInput(TESTS, testMode, (v) => {
+        testMode = v;
+        render();
+      });
+      test.setAttribute('aria-label', 'What Identify shows');
       const remove = button('Remove', 'text-button');
       remove.onclick = () => {
         fixtures.splice(i, 1);
@@ -370,7 +445,9 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
         save();
         render();
       };
-      head.append(swatch, name, ident, remove);
+      head.append(swatch, name, ident);
+      if (f.type === 'strip') head.append(test);
+      head.append(remove);
       const end = f.address + channelCount(f) - 1;
       const grid = el('div', 'cx-fixture-grid');
       grid.append(
@@ -380,7 +457,52 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
         field('Colour order', selectInput(ORDERS, f.order, (order) => update(i, { order }))),
         field('Sample size %', numberInput(Math.round(f.size * 100), 1, 100, 1, (s) => update(i, { size: s / 100 }))),
       );
-      if (f.type === 'strip') grid.append(field('Pixels', numberInput(f.count, 1, MAX_STRIP, 1, (count) => update(i, { count }))));
+      const group = el('input');
+      Object.assign(group, { type: 'text', value: f.group || '', maxLength: 40, placeholder: 'None' });
+      group.onchange = () => update(i, { group: group.value });
+      grid.append(
+        field('Group', group),
+        field('Brightness curve', numberInput(f.gamma || 1, 1, 3, 0.1, (gamma) => update(i, { gamma }))),
+      );
+      if (f.type === 'strip') {
+        const white = el('input');
+        white.type = 'checkbox';
+        white.checked = !!f.white;
+        white.onchange = () => update(i, { white: white.checked });
+        grid.append(
+          field('Pixels', numberInput(f.count, 1, MAX_STRIP, 1, (count) => update(i, { count }))),
+          field('Layout', selectInput(LAYOUTS, f.layout || 'line', (layout) => update(i, { layout }))),
+          field('RGBW pixels', white),
+          field('Supply limit A (0 is none)', numberInput(f.maxAmps || 0, 0, 200, 0.5, (maxAmps) => update(i, { maxAmps }))),
+        );
+        if (f.cols) grid.append(field('Pixels per row', numberInput(f.cols, 1, f.count, 1, (cols) => update(i, { cols }))));
+        // From the tape's own label to a number of pixels.
+        const length = el('input'),
+          perMetre = el('input');
+        Object.assign(length, { type: 'number', min: 0.01, max: 1000, step: 'any', placeholder: 'm' });
+        Object.assign(perMetre, { type: 'number', min: 1, max: 500, step: 1, value: 60 });
+        length.onchange = perMetre.onchange = () => length.valueAsNumber > 0 && perMetre.valueAsNumber > 0 && update(i, { count: Math.round(length.valueAsNumber * perMetre.valueAsNumber) });
+        grid.append(field('Or: tape length in m', length), field('LEDs per metre', perMetre));
+      }
+      if (f.type === 'custom') {
+        const chans = el('div', 'cx-channels');
+        const setRole = (k, c) => update(i, { channels: f.channels.map((x, n) => (n === k ? c : x)) });
+        f.channels.forEach((c, k) => {
+          const role = selectInput(ROLES, c.role, (r) => setRole(k, { role: r, value: 0 }));
+          role.setAttribute('aria-label', f.name + ' channel ' + (k + 1));
+          const row = el('span', null, k + 1 + ' ');
+          row.append(role);
+          if (c.role === 'fixed') row.append(numberInput(c.value, 0, 255, 1, (value) => setRole(k, { role: 'fixed', value })));
+          chans.append(row);
+        });
+        const more = button('Add a channel', 'text-button');
+        more.onclick = () => update(i, { channels: [...f.channels, { role: 'fixed', value: 0 }] });
+        const less = button('Remove the last', 'text-button');
+        less.disabled = f.channels.length < 2;
+        less.onclick = () => update(i, { channels: f.channels.slice(0, -1) });
+        chans.append(more, less);
+        grid.append(chans);
+      }
       if (isMover(f)) {
         const pct = (v) => Math.round(v * 100);
         grid.append(
@@ -399,6 +521,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
       card.append(head, grid, el('small', 'cx-note', where + ' · ' + channelCount(f) + ' channels'));
       list.append(card);
     });
+    patterns.refresh();
     const clashes = addressClashes(fixtures);
     warn.hidden = !clashes.length;
     warn.textContent = clashes.length ? 'Overlapping addresses: ' + clashes.map((c) => c.join(' and ')).join('; ') + '.' : '';
@@ -409,7 +532,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     const r = map.getBoundingClientRect();
     const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
       y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    update(selected, e.shiftKey && fixtures[selected].type === 'strip' ? { x2: x, y2: y } : { x, y });
+    update(selected, e.altKey && fixtures[selected].layout === 'curve' ? { cx: x, cy: y } : e.shiftKey && fixtures[selected].type === 'strip' ? { x2: x, y2: y } : { x, y });
   };
 
   function drawMap() {
@@ -424,8 +547,8 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
         h = f.size * map.height;
       if (f.type === 'strip') {
         ctx.beginPath();
-        ctx.moveTo(f.x * map.width, f.y * map.height);
-        ctx.lineTo(f.x2 * map.width, f.y2 * map.height);
+        for (const [x, y] of f.layout ? pixelPlaces(f) : [[f.x, f.y], [f.x2, f.y2]]) ctx.lineTo(x * map.width, y * map.height);
+        if (f.layout === 'ring') ctx.closePath();
         ctx.stroke();
         ctx.strokeRect(f.x2 * map.width - 3, f.y2 * map.height - 3, 6, 6);
       }
@@ -446,6 +569,10 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     sctx.drawImage(program, 0, 0, sampler.width, sampler.height);
     const pixels = sctx.getImageData(0, 0, sampler.width, sampler.height).data;
     colours = smoothColours(colours, sampleFixtures(fixtures, pixels, sampler.width, sampler.height), v['dmx.smoothing']);
+    const running = patterns.layers.some((l) => l.on);
+    const shown = running
+      ? applyPatterns(fixtures, colours, patterns.layers, { beats: getBeats(), bpm: v['tempo.bpm'], level: getLevel(), maxFlashes: v['safety.limiter'] ? v['safety.maxFlashes'] : 0 })
+      : colours;
     if (fixtures.some(isMover)) {
       const brightest = fixtures.some((f) => f.move === 'follow') ? brightestPoint(pixels, sampler.width, sampler.height) : null;
       // Heads glide at least a little, even with colour smoothing off.
@@ -454,10 +581,18 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     if (identify >= fixtures.length || (identify >= 0 && performance.now() > identifyUntil)) identify = -1;
     if (visible)
       for (const s of list.querySelectorAll('.cx-swatch')) {
-        const c = colours[Number(s.dataset.index)]?.[0] || [0, 0, 0];
+        const c = shown[Number(s.dataset.index)]?.[0] || [0, 0, 0];
         s.style.background = 'rgb(' + c.map((x) => Math.round(x)).join(',') + ')';
       }
-    if (!v['dmx.enabled'] || !bridge.available || !bridge.lead || sending) {
+    const network = v['dmx.enabled'] && bridge.available && bridge.lead && !sending;
+    let universes = null;
+    if (network || usb.connected || (visible && monitor.open)) {
+      if (!v['dmx.dither']) dither.clear();
+      universes = buildUniverses(fixtures, shown, v['dmx.master'], identify, aims, { test: testMode, testMs: performance.now() - identifyFrom, dither: v['dmx.dither'] ? dither : null });
+      if (visible && monitor.open) monitor.draw(new Map(universes));
+      if (usb.connected) usb.send(new Map(universes), fixtures, v['dmx.fps']);
+    }
+    if (!network) {
       status.textContent = !v['dmx.enabled']
         ? 'Sending is off.' + (blackedOut ? ' The lights were blacked out.' : '')
         : !bridge.available
@@ -470,7 +605,6 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     sending = true;
     blackedOut = false;
     try {
-      const universes = buildUniverses(fixtures, colours, v['dmx.master'], identify, aims);
       // Receivers can hold their last values after a universe stops arriving.
       const activeUniverses = new Set(universes.keys());
       const retired = [];
@@ -553,11 +687,13 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     release,
     reload() {
       fixtures = sanitizeFixtures(read(FIXTURES_KEY, []));
+      patterns.reload();
       render();
     },
     dispose() {
       clearInterval(timer);
       release({ closing: true });
+      usb.dark(fixtures);
     },
   };
 }

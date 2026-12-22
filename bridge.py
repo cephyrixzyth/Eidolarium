@@ -426,7 +426,21 @@ def ddp_packet(universe, data, sequence=0, push=True):
             + struct.pack(">H", len(data)) + data)
 
 
-def sacn_packet(universe, data, sequence=0, source="Eidolarium", priority=100):
+SACN_SYNC_UNIVERSE = 63999  # Carries only the "show it now" packets.
+
+
+def sacn_sync_packet(sequence=0, universe=SACN_SYNC_UNIVERSE):
+    """E1.31 synchronization: receivers show the frames that named this universe."""
+    flags = lambda n: struct.pack(">H", 0x7000 | n)
+    return (struct.pack(">HH", 0x0010, 0x0000) + b"ASC-E1.17\0\0\0" + flags(33) + struct.pack(">I", 0x00000008) + SACN_CID
+            + flags(11) + struct.pack(">I", 0x00000001) + bytes([sequence & 0xFF]) + struct.pack(">H", universe) + b"\0\0")
+
+
+def artsync_packet():
+    return b"Art-Net\0" + struct.pack("<H", 0x5200) + struct.pack(">H", 14) + b"\0\0"
+
+
+def sacn_packet(universe, data, sequence=0, source="Eidolarium", priority=100, sync=0):
     data = bytes(data[:512])
     slots = 1 + len(data)
     dmp_len = 10 + slots
@@ -437,7 +451,7 @@ def sacn_packet(universe, data, sequence=0, source="Eidolarium", priority=100):
             + flags(root_len) + struct.pack(">I", 0x00000004) + SACN_CID)
     framing = (flags(framing_len) + struct.pack(">I", 0x00000002)
                + source.encode("utf-8")[:63].ljust(64, b"\0")
-               + bytes([priority]) + struct.pack(">H", 0) + bytes([sequence & 0xFF, 0])
+               + bytes([priority]) + struct.pack(">H", sync) + bytes([sequence & 0xFF, 0])
                + struct.pack(">H", universe))
     dmp = (flags(dmp_len) + bytes([0x02, 0xA1]) + struct.pack(">HHH", 0x0000, 0x0001, slots)
            + b"\0" + data)
@@ -584,7 +598,7 @@ class Hub:
         self.failures = {}
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
         self.remote = {"enabled": False, "port": 4864, "error": "", "addresses": []}
-        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "error": "", "frames": 0}
+        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "error": "", "frames": 0}
         self.dmx_lock = threading.Lock()
         # Art-Net timecode from desks on the network, passed on to the studio.
         self.timecode_in = {"enabled": False, "error": "", "last": ""}
@@ -816,6 +830,9 @@ class Hub:
                 self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp") else "artnet",
                                 host=host if host == "" or valid_host(host) else "", adapter=adapter)
                 self.dmx_release = dmx.get("release") is not False
+                priority = dmx.get("priority")
+                self.dmx["priority"] = priority if isinstance(priority, int) and 1 <= priority <= 200 else 100
+                self.dmx["sync"] = dmx.get("sync") is True
         sync = cfg.get("sync")
         if isinstance(sync, dict):
             changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0)
@@ -982,7 +999,7 @@ class Hub:
                         continue
                     try:
                         if proto == "sacn":
-                            sock.sendto(sacn_packet(universe, data, seq), (host or sacn_multicast(universe), SACN_PORT))
+                            sock.sendto(sacn_packet(universe, data, seq, priority=self.dmx["priority"], sync=SACN_SYNC_UNIVERSE if self.dmx["sync"] else 0), (host or sacn_multicast(universe), SACN_PORT))
                         elif proto == "ddp":
                             # Push (show the frame) on the last packet only, so the strip updates at once.
                             sock.sendto(ddp_packet(universe, data, seq, universe == last), (host, DDP_PORT))
@@ -996,6 +1013,15 @@ class Hub:
                             self.dmx_lit.add(universe)
                         else:
                             self.dmx_lit.discard(universe)
+                if sent and self.dmx["sync"] and proto != "ddp":
+                    # All universes are out: every controller shows them together now.
+                    try:
+                        if proto == "sacn":
+                            sock.sendto(sacn_sync_packet(seq), (host or sacn_multicast(SACN_SYNC_UNIVERSE), SACN_PORT))
+                        else:
+                            sock.sendto(artsync_packet(), (host, ARTNET_PORT))
+                    except OSError as exc:
+                        problem = "Lights: the sync message could not be sent (%s)." % (exc.strerror or exc)
                 if sent:
                     self.dmx["frames"] += 1
             problems = [problem] if problem else []

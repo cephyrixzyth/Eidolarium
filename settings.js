@@ -601,6 +601,12 @@ export const SECTIONS = [
       { key: 'dmx.master', label: 'Lights master level', type: 'range', min: 0, max: 1, step: 0.01, default: 1, unit: '%' },
       { key: 'dmx.smoothing', label: 'Colour smoothing', type: 'range', min: 0, max: 0.95, step: 0.01, default: 0.3, unit: '%',
         help: 'Softens fast flicker on lights. The flash limiter still applies to the picture they sample.' },
+      { key: 'dmx.dither', label: 'Smoother dim colours', type: 'bool', default: false,
+        help: 'Dithering over time: slow fades on dim LEDs stop moving in steps. Needs 30 updates a second or more, and controllers that show every frame.' },
+      { key: 'dmx.sync', label: 'Keep controllers in step', type: 'bool', default: false,
+        help: 'Sends ArtSync or sACN synchronization after each frame, so an LED wall over several universes does not tear. The controllers must support it.' },
+      { key: 'dmx.priority', label: 'sACN priority', type: 'number', min: 1, max: 200, step: 1, default: 100,
+        help: 'When a lighting desk sends the same universe, receivers follow the higher number. Use a number below the desk to act as its backup.' },
     ],
   },
 ];

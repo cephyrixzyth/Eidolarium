@@ -178,6 +178,31 @@ Eidolarium sends colour taken from the program picture to DMX lights through an 
 
 **Lights master level** scales every fixture except dimmer channels on Dimmer + RGB fixtures, which carry the master instead. **Colour smoothing** slows fast changes. Lights follow blackout, fades, the master look and the flash limiter, because they sample the finished picture. Overlapping addresses are listed under the fixtures. Art-Net universes are sent as entered (nodes often start at 0); sACN universes start at 1.
 
+### More about LED strips
+
+- **Layout** lays a strip as a straight line, a curve, a ring or a grid. Click the picture for the start (or a ring's centre), Shift-click for the far end, and Alt-click for the bend of a curve. *Snake wiring* turns every second row of a grid around. Set **Pixels per row** for a grid.
+- **Pixels** can be worked out from the tape's length and LEDs per metre.
+- **RGBW pixels** take four channels, 128 to a universe. DDP sends RGB only, so use Art-Net, sACN or USB for them.
+- **Supply limit** turns a strip down when it would draw more current than its supply gives, counting 20 mA for each full colour of a pixel. It is an estimate, not a fuse: keep a real one in the wiring.
+- **Brightness curve** makes dim colours on LEDs look like the picture. Around 2.2 suits most strips; 1 leaves them as they are.
+- **Identify** can show white, red, green and blue in turn (to find the colour order), or one pixel at a time (to check the wiring).
+
+*Settings › Lights* also has **Smoother dim colours** (dithering over time), **Keep controllers in step** (ArtSync or sACN synchronization for walls over several universes) and the **sACN priority**.
+
+### Patterns
+
+**Patterns** run chases, waves, sparkles, fire, a level meter and more over the colours from the picture, in time with the tempo. Choose which lights they run on (all, strips, single lights or a **Group** you typed on the fixtures), how they spread, and how they mix with the picture. **On** latches a pattern and **Hold** runs it while you press. With the flash limiter on, strobe and breathe patterns slow down by whole beats to stay within the allowed flashes per second.
+
+### USB interfaces and controllers
+
+**USB output** sends lights down a cable from Chrome or Edge, without the launcher or a network: USB DMX interfaces (Enttec Pro and DMXKing), Open DMX cables, and LED controllers that read Adalight or TPM2 (WLED, Arduino sketches). A DMX interface carries one universe; an LED controller gets all pixels from the first universe on. The panel says when the cable is too slow for the strip.
+
+### Lights from files
+
+**Import lights** reads an Open Fixture Library file (JSON) or a GDTF fixture, and asks which DMX mode it runs in; an MVR rig from a lighting or drawing program, with its fixtures, addresses and positions seen from the front; or a patch table (CSV). Colour, dimmer, pan and tilt channels are used, shutters are held open, and every other channel stays at its default. Check each value under **Custom channels** on the card. **Save patch (CSV)** writes the lights as a table you can edit and read back.
+
+**Channel monitor** shows every channel that is sent, also while sending is off.
+
 ### WLED and other DDP controllers
 
 Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the controller's IP address in **Send to address** (DDP has no broadcast). Eidolarium sends straight to port 4048, the controller's own pixel order, with no Art-Net node and no universe setup on the controller: universe 0 is LEDs 1 to 170, universe 1 is LEDs 171 to 340, and so on. Add one LED strip per WLED segment, starting at the universe and address of its first LED (LED n is universe ⌊(n−1)/170⌋, address 3 × ((n−1) mod 170) + 1), or one long strip for the whole run. In WLED nothing needs turning on: it shows DDP frames as soon as they arrive and returns to its own effects a few seconds after they stop. Each frame is shown at once on its last packet, so long runs do not tear.
