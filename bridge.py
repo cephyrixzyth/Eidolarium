@@ -3,7 +3,10 @@
 The studio page stays in charge of the show. This module relays:
   * commands from OSC, the REST API and the phone remote to the studio,
   * the studio's state to OSC listeners and the phone remote,
-  * DMX frames from the studio to Art-Net or sACN lights,
+  * DMX frames from the studio to Art-Net or sACN lights, OpenRGB or Philips Hue
+    (light_devices.py),
+  * levels from a lighting desk and positions from tracking systems to the
+    studio (desk_input.py),
   * PJ-Link commands from the studio to projectors,
   * tempo from Ableton Link or Pioneer Pro DJ Link to the studio (tempo_sync.py),
   * the program picture from the studio to NDI, Spout or Syphon (video_out.py),
@@ -39,7 +42,10 @@ from video_in import NdiInput
 from share_in import share_inputs
 from now_playing import NowPlaying
 from desktop_audio import DesktopAudio
+from desk_input import DeskInput
+from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 import legacy
+import ptz
 from accounts import AccountError, device_name
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
@@ -598,13 +604,18 @@ class Hub:
         self.failures = {}
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
         self.remote = {"enabled": False, "port": 4864, "error": "", "addresses": []}
-        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "error": "", "frames": 0}
+        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "error": "", "frames": 0}
         self.dmx_lock = threading.Lock()
         # Art-Net timecode from desks on the network, passed on to the studio.
         self.timecode_in = {"enabled": False, "error": "", "last": ""}
         self.timecode = None
         self.timecode_version = 0
-        self.timecode_sock = None
+        # A lighting desk or tracking system steering the studio.
+        self.desk = DeskInput(self.desk_changed, self.receive_artnet, lambda cmd: self.push(cmd, "artnet"),
+                              osc_parse, self.own_socket, SACN_CID.hex())
+        self.wled_count = 0
+        self.open_rgb = OpenRgb()
+        self.hue = Hue()
         self.dmx_sock = None
         self.dmx_sock_for = None
         # Universes whose last frame had light in it, blacked out when the launcher stops.
@@ -807,8 +818,10 @@ class Hub:
                     self.cond.notify_all()
         timecode = cfg.get("timecode")
         if isinstance(timecode, dict) and bool(timecode.get("artnet")) != self.timecode_in["enabled"]:
-            self.timecode_in["enabled"] = bool(timecode.get("artnet"))
-            self.restart_timecode()
+            self.timecode_in.update(enabled=bool(timecode.get("artnet")), last="")
+        if isinstance(timecode, dict) or isinstance(cfg.get("desk"), dict):
+            self.desk.configure(cfg.get("desk"), listen=self.timecode_in["enabled"])
+            self.timecode_in["error"] = self.desk.errors.get("artnet", "") if self.timecode_in["enabled"] else ""
         remote = cfg.get("remote")
         if isinstance(remote, dict):
             port = remote.get("port")
@@ -827,12 +840,17 @@ class Hub:
             except ValueError:
                 adapter = ""
             with self.dmx_lock:
-                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp") else "artnet",
+                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp", "openrgb", "hue") else "artnet",
                                 host=host if host == "" or valid_host(host) else "", adapter=adapter)
                 self.dmx_release = dmx.get("release") is not False
                 priority = dmx.get("priority")
                 self.dmx["priority"] = priority if isinstance(priority, int) and 1 <= priority <= 200 else 100
                 self.dmx["sync"] = dmx.get("sync") is True
+                self.dmx["merge"] = dmx.get("merge") if dmx.get("merge") in ("htp", "backup") else "off"
+                key = dmx.get("hueKey")
+                self.dmx["hueKey"] = key if isinstance(key, str) and len(key) <= 128 and set(key) <= TARGET_CHARS else ""
+                if self.dmx["protocol"] != "openrgb":
+                    self.open_rgb.close()
         sync = cfg.get("sync")
         if isinstance(sync, dict):
             changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0)
@@ -843,40 +861,45 @@ class Hub:
         if isinstance(video, dict):
             self.video.configure(video)
 
-    def restart_timecode(self, port=ARTNET_PORT):
-        sock, self.timecode_sock = self.timecode_sock, None
-        if sock:
-            sock.close()
-        self.timecode_in.update(error="", last="")
-        if not self.timecode_in["enabled"] or self.closed:
-            return
-        try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            # Other Art-Net software on this computer may be listening as well.
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            sock.settimeout(1)
-            sock.bind(("0.0.0.0", port))
-        except OSError as exc:
-            self.timecode_in["error"] = "Cannot listen for Art-Net timecode on port %d (%s)." % (port, exc.strerror or exc)
-            return
-        self.timecode_sock = sock
-        threading.Thread(target=self._timecode_loop, args=(sock,), daemon=True).start()
+    def receive_artnet(self, data, sender):
+        """Art-Net packets the desk input has no use for: timecode."""
+        code = parse_artnet_timecode(data) if self.timecode_in["enabled"] else None
+        if code:
+            with self.cond:
+                self.timecode = code
+                self.timecode_version += 1
+                self.timecode_in["last"] = "%02d:%02d:%02d:%02d from %s" % (*code[:4], sender[0])
+                self.cond.notify_all()
 
-    def _timecode_loop(self, sock):
-        while self.timecode_sock is sock:
+    def desk_changed(self):
+        with self.cond:
+            self.cond.notify_all()
+
+    def own_socket(self, ip, port):
+        """Whether a packet came from the socket the lights go out on."""
+        ports = set()
+        for sock in (self.out_sock, self.dmx_sock):
             try:
-                data, sender = sock.recvfrom(2048)
-            except socket.timeout:
-                continue
+                ports.add(sock.getsockname()[1])
+            except (AttributeError, OSError):
+                pass
+        return port in ports and (ip.startswith("127.") or ip in lan_addresses())
+
+    def send_wled_sound(self, data):
+        """The music, for WLED controllers that react to sound."""
+        if not isinstance(data, dict):
+            return False
+        number = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else 0.0
+        bands = data.get("bands") if isinstance(data.get("bands"), list) else []
+        self.wled_count = (self.wled_count + 1) % 256
+        packet = wled_sound_packet(number(data.get("level")), [number(v) for v in bands[:16]], data.get("peak") is True, number(data.get("hz")), self.wled_count)
+        with self.dmx_lock:
+            sock, _ = self.dmx_socket()
+            try:
+                (sock or self.out_sock).sendto(packet, WLED_SOUND)
             except OSError:
-                return
-            code = parse_artnet_timecode(data)
-            if code:
-                with self.cond:
-                    self.timecode = code
-                    self.timecode_version += 1
-                    self.timecode_in["last"] = "%02d:%02d:%02d:%02d from %s" % (*code[:4], sender[0])
-                    self.cond.notify_all()
+                return False
+        return True
 
     def timecode_event(self):
         hours, minutes, seconds, frames, kind = self.timecode
@@ -986,7 +1009,14 @@ class Hub:
             seq = self.dmx_seq or 1
             sock, problem = self.dmx_socket()
             sent, skipped, failures = [], set(), {}
-            if sock is not None:
+            if self.dmx["merge"] != "off":
+                universes = [(u, self.desk.merge(u, data, self.dmx["merge"])) for u, data in universes]
+            if proto in ("openrgb", "hue"):
+                problem = self.open_rgb.send(host, universes) if proto == "openrgb" else self.hue.send(host, self.dmx["hueKey"], universes)
+                sent = [] if problem else [u for u, _ in universes]
+                self.dmx_lit = {u for u, data in universes if any(data)}
+                self.dmx["frames"] += bool(sent)
+            elif sock is not None:
                 if proto == "artnet" and not host:
                     host = broadcast_for(self.dmx["adapter"])
                 if proto == "ddp" and not host:
@@ -1080,7 +1110,8 @@ class Hub:
             | {"received": self.osc_received, "recent": list(self.osc_log),
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
-            "dmx": dict(self.dmx),
+            "dmx": {k: v for k, v in self.dmx.items() if k != "hueKey"},
+            "desk": self.desk.info(),
             "timecode": dict(self.timecode_in),
             "addresses": lan_addresses(),
             "sync": self.tempo_sync.info(),
@@ -1114,11 +1145,13 @@ class Hub:
         self.osc["enabled"] = False
         self.restart_osc()
         self.timecode_in["enabled"] = False
-        self.restart_timecode()
+        self.desk.close()
         self.remote["enabled"] = False
         self.restart_remote()
         self.out_sock.close()
         self.release_dmx()
+        self.open_rgb.close()
+        self.hue.close()
         if self.dmx_sock:
             self.dmx_sock.close()
             self.dmx_sock = None
@@ -1342,7 +1375,7 @@ class StudioApi:
             token = []
             def produce(cursor):
                 if cursor is None:
-                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version)
+                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1)
                 lead = hub.leader == token[0]
                 items = []
                 if lead != cursor[2]:
@@ -1356,7 +1389,10 @@ class StudioApi:
                         items.append(tempo)
                 if lead and hub.timecode_version != cursor[3]:
                     items.append(hub.timecode_event())
-                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version)
+                desk = hub.desk.version
+                if lead and desk != cursor[4] and hub.desk.active:
+                    items.append(hub.desk.event())
+                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1)
             def opened():
                 token.append(hub.open_studio())
             def closed():
@@ -1481,10 +1517,25 @@ class StudioApi:
             bpm = data.get("bpm") if isinstance(data, dict) else None
             ok = isinstance(bpm, (int, float)) and not isinstance(bpm, bool) and 20 <= bpm <= 300 and hub.tempo_sync.set_tempo(float(bpm))
             send_json(self, {"ok": bool(ok)})
+        elif method == "POST" and path == "/api/wled-sound":
+            send_json(self, {"ok": hub.send_wled_sound(read_json(self))})
+        elif method == "POST" and path == "/api/artnet-nodes":
+            read_json(self)
+            send_json(self, hub.desk.find_nodes(broadcast_for(hub.dmx["adapter"])))
+        elif method == "POST" and path == "/api/hue-pair":
+            data = read_json(self)
+            host = data.get("host") if isinstance(data, dict) else None
+            send_json(self, hub.hue.pair(host) if host and valid_host(host) else {"ok": False, "error": "Enter the Hue Bridge's address in Send to address first."})
         elif method == "POST" and path == "/api/osc-send":
             send_json(self, hub.send_cue_osc(read_json(self)))
         elif method == "POST" and path == "/api/frame":
             self.receive_frame(hub)
+        elif method == "POST" and path == "/api/ptz":
+            data = read_json(self)
+            if not isinstance(data, dict) or not valid_host(data.get("host") or ""):
+                send_json(self, {"ok": False, "message": "Enter the camera's IP address or host name."})
+            else:
+                send_json(self, ptz.send(data["host"], data.get("command"), data, data.get("transport"), data.get("port")))
         elif method == "POST" and path == "/api/pjlink":
             data = read_json(self)
             if not isinstance(data, dict):

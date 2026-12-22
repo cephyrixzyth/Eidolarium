@@ -1187,6 +1187,13 @@ button.secondary {
   align-items: center;
   margin-bottom: 4px;
 }
+.seq-head input[type='text'] {
+  padding: 6px 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 5px;
+  background: var(--input);
+  color: var(--ink);
+}
 .seq-head input[type='number'] {
   width: 56px;
 }

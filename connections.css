@@ -325,6 +325,8 @@
   display: none;
 }
 .cx-extra select,
+#desk-universe,
+#desk-start,
 .cx-extra input[type='number'],
 #fixture-modes select {
   padding: 5px 7px;

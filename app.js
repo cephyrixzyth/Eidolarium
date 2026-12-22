@@ -105,6 +105,11 @@ import { trackOfFile, validateNowPlaying } from './now-playing.js';
 import { STRUCTURE_KEYS } from './music-structure.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
+import { MAX_EVENTS, createMoves, mountMoves } from './control-moves.js';
+import { mountDeskControl } from './desk-control.js';
+import { mountMonitor } from './lights-extras-ui.js';
+import { createSoundSender } from './sound-send.js';
+import { mountPtz, recallByName } from './ptz-ui.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -176,6 +181,7 @@ const state = {
   nowPlaying: validateNowPlaying(null),
   surfaces: validateSurfaces(null),
   sequencer: validateSequencer(null),
+  moves: [],
   sceneParams: {},
   animations: [],
   plan: defaultPlan(),
@@ -644,7 +650,13 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, body, lights;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, body, lights, deskControl, soundSender, movesUi;
+// Moves recorded from controllers, played back through the same paths.
+const controlMoves = createMoves({
+  play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
+  room: () => MAX_EVENTS - state.moves.reduce((n, t) => n + t.events.length, 0),
+  onChange: () => movesUi?.render(),
+});
 let cueFadeSeconds = 0;
 // A scene that failed to draw in a running sequence (see sceneFailed).
 let skipFailedCue = false,
@@ -831,6 +843,7 @@ function showObject() {
     nowPlaying: { ...state.nowPlaying, armed: undefined },
     surfaces: state.surfaces,
     sequencer: { tracks: state.sequencer.tracks },
+    ...(state.moves.length && { moves: state.moves }),
     sceneParams: state.sceneParams,
     animations: state.animations,
     plan: state.plan,
@@ -1435,6 +1448,8 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
       groupTimers.push(setTimeout(() => runCueSends(state.cues[i], i), (state.cues[i].preWait || 0) * 1000));
   }
   cueSounds.take(cue.sound);
+  const moves = !returning && cue.moves && state.moves.find((t) => t.id === cue.moves);
+  if (moves) controlMoves.start(moves);
   soundMark = 0;
   if (cue.sound && settings.get('cues.soundVisuals')) hearCueSounds();
   markWatch.reset(inFlow(state.cues, index) ? cueStarts(state.cues).starts[index] : null);
@@ -1471,6 +1486,7 @@ function clearFlow() {
   markWatch.reset();
   markJumps.clear();
   cueSounds.stop();
+  controlMoves.halt();
   playLog.end();
 }
 // A cue is about to be taken: whatever the last one was waiting for is over.
@@ -1990,6 +2006,9 @@ async function sendCueMessage(send, index) {
       const outs = [...access.outputs.values()];
       if (!outs.length) notify(where + 'no MIDI output is connected.');
       for (const out of outs) out.send(midiBytes(send));
+    } else if (send.kind === 'camera') {
+      const r = await recallByName(bridge, send.name, send.preset);
+      if (!r.ok) notify(where + r.message);
     } else if (send.kind === 'http') {
       // Fire and forget: the answer is not read, so other sites need no CORS setup.
       await fetch(send.url, { method: send.method, mode: 'no-cors', cache: 'no-store' });
@@ -2632,6 +2651,7 @@ function applyShow(show) {
     nowPlaying: show.nowPlaying || validateNowPlaying(null),
     surfaces: show.surfaces || validateSurfaces(null),
     sequencer: show.sequencer || validateSequencer(null),
+    moves: show.moves || [],
     sceneParams: show.sceneParams || {},
     animations: show.animations || [],
     plan: show.plan,
@@ -2643,6 +2663,8 @@ function applyShow(show) {
   nowPlayingUi?.render();
   surfaceUi?.render();
   seqUi?.render();
+  controlMoves.halt();
+  movesUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
   notesUi?.render();
@@ -3397,6 +3419,8 @@ function animate(stamp) {
     if (state.playing) takes.tick(stamp);
     const a = signal.sample(time);
     lastAudio = a;
+    soundSender?.tick(a, stamp);
+    controlMoves.tick();
     runAudioTriggers(a, stamp);
     perf.hear(a);
     followTempo(stamp, a);
@@ -3519,6 +3543,7 @@ async function start() {
         nextCue: () => jump(1),
         previousCue: () => jump(-1),
         onActivity: () => noteActivity(),
+        onMessage: (bytes) => controlMoves.hear({ type: 'midi', bytes: [...bytes].slice(0, 3) }),
         // A note that starts a song says so in the signal monitor.
         onNote(note) {
           const k = songsOf(state.cues).findIndex((s) => s.note === note);
@@ -3610,6 +3635,23 @@ async function start() {
       if (tracksChanged) changed();
     },
     beats: () => local?.beatInfo()?.beats,
+  });
+  movesUi = mountMoves({
+    host: $('moves-host'),
+    moves: controlMoves,
+    getTakes: () => state.moves,
+    change(next) {
+      state.moves = next;
+      changed();
+    },
+    getCues: () => state.cues.map((c) => ({ name: c.label || sceneById(c.scene)?.name || '', moves: c.moves })),
+    linkCue(index, id) {
+      for (const c of state.cues) if (c.moves === id) delete c.moves;
+      if (state.cues[index]) state.cues[index].moves = id;
+      changed();
+      movesUi.render();
+    },
+    notify,
   });
   triggersUi = mountTriggers({
     host: $('triggers-host'),
@@ -4318,19 +4360,24 @@ function mountConnections() {
       return '';
     },
   });
+  function runBridgeCommand(cmd) {
+    noteActivity();
+    // A phone, OSC or REST change to a control another source is holding is ignored.
+    const key = cmd?.type === 'macro' ? 'macro.' + (cmd.index + 1) : cmd?.type === 'set' ? cmd.target : '';
+    if (key && ['osc', 'desk', 'remote', 'api'].includes(cmd.source) && !arbiter.claim(cmd.source, key))
+      return 'Held by ' + (SOURCE_LABELS[arbiter.lastHeld?.owner] || 'another source') + '.';
+    controlMoves.hear(cmd);
+    return routeCommand(cmd, api);
+  }
   bridge = createBridge({
     settings,
     program: preview,
     notify,
     getState: bridgeState,
-    onCommand(cmd) {
-      noteActivity();
-      // A phone, OSC or REST change to a control another source is holding is ignored.
-      const key = cmd?.type === 'macro' ? 'macro.' + (cmd.index + 1) : cmd?.type === 'set' ? cmd.target : '';
-      if (key && ['osc', 'remote', 'api'].includes(cmd.source) && !arbiter.claim(cmd.source, key))
-        return 'Held by ' + (SOURCE_LABELS[arbiter.lastHeld?.owner] || 'another source') + '.';
-      return routeCommand(cmd, api);
-    },
+    onCommand: runBridgeCommand,
+    onDesk: (msg) => deskControl?.receive(msg),
+    // With merging on, the desk's levels for the lights' own universes are needed too.
+    deskUniverses: () => [...new Set([...(deskControl?.universes || []), ...(settings.get('dmx.merge') !== 'off' ? lights?.universes || [] : [])])],
     onTempo: receiveExternalTempo,
     onTimecode: (msg) => showClock.receive(clockFromArtnet(msg)),
   });
@@ -4356,6 +4403,25 @@ function mountConnections() {
     before: 'lights',
   });
   lights = mountLights(lightsPanel.content, { settings, bridge, program: preview, notify, download, getBeats: () => local.beatInfo().beats, getLevel: () => lastAudio?.level || 0 });
+  const deskPanel = addSettingsPanel(host, {
+    id: 'desk-control',
+    title: 'Desk control',
+    description: 'What each channel of the lighting desk, or each tracker, moves in the studio. Moving it by hand here still works: the last change wins, unless Control priority says otherwise.',
+    before: 'desk',
+  });
+  deskControl = mountDeskControl(deskPanel.content, {
+    settings,
+    bridge,
+    notify,
+    mountMonitor,
+    send(cmd) {
+      // Blackout and freeze are switches here, and a fader up or down on a desk.
+      if (cmd.want !== undefined && cmd.want === (cmd.id === 'blackout' ? state.blackout : local.frozen)) return;
+      const error = runBridgeCommand({ ...cmd, source: 'desk' });
+      if (error) notify('Lighting desk: ' + error);
+    },
+  });
+  soundSender = createSoundSender({ settings, bridge });
   const pj = addSettingsPanel(host, {
     id: 'projectors',
     title: 'Projectors (PJ-Link)',
@@ -4364,6 +4430,13 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountProjectors(pj.content, { bridge, notify });
+  const ptzPanel = addSettingsPanel(host, {
+    id: 'ptz-cameras',
+    title: 'PTZ cameras',
+    description: 'Steer network cameras and recall their stored positions, by hand or with a cue.',
+    before: 'fixtures',
+  });
+  mountPtz(ptzPanel.content, { bridge, notify });
   body = createBodyControl({
     settings,
     targets: PERF_TARGET,
