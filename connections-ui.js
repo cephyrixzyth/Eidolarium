@@ -563,6 +563,8 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
 }
 
 // ── Projectors (PJ-Link) ─────────────────────────────────────────────────
+// The projectors saved on this computer.
+export const savedProjectors = () => sanitizeProjectors(read(PROJECTORS_KEY, []));
 export function sanitizeProjectors(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 32).flatMap((p, i) =>

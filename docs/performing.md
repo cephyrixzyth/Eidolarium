@@ -280,6 +280,14 @@ Open **Show preflight** on Stage and run the check. It reports missing stored cl
 
 *Cue list › Show clock* can now chase **LTC** (SMPTE linear timecode) from an audio input as well as MIDI timecode. Tick **Follow LTC timecode from an audio input** and pick the interface input carrying the LTC track. It uses its own audio connection, so the visuals can keep listening to the music input. The frame rate (24, 25, 29.97 drop-frame or 30) is detected from the signal.
 
+*Settings › Timecode* holds the rest:
+
+- **Listen for Art-Net timecode** follows lighting desks and timecode boxes on the network (UDP port 6454, needs `launch.py`). Tick **Follow timecode** on the Cue list as well.
+- **Carry on without timecode for** keeps the show moving at the same speed for up to 60 seconds after the timecode drops out, then holds. At 0 it holds at once.
+- **Shift incoming timecode by** moves the show earlier or later, in milliseconds, to make up for a slow projector or a late feed.
+
+To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Send MIDI timecode to** or **Send LTC audio to**, and choose the output. It sends the position in the cue list, counted from the show start timecode, or the time of day (*Settings › Timecode › Time to send*). The code stops while the show is paused, held or waiting for Go. LTC is a loud buzz: send it to an audio output that feeds the other device, never to the speakers. Sending Art-Net timecode is not supported.
+
 ## Performance and quality
 
 - *Settings › Interface › Performance HUD* (**Shift H**) shows frames per second, render time per frame with a graph, slow frames, program size, render scale and the graphics card.

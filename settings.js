@@ -1,3 +1,4 @@
+import { OUT_RATES } from './timecode-out.js';
 import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
@@ -86,7 +87,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'video', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -504,6 +505,30 @@ export const SECTIONS = [
       { key: 'control.priority', label: 'When two sources move the same control', type: 'select', default: 'off', options: PRIORITY_OPTIONS,
         help: 'The source earlier in the list keeps a control while it is moving it. A lower one takes over once the control has been still for the hold time. Your own hands on the studio always win. Audio and LFO modulation are not sources.' },
       { key: 'control.hold', label: 'Hold a control for', type: 'number', unit: 's', min: 0.2, max: 30, step: 0.1, default: 2 },
+    ],
+  },
+  {
+    id: 'timecode',
+    title: 'Timecode',
+    description:
+      'Follow timecode from other gear, or send it. Following is switched on under Cue list › Show clock; choose the outputs there too.',
+    items: [
+      { key: 'timecode.artnet', label: 'Listen for Art-Net timecode', type: 'bool', default: false,
+        help: 'From lighting desks and timecode boxes on the network. Needs launch.py. Follow timecode must be on for it to run the cues.' },
+      { key: 'timecode.freewheel', label: 'Carry on without timecode for', type: 'number', unit: 's', min: 0, max: 60, step: 0.5, default: 0,
+        help: 'When the timecode drops out, the show goes on at the same speed for this long before it holds. 0 holds at once.' },
+      { key: 'timecode.inOffset', label: 'Shift incoming timecode by', type: 'number', unit: 'ms', min: -5000, max: 5000, step: 1, default: 0,
+        help: 'Above 0 plays the show earlier, to make up for a slow projector or a late feed.' },
+      { key: 'timecode.outMidi', label: 'Send MIDI timecode', type: 'bool', default: false },
+      { key: 'timecode.outLtc', label: 'Send LTC as audio', type: 'bool', default: false,
+        help: 'A loud buzz. Send it to an output that feeds the other device, never to the speakers.' },
+      { key: 'timecode.outRate', label: 'Frame rate to send', type: 'select', default: '25', options: OUT_RATES },
+      { key: 'timecode.outSource', label: 'Time to send', type: 'select', default: 'show',
+        options: [['show', 'The position in the cue list'], ['clock', 'The time of day']] },
+      { key: 'timecode.outOffset', label: 'Shift sent timecode by', type: 'number', unit: 'ms', min: -5000, max: 5000, step: 1, default: 0 },
+      { key: 'timecode.outLevel', label: 'LTC level', type: 'range', min: 0.05, max: 1, step: 0.05, default: 0.5, unit: '%' },
+      { key: 'timecode.midiPort', label: 'MIDI timecode output', type: 'hidden', default: '' },
+      { key: 'timecode.device', label: 'LTC audio output', type: 'hidden', default: '' },
     ],
   },
   {

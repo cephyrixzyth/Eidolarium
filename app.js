@@ -26,7 +26,12 @@ import {
   readShow,
 } from './project.js';
 import { icon, mountIcons } from './icons.js';
-import { mountShowClock, locateCue } from './show-clock.js';
+import { clockFromArtnet, clockLabel, elapsedToFrame, mountShowClock, locateCue, readClockOrigin } from './show-clock.js';
+import { createTimecodeOut, rateOf } from './timecode-out.js';
+import { defaultSchedule, findTarget, packSchedule } from './schedule.js';
+import { mountSchedule } from './schedule-ui.js';
+import { createProjectorRun } from './projector-run.js';
+import { createPlayLog } from './play-log.js';
 import { cueStarts, mountCueTimeline } from './cue-timeline.js';
 import { jumpNavigation, nextNavigation, startNavigation } from './cue-navigation.js';
 import {
@@ -103,7 +108,7 @@ import { REMOTE_BLOCKED, createBridge, routeCommand } from './bridge-client.js';
 import { PRIORITY_ORDERS, SOURCE_LABELS, controlKey, createArbiter, mountOwnerBadge } from './control-priority.js';
 import { createVideoShare } from './video-share.js';
 import { createBodyControl } from './body-control.js';
-import { mountBridgeStatus, mountLights, mountProjectors } from './connections-ui.js';
+import { mountBridgeStatus, mountLights, mountProjectors, savedProjectors } from './connections-ui.js';
 import { TARGET as PERF_TARGET } from './performance-model.js';
 import { createPerformance } from './performance.js';
 import { createTabPresence } from './tab-presence.js';
@@ -168,6 +173,7 @@ const state = {
   animations: [],
   plan: defaultPlan(),
   flow: defaultFlow(),
+  schedule: defaultSchedule(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
   playing: true,
@@ -634,6 +640,7 @@ const showClock = mountShowClock({
     changed();
   },
   locateSong: (clock) => locateSong(state.cues, clock),
+  options: () => ({ freewheel: settings.get('timecode.freewheel'), offset: settings.get('timecode.inOffset') }),
   locate(hit, fromClock) {
     if (cueIndex !== hit.index || !fromClock)
       takeCue(hit.index, 0, startNavigation(hit.index), fromClock);
@@ -743,7 +750,8 @@ function notify(message) {
   }, settings.get('ui.noticeSeconds') * 1000);
 }
 function showObject() {
-  const flow = packFlow(state.flow);
+  const flow = packFlow(state.flow),
+    schedule = packSchedule(state.schedule);
   return {
     format: 'eidolarium',
     version: 1,
@@ -768,6 +776,7 @@ function showObject() {
     animations: state.animations,
     plan: state.plan,
     ...(flow && { flow }),
+    ...(schedule && { schedule }),
   };
 }
 // Writes only when this tab has its own edits, so an untouched or stale tab
@@ -1367,6 +1376,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   }
   animClock.cue();
   if (cue.bpm) settings.set('tempo.bpm', cue.bpm);
+  logPlay();
   // An interlude, an attract cue and the way back are not part of the plan.
   if (rehearsing && !returning) {
     rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds, (i) => !inFlow(state.cues, i));
@@ -1394,6 +1404,7 @@ function clearFlow() {
   ended = '';
   comeBack = null;
   runStart = null;
+  playLog.end();
 }
 // A cue is about to be taken: whatever the last one was waiting for is over.
 function leaveFlow(index) {
@@ -1544,6 +1555,153 @@ function stageState() {
     })),
   };
 }
+// ── Unattended shows: the schedule, its projectors and the play log ──
+let scheduleUi = null;
+// Switches of this computer. They are kept out of the settings, so a rig file or
+// a settings profile cannot start a schedule somewhere else.
+const localSwitch = (key) => ({
+  get: () => localStorage.getItem(key) === 'on',
+  set(on) {
+    try {
+      if (on) localStorage.setItem(key, 'on');
+      else localStorage.removeItem(key);
+    } catch (e) {
+      notify('This browser cannot store that choice.');
+    }
+  },
+});
+const scheduleArmed = localSwitch('eidolarium.schedule-armed.v1'),
+  playLogging = localSwitch('eidolarium.play-logging.v1');
+const playLog = createPlayLog({ onError: (e) => notify('Play log: ' + (e?.message || 'the browser could not store it')) });
+const projectorRun = createProjectorRun({
+  projectors: savedProjectors,
+  async ask({ host, port, password }, command) {
+    try {
+      return await (await bridge.post('/api/pjlink', JSON.stringify({ host, port, password, command }))).json();
+    } catch (e) {
+      return { ok: false, message: 'the launcher did not answer' };
+    }
+  },
+  log: (message) => notify('Projector: ' + message),
+});
+function runScheduled({ action, target, name, late }) {
+  const title = name || target;
+  if (action === 'warm') {
+    notify('Schedule: projectors are warming up for ' + (title || 'the show') + '.');
+    return projectorRun.warm();
+  }
+  if (action === 'stop') {
+    // Already dark? Then only the projectors are left to do.
+    if (!local.fadedOut) local.toggleFadeBlack();
+    setTimeout(() => {
+      if (local.fadedOut) stopSequence();
+    }, settings.get('playback.fadeBlackSeconds') * 1000 + 200);
+    notify('Schedule: the show is closed.');
+    return state.schedule.warmup ? projectorRun.close() : undefined;
+  }
+  if (!state.cues.length) return notify('Schedule: the cue list is empty, so nothing was started.');
+  const songs = songsOf(state.cues);
+  const hit = findTarget(target, state.cues, songs, cueTitle);
+  if (action === 'cue' && hit.missing) return notify('Schedule: there is no song or cue called "' + target + '".');
+  try {
+    if (!state.playing) togglePlay();
+    if (state.blackout) blackout();
+    if (local.fadedOut) local.toggleFadeBlack();
+    if (hit.whole) {
+      stopSequence();
+      stepCue(1, state.fade, { immediate: true });
+    } else takeCue(hit.index);
+    if (action === 'start' && state.schedule.warmup) projectorRun.open();
+    notify('Schedule: ' + (late ? 'opened late with ' : 'started ') + (hit.whole ? 'the cue list' : cueTitle(hit.index)) + '.');
+  } catch (e) {
+    notify('Schedule: ' + e.message);
+  }
+}
+function logPlay() {
+  if (!playLogging.get()) return;
+  const cue = state.cues[cueIndex];
+  if (!cue) return playLog.end();
+  const songs = songsOf(state.cues);
+  playLog.start({
+    start: Date.now(), show: $('show-name').value.trim(), song: songs[songAt(songs, cueIndex)]?.name || '', cue: cueIndex + 1,
+    name: cue.label || '', scene: sceneById(cue.keepLook ? state.scene : cue.scene)?.name || '', outputs: projection.getSummary().open,
+    note: state.blackout ? 'in blackout' : comeBack?.kind === 'idle' ? 'attract' : '',
+  });
+}
+// ── Timecode output ──
+const showSeconds = () => (cueIndex < 0 ? 0 : cueStarts(state.cues).starts[cueIndex] + Math.min(cueElapsed, state.cues[cueIndex]?.seconds || 0));
+const timecodeOut = createTimecodeOut({
+  options: () => ({
+    midi: settings.get('timecode.outMidi'), midiPort: settings.get('timecode.midiPort'), ltc: settings.get('timecode.outLtc'), device: settings.get('timecode.device'),
+    rate: settings.get('timecode.outRate'), offset: settings.get('timecode.outOffset'), level: settings.get('timecode.outLevel'),
+  }),
+  position() {
+    if (settings.get('timecode.outSource') === 'clock') {
+      const d = new Date();
+      return { running: true, seconds: d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000 };
+    }
+    // An interlude or attract cue is outside the plan, so the code waits for the way back.
+    return { running: cueIndex >= 0 && state.playing && !cueHeld && !comeBack && !ended && !state.cues[cueIndex].skip && showSeconds() < cueEnd(), seconds: showSeconds() };
+  },
+  origin: () => (settings.get('timecode.outSource') === 'clock' ? '00:00:00:00' : state.clockOrigin),
+  midiOutputs: async () => [...(await midiAccess()).outputs.values()],
+  notify,
+  onState(message, clock) {
+    const text = message || (clock ? 'Sending ' + clockLabel(clock) : '');
+    if ($('timecode-state') && $('timecode-state').textContent !== text) $('timecode-state').textContent = text;
+  },
+});
+// A cue that waits for Go stops the code at the end of its hold, like a held cue.
+const cueEnd = () => cueStarts(state.cues).starts[cueIndex] + (state.cues[cueIndex]?.seconds || 0);
+function mountTimecodeOut() {
+  const host = $('timecode-out');
+  const choose = (id, key, first) => {
+    const pick = node('select');
+    pick.id = id;
+    pick.append(new Option(first, ''));
+    pick.onchange = () => settings.set(key, pick.value);
+    return pick;
+  };
+  const toggle = (id, key, text) => {
+    const box = node('input');
+    box.type = 'checkbox';
+    box.id = id;
+    box.onchange = () => settings.set(key, box.checked);
+    const label = node('label');
+    label.append(box, ' ' + text);
+    return [label, box];
+  };
+  const [midiLabel, midiOn] = toggle('timecode-midi', 'timecode.outMidi', 'Send MIDI timecode to'),
+    [ltcLabel, ltcOn] = toggle('timecode-ltc', 'timecode.outLtc', 'Send LTC audio to');
+  const port = choose('timecode-midi-port', 'timecode.midiPort', 'Every MIDI output'),
+    device = choose('timecode-device', 'timecode.device', 'Default audio output');
+  port.setAttribute('aria-label', 'MIDI output for timecode');
+  device.setAttribute('aria-label', 'Audio output for LTC');
+  const status = node('span');
+  status.id = 'timecode-state';
+  host.append(midiLabel, port, ltcLabel, device, status);
+  const fill = (pick, key, list) => {
+    const chosen = settings.get(key);
+    pick.replaceChildren(pick.options[0], ...list.map(([id, name]) => new Option(name, id)));
+    if (chosen && !list.some(([id]) => id === chosen)) pick.append(new Option('Not connected now', chosen));
+    pick.value = chosen;
+  };
+  async function ports() {
+    if (settings.get('timecode.outMidi')) fill(port, 'timecode.midiPort', await midiAccess().then((a) => [...a.outputs.values()].map((x) => [x.id, x.name || 'MIDI output']), () => []));
+    const devices = (await navigator.mediaDevices?.enumerateDevices?.().catch(() => [])) || [];
+    fill(device, 'timecode.device', devices.filter((d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default').map((d, i) => [d.deviceId, d.label || 'Output ' + (i + 1)]));
+  }
+  const sync = () => {
+    midiOn.checked = settings.get('timecode.outMidi');
+    ltcOn.checked = settings.get('timecode.outLtc');
+    ports();
+    timecodeOut.apply();
+  };
+  settings.subscribe((keys) => keys.some((k) => k.startsWith('timecode.')) && sync());
+  // A browser starts sound only once somebody has clicked in the page.
+  window.addEventListener('pointerdown', () => settings.get('timecode.outLtc') && timecodeOut.apply(), { once: true });
+  sync();
+}
 // Run-through check: a cue on a deck of its own, away from the program.
 function drawn(deck, probe) {
   // Reading a pixel back waits until the graphics chip has really finished.
@@ -1620,11 +1778,32 @@ function mountFlow() {
     showName: () => $('show-name').value.trim(),
   });
   flowUi.render();
+  scheduleUi = mountSchedule($('show-flow-host'), {
+    get: () => state.schedule,
+    changed,
+    names: () => [...songsOf(state.cues).map((s) => s.name), ...state.cues.map((_, i) => cueTitle(i))],
+    armed: scheduleArmed.get,
+    setArmed: scheduleArmed.set,
+    logging: playLogging.get,
+    setLogging(on) {
+      playLogging.set(on);
+      if (on) logPlay();
+      else playLog.end();
+    },
+    playLog,
+    // With the launcher, its one tab in charge; without it, a tab that is alone.
+    ready: () => document.documentElement.dataset.studio === 'ready' && !benchmarking && (bridge?.available ? bridge.lead : !presence.others()),
+    run: runScheduled,
+    download,
+    notify,
+  });
+  mountTimecodeOut();
 }
 // ── Show control: what a cue sends when it is taken, and the rehearsal log ──
 let takeHow = 'go',
   rehearsing = false,
   midiOut = null;
+const midiAccess = () => (midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess() : Promise.reject(new Error('MIDI is unavailable in this browser.')));
 const rehearsal = createRehearsal();
 async function sendCueMessage(send, index) {
   const where = 'Cue ' + (index + 1) + ': ';
@@ -1633,8 +1812,7 @@ async function sendCueMessage(send, index) {
       const r = await bridge?.sendOsc({ address: send.address, args: oscArgs(send.args), host: send.host, port: send.port });
       if (!r?.ok) notify(where + (r?.error || 'OSC needs the launcher.'));
     } else if (send.kind === 'midi') {
-      midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess() : Promise.reject(new Error('MIDI is unavailable in this browser.'));
-      const access = await midiOut;
+      const access = await midiAccess();
       const outs = [...access.outputs.values()];
       if (!outs.length) notify(where + 'no MIDI output is connected.');
       for (const out of outs) out.send(midiBytes(send));
@@ -1914,6 +2092,14 @@ function setShowLock(on) {
   syncUndo();
   document.documentElement.classList.toggle('show-locked', on);
   renderCues();
+}
+// Where a cue starts on the show clock, at the frame rate that is sent.
+function cueTimecode(i) {
+  const song = songsOf(state.cues).findLast((s) => s.start <= i && s.clock);
+  const { starts } = cueStarts(state.cues);
+  const rate = rateOf(settings.get('timecode.outRate'));
+  const frame = elapsedToFrame(starts[i] - (song ? starts[song.start] : 0), song ? readClockOrigin(song.clock) : state.clockOrigin, rate);
+  return frame === null || !inFlow(state.cues, i) ? '' : clockLabel({ frame: Math.round(frame), rate });
 }
 function importCueSheet(text) {
   const { cues, problems, order } = cuesFromCsv(text, state.cues, { scenes: catalog(), fallback: state.scene });
@@ -2267,7 +2453,9 @@ function applyShow(show) {
     animations: show.animations || [],
     plan: show.plan,
     flow: show.flow,
+    schedule: show.schedule,
   });
+  scheduleUi?.render();
   triggersUi?.render();
   nowPlayingUi?.render();
   surfaceUi?.render();
@@ -2592,7 +2780,7 @@ function bind() {
     syncSequence();
   };
   $('save-cue-sheet').onclick = () => {
-    const csv = cueCsv(state.cues, { sceneName: (id) => sceneById(id)?.name || '', starts: cueStarts(state.cues).starts });
+    const csv = cueCsv(state.cues, { sceneName: (id) => sceneById(id)?.name || '', starts: cueStarts(state.cues).starts, timecode: cueTimecode });
     download(new Blob(['\uFEFF' + csv], { type: 'text/csv' }), ($('show-name').value || 'show').replace(/[^\w -]+/g, '') + ' cues.csv');
   };
   $('cue-order').onchange = () => {
@@ -2863,6 +3051,8 @@ function bind() {
       lights?.dispose();
       persist();
       ltcInput?.stop();
+      timecodeOut.dispose();
+      playLog.end();
       signal.dispose();
       mixer.dispose();
       remote?.dispose();
@@ -3951,6 +4141,7 @@ function mountConnections() {
       return routeCommand(cmd, api);
     },
     onTempo: receiveExternalTempo,
+    onTimecode: (msg) => showClock.receive(clockFromArtnet(msg)),
   });
   settings.subscribe(sendTempoToLink);
   videoShare = createVideoShare({
