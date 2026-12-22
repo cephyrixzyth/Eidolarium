@@ -87,6 +87,42 @@ The timeline above the cue rows draws each cue as a block as wide as its hold. T
 - Drag a cue's right edge to change its hold in whole seconds.
 - **Line up with a song** draws an audio file's waveform under the cues so you can match holds to the music. The song is only drawn: choose it as the stage's audio input to hear it. **Zoom** sets the pixels per second.
 
+**Whole show** fits every cue into view, however long the list is.
+
+### Automate a control
+
+Choose a control under **Automate**. Its lane opens below the cues; the other lanes that have points show faintly behind it.
+
+- Click the lane to add a point and drag to move it. Points snap to cue starts and, with an analysed song, to its beats. Hold **Alt** to place them freely.
+- **Shift-drag** selects several points. Drag one to move them all, or use **Stronger**, **Weaker**, **Upside down**, **Backwards** and **Repeat after**.
+- With one point selected, type its exact time and value. **To the next** sets the curve to the following point.
+- **Add a point** puts one at the playhead with the value the control has now. **Delete** removes the selection.
+
+A lane replaces the control's value while the list runs, and LFOs still move around it. Stopping the list returns the control to where it was. Points belong to the cue they stand in: move, copy or undo the cue and they go with it. If you shorten a cue, points past its end are kept and come back when it is long enough again.
+
+### Markers
+
+Double-click the ruler, or press **Add a marker**. Drag its flag to move it. A marker can also act when the show reaches it:
+
+- **Wait for Go** holds the list there. **Go** carries on from the same moment.
+- **Jump to a marker** goes to another marker, always or a set number of times. Use it to loop a section.
+- **Stop the list** ends the sequence.
+
+Markers do nothing while the show follows timecode, because the timecode decides the position.
+
+### Build a show from a song
+
+1. **Line up with a song** draws the song under the cues.
+2. **Find beats and sections** reads its tempo, bars and the places where the music changes. This runs on your computer. It works best on music with a steady beat in four; check the result by ear.
+3. **Mark the sections** adds markers, **Make a cue per section** cuts the cue list to the song, and **Save CSV** or **Save JSON** writes the times for other programs.
+4. **Play it with the show** puts the song on cue 1, so it plays along.
+
+## Play sounds with cues
+
+Open the gear button of a cue and choose a **Sound** (WAV, MP3, M4A, FLAC or Ogg). Set its level, start point and fades, let it **Repeat**, or let it **Play on under the next cues** until it ends or another sound starts. The sound follows its cue: it pauses with the show, waits when the cue is held, and jumps when you click the timeline. A cue grouped with the one above plays its sound on top, and its play button works as a sound button.
+
+Under **Cue sounds**, choose the audio output, and press **Let the visuals listen** to make the sounds the audio input. *Settings › Cues* has the overall level. Sounds are stored in this browser like video clips and travel in an exported show package.
+
 ## Locate a cue by show time
 
 Open **Show clock** on the Cue list. Enter **Elapsed seconds** and click **Locate cue**. For a list with 20-second holds, 24.5 seconds takes the second cue at 4.5 seconds into its hold. Locations follow the displayed cue order. Entering a time beyond the final hold keeps the current cue.

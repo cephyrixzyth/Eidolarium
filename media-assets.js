@@ -337,8 +337,8 @@ async function downloadClip(asset) {
   if (!response.ok) return null;
   const blob = await response.blob();
   synced.add(asset.hash);
-  await storeClip(new File([blob], asset.name || 'Video'), asset.hash, { fromServer: true });
-  return cache.get(asset.hash) || null;
+  await storeMedia(new File([blob], asset.name || 'Video'), asset.hash, { fromServer: true });
+  return cache.get(asset.hash) || (await getClipRecord(asset.hash));
 }
 // For preflight: a clip missing from this browser, fetched back from the
 // account when sign-in is on. Resolves null when it is not there either.
@@ -391,6 +391,68 @@ export async function storeClip(file, expectedHash, options = {}) {
   events.dispatchEvent(new CustomEvent('stored', { detail: hash }));
   if (!options.fromServer) uploadInBackground(hash, blob);
   return asset;
+}
+// ── Sound files ──
+// Kept in the same store as the clips, so packages, relinking, the account copy
+// and the clean-up of unused files cover them too.
+export function soundType(bytes) {
+  const text = String.fromCharCode(...bytes.slice(0, 12));
+  if (text.startsWith('RIFF') && text.slice(8) === 'WAVE') return 'audio/wav';
+  if (text.startsWith('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe6) === 0xe2)) return 'audio/mpeg';
+  if (bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0) return 'audio/aac';
+  if (text.startsWith('fLaC')) return 'audio/flac';
+  if (text.startsWith('OggS')) return 'audio/ogg';
+  if (text.startsWith('\x1aE\xdf\xa3')) return 'audio/webm';
+  if (text.slice(4, 8) === 'ftyp') return 'audio/mp4';
+  return '';
+}
+async function soundSeconds(blob) {
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio();
+  const message = 'The browser could not read this sound file. Use WAV, MP3, M4A, FLAC or Ogg.';
+  try {
+    await waitMedia(audio, 'loadedmetadata', () => (audio.src = url), message);
+    // Recordings can leave out their length until the end has been read.
+    if (!Number.isFinite(audio.duration)) await waitMedia(audio, 'durationchange', () => (audio.currentTime = 1e7), message);
+    if (!(audio.duration > 0) || !Number.isFinite(audio.duration)) throw new Error(message);
+    return audio.duration;
+  } finally {
+    audio.removeAttribute('src');
+    URL.revokeObjectURL(url);
+  }
+}
+export async function storeSound(file, expectedHash, options = {}) {
+  if (!file?.size) throw new Error('Choose a sound file.');
+  const type = soundType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+  if (!type) throw new Error('Choose a WAV, MP3, M4A, FLAC or Ogg sound file.');
+  const hash = await clipDigest(file);
+  if (expectedHash && hash !== expectedHash) throw new Error('This file differs from the saved clip. Relink the original file or choose Replace clip.');
+  const blob = new Blob([file], { type });
+  const asset = { name: (file.name || 'Sound').slice(0, 128), hash, duration: await soundSeconds(blob), bytes: file.size };
+  await storage('readwrite', (store) => {
+    if (options.isCurrent && !options.isCurrent()) throw new Error('The show import was superseded.');
+    return store.put({ hash, blob, asset });
+  });
+  events.dispatchEvent(new CustomEvent('stored', { detail: hash }));
+  if (!options.fromServer) uploadInBackground(hash, blob);
+  return asset;
+}
+// A file of either kind, as packages and relinking hand them over.
+export async function storeMedia(file, expectedHash, options) {
+  const type = soundType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+  if (/^audio\/(wav|mpeg|aac|flac)$/.test(type)) return storeSound(file, expectedHash, options);
+  try {
+    return await storeClip(file, expectedHash, options);
+  } catch (error) {
+    // Ogg, WebM and MP4 hold sound without a picture as well.
+    if (!type || /differs from|superseded/.test(error.message)) throw error;
+    return storeSound(file, expectedHash, options).catch(() => Promise.reject(error));
+  }
+}
+export async function soundBlob(asset) {
+  const record = await getClipRecord(asset.hash);
+  if (record) uploadInBackground(asset.hash, record.blob);
+  return (record || (await downloadClip(asset)))?.blob || null;
 }
 export async function prepareClip(asset) {
   if (!asset) return null;

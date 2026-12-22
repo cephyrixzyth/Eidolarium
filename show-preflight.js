@@ -102,7 +102,8 @@ export function clipReferences(show) {
   (show?.clipGrid?.layers || []).forEach((layer, l) =>
     (layer?.slots || []).forEach((slot, s) => walk(slot, 'clip layer ' + (l + 1) + ', slot ' + (s + 1))));
   for (const asset of show?.assets || []) walk(asset, 'scene ' + (asset?.name || asset?.id || 'without a name'));
-  const rest = { ...show, clipGrid: undefined, assets: undefined };
+  (show?.cues || []).forEach((cue, i) => cue?.sound && walk(cue.sound, 'the sound of cue ' + (i + 1)));
+  const rest = { ...show, clipGrid: undefined, assets: undefined, cues: (show?.cues || []).map((cue) => ({ ...cue, sound: undefined })) };
   walk(rest, 'the show');
   return [...found.values()];
 }

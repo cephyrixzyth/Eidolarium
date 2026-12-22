@@ -79,8 +79,9 @@ export async function imported(asset) {
     colors: ['#648e82', '#bac593', '#e7b98b'],
   };
 }
-export function packAsset({ kind, id, name, source }) {
-  return { kind, id, name, source };
+export function packAsset({ kind, id, name, realName, source }) {
+  // A name masked on screen (clean-names.js) is saved as it was.
+  return { kind, id, name: realName ?? name, source };
 }
 export async function readShow(text) {
   if (text.length > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
