@@ -3,6 +3,7 @@
 import { cleanCurve, compileCurve } from './macro-curve.js';
 import { cleanBinding, continuousLabel, isContinuous } from './modulation.js';
 import { cleanLoops } from './data-looper.js';
+import { STRUCTURE_LABELS } from './music-structure.js';
 
 export const PERFORMANCE_KEY = 'eidolarium.performance.v1';
 
@@ -49,6 +50,7 @@ export const SHAPES = [
   ['audio-kick', 'Follow kick drum'],
   ['audio-snare', 'Follow snare'],
   ['audio-hat', 'Follow hi-hat'],
+  ...Object.entries(STRUCTURE_LABELS).map(([k, label]) => ['audio-' + k, 'Follow ' + label[0].toLowerCase() + label.slice(1)]),
   ['follow-picture', 'Follow picture brightness'],
   ['follow-motion', 'Follow picture motion'],
   ['follow-tiltX', 'Follow phone tilt (left-right)'],

@@ -3,6 +3,7 @@
 // control in the studio, with its own range, invert, response curve and
 // pickup (soft takeover). Pure logic, so it can be unit tested in Node.
 import { cleanCurve, compileCurve } from './macro-curve.js';
+import { STRUCTURE_LABELS } from './music-structure.js';
 import { lfoHz, lfoValue, isAudioShape, followName } from './performance-model.js';
 
 // Continuous sources, read every frame rather than sent as messages.
@@ -19,6 +20,7 @@ export const MOD_SOURCES = [
   ['audio:kick', 'Kick drum'],
   ['audio:snare', 'Snare'],
   ['audio:hat', 'Hi-hat'],
+  ...Object.entries(STRUCTURE_LABELS).map(([k, label]) => ['audio:' + k, label]),
   ['lfo:1', 'LFO 1'],
   ['lfo:2', 'LFO 2'],
   ['lfo:3', 'LFO 3'],

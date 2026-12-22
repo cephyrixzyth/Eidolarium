@@ -5,8 +5,12 @@ import { prepareArtwork } from './artwork.js';
 import { validateNetworkSettings } from './network-stream.js';
 import { validateClipGrid } from './clip-layers.js';
 import { validateNotes } from './notes.js';
+import { validateSurfaces } from './control-surface.js';
+import { validateNowPlaying } from './now-playing.js';
 import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
+import { cleanSceneParams } from './scene-params.js';
+import { validateAnimations } from './param-animation.js';
 import { validatePlan } from './plan-model.js';
 import { PRESETS } from './synth.js';
 import { DISTANCE_PRESET } from './distance-field.js';
@@ -116,7 +120,11 @@ export async function readShow(text) {
   const clipGrid = validateClipGrid(data.clipGrid);
   const notes = validateNotes(data.notes);
   const audioTriggers = validateTriggers(data.audioTriggers);
+  const nowPlaying = validateNowPlaying(data.nowPlaying);
+  const surfaces = validateSurfaces(data.surfaces);
   const sequencer = validateSequencer(data.sequencer);
+  const sceneParams = cleanSceneParams(data.sceneParams);
+  const animations = validateAnimations(data.animations);
   const plan = validatePlan(data.plan);
   const cues = data.cues.map((c) => {
     if (!c || !known(c.scene) || !Number.isInteger(c.seconds) || c.seconds < 1 || c.seconds > 3600)
@@ -151,7 +159,11 @@ export async function readShow(text) {
     clipGrid,
     notes,
     audioTriggers,
+    nowPlaying,
+    surfaces,
     sequencer,
+    sceneParams,
+    animations,
     plan,
     clockOrigin,
     assets,
