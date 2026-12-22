@@ -2020,3 +2020,19 @@ button.secondary {
   padding-left: 18px;
   font-size: 12px;
 }
+#ai-pictures-panel .media-search-form,
+#ai-picture-list {
+  padding: 8px 14px;
+}
+#ai-picture-list > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.media-search-form input {
+  padding: 6px 10px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
