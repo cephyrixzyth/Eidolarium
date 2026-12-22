@@ -14,8 +14,10 @@ and the others keep working.
 """
 import ctypes
 import ctypes.util
+import json
 import os
 import pathlib
+import re
 import sys
 import threading
 import time
@@ -92,6 +94,34 @@ def ndi_library_candidates():
         found = ctypes.util.find_library("ndi")
         if found:
             yield found
+
+
+def use_discovery_server(address, folder, env=os.environ, home=None):
+    """Point the NDI library at a discovery server, for networks where devices
+    can't find each other. The person's other NDI settings are kept. Must run
+    before the library is loaded. Returns the file written."""
+    names = [part.strip() for part in address.split(",") if part.strip()]
+    if not names or any(not re.fullmatch(r"[A-Za-z0-9.\-]+(:\d{1,5})?|\[[0-9A-Fa-f:]+\](:\d{1,5})?", n) for n in names):
+        raise ValueError("Enter the discovery server's address, such as 10.0.0.5 or 10.0.0.5:5959.")
+    own = pathlib.Path(env.get("NDI_CONFIG_DIR") or pathlib.Path(home or pathlib.Path.home()) / ".ndi") / "ndi-config.v1.json"
+    try:
+        config = json.loads(own.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        config = {}
+    config = config if isinstance(config, dict) else {}
+    ndi = config.setdefault("ndi", {})
+    if not isinstance(ndi, dict):
+        ndi = config["ndi"] = {}
+    networks = ndi.setdefault("networks", {})
+    if not isinstance(networks, dict):
+        networks = ndi["networks"] = {}
+    networks["discovery"] = ",".join(names)
+    folder = pathlib.Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "ndi-config.v1.json"
+    path.write_text(json.dumps(config, indent=1), encoding="utf-8")
+    env["NDI_CONFIG_DIR"] = str(folder)
+    return path
 
 
 def load_ndi():

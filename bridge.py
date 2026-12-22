@@ -26,6 +26,7 @@ import http.server
 import ipaddress
 import json
 import math
+import os
 import pathlib
 import secrets
 import select
@@ -47,6 +48,7 @@ from live_data import LiveData
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 import legacy
 import ptz
+import watch
 from ai_bridge import Budget, chat
 from ai_media import MAX_START, make_picture
 from media_search import MediaSearch
@@ -404,7 +406,7 @@ MAX_CLIP_SLOTS = 32
 AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
                   "percussive", "harmonic", "drums", "bassline", "voice", "build", "drop", "section")
 # Keys that change many times a second; a change in only these does not wake state readers.
-LIVE_KEYS = ("audio", "beat")
+LIVE_KEYS = ("audio", "beat", "health")
 
 
 def without_live(state):
@@ -612,6 +614,10 @@ class Hub:
         self.answers = {}
         self.ai_budget = Budget()
         self.media_search = MediaSearch()
+        self.boot_show = None  # launch.py --show
+        self.computer = watch.Computer()
+        self.watch = watch.Watch()
+        threading.Thread(target=self._watch_loop, daemon=True).start()
         self.studio_seen = 0.0
         self.studio_streams = 0
         self.remote_streams = 0
@@ -846,6 +852,13 @@ class Hub:
             self.preview_version += 1
             self.cond.notify_all()
 
+    def _watch_loop(self):
+        while True:
+            time.sleep(5)
+            if self.closed:
+                return
+            self.watch.tick(self.state, self.studio_streams > 0, time.time() - self.studio_seen)
+
     def osc_target(self):
         host, port = self.osc.get("outHost"), self.osc.get("outPort")
         if not self.osc.get("enabled") or not host or not valid_host(host):
@@ -878,6 +891,7 @@ class Hub:
                     self.failures.clear()
                     # Phones signed in with the old PIN lose their live stream.
                     self.cond.notify_all()
+        self.watch.configure(cfg.get("alerts"))
         if isinstance(cfg.get("data"), dict):
             self.live_data.configure(cfg["data"])
         timecode = cfg.get("timecode")
@@ -1438,6 +1452,22 @@ class StudioApi:
             send_json(self, hub.info())
         elif method == "GET" and path == "/api/state":
             send_json(self, hub.state)
+        elif method == "GET" and path == "/api/computer":
+            send_json(self, dict(hub.computer.read(), alerts=hub.watch.error))
+        elif method == "POST" and path == "/api/alert-test":
+            read_json(self)
+            error = hub.watch.tell("This is a test. Alerts from Eidolarium arrive here.")
+            send_json(self, {"ok": not error, "error": error})
+        elif method == "GET" and path == "/api/metrics":
+            body = watch.metrics(hub.state, hub.info(), hub.computer.read()).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        elif method == "GET" and path == "/api/boot-show":
+            self.send_boot_show(hub.boot_show)
         elif method == "GET" and path == "/api/events":
             token = []
             def produce(cursor):
@@ -1676,6 +1706,27 @@ class StudioApi:
             self.send_error(404, "Not found")
         return True
 
+
+    def send_boot_show(self, path):
+        try:
+            source = open(path, "rb") if path else None
+        except OSError:
+            source = None
+        if source is None:
+            return send_json(self, {"error": "The launcher has no show to open. Start it with --show and a file."}, 404)
+        with source:
+            left = os.fstat(source.fileno()).st_size
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(left))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            while left > 0:
+                data = source.read(min(left, 1 << 20))
+                if not data:
+                    break
+                self.wfile.write(data)
+                left -= len(data)
 
     def send_ndi_input(self, receiver):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
