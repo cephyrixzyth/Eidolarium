@@ -123,6 +123,8 @@ Tap tempo, the BPM readout and the autopilot are on the Live stage. In *Settings
 - **Beats per bar** sets the bar length for bar-synced features.
 - **Autopilot crossfades finish on the beat** starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat (a one-bar fade starts four beats before the change). Without it the crossfade starts on the change beat.
 - **Autopilot and random choose from** limits automatic picks to every scene not marked *never auto-pick*, 3-star scenes, 5-star scenes, or the playlist chosen on the Live stage.
+- **Save ratings and playlists** and **Read a ratings file**, at the end of the playlist menu under the program monitor, move stars, colour labels and playlists between computers. Imported presets are matched by name.
+- *Settings › Interface › Mask strong words in scene names* hides rude preset names on screen. The show file keeps the real name.
 
 Shaders receive the tempo in `eidolariumBeat`: `x` is the beat phase (0 to 1), `y` the bar phase, `z` the BPM and `w` the hit pulse.
 

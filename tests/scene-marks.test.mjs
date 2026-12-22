@@ -44,3 +44,30 @@ test('mutations stay in range', () => {
   assert.equal(set.length, 8);
   for (const c of set) for (const v of Object.values(c)) assert.ok(v >= 0 && v <= 1);
 });
+
+test('ratings go to another computer by id or by name', async () => {
+  const { marksFile, mergeMarksFile, sanitizeMarks } = await import('../scene-marks.js');
+  const mine = sanitizeMarks({ scenes: { 'user-1': { rating: 5, hotkey: 'KeyQ' }, loom: { skip: true }, gone: { hotkey: 'KeyW' } }, playlists: { Set: ['user-1', 'loom'] } });
+  const text = marksFile(mine, (id) => ({ 'user-1': 'Warp Nine', loom: 'Orbital Loom' })[id]);
+  assert.equal(JSON.parse(text).scenes.length, 2);
+  const theirs = sanitizeMarks({ scenes: { 'user-9': { color: 'red', rating: 1 } }, playlists: { Set: ['fern'] } });
+  const { data, matched, missing } = mergeMarksFile(text, theirs, [{ id: 'user-9', name: 'warp nine' }, { id: 'fern', name: 'Fern' }]);
+  assert.equal(matched, 1);
+  assert.deepEqual(missing, ['Orbital Loom']);
+  assert.deepEqual(data.scenes, { 'user-9': { rating: 5, color: 'red' } });
+  assert.deepEqual(data.playlists, { Set: ['fern', 'user-9'] });
+  assert.throws(() => mergeMarksFile('{}', theirs, []), /ratings file/);
+});
+
+test('strong words are masked on screen and saved as they were', async () => {
+  const { cleanName, tidyNames } = await import('../clean-names.js');
+  const { packAsset } = await import('../project.js');
+  assert.equal(cleanName('Holy Shit (remix)'), 'Holy S••• (remix)');
+  for (const fine of ['Scunthorpe glass', 'Peacock Dickens', 'Grape shift', 'Titan classic']) assert.equal(cleanName(fine), fine);
+  const scene = { id: 'user-1', kind: 'milk', name: 'Fuckup 9', source: 'x' };
+  assert.equal(tidyNames([scene], true), true);
+  assert.equal(scene.name, 'F•••••' + ' 9');
+  assert.equal(packAsset(scene).name, 'Fuckup 9');
+  tidyNames([scene], false);
+  assert.deepEqual(scene, { id: 'user-1', kind: 'milk', name: 'Fuckup 9', source: 'x' });
+});

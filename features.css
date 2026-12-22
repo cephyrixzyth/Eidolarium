@@ -1656,3 +1656,40 @@ button.secondary {
   color: var(--ink);
   border-color: var(--accent);
 }
+
+/* Timeline lanes, markers and cue sounds */
+.ct-lanes,
+.lane-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ct-lanes[hidden] {
+  display: none;
+}
+.ct-lanes input[type='number'],
+.ct-lanes input[type='text'],
+.ct-lanes select,
+.cue-sound input[type='number'] {
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--input, #222723);
+  border: 1px solid var(--control-line, #6b7466);
+  border-radius: 4px;
+}
+.ct-lanes input[type='number'],
+.cue-sound input[type='number'] {
+  width: 74px;
+}
+.ct-lanes input[type='text'] {
+  width: 130px;
+}
+.cue-sound {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
