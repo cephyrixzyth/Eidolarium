@@ -41,6 +41,33 @@ Any screen on the network can show the performers or the crew where the show is.
 
 The big view has the running cue, its remaining time, its notes, the next cue with its notes, and a clock. **Rundown** lists every cue with its start time and length, marks the running one and says how late or early the show is against the plan. The remaining time turns red for the last ten seconds, and a cue that waits for Go says so. A message typed on the Cue list, or sent to `/eidolarium/stage` over OSC, appears across the top until you take it down. The page only reads: nothing on it can change the show.
 
+## Lighting desk and tracking input
+
+*Settings › Desk and tracking input* lets a lighting desk move the studio's controls. Choose Art-Net or sACN, then add channels under **Desk control**: type the universe and channel, or press **Learn** and move a fader. A channel can move any control or macro (within limits, and in 16 bit with the next channel), take a cue by number (level 1 is cue 1), start a clip column, go to the next cue, or switch blackout and freeze. **Add the 16-channel layout** adds these from one start address, to patch as a 16-channel fixture on the desk:
+
+| Channel | Moves |
+| --- | --- |
+| 1 to 7 | Master dimmer, intensity, scale, motion, hue shift, speed, A/B crossfader |
+| 8 | Cue by number, 0 for none |
+| 9 to 16 | Macros 1 to 8 |
+
+When the studio starts, faders set their controls at once, but a channel that is already up does not take a cue. The desk counts as *Lighting desk* in *Control priority*. The status line shows each sender with its rate, jitter and priority, and **Incoming channels** shows the levels. When several desks send one universe, the highest sACN priority counts, and equal ones are merged, highest level first.
+
+- **Take cues from ArtTrigger**: macro and show numbers take the cue with that number.
+- **Tracking**: PosiStageNet positions (in metres) or TUIO markers and fingers (0 to 1) move controls too. Add a tracker, and set the positions for the lowest and highest value.
+- **Merge with the lighting desk** (*Settings › Lights*) combines the desk's levels with the studio's own lights: highest level first, or the desk alone with the studio as a backup when it goes silent. Send the desk here, and only the studio to the lights.
+- **Find Art-Net devices** lists the nodes on the network and their universes.
+
+CITP/MSEX thumbnails on desks are not supported.
+
+## Control recorder
+
+The **Control recorder** on the Live stage keeps what MIDI controllers, OSC, phones and a lighting desk do, and plays it back by hand, in a loop, or with a cue. Takes are saved with the show.
+
+## PTZ cameras
+
+*Settings › PTZ cameras* steers network cameras that speak VISCA (over IP on UDP 52381, or TCP 5678) and recalls their stored positions. A cue recalls one with the send `camera Stage left 3`: the camera's name and the position.
+
 ## OSC
 
 Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open Stage Control, QLab, Bitfocus Companion (Stream Deck), lighting desks and DAWs can then send these messages. Buttons act when their value is above 0.5, so a button that sends 1 on press and 0 on release fires once.
@@ -203,6 +230,18 @@ Eidolarium sends colour taken from the program picture to DMX lights through an 
 
 **Channel monitor** shows every channel that is sent, also while sending is off.
 
+### Finding LEDs with a camera
+
+For LEDs that hang any which way: fix a camera so it sees all of them, darken the room, choose the strip in the list and press **Find LEDs with a camera** under *LED positions and matrix files*. The LEDs blink their own numbers for a few seconds, and each pixel then takes its colour from where the camera saw it. LEDs the camera missed go between their neighbours. **Save pixel map** writes the pixel, universe, address and position of every LED as a table, and **Load pixel map** reads a table with the columns `x` and `y`.
+
+**Record GIF** makes a small looping GIF of the picture for WLED's 2D matrices and other panels that play files.
+
+### OpenRGB, Philips Hue and WLED sound
+
+- **OpenRGB** (*Protocol*) colours the keyboard, fans and strips of a PC. Start the SDK server in OpenRGB, and add an LED strip with as many pixels as there are LEDs: they fill the devices in OpenRGB's own order.
+- **Philips Hue**: enter the bridge's address in *Send to address*, press the round button on the bridge, then **Pair with the Hue Bridge**. Each light, or each pixel of a strip, colours one bulb. The bridge passes on about ten colours a second for all bulbs together, so use them for slow colours. Hue's faster entertainment streaming is not supported.
+- **Send the music to WLED** lets controllers with WLED's audio reactive module follow the sound heard here. In WLED, set *Sync* to *Receive* on port 11988.
+
 ### WLED and other DDP controllers
 
 Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the controller's IP address in **Send to address** (DDP has no broadcast). Eidolarium sends straight to port 4048, the controller's own pixel order, with no Art-Net node and no universe setup on the controller: universe 0 is LEDs 1 to 170, universe 1 is LEDs 171 to 340, and so on. Add one LED strip per WLED segment, starting at the universe and address of its first LED (LED n is universe ⌊(n−1)/170⌋, address 3 × ((n−1) mod 170) + 1), or one long strip for the whole run. In WLED nothing needs turning on: it shows DDP frames as soon as they arrive and returns to its own effects a few seconds after they stop. Each frame is shown at once on its last packet, so long runs do not tear.
@@ -230,7 +269,7 @@ broadcast otherwise), and sACN multicast goes out of that adapter.
 
 ## Projectors (PJ-Link)
 
-Most network projectors support PJ-Link class 1 on port 4352. **Add projector**, enter its IP address and its PJ-Link password if one is set, then use **On**, **Standby**, **Close shutter**, **Open shutter**, **Status**, **Errors** and **Lamp hours**. **Switch input** takes the two-digit PJ-Link input number, for example 31 for HDMI 1 on many models. The **All projectors** buttons act on every projector in the list. Passwords are stored in this browser and included in exported rig files.
+Most network projectors support PJ-Link class 1 on port 4352. **Add projector**, enter its IP address and its PJ-Link password if one is set, then use **On**, **Standby**, **Close shutter**, **Open shutter**, **Status**, **Errors** and **Lamp hours**. **Switch input** takes the two-digit PJ-Link input number, for example 31 for HDMI 1 on many models. **Check all** asks every projector for its power, faults and lamp hours and shows them as badges; **Check every 30 seconds** keeps doing it and tells you about a new fault or a projector that stops answering. The **All projectors** buttons act on every projector in the list. Passwords are stored in this browser and included in exported rig files.
 
 ## Tempo sync and video sharing
 
