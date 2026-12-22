@@ -58,7 +58,7 @@ const MVR = `<GeneralSceneDescription><Scene><Layers><Layer><ChildList>${light('
     await p.waitForFunction(() => window.usbFrames.some((f) => f.length === 36 && f[6] === 10 && f[7] === 100 && f[35] === 200));
     assert.deepEqual(await p.evaluate(() => [window.usbOpened.baudRate, window.usbFrames.at(-1).slice(0, 6)]), [115200, [65, 100, 97, 0, 9, 0 ^ 9 ^ 0x55]]);
     await box.locator('#dmx-monitor summary').click();
-    const cell = await box.locator('.cx-monitor').boundingBox();
+    const cell = await box.locator('#dmx-monitor canvas').boundingBox();
     await p.mouse.move(cell.x + (cell.width * 2.5) / 32, cell.y + cell.height / 32);
     await p.waitForFunction(() => /Channel 3: 200 \(78%\)/.test(document.querySelector('#dmx-monitor').textContent));
     if (process.env.EIDOLARIUM_SHOTS) await box.screenshot({ path: process.env.EIDOLARIUM_SHOTS + '/lights.png' });
@@ -72,6 +72,52 @@ const MVR = `<GeneralSceneDescription><Scene><Layers><Layer><ChildList>${light('
     assert.equal(await running(), true);
     await p.mouse.up();
     assert.equal(await running(), false);
+
+    // A camera finds the LEDs: it films a canvas on which the USB frames light a zigzag.
+    await p.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 640;
+      c.height = 360;
+      const g = c.getContext('2d');
+      const draw = () => {
+        const f = window.usbFrames.at(-1).slice(6);
+        g.fillStyle = '#111';
+        g.fillRect(0, 0, 640, 360);
+        for (let i = 0; i < 10; i++) {
+          g.fillStyle = 'rgb(' + f.slice(i * 3, i * 3 + 3) + ')';
+          g.fillRect(100 + i * 44, i % 2 ? 280 : 80, 10, 10);
+        }
+        requestAnimationFrame(draw);
+      };
+      draw();
+      navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
+    });
+    await box.locator('#led-files summary').click();
+    await field(box.locator('#led-files'), 'Fit').selectOption('fill');
+    await box.locator('#led-map-start').click();
+    await p.waitForFunction(() => /Found 10 of 10 LEDs/.test(document.querySelector('#led-map-status').textContent), null, { timeout: 30000 });
+    const points = (await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.dmx-fixtures.v1'))[0])).points;
+    points.forEach(([x, y], i) => assert.ok(Math.abs(x - (0.02 + (0.96 * i) / 9)) < 0.01 && Math.abs(y - (i % 2 ? 0.98 : 0.02)) < 0.01, 'LED ' + i + ' at ' + x + ', ' + y));
+    const [map] = await Promise.all([p.waitForEvent('download'), box.locator('#pixel-map-save').click()]);
+    const mapText = fs.readFileSync(await map.path(), 'utf8');
+    assert.equal(mapText.trim().split('\r\n').length, 11);
+    await p.setInputFiles('#pixel-map-file', { name: 'map.csv', mimeType: 'text/csv', buffer: Buffer.from('x,y\n0,0\n0.5,0.5\n1,1\n') });
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.dmx-fixtures.v1'))[0].count === 3);
+    await p.setInputFiles('#pixel-map-file', { name: 'map.csv', mimeType: 'text/csv', buffer: Buffer.from(mapText) });
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.dmx-fixtures.v1'))[0].count === 10);
+    await field(box, 'Layout').selectOption('snake');
+    await field(box, 'Pixels per row').fill('5');
+    await field(box, 'Pixels per row').press('Tab');
+    // A GIF for a matrix, read back by the browser.
+    await field(box.locator('#led-files'), 'Seconds').fill('1');
+    const [gif] = await Promise.all([p.waitForEvent('download'), box.locator('#gif-record').click()]);
+    const size = await p.evaluate(async (bytes) => {
+      const d = new ImageDecoder({ data: new Uint8Array(bytes), type: 'image/gif' });
+      await d.tracks.ready;
+      const { image } = await d.decode({ frameIndex: 5 });
+      return [image.codedWidth, image.codedHeight, d.tracks.selectedTrack.frameCount];
+    }, [...fs.readFileSync(await gif.path())]);
+    assert.deepEqual(size, [32, 32, 17]);
 
     // Files.
     const [file] = await Promise.all([p.waitForEvent('download'), box.locator('#patch-export').click()]);
