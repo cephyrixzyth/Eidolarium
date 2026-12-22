@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="connections.css" />
     <link rel="stylesheet" href="local-stage.css" />
     <link rel="stylesheet" href="features.css" />
+    <link rel="stylesheet" href="control-surface.css" />
     <link rel="stylesheet" href="account.css" />
   </head>
   <body>
@@ -233,20 +234,27 @@
                 ></label>
                 <div id="track-tools" hidden>
                   <audio id="audio-player" controls></audio
-                  ><button class="text-button" id="replace-track">Choose another file</button>
+                  ><button class="text-button" id="replace-track">Choose another file</button
+                  ><button type="button" class="text-button" id="add-stems" title="Drums, bass and vocals files of this track drive the picture from their real levels">Add stems…</button
+                  ><button type="button" class="text-button" id="clear-stems" hidden>Remove stems</button
+                  ><input id="stem-files" type="file" accept="audio/*" multiple hidden aria-label="Stem files" />
+                  <small id="stems-status" role="status"></small>
                 </div>
               </div>
             </section>
           </div>
+          <div id="scene-params-host"></div>
           <div id="performance-host"></div>
           <div id="clip-grid-host"></div>
           <div data-advanced="true" id="performance-midi" class="performance-midi"></div>
           <div data-advanced="true" id="text-overlay-host"></div>
           <div data-advanced="true" id="fx-looks-host"></div>
+          <div data-advanced="true" id="surface-host"></div>
           <div id="notes-host"></div>
           <div data-advanced="true" id="scopes-host"></div>
           <div data-advanced="true" id="multiview-host"></div>
           <div data-advanced="true" id="triggers-host"></div>
+          <div data-advanced="true" id="now-playing-host"></div>
           <div data-advanced="true" id="seq-host"></div>
           <div id="xr-stage" class="xr-stage" hidden></div>
           <details data-advanced="true" class="capture-settings">

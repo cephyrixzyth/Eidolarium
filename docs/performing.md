@@ -20,6 +20,28 @@ Every slider in the studio follows the same rules:
 
 **Layout** at the top right of the Live stage lists every panel: clear a box to hide one, and use the arrows to move it up or down. The ▾ button on a panel's title bar collapses it to the title; ▸ opens it again. Pick a built-in layout (*Perform* shows everything, *Compact* keeps the monitor, clips, macros and library, *Clips first* puts the clip layers under the monitor) or type a name and press *Save* to keep your own; *Delete* removes the selected one. The layout is kept on this computer.
 
+## Scene parameters
+
+**Scene parameters**, under the program monitor, shows the running scene's own parameters: an ISF shader's inputs, the settings of each layer in a composition, a flame's or field's variables, or a MilkDrop preset's main values (zoom, warp, decay, wave colours) and any `q` variables it sets to a plain number at the start. Each has the control that suits it: a slider, a switch, a menu, a colour or an XY pad. Opacity, position, scale and rotation sit under *placement* for each layer.
+
+- Changes apply at once and are saved with the show, separately for each scene. The scene itself is not altered. A changed value turns gold; **Reset all** goes back to the scene's own values, and **D** on a focused slider (or a double-click) puts just that one back to the scene's value.
+- A value set here wins over keyframes and macro bindings in the scene until you reset it.
+- Controls are numbered from the top. A MIDI knob learned to the first one moves the first parameter of whichever scene is on air, so eight knobs cover the first eight parameters of every scene.
+- A MilkDrop preset's own per-frame code runs after these values, so a value it recalculates every frame does not respond.
+- Plain flames and the built-in scenes have no parameters of their own. **Make an adjustable copy** adds a layered copy of the scene to the show and takes it live.
+
+## Animating a parameter
+
+Any scene parameter, and the scene controls, master look, master effects, speed, strobe and crossfader, can run its own small timeline. Press **∿** beside a scene parameter, or right-click a slider and choose **Animate…**.
+
+- **Plays**: *Loop*, *Ping-pong*, *Random* or *Once*, moving evenly, smoothly, with a slow start or end, or in four steps. Random with steps jumps; with the others it glides.
+- **One pass** is the length in beats or seconds, and **Range** the part of the slider it covers. A range that runs from high to low plays backwards.
+- **Starts**: by itself, on each cue, on each clip launch, or only when you press *Play*. *Once* holds its last value until it is started again.
+- **Lock to the beat** takes the position from the beat count, so the animation turns over exactly on the beat and stays with every other locked one.
+- **Presets** has eight starting points and keeps your own on this computer.
+
+The slider keeps the value you set, a white mark shows where the animation is, and everything returns to your value when you remove it. All animations in the show are listed under the scene parameters, where you can switch each one off, play it again (those buttons can be learned to a pad), edit or remove it. They are saved with the show. LFOs add to an animated control.
+
 ## Audio input
 
 Choose the source under **Audio input** on the Live stage:
@@ -41,6 +63,48 @@ LFOs can also follow four fixed bands that do not move with the crossovers: **su
 **Picture follow:** *Follow picture brightness* and *Follow picture motion* make an LFO follow the program itself: its overall brightness, or how much it changes from moment to moment (a hard cut reads near the top). The same two values appear as sources on the Performance panel (**Picture brightness**, **Picture motion**). They are measured about 15 times a second from a small copy of the program, only while an LFO or link uses them.
 
 **Drum triggers:** besides the general hit, the studio listens for the **kick** (40 to 120 Hz), the **snare** (its 180 to 280 Hz body together with its 1.5 to 5 kHz crack) and the **hi-hat** (7 to 14 kHz). Each jumps to 1 on a hit and decays. Use them as LFO shapes (*Follow kick drum*), as sources on the Performance panel (link **Kick drum** to *Next cue* to change on every kick, or **Hi-hat** to a strobe), and over OSC (`/eidolarium/audio/kick`, `snare`, `hat`). They share the **hit detection** threshold. They are estimates from the mixed signal, so a busy mix with a lot of low synth can fire the kick between drum hits; raise the threshold if it does.
+
+**Music structure:** the studio also estimates what the music is made of and where it is going. Use these wherever the drums are offered: LFO shapes, sources on the Performance panel, audio triggers and OSC feedback.
+
+- **Percussive sound** and **held notes** split each moment into hits and sustained tones.
+- **Drums**, **bass line** and **voice and lead** are built from that split. They are estimates, not separated tracks: a synth lead in the vocal range counts as voice.
+- **Build-up** rises while the music gets brighter and busier and the low end thins out. Link it to scale or strobe rate to wind the picture up with the track.
+- **Drop** jumps to 1 when the low end comes back after a build-up or a break, then fades over a second or two. In *Audio triggers*, *Drop* with *Next cue* changes the scene on the drop.
+- **Section change** jumps to 1 when the balance of the sound settles into something new, at most every 8 seconds.
+
+Build-ups are read from the last few seconds, so they need about 6 seconds of music first, and a quiet or unusual arrangement can be missed.
+
+**Stems:** when you play a *Local audio file* and have its stems, press **Add stems…** under the player and pick the files. The names say which is which (*drums*, *bass*, *vocals* or *vox*). Their real levels then replace the three estimates and follow the play position. The stems themselves are not played, and they are forgotten when you choose another track.
+
+## Control surface
+
+The **Control surface** panel on Live stage is a page of controls you lay out yourself: faders, buttons, multi-sliders, XY pads, colour wheels, text and a text field. Press **Start with a ready-made page**, then **Edit** to change it.
+
+- **Add** puts a widget in the first free place. Drag it to move it, drag its corner to size it, or use the arrow keys, with Shift to size and Delete to remove.
+- Choose a widget to pick what it moves: a studio control, a macro or a parameter of the running scene. Buttons can also run any action, cue, clip, column or scene, and hold a value while pressed or switch it on and off. Colour wheels set the text overlay, the oscilloscope or a scene's colour parameter.
+- Scene parameters are connected **by number**, so *parameter 1* is the first one of whichever scene is on air. The order is that of the *Scene parameters* panel, and an XY pad counts as one.
+- A **Text** widget shows `{scene}`, `{cue}`, `{track}`, `{title}`, `{artist}`, `{bpm}` or `{show}` as they change.
+- Add pages with **+ Page**, up to 12, and set each page's columns and rows.
+
+Pages are saved with the show and appear on the [phone remote](control-bridge.md#phone-and-tablet-remote), where **Fill the screen** hides everything else. Several fingers can move several widgets at once.
+
+**Export** saves every page as a file and **Import…** adds the pages of one. Import also reads TouchOSC layouts (`.tosc`, the current TouchOSC). Faders, radials, encoders, buttons, XY pads, radars and labels come across with their place, name and colour. Those that send an `/eidolarium` address stay connected; connect the others in *Edit*. Radio buttons, scripts and MIDI messages are left out, and layouts from the first TouchOSC (Mk1) have to be opened and saved in the current one first.
+
+## Now playing
+
+The **Now playing** panel on Live stage knows which track is on. It can put the title on screen and start a cue or clip when the track changes. Choose where it reads from:
+
+- **This computer's media player** asks the computer the launcher runs on. On Windows that is the player the volume flyout and media keys show (Spotify, browsers, Windows Media Player and others). On Linux install `playerctl`. On a Mac it asks Music and Spotify, and macOS wants your permission the first time.
+- **An app's window title (Windows)** is for players and DJ software that do not report to Windows. Enter the program's name (`vlc`) and a pattern for its title, such as `{artist} - {title} - VLC media player`. `{any}` skips over text. Only the window of the program you name is read.
+- A **local audio file** you open under Audio input announces itself from its tags, or from its name.
+- **OSC and REST** can send a track: `/eidolarium/track "Title" "Artist"`, or `{"type": "track", "title": "…", "artist": "…"}` to `/api/command`.
+- **Set track** takes *Artist - Title* typed by hand.
+
+**Show each new track on screen** writes it to the text overlay, in the style set under *Settings › Text and lyrics overlay*. The text is a template with `{title}`, `{artist}` and `{album}`; a line with nothing to show is left out.
+
+**Arm** the panel to let tracks run the show. A rule matches any part of the artist and title, whatever the case and accents, and `*` stands for anything in between: `daft punk * live`. The first rule that matches takes a cue, launches a clip or does nothing. Without a match the panel can take the next cue, or the cue whose name contains the title. Rules are saved with the show, and opening a show always leaves the panel disarmed.
+
+Titles come from the player. The studio does not recognise music by listening to it, so a vinyl set needs its tracks typed or sent.
 
 **Delay audio reactions** (*Settings › Audio response*, 0 to 500 ms) makes the visuals react later, for rooms where the sound is heard after the picture is seen (delay towers, a long wireless chain, a delayed stream). For the opposite case, a projector or LED processor that shows the picture late, use **Picture runs late by** under *Tempo*: beat-synced cue changes, the autopilot, clip launches on the beat and the beat ramps run that much early, so they land on the beat in the room.
 

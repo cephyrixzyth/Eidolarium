@@ -13,6 +13,8 @@ import {
   HISTORY_ROWS,
 } from './audio-analysis.js';
 import { createDrumDetector } from './drum-triggers.js';
+import { createMusicStructure, STRUCTURE_KEYS } from './music-structure.js';
+import { createStems } from './stems.js';
 import { openBridgeAudio } from './ndi-audio.js';
 
 // Microphone audio is analyzed locally. Only an explicitly selected track is routed to speakers.
@@ -61,6 +63,8 @@ export function createInput(player, onEnded) {
     kick: 0,
     snare: 0,
     hat: 0,
+    // What the music is made of and where it is going (music-structure.js).
+    ...Object.fromEntries(STRUCTURE_KEYS.map((k) => [k, 0])),
     logSpectrum: new Uint8Array(LOG_BANDS),
     history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
   };
@@ -68,6 +72,8 @@ export function createInput(player, onEnded) {
   const options = { fftSize: 1024, smoothing: 0.68, edges: [250, 2500, 12000], hitSensitivity: 1.5, weighting: 'none', monitor: 0 };
   const onset = createOnsetDetector();
   const drums = createDrumDetector();
+  const structure = createMusicStructure();
+  const stems = createStems();
   let lastSampleT = NaN;
   function applyAnalyser() {
     if (!analyser) return;
@@ -284,6 +290,7 @@ export function createInput(player, onEnded) {
     }
     if (token !== request) return false;
     disconnect();
+    stems.clear();
     url = URL.createObjectURL(file);
     trackNode ||= context.createMediaElementSource(player);
     source = trackNode;
@@ -410,6 +417,9 @@ export function createInput(player, onEnded) {
       signal.kick = d.kick;
       signal.snare = d.snare;
       signal.hat = d.hat;
+      const s = structure(signal.logSpectrum, t);
+      for (const k of STRUCTURE_KEYS) signal[k] = s[k];
+      if (mode === 'track') stems.apply(signal, player.currentTime);
     }
     return signal;
   }
@@ -449,6 +459,33 @@ export function createInput(player, onEnded) {
       return all
         .filter((d) => d.kind === 'audioinput')
         .map((d, i) => ({ id: d.deviceId, label: d.label || 'Input ' + (i + 1) }));
+    },
+    // Adds stem files (drums, bass, vocals) of the playing track. Resolves the
+    // names of files that could not be used, with the reason.
+    async addStems(files) {
+      if (mode !== 'track') throw new Error('Play the track first, then add its stems.');
+      const token = request;
+      const problems = [];
+      for (const file of files) {
+        try {
+          const stem = await stems.add(file, (data) => context.decodeAudioData(data));
+          if (!stem) problems.push(file.name + ': the name does not say drums, bass or vocals');
+        } catch {
+          problems.push(file.name + ': the browser could not decode it');
+        }
+        // Another track was chosen while this one's stems were being read.
+        if (token !== request) {
+          stems.clear();
+          return [];
+        }
+      }
+      return problems;
+    },
+    clearStems() {
+      stems.clear();
+    },
+    get stems() {
+      return mode === 'track' ? stems.names : [];
     },
     get deviceId() {
       return stream?.getAudioTracks()[0]?.getSettings?.().deviceId || '';

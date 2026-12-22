@@ -37,6 +37,7 @@ from tempo_sync import TempoSync
 from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from share_in import share_inputs
+from now_playing import NowPlaying
 from desktop_audio import DesktopAudio
 import legacy
 from accounts import AccountError, device_name
@@ -52,6 +53,9 @@ REMOTE_FILES = {
     "stage.html": "text/html; charset=utf-8",
     "stage-display.js": "text/javascript",
     "stage-display.css": "text/css",
+    "control-surface.css": "text/css",
+    "control-surface.js": "text/javascript",
+    "surface-view.js": "text/javascript",
     "mark.svg": "image/svg+xml",
 }
 TARGET_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
@@ -100,6 +104,25 @@ def clean_command(cmd):
         return {"type": "scene", "id": cmd["id"]}
     if kind == "text" and isinstance(cmd.get("text"), str) and len(cmd["text"]) <= 400:
         return {"type": "text", "text": cmd["text"]}
+    if kind == "param":
+        # The running scene's parameters by number, from 0; axis for a two-way pad.
+        index, axis = cmd.get("index"), cmd.get("axis")
+        if isinstance(index, int) and not isinstance(index, bool) and 0 <= index < 1000 \
+                and number(cmd.get("value")) and axis in (None, "x", "y"):
+            return {"type": "param", "index": index, "value": min(1.0, max(0.0, float(cmd["value"]))), "axis": axis}
+        return None
+    if kind == "color":
+        value = cmd.get("value")
+        if ident(cmd.get("target")) and isinstance(value, str) and len(value) == 7 and value[0] == "#" \
+                and set(value[1:].lower()) <= set("0123456789abcdef"):
+            return {"type": "color", "target": cmd["target"], "value": value.lower()}
+        return None
+    if kind == "track":
+        fields = {k: cmd.get(k) for k in ("title", "artist", "album")}
+        if any(v is not None and (not isinstance(v, str) or len(v) > 300) for v in fields.values()):
+            return None
+        fields = {k: (v or "").strip() for k, v in fields.items()}
+        return dict(fields, type="track") if fields["title"] or fields["artist"] else None
     if kind == "tempo" and number(cmd.get("bpm")) and 20 <= cmd["bpm"] <= 300:
         return {"type": "tempo", "bpm": float(cmd["bpm"])}
     if kind == "clip":
@@ -267,10 +290,20 @@ def osc_to_command(address, args):
         return clean_command({"type": "macro", "index": int(parts[1]) - 1, "value": float(num)})
     if len(parts) == 2 and parts[0] == "set" and num is not None:
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": True})
+    # The running scene's own parameters by number: /eidolarium/param/3 0.5, or
+    # /eidolarium/param/3/x and /y for a two-way pad.
+    if parts[:1] == ["param"] and len(parts) in (2, 3) and parts[1].isdigit() and num is not None:
+        return clean_command({"type": "param", "index": int(parts[1]) - 1, "value": float(num),
+                              "axis": parts[2] if len(parts) == 3 else None})
+    if len(parts) == 2 and parts[0] == "color" and isinstance(first, str):
+        return clean_command({"type": "color", "target": parts[1], "value": first})
     if len(parts) == 2 and parts[0] == "raw" and num is not None:
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": False})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
+    # Now playing, from DJ software or a script: /eidolarium/track "Title" "Artist" "Album".
+    if len(parts) == 1 and parts[0] == "track" and args and all(isinstance(a, str) for a in args[:3]):
+        return clean_command(dict(zip(("title", "artist", "album"), args[:3]), type="track"))
     # Clip layers: /eidolarium/clip/2/5 plays layer 2 slot 5 (again stops it),
     # /eidolarium/clip/2/stop stops layer 2, /eidolarium/clip/stop stops every layer,
     # /eidolarium/clip/column/3 launches column 3.
@@ -311,6 +344,9 @@ def state_messages(state, previous):
     for key in ("playing", "blackout", "autopilot", "strobe", "frozen"):
         if key in state and changed(key):
             out.append(osc_message("/eidolarium/" + key, 1 if state[key] else 0))
+    track = state.get("track")
+    if isinstance(track, dict) and changed("track"):
+        out.append(osc_message("/eidolarium/track", *(str(track.get(k) or "") for k in ("title", "artist", "album"))))
     macros = state.get("macros") or []
     old = previous.get("macros") or []
     for i, m in enumerate(macros[:16]):
@@ -338,7 +374,8 @@ def state_messages(state, previous):
 # The largest clip grid (clip-layers.js MAX_CLIP_LAYERS / MAX_CLIP_SLOTS).
 MAX_CLIP_LAYERS = 32
 MAX_CLIP_SLOTS = 32
-AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air")
+AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
+                  "percussive", "harmonic", "drums", "bassline", "voice", "build", "drop", "section")
 # Keys that change many times a second; a change in only these does not wake state readers.
 LIVE_KEYS = ("audio", "beat")
 
@@ -509,6 +546,8 @@ class Hub:
         self.cond = threading.Condition()
         self.commands = collections.deque(maxlen=256)
         self.phone_media = collections.OrderedDict()
+        self.surfaces = {"pages": []}
+        self.surfaces_version = ""
         self.seq = 0
         self.state = {}
         self.state_version = 0
@@ -562,6 +601,7 @@ class Hub:
         self.share_in = share_inputs()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
+        self.now_playing = NowPlaying()
 
     def set_tempo_report(self, report):
         with self.cond:
@@ -669,6 +709,15 @@ class Hub:
             return True
 
     def set_state(self, state):
+        # Control surface pages are large and change rarely: phones get a version
+        # with each state and fetch the pages from /api/surfaces when it changes.
+        state = dict(state)
+        surfaces = state.pop("surfaces", None)
+        surfaces = surfaces if isinstance(surfaces, dict) else {"pages": []}
+        if surfaces != self.surfaces:
+            self.surfaces = surfaces
+            self.surfaces_version = secrets.token_hex(6)
+        state["surfacesVersion"] = self.surfaces_version if surfaces.get("pages") else ""
         with self.cond:
             previous = self.state
             self.state = state
@@ -974,6 +1023,7 @@ class Hub:
         for receiver in self.share_in.values():
             receiver.close()
         self.audio_in.close()
+        self.now_playing.close()
         self.desktop_audio.close()
         self.osc["enabled"] = False
         self.restart_osc()
@@ -1229,6 +1279,9 @@ class StudioApi:
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
             self.send_ndi_input(hub.video_in)
+        elif method == "GET" and path == "/api/now-playing":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            send_json(self, hub.now_playing.get((query.get("app") or [""])[0]))
         elif method == "GET" and path == "/api/share-in/sources":
             send_json(self, {kind: receiver.info() for kind, receiver in hub.share_in.items()})
         elif method == "GET" and path == "/api/share-in/frame":
@@ -1246,7 +1299,7 @@ class StudioApi:
             else:
                 self.send_ndi_input(hub.desktop_audio)
         elif method == "POST" and path == "/api/state":
-            data = read_json(self, 262144)
+            data = read_json(self, MAX_BODY)
             if not isinstance(data, dict):
                 return send_json(self, {"error": "Expected a JSON object."}, 400) or True
             hub.set_state(data)
@@ -1498,6 +1551,8 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return self.refused()
         if path == "/api/state":
             return send_json(self, hub.state)
+        if path == "/api/surfaces":
+            return send_json(self, dict(hub.surfaces, version=hub.surfaces_version))
         if path == "/api/stream":
             server, pin, store = self.server, hub.pin, hub.accounts
             token = self.credential("Token", "token")
