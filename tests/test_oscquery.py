@@ -36,12 +36,12 @@ class OscQueryTest(unittest.TestCase):
         writable = [n for n in leaves(tree) if n.get("ACCESS", 0) & 2]
         self.assertGreater(len(writable), 60)
         for node in writable:
-            arg = {"s": "hello", "i": 1, "f": 0.5}[node["TYPE"]]
+            args = [{"s": "hello", "i": 1, "f": 0.5}[kind] for kind in node["TYPE"]]
             if node["TYPE"] == "f" and "RANGE" in node:
-                arg = (node["RANGE"][0]["MIN"] + node["RANGE"][0]["MAX"]) / 2
+                args = [(node["RANGE"][0]["MIN"] + node["RANGE"][0]["MAX"]) / 2]
             if node["FULL_PATH"] == "/eidolarium/beat":
-                arg = 1
-            self.assertIsNotNone(osc_to_command(node["FULL_PATH"], [arg]), node["FULL_PATH"])
+                args = [1]
+            self.assertIsNotNone(osc_to_command(node["FULL_PATH"], args), node["FULL_PATH"])
         self.assertEqual(oscquery.find(tree, "/eidolarium/macro/1")["VALUE"], [0.25])
         self.assertEqual(oscquery.find(tree, "/eidolarium/macro/1")["DESCRIPTION"], "Wash")
         self.assertEqual(oscquery.find(tree, "/eidolarium/blackout")["VALUE"], [1])

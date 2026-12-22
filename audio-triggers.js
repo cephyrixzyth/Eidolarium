@@ -1,6 +1,6 @@
 // Audio threshold triggers: when a band or drum crosses a level, take the next
 // cue, launch a clip or stop the clips, then wait a hold-off before firing
-// again. Saved with the show; nothing fires until the panel is armed.
+// again. Drops, section changes and build-ups come from music-structure.js. Saved with the show; nothing fires until the panel is armed.
 
 export const TRIGGER_SOURCES = [
   ['kick', 'Kick'],
@@ -11,6 +11,12 @@ export const TRIGGER_SOURCES = [
   ['treble', 'Treble'],
   ['level', 'Overall level'],
   ['hit', 'Any hit'],
+  ['drop', 'Drop'],
+  ['section', 'Section change'],
+  ['build', 'Build-up'],
+  ['drums', 'Drums (estimate or stem)'],
+  ['bassline', 'Bass line (estimate or stem)'],
+  ['voice', 'Voice and lead (estimate or stem)'],
 ];
 export const TRIGGER_ACTIONS = [
   ['go', 'Next cue (Go)'],

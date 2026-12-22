@@ -14,6 +14,9 @@ import {
   HISTORY_ROWS,
 } from './audio-analysis.js';
 
+import { createDrumDetector } from './drum-triggers.js';
+import { createMusicStructure, STRUCTURE_KEYS } from './music-structure.js';
+
 const MIN_DB = -100,
   MAX_DB = -30;
 
@@ -85,6 +88,8 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     waveform = new Uint8Array(fftSize);
   const ranges = bandRanges(crossovers(...edges, sampleRate / 2), fftSize, sampleRate);
   const onset = createOnsetDetector();
+  const drums = createDrumDetector();
+  const structure = createMusicStructure();
   const signal = {
     bass: 0,
     mid: 0,
@@ -96,6 +101,10 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     lowMid: 0,
     highMid: 0,
     air: 0,
+    kick: 0,
+    snare: 0,
+    hat: 0,
+    ...Object.fromEntries(STRUCTURE_KEYS.map((k) => [k, 0])),
     spectrum,
     waveform,
     sampleRate,
@@ -137,6 +146,12 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     const o = onset(Math.max(signal.bass, signal.level), t, { sensitivity });
     signal.hit = o.hit;
     signal.presence = o.presence;
+    const d = drums(spectrum, fftSize, sampleRate, t, sensitivity);
+    signal.kick = d.kick;
+    signal.snare = d.snare;
+    signal.hat = d.hat;
+    const s = structure(signal.logSpectrum, t);
+    for (const k of STRUCTURE_KEYS) signal[k] = s[k];
     return signal;
   };
 }

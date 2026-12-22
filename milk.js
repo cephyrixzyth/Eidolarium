@@ -12,6 +12,7 @@ import {
 import { attachSpriteFeedback } from './milk-sprite-feedback.js';
 import { hasClassicBody } from './milk-lab-format.js';
 import { createShaderSpectrum } from './milk-spectrum.js';
+import { createMilkLive } from './milk-inputs.js';
 let library;
 export function loadMilkLibrary() {
   if (!library)
@@ -165,12 +166,15 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
   const flat = new Uint8Array(1024).fill(128);
   let previous = null,
     loopFailure = null;
+  const applyLive = createMilkLive();
   return {
     spritePose() {
       return spriteRuntime?.pose();
     },
-    render(time, controls, audio, mix = 1) {
+    // live: preset values set on the stage, such as { zoom, q1 } (milk-inputs.js).
+    render(time, controls, audio, mix = 1, live = null) {
       if (loopFailure) throw loopFailure;
+      applyLive(visualizer.renderer.presetEquationRunner, live);
       const samples = audio.waveform || flat;
       if (spectrum) {
         const bins = spectrum(samples);

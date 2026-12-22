@@ -69,7 +69,7 @@ export function bindingMap(bindings, describe = (s) => s) {
   return map;
 }
 
-export function enhanceControls({ doc = document, perf = () => null, notify = () => {} } = {}) {
+export function enhanceControls({ doc = document, perf = () => null, notify = () => {}, animate = null } = {}) {
   // Changes made here are the person's own, so the control history records them.
   const emit = (input) =>
     asUser(() => {
@@ -283,6 +283,14 @@ export function enhanceControls({ doc = document, perf = () => null, notify = ()
         if (!perf()?.learnFor(input)) notify('This control cannot be learned.');
         else notify('Move a MIDI knob or press a key for ' + title.textContent + '.');
       }, { disabled: !input.id || !perf() }),
+      ...(animate?.can(input)
+        ? [
+            item('Animate…', () => {
+              closeMenu(false);
+              animate.open(input);
+            }),
+          ]
+        : []),
       item('Random value (R)', () => {
         setValue(input, randomValue(input));
         closeMenu();

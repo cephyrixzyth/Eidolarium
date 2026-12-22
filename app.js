@@ -43,19 +43,23 @@ import {
   snapshotStore,
   storeClip,
 } from './media-assets.js';
+import { coerceParam, createLiveParams, flatParams, fromUnitParam, unitParam } from './scene-params.js';
+import { mountSceneParams } from './scene-params-ui.js';
+import { animId, createAnimationClock, validateAnimations } from './param-animation.js';
+import { createAnimationEditor } from './param-animation-ui.js';
 import { createSurfaceMedia } from './surface-media.js';
 import { createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
 import { enhanceControls } from './param-controls.js';
-import { createControlHistory } from './control-history.js';
+import { createControlHistory, labelOf } from './control-history.js';
 import { mountStageLayout, popOutButton } from './stage-layout.js';
 import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
 import { createAutosave } from './autosave.js';
-import { createSettings, createAudioShaper, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
+import { createSettings, createAudioShaper, ITEMS as SETTING_ITEMS, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
 import { createAudioDelay } from './drum-triggers.js';
 import {
   createContextHealer,
@@ -75,6 +79,12 @@ import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
 import { receivePhoneMedia } from './phone-media.js';
 import { recordCanvas, sampleSeconds } from './live-sampler.js';
+import { mountControlSurface } from './control-surface-ui.js';
+import { validateSurfaces } from './control-surface.js';
+import { STEMS } from './stems.js';
+import { mountNowPlaying } from './now-playing-ui.js';
+import { trackOfFile, validateNowPlaying } from './now-playing.js';
+import { STRUCTURE_KEYS } from './music-structure.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
 import { createActionLog } from './action-log.js';
@@ -83,7 +93,7 @@ import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } 
 import { mountQuickFind } from './quick-find.js';
 import { createLocalStage } from './local-stage.js';
 import { mountSettingsPage, applyPendingRig, addSettingsPanel } from './settings-page.js';
-import { createBridge, routeCommand } from './bridge-client.js';
+import { REMOTE_BLOCKED, createBridge, routeCommand } from './bridge-client.js';
 import { PRIORITY_ORDERS, SOURCE_LABELS, controlKey, createArbiter, mountOwnerBadge } from './control-priority.js';
 import { createVideoShare } from './video-share.js';
 import { createBodyControl } from './body-control.js';
@@ -145,7 +155,11 @@ const state = {
   clipGrid: defaultClipGrid(),
   notes: [],
   audioTriggers: validateTriggers(null),
+  nowPlaying: validateNowPlaying(null),
+  surfaces: validateSurfaces(null),
   sequencer: validateSequencer(null),
+  sceneParams: {},
+  animations: [],
   plan: defaultPlan(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
@@ -154,6 +168,10 @@ const state = {
 let planUi = null;
 let notesUi = null;
 let triggersUi = null;
+let nowPlayingUi = null;
+let surfaceUi = null;
+let studioApi = null; // what remote commands and the control surface may do
+const cueName = (c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
 const triggerWatch = createTriggerWatch();
 // Audio threshold triggers (audio-triggers.js) acting on the show.
 function runAudioTriggers(audio, stamp) {
@@ -171,16 +189,189 @@ function runShowAction(t, who) {
     } else if (t.action === 'clip') {
       if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
     } else if (t.action === 'stop-clips') clipPlayer.stopAll();
+    else if (t.action === 'cue' && state.cues[t.cue]) takeCue(t.cue);
   } catch (e) {
     notify(who + ': ' + e.message);
   }
 }
 let seqUi = null;
 const seqClock = createSequencerClock();
-// The step sequencer's control offsets for this frame; its trigger steps fire here too.
-function sequencerMods(now) {
+// ── Scene parameters and per-parameter animation ────────────────────────
+let sceneParamsUi = null,
+  animRunning = [],
+  animOverrides = null;
+const animClock = createAnimationClock();
+const liveParams = createLiveParams({
+  sceneValues: () => state.sceneParams,
+  animated: (id) => animRunning.filter((r) => r.anim.scene === id).map((r) => [r.anim.key, r.anim.axis, r.value]),
+});
+// The range and present value of a studio control an animation can move.
+function studioControl(key) {
+  const t = PERF_TARGET.get(key) || SETTING_ITEMS.get(key);
+  if (!t || (!PERF_TARGET.has(key) && (t.type !== 'range' || !/^(fx|look|playback)\./.test(key)))) return null;
+  const value = key.startsWith('control.') ? state.controls[key.slice(8)] : key === 'perf.crossfader' ? perf.crossfader() : settings.get(key);
+  return { min: t.min, max: t.max, value };
+}
+// Runs every animation for this frame. Studio controls the performance panel
+// knows get an offset, so LFOs still add to them; other settings are replaced.
+function runAnimations(now, beats, mods) {
+  animRunning = state.animations.length ? animClock.tick(state.animations, now / 1000, Number.isFinite(beats) ? beats : ((now / 1000) * settings.get('tempo.bpm')) / 60) : [];
+  animOverrides = null;
+  for (const { anim, value } of animRunning) {
+    if (anim.scene) {
+      if (anim.scene === state.scene) dirty = true;
+      continue;
+    }
+    const c = studioControl(anim.key);
+    if (!c) continue;
+    const target = c.min + (c.max - c.min) * value;
+    if (PERF_TARGET.has(anim.key)) mods.set(anim.key, (mods.get(anim.key) || 0) + target - c.value);
+    else (animOverrides ||= {})[anim.key] = target;
+  }
+  sceneParamsUi?.paint(now, animRunning);
+}
+function setSceneParam(key, value) {
+  const all = { ...state.sceneParams },
+    mine = { ...all[state.scene] };
+  if (value === undefined) delete mine[key];
+  else mine[key] = value;
+  if (Object.keys(mine).length) all[state.scene] = mine;
+  else delete all[state.scene];
+  state.sceneParams = all;
+  dirty = true;
+  $('scene-params-reset').disabled = !all[state.scene];
+  changed({ live: true });
+}
+// The running scene's parameters by number, for control surfaces, OSC and the
+// phone. value is 0..1, or '#rrggbb' for a colour.
+const SURFACE_COLORS = { text: 'text.color', scope: 'fx.scopeColor' };
+const PARAMS_SENT = 64;
+const sceneParamList = () => flatParams(liveParams.describe(sceneById(state.scene)));
+function sceneParamValue(p) {
+  return coerceParam(p, state.sceneParams[state.scene]?.[p.key]) ?? p.value;
+}
+let paramsRedraw = 0;
+function moveSceneParam(index, value, axis = null) {
+  const p = sceneParamList()[index];
+  if (!p) return 'This scene has no parameter ' + (index + 1) + '.';
+  const next = fromUnitParam(p, value, sceneParamValue(p), axis);
+  if (next === undefined) return p.label + ' does not take that value.';
+  setSceneParam(p.key, next);
+  // The sliders catch up a few times a second while a remote fader moves.
+  paramsRedraw ||= setTimeout(() => {
+    paramsRedraw = 0;
+    sceneParamsUi?.render();
+  }, 150);
+  return '';
+}
+// What a control surface widget can be connected to, in groups.
+function surfaceChoices(kind) {
+  const params = sceneParamList().slice(0, PARAMS_SENT);
+  const numbered = (p, i) => i + 1 + '. ' + p.label;
+  if (kind === 'color')
+    return [
+      ['Colours', [['color:text', 'Text overlay'], ['color:scope', 'Oscilloscope']]],
+      ['Scene parameters', params.flatMap((p, i) => (p.type === 'color' ? [['color:param.' + i, numbered(p, i)]] : []))],
+    ];
+  const values = [
+    ['Studio', [...PERF_TARGET.values()].map((t) => ['set:' + t.id, t.label])],
+    ['Macros', perf.macros().map((m, i) => ['macro:' + i, i + 1 + '. ' + m.name])],
+    [
+      'Scene parameters (by number, so they follow the scene)',
+      params.flatMap((p, i) =>
+        p.type === 'color'
+          ? []
+          : p.type === 'xy'
+            ? ['x', 'y'].map((axis) => ['param:' + i + ':' + axis, numbered(p, i) + ' ' + axis.toUpperCase()])
+            : [['param:' + i, numbered(p, i)]],
+      ),
+    ],
+  ];
+  if (kind !== 'button') return values;
+  const { layers } = state.clipGrid;
+  return [
+    ['Actions', KEY_ACTIONS.filter(([id]) => !REMOTE_BLOCKED.has(id)).map(([id, label]) => ['action:' + id, label])],
+    ['Cues', state.cues.map((c, i) => ['cue:' + i, i + 1 + '. ' + cueName(c, i)])],
+    ['Clips', layers.flatMap((l, i) => l.slots.flatMap((s, k) => (s ? [['clip:' + i + ':' + k, 'Layer ' + (i + 1) + ': ' + s.name]] : [])))],
+    [
+      'Clip launch',
+      [
+        ...(layers[0]?.slots || []).map((_, k) => ['column:' + k, 'Launch column ' + (k + 1)]),
+        ...layers.map((_, i) => ['clip:' + i + ':stop', 'Stop layer ' + (i + 1)]),
+        ['clips:stop', 'Stop every layer'],
+      ],
+    ],
+    ['Scenes', remoteScenes().map((s) => ['scene:' + s.id, s.name])],
+    ...values,
+  ];
+}
+function saveAnimation(next) {
+  const i = state.animations.findIndex((a) => animId(a) === animId(next));
+  const list = [...state.animations];
+  if (i < 0) list.push(next);
+  else list[i] = next;
+  state.animations = validateAnimations(list);
+  if (!state.animations.some((a) => animId(a) === animId(next))) notify('A show holds up to 64 animations. Remove one first.');
+  animationsChanged();
+}
+function updateAnimation(id, patch) {
+  state.animations = patch
+    ? validateAnimations(state.animations.map((a) => (animId(a) === id ? { ...a, ...patch } : a)))
+    : state.animations.filter((a) => animId(a) !== id);
+  animationsChanged();
+}
+function animationsChanged() {
+  dirty = true;
+  sceneParamsUi?.render();
+  changed();
+}
+const animEditor = createAnimationEditor({
+  find: (id) => state.animations.find((a) => animId(a) === id),
+  save: saveAnimation,
+  remove: (id) => updateAnimation(id, null),
+  play: (id) => animClock.play(id),
+  notify: (m) => notify(m),
+});
+// The sliders whose id does not name their setting.
+const SLIDER_KEYS = { 'master-speed': 'playback.speed', 'master-dimmer': 'look.dimmer', 'strobe-rate': 'strobe.rate' };
+// What animating this slider would animate, or null.
+function animationTarget(input) {
+  const label = labelOf(input);
+  if (input.dataset.animKey) return { scene: state.scene, key: input.dataset.animKey, axis: Number(input.dataset.animAxis), label };
+  const key = SLIDER_KEYS[input.id] || controlKey(input.id);
+  return studioControl(key) ? { scene: '', key, axis: -1, label } : null;
+}
+function animateSlider(input) {
+  const target = animationTarget(input);
+  if (!target) return false;
+  const min = Number(input.min || 0),
+    max = Number(input.max || 100);
+  animEditor.open({ ...target, at: (Number(input.value) - min) / (max - min || 1), anchor: input });
+  return true;
+}
+// A plain flame or a built-in scene has no parameters of its own; a layered copy
+// of it does. The copy joins the show and goes live.
+async function makeAdjustableCopy() {
+  try {
+    const scene = sceneById(state.scene),
+      controls = { ...state.controls },
+      rev = showRevision;
+    const model = await sceneToArtwork(scene);
+    const entry = await imported({ kind: 'artwork', id: 'user-' + studioId(), name: scene.name.slice(0, 80) + ' (adjustable)', source: JSON.stringify(model) });
+    if (rev !== showRevision) return;
+    commitAsset(entry);
+    for (const [k, v] of Object.entries(controls)) setControl(k, v);
+    notify(entry.name + ' is live, with its own parameters.');
+  } catch (e) {
+    notify('Could not make an adjustable copy. ' + e.message);
+  }
+}
+// The step sequencer's and the animations' control offsets for this frame; the
+// sequencer's trigger steps fire here too.
+function controlMods(now) {
   const beats = local?.beatInfo(now)?.beats;
   const { mods, fire } = seqClock(state.sequencer, beats);
+  runAnimations(now, beats, mods);
   for (const t of fire) runShowAction(t, 'Step sequencer');
   seqUi?.paint(now);
   return mods;
@@ -221,7 +412,7 @@ function showSceneNote() {
   el.hidden = !text;
 }
 const controlHistory = createControlHistory({ notify: (m) => notify(m) });
-const paramControls = enhanceControls({ perf: () => perf, notify: (m) => notify(m) });
+const paramControls = enhanceControls({ perf: () => perf, animate: { can: (input) => !!animationTarget(input), open: animateSlider }, notify: (m) => notify(m) });
 const wake = createWakeLock();
 const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
@@ -407,6 +598,7 @@ const clipPlayer = createClipPlayer({
   },
   delay: (mode) =>
     quantizeDelay(local?.beatInfo(), mode, settings.get('tempo.beatsPerBar') || 4),
+  onStart: () => animClock.clip(),
   onError: (e) => notify('A clip could not play. ' + (e?.message || '')),
   onChange: () => {
     dirty = true;
@@ -560,7 +752,11 @@ function showObject() {
     clipGrid: state.clipGrid,
     notes: state.notes,
     audioTriggers: { list: state.audioTriggers.list },
+    nowPlaying: { ...state.nowPlaying, armed: undefined },
+    surfaces: state.surfaces,
     sequencer: { tracks: state.sequencer.tracks },
+    sceneParams: state.sceneParams,
+    animations: state.animations,
     plan: state.plan,
   };
 }
@@ -984,7 +1180,7 @@ function create(scene, size, c) {
   buildingDeck = owner;
   try {
     const deck = makeDeck(scene, scaledSize(FORMATS[size], hud ? hud.scale : 1), c,
-      () => perf?.macros().map((macro) => macro.value));
+      () => perf?.macros().map((macro) => macro.value), () => liveParams.forScene(scene));
     deck.glOwner = owner;
     try {
       deck.render(time, signal.sample(time));
@@ -1106,6 +1302,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
   workshop?.refresh();
   perf?.sync();
   marksUi?.sync();
+  sceneParamsUi?.render();
   showSceneNote();
   midi?.sceneChanged?.({ id: scene.id, name: scene.name });
   changed();
@@ -1150,6 +1347,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   syncSequence();
   announce('Cue ' + (index + 1) + (cue.label ? ', ' + cue.label : '') + ': ' + (scene?.name || '') + ' live.');
   runCueSends(cue, index);
+  animClock.cue();
   if (rehearsing) {
     rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds);
     renderRehearsal();
@@ -1269,6 +1467,7 @@ function actionButton(label, ico, fn) {
   return b;
 }
 function renderCues() {
+  nowPlayingUi?.render();
   $('cue-badge').textContent = state.cues.length;
   $('cue-empty').hidden = state.cues.length > 0;
   const rows = state.cues.map((c, i) => {
@@ -1633,9 +1832,16 @@ function stepScene(direction, fade) {
   selectScene(next, DEFAULTS, fade);
   stopSequence();
 }
+function syncStems() {
+  const labels = Object.fromEntries(STEMS);
+  const names = signal.stems.map((s) => labels[s.stem]);
+  $('stems-status').textContent = names.length ? 'Following stems: ' + names.join(', ').toLowerCase() + '.' : '';
+  $('clear-stems').hidden = !names.length;
+}
 function syncInput() {
   $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode;
   $('track-tools').hidden = signal.mode !== 'track';
+  syncStems();
   if (signal.mode !== 'url' && $('audio-source').value !== 'url') $('audio-url-input').hidden = true;
   audioControls?.sync();
 }
@@ -1721,6 +1927,7 @@ async function restore(raw, rev) {
 function applyShow(show) {
   const preset =
     show.factoryScenes.get(show.scene) || [...PRESETS, ...show.assets].find((p) => p.id === show.scene);
+  animClock.reset();
   const deck = create(preset, show.resolution, show.controls);
   projection.restore(show.projection);
   mappingHistory.reset(mappingState(projection.serialize()));
@@ -1743,11 +1950,18 @@ function applyShow(show) {
     clipGrid: show.clipGrid,
     notes: show.notes || [],
     audioTriggers: show.audioTriggers || validateTriggers(null),
+    nowPlaying: show.nowPlaying || validateNowPlaying(null),
+    surfaces: show.surfaces || validateSurfaces(null),
     sequencer: show.sequencer || validateSequencer(null),
+    sceneParams: show.sceneParams || {},
+    animations: show.animations || [],
     plan: show.plan,
   });
   triggersUi?.render();
+  nowPlayingUi?.render();
+  surfaceUi?.render();
   seqUi?.render();
+  sceneParamsUi?.render();
   planUi?.render();
   notesUi?.render();
   showSceneNote();
@@ -1870,6 +2084,8 @@ function commitAsset(entry, { live = true, thumbnail } = {}) {
     throw new Error('Adding this preset would exceed the 8 MiB show limit.');
   if (live) selectScene(entry);
   state.assets = updated;
+  // Taking it live drew the panel before the scene was in the show.
+  sceneParamsUi?.render();
   if (thumbnail) thumbCache.set(entry.id, thumbnail);
   else thumbCache.delete(entry.id);
   if (live) stopSequence();
@@ -2277,12 +2493,33 @@ function bind() {
     if (!f) return;
     try {
       // A later source choice supersedes this file; only announce the track still selected.
-      if (await signal.useTrack(f)) notify('Playing ' + f.name + '.');
+      if (await signal.useTrack(f)) {
+        notify('Playing ' + f.name + '.');
+        trackOfFile(f).then((track) => signal.mode === 'track' && nowPlayingUi?.announce(track));
+      }
     } catch (e) {
       notify('Audio file: ' + e.message);
     }
     syncInput();
     dirty = true;
+  };
+  $('add-stems').onclick = () => $('stem-files').click();
+  $('clear-stems').onclick = () => {
+    signal.clearStems();
+    syncStems();
+  };
+  $('stem-files').onchange = async () => {
+    const files = [...$('stem-files').files];
+    $('stem-files').value = '';
+    if (!files.length) return;
+    $('stems-status').textContent = 'Reading stems…';
+    try {
+      const problems = await signal.addStems(files);
+      if (problems.length) notify('Stems: ' + problems.join('; ') + '.');
+    } catch (e) {
+      notify('Stems: ' + e.message);
+    }
+    syncStems();
   };
   // Keyboard shortcuts are configurable and handled in local-stage.js.
   window.addEventListener('hashchange', navigate);
@@ -2490,6 +2727,7 @@ function animate(stamp) {
     } else if (failedInRow && !mixer.active?.failed && (cueIndex < 0 || cueElapsed > 1)) failedInRow = 0;
     frameWork = performance.now() - workStart;
     runSideParts(stamp);
+    surfaceUi?.paint(stamp, bridgeState);
     if (meterAge > 0.12) {
       warmNextCue();
       if (stamp - liveSavedAt > 2000) {
@@ -2632,6 +2870,25 @@ async function start() {
       ];
     },
   });
+  sceneParamsUi = mountSceneParams({
+    host: $('scene-params-host'),
+    describe: () => liveParams.describe(sceneById(state.scene)),
+    sceneId: () => state.scene,
+    values: () => state.sceneParams[state.scene] || {},
+    setValue: setSceneParam,
+    resetAll() {
+      const { [state.scene]: _gone, ...rest } = state.sceneParams;
+      state.sceneParams = rest;
+      dirty = true;
+      changed();
+    },
+    makeAdjustable: makeAdjustableCopy,
+    animations: () => state.animations,
+    editAnimation: (target) => animEditor.open(target),
+    updateAnimation,
+    playAnimation: (id) => animClock.play(id),
+    sceneName: (id) => sceneById(id)?.name || '',
+  });
   seqUi = mountSequencer({
     host: $('seq-host'),
     getSequencer: () => state.sequencer,
@@ -2651,6 +2908,36 @@ async function start() {
       if (listChanged) changed();
     },
     level: (source) => lastAudio?.[source],
+  });
+  nowPlayingUi = mountNowPlaying({
+    host: $('now-playing-host'),
+    getShow: () => state.nowPlaying,
+    change(next) {
+      const saved = (s) => JSON.stringify({ ...s, armed: 0 });
+      const edited = saved(next) !== saved(state.nowPlaying);
+      state.nowPlaying = next;
+      if (edited) changed();
+    },
+    cueNames: () => state.cues.map(cueName),
+    showText: (text) => masterFx?.setText(text),
+    shownText: () => masterFx?.text || '',
+    act: (action) => runShowAction(action, 'Now playing'),
+    notify,
+  });
+  surfaceUi = mountControlSurface({
+    host: $('surface-host'),
+    getSurfaces: () => state.surfaces,
+    change(next) {
+      state.surfaces = next;
+      changed();
+    },
+    send(cmd) {
+      const error = studioApi ? routeCommand(cmd, studioApi) : 'The studio is still starting.';
+      if (error) notify(error);
+    },
+    choices: surfaceChoices,
+    download: (name, text) => download(new Blob([text], { type: 'application/json' }), name),
+    notify,
   });
   clipUi = mountClipGrid({
     host: $('clip-grid-host'),
@@ -2726,8 +3013,11 @@ async function start() {
   perf = createPerformance({
     settings,
     beatInfo: () => local?.beatInfo(),
-    extraMods: sequencerMods,
-    extraValues: () => fxLooksUi?.overrides() || null,
+    extraMods: controlMods,
+    extraValues() {
+      const look = fxLooksUi?.overrides();
+      return look || animOverrides ? { ...animOverrides, ...look } : null;
+    },
     claim: claimControl,
     program: preview,
     badgeHost: $('monitor-screen'),
@@ -3052,7 +3342,9 @@ function remoteScenes() {
     .slice(0, 48)
     .map((p) => ({ id: p.id, name: p.name }));
 }
+const level4 = (x) => Math.round(x * 1e4) / 1e4;
 const level2 = (x) => (Number.isFinite(x) ? Math.round(Math.min(1, Math.max(0, x)) * 100) / 100 : 0);
+const BRIDGE_AUDIO = ['level', 'bass', 'mid', 'treble', 'hit', 'kick', 'snare', 'hat', 'sub', 'lowMid', 'highMid', 'air', ...STRUCTURE_KEYS];
 function bridgeState() {
   const v = perf.values();
   return {
@@ -3061,7 +3353,7 @@ function bridgeState() {
     sceneId: state.scene,
     cue: $('cue-status').textContent,
     cueIndex,
-    cues: state.cues.slice(0, 99).map((c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1)),
+    cues: state.cues.slice(0, 99).map(cueName),
     playing: state.playing,
     blackout: state.blackout,
     frozen: local.frozen,
@@ -3073,8 +3365,17 @@ function bridgeState() {
     crossfader: Math.round(perf.crossfader() * 1000) / 1000,
     macros: perf.macros(),
     audio: lastAudio
-      ? { level: level2(lastAudio.level), bass: level2(lastAudio.bass), mid: level2(lastAudio.mid), treble: level2(lastAudio.treble), hit: level2(lastAudio.hit), kick: level2(lastAudio.kick), snare: level2(lastAudio.snare), hat: level2(lastAudio.hat), sub: level2(lastAudio.sub), lowMid: level2(lastAudio.lowMid), highMid: level2(lastAudio.highMid), air: level2(lastAudio.air) }
+      ? Object.fromEntries(BRIDGE_AUDIO.map((k) => [k, level2(lastAudio[k])]))
       : null,
+    track: nowPlayingUi?.track || null,
+    surfaces: state.surfaces.pages.length ? state.surfaces : null,
+    controls: Object.fromEntries([...PERF_TARGET.values()].map((t) => [t.id, level4((studioControl(t.id).value - t.min) / (t.max - t.min))])),
+    colors: Object.fromEntries(Object.entries(SURFACE_COLORS).map(([k, key]) => [k, v[key]])),
+    params: sceneParamList().slice(0, PARAMS_SENT).map((p) => {
+      const x = unitParam(p, sceneParamValue(p));
+      return { label: p.label, v: Array.isArray(x) ? x.map(level4) : typeof x === 'number' ? level4(x) : x };
+    }),
+    clipsOn: clipPlayer.state().map((p) => (p ? p.slot : null)),
     beatsPerBar: v['tempo.beatsPerBar'] || 4,
     beat: Number.isFinite(lastAudio?.beat) ? Math.floor(lastAudio.beat) : null,
     scenes: remoteScenes(),
@@ -3224,7 +3525,7 @@ function mountSceneBenchmark() {
 }
 function mountConnections() {
   const host = $('settings-page');
-  const api = {
+  const api = (studioApi = {
     actions: KEY_ACTIONS.map(([id]) => id),
     run: (id) => local.run(id),
     takeCue(index) {
@@ -3245,6 +3546,7 @@ function mountConnections() {
     targets: PERF_TARGET,
     applyTarget: (t, value) => perf.applyTarget(t, value),
     showText: (text) => masterFx.setText(text),
+    track: (track) => nowPlayingUi?.announce(track),
     setTempo(bpm) {
       settings.set('tempo.bpm', bpm);
       if (settings.get('tempo.detect')) settings.set('tempo.detect', false);
@@ -3275,7 +3577,15 @@ function mountConnections() {
       if (!Number.isInteger(column) || column < 0 || column >= (state.clipGrid.layers[0]?.slots.length || 0)) return 'There is no clip column ' + (column + 1) + '.';
       return clipPlayer.triggerColumn(state.clipGrid, column) ? '' : 'Column ' + (column + 1) + ' has nothing to start.';
     },
-  };
+    param: moveSceneParam,
+    color(target, value) {
+      if (target.startsWith('param.')) return moveSceneParam(Number(target.slice(6)), value);
+      const key = SURFACE_COLORS[target];
+      if (!key) return 'Unknown colour ' + target + '.';
+      settings.set(key, value);
+      return '';
+    },
+  });
   bridge = createBridge({
     settings,
     program: preview,

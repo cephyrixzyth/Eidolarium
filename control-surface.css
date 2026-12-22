@@ -1,0 +1,243 @@
+/* Control surface pages (surface-view.js), in the studio and on the phone. */
+.cs-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cs-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--cs-rows), minmax(18px, 1fr));
+  gap: 4px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-widget {
+  --cs-color: var(--accent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+}
+.cs-caption {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-slider,
+.cs-pad {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--input);
+  border: 1px solid var(--control-line, #717a6f);
+  border-radius: 6px;
+  touch-action: none;
+  cursor: pointer;
+}
+.cs-slider:focus-visible,
+.cs-pad:focus-visible,
+.cs-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.cs-fill {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--cs-color) 55%, transparent);
+  pointer-events: none;
+}
+.cs-up .cs-fill {
+  top: auto;
+  height: calc(var(--v, 0) * 100%);
+  border-top: 3px solid var(--cs-color);
+}
+.cs-across .cs-fill {
+  right: auto;
+  width: calc(var(--v, 0) * 100%);
+  border-right: 3px solid var(--cs-color);
+}
+.cs-idle {
+  border-style: dashed;
+  opacity: 0.6;
+}
+.cs-bars {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  min-height: 0;
+}
+.cs-grid .cs-button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+  background: color-mix(in srgb, var(--cs-color) 14%, var(--input));
+  border: 1px solid var(--control-line, #717a6f);
+  border-radius: 8px;
+  touch-action: none;
+  cursor: pointer;
+}
+.cs-grid .cs-button .cs-caption {
+  max-width: 100%;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+}
+.cs-grid .cs-button.on,
+.cs-grid .cs-button.down {
+  background: var(--cs-color);
+  border-color: var(--cs-color);
+}
+.cs-grid .cs-button.on .cs-caption,
+.cs-grid .cs-button.down .cs-caption {
+  color: #111412;
+}
+.cs-dot {
+  position: absolute;
+  left: calc(var(--x, 0.5) * 100%);
+  bottom: calc(var(--y, 0.5) * 100%);
+  width: 18px;
+  height: 18px;
+  background: var(--cs-color);
+  border: 2px solid #111412;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #fff;
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+}
+.cs-wheel-box {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+.cs-wheel {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle closest-side, #fff, transparent),
+    conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  border-radius: 50%;
+  touch-action: none;
+  cursor: pointer;
+}
+.cs-wheel .cs-dot {
+  background: transparent;
+}
+.cs-wheel-foot {
+  display: flex;
+  gap: 4px;
+  height: 24px;
+}
+.cs-grid input.cs-hex {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+}
+.cs-text {
+  margin: auto 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.cs-form {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-height: 0;
+}
+.cs-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The studio panel and its editor (control-surface-ui.js) */
+.surface-panel .panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.surface-panel .cs-stage,
+.surface-panel .cs-empty,
+.surface-panel .cs-tabs,
+.surface-panel .cs-tools,
+.surface-panel .cs-inspector {
+  padding: 0 15px 12px;
+}
+.surface-panel .cs-grid {
+  min-height: 320px;
+}
+.cs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cs-tabs button[aria-pressed='true'],
+#surface-edit[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.cs-tools:not([hidden]),
+.cs-inspector:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+.cs-tools label,
+.cs-inspector label {
+  display: grid;
+  gap: 4px;
+}
+.cs-inspector label.np-check {
+  display: flex;
+  align-items: center;
+}
+.cs-tools input[type='number'],
+.cs-inspector input[type='number'] {
+  width: 64px;
+}
+.cs-inspector select {
+  max-width: 220px;
+}
+.cs-grid.editing {
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: calc((100% + 4px) / var(--cs-columns)) calc((100% + 4px) / var(--cs-rows));
+}
+.cs-grid.editing .cs-widget {
+  outline: 1px solid var(--muted);
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  cursor: move;
+  touch-action: none;
+}
+.cs-grid.editing .cs-widget.cs-chosen {
+  outline: 2px solid var(--accent);
+  z-index: 1;
+}
+.cs-size {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(135deg, transparent 50%, var(--muted) 50%);
+  cursor: nwse-resize;
+}
+.cs-chosen > .cs-size {
+  background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
+}
