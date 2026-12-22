@@ -7,6 +7,7 @@ import {
   starterSprite,
   spriteBlendNames,
 } from './milk-sprite.js';
+import { PARTS, mashUp, randomParts, turnColours } from './milk-mashup.js';
 import { nativePatterns, reversiblePatterns } from './milk-blend-patterns.js';
 import {
   defaults,
@@ -181,6 +182,38 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
     input.oninput = () => updateSource(putCode(source(), prefix, input.value));
     const fieldEl = field(group, label, input);
     fieldEl.parentElement.classList.add('milk-wide');
+  }
+  // A new preset out of parts of both decks, and a turn of its colours.
+  let parts = randomParts();
+  function buildMashup(box) {
+    const picks = PARTS.map(([id, label]) => field(box, label, select({ 0: 'From A', 1: 'From B' }, parts[id], (v) => (parts[id] = Number(v)))));
+    const row = node('div', undefined, 'milk-actions milk-wide');
+    box.append(row);
+    const make = () => {
+      const target = index;
+      const name = [0, 1].map((i) => conf.decks[i].name.split(' × ')[0].slice(0, 45)).join(' × ');
+      const next = structuredClone(conf);
+      next.decks[target] = { name, source: mashUp(Object.fromEntries(PARTS.map(([id]) => [id, conf.decks[parts[id]].source]))) };
+      try {
+        conf = validate(next);
+      } catch (e) {
+        status.textContent = e.message;
+        return;
+      }
+      notify();
+      buildDeck();
+      status.textContent = 'The mash-up is on deck ' + (target ? 'B' : 'A') + '. Undo brings the old deck back.';
+    };
+    button(row, 'Make on this deck', make);
+    button(row, 'Surprise me', () => {
+      parts = randomParts();
+      PARTS.forEach(([id], i) => (picks[i].value = String(parts[id])));
+      make();
+    });
+    button(row, 'Turn the colours', () => {
+      updateSource(turnColours(source(), 0.12 + Math.random() * 0.76));
+      buildDeck();
+    });
   }
   let meters;
   function buildMix() {
@@ -623,6 +656,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
       }
     };
     const group = (label, opened = false) => details(bank, label, openGroups.has(label) || opened);
+    buildMashup(group('Mash-up'));
     const basic = group('Feedback and basic wave', true);
     slider(basic, 'Trail persistence', 'fDecay', 0.5, 1, 0.001, 0.98);
     slider(basic, 'Feedback zoom', 'zoom', 0.9, 1.1, 0.001, 1);

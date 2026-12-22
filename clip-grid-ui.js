@@ -31,7 +31,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null }) {
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -73,7 +73,12 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       sampleBtn.textContent = 'Sample';
     }
   };
-  tools.append(launchLabel, sizeMenu, sampleLen, sampleBtn, stopAll);
+  const findBtn = el('button', 'secondary', 'Find online…');
+  findBtn.type = 'button';
+  findBtn.title = 'Search free media libraries; a chosen clip or picture goes into the next empty slot';
+  findBtn.hidden = !findOnline;
+  findBtn.onclick = () => (firstEmptySlot(getGrid()) ? findOnline() : notify('Every slot is full. Add a column or clear a slot first.'));
+  tools.append(launchLabel, sizeMenu, sampleLen, sampleBtn, findBtn, stopAll);
   title.append(heading, tools);
   const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it. Right-click a clip or layer name to rename it or give it a colour.');
   const file = el('input');

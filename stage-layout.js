@@ -15,6 +15,7 @@ export const BLOCKS = [
   ['looks', 'Effect looks', '#fx-looks-host'],
   ['surface', 'Control surface', '#surface-host'],
   ['notes', 'Notes', '#notes-host'],
+  ['credits', 'Media credits', '#media-credits-host'],
   ['scopes', 'Video scopes', '#scopes-host'],
   ['multiview', 'Multiview', '#multiview-host'],
   ['triggers', 'Audio triggers', '#triggers-host'],
@@ -55,12 +56,12 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },

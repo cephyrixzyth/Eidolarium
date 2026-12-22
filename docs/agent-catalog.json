@@ -664,6 +664,32 @@
    "help": "Renders scenes smaller (faster) or larger (sharper) than the program size. Applies from the next scene change."
   },
   {
+   "key": "quality.milkMesh",
+   "section": "Playback",
+   "label": "MilkDrop detail",
+   "type": "select",
+   "options": [
+    [
+     "32",
+     "Normal (32 × 24)"
+    ],
+    [
+     "48",
+     "Fine (48 × 36)"
+    ],
+    [
+     "64",
+     "Finer (64 × 48)"
+    ],
+    [
+     "96",
+     "Finest (96 × 72)"
+    ]
+   ],
+   "default": "32",
+   "help": "How finely MilkDrop presets bend the picture. Finer looks smoother and needs more processor time. Used from the next preset that opens."
+  },
+  {
    "key": "quality.adaptive",
    "section": "Playback",
    "label": "Lower the scale when frames run long",
