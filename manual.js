@@ -14,6 +14,7 @@ const topics = [
   ['media-lab', 'Media & sprites'],
   ['midi', 'MIDI performance'],
   ['projection-calibration', 'Projection calibration'],
+  ['plan', 'Plan a room in 3D'],
 ];
 const nav = document.querySelector('nav'),
   article = document.querySelector('article');
