@@ -424,6 +424,7 @@ function mountEditor(host, settings, onEdit) {
   ])
     form.range(placement, k, n, mediaLimits[k], u);
   form.check(placement, 'mirror', 'Mirror horizontally');
+  form.check(placement, 'autoCrop', 'Crop black bars off cameras and videos');
   const people = form.group('Person effects');
   form.select(people, 'effect', 'Effect', Object.fromEntries(EFFECTS));
   form.range(people, 'effectSoftness', 'Edge softness', mediaLimits.effectSoftness);

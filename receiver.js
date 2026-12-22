@@ -12,6 +12,7 @@ import {
   MAX_ROUTE,
 } from './network-stream.js';
 import { createPlayout } from './network-playout.js';
+import { createNudge } from './receiver-nudge.js';
 
 const el = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas');
@@ -119,6 +120,7 @@ function applyMessage(record, text) {
       record.grid = valid.grid;
       if (!media && valid.outputs[0].surfaces?.some((v) => v.source.type === 'media'))
         import('./surface-media.js').then((m) => (media ??= m.createSurfaceMedia())).catch(() => {});
+      record.index = msg.index;
       record.label = 'Output ' + String(msg.index + 1).padStart(2, '0');
     } catch {
       record.map = null;
@@ -352,7 +354,8 @@ function draw() {
     const mark = !!(s.markFrame && markTime >= 0 && markTime < 1000 && image);
     if (s.markFrame && markTime >= 1000) s.markFrame = null;
     if (image) {
-      painter.render(mark ? s.markFrame : image, s.map, {
+      const map = nudge.apply(s.map, s.index);
+      painter.render(mark ? s.markFrame : image, map, {
         width: innerWidth,
         height: innerHeight,
         dpr: devicePixelRatio || 1,
@@ -361,6 +364,7 @@ function draw() {
         beat: s.beat ? s.beat.at + ((now - s.beat.seen) / 60000) * s.beat.bpm : undefined,
         pictureOf: media ? (v) => media.pictureOf(v) : undefined,
       });
+      nudge.draw(canvas.getContext('2d'), map);
       canvas.style.visibility = 'visible';
       el('screen').dataset.signal = 'live';
       const timing = mark ? 'mark' : 'off';
@@ -375,6 +379,7 @@ function draw() {
   frameId = requestAnimationFrame(draw);
 }
 async function returnToPairing() {
+  nudge.stop();
   document.body.classList.remove('projecting');
   if (document.fullscreenElement) {
     try {
@@ -395,7 +400,29 @@ document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) document.body.classList.remove('projecting');
 });
 el('screen').ondblclick = returnToPairing;
+// Corrections made at the projector, kept on this computer.
+const nudge = createNudge({ index: () => (session?.map ? session.index : null), size: () => [canvas.width, canvas.height] });
+el('nudge-save').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([nudge.toFile()], { type: 'application/json' }));
+  a.download = 'eidolarium-nudge.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+el('nudge-load').onclick = () => el('nudge-file').click();
+el('nudge-file').onchange = async () => {
+  const file = el('nudge-file').files[0];
+  el('nudge-file').value = '';
+  if (!file) return;
+  try {
+    const n = nudge.fromFile(await file.text());
+    status.textContent = 'Corrections loaded for ' + n + (n === 1 ? ' output.' : ' outputs.');
+  } catch (error) {
+    status.textContent = error.message;
+  }
+};
 document.addEventListener('keydown', (event) => {
+  if (document.body.classList.contains('projecting') && nudge.key(event)) return event.preventDefault();
   if (event.key === 'Escape' && document.body.classList.contains('projecting')) returnToPairing();
 });
 el('copy').onclick = () => copyCode(el('answer'), status);

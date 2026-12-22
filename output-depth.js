@@ -195,6 +195,12 @@ export function normalizeDepth(o) {
     if (b.gamma !== 2.2 || b.curve !== 1 || b.lift) out.blend = { gamma: b.gamma, curve: b.curve, lift: b.lift };
   }
   if (o.lut) out.lut = cleanLut(o.lut);
+  if (o.cameraDots) {
+    // Where the camera saw the four lining-up dots (surface-tracking.js).
+    if (!Array.isArray(o.cameraDots) || o.cameraDots.length !== 4 || !o.cameraDots.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => num(v, 0, 1))))
+      throw new Error('Invalid camera alignment.');
+    out.cameraDots = o.cameraDots.map((p) => [...p]);
+  }
   if (o.maskPicture) {
     if (
       typeof o.maskPicture !== 'string' ||

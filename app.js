@@ -3291,7 +3291,12 @@ function mountConnections() {
     onTempo: receiveExternalTempo,
   });
   settings.subscribe(sendTempoToLink);
-  videoShare = createVideoShare({ settings, bridge, program: preview });
+  videoShare = createVideoShare({
+    settings,
+    bridge,
+    program: preview,
+    region: (which) => (which === 'all' ? null : projection.sourceRegion(which === 'selected' ? undefined : Number(which) - 1)),
+  });
   const status = addSettingsPanel(host, {
     id: 'bridge-status',
     title: 'Connection status',

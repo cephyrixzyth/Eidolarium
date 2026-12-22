@@ -7,13 +7,24 @@
 // and a worker reads the pixels and posts them. Otherwise it falls back to
 // doing it all here.
 
+// Black becomes transparent: alpha is the brightest channel, and colours are
+// scaled back up so that laying the picture over black gives the original.
+export function brightnessAlpha(px) {
+  for (let i = 0; i < px.length; i += 4) {
+    const a = Math.max(px[i], px[i + 1], px[i + 2]);
+    if (a && a < 255) for (let k = i; k < i + 3; k++) px[k] = (px[k] * 255) / a + 0.5;
+    px[i + 3] = a;
+  }
+  return px;
+}
+
 // Worker: draws the snapshot, reads its pixels and posts them to the launcher.
 const WORKER = `let c=null,g=null;
-onmessage=async(e)=>{const{bitmap,width,height,fps,url}=e.data;let ok=false,error='';
+onmessage=async(e)=>{const{bitmap,width,height,fps,url,alpha}=e.data;let ok=false,error='';
 try{if(!c){c=new OffscreenCanvas(width,height);g=c.getContext('2d',{willReadFrequently:true,alpha:false});}
 if(c.width!==width||c.height!==height){c.width=width;c.height=height;}
 g.drawImage(bitmap,0,0,width,height);bitmap.close();
-const px=g.getImageData(0,0,width,height).data;
+const px=g.getImageData(0,0,width,height).data;if(alpha)(${brightnessAlpha})(px);
 const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Eidolarium-Bridge':'1','X-Frame-Width':String(width),'X-Frame-Height':String(height),'X-Frame-Rate':String(fps)},body:px});
 ok=r.ok;if(!ok)error='The launcher refused a frame ('+r.status+').';}catch(x){error=String(x&&x.message||x);}
 postMessage({ok,error});};`;
@@ -37,7 +48,8 @@ export function shareSize(width, height, wanted) {
   return { width: w, height: h };
 }
 
-export function createVideoShare({ settings, bridge, program, fetchImpl = globalThis.fetch }) {
+// region(setting) gives the part of the program to share as [x, y, w, h] fractions, or null for all of it.
+export function createVideoShare({ settings, bridge, program, region = () => null, fetchImpl = globalThis.fetch }) {
   let canvas = null,
     ctx = null,
     busy = false,
@@ -55,8 +67,10 @@ export function createVideoShare({ settings, bridge, program, fetchImpl = global
     const fps = Number(settings.get('video.fps')) || 30;
     if (now - last < 1000 / fps - 2) return false;
     last = now;
-    const { width, height } = shareSize(program.width, program.height, settings.get('video.size'));
-    if (useWorker && sendFromWorker(width, height, fps)) return true;
+    const [x, y, w, h] = region(settings.get('video.region')) || [0, 0, 1, 1];
+    const part = [Math.floor(x * program.width), Math.floor(y * program.height), Math.max(1, Math.round(w * program.width)), Math.max(1, Math.round(h * program.height))];
+    const { width, height } = shareSize(part[2], part[3], settings.get('video.size'));
+    if (useWorker && sendFromWorker(part, width, height, fps)) return true;
     if (!canvas) {
       canvas = document.createElement('canvas');
       ctx = canvas.getContext('2d', { willReadFrequently: true, alpha: false });
@@ -65,8 +79,9 @@ export function createVideoShare({ settings, bridge, program, fetchImpl = global
       canvas.width = width;
       canvas.height = height;
     }
-    ctx.drawImage(program, 0, 0, width, height);
+    ctx.drawImage(program, ...part, 0, 0, width, height);
     const pixels = ctx.getImageData(0, 0, width, height).data;
+    if (settings.get('video.alpha')) brightnessAlpha(pixels);
     busy = true;
     fetchImpl('/api/frame', {
       method: 'POST',
@@ -127,17 +142,17 @@ export function createVideoShare({ settings, bridge, program, fetchImpl = global
     if (workerUrl) URL.revokeObjectURL(workerUrl);
     workerUrl = '';
   }
-  function sendFromWorker(width, height, fps) {
+  function sendFromWorker(part, width, height, fps) {
     if (!worker && !startWorker()) return false;
     busy = true;
-    createImageBitmap(program, { resizeWidth: width, resizeHeight: height, resizeQuality: 'low' })
+    createImageBitmap(program, ...part, { resizeWidth: width, resizeHeight: height, resizeQuality: 'low' })
       .then((bitmap) => {
         if (!worker || !enabled()) {
           bitmap.close();
           busy = false;
           return;
         }
-        worker.postMessage({ bitmap, width, height, fps, url: new URL('/api/frame', location.href).href }, [bitmap]);
+        worker.postMessage({ bitmap, width, height, fps, alpha: !!settings.get('video.alpha'), url: new URL('/api/frame', location.href).href }, [bitmap]);
       })
       .catch((e) => {
         failed++;

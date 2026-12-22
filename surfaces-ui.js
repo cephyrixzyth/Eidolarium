@@ -1,7 +1,10 @@
 // The Surfaces editor on the Projection page: a list, the settings of the
 // chosen surfaces, arranging tools, and direct editing on the preview (corners,
 // drawn shapes, moving, scaling and turning several at once).
+import { mountCameraMap } from './camera-map.js';
+import { createSurfaceTracking, FOLLOWS } from './surface-tracking.js';
 import { placedCorners } from './output-depth.js';
+import { cameraStatus, enableCamera, keepCamera } from './media-camera.js';
 import { embedImage, storeClip } from './media-assets.js';
 import {
   ARRAYS, EFFECTS, FITS, MAX_PATH, MAX_SURFACES, ORDERS, OUTLINES, SHAPES,
@@ -42,7 +45,7 @@ const NUMBERS = {
 const numberField = (k) => `<label data-only="${NUMBERS[k].only?.join(' ') ?? ''}" title="${NUMBERS[k].title ?? ''}">${NUMBERS[k].label}<input type="number" data-num="${k}" min="${NUMBERS[k].low}" max="${NUMBERS[k].high}" step="${NUMBERS[k].step}"></label>`;
 const numbers = (...keys) => keys.map(numberField).join('');
 
-export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, active, activate, cornerMatrix, masterSize }) {
+export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, active, activate, cornerMatrix, hasWindow, show }) {
   const section = document.createElement('section');
   section.className = 'mp-panel mp-surfaces';
   section.innerHTML = `<div class="mp-heading"><h3>Surfaces</h3><span data-sf="count"></span></div>
@@ -69,6 +72,9 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
       <details><summary>Group</summary><div class="mp-options-row"><label>Group name<input type="text" data-sf="group" maxlength="40" list="mp-surface-groups"></label><datalist id="mp-surface-groups"></datalist>
       <button type="button" data-sf="select-group">Select the group</button><label class="mp-check" title="One picture across the whole group"><input type="checkbox" data-flag="span">Span one picture</label>
       <label>Effect<select data-sf="group-effect">${options(EFFECTS)}</select></label><label>Beats per round<input type="number" data-sf="group-beats" min="0.25" max="256" step="0.25"></label><label>Order<select data-sf="group-order">${options(ORDERS)}</select></label></div></details>
+      <details><summary>Follow the camera</summary><div class="mp-options-row"><label>Follow<select data-sf="follow"><option value="">Nothing</option><option value="marker">A printed marker</option>${options(FOLLOWS)}</select></label>
+      <label data-follow="marker">Marker number<input type="number" data-sf="marker" min="0" max="1023" value="0"></label><label data-follow="on">Smoothing %<input type="number" data-sf="follow-smooth" min="0" max="98" step="1"></label>
+      <label class="mp-check" data-follow="on" title="Also turn, tilt and grow with it"><input type="checkbox" data-sf="follow-whole">Turn and scale too</label><button type="button" data-follow="on" data-sf="attach">Attach here</button><button type="button" data-follow="on" data-sf="camera-on">Turn the camera on</button><span data-sf="follow-state"></span></div></details>
       <details><summary>Arrange</summary><div class="mp-options-row"><label>Align<select data-sf="align"><option value="left">Left edges</option><option value="centre">Centres across</option><option value="right">Right edges</option><option value="top">Top edges</option><option value="middle">Centres down</option><option value="bottom">Bottom edges</option><option value="space-x">Equal gaps across</option><option value="space-y">Equal gaps down</option></select></label><button type="button" data-sf="do-align">Align</button></div>
       <div class="mp-options-row"><label>Columns<input type="number" data-sf="split-c" min="1" max="16" value="2"></label><label>Rows<input type="number" data-sf="split-r" min="1" max="16" value="1"></label><label>Gap %<input type="number" data-sf="split-g" min="0" max="50" value="0"></label><button type="button" data-sf="split">Split</button></div>
       <div class="mp-options-row"><label>Copies<select data-sf="array">${options(ARRAYS)}</select></label><label>Total<input type="number" data-sf="array-n" min="2" max="64" value="4"></label><label title="Distance for a row or column, degrees for a fan">Step<input type="number" data-sf="array-d" min="-100" max="100" value="12"></label><button type="button" data-sf="do-array">Make copies</button></div>
@@ -159,6 +165,7 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     const o = output();
     if (seen !== o) {
       seen = o;
+      cameraMap.sync();
       chosen.clear();
       pen = null;
     }
@@ -219,6 +226,14 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
       for (const k of ['group-effect', 'group-beats', 'group-order']) get(k).disabled = !first.group;
       section.querySelector('datalist').replaceChildren(...[...new Set(all.map((s) => s.group).filter(Boolean))].map((name) => new Option(name)));
       get('paste').disabled = !settings;
+      const { track } = first;
+      get('follow').value = track ? (track.to.startsWith('marker') ? 'marker' : track.to) : '';
+      if (track?.to.startsWith('marker')) get('marker').value = track.to.slice(7);
+      get('follow-smooth').value = Math.round((track?.smooth ?? 0.6) * 100);
+      get('follow-whole').checked = !!track?.whole;
+      get('follow-state').textContent = track ? (track.from ? 'Attached' : 'Not attached yet') : '';
+      for (const node of section.querySelectorAll('[data-follow]')) node.hidden = !track || (node.dataset.follow === 'marker' && !track.to.startsWith('marker'));
+      if (cameraStatus().stream) get('camera-on').hidden = true;
     }
     draw();
   }
@@ -401,6 +416,69 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     swap(at, items.map((s) => transformSurface(s, { cx: b.x + b.w / 2, cy: b.y + b.h / 2, sx: k, sy: k, turn: Number(get('tr-turn').value) || 0, aspect: aspect() })));
   };
   const groupBox = (items) => boundsOf(items.map(surfaceBounds).flatMap((b) => [[b.x, b.y], [b.x + b.w, b.y + b.h]]));
+
+  // ---- Following the camera ----
+  const tracking = createSurfaceTracking();
+  const target = () => (get('follow').value === 'marker' ? 'marker:' + whole('marker', 0, 1023) : get('follow').value);
+  const setTrack = (patch) =>
+    edit((s) => {
+      const { track, ...rest } = s;
+      const to = target();
+      if (!to) return rest;
+      // A new target needs attaching again.
+      const same = track?.to === to ? track : {};
+      return { ...rest, track: { smooth: 0.6, ...same, ...patch, to } };
+    });
+  get('follow').onchange = get('marker').onchange = () => setTrack({});
+  get('follow-smooth').onchange = () => setTrack({ smooth: whole('follow-smooth', 0, 98) / 100 });
+  get('follow-whole').onchange = () => setTrack({ whole: get('follow-whole').checked });
+  async function cameraOn() {
+    // Held while permission is being asked for; tracking holds it afterwards.
+    const release = keepCamera(() => {});
+    try {
+      if (!cameraStatus().stream) await enableCamera();
+      tracking.place(output(), target());
+      sync();
+      return true;
+    } catch (error) {
+      onStatus(error.message);
+      return false;
+    } finally {
+      release();
+    }
+  }
+  get('camera-on').onclick = cameraOn;
+  get('attach').onclick = async () => {
+    if (!output().cameraDots) return onStatus('First line the camera up: Map from a camera or photo, below.');
+    if (!(await cameraOn())) return;
+    const o = output(),
+      to = target(),
+      items = new Set(picked());
+    get('follow-state').textContent = 'Looking…';
+    for (let n = 0; n < 60; n++) {
+      const from = tracking.place(o, to);
+      if (output() !== o) return;
+      if (from) {
+        commit(list().map((s, i) => (items.has(i) && s.track?.to === to ? { ...s, track: { ...s.track, from } } : s)));
+        sync();
+        return onStatus('Attached. The surface now moves with it.');
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    get('follow-state').textContent = 'Not seen';
+    onStatus('The camera does not see that yet. Check the light and that the whole marker or person is in the picture.');
+  };
+  const cameraMap = mountCameraMap(section, {
+    output,
+    show,
+    hasWindow,
+    addSurfaces: add,
+    setDots(points) {
+      output().cameraDots = points;
+      changed();
+    },
+    onStatus,
+  });
 
   // ---- On the preview ----
   const matrix = () => cornerMatrix(placedCorners(output().corners, output().rotate), 1, 1);
@@ -788,8 +866,7 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     sync,
     draw,
     showAll: () => get('all').checked,
-    tracked: null,
-    masterSize,
+    tracked: (o, surfaces) => tracking.apply(o, surfaces),
     shapes() {
       if (!active()) return null;
       const m = matrix();
@@ -802,6 +879,8 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     },
     dispose() {
       observer.disconnect();
+      tracking.dispose();
+      cameraMap.dispose();
       overlay.remove();
       section.remove();
     },

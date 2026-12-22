@@ -799,3 +799,14 @@ html:has(.eidolarium-output),
 .mp-surfaces [hidden] {
   display: none;
 }
+.mp-camera-map canvas {
+  display: block;
+  width: 100%;
+  max-width: 860px;
+  height: auto;
+  margin-top: 10px;
+  border: 1px solid var(--mp-border);
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}

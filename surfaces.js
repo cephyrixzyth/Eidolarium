@@ -164,8 +164,10 @@ export function cleanSurface(s) {
   }
   if (v.track) {
     const t = v.track;
-    if (typeof t.to !== 'string' || !/^(marker:\d{1,4}|person:(head|hands|body))$/.test(t.to)) fail('tracking');
-    out.track = { to: t.to, smooth: num(t.smooth, 0, 0.98) ? t.smooth : 0.6, ...(t.whole ? { whole: true } : {}) };
+    if (typeof t.to !== 'string' || !/^(marker:\d{1,4}|person:(head|left|right|body))$/.test(t.to)) fail('tracking');
+    // Where the target was when the surface was attached to it.
+    const from = Array.isArray(t.from) && t.from.length === 4 && t.from.every((p) => Array.isArray(p) && p.length === 2 && p.every((n) => num(n, -20, 20))) ? t.from.map((p) => [...p]) : null;
+    out.track = { to: t.to, smooth: num(t.smooth, 0, 0.98) ? t.smooth : 0.6, ...(t.whole ? { whole: true } : {}), ...(from ? { from } : {}) };
   }
   return out;
 }

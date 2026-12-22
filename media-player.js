@@ -2,6 +2,7 @@ import { withMotion } from './lab-form.js';
 import { mediaTargets, validateMedia, videoTime } from './media-model.js';
 import { prepareImage, prepareClip, onClipStored, openClip, seekVideo } from './media-assets.js';
 import { keepCamera } from './media-camera.js';
+import { createLetterbox } from './letterbox.js';
 import { requestFrame } from './frame-request.js';
 import { createOfflinePersonMask, createPersonMask, personEffect } from './camera-ai.js';
 import { createDepthMap, createOfflineDepthMap, depthEffect } from './depth.js';
@@ -44,7 +45,7 @@ function keyAlpha(ctx, w, h, s) {
   }
   ctx.putImageData(image, 0, 0);
 }
-function paint(ctx, w, h, s, source, t) {
+function paint(ctx, w, h, s, source, t, part = [0, 0, 1, 1]) {
   ctx.clearRect(0, 0, w, h);
   ctx.save();
   ctx.globalAlpha = s.opacity;
@@ -91,10 +92,12 @@ function paint(ctx, w, h, s, source, t) {
     const sw = source.videoWidth || source.naturalWidth || source.width,
       sh = source.videoHeight || source.naturalHeight || source.height;
     if (sw && sh) {
-      const ratio = s.fit === 'cover' ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh);
-      const dw = s.fit === 'stretch' ? w : sw * ratio,
-        dh = s.fit === 'stretch' ? h : sh * ratio;
-      ctx.drawImage(source, -dw / 2, -dh / 2, dw, dh);
+      const [px, py, pw, ph] = [part[0] * sw, part[1] * sh, part[2] * sw, part[3] * sh];
+      const ratio = s.fit === 'cover' ? Math.max(w / pw, h / ph) : Math.min(w / pw, h / ph);
+      const dw = s.fit === 'stretch' ? w : pw * ratio,
+        dh = s.fit === 'stretch' ? h : ph * ratio;
+      if (pw === sw && ph === sh) ctx.drawImage(source, -dw / 2, -dh / 2, dw, dh);
+      else ctx.drawImage(source, px, py, pw, ph, -dw / 2, -dh / 2, dw, dh);
     }
   }
   ctx.restore();
@@ -121,7 +124,9 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     offlineDepth = null,
     face = null,
     offlineFace = null,
-    preparingFrame = false;
+    preparingFrame = false,
+    letterbox = null,
+    part;
   const personOut = document.createElement('canvas'),
     personState = {},
     offlinePersonState = {},
@@ -230,6 +235,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     }
     if (p.source === 'camera' && live?.srcObject && live.readyState >= 2) source = live;
     const raw = source instanceof HTMLVideoElement ? source : null;
+    findBars(p, raw, performance.now());
     if (p.effect !== 'none' && (p.source === 'camera' || p.source === 'video')) {
       // Person effects: nothing is drawn until the person mask is ready, so the
       // background never flashes up while the model loads.
@@ -268,11 +274,18 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     }
     return source;
   }
+  // Black bars are looked for in the untouched picture, before any effect.
+  function findBars(p, video, now) {
+    if (!p.autoCrop || (p.source !== 'camera' && p.source !== 'video')) letterbox = part = null;
+    else if (video) part = (letterbox ||= createLetterbox()).update(video, now);
+    part ||= undefined;
+  }
   function draw(time, animated, preparedFrame) {
     if (preparedFrame && (preparedFrame.generation !== generation || preparedFrame.settings !== s))
       throw new Error('The media layer changed during offline rendering.');
     const p = preparedFrame?.motion ?? withMotion(s, mediaTargets, animated);
     let source = preparedFrame ? preparedFrame.source : liveSource(p, time);
+    if (preparedFrame) findBars(p, preparedFrame.source, (preparedFrame.elapsed ?? time) * 1000);
     if (preparedFrame?.mask)
       source = personEffect(personOut, source, preparedFrame.mask, p, offlinePersonState);
     if (preparedFrame?.depth) source = depthEffect(depthOut, source, preparedFrame.depth, p, depthState);
@@ -280,7 +293,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     const w = canvas.width,
       h = canvas.height;
     if (!p.chroma) {
-      paint(ctx, w, h, p, source, time);
+      paint(ctx, w, h, p, source, time, part);
       return;
     }
     const q = Math.min(1, Math.sqrt(460800 / (w * h))),
@@ -290,7 +303,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       scratch.width = sw;
       scratch.height = sh;
     }
-    paint(keyCtx, sw, sh, p, source, time);
+    paint(keyCtx, sw, sh, p, source, time, part);
     keyAlpha(keyCtx, sw, sh, p);
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(scratch, 0, 0, w, h);
@@ -342,7 +355,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
         source = prepared.image;
         if (!source) throw new Error(error || 'Choose a local image before exporting offline frames.');
       }
-      return { generation: rev, settings, motion, source, mask, depth: depthValues, faces };
+      return { generation: rev, settings, motion, source, mask, depth: depthValues, faces, elapsed };
     } finally {
       preparingFrame = false;
     }
