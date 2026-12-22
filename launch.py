@@ -6,7 +6,6 @@ import io
 import http.server
 import os
 import pathlib
-import socket
 import ssl
 import sys
 import tempfile
@@ -16,9 +15,12 @@ import urllib.request
 import webbrowser
 
 from accounts import AccountApi, default_path as default_accounts_path, open_store
+import autostart
 from bridge import Hub, StudioApi
 import legacy
 import tls_cert
+from tls_server import TlsServer
+import video_out
 import web_guard
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -128,56 +130,10 @@ class StudioHandler(StudioApi, WebHandler):
         if not (self.handle_account("POST") or self.handle_api("POST")):
             self.send_error(404, "Not found")
 
-class LocalServer(http.server.ThreadingHTTPServer):
-    daemon_threads = True
+class LocalServer(TlsServer):
     # Leave room for cold browser module loads while live inputs are polling.
     request_queue_size = 32
-    tls = None
     ca_pem = None
-    # A client that never finishes its TLS hello must not hold a thread forever.
-    handshake_timeout = 10
-
-    def finish_request(self, request, client_address):
-        if self.tls is None:
-            return super().finish_request(request, client_address)
-        # Runs on the request's own thread, so a slow handshake never stalls accept().
-        try:
-            request.settimeout(self.handshake_timeout)
-            first = request.recv(1, socket.MSG_PEEK)
-        except OSError:
-            return
-        if not first:
-            return
-        if first != b"\x16":
-            # Plain HTTP on the HTTPS port: send the browser to the https:// address.
-            return RedirectToHttps(request, client_address, self)
-        try:
-            conn = self.tls.wrap_socket(request, server_side=True)
-        except (ssl.SSLError, OSError):
-            return
-        try:
-            conn.settimeout(None)
-            self.RequestHandlerClass(conn, client_address, self)
-        finally:
-            try:
-                conn.close()
-            except OSError:
-                pass
-
-class RedirectToHttps(http.server.BaseHTTPRequestHandler):
-    server_version = "Eidolarium/1"
-    def redirect(self):
-        host = self.headers.get("Host", "")
-        if not host or any(c in host for c in "/\\@ \r\n"):
-            host = "%s:%d" % (self.server.server_address[0] if self.server.server_address[0] not in ("0.0.0.0", "::") else "localhost", self.server.server_address[1])
-        self.send_response(308 if self.command not in ("GET", "HEAD") else 301)
-        self.send_header("Location", "https://%s%s" % (host, self.path if self.path.startswith("/") else "/"))
-        self.send_header("Content-Length", "0")
-        self.send_header("Connection", "close")
-        self.end_headers()
-    do_GET = do_HEAD = do_POST = redirect
-    def log_message(self, fmt, *args):
-        pass
 
 def tls_context(args, parser):
     """The TLS server context the options ask for, or None for plain HTTP."""
@@ -239,7 +195,40 @@ def main():
     parser.add_argument("--trusted-proxies", default=env("TRUSTED_PROXIES", ""), metavar="ADDRESSES",
         help="Addresses or networks of your reverse proxy, comma separated, such as 172.17.0.1 or 172.16.0.0/12. "
              "Failed sign-ins are then counted per visitor instead of per proxy. Env EIDOLARIUM_TRUSTED_PROXIES.")
+    parser.add_argument("--show", default="", metavar="FILE",
+        help="Open this show file or show package and run it from its first cue. The show saved in the browser is left alone.")
+    parser.add_argument("--ndi-discovery", default=env("NDI_DISCOVERY", ""), metavar="ADDRESS",
+        help="An NDI discovery server, for networks where NDI devices can't find each other. Env EIDOLARIUM_NDI_DISCOVERY.")
+    parser.add_argument("--kiosk", action="store_true",
+        help="Show only the program, full screen, in a Chrome, Edge or Chromium window that is opened again when it closes. EIDOLARIUM_BROWSER names another browser.")
+    parser.add_argument("--start-at-login", action="store_true",
+        help="From now on, start with these same options when you sign in to this computer.")
+    parser.add_argument("--no-start-at-login", action="store_true", help="Stop starting when you sign in, and exit.")
     args=parser.parse_args()
+    if args.no_start_at_login:
+        gone = autostart.remove()
+        print("Removed %s." % gone if gone else "Eidolarium was not set to start when you sign in.")
+        return 0
+    if args.ndi_discovery:
+        try:
+            video_out.use_discovery_server(args.ndi_discovery, pathlib.Path(env("DATA", "") or pathlib.Path.home() / ".eidolarium") / "ndi")
+        except (ValueError, OSError) as exc:
+            parser.error("--ndi-discovery: %s" % exc)
+    boot_show = None
+    if args.show:
+        boot_show = pathlib.Path(args.show).expanduser()
+        if not boot_show.is_file():
+            parser.error("--show: there is no file %s" % boot_show)
+        if boot_show.stat().st_size > autostart.MAX_SHOW:
+            parser.error("--show: the file is larger than 2 GB.")
+    browser = autostart.find_browser() if args.kiosk else None
+    if args.kiosk and (args.no_browser or args.web_only):
+        parser.error("--kiosk opens a browser here, so it does not go with --no-browser or --web-only.")
+    if args.kiosk and not browser:
+        parser.error("--kiosk needs Chrome, Edge or Chromium on this computer, or EIDOLARIUM_BROWSER with the path of one.")
+    if args.start_at_login:
+        command = autostart.rerun_command(sys.argv[1:], ROOT / "launch.py")
+        print("Starts when you sign in: %s\n  %s" % (autostart.install(command, ROOT), autostart.shown(command)), flush=True)
     try:
         proxies = web_guard.parse_proxies(args.trusted_proxies)
     except ValueError as exc:
@@ -291,10 +280,16 @@ def main():
     hub = None if args.web_only else Hub(args.port)
     if hub is not None:
         StudioApi.hub = hub
+        hub.boot_show = boot_show
         # With sign-in on, phones sign in to the remote with an account, not the PIN.
         hub.accounts = accounts
-    if not args.no_browser and not args.web_only:
-        threading.Timer(.25,lambda:webbrowser.open(url)).start()
+    kiosk = None
+    if args.kiosk:
+        profile = pathlib.Path(env("DATA", "") or pathlib.Path.home() / ".eidolarium") / "kiosk-browser"
+        kiosk = autostart.Kiosk(autostart.kiosk_command(browser, autostart.start_url(url, boot_show, True), profile), log=lambda m: print(m, flush=True))
+        threading.Timer(.25, kiosk.start).start()
+    elif not args.no_browser and not args.web_only:
+        threading.Timer(.25,lambda:webbrowser.open(autostart.start_url(url, boot_show, False))).start()
     if ca_pem:
         print("HTTPS uses a self-signed certificate. To trust it, install "+url+tls_cert.CA_FILE+" on each device.",flush=True)
     if args.bridge_lan:
@@ -306,6 +301,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if kiosk is not None:
+            kiosk.stop()
         if hub is not None:
             hub.close()
     return 0

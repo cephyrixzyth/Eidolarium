@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#111412" />
     <link rel="icon" href="mark.svg" />
+    <link rel="manifest" href="manifest.json" />
     <title>Eidolarium · Visual studio</title>
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="mapping.css" />
@@ -276,6 +277,8 @@
               ><button id="record-program" class="secondary" aria-pressed="false">
                 Record program
               </button>
+              <button id="stream-live" type="button" class="secondary" aria-pressed="false">Go live</button>
+              <p id="stream-status" class="stream-status" role="status"></p>
             </div>
           </details>
           <section class="library">

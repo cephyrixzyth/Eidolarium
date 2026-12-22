@@ -200,7 +200,7 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
       info.remote.error,
       settings.get('dmx.enabled') ? info.dmx.error : '',
       info.sync?.mode !== 'off' && !info.sync?.connected ? info.sync?.error : '',
-      ...['ndi', 'spout', 'syphon'].map((k) => (video[k]?.enabled ? video[k].error : '')),
+      ...['ndi', 'spout', 'syphon', 'webcam'].map((k) => (video[k]?.enabled ? video[k].error : '')),
     ].filter(Boolean);
     errors.hidden = !problems.length;
     errors.textContent = problems.join(' ');
@@ -225,7 +225,7 @@ export function syncParts(sync) {
 export function videoParts(video) {
   if (!video) return [];
   const out = [];
-  for (const [key, label] of [['ndi', 'NDI'], ['spout', 'Spout'], ['syphon', 'Syphon']]) {
+  for (const [key, label] of [['ndi', 'NDI'], ['spout', 'Spout'], ['syphon', 'Syphon'], ['webcam', 'Virtual camera']]) {
     const o = video[key];
     if (!o?.enabled || o.error) continue;
     const who = key === 'ndi' ? (o.receivers === 1 ? '1 receiver' : o.receivers + ' receivers') : o.receivers ? 'in use' : 'ready';

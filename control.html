@@ -107,6 +107,25 @@
         </form>
       </section>
 
+      <section aria-labelledby="camera-h">
+        <h2 id="camera-h">Phone camera</h2>
+        <p id="camera-note" class="muted small">Sends this phone's camera to Eidolarium as live video, for the Media layer and camera effects.</p>
+        <div class="camera-tools">
+          <select id="camera-side" aria-label="Which camera">
+            <option value="environment">Back camera</option>
+            <option value="user">Front camera</option>
+          </select>
+          <select id="camera-size" aria-label="Picture size">
+            <option value="720">720p</option>
+            <option value="1080">1080p</option>
+            <option value="480">480p</option>
+          </select>
+          <button id="camera-start" type="button" aria-pressed="false">Start</button>
+        </div>
+        <video id="camera-view" class="camera-view" muted playsinline hidden></video>
+        <p id="camera-status" class="muted small" role="status"></p>
+      </section>
+
       <section aria-labelledby="sensors-h">
         <h2 id="sensors-h">Phone sensors</h2>
         <p class="muted small">Tilt, compass and the touch pad become sources for LFOs and links on the studio's Performance panel.</p>

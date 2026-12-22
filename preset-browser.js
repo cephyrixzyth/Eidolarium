@@ -1,3 +1,4 @@
+import { shareLook } from './look-link.js';
 import { BANKS, PRESETS, SECTIONS, findPreset, loadPresetScene } from './preset-catalog.js';
 import { PALETTES, MOTIONS, bankSize } from './preset-recipe.js';
 import { createArtworkPlayer, ENGINES } from './artwork.js';
@@ -26,7 +27,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
  <aside class="pb-monitor panel" data-b="monitor"><div class="pb-preview-head"><span>Audition monitor</span><button class="pb-compact secondary" data-b="expand" aria-expanded="false">Show preview</button><button class="pb-transport" data-b="play" aria-label="Pause audition">Pause</button></div>
  <canvas data-b="canvas" width="480" height="270" aria-label="Animated preset audition"></canvas><div class="pb-detail"><div class="pb-family" data-b="family"></div><h2 data-b="title">Choose a preset</h2><p data-b="description"></p>
  <div class="pb-swatches" data-b="swatches"></div><div class="pb-actions"><button class="primary" data-b="take">Take live</button><button class="secondary" data-b="cue">Add to cues</button><button class="secondary" data-b="edit">Edit in workshop</button><button class="secondary" data-b="star" aria-pressed="false">☆ Favorite</button></div>
- <button class="pb-file-action" data-b="save">Download artwork</button><p class="pb-status" role="status" data-b="status"></p></div></aside></div>`;
+ <button class="pb-file-action" data-b="save">Download artwork</button><button class="pb-file-action" data-b="share" title="Copies a link that holds this look">Copy link</button><p class="pb-status" role="status" data-b="status"></p></div></aside></div>`;
   const q = (name) => host.querySelector('[data-b="' + name + '"]');
   const phone = matchMedia('(max-width:760px)');
   const monitor = q('monitor');
@@ -259,14 +260,11 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
       if (request === token) status('Cannot audition. ' + e.message);
     }
   }
+  const artwork = () => ({ format: 'eidolarium-artwork', version: 1, name: scene.name, model: scene.descriptor.model });
+  q('share').onclick = () => scene && shareLook(artwork(), notify);
   q('save').onclick = () => {
     if (!scene) return;
-    const doc = {
-      format: 'eidolarium-artwork',
-      version: 1,
-      name: scene.name,
-      model: scene.descriptor.model,
-    };
+    const doc = artwork();
     download(
       new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
       scene.name + '.eidolart.json',

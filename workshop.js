@@ -21,6 +21,8 @@ import {
 } from './artwork.js';
 import { DEFAULTS, MAX_SHOW } from './project.js';
 import { addClipReferences, snapshotStore } from './media-assets.js';
+import { smoothPng } from './still-export.js';
+import { shareLook } from './look-link.js';
 import { createAutosave } from './autosave.js';
 
 const STORE = 'eidolarium.workshop.v1';
@@ -61,7 +63,7 @@ export function createWorkshop({
 }) {
   host.innerHTML = `
  <div class="ws-toolbar"><label class="ws-name">Composition<input data-w="name" maxlength="96" value="Untitled composition"></label>
- <div class="ws-buttons"><label class="ws-example"><select data-w="example" aria-label="Open an example composition"><option value="">Open example…</option><option value="gilded-current">Gilded Current · flame &amp; rings</option><option value="glass-observatory">Glass Observatory · field &amp; guide</option><option value="feedback-lantern">Feedback Lantern · pattern &amp; temporal filter</option><option value="afterimage-relay">Afterimage Relay · double deck &amp; shader</option><option value="copper-weave">Copper Weave · named shader texture</option><option value="beacon-bloom">Beacon Bloom · double deck &amp; sprite</option><option value="folded-lantern">Folded Lantern · 3D flame</option><option value="tidal-helix">Tidal Helix · XYZ expressions</option></select></label><button class="secondary" data-w="new">New</button><button class="secondary" data-w="undo">Undo</button><button class="secondary" data-w="redo">Redo</button><button class="secondary" data-w="load">Open artwork</button><button class="secondary" data-w="export">Export artwork</button></div></div>
+ <div class="ws-buttons"><label class="ws-example"><select data-w="example" aria-label="Open an example composition"><option value="">Open example…</option><option value="gilded-current">Gilded Current · flame &amp; rings</option><option value="glass-observatory">Glass Observatory · field &amp; guide</option><option value="feedback-lantern">Feedback Lantern · pattern &amp; temporal filter</option><option value="afterimage-relay">Afterimage Relay · double deck &amp; shader</option><option value="copper-weave">Copper Weave · named shader texture</option><option value="beacon-bloom">Beacon Bloom · double deck &amp; sprite</option><option value="folded-lantern">Folded Lantern · 3D flame</option><option value="tidal-helix">Tidal Helix · XYZ expressions</option></select></label><button class="secondary" data-w="new">New</button><button class="secondary" data-w="undo">Undo</button><button class="secondary" data-w="redo">Redo</button><button class="secondary" data-w="load">Open artwork</button><button class="secondary" data-w="export">Export artwork</button><button class="secondary" data-w="share" title="Copies a link that holds this composition">Copy link</button></div></div>
  <div class="ws-desk"><section class="panel ws-monitor"><div class="panel-title"><h2>Composition preview</h2><span data-w="state" role="status"></span></div>
  <div class="ws-frame"><canvas data-w="canvas" width="640" height="360" aria-label="Animated composition draft"></canvas></div>
  <div class="ws-transport"><button class="secondary" data-w="play">Pause</button><button class="secondary" data-w="start" title="Return to start">↶</button><button class="secondary" data-w="back" aria-label="One frame back" title="One frame back">‹</button><button class="secondary" data-w="step" aria-label="One frame on" title="One frame on">›</button><input type="range" data-w="scrub" aria-label="Composition playhead" min="0" max="12" step=".01" value="0"><output data-w="time"></output></div></section>
@@ -72,7 +74,8 @@ export function createWorkshop({
  <div class="ws-tabs" aria-label="Layer controls"><button data-tab="engine">Engine</button><button data-tab="surface">Compositing</button><button data-tab="motion">Animation</button></div></div>
  <div data-w="engine-body" class="ws-body"></div><div data-w="surface-body" class="ws-body" hidden></div><div data-w="motion-body" class="ws-body" hidden></div></section>
  <div class="ws-footer"><a class="ws-manual" href="manual.html" target="_blank" rel="noopener">Artist manual ↗</a><button class="secondary" data-w="current">Edit live scene</button><button class="secondary" data-w="snapshot">Snapshot preview</button><button class="secondary" data-w="still">Render PNG</button><button class="secondary" data-w="cancel-still" hidden>Cancel still</button>
- <label>Still long edge<select data-w="size"><option value="1280">1280 px</option><option value="1920" selected>1920 px</option><option value="3840">3840 px</option></select></label></div>
+ <label>Still long edge<select data-w="size"><option value="1280">1280 px</option><option value="1920" selected>1920 px</option><option value="3840">3840 px</option></select></label>
+ <label>Still quality<select data-w="fine"><option value="1">Standard</option><option value="2">Smooth (drawn at twice the size)</option><option value="16">Smooth, 16-bit PNG for grading</option></select></label></div>
  <div data-w="render-queue"></div><aside data-w="floating" class="ws-floating" hidden><header>Draft preview<button data-w="hide-float" class="icon-button" aria-label="Hide floating preview">×</button></header><canvas width="320" height="180"></canvas></aside>
  <input data-w="file" type="file" accept=".json,.eidolart,.prismart" hidden>`;
   const q = (k) => host.querySelector('[data-w="' + k + '"]'),
@@ -821,7 +824,9 @@ export function createWorkshop({
       at = time,
       name = safeName(draft.name);
     const out = document.createElement('canvas');
-    [out.width, out.height] = frameSize(+q('size').value, getRatio());
+    const fine = q('fine').value !== '1',
+      deep = q('fine').value === '16';
+    [out.width, out.height] = frameSize(+q('size').value, getRatio()).map((n) => n * (fine ? 2 : 1));
     stillAbort = controller;
     renderingStill = true;
     q('cancel-still').hidden = false;
@@ -845,7 +850,9 @@ export function createWorkshop({
       }
       signal.throwIfAborted();
       await renderer.renderOfflineAt(at, DEFAULTS, sample(at), { signal });
-      const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+      const blob = fine
+        ? await smoothPng(out, 2, deep, { signal, progress: (p) => state('Smoothing still · ' + Math.round(p * 100) + '%') })
+        : await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('PNG export failed.');
       signal.throwIfAborted();
       download(blob, name + '.png');
@@ -980,6 +987,7 @@ export function createWorkshop({
       new Blob([JSON.stringify(payload(), null, 2)], { type: 'application/json' }),
       safeName(draft.name) + '.eidolart.json',
     );
+  q('share').onclick = () => shareLook(payload(), notify);
   q('still').onclick = exportStill;
   q('load').onclick = () => q('file').click();
   async function openRelinkDraft(doc, current = () => true) {

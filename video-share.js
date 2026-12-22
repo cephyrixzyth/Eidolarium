@@ -39,7 +39,7 @@ function canUseWorker(fetchImpl) {
   );
 }
 
-export const SHARE_KEYS = ['video.ndi', 'video.spout', 'video.syphon'];
+export const SHARE_KEYS = ['video.ndi', 'video.spout', 'video.syphon', 'video.webcam'];
 
 export function shareSize(width, height, wanted) {
   const w = Math.max(16, Math.min(Number(wanted) || 1280, 3840)) & ~1;

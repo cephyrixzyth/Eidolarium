@@ -444,8 +444,17 @@ export function createLocalStage({
   on(layer, 'pointermove', wake);
   on(layer, 'pointerdown', wake);
   on(layer, 'dblclick', (e) => {
-    if (e.target === presentCanvas || e.target.closest('.ls-present-mapped')) stopPresent();
+    if (!exhibiting && (e.target === presentCanvas || e.target.closest('.ls-present-mapped'))) stopPresent();
   });
+  // For kiosks: the program alone, without buttons. Holding Esc for two seconds ends it.
+  let exhibiting = false,
+    escTimer = 0;
+  async function exhibit() {
+    if (!presenting) await present();
+    exhibiting = true;
+    layer.classList.add('ls-exhibit');
+  }
+  on(window, 'keyup', (e) => e.key === 'Escape' && clearTimeout(escTimer));
   async function present() {
     if (presenting) return stopPresent();
     presenting = true;
@@ -469,6 +478,8 @@ export function createLocalStage({
   function stopPresent() {
     if (!presenting) return;
     presenting = false;
+    exhibiting = false;
+    layer.classList.remove('ls-exhibit');
     layer.hidden = true;
     document.documentElement.classList.remove('ls-presenting');
     clearTimeout(idleTimer);
@@ -477,7 +488,7 @@ export function createLocalStage({
     mapped = null;
   }
   on(document, 'fullscreenchange', () => {
-    if (presenting && v()['present.fullscreen'] && document.fullscreenElement !== layer) stopPresent();
+    if (presenting && !exhibiting && v()['present.fullscreen'] && document.fullscreenElement !== layer) stopPresent();
   });
   let mapCache = null,
     mapAge = 0;
@@ -712,6 +723,10 @@ export function createLocalStage({
   on(window, 'keydown', (e) => {
     if (e.key === 'Escape') {
       if (!help.hidden) return hideHelp();
+      if (exhibiting) {
+        if (!e.repeat) escTimer = setTimeout(stopPresent, 2000);
+        return;
+      }
       if (presenting) return stopPresent();
       // Esc hands the keyboard back to the shortcuts from a focused control.
       if (e.target?.closest?.('input[type=range],input[type=checkbox],button,select')) e.target.blur();
@@ -897,6 +912,7 @@ export function createLocalStage({
     },
     alignBeat,
     present,
+    exhibit,
     stopPresent,
     togglePip,
     toggleFreeze,

@@ -2278,6 +2278,14 @@
    "default": 280
   },
   {
+   "key": "ui.offline",
+   "section": "Interface",
+   "label": "Keep a copy for offline use",
+   "type": "bool",
+   "default": false,
+   "help": "Stores the studio’s files in this browser as you use them, so it opens when the server can’t be reached. Presets and effects you never opened are not in the copy."
+  },
+  {
    "key": "ui.confirmClose",
    "section": "Interface",
    "label": "Ask before closing a live studio",
@@ -2516,6 +2524,186 @@
     ]
    ],
    "default": "0"
+  },
+  {
+   "key": "studios.role",
+   "section": "Linked studios",
+   "label": "This studio",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Works alone"
+    ],
+    [
+     "lead",
+     "Leads the others"
+    ],
+    [
+     "follow",
+     "Follows the lead"
+    ],
+    [
+     "backup",
+     "Stands by as a backup (dark until the lead fails)"
+    ]
+   ],
+   "default": "off"
+  },
+  {
+   "key": "studios.addresses",
+   "section": "Linked studios",
+   "label": "Other studios",
+   "type": "text",
+   "max": 1000,
+   "default": "",
+   "help": "For the lead: the remote addresses of the others, with commas between them."
+  },
+  {
+   "key": "studios.pin",
+   "section": "Linked studios",
+   "label": "Their PIN",
+   "type": "text",
+   "max": 12,
+   "default": "",
+   "help": "For the lead. Give the others the same Remote PIN, or it changes each time they start."
+  },
+  {
+   "key": "studios.takeover",
+   "section": "Linked studios",
+   "label": "A backup takes over after",
+   "type": "number",
+   "min": 2,
+   "max": 120,
+   "unit": "s",
+   "default": 5,
+   "help": "Seconds without a word from the lead."
+  },
+  {
+   "key": "stream.kind",
+   "section": "Live streaming",
+   "label": "Stream over",
+   "type": "select",
+   "options": [
+    [
+     "rtmp",
+     "RTMP (YouTube, Twitch, Facebook)"
+    ],
+    [
+     "srt",
+     "SRT"
+    ],
+    [
+     "whip",
+     "WHIP (WebRTC, under a second late)"
+    ]
+   ],
+   "default": "rtmp"
+  },
+  {
+   "key": "stream.url",
+   "section": "Live streaming",
+   "label": "Server address",
+   "type": "text",
+   "max": 1000,
+   "default": ""
+  },
+  {
+   "key": "stream.key",
+   "section": "Live streaming",
+   "label": "Stream key",
+   "type": "text",
+   "max": 500,
+   "default": "",
+   "help": "Kept in this browser, never in the show file. Anyone with the key can stream to your channel."
+  },
+  {
+   "key": "stream.size",
+   "section": "Live streaming",
+   "label": "Picture width",
+   "type": "select",
+   "options": [
+    [
+     "854",
+     "854"
+    ],
+    [
+     "1280",
+     "1280"
+    ],
+    [
+     "1920",
+     "1920"
+    ],
+    [
+     "2560",
+     "2560"
+    ],
+    [
+     "3840",
+     "3840"
+    ]
+   ],
+   "default": "1280"
+  },
+  {
+   "key": "stream.fps",
+   "section": "Live streaming",
+   "label": "Stream frame rate",
+   "type": "select",
+   "options": [
+    [
+     "25",
+     "25 fps"
+    ],
+    [
+     "30",
+     "30 fps"
+    ],
+    [
+     "50",
+     "50 fps"
+    ],
+    [
+     "60",
+     "60 fps"
+    ]
+   ],
+   "default": "30"
+  },
+  {
+   "key": "stream.kbps",
+   "section": "Live streaming",
+   "label": "Stream quality",
+   "type": "select",
+   "options": [
+    [
+     "1500",
+     "1.5 Mbit/s"
+    ],
+    [
+     "3000",
+     "3 Mbit/s"
+    ],
+    [
+     "4500",
+     "4.5 Mbit/s"
+    ],
+    [
+     "6000",
+     "6 Mbit/s"
+    ],
+    [
+     "9000",
+     "9 Mbit/s"
+    ],
+    [
+     "15000",
+     "15 Mbit/s"
+    ]
+   ],
+   "default": "4500",
+   "help": "Stay under two thirds of what your line can upload."
   },
   {
    "key": "gamepad.enabled",
@@ -5479,6 +5667,14 @@
    "help": "Opens a control page for devices on the same network. Anyone on the network who knows the PIN can run the show."
   },
   {
+   "key": "bridge.remoteSecure",
+   "section": "Remote control and OSC",
+   "label": "Secure remote (HTTPS)",
+   "type": "bool",
+   "default": false,
+   "help": "Needed for the phone camera, and for tilt and compass on iPhone. The phone warns once about the certificate; docs/control-bridge.md shows how to trust it."
+  },
+  {
    "key": "bridge.remotePort",
    "section": "Remote control and OSC",
    "label": "Remote port",
@@ -5857,6 +6053,14 @@
    "label": "Share over Syphon (macOS)",
    "type": "bool",
    "default": false
+  },
+  {
+   "key": "video.webcam",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Virtual camera",
+   "type": "bool",
+   "default": false,
+   "help": "Zoom, Teams, OBS and browsers can choose the program as a camera. Needs the pyvirtualcam module and OBS Studio’s virtual camera (v4l2loopback on Linux)."
   },
   {
    "key": "video.name",
@@ -6789,6 +6993,82 @@
     ]
    ],
    "default": "off"
+  },
+  {
+   "key": "alerts.kind",
+   "section": "Alerts",
+   "label": "Send through",
+   "type": "select",
+   "options": [
+    [
+     "json",
+     "A web address (JSON)"
+    ],
+    [
+     "ntfy",
+     "ntfy"
+    ],
+    [
+     "discord",
+     "Discord"
+    ],
+    [
+     "slack",
+     "Slack"
+    ],
+    [
+     "telegram",
+     "Telegram"
+    ]
+   ],
+   "default": "json"
+  },
+  {
+   "key": "alerts.url",
+   "section": "Alerts",
+   "label": "Address",
+   "type": "text",
+   "max": 500,
+   "default": "",
+   "help": "The web hook of your channel, https://ntfy.sh/your-topic, or https://api.telegram.org/bot<token>/sendMessage. Anyone with it can post there. Kept in this browser as plain text, and included when you export settings."
+  },
+  {
+   "key": "alerts.chat",
+   "section": "Alerts",
+   "label": "Telegram chat id",
+   "type": "text",
+   "max": 80,
+   "default": ""
+  },
+  {
+   "key": "alerts.name",
+   "section": "Alerts",
+   "label": "Name of this installation",
+   "type": "text",
+   "max": 80,
+   "default": ""
+  },
+  {
+   "key": "alerts.fps",
+   "section": "Alerts",
+   "label": "Tell me below",
+   "type": "number",
+   "min": 0,
+   "max": 240,
+   "unit": "fps",
+   "default": 20,
+   "help": "After 30 seconds of a slower picture. 0 for never."
+  },
+  {
+   "key": "alerts.silence",
+   "section": "Alerts",
+   "label": "Tell me after silence of",
+   "type": "number",
+   "min": 0,
+   "max": 1440,
+   "unit": "min",
+   "default": 0,
+   "help": "0 for never."
   },
   {
    "key": "mqtt.host",

@@ -15,6 +15,7 @@ import {
   stopCamera,
 } from './media-camera.js';
 import { isNdiChoice, listNdiSources, NDI_PREFIX, ndiChoice } from './ndi-input.js';
+import { isPhoneChoice, onPhones, PHONE, phoneChoices, phoneLabel } from './phone-camera.js';
 import { isShareChoice, listShareSources, shareLabel } from './share-input.js';
 import { createMediaPlayer, prepareMedia } from './media-player.js';
 import { EFFECTS } from './camera-ai.js';
@@ -383,6 +384,10 @@ function mountEditor(host, settings, onEdit) {
     const shared = await listShareSources();
     if (isShareChoice(choice) && !shared.includes(choice)) shared.push(choice);
     for (const value of shared) pick.append(new Option(shareLabel(value), value));
+    // Phones that send their camera through the phone remote.
+    const phones = [PHONE, ...phoneChoices()];
+    if (isPhoneChoice(choice) && !phones.includes(choice)) phones.push(choice);
+    for (const value of phones) pick.append(new Option(phoneLabel(value), value));
     pick.value = [...pick.options].some((o) => o.value === choice) ? choice : '';
     // Backup: every source except screen capture, which needs a click to start.
     const backup = liveVideoBackup();
@@ -397,6 +402,8 @@ function mountEditor(host, settings, onEdit) {
   const enableLabel = () =>
     pick.value === 'screen'
       ? 'Start screen capture'
+      : isPhoneChoice(pick.value)
+        ? 'Start phone camera'
       : isNdiChoice(pick.value)
         ? 'Start NDI input'
         : isShareChoice(pick.value)
@@ -411,6 +418,7 @@ function mountEditor(host, settings, onEdit) {
       enable.click();
     }
   };
+  const offPhones = onPhones(() => !disposed && fillPick());
   fillPick().then(() => {
     enable.textContent = enableLabel();
   });
@@ -537,6 +545,7 @@ function mountEditor(host, settings, onEdit) {
   });
   form.cleanups.push(() => {
     disposed = true;
+    offPhones();
     sequence++;
     releaseCamera?.();
   });

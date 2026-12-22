@@ -100,7 +100,7 @@ jobs:
             output-options-smoke surfaces-smoke camera-map-smoke model3d-smoke show-flow-smoke schedule-smoke
             timeline-smoke lights-smoke desk-smoke overlays-smoke ai-smoke shader-editor-smoke shapes-smoke
             scripts-smoke patch-smoke camera-data-smoke media-search-smoke milk-mashup-smoke
-            ai-pictures-smoke
+            ai-pictures-smoke installs-smoke streaming-smoke linked-studios-smoke exports-smoke
           )
           # This part's share, in order. Every check runs, so one failure does not hide the next.
           from=$(( (PART - 1) * ${#tests[@]} / PARTS ))
