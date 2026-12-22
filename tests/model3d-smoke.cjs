@@ -2,7 +2,7 @@
 // matching corners, opening a model file and the ring of dome projectors.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const { waitForStudio } = require('./readiness.cjs');
+const { savedShow, waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
@@ -109,8 +109,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.selectOption('[data-md="kind"]', 'box');
     assert.equal(await p.inputValue('[data-extra="tool"]'), 'model');
     const stored = async () => {
-      await p.waitForTimeout(700);
-      return p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).projection);
+      return (await savedShow(p)).projection;
     };
     const centre = (sel) => p.locator(sel).evaluate((e) => {
       e.scrollIntoView({ block: 'center' });
