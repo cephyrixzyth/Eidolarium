@@ -110,6 +110,16 @@ def clean_command(cmd):
         return {"type": "scene", "id": cmd["id"]}
     if kind == "text" and isinstance(cmd.get("text"), str) and len(cmd["text"]) <= 400:
         return {"type": "text", "text": cmd["text"]}
+    if kind == "overlay":
+        # Switches an overlay, counted from 0, or changes one of its texts or scores.
+        index, on, field, value = cmd.get("index"), cmd.get("on"), cmd.get("field"), cmd.get("value")
+        if type(index) is not int or not 0 <= index < 24:
+            return None
+        if field in ("homeScore", "awayScore") and number(value) and 0 <= value <= 999:
+            return {"type": "overlay", "index": index, "field": field, "value": int(value)}
+        if field in ("text", "title", "subtitle", "home", "away") and isinstance(value, str) and len(value) <= 400:
+            return {"type": "overlay", "index": index, "field": field, "value": value}
+        return {"type": "overlay", "index": index, "on": on} if field is None and isinstance(on, bool) else None
     if kind == "param":
         # The running scene's parameters by number, from 0; axis for a two-way pad.
         index, axis = cmd.get("index"), cmd.get("axis")
@@ -305,6 +315,11 @@ def osc_to_command(address, args):
         return clean_command({"type": "color", "target": parts[1], "value": first})
     if len(parts) == 2 and parts[0] == "raw" and num is not None:
         return clean_command({"type": "set", "target": parts[1], "value": float(num), "normalized": False})
+    if len(parts) in (2, 3) and parts[0] == "overlay" and parts[1].isascii() and parts[1].isdigit():
+        index = int(parts[1]) - 1
+        if len(parts) == 2:
+            return clean_command({"type": "overlay", "index": index, "on": first > 0.5}) if isinstance(first, (int, float)) else None
+        return clean_command({"type": "overlay", "index": index, "field": parts[2], "value": first})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
     # Now playing, from DJ software or a script: /eidolarium/track "Title" "Artist" "Album".

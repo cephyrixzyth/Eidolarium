@@ -1700,3 +1700,46 @@ button.secondary {
   align-items: center;
   gap: 6px 12px;
 }
+
+/* Overlays (overlays-ui.js) */
+.overlay-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.overlay-edit .overlay-text {
+  width: 320px;
+  max-width: 100%;
+}
+.overlay-edit textarea,
+.overlay-edit select,
+.overlay-edit input:not([type='checkbox'], [type='color'], [type='file']) {
+  padding: 6px 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 5px;
+  background: var(--input);
+  color: var(--ink);
+}
+.overlay-edit input[type='number'] {
+  width: 84px;
+}
+.overlay-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.overlay-images img {
+  height: 36px;
+  max-width: 90px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.seq-head button[aria-pressed='true'] {
+  color: #1b1a16;
+  background: var(--accent);
+  border-color: var(--accent);
+}

@@ -110,6 +110,8 @@ import { mountDeskControl } from './desk-control.js';
 import { mountMonitor } from './lights-extras-ui.js';
 import { createSoundSender } from './sound-send.js';
 import { mountPtz, recallByName } from './ptz-ui.js';
+import { createOverlayPainter, validateOverlays } from './overlays.js';
+import { mountOverlays } from './overlays-ui.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -182,6 +184,7 @@ const state = {
   surfaces: validateSurfaces(null),
   sequencer: validateSequencer(null),
   moves: [],
+  overlays: [],
   sceneParams: {},
   animations: [],
   plan: defaultPlan(),
@@ -650,7 +653,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, body, lights, deskControl, soundSender, movesUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, body, lights, deskControl, soundSender, movesUi, overlaysUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -844,6 +847,7 @@ function showObject() {
     surfaces: state.surfaces,
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
+    ...(state.overlays.length && { overlays: state.overlays }),
     sceneParams: state.sceneParams,
     animations: state.animations,
     plan: state.plan,
@@ -2006,6 +2010,10 @@ async function sendCueMessage(send, index) {
       const outs = [...access.outputs.values()];
       if (!outs.length) notify(where + 'no MIDI output is connected.');
       for (const out of outs) out.send(midiBytes(send));
+    } else if (send.kind === 'overlay') {
+      const k = state.overlays.findIndex((o) => o.name.toLowerCase() === send.name.toLowerCase());
+      if (k < 0) notify(where + 'there is no overlay called ' + send.name + '.');
+      else changeOverlay(k, { on: send.on });
     } else if (send.kind === 'camera') {
       const r = await recallByName(bridge, send.name, send.preset);
       if (!r.ok) notify(where + r.message);
@@ -2016,6 +2024,26 @@ async function sendCueMessage(send, index) {
   } catch (e) {
     notify(where + (e?.message || 'send failed'));
   }
+}
+// The words an overlay can fill in.
+const overlayData = () => ({
+  title: nowPlayingUi?.track?.title || '',
+  artist: nowPlayingUi?.track?.artist || '',
+  album: nowPlayingUi?.track?.album || '',
+  scene: sceneById(state.scene)?.name || '',
+  cue: state.cues[cueIndex]?.label || '',
+  show: $('show-name').value,
+  bpm: String(Math.round(perf?.values()['tempo.bpm'] || 0)),
+  time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+});
+function setOverlays(next) {
+  state.overlays = validateOverlays(next);
+  dirty = true;
+  changed();
+}
+function changeOverlay(index, patch) {
+  setOverlays(state.overlays.map((o, k) => (k === index ? { ...o, ...patch } : o)));
+  overlaysUi?.render();
 }
 function runCueSends(cue, index) {
   for (const send of cue.sends || []) sendCueMessage(send, index);
@@ -2652,6 +2680,7 @@ function applyShow(show) {
     surfaces: show.surfaces || validateSurfaces(null),
     sequencer: show.sequencer || validateSequencer(null),
     moves: show.moves || [],
+    overlays: show.overlays || [],
     sceneParams: show.sceneParams || {},
     animations: show.animations || [],
     plan: show.plan,
@@ -2665,6 +2694,7 @@ function applyShow(show) {
   seqUi?.render();
   controlMoves.halt();
   movesUi?.render();
+  overlaysUi?.render();
   sceneParamsUi?.render();
   planUi?.render();
   notesUi?.render();
@@ -3866,12 +3896,23 @@ async function start() {
       record: () => $('record-program').click(),
     },
   });
+  const paintOverlays = createOverlayPainter({ onImage: () => (dirty = true) });
   masterFx = createMasterFx({
     program: preview,
     values: () => (perf ? perf.values() : settings.values()),
+    drawOver(ctx, w, h, now) {
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData() })) dirty = true;
+    },
     invalidate: () => {
       dirty = true;
     },
+  });
+  overlaysUi = mountOverlays({
+    host: $('overlays-host'),
+    getOverlays: () => state.overlays,
+    change: setOverlays,
+    notify,
+    links: () => (bridge?.status().info?.remote?.enabled ? bridge.status().info.remote.addresses.slice(0, 2) : []),
   });
   fxLooksUi = mountFxLooks($('fx-looks-host'), {
     settings,
@@ -4320,6 +4361,11 @@ function mountConnections() {
     targets: PERF_TARGET,
     applyTarget: (t, value) => perf.applyTarget(t, value),
     showText: (text) => masterFx.setText(text),
+    overlay({ index, on, field, value }) {
+      if (!state.overlays[index]) return 'There is no overlay ' + (index + 1) + '.';
+      changeOverlay(index, field ? { [field]: value } : { on });
+      return '';
+    },
     track: (track) => nowPlayingUi?.announce(track),
     setTempo(bpm) {
       settings.set('tempo.bpm', bpm);

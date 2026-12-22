@@ -6,7 +6,7 @@ export const MAX_TAKES = 12;
 export const MAX_EVENTS = 6000; // All takes together, so a show stays small enough to save.
 export const MAX_MS = 60 * 60 * 1000;
 const THIN_MS = 25;
-const TYPES = new Set(['action', 'cue', 'song', 'stage', 'scene', 'macro', 'set', 'text', 'param', 'color', 'tempo', 'clip', 'beat', 'midi']);
+const TYPES = new Set(['action', 'cue', 'song', 'stage', 'scene', 'macro', 'set', 'text', 'param', 'color', 'overlay', 'tempo', 'clip', 'beat', 'midi']);
 export const TAKE_ID = /^m[a-z0-9]{6,16}$/;
 
 function cleanCommand(cmd) {

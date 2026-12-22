@@ -1,0 +1,221 @@
+// Live stage panel for the overlays (overlays.js): a list to switch each one on
+// and off, and the settings of the one being edited.
+import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay } from './overlays.js';
+import { qrCode } from './qr.js';
+
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+};
+const field = (label, input) => el('label', { className: 'cx-field' }, el('span', { textContent: label }), input);
+
+/** An image file as a data URL small enough to travel in the show. */
+export async function shrinkImage(file, largest = 1024) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => Promise.reject(new Error('This picture could not be read. Use PNG, JPEG, WebP or SVG.')));
+    // An SVG has no pixels of its own: it is drawn at the largest size.
+    const vector = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+    const w0 = img.naturalWidth || 300,
+      h0 = img.naturalHeight || 150;
+    for (let size = largest; size >= 128; size = Math.round(size * 0.75)) {
+      const scale = vector ? size / Math.max(w0, h0) : Math.min(1, size / Math.max(w0, h0));
+      const c = el('canvas', { width: Math.max(1, Math.round(w0 * scale)), height: Math.max(1, Math.round(h0 * scale)) });
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/webp', 0.9);
+      if (data.length <= MAX_IMAGE_CHARS) return data;
+    }
+    throw new Error('This picture is too large to keep in the show.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export function mountOverlays({ host, getOverlays, change, notify = () => {}, links = () => [] }) {
+  let editing = null;
+  const kind = el('select', { id: 'overlay-kind', ariaLabel: 'Kind of overlay' });
+  kind.append(...KINDS.map(([v, l]) => new Option(l, v)));
+  const add = el('button', { type: 'button', className: 'secondary', id: 'overlay-add', textContent: 'Add' });
+  const list = el('div', { className: 'seq-tracks', id: 'overlay-list' });
+  host.append(
+    el('section', { className: 'panel seq-panel', id: 'overlays-panel' },
+      el('div', { className: 'panel-title' }, el('h2', { textContent: 'Overlays' }), el('div', { className: 'seq-tools' }, kind, add)),
+      el('p', { className: 'notes-empty', textContent: 'Text, clocks, tickers, logos, QR codes and score graphics over any look. {title}, {artist}, {scene}, {cue}, {show}, {bpm} and {time} are filled in.' }),
+      list),
+  );
+  const set = (id, patch, redraw = true) => {
+    change(getOverlays().map((o) => (o.id === id ? { ...o, ...patch } : o)));
+    if (redraw) render();
+  };
+  add.onclick = () => {
+    if (getOverlays().length >= MAX_OVERLAYS) return notify('A show holds ' + MAX_OVERLAYS + ' overlays.');
+    const o = defaultOverlay(kind.value);
+    if (o.kind === 'text') o.text = 'Text';
+    if (o.kind === 'qr') o.text = links()[0] || 'https://';
+    if (o.kind === 'lower') Object.assign(o, { title: '{artist}', subtitle: '{title}' });
+    editing = o.id;
+    change([...getOverlays(), o]);
+    render();
+  };
+
+  function editor(o) {
+    const box = el('div', { className: 'overlay-edit' });
+    const text = (key, label, props = {}) => {
+      const i = el(props.rows ? 'textarea' : 'input', { value: o[key] ?? '', ...props });
+      // Typing shows at once; leaving the field tidies up.
+      i.oninput = () => set(o.id, { [key]: i.value }, false);
+      return field(label, i);
+    };
+    const number = (key, label, value, min, max, step, scale = 1) => {
+      const i = el('input', { type: 'number', min, max, step, value: Math.round(value * scale * 100) / 100 });
+      i.onchange = () => i.checkValidity() && i.value !== '' && set(o.id, { [key]: i.valueAsNumber / scale }, false);
+      return field(label, i);
+    };
+    const check = (key, label) => {
+      const i = el('input', { type: 'checkbox', checked: !!o[key] });
+      i.onchange = () => set(o.id, { [key]: i.checked });
+      return field(label, i);
+    };
+    const colour = (key, label, value) => {
+      const i = el('input', { type: 'color', value });
+      i.oninput = () => set(o.id, { [key]: i.value }, false);
+      return field(label, i);
+    };
+    box.append(text('name', 'Name', { type: 'text', maxLength: 40 }));
+    if (o.kind === 'text') {
+      box.append(text('text', 'Text, one line per row', { rows: 3, maxLength: 4000, className: 'overlay-text' }), check('ticker', 'Run as a ticker'));
+      if (o.ticker) box.append(number('speed', 'Speed, % of the picture a second', o.speed ?? 0.15, 2, 200, 1, 100));
+      else box.append(number('every', 'Next line every, s (0 shows all)', o.every || 0, 0, 3600, 1), check('shuffle', 'Mixed order'));
+    }
+    if (o.kind === 'clock') box.append(check('seconds', 'Seconds'));
+    if (o.kind === 'countdown') {
+      const daily = !o.until?.includes('T');
+      const which = el('select');
+      which.append(new Option('A time of day', 'time'), new Option('A date and time', 'date'));
+      which.value = daily ? 'time' : 'date';
+      which.onchange = () => {
+        const d = new Date(Date.now() + 86400_000);
+        set(o.id, { until: which.value === 'time' ? '20:00' : new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) });
+      };
+      const at = el('input', { type: daily ? 'time' : 'datetime-local', value: o.until?.length < 5 ? '0' + o.until : o.until || '20:00' });
+      at.onchange = () => at.value && set(o.id, { until: at.value.slice(0, daily ? 5 : 16) }, false);
+      box.append(field('Counts to', which), field('When', at), text('done', 'Then says', { type: 'text', maxLength: 200, placeholder: '0:00' }));
+    }
+    if (o.kind === 'image') {
+      const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml,.svg', multiple: true });
+      file.onchange = async () => {
+        const images = [...(o.images || [])];
+        try {
+          for (const f of file.files) {
+            if (images.length >= MAX_IMAGES) {
+              notify('An overlay holds ' + MAX_IMAGES + ' pictures.');
+              break;
+            }
+            images.push(await shrinkImage(f));
+          }
+        } catch (e) {
+          notify(e.message);
+        }
+        set(o.id, { images });
+      };
+      box.append(field('Add pictures', file));
+      if ((o.images || []).length > 1) box.append(number('every', 'Next picture every, s', o.every ?? 8, 1, 3600, 1));
+      const shown = el('div', { className: 'overlay-images' });
+      (o.images || []).forEach((src, i) => {
+        const b = el('button', { type: 'button', className: 'secondary', title: 'Remove picture ' + (i + 1) }, el('img', { src, alt: '' }), ' Remove');
+        b.onclick = () => set(o.id, { images: o.images.filter((_, k) => k !== i) });
+        shown.append(b);
+      });
+      box.append(shown);
+    }
+    if (o.kind === 'qr') {
+      const f = text('text', 'Link or text', { type: 'text', maxLength: 213 });
+      const input = f.querySelector('input');
+      const typed = input.oninput;
+      input.oninput = () => {
+        typed();
+        let error = '';
+        try {
+          qrCode(input.value);
+        } catch (e) {
+          error = e.message;
+        }
+        input.setCustomValidity(error);
+        input.reportValidity();
+      };
+      box.append(f);
+      for (const link of links()) {
+        const b = el('button', { type: 'button', className: 'text-button', textContent: 'Use ' + link });
+        b.onclick = () => set(o.id, { text: link });
+        box.append(b);
+      }
+    }
+    if (o.kind === 'lower') box.append(text('title', 'Title', { type: 'text', maxLength: 120 }), text('subtitle', 'Subtitle', { type: 'text', maxLength: 160 }));
+    if (o.kind === 'score') box.append(text('home', 'Home', { type: 'text', maxLength: 40 }), text('away', 'Away', { type: 'text', maxLength: 40 }));
+    box.append(
+      number('x', 'Across %', o.x, 0, 100, 0.5, 100),
+      number('y', 'Down %', o.y, 0, 100, 0.5, 100),
+      number('size', o.kind === 'image' ? 'Width %' : 'Height %', o.size, 1, 100, 0.5, 100),
+      number('opacity', 'Opacity %', o.opacity ?? 1, 0, 100, 1, 100),
+      number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
+    );
+    if (!['image', 'qr'].includes(o.kind)) {
+      const font = el('select');
+      font.append(...FONTS.map(([v, l]) => new Option(l, v)));
+      font.value = o.font || FONTS[0][0];
+      font.onchange = () => set(o.id, { font: font.value }, false);
+      const band = el('input', { type: 'checkbox', checked: !!o.back });
+      band.onchange = () => set(o.id, { back: band.checked ? '#101418' : undefined });
+      box.append(field('Typeface', font), check('light', 'Light weight'), colour('color', 'Colour', o.color || '#ffffff'), field('Band behind', band));
+      if (o.back) box.append(colour('back', 'Band colour', o.back));
+    }
+    return box;
+  }
+  function render() {
+    const items = getOverlays();
+    list.replaceChildren(
+      ...items.flatMap((o, i) => {
+        const on = el('button', { type: 'button', className: 'secondary', textContent: o.on ? 'On' : 'Off' });
+        on.setAttribute('aria-pressed', String(o.on));
+        on.setAttribute('aria-label', o.name + ' on screen');
+        on.onclick = () => set(o.id, { on: !o.on });
+        const edit = el('button', { type: 'button', className: 'secondary', textContent: editing === o.id ? 'Close' : 'Edit' });
+        edit.setAttribute('aria-label', (editing === o.id ? 'Close ' : 'Edit ') + o.name);
+        edit.setAttribute('aria-expanded', String(editing === o.id));
+        edit.onclick = () => {
+          editing = editing === o.id ? null : o.id;
+          render();
+        };
+        const row = el('div', { className: 'seq-head' }, on, el('strong', { textContent: o.name }));
+        if (o.kind === 'score')
+          for (const [key, name] of [['homeScore', o.home || 'Home'], ['awayScore', o.away || 'Away']]) {
+            const less = el('button', { type: 'button', className: 'secondary', textContent: '−', ariaLabel: name + ' one less' });
+            const more = el('button', { type: 'button', className: 'secondary', textContent: '+', ariaLabel: name + ' one more' });
+            less.onclick = () => set(o.id, { [key]: Math.max(0, (o[key] || 0) - 1) });
+            more.onclick = () => set(o.id, { [key]: Math.min(999, (o[key] || 0) + 1) });
+            row.append(el('span', { textContent: name + ' ' + (o[key] || 0) }), less, more);
+          }
+        const up = el('button', { type: 'button', className: 'text-button', textContent: 'Behind', title: 'Move behind the one before it', disabled: !i });
+        up.onclick = () => {
+          const next = [...items];
+          next.splice(i - 1, 0, next.splice(i, 1)[0]);
+          change(next);
+          render();
+        };
+        const remove = el('button', { type: 'button', className: 'text-button', textContent: 'Delete' });
+        remove.setAttribute('aria-label', 'Delete ' + o.name);
+        remove.onclick = () => {
+          change(items.filter((x) => x.id !== o.id));
+          render();
+        };
+        row.append(edit, up, remove);
+        return editing === o.id ? [row, editor(o)] : [row];
+      }),
+    );
+  }
+  render();
+  return { render };
+}
