@@ -4,6 +4,9 @@
 // overlays; scripts read both. Saved with the show. Fetching happens here,
 // MQTT and OSC in the launcher (live_data.py).
 
+import { SEES, SIGNS, THINGS, createCameraWatch, createListener } from './camera-watch.js';
+import { enableCamera } from './media-camera.js';
+
 export const MAX_DATA = 24;
 export const DATA_KINDS = [
   ['weather', 'Weather'],
@@ -13,6 +16,8 @@ export const DATA_KINDS = [
   ['json', 'JSON from a web address'],
   ['mqtt', 'MQTT topic'],
   ['osc', 'OSC address'],
+  ['camera', 'What the camera sees'],
+  ['speech', 'What is said (captions)'],
   ['script', 'Set by a script'],
 ];
 export const WEATHER = [
@@ -49,6 +54,7 @@ export function defaultSource(kind, taken = []) {
   if (kind === 'weather') Object.assign(s, { field: WEATHER[0][0], min: WEATHER[0][2], max: WEATHER[0][3] });
   if (kind === 'air') Object.assign(s, { field: AIR[0][0], min: AIR[0][2], max: AIR[0][3] });
   if (kind === 'sun') Object.assign(s, { min: 0, max: 60 });
+  if (kind === 'camera') Object.assign(s, { see: SEES[0][0], min: SEES[0][2], max: SEES[0][3] });
   if (kind === 'clock') Object.assign(s, { min: 0, max: 24 });
   return validateSources([s])[0];
 }
@@ -69,6 +75,18 @@ export function validateSources(raw) {
     }
     if (s.kind === 'json' || s.kind === 'mqtt') out.path = typeof s.path === 'string' ? s.path.trim().slice(0, 200) : '';
     if (s.kind === 'mqtt') out.topic = typeof s.topic === 'string' ? s.topic.trim().slice(0, 250) : '';
+    if (s.kind === 'camera') {
+      out.see = SEES.some(([v]) => v === s.see) ? s.see : SEES[0][0];
+      if (s.mirror === true) out.mirror = true;
+      if (out.see === 'movement' || out.see === 'cover') {
+        const z = Array.isArray(s.zone) && s.zone.length === 4 ? s.zone.map((v) => num(v, 0, 1, 0)) : [0, 0, 1, 1];
+        out.zone = [z[0], z[1], Math.max(0.02, Math.min(z[2], 1 - z[0])), Math.max(0.02, Math.min(z[3], 1 - z[1]))];
+      }
+      if (out.see === 'sign') out.want = SIGNS.some(([v]) => v === s.want) ? s.want : '';
+      if (out.see === 'things') out.want = THINGS.includes(s.want) ? s.want : THINGS[0];
+      if (out.see === 'qr') out.want = typeof s.want === 'string' ? s.want.slice(0, 400) : '';
+    }
+    if (s.kind === 'speech') out.lang = typeof s.lang === 'string' && /^([a-z]{2,3}(-[A-Za-z0-9]{2,8})?)?$/.test(s.lang.trim()) ? s.lang.trim() : '';
     if (s.kind === 'osc') out.address = typeof s.address === 'string' && /^\/[\x21-\x7e]{1,119}$/.test(s.address) ? s.address : '';
     return [out];
   });
@@ -130,14 +148,14 @@ export const watchList = (sources) => ({
 });
 
 /** Keeps the sources running. getSources() is the show's list; onValue(name, raw, count) hears every arrival. */
-export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now() }) {
+export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), watch = createCameraWatch(), listener = createListener() }) {
   const values = new Map(); // name: { raw, number, unit, error, at, count, of }
   const pages = new Map(); // address: { at, busy, body, error, every }
   const heard = new Map(); // "mqtt:topic": [value, count]
   let last = now();
   const entry = (s) => {
     // Renaming or pointing a source elsewhere starts it afresh.
-    const of = JSON.stringify([s.kind, s.field, s.lat, s.lon, s.url, s.path, s.topic, s.address]);
+    const of = JSON.stringify([s.kind, s.field, s.lat, s.lon, s.url, s.path, s.topic, s.address, s.see, s.want]);
     let e = values.get(s.name);
     if (!e || e.of !== of) values.set(s.name, (e = { raw: undefined, number: null, unit: 0, error: '', count: 0, of, smoothed: null }));
     return e;
@@ -188,6 +206,8 @@ export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (..
       dt = Math.max(0, Math.min(1, (at - last) / 1000));
     last = at;
     const sources = getSources();
+    watch.tick(sources.filter((s) => s.kind === 'camera'), at);
+    listener.tick(sources.find((s) => s.kind === 'speech')?.lang ?? null);
     for (const s of sources) {
       const e = entry(s);
       if (s.kind === 'clock') {
@@ -212,6 +232,12 @@ export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (..
           }
           if (page.error) e.error = page.error;
         }
+      } else if (s.kind === 'camera' || s.kind === 'speech') {
+        const from = s.kind === 'camera' ? watch : listener,
+          value = from.read(s);
+        if (value !== undefined) arrive(s, value);
+        else if (e.raw === undefined) e.number = null;
+        e.error = from.problem(s);
       } else if (s.kind === 'mqtt' || s.kind === 'osc') {
         const got = heard.get(s.kind + ':' + (s.kind === 'mqtt' ? s.topic : s.address));
         if (got && got[1] !== e.heard) {
@@ -319,6 +345,31 @@ export function mountLiveData({ host, live, getSources, change, notify = () => {
     if (s.kind === 'osc') box.append(text('address', 'OSC address', { maxLength: 120, placeholder: '/sensor/1' }));
     if ('path' in s) box.append(text('path', 'Value inside JSON', { maxLength: 200, placeholder: 'e.g. main.temp or list[0].name' }));
     box.append(number('min', s.kind === 'clock' ? 'Control at its lowest at, hours' : 'Control at its lowest at'), number('max', s.kind === 'clock' ? 'Control at its highest at, hours' : 'Control at its highest at'), number('smooth', 'Smooth over, seconds', { min: 0, max: 60, value: s.smooth || 0 }));
+    if (s.kind === 'camera') {
+      const choice = (label, options, value, pick) => {
+        const m = el('select');
+        m.append(...options.map(([v, l]) => new Option(l, v)));
+        m.value = value;
+        m.onchange = () => pick(m.value);
+        return field(label, m);
+      };
+      box.append(choice('Watch for', SEES.map(([v, l]) => [v, l]), s.see, (see) => set(s.name, { see, want: undefined, min: SEES.find(([v]) => v === see)[2], max: SEES.find(([v]) => v === see)[3] })));
+      if (s.see === 'sign') box.append(choice('Which sign', SIGNS, s.want, (want) => set(s.name, { want })));
+      if (s.see === 'things') box.append(choice('Which things', THINGS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), s.want, (want) => set(s.name, { want })));
+      if (s.see === 'qr') box.append(text('want', 'Only this text (blank for any)', { maxLength: 400 }));
+      if (s.zone)
+        ['Zone left, %', 'Zone top, %', 'Zone width, %', 'Zone height, %'].forEach((label, k) => {
+          const i = el('input', { type: 'number', min: 0, max: 100, step: 1, value: Math.round(s.zone[k] * 100) });
+          i.onchange = () => i.value !== '' && i.checkValidity() && set(s.name, { zone: getSources().find((x) => x.name === s.name).zone.map((v, j) => (j === k ? i.valueAsNumber / 100 : v)) }, false);
+          box.append(field(label, i));
+        });
+      const mirror = el('input', { type: 'checkbox', checked: !!s.mirror }),
+        on = el('button', { type: 'button', className: 'secondary', textContent: 'Turn on the camera' });
+      mirror.onchange = () => set(s.name, { mirror: mirror.checked }, false);
+      on.onclick = () => enableCamera().catch((e) => notify(e.message));
+      box.append(field('Mirror (camera faces you)', mirror), on);
+    }
+    if (s.kind === 'speech') box.append(text('lang', 'Language', { placeholder: 'e.g. en-GB or nl-NL', maxLength: 12 }), el('p', { className: 'notes-empty', textContent: 'Uses the microphone and the speech recognition of the browser. Chrome sends the sound to Google for this. Put {' + s.name + '} in a text overlay for live captions.' }));
     if (s.kind === 'weather' || s.kind === 'air') box.append(el('p', { className: 'notes-empty', textContent: 'From Open-Meteo.com, read every 15 minutes. The place, rounded to about 1 km, is sent there. Free for non-commercial use; a commercial show needs their paid plan.' }));
     return box;
   }
