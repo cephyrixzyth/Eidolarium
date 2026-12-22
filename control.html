@@ -8,6 +8,7 @@
     <link rel="icon" href="mark.svg" />
     <title>Eidolarium · Remote</title>
     <link rel="stylesheet" href="control.css" />
+    <link rel="stylesheet" href="control-surface.css" />
   </head>
   <body>
     <form id="login" class="login">
@@ -59,6 +60,15 @@
       <section class="faders" aria-label="Faders">
         <label>Dimmer <output id="dimmer-out"></output><input id="dimmer" type="range" min="0" max="1" step="0.01" data-target="look.dimmer" data-key="dimmer" /></label>
         <label>A/B crossfader <output id="crossfader-out"></output><input id="crossfader" type="range" min="0" max="1" step="0.01" data-target="perf.crossfader" data-key="crossfader" /></label>
+      </section>
+
+      <section id="surface-section" class="surface" aria-labelledby="surface-h" hidden>
+        <div class="surface-top">
+          <h2 id="surface-h">Control surface</h2>
+          <div id="surface-pages" class="surface-pages" role="group" aria-label="Surface pages"></div>
+          <button id="surface-full" type="button" aria-pressed="false">Fill the screen</button>
+        </div>
+        <div id="surface-stage" class="surface-stage"></div>
       </section>
 
       <section aria-labelledby="macros-h">

@@ -40,7 +40,7 @@ Give the first cue of each song a name in **Starts the song** under its gear but
 - **Start timecode:** with **Follow timecode** on, the song plays from this address. As soon as one song has a start timecode, the show start timecode is no longer used.
 - **Tempo** sets the studio's BPM when a cue is taken.
 
-**Shift+Down** and **Shift+Up** step through the songs, and `/eidolarium/song/2` starts one over OSC. Starting a song when the track changes is not built in yet.
+**Shift+Down** and **Shift+Up** step through the songs, and `/eidolarium/song/2` starts one over OSC. To start one when the track changes, choose **Cue named after the track** in the Now playing panel: a cue that starts a song goes by the song's name.
 
 ## Edit the list as a spreadsheet
 

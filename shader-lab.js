@@ -512,6 +512,23 @@ export const shaderLab = {
   validate,
   createPlayer: player,
   mountEditor: mount,
+  inputOrder: (s) => schema(s.source).inputs.map((i) => i.NAME),
+  // The inputs keyframes can't move (switches, menus, colours, points), for the
+  // live inspector on the stage (scene-params.js).
+  liveInputs(s) {
+    return schema(s.source).inputs.flatMap((i) => {
+      const base = { id: i.NAME, label: i.LABEL || i.NAME, value: s.values[i.NAME] };
+      if (i.TYPE === 'bool') return [{ ...base, type: 'bool' }];
+      if (i.TYPE === 'long') {
+        if (i.VALUES) return [{ ...base, type: 'choice', options: i.VALUES.map((v, k) => [v, String(i.LABELS?.[k] ?? v)]) }];
+        return [{ ...base, type: 'number', integer: true, min: i.MIN ?? 0, max: i.MAX ?? 10, default: s.values[i.NAME] }];
+      }
+      if (i.TYPE !== 'point2D' && i.TYPE !== 'color') return [];
+      const n = i.TYPE === 'color' ? 4 : 2;
+      const edge = (list, d) => Array.from({ length: n }, (_, k) => list?.[k] ?? d);
+      return [{ ...base, type: n === 4 ? 'color' : 'xy', min: edge(i.MIN, 0), max: edge(i.MAX, 1) }];
+    });
+  },
   motionTargets(s) {
     return schema(s.source)
       .inputs.filter((i) => i.TYPE === 'float')
