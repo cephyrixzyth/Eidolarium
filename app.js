@@ -43,18 +43,22 @@ import {
   snapshotStore,
   storeClip,
 } from './media-assets.js';
+import { createLiveParams } from './scene-params.js';
+import { mountSceneParams } from './scene-params-ui.js';
+import { animId, createAnimationClock, validateAnimations } from './param-animation.js';
+import { createAnimationEditor } from './param-animation-ui.js';
 import { createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
 import { enhanceControls } from './param-controls.js';
-import { createControlHistory } from './control-history.js';
+import { createControlHistory, labelOf } from './control-history.js';
 import { mountStageLayout, popOutButton } from './stage-layout.js';
 import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
 import { createAutosave } from './autosave.js';
-import { createSettings, createAudioShaper, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
+import { createSettings, createAudioShaper, ITEMS as SETTING_ITEMS, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
 import { createAudioDelay } from './drum-triggers.js';
 import {
   createContextHealer,
@@ -145,6 +149,8 @@ const state = {
   notes: [],
   audioTriggers: validateTriggers(null),
   sequencer: validateSequencer(null),
+  sceneParams: {},
+  animations: [],
   plan: defaultPlan(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
   blackout: false,
@@ -176,10 +182,119 @@ function runShowAction(t, who) {
 }
 let seqUi = null;
 const seqClock = createSequencerClock();
-// The step sequencer's control offsets for this frame; its trigger steps fire here too.
-function sequencerMods(now) {
+// ── Scene parameters and per-parameter animation ────────────────────────
+let sceneParamsUi = null,
+  animRunning = [],
+  animOverrides = null;
+const animClock = createAnimationClock();
+const liveParams = createLiveParams({
+  sceneValues: () => state.sceneParams,
+  animated: (id) => animRunning.filter((r) => r.anim.scene === id).map((r) => [r.anim.key, r.anim.axis, r.value]),
+});
+// The range and present value of a studio control an animation can move.
+function studioControl(key) {
+  const t = PERF_TARGET.get(key) || SETTING_ITEMS.get(key);
+  if (!t || (!PERF_TARGET.has(key) && (t.type !== 'range' || !/^(fx|look|playback)\./.test(key)))) return null;
+  const value = key.startsWith('control.') ? state.controls[key.slice(8)] : key === 'perf.crossfader' ? perf.crossfader() : settings.get(key);
+  return { min: t.min, max: t.max, value };
+}
+// Runs every animation for this frame. Studio controls the performance panel
+// knows get an offset, so LFOs still add to them; other settings are replaced.
+function runAnimations(now, beats, mods) {
+  animRunning = state.animations.length ? animClock.tick(state.animations, now / 1000, Number.isFinite(beats) ? beats : ((now / 1000) * settings.get('tempo.bpm')) / 60) : [];
+  animOverrides = null;
+  for (const { anim, value } of animRunning) {
+    if (anim.scene) {
+      if (anim.scene === state.scene) dirty = true;
+      continue;
+    }
+    const c = studioControl(anim.key);
+    if (!c) continue;
+    const target = c.min + (c.max - c.min) * value;
+    if (PERF_TARGET.has(anim.key)) mods.set(anim.key, (mods.get(anim.key) || 0) + target - c.value);
+    else (animOverrides ||= {})[anim.key] = target;
+  }
+  sceneParamsUi?.paint(now, animRunning);
+}
+function setSceneParam(key, value) {
+  const all = { ...state.sceneParams },
+    mine = { ...all[state.scene] };
+  if (value === undefined) delete mine[key];
+  else mine[key] = value;
+  if (Object.keys(mine).length) all[state.scene] = mine;
+  else delete all[state.scene];
+  state.sceneParams = all;
+  dirty = true;
+  $('scene-params-reset').disabled = !all[state.scene];
+  changed({ live: true });
+}
+function saveAnimation(next) {
+  const i = state.animations.findIndex((a) => animId(a) === animId(next));
+  const list = [...state.animations];
+  if (i < 0) list.push(next);
+  else list[i] = next;
+  state.animations = validateAnimations(list);
+  if (!state.animations.some((a) => animId(a) === animId(next))) notify('A show holds up to 64 animations. Remove one first.');
+  animationsChanged();
+}
+function updateAnimation(id, patch) {
+  state.animations = patch
+    ? validateAnimations(state.animations.map((a) => (animId(a) === id ? { ...a, ...patch } : a)))
+    : state.animations.filter((a) => animId(a) !== id);
+  animationsChanged();
+}
+function animationsChanged() {
+  dirty = true;
+  sceneParamsUi?.render();
+  changed();
+}
+const animEditor = createAnimationEditor({
+  find: (id) => state.animations.find((a) => animId(a) === id),
+  save: saveAnimation,
+  remove: (id) => updateAnimation(id, null),
+  play: (id) => animClock.play(id),
+  notify: (m) => notify(m),
+});
+// The sliders whose id does not name their setting.
+const SLIDER_KEYS = { 'master-speed': 'playback.speed', 'master-dimmer': 'look.dimmer', 'strobe-rate': 'strobe.rate' };
+// What animating this slider would animate, or null.
+function animationTarget(input) {
+  const label = labelOf(input);
+  if (input.dataset.animKey) return { scene: state.scene, key: input.dataset.animKey, axis: Number(input.dataset.animAxis), label };
+  const key = SLIDER_KEYS[input.id] || controlKey(input.id);
+  return studioControl(key) ? { scene: '', key, axis: -1, label } : null;
+}
+function animateSlider(input) {
+  const target = animationTarget(input);
+  if (!target) return false;
+  const min = Number(input.min || 0),
+    max = Number(input.max || 100);
+  animEditor.open({ ...target, at: (Number(input.value) - min) / (max - min || 1), anchor: input });
+  return true;
+}
+// A plain flame or a built-in scene has no parameters of its own; a layered copy
+// of it does. The copy joins the show and goes live.
+async function makeAdjustableCopy() {
+  try {
+    const scene = sceneById(state.scene),
+      controls = { ...state.controls },
+      rev = showRevision;
+    const model = await sceneToArtwork(scene);
+    const entry = await imported({ kind: 'artwork', id: 'user-' + studioId(), name: scene.name.slice(0, 80) + ' (adjustable)', source: JSON.stringify(model) });
+    if (rev !== showRevision) return;
+    commitAsset(entry);
+    for (const [k, v] of Object.entries(controls)) setControl(k, v);
+    notify(entry.name + ' is live, with its own parameters.');
+  } catch (e) {
+    notify('Could not make an adjustable copy. ' + e.message);
+  }
+}
+// The step sequencer's and the animations' control offsets for this frame; the
+// sequencer's trigger steps fire here too.
+function controlMods(now) {
   const beats = local?.beatInfo(now)?.beats;
   const { mods, fire } = seqClock(state.sequencer, beats);
+  runAnimations(now, beats, mods);
   for (const t of fire) runShowAction(t, 'Step sequencer');
   seqUi?.paint(now);
   return mods;
@@ -220,7 +335,7 @@ function showSceneNote() {
   el.hidden = !text;
 }
 const controlHistory = createControlHistory({ notify: (m) => notify(m) });
-const paramControls = enhanceControls({ perf: () => perf, notify: (m) => notify(m) });
+const paramControls = enhanceControls({ perf: () => perf, animate: { can: (input) => !!animationTarget(input), open: animateSlider }, notify: (m) => notify(m) });
 const wake = createWakeLock();
 const preview = $('program'),
   mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
@@ -406,6 +521,7 @@ const clipPlayer = createClipPlayer({
   },
   delay: (mode) =>
     quantizeDelay(local?.beatInfo(), mode, settings.get('tempo.beatsPerBar') || 4),
+  onStart: () => animClock.clip(),
   onError: (e) => notify('A clip could not play. ' + (e?.message || '')),
   onChange: () => {
     dirty = true;
@@ -560,6 +676,8 @@ function showObject() {
     notes: state.notes,
     audioTriggers: { list: state.audioTriggers.list },
     sequencer: { tracks: state.sequencer.tracks },
+    sceneParams: state.sceneParams,
+    animations: state.animations,
     plan: state.plan,
   };
 }
@@ -970,7 +1088,7 @@ function create(scene, size, c) {
   buildingDeck = owner;
   try {
     const deck = makeDeck(scene, scaledSize(FORMATS[size], hud ? hud.scale : 1), c,
-      () => perf?.macros().map((macro) => macro.value));
+      () => perf?.macros().map((macro) => macro.value), () => liveParams.forScene(scene));
     deck.glOwner = owner;
     try {
       deck.render(time, signal.sample(time));
@@ -1092,6 +1210,7 @@ function selectScene(scene, controls = DEFAULTS, fade = state.fade, style, ready
   workshop?.refresh();
   perf?.sync();
   marksUi?.sync();
+  sceneParamsUi?.render();
   showSceneNote();
   midi?.sceneChanged?.({ id: scene.id, name: scene.name });
   changed();
@@ -1136,6 +1255,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   syncSequence();
   announce('Cue ' + (index + 1) + (cue.label ? ', ' + cue.label : '') + ': ' + (scene?.name || '') + ' live.');
   runCueSends(cue, index);
+  animClock.cue();
   if (rehearsing) {
     rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds);
     renderRehearsal();
@@ -1707,6 +1827,7 @@ async function restore(raw, rev) {
 function applyShow(show) {
   const preset =
     show.factoryScenes.get(show.scene) || [...PRESETS, ...show.assets].find((p) => p.id === show.scene);
+  animClock.reset();
   const deck = create(preset, show.resolution, show.controls);
   projection.restore(show.projection);
   mappingHistory.reset(mappingState(projection.serialize()));
@@ -1730,10 +1851,13 @@ function applyShow(show) {
     notes: show.notes || [],
     audioTriggers: show.audioTriggers || validateTriggers(null),
     sequencer: show.sequencer || validateSequencer(null),
+    sceneParams: show.sceneParams || {},
+    animations: show.animations || [],
     plan: show.plan,
   });
   triggersUi?.render();
   seqUi?.render();
+  sceneParamsUi?.render();
   planUi?.render();
   notesUi?.render();
   showSceneNote();
@@ -1856,6 +1980,8 @@ function commitAsset(entry, { live = true, thumbnail } = {}) {
     throw new Error('Adding this preset would exceed the 8 MiB show limit.');
   if (live) selectScene(entry);
   state.assets = updated;
+  // Taking it live drew the panel before the scene was in the show.
+  sceneParamsUi?.render();
   if (thumbnail) thumbCache.set(entry.id, thumbnail);
   else thumbCache.delete(entry.id);
   if (live) stopSequence();
@@ -2618,6 +2744,25 @@ async function start() {
       ];
     },
   });
+  sceneParamsUi = mountSceneParams({
+    host: $('scene-params-host'),
+    describe: () => liveParams.describe(sceneById(state.scene)),
+    sceneId: () => state.scene,
+    values: () => state.sceneParams[state.scene] || {},
+    setValue: setSceneParam,
+    resetAll() {
+      const { [state.scene]: _gone, ...rest } = state.sceneParams;
+      state.sceneParams = rest;
+      dirty = true;
+      changed();
+    },
+    makeAdjustable: makeAdjustableCopy,
+    animations: () => state.animations,
+    editAnimation: (target) => animEditor.open(target),
+    updateAnimation,
+    playAnimation: (id) => animClock.play(id),
+    sceneName: (id) => sceneById(id)?.name || '',
+  });
   seqUi = mountSequencer({
     host: $('seq-host'),
     getSequencer: () => state.sequencer,
@@ -2712,8 +2857,11 @@ async function start() {
   perf = createPerformance({
     settings,
     beatInfo: () => local?.beatInfo(),
-    extraMods: sequencerMods,
-    extraValues: () => fxLooksUi?.overrides() || null,
+    extraMods: controlMods,
+    extraValues() {
+      const look = fxLooksUi?.overrides();
+      return look || animOverrides ? { ...animOverrides, ...look } : null;
+    },
     claim: claimControl,
     program: preview,
     badgeHost: $('monitor-screen'),

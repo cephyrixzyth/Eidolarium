@@ -234,7 +234,7 @@ export function clipStep(t, { start, end, mode, backward = false }) {
 
 // The playing side. `load(asset)` resolves to { video, ready, dispose } (see
 // media-assets.js); `delay(mode)` gives milliseconds to the next beat or bar.
-export function createClipPlayer({ load, delay = () => 0, onError = () => {}, onChange = () => {} }) {
+export function createClipPlayer({ load, delay = () => 0, onError = () => {}, onChange = () => {}, onStart = () => {} }) {
   // Per layer: { slot, asset, clip, startAt, started }
   // Grows with the grid; an empty entry means the layer is not playing.
   const playing = [];
@@ -342,6 +342,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
         p.last = now;
         video.currentTime = o.in;
         if (!frozen) video.play().catch(() => {});
+        onStart(i, p.slot);
         onChange();
       }
       const dt = Math.min(0.25, Math.max(0, (now - (p.last ?? now)) / 1000));

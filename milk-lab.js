@@ -1,5 +1,6 @@
 import { prepareShaderTextures } from './milk-textures.js';
 import { prepareSprite, overlaySprite } from './milk-sprite.js';
+import { milkInputs } from './milk-inputs.js';
 import { parseMilk, createMilkPlayer, loadMilkLibrary } from './milk.js';
 import { createBlendMesh, createBlendRaster } from './milk-blend-patterns.js';
 import { defaults, validate, patternForMode } from './milk-lab-format.js';
@@ -250,7 +251,7 @@ export function createMilkMix(canvas, settings, prepared) {
       if (conf.beat === 'pulse') mix += rhythm.pulse * depth * (1 - mix);
       if (conf.beat === 'switch')
         mix = manual * (1 - depth) + (Math.floor(rhythm.count / conf.switchEvery) % 2) * depth;
-      for (const d of decks) d.player.render(t, controls, audio, mix);
+      decks.forEach((d, i) => d.player.render(t, controls, audio, mix, deckLive(animated, i ? 'deckB.' : 'deckA.')));
       const softness = bound(animated.softness ?? conf.softness),
         angle = animated.angle ?? conf.angle;
       ctx.save();
@@ -304,6 +305,12 @@ export function createMilkMix(canvas, settings, prepared) {
     },
   };
 }
+// Live preset values for one deck: 'deckA.zoom' → zoom.
+function deckLive(values, prefix) {
+  let out = null;
+  for (const [id, v] of Object.entries(values)) if (id.startsWith(prefix)) (out ||= {})[id.slice(prefix.length)] = v;
+  return out;
+}
 export const milkLab = {
   id: 'milk',
   title: 'MilkDrop mixer',
@@ -312,6 +319,10 @@ export const milkLab = {
   mountEditor: mountMilkEditor,
   prepare: prepareMilkMix,
   createPlayer: createMilkMix,
+  liveInputs: (s) => [
+    ...milkInputs(s.decks[0].source, 'deckA.', 'A · '),
+    ...milkInputs(s.decks[1].source, 'deckB.', 'B · '),
+  ],
   motionTargets: [
     {
       id: 'mix',

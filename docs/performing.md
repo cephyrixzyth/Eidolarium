@@ -20,6 +20,28 @@ Every slider in the studio follows the same rules:
 
 **Layout** at the top right of the Live stage lists every panel: clear a box to hide one, and use the arrows to move it up or down. The ▾ button on a panel's title bar collapses it to the title; ▸ opens it again. Pick a built-in layout (*Perform* shows everything, *Compact* keeps the monitor, clips, macros and library, *Clips first* puts the clip layers under the monitor) or type a name and press *Save* to keep your own; *Delete* removes the selected one. The layout is kept on this computer.
 
+## Scene parameters
+
+**Scene parameters**, under the program monitor, shows the running scene's own parameters: an ISF shader's inputs, the settings of each layer in a composition, a flame's or field's variables, or a MilkDrop preset's main values (zoom, warp, decay, wave colours) and any `q` variables it sets to a plain number at the start. Each has the control that suits it: a slider, a switch, a menu, a colour or an XY pad. Opacity, position, scale and rotation sit under *placement* for each layer.
+
+- Changes apply at once and are saved with the show, separately for each scene. The scene itself is not altered. A changed value turns gold; **Reset all** goes back to the scene's own values, and **D** on a focused slider (or a double-click) puts just that one back to the scene's value.
+- A value set here wins over keyframes and macro bindings in the scene until you reset it.
+- Controls are numbered from the top. A MIDI knob learned to the first one moves the first parameter of whichever scene is on air, so eight knobs cover the first eight parameters of every scene.
+- A MilkDrop preset's own per-frame code runs after these values, so a value it recalculates every frame does not respond.
+- Plain flames and the built-in scenes have no parameters of their own. **Make an adjustable copy** adds a layered copy of the scene to the show and takes it live.
+
+## Animating a parameter
+
+Any scene parameter, and the scene controls, master look, master effects, speed, strobe and crossfader, can run its own small timeline. Press **∿** beside a scene parameter, or right-click a slider and choose **Animate…**.
+
+- **Plays**: *Loop*, *Ping-pong*, *Random* or *Once*, moving evenly, smoothly, with a slow start or end, or in four steps. Random with steps jumps; with the others it glides.
+- **One pass** is the length in beats or seconds, and **Range** the part of the slider it covers. A range that runs from high to low plays backwards.
+- **Starts**: by itself, on each cue, on each clip launch, or only when you press *Play*. *Once* holds its last value until it is started again.
+- **Lock to the beat** takes the position from the beat count, so the animation turns over exactly on the beat and stays with every other locked one.
+- **Presets** has eight starting points and keeps your own on this computer.
+
+The slider keeps the value you set, a white mark shows where the animation is, and everything returns to your value when you remove it. All animations in the show are listed under the scene parameters, where you can switch each one off, play it again (those buttons can be learned to a pad), edit or remove it. They are saved with the show. LFOs add to an animated control.
+
 ## Audio input
 
 Choose the source under **Audio input** on the Live stage:

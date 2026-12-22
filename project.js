@@ -7,6 +7,8 @@ import { validateClipGrid } from './clip-layers.js';
 import { validateNotes } from './notes.js';
 import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
+import { cleanSceneParams } from './scene-params.js';
+import { validateAnimations } from './param-animation.js';
 import { validatePlan } from './plan-model.js';
 import { PRESETS } from './synth.js';
 import { DISTANCE_PRESET } from './distance-field.js';
@@ -115,6 +117,8 @@ export async function readShow(text) {
   const notes = validateNotes(data.notes);
   const audioTriggers = validateTriggers(data.audioTriggers);
   const sequencer = validateSequencer(data.sequencer);
+  const sceneParams = cleanSceneParams(data.sceneParams);
+  const animations = validateAnimations(data.animations);
   const plan = validatePlan(data.plan);
   const cues = data.cues.map((c) => {
     if (!c || !known(c.scene) || !Number.isInteger(c.seconds) || c.seconds < 1 || c.seconds > 3600)
@@ -150,6 +154,8 @@ export async function readShow(text) {
     notes,
     audioTriggers,
     sequencer,
+    sceneParams,
+    animations,
     plan,
     clockOrigin,
     assets,

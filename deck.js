@@ -5,14 +5,21 @@ import { createSynth } from './synth.js';
 import { createFlamePlayer } from './flame-import.js';
 import { createMilkPlayer } from './milk.js';
 
-export function makeDeck(scene, size, controls, liveMacros) {
+// liveParams() gives the values set on the stage for this scene, by layer id.
+export function makeDeck(scene, size, controls, liveMacros, liveParams) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = size;
   let player, startTime, locatedAt;
-  if (scene.kind === 'artwork') player = createArtworkPlayer(canvas, scene.descriptor, { liveMacros });
+  if (scene.kind === 'artwork') player = createArtworkPlayer(canvas, scene.descriptor, { liveMacros, liveParams });
   else if (scene.id === DISTANCE_PRESET.id) player = createDistancePlayer(canvas);
   else if (scene.kind === 'flame') player = createFlamePlayer(canvas, scene.descriptor);
-  else if (scene.kind === 'milk') player = createMilkPlayer(canvas, scene.descriptor);
+  else if (scene.kind === 'milk') {
+    const milk = createMilkPlayer(canvas, scene.descriptor);
+    player = {
+      render: (t, c, a) => milk.render(t, c, a, 1, liveParams?.()?.['']),
+      dispose: milk.dispose,
+    };
+  }
   else {
     const synth = createSynth(canvas);
     player = {

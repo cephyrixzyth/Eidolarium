@@ -262,7 +262,9 @@ export function sceneTime(time, model) {
     ? ((Math.max(0, time) % model.duration) + model.duration) % model.duration
     : clamp(time, 0, model.duration);
 }
-export function valuesFor(layer, supported, time, audio, macros) {
+// live: values set on the stage for this layer (scene-params.js). They win over
+// keyframes and macro bindings until they are reset.
+export function valuesFor(layer, supported, time, audio, macros, live) {
   const surface = Object.fromEntries(SURFACE_TARGETS.map((t) => [t.id, layer[t.id]])),
     animated = {};
   for (const track of layer.tracks) {
@@ -281,6 +283,9 @@ export function valuesFor(layer, supported, time, audio, macros) {
     if (binding.target.startsWith('engine.')) animated[binding.target.slice(7)] = mapped;
     else surface[binding.target] = mapped;
   }
+  for (const [target, value] of Object.entries(live || {}))
+    if (target.startsWith('engine.')) animated[target.slice(7)] = value;
+    else surface[target] = value;
   return { surface, animated };
 }
 // Keep stateful simulations alive while only layer placement or animation curves change.
@@ -353,13 +358,14 @@ export function createArtworkPlayer(canvas, descriptor, options = {}) {
   function renderAt(t, controls, audio, offlineFrames) {
     const { model, runtimes } = current;
     const macros = offlineFrames ? undefined : options.liveMacros?.();
+    const live = offlineFrames ? null : options.liveParams?.();
     ctx.fillStyle = model.background;
     ctx.fillRect(0, 0, content.width, content.height);
     for (let i = 0; i < model.layers.length; i++) {
       const layer = model.layers[i],
         slot = slots.get(layer.id);
       if (!slot) continue;
-      const { surface: s, animated } = valuesFor(layer, runtimes[i].supported, t, audio, macros);
+      const { surface: s, animated } = valuesFor(layer, runtimes[i].supported, t, audio, macros, live?.[layer.id]);
       if (s.opacity <= 0) continue;
       slot.player.render(t, controls, audio, animated, {
         inputCanvas: content,
