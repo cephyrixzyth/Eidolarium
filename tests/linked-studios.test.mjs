@@ -78,6 +78,24 @@ test('a backup takes over once, and stays in charge until told', () => {
   assert.ok(!s.dark && s.listening);
 });
 
+test('a backup whose own page stood still reads its messages before it judges', () => {
+  let t = 0;
+  const s = createStandby({ now: () => t });
+  s.configure('backup', 3);
+  s.heard();
+  t = 500;
+  assert.equal(s.tick(), false);
+  t = 6000;
+  assert.equal(s.tick(), false, 'the page stood still: look again first');
+  s.heard();
+  t = 6100;
+  assert.equal(s.tick(), false);
+  t = 12_000;
+  assert.equal(s.tick(), false);
+  t = 18_000;
+  assert.equal(s.tick(), true, 'a slow page still takes over');
+});
+
 test('what the lead reads about the others', () => {
   assert.equal(peerText({ ok: false, error: 'No answer.' }), 'No answer.');
   assert.equal(peerText({ ok: true, role: 'backup', live: false, show: 'Gala', cueIndex: 2 }), 'Backup, standing by · Gala · cue 3');

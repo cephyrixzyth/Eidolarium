@@ -59,9 +59,11 @@ const python = process.env.EIDOLARIUM_PYTHON || 'python3';
     const lead = await open(0);
     const backup = await open(1);
     const remotePort = 20000 + Math.floor(Math.random() * 20000);
-    await set(backup, { 'bridge.remotePort': remotePort, 'bridge.pin': '24680', 'bridge.remoteEnabled': true, 'studios.role': 'backup', 'studios.takeover': 3 });
-    await backup.locator('#standby-banner').waitFor();
+    await set(backup, { 'bridge.remotePort': remotePort, 'bridge.pin': '24680', 'bridge.remoteEnabled': true, 'studios.takeover': 3 });
     await set(lead, { 'studios.role': 'lead', 'studios.addresses': '127.0.0.1:' + remotePort, 'studios.pin': '24680' });
+    // Last, because a backup that hears no lead takes over after a minute.
+    await set(backup, { 'studios.role': 'backup' });
+    await backup.locator('#standby-banner').waitFor();
     const row = lead.locator('.studio-list li[data-ok="true"]');
     await row.filter({ hasText: 'standing by' }).waitFor();
 
