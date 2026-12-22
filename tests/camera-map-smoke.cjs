@@ -45,7 +45,8 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.waitForSelector('[data-cm="view"]', { state: 'visible' });
     const view = p.locator('[data-cm="view"]');
     const point = async (x, y) => {
-      await view.scrollIntoViewIfNeeded();
+      // In the middle of the window, clear of the notices at the bottom.
+      await view.evaluate((e) => e.scrollIntoView({ block: 'center' }));
       const b = await view.boundingBox();
       return [b.x + x * b.width, b.y + y * b.height];
     };
