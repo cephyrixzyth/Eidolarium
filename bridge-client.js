@@ -62,6 +62,8 @@ export function routeCommand(cmd, api) {
     case 'text':
       api.showText(cmd.text);
       return '';
+    case 'overlay':
+      return api.overlay ? api.overlay(cmd) : 'Unknown command.';
     case 'param': {
       if (!api.param || !Number.isInteger(cmd.index)) return 'Unknown command.';
       return api.param(cmd.index, cmd.value, cmd.axis ?? null);

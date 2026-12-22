@@ -1,0 +1,298 @@
+// Overlays: text, clocks, countdowns, tickers, logos, flyers, QR codes, lower
+// thirds and scoreboards that lie over any look. Saved with the show and drawn
+// on the finished picture. Everything but drawOverlays is pure.
+import { qrCode } from './qr.js';
+
+export const MAX_OVERLAYS = 24;
+export const MAX_IMAGES = 8;
+export const MAX_IMAGE_CHARS = 400_000;
+export const KINDS = [
+  ['text', 'Text'],
+  ['clock', 'Clock'],
+  ['countdown', 'Countdown'],
+  ['image', 'Logo or flyers'],
+  ['qr', 'QR code'],
+  ['lower', 'Lower third'],
+  ['score', 'Scoreboard'],
+];
+export const FONTS = [
+  ['system-ui, sans-serif', 'Sans serif'],
+  ['Georgia, serif', 'Serif'],
+  ['ui-monospace, monospace', 'Monospace'],
+  ['Impact, Haettenschweiler, sans-serif', 'Condensed bold'],
+];
+const COLOR = /^#[0-9a-f]{6}$/i;
+const IMAGE = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
+const ID = /^o[a-z0-9]{6,16}$/;
+const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 1e4) / 1e4)) : d);
+const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
+
+export const newId = () => 'o' + Math.random().toString(36).slice(2, 12).padEnd(8, '0');
+export function defaultOverlay(kind = 'text') {
+  const place = { text: [0.5, 0.85], clock: [0.9, 0.08], countdown: [0.5, 0.5], image: [0.88, 0.12], qr: [0.9, 0.82], lower: [0.05, 0.82], score: [0.5, 0.08] }[kind] || [0.5, 0.5];
+  const size = { text: 0.07, clock: 0.05, countdown: 0.2, image: 0.15, qr: 0.2, lower: 0.055, score: 0.05 }[kind];
+  return { id: newId(), kind, name: KINDS.find(([k]) => k === kind)?.[1] || 'Text', on: false, x: place[0], y: place[1], size };
+}
+
+export function validateOverlays(raw) {
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : []).slice(0, MAX_OVERLAYS).flatMap((o) => {
+    if (!o || typeof o !== 'object' || !KINDS.some(([k]) => k === o.kind) || !ID.test(o.id) || seen.has(o.id)) return [];
+    seen.add(o.id);
+    const d = defaultOverlay(o.kind);
+    const out = { id: o.id, kind: o.kind, name: str(o.name, 40).trim() || d.name, on: o.on === true, x: num(o.x, 0, 1, d.x), y: num(o.y, 0, 1, d.y), size: num(o.size, 0.01, 1, d.size) };
+    if (num(o.opacity, 0, 1, 1) !== 1) out.opacity = num(o.opacity, 0, 1, 1);
+    if (num(o.fade, 0, 10, 0.4) !== 0.4) out.fade = num(o.fade, 0, 10, 0.4);
+    if (COLOR.test(o.color) && o.color.toLowerCase() !== '#ffffff') out.color = o.color.toLowerCase();
+    if (COLOR.test(o.back)) out.back = o.back.toLowerCase();
+    if (FONTS.some(([f]) => f === o.font) && o.font !== FONTS[0][0]) out.font = o.font;
+    if (o.light === true) out.light = true;
+    if (o.kind === 'text') {
+      out.text = str(o.text, 4000);
+      if (num(o.every, 0, 3600, 0)) out.every = num(o.every, 0, 3600, 0);
+      if (o.shuffle === true) out.shuffle = true;
+      if (o.ticker === true) Object.assign(out, { ticker: true, speed: num(o.speed, 0.02, 2, 0.15) });
+    }
+    if (o.kind === 'clock' && o.seconds === true) out.seconds = true;
+    if (o.kind === 'countdown') {
+      out.until = /^\d{1,2}:\d{2}$|^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(o.until) ? o.until : '00:00';
+      if (str(o.done, 200)) out.done = str(o.done, 200);
+    }
+    if (o.kind === 'image') {
+      out.images = (Array.isArray(o.images) ? o.images : []).filter((i) => typeof i === 'string' && i.length <= MAX_IMAGE_CHARS && IMAGE.test(i)).slice(0, MAX_IMAGES);
+      if (num(o.every, 1, 3600, 8) !== 8) out.every = num(o.every, 1, 3600, 8);
+    }
+    if (o.kind === 'qr') out.text = str(o.text, 213);
+    if (o.kind === 'lower') Object.assign(out, { title: str(o.title, 120), subtitle: str(o.subtitle, 160) });
+    if (o.kind === 'score') Object.assign(out, { home: str(o.home, 40, 'Home'), away: str(o.away, 40, 'Away'), homeScore: Math.round(num(o.homeScore, 0, 999, 0)), awayScore: Math.round(num(o.awayScore, 0, 999, 0)) });
+    return [out];
+  });
+}
+
+/** Fills in {title}, {artist}, {album}, {scene}, {cue}, {show}, {bpm} and {time}. */
+export const fillIn = (text, data) => String(text).replace(/\{(title|artist|album|scene|cue|show|bpm|time)\}/g, (_, k) => data[k] ?? '');
+
+/** Which of `count` things is shown after `ms`; with shuffle, a fixed order that does not repeat one twice running. */
+export function turn(count, every, ms, shuffle = false) {
+  if (count < 2 || !every) return 0;
+  const k = Math.floor(ms / (every * 1000));
+  if (!shuffle) return k % count;
+  const round = Math.floor(k / count);
+  const order = (seed) => {
+    const list = Array.from({ length: count }, (_, i) => i);
+    let s = (seed + 1) * 2654435761;
+    for (let i = count - 1; i > 0; i--) {
+      s = Math.imul(s ^ (s >>> 15), 2246822519) >>> 0;
+      const j = s % (i + 1);
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
+  const now = order(round);
+  if (round && order(round - 1)[count - 1] === now[0]) now.push(now.shift());
+  return now[k % count];
+}
+
+/** Milliseconds until "HH:MM" (today, or tomorrow once it is over an hour past) or a date and time; never below 0. */
+export function timeLeft(until, now) {
+  if (until.includes('T')) return Math.max(0, new Date(until).getTime() - now);
+  const at = new Date(now);
+  const [h, m] = until.split(':').map(Number);
+  at.setHours(h, m, 0, 0);
+  // Stays at zero for an hour, so a countdown to the start does not jump to tomorrow.
+  if (now - at.getTime() > 3600_000) at.setDate(at.getDate() + 1);
+  return Math.max(0, at.getTime() - now);
+}
+export function countText(ms) {
+  const s = Math.ceil(ms / 1000),
+    two = (v) => String(v).padStart(2, '0');
+  const days = Math.floor(s / 86400),
+    h = Math.floor(s / 3600) % 24,
+    m = Math.floor(s / 60) % 60;
+  if (days) return days + ' d ' + two(h) + ':' + two(m) + ':' + two(s % 60);
+  return h ? h + ':' + two(m) + ':' + two(s % 60) : m + ':' + two(s % 60);
+}
+/** 'rtl' when the first letter belongs to a script written from right to left. */
+export const direction = (text) => (/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u.test(text) ? 'rtl' : 'ltr');
+
+/** What a text, clock or countdown says right now. */
+export function wording(o, { now, since, data }) {
+  if (o.kind === 'clock') return new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', ...(o.seconds && { second: '2-digit' }) });
+  if (o.kind === 'countdown') {
+    const left = timeLeft(o.until, now);
+    return left || !o.done ? countText(left) : fillIn(o.done, data);
+  }
+  if (o.ticker) return fillIn(o.text.split('\n').filter((l) => l.trim()).join('   ·   '), data);
+  if (!o.every) return fillIn(o.text, data);
+  const lines = o.text.split('\n').filter((l) => l.trim());
+  return fillIn(lines[turn(lines.length, o.every, now - since, o.shuffle)] || '', data);
+}
+
+/** Draws the overlays. Returns true while something moves by itself. */
+export function createOverlayPainter({ onImage = () => {} } = {}) {
+  const live = new Map(); // id -> { from, on, since }
+  const pictures = new Map();
+  const codes = new Map();
+  function picture(url) {
+    let p = pictures.get(url);
+    if (!p) {
+      p = new Image();
+      p.onload = onImage;
+      p.src = url;
+      if (pictures.size > 40) pictures.delete(pictures.keys().next().value);
+      pictures.set(url, p);
+    }
+    return p.complete && p.naturalWidth ? p : null;
+  }
+  function code(text) {
+    if (!codes.has(text)) {
+      let c = null;
+      try {
+        c = text && qrCode(text);
+      } catch {
+        c = null;
+      }
+      if (codes.size > 40) codes.clear();
+      codes.set(text, c);
+    }
+    return codes.get(text);
+  }
+  function draw(ctx, w, h, o, info) {
+    const color = o.color || '#ffffff',
+      x = o.x * w,
+      y = o.y * h,
+      size = Math.max(6, o.size * h);
+    const font = (px, weight = o.light ? 400 : 700) => weight + ' ' + Math.round(px) + 'px ' + (o.font || FONTS[0][0]);
+    const shadow = () => {
+      ctx.shadowColor = 'rgba(0,0,0,0.7)';
+      ctx.shadowBlur = size * 0.15;
+    };
+    if (o.kind === 'image') {
+      const p = o.images.length ? picture(o.images[turn(o.images.length, o.every ?? 8, info.now - info.since)]) : null;
+      if (!p) return false;
+      const pw = o.size * w,
+        ph = (pw * p.naturalHeight) / p.naturalWidth;
+      ctx.drawImage(p, x - pw / 2, y - ph / 2, pw, ph);
+      return false;
+    }
+    if (o.kind === 'qr') {
+      const m = code(fillIn(o.text, info.data));
+      if (!m) return false;
+      // Whole pixels for each module, and the quiet border readers need.
+      const cell = Math.max(1, Math.floor(size / (m.length + 8))),
+        full = cell * (m.length + 8);
+      const left = Math.round(Math.min(w - full, Math.max(0, x - full / 2))),
+        top = Math.round(Math.min(h - full, Math.max(0, y - full / 2)));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(left, top, full, full);
+      ctx.fillStyle = '#000000';
+      m.forEach((row, r) => row.forEach((dark, c) => dark && ctx.fillRect(left + (c + 4) * cell, top + (r + 4) * cell, cell, cell)));
+      return false;
+    }
+    if (o.kind === 'lower') {
+      const title = fillIn(o.title, info.data),
+        subtitle = fillIn(o.subtitle, info.data);
+      if (!title && !subtitle) return false;
+      ctx.textBaseline = 'middle';
+      ctx.font = font(size);
+      const tw = ctx.measureText(title).width;
+      ctx.font = font(size * 0.6, 400);
+      const sw = ctx.measureText(subtitle).width;
+      const pad = size * 0.5,
+        width = Math.min(w - x, Math.max(tw, sw) + pad * 2.4),
+        th = title ? size * 1.5 : 0,
+        sh = subtitle ? size * 1.05 : 0;
+      // Slides in from the side as it fades in.
+      ctx.translate((info.level - 1) * size * 2, 0);
+      ctx.fillStyle = o.back || '#101418';
+      ctx.globalAlpha *= 0.88;
+      ctx.fillRect(x, y, width, th + sh);
+      ctx.globalAlpha /= 0.88;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, size * 0.14, th + sh);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = font(size);
+      ctx.fillText(title, x + pad, y + th * 0.54, width - pad * 1.4);
+      ctx.globalAlpha *= 0.85;
+      ctx.font = font(size * 0.6, 400);
+      ctx.fillText(subtitle, x + pad, y + th + sh * 0.42, width - pad * 1.4);
+      return false;
+    }
+    if (o.kind === 'score') {
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.font = font(size);
+      const name = Math.max(size * 3, ctx.measureText(o.home).width, ctx.measureText(o.away).width) + size,
+        cell = size * 1.9,
+        box = size * 1.7,
+        left = x - name - cell;
+      const part = (px, pw, text, back, ink) => {
+        ctx.fillStyle = back;
+        ctx.fillRect(px, y - box / 2, pw, box);
+        ctx.fillStyle = ink;
+        ctx.fillText(text, px + pw / 2, y + size * 0.05);
+      };
+      const back = o.back || '#101418';
+      part(left, name, o.home, back, '#ffffff');
+      part(left + name, cell, String(o.homeScore), color, '#101418');
+      part(x, cell, String(o.awayScore), color, '#101418');
+      part(x + cell, name, o.away, back, '#ffffff');
+      return false;
+    }
+    const text = wording(o, info);
+    if (!text) return false;
+    ctx.font = font(size);
+    ctx.textBaseline = 'middle';
+    ctx.direction = direction(text);
+    ctx.fillStyle = color;
+    if (o.ticker) {
+      const run = ctx.measureText(text).width + size * 2,
+        rtl = ctx.direction === 'rtl';
+      const moved = ((((info.now - info.since) / 1000) * o.speed * w) % run) * (rtl ? 1 : -1);
+      if (o.back) {
+        ctx.fillStyle = o.back;
+        ctx.fillRect(0, y - size * 0.75, w, size * 1.5);
+        ctx.fillStyle = color;
+      } else shadow();
+      ctx.textAlign = 'left';
+      for (let at = moved - (rtl ? run : 0); at < w; at += run) ctx.fillText(text, at, y);
+      return true;
+    }
+    ctx.textAlign = 'center';
+    const lines = text.split('\n');
+    const width = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    if (o.back) {
+      ctx.fillStyle = o.back;
+      ctx.fillRect(x - width / 2 - size * 0.4, y - size * (0.6 * lines.length + 0.15), width + size * 0.8, size * (1.2 * lines.length + 0.3));
+      ctx.fillStyle = color;
+    } else shadow();
+    lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * size * 1.2, w));
+    return o.kind === 'countdown' || (o.kind === 'clock' && o.seconds) || !!o.every;
+  }
+  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {} } = {}) => {
+    let moving = false;
+    for (const o of items) {
+      let s = live.get(o.id);
+      if (!s) live.set(o.id, (s = { on: false, from: -1e9, since: clock }));
+      if (s.on !== o.on) {
+        const fade = (o.fade ?? 0.4) * 1000;
+        // A change in the middle of a fade carries on from where it was.
+        const done = fade ? Math.min(1, (now - s.from) / fade) : 1;
+        s.from = now - (1 - done) * fade;
+        s.on = o.on;
+        if (o.on && done >= 1) s.since = clock;
+      }
+      const fade = (o.fade ?? 0.4) * 1000;
+      const k = fade ? Math.min(1, (now - s.from) / fade) : 1;
+      const level = o.on ? k : 1 - k;
+      if (level <= 0) continue;
+      ctx.save();
+      ctx.globalAlpha = level * (o.opacity ?? 1);
+      const moves = draw(ctx, w, h, o, { now: clock, since: s.since, data, level });
+      ctx.restore();
+      moving = moving || moves || k < 1;
+    }
+    for (const id of live.keys()) if (!items.some((o) => o.id === id)) live.delete(id);
+    return moving;
+  };
+}

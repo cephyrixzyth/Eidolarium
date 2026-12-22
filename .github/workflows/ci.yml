@@ -98,7 +98,7 @@ jobs:
             control-priority-smoke metronome-smoke audio-url-smoke spatial-mix-smoke phone-sensors-smoke
             legacy-names-smoke scene-params-smoke music-structure-smoke now-playing-smoke control-surface-smoke
             output-options-smoke surfaces-smoke camera-map-smoke model3d-smoke show-flow-smoke schedule-smoke
-            timeline-smoke lights-smoke desk-smoke
+            timeline-smoke lights-smoke desk-smoke overlays-smoke
           )
           # This part's share, in order. Every check runs, so one failure does not hide the next.
           from=$(( (PART - 1) * ${#tests[@]} / PARTS ))

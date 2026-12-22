@@ -331,3 +331,17 @@ OSC, a REST API, a phone and tablet remote, DMX lights over Art-Net or sACN, and
 ## Not built yet
 
 Denon DJ sync, NDI receiving and Pioneer CDJ track data such as titles and waveforms are not built in. Ableton Link, Pro DJ Link, NDI, Spout and Syphon output and camera person effects are in [Tempo sync, video sharing and camera effects](integrations.md).
+
+## Overlays
+
+The **Overlays** panel on the Live stage puts graphics over any look, after the master effects. They are saved with the show, and each fades in and out with its own **On** button.
+
+- **Text**: one or more lines, all at once, one after the other, or running along as a ticker. Languages written from right to left run the other way.
+- **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero.
+- **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
+- **QR code**: any link, up to 213 characters, or the address of the phone remote.
+- **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
+
+Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
+
+A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).

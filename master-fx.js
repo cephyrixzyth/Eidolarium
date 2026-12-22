@@ -243,7 +243,7 @@ export function wrapLines(ctx, text, maxWidth) {
   return out;
 }
 
-export function createMasterFx({ program, values, invalidate }) {
+export function createMasterFx({ program, values, invalidate, drawOver = () => {} }) {
   const ctx = program.getContext('2d', { alpha: false });
   let gl = null,
     surface = null,
@@ -420,6 +420,7 @@ export function createMasterFx({ program, values, invalidate }) {
       const v = values();
       if (fxActive(v)) effects(v, time, audio);
       drawScope(v, audio);
+      drawOver(ctx, program.width, program.height, now);
       drawText(v, now);
     },
     // Shows a line of text (empty clears it) with the configured fade.
