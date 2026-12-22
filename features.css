@@ -1856,3 +1856,121 @@ button.secondary {
 .script-help dd {
   margin: 0 0 8px;
 }
+
+/* The Patch layer's board (patch-lab.js) */
+.patch-board {
+  height: 460px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+  resize: vertical;
+}
+.patch-field {
+  position: relative;
+}
+.patch-field svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.patch-field path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+.patch-field path.image {
+  stroke: #6fc7a8;
+  stroke-width: 3;
+}
+.patch-field path.loose {
+  stroke-dasharray: 5 4;
+}
+.patch-block {
+  position: absolute;
+  width: 200px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.patch-block header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 0 0 10px;
+  border-bottom: 1px solid var(--line);
+  cursor: move;
+  touch-action: none;
+}
+.patch-block header b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.patch-row {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+.patch-row label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 4px 0 6px;
+  font-size: 12px;
+}
+.patch-row label span {
+  flex: 1;
+}
+.patch-row label i {
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.patch-row input,
+.patch-row select {
+  width: 74px;
+  min-height: 24px;
+  padding: 2px 4px;
+}
+.patch-dot,
+.patch-star {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.patch-dot {
+  cursor: crosshair;
+  touch-action: none;
+}
+.patch-dot::before {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.patch-dot.image::before {
+  border-color: #6fc7a8;
+}
+.patch-dot[aria-pressed='true']::before {
+  background: currentColor;
+}
+.patch-dot.in {
+  margin-left: -12px;
+}
+.patch-dot.out {
+  margin-right: -12px;
+}

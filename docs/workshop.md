@@ -60,3 +60,15 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 ## Wall illusions
 
 The **ISF shader** layer has starters that make a flat wall look deep: **blocks push out of the wall**, **the wall opens** and **a turning room**. Put one on a mapped surface and move **Where the viewer stands** to the spot most of the audience sees it from. **Marbling to stir** and **Beams in haze** are there too.
+
+## Patches: a look from blocks and wires
+
+The **Patch** layer builds a picture by wiring blocks together. Pick an example or **Add a block**, then press the dot on the right of one block and the dot of an input on another, or drag between them. A picture can feed a number (its brightness is used) and a number can feed a picture (as grey).
+
+- **Pictures:** the layers below, the frame before (for trails), a colour or a gradient.
+- **Shapes:** stripes, shapes with any number of corners, clouds, cells, sound bars.
+- **Bend:** move, turn, zoom, kaleidoscope, repeat, ripples, swirl, big pixels, a tunnel, or **Push by**, which shifts a picture where another one is bright.
+- **Colour** and **Mix:** colour by brightness, turn hues, outlines, blur, and the usual blends.
+- **Numbers:** time, sound, waves and sums. Link them to any number input, so size can follow the bass or the angle can follow time.
+
+Press ☆ beside a value to make it a control of the layer: it then appears on the Live stage, can be keyframed, and can be driven by MIDI, sound or live data. **Copy as ISF** gives the patch as a shader for the ISF layer or another program.
