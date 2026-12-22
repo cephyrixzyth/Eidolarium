@@ -1,0 +1,29 @@
+# Credits
+
+Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also carries work by other people, under their own terms.
+
+## In this repository
+
+| What | By | Licence |
+| --- | --- | --- |
+| [Butterchurn](https://github.com/jberg/butterchurn), the MilkDrop player | Jordan Berg | MIT, `vendor/butterchurn.LICENSE` |
+| [MilkDrop Preset Converter](https://github.com/jberg/milkdrop-preset-converter) | Jordan Berg | MIT, `vendor/converter.LICENSE` |
+| [GL Transitions](https://gl-transitions.com) | Each transition names its author, in the menu and in `vendor/gl-transitions-3.7.0.js` | MIT, `vendor/gl-transitions.LICENSE` |
+| [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | MIT, `vendor/qrcode-generator.LICENSE` |
+| [MediaPipe](https://github.com/google-ai-edge/mediapipe) Tasks Vision and its models | Google | Apache 2.0, `vendor/mediapipe/LICENSE` |
+| DM Sans | The DM Sans Project Authors | SIL Open Font License, `fonts/dm-sans.OFL` |
+| Instrument Serif | The Instrument Serif Project Authors | SIL Open Font License, `fonts/instrument-serif.OFL` |
+
+Release packages may add [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft, MIT) and [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (Apache 2.0). Versions, download addresses and checksums are in [vendor/SOURCES.md](vendor/SOURCES.md).
+
+## What it learned from
+
+MilkDrop (Ryan Geiss) and MilkDrop 3, Zone Rings (John Biddiscombe), JWildfire and JWildfireSwan (Andreas Maschke), John E. Pearson's reaction-diffusion patterns, ISF (Vidvox) and Resolume Arena. Eidolarium's versions are written from scratch from documentation, papers and measurements. [RESEARCH.md](RESEARCH.md) says what came from where.
+
+## In your own shows
+
+Presets, shaders, pictures and clips you import keep their authors and licences. Many MilkDrop presets carry no licence at all, and Shadertoy code is CC BY-NC-SA 3.0 unless its author says otherwise. Keep the author's name in the preset's name. For pictures and clips found with **Find online…**, the show keeps the maker and licence under **Media credits**.
+
+## Something of yours is here and should not be
+
+Open an [issue](https://github.com/cephyrixzyth/Eidolarium/issues/new) with the file or preset name and a link that shows the work is yours. If you would rather not write in public, say only that you have a rights question, and we will agree on a way to talk. The work is taken out of the next version while the question is open, and stays out unless you agree otherwise. If only the credit is wrong, say how you want to be named.

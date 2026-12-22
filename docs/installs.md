@@ -44,6 +44,26 @@ For example `http://127.0.0.1:4863/?show=boot&cue=1&play=1&exhibit=1`. A link wi
 
 `eidolarium_cli.py` runs the show from a script. `python3 eidolarium_cli.py --help` lists the commands, such as `go`, `cue 4`, `scene "Night City"`, `set look.dimmer 0.5`, `snapshot out.jpg` and `wait`. The exit code is 1 when something did not work.
 
+## A player for one show
+
+`python3 tools/build-player.py "My show.eidolshow.zip" "/Volumes/USB/My show"` makes a folder with the studio, the show and one start file each for Windows, macOS and Linux. Hand it to a client or a venue: the start file opens the show full screen from its first cue, locked. The computer needs Python 3.9 or newer and Chrome, Edge or Chromium. `python3 tools/build-player.py --check FOLDER` says whether any file was changed since. The show inside is not encrypted: anyone with the folder can open it in Eidolarium.
+
+## Several studios as one
+
+Under *Settings › Linked studios*, one computer **leads** and the others **follow** it: they copy its cue, scene, play, freeze, blackout, sliders, macros and tempo. Use it for a wall that needs more than one computer, or rooms that run the same show.
+
+1. On each other computer, turn on **Phone and tablet remote** and set the same **Remote PIN** on all of them. Set **This studio** to *Follows the lead* or *Stands by as a backup*.
+2. On the lead, choose *Leads the others*, enter that PIN, and press **Find studios** (or type the addresses).
+3. Press **Send this show to them**. It goes over with its clips and replaces the open show there. Do this again after each change to the show.
+
+**A backup** follows in the dark: its picture is black, and it sends no light levels and no cue messages. When it has not heard from the lead for the seconds you set, it lights up on the same cue. It then stays in charge until you press **Stand by again**, even when the lead comes back. Connect both computers to a video switcher that mixes or adds the two, or to one that changes to the input with a picture. A backup that never heard from a lead waits a minute before it takes over.
+
+The studios are not locked frame to frame: expect a few hundredths of a second between them, and random or simulated looks differ in detail. For one seamless picture over several projectors use one computer, or [network receivers](projection-calibration.md). Linked studios do not work with sign-in (`--accounts`), because the remote has no PIN then.
+
+## Stream Deck (Bitfocus Companion)
+
+The `companion/` folder is a Companion module with actions, button colours and variables for the show, scene, cue and tempo. In Companion's settings, point the **developer modules path** at a folder that holds a copy of it, run `npm install` in that copy, then add an *Eidolarium* connection. [HELP.md](../companion/companion/HELP.md) says what to enter. Without the module, Companion's generic OSC and HTTP connections work too.
+
 ## Without a network
 
 **Settings › Interface › Keep a copy for offline use** keeps the studio's files in this browser, so it opens when the server can't be reached. Chrome and Edge can also install the studio as an app from the address bar.

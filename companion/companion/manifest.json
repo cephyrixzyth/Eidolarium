@@ -1,0 +1,21 @@
+{
+  "id": "eidolarium",
+  "name": "eidolarium",
+  "shortname": "eidolarium",
+  "description": "Cues, blackout, macros and state of an Eidolarium studio",
+  "version": "1.0.0",
+  "license": "MIT",
+  "repository": "git+https://github.com/cephyrixzyth/Eidolarium.git",
+  "bugs": "https://github.com/cephyrixzyth/Eidolarium/issues",
+  "maintainers": [{ "name": "cephyrixzyth" }],
+  "legacyIds": [],
+  "runtime": {
+    "type": "node22",
+    "api": "nodejs-ipc",
+    "apiVersion": "0.0.0",
+    "entrypoint": "../main.js"
+  },
+  "manufacturer": "Eidolarium",
+  "products": ["Eidolarium"],
+  "keywords": ["visuals", "vj", "projection"]
+}

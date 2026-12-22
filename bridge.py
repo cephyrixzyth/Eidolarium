@@ -52,6 +52,7 @@ import ptz
 import watch
 from ai_bridge import Budget, chat
 import stream_out
+import studios
 import tls_cert
 from tls_server import TlsServer
 from ai_media import MAX_START, make_picture
@@ -84,6 +85,8 @@ SENSOR_KEYS = ("tiltX", "tiltY", "compass", "padX", "padY")
 # until the studio collects them into a clip slot.
 PHONE_MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime")
 PHONE_MEDIA_KEEP = 3
+# A show package sent from a lead studio to its followers.
+SHOW_LIMIT = 512 * 1048576
 
 
 def phone_media_limit():
@@ -676,6 +679,7 @@ class Hub:
         self.tempo_sync = TempoSync(self.set_tempo_report)
         self.video = VideoOut()
         self.stream_out = stream_out.StreamOut()
+        self.studios = studios.Studios(self.remote, self.push_internal)
         # Phones that offer their camera, and the studio's answers.
         self.camera_answers = {}
         self.video_in = NdiInput()
@@ -745,6 +749,22 @@ class Hub:
             self.commands.append((self.seq, dict(cmd, source=source)))
             self.cond.notify_all()
         return True
+
+    def push_internal(self, cmd):
+        """A command the launcher made itself, which clean_command does not know."""
+        with self.cond:
+            self.seq += 1
+            self.commands.append((self.seq, dict(cmd, source="studio")))
+            self.cond.notify_all()
+
+    def add_show(self, data):
+        """Keep a show from the lead studio and tell the studio here to open it."""
+        mid = secrets.token_hex(8)
+        with self.cond:
+            self.phone_media[mid] = ("application/zip", data)
+            while len(self.phone_media) > PHONE_MEDIA_KEEP:
+                self.phone_media.popitem(last=False)
+        self.push_internal({"type": "followShow", "id": mid})
 
     def add_phone_media(self, data, mime, name, layer=None, show=False):
         """Keep a photo or video from the phone and tell the studio to collect it."""
@@ -878,6 +898,7 @@ class Hub:
             if without_live(state) != without_live(previous):
                 self.state_version += 1
                 self.cond.notify_all()
+        self.studios.changed(state)
         target = self.osc_target()
         if target:
             for msg in state_messages(state, self.last_sent_state):
@@ -936,6 +957,7 @@ class Hub:
                     # Phones signed in with the old PIN lose their live stream.
                     self.cond.notify_all()
         self.watch.configure(cfg.get("alerts"))
+        self.studios.configure(cfg.get("studios"))
         if isinstance(cfg.get("data"), dict):
             self.live_data.configure(cfg["data"])
         timecode = cfg.get("timecode")
@@ -1249,6 +1271,7 @@ class Hub:
             "sync": self.tempo_sync.info(),
             "video": self.video.info(),
             "stream": self.stream_out.info(),
+            "studios": self.studios.info(),
         }
 
     def check_pin(self, ip, pin):
@@ -1270,6 +1293,7 @@ class Hub:
         self.tempo_sync.stop()
         self.video.close()
         self.stream_out.close()
+        self.studios.close()
         self.video_in.close()
         for receiver in self.share_in.values():
             receiver.close()
@@ -1753,6 +1777,16 @@ class StudioApi:
         elif method == "POST" and path == "/api/stream-stop":
             read_json(self)
             send_json(self, hub.stream_out.stop())
+        elif method == "POST" and path == "/api/studios-find":
+            read_json(self)
+            targets = {"255.255.255.255"} | {broadcast_for(ip) for ip in lan_addresses()}
+            send_json(self, {"found": hub.studios.find(sorted(targets))})
+        elif method == "POST" and path == "/api/studios-show":
+            data = read_body(self, SHOW_LIMIT)
+            if not data:
+                send_json(self, {"error": "The show is empty or larger than 512 MB."}, 413)
+            else:
+                send_json(self, {"studios": hub.studios.send_show(data)})
         elif method == "POST" and path == "/api/whip":
             send_json(self, stream_out.whip(read_json(self)))
         elif method == "POST" and path == "/api/camera-answer":
@@ -2004,6 +2038,21 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
         mid = self.server.hub.add_phone_media(data, mime, name, layer, (query.get("show") or ["0"])[0] == "1")
         return send_json(self, {"ok": bool(mid)}, 200 if mid else 400)
 
+    def receive_lead(self, path):
+        """The lead studio sends its state, or a whole show."""
+        hub = self.server.hub
+        if hub.studios.role not in ("follow", "backup"):
+            return send_json(self, {"error": "It is not set to follow or stand by."}, 409)
+        if not hub.studio_streams:
+            return send_json(self, {"error": "Eidolarium is not open on that computer."}, 409)
+        if path == "/api/follow-show":
+            data = read_body(self, SHOW_LIMIT)
+            if not data or not data.startswith(b"PK"):
+                return send_json(self, {"error": "Expected a show package."}, 400)
+            hub.add_show(data)
+            return send_json(self, {"ok": True})
+        return send_json(self, hub.studios.follow(read_json(self), hub.state))
+
     def receive_camera(self):
         """A phone offers its camera: the studio's answer goes back to it."""
         data = read_json(self)
@@ -2021,6 +2070,10 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
+        if path in ("/api/follow", "/api/follow-show"):
+            if not self.pin_ok():
+                return self.refused()
+            return self.receive_lead(path)
         if path == "/api/camera":
             if not self.pin_ok():
                 return self.refused()
