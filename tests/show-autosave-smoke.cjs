@@ -8,6 +8,8 @@ const KEY = 'eidolarium.show.v1';
 const openExample = async (page, id) => {
   await page.locator('#cue-example').click();
   await page.locator('#start-window [data-example="' + id + '"]').click();
+  // The show goes on opening behind it, as when it is picked and put away.
+  await page.keyboard.press('Escape');
 };
 async function test() {
   const browser = await chromium.launch({

@@ -1,5 +1,6 @@
 import { slug } from './help-topics.js';
 const topics = [
+  ['start', 'Start here'],
   ['workshop', 'Scene workshop'],
   ['preset-library', 'Preset library'],
   ['kinetic-studies', 'Kinetic studies'],
@@ -49,7 +50,7 @@ function inline(host, line) {
       if (['http:', 'https:'].includes(u.protocol)) a.href = u.href;
       if (u.origin === location.origin) {
         const topic = topics.find(([id]) => u.pathname.endsWith('/docs/' + id + '.md'));
-        if (topic) a.href = '#' + topic[0];
+        if (topic) a.href = '#' + topic[0] + (u.hash ? '/' + u.hash.slice(1) : '');
         if (u.pathname.includes('/examples/') || u.pathname.endsWith('.zip')) a.download = '';
       }
       host.append(a);

@@ -4688,6 +4688,7 @@ function quickFindEntries() {
     run: go(link.dataset.page),
   }));
   const actions = KEY_ACTIONS.map(([id, label]) => ({ kind: 'action', label, weight: 1, run: () => local.run(id) }));
+  actions.push({ kind: 'action', label: 'Start window', search: 'starter example recent blank show venue layout tour checklist', weight: 1, run: () => setTimeout(() => startWindow?.open()) });
   const settingsRows = SETTING_SECTIONS.flatMap((section) =>
     section.items
       .filter((item) => item.type !== 'hidden')
