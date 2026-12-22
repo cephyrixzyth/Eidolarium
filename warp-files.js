@@ -7,29 +7,7 @@
 // each output pixel shows), so both directions go through one grid lookup.
 import { readZip, writeZip } from './show-package.js';
 import { regularMesh, resampleMesh, validMesh, meshActive, meshDimensions } from './projection-advanced.js';
-import { placedCorners, smoothMesh } from './output-depth.js';
-
-const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-
-// The 3x3 perspective matrix that sends the unit square to four corners.
-export function squareToQuad(corners) {
-  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = corners;
-  const dx1 = x1 - x2,
-    dx2 = x3 - x2,
-    dy1 = y1 - y2,
-    dy2 = y3 - y2,
-    dx = x0 - x1 + x2 - x3,
-    dy = y0 - y1 + y2 - y3;
-  const det = dx1 * dy2 - dx2 * dy1;
-  if (!det) return identity;
-  const g = (dx * dy2 - dx2 * dy) / det,
-    h = (dx1 * dy - dx * dy1) / det;
-  return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h, 1];
-}
-export function project(m, [x, y]) {
-  const w = m[6] * x + m[7] * y + m[8];
-  return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w];
-}
+import { placedCorners, project, smoothMesh, squareToQuad } from './output-depth.js';
 
 // Looks up where `targets` in the `from` grid land in the `to` grid (both lists
 // of columns x rows points), by the triangle each target falls in. A target

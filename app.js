@@ -43,6 +43,7 @@ import {
   snapshotStore,
   storeClip,
 } from './media-assets.js';
+import { createSurfaceMedia } from './surface-media.js';
 import { createClipPlayer, defaultClipGrid } from './clip-layers.js';
 import { mountClipGrid } from './clip-grid-ui.js';
 import { mountPlan } from './plan-ui.js';
@@ -899,6 +900,11 @@ function stepMappingHistory(direction) {
 }
 $('mapping-undo').onclick = () => stepMappingHistory(-1);
 $('mapping-redo').onclick = () => stepMappingHistory(1);
+// Beats since the tempo clock started, for surface chases and outline effects.
+const mappingBeat = () => {
+  const b = local?.beatInfo();
+  return b ? b.beats : (performance.now() / 1000) * 2;
+};
 projection = createProjection({
   container: mappingControls,
   getFrame: () => preview,
@@ -906,6 +912,9 @@ projection = createProjection({
   onStatus: notify,
   windowFeatures: () => local?.windowFeatures() || 'popup,width=960,height=540',
   photoStore: snapshotStore,
+  beat: mappingBeat,
+  media: createSurfaceMedia({ onError: (e) => notify(e.message) }),
+  isFrozen: () => !!local?.frozen,
   onChange: (conf) => {
     if (mappingHistory.track(mappingState(conf))) syncMappingUndo();
     outputSummary();
@@ -926,6 +935,7 @@ import('./remote.js')
       getFrame: () => preview,
       getMapping: () => projection.serialize(),
       isBlackout: () => state.blackout,
+      getBeat: () => ({ beat: mappingBeat(), bpm: settings.get('tempo.bpm') }),
       onStatus: notify,
     });
   })

@@ -20,6 +20,7 @@ let painter = createMappedOutput(canvas);
 const status = el('state');
 const accept = el('accept');
 const project = el('project');
+let media = null; // opened when a route has surfaces with their own media
 let held = false, // the last picture stays up after the connection closed
   session = null,
   rendering = true,
@@ -116,6 +117,8 @@ function applyMessage(record, text) {
       if (!Number.isInteger(msg.index) || msg.index < 0 || msg.index >= 16) return;
       record.map = valid.outputs[0];
       record.grid = valid.grid;
+      if (!media && valid.outputs[0].surfaces?.some((v) => v.source.type === 'media'))
+        import('./surface-media.js').then((m) => (media ??= m.createSurfaceMedia())).catch(() => {});
       record.label = 'Output ' + String(msg.index + 1).padStart(2, '0');
     } catch {
       record.map = null;
@@ -125,6 +128,7 @@ function applyMessage(record, text) {
     record.lastPulse = performance.now();
     if (record.black !== msg.black) record.playout.clear();
     record.black = msg.black;
+    if (Number.isFinite(msg.beat) && msg.bpm > 0 && msg.bpm < 1000) record.beat = { at: msg.beat, bpm: msg.bpm, seen: performance.now() };
     if (record.black) blank();
     if (record.map) {
       project.disabled = false;
@@ -354,6 +358,8 @@ function draw() {
         dpr: devicePixelRatio || 1,
         grid: !mark && s.grid,
         blackout: false,
+        beat: s.beat ? s.beat.at + ((now - s.beat.seen) / 60000) * s.beat.bpm : undefined,
+        pictureOf: media ? (v) => media.pictureOf(v) : undefined,
       });
       canvas.style.visibility = 'visible';
       el('screen').dataset.signal = 'live';

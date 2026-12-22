@@ -37,6 +37,28 @@ Isadora’s shipped IzzyMap Editor has independent horizontal and vertical grid 
 - **Edit on preview → Paint a mask** hides or shows areas with a soft brush. The mask is kept in the show as a small greyscale picture (white shows, black hides). Save it as a PNG to finish it in a paint program, then load it back.
 - **Follows the warp** on a mask cuts it before the mesh bends the picture. Leave it off to mask fixed places on the wall.
 
+## Surfaces inside one output
+
+One projector often lights several things: windows, a screen, a row of boxes. Under **Surfaces**, add up to 64 shapes to an output. Each has its own corners, its own part of the program or its own media, and its own look. With no surfaces, the output shows its source region as before. **Show the program behind** keeps that picture under the shapes.
+
+**Make them.** Choose a shape and click **Add surface**, or drop photos and videos on the preview: each lands as a surface with its own proportions, or fills the surface under the pointer. **Draw on the preview** is a pen: click for sharp points, drag for curves, and double-click or press Enter to finish. Choose *Line* first to draw an open line.
+
+**Edit them.** Drag a surface to move it, or a corner to pin it. Shift-click or drag round several to select them, then use the blue handles to scale (Shift keeps the proportions, Alt scales from the middle) and turn (Shift steps by 15 degrees). Arrow keys nudge by one pixel, Shift by ten, Alt by a tenth. On a drawn shape, double-click a side to add a point, or a point to make it curved or sharp. Settings apply to everything selected.
+
+| Setting | What it does |
+| --- | --- |
+| Shows | The program, one colour, or its own media. Several items play in turn: set **Change every (s)**, and **Shuffle** for a new order each round. One full-size surface with a playlist gives an output its own show |
+| Left, Top, Width, Height | The part of the picture used. **Use its place** takes the part of the program under the surface |
+| Fit, Slide, Zoom, Turn | How the picture sits in the shape, without moving the shape |
+| Curves and edges | Corner radius, soft edge, a curved-wall look, bulge, and a bow for each edge |
+| Outline | A line round the shape: steady, draw on, a runner, marching dashes or a pulse, timed in beats |
+| Group | Surfaces with the same group name can span one picture, or chase, ripple, build up, pulse or light at random on the beat |
+| Arrange | Align, equal gaps, split into columns and rows, copy in a row, ring or fan, mirror, turn and scale |
+
+**Preview without effects** shows every surface steadily while you line things up. The projectors keep playing the effects. To reveal video with a brush, use **Paint a mask**, **Invert** it, then paint with **Show again**.
+
+Surfaces are saved with the show and can be undone. They need WebGL. A network receiver draws them too, but it only has the videos stored in its own browser; the program, colours and pictures always work.
+
 ## Output options
 
 These settings belong to the selected output and are saved with the show.

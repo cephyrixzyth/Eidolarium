@@ -11,6 +11,8 @@ import {
 import { blackLift, blendAlpha, neutralBlend, placedCorners, quarterTurn } from './output-depth.js';
 import { drawWithGl } from './output-gl.js';
 import { advancedEditor } from './projection-advanced-editor.js';
+import { drawSurfaces } from './surface-gl.js';
+import { mountSurfaces } from './surfaces-ui.js';
 import { mountOutputTools, mountSourceView } from './output-tools.js';
 import { mountAutoCalibration } from './auto-calibrate.js';
 import { createClipboard, pickWarp, validWarp } from './clipboard.js';
@@ -296,7 +298,7 @@ function delayed(target, frame, config, sourceW, sourceH) {
     target.ring = null;
     return null;
   }
-  const [x, y, w, h] = config.crop;
+  const [x, y, w, h] = config.surfaces ? [0, 0, 1, 1] : config.crop;
   const cw = Math.max(1, Math.round(w * sourceW)),
     ch = Math.max(1, Math.round(h * sourceH));
   const ring = (target.ring ??= { frames: [], at: 0 });
@@ -312,7 +314,7 @@ function delayed(target, frame, config, sourceW, sourceH) {
   return ring.frames[ring.at % (config.delay + 1)] ?? c;
 }
 
-function paint(target, frame, config, width, height, dpr, blackout, grid = false, live = false) {
+function paint(target, frame, config, width, height, dpr, blackout, grid = false, live = false, stage = {}) {
   const { canvas, ctx } = target;
   if (live && config.fps && !blackout && !grid) {
     const now = performance.now(),
@@ -337,8 +339,10 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
   const turned = quarterTurn(config.rotate);
   const [boxW, boxH] = turned ? [height, width] : [width, height];
   // The sliced master is the source resolution; browsers can upscale it on a large display.
-  const pixelW = Math.max(1, Math.min(Math.round(boxW * dpr), Math.ceil(sourceW * config.crop[2])));
-  const pixelH = Math.max(1, Math.min(Math.round(boxH * dpr), Math.ceil(sourceH * config.crop[3])));
+  // Surfaces are drawn at the display's own resolution, so their edges stay sharp.
+  const mapped = config.surfaces?.length;
+  const pixelW = Math.max(1, Math.min(Math.round(boxW * dpr), mapped ? 3840 : Math.ceil(sourceW * config.crop[2])));
+  const pixelH = Math.max(1, Math.min(Math.round(boxH * dpr), mapped ? 2400 : Math.ceil(sourceH * config.crop[3])));
   if (canvas.width !== pixelW || canvas.height !== pixelH) {
     canvas.width = pixelW;
     canvas.height = pixelH;
@@ -350,7 +354,23 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
   }
   const [x, y, w, h] = config.crop;
   const late = live && !grid ? delayed(target, frame, config, sourceW, sourceH) : null;
-  if (late) ctx.drawImage(late, 0, 0, pixelW, pixelH);
+  const scene =
+    mapped &&
+    drawSurfaces({
+      surfaces: stage.tracked ? stage.tracked(config.surfaces) : config.surfaces,
+      groups: config.surfaceGroups,
+      master: late ?? frame,
+      crop: config.crop,
+      background: !!config.surfacesOver,
+      w: pixelW,
+      h: pixelH,
+      aspect: boxW / boxH,
+      beat: stage.beat ?? (performance.now() / 1000) * 2,
+      pictureOf: grid ? () => frame : stage.pictureOf,
+      everything: !!stage.everything,
+    });
+  if (scene) ctx.drawImage(scene, 0, 0, pixelW, pixelH, 0, 0, pixelW, pixelH);
+  else if (late) ctx.drawImage(late, 0, 0, pixelW, pixelH);
   else ctx.drawImage(frame, x * sourceW, y * sourceH, w * sourceW, h * sourceH, 0, 0, pixelW, pixelH);
   if (config.lut) {
     const graded = drawWithGl(canvas, pixelW, pixelH, { lut: config.lut });
@@ -406,8 +426,8 @@ export function createMappedOutput(canvas) {
     transformOrigin: '0 0',
   });
   return {
-    render(frame, config, { width, height, dpr = 1, grid = false, blackout = false }) {
-      paint(target, frame, config, width, height, dpr, blackout, grid, true);
+    render(frame, config, { width, height, dpr = 1, grid = false, blackout = false, beat, pictureOf }) {
+      paint(target, frame, config, width, height, dpr, blackout, grid, true, { beat, pictureOf });
     },
     dispose() {
       releaseSurface(target);
@@ -522,6 +542,9 @@ export function createProjection({
   isBlackout = () => false,
   windowFeatures = () => 'popup,width=960,height=540',
   photoStore = memoryStore(),
+  beat = () => (performance.now() / 1000) * 2,
+  media = null,
+  isFrozen = () => false,
 }) {
   container.innerHTML = markup();
   const root = container.querySelector('.mp-layout');
@@ -649,6 +672,16 @@ export function createProjection({
     alphaPicture,
     photoStore,
   });
+  const surfaces = mountSurfaces(root, stage, {
+    output,
+    changed,
+    onStatus,
+    redraw: () => (previewDirty = true),
+    active: () => advanced.tool() === 'surfaces',
+    activate: () => advanced.setTool('surfaces'),
+    cornerMatrix,
+    masterSize: () => [masterWidth || 1920, masterHeight || 1080],
+  });
   const sourceView = mountSourceView(root.querySelector('.mp-crops').parentElement, {
     config: () => conf,
     select(i) {
@@ -697,6 +730,7 @@ export function createProjection({
   });
   function syncCorners() {
     advanced.draw();
+    surfaces.draw();
     const c = output().corners;
     pins.forEach((pin, i) => {
       pin.style.left = c[i][0] * 100 + '%';
@@ -799,6 +833,7 @@ export function createProjection({
     });
     advanced.sync();
     tools.sync();
+    surfaces.sync();
     stage.style.aspectRatio = '16 / 9';
     syncCorners();
     syncWindow();
@@ -1058,6 +1093,8 @@ export function createProjection({
     if (!w || !h) return;
     const black = isBlackout();
     const frame = master;
+    const scene = { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked };
+    media?.setFrozen(!!isFrozen());
     for (const [index, entry] of windows) {
       if (entry.win.closed) {
         windows.delete(index);
@@ -1101,8 +1138,9 @@ export function createProjection({
         black,
         conf.grid,
         true,
+        scene,
       );
-      tools.markProjector(entry.win, index === conf.selected ? advanced.shapes() : null);
+      tools.markProjector(entry.win, index === conf.selected ? (surfaces.shapes() ?? advanced.shapes()) : null);
       if (index === conf.selected && w && h) stage.style.aspectRatio = w + ' / ' + h;
     }
     if (previewDue) {
@@ -1115,6 +1153,8 @@ export function createProjection({
         window.devicePixelRatio || 1,
         black,
         conf.grid,
+        false,
+        { ...scene, everything: surfaces.showAll() },
       );
       sourceView.draw(frame);
       previewDirty = false;
@@ -1126,6 +1166,8 @@ export function createProjection({
     closeExtra(0);
     advanced.dispose();
     tools.dispose();
+    surfaces.dispose();
+    media?.dispose();
     releaseSurface(preview);
     root.remove();
     window.removeEventListener('pagehide', onPageHide);
