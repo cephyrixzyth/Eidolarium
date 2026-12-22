@@ -4,6 +4,7 @@ const paths = {
   edit: '<path d="M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4"/>',
   stage: '<path d="m3 5 4 2.7L3 10.4M9 6h12M9 10h8M3 15h18M3 19h13"/>',
   queue: '<path d="M4 6h12M4 11h12M4 16h7l6-1v6l5-3-5-3"/>',
+  room: '<path d="m12 3 9 5v9l-9 4-9-4V8zM3 8l9 4 9-4M12 12v9"/>',
   map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
   save: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',
   folder: '<path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h8a2 2 0 0 1 2 2v10H3z"/>',
