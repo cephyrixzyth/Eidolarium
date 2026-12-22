@@ -11,6 +11,41 @@ export const FIXTURE_TYPES = [
   // Moving heads: pan, tilt, dimmer, red, green, blue (8-bit), or with fine pan and tilt.
   ['mover', 'Moving head (pan, tilt, dimmer, RGB)', 6],
   ['mover16', 'Moving head, 16-bit (pan, fine, tilt, fine, dimmer, RGB)', 8],
+  // Any other channel layout, typed in or read from a fixture file (fixture-files.js).
+  ['custom', 'Custom channels', 1],
+];
+// What a channel of a custom fixture does. `fixed` holds a value you set.
+export const ROLES = [
+  ['red', 'Red'],
+  ['green', 'Green'],
+  ['blue', 'Blue'],
+  ['white', 'White'],
+  ['amber', 'Amber'],
+  ['cyan', 'Cyan'],
+  ['magenta', 'Magenta'],
+  ['yellow', 'Yellow'],
+  ['dimmer', 'Dimmer'],
+  ['dimmerFine', 'Dimmer, fine'],
+  ['pan', 'Pan'],
+  ['panFine', 'Pan, fine'],
+  ['tilt', 'Tilt'],
+  ['tiltFine', 'Tilt, fine'],
+  ['fixed', 'Fixed value'],
+];
+export const MAX_ROLES = 64;
+// How a strip's pixels lie on the picture.
+export const LAYOUTS = [
+  ['line', 'Straight line'],
+  ['curve', 'Curve'],
+  ['ring', 'Ring'],
+  ['grid', 'Grid, every row the same way'],
+  ['snake', 'Grid, snake wiring'],
+  ['points', 'Own places (camera or file)'],
+];
+export const TESTS = [
+  ['white', 'White'],
+  ['order', 'Red, green, blue in turn'],
+  ['chase', 'One pixel at a time'],
 ];
 // How a moving head aims: at its spot on the picture, at the brightest part of
 // the picture, or in a figure of eight that takes one bar of the tempo.
@@ -19,7 +54,9 @@ export const MOVES = [
   ['follow', 'Follow the brightest part of the picture'],
   ['sweep', 'Figure of eight, one per bar'],
 ];
-export const isMover = (f) => f.type === 'mover' || f.type === 'mover16';
+export const isMover = (f) => f.type === 'mover' || f.type === 'mover16' || (f.type === 'custom' && f.channels.some((c) => c.role === 'pan' || c.role === 'tilt'));
+// Channels per pixel: an RGBW strip takes four.
+export const pixelSize = (f) => (f.white ? 4 : 3);
 export const ORDERS = [
   ['rgb', 'RGB'],
   ['grb', 'GRB'],
@@ -34,7 +71,8 @@ const num = (x, a, b, d) => (typeof x === 'number' && Number.isFinite(x) ? clamp
 const int = (x, a, b, d) => Math.round(num(x, a, b, d));
 
 export function channelCount(f) {
-  return f.type === 'strip' ? f.count * 3 : TYPE.get(f.type).channels;
+  if (f.type === 'custom') return f.channels.length;
+  return f.type === 'strip' ? f.count * pixelSize(f) : TYPE.get(f.type).channels;
 }
 
 // Long LED strips run on into the next universes, 170 pixels (510 channels)
@@ -51,9 +89,9 @@ export function stripParts(f) {
     universe = f.universe,
     address = f.address;
   while (left > 0) {
-    const room = Math.floor((513 - address) / 3);
+    const room = Math.floor((513 - address) / pixelSize(f));
     const pixels = Math.min(left, Math.max(0, room));
-    if (pixels) parts.push({ universe, address, pixels, first, channels: pixels * 3 });
+    if (pixels) parts.push({ universe, address, pixels, first, channels: pixels * pixelSize(f) });
     left -= pixels;
     first += pixels;
     universe += 1;
@@ -103,6 +141,28 @@ export function sanitizeFixtures(raw) {
       count,
       order: ORDERS.some(([o]) => o === f.order) ? f.order : 'rgb',
     };
+    if (typeof f.group === 'string' && f.group.trim()) fixture.group = f.group.trim().slice(0, 40);
+    // Below 1.02 the correction is not visible.
+    if (num(f.gamma, 1, 3, 1) > 1.02) fixture.gamma = num(f.gamma, 1, 3, 1);
+    if (f.type === 'custom')
+      fixture.channels = (Array.isArray(f.channels) ? f.channels : [])
+        .slice(0, MAX_ROLES)
+        .filter((c) => ROLES.some(([id]) => id === c?.role))
+        .map((c) => (c.role === 'fixed' ? { role: 'fixed', value: int(c.value, 0, 255, 0) } : { role: c.role }));
+    if (f.type === 'custom' && !fixture.channels.length) fixture.channels = [{ role: 'red' }, { role: 'green' }, { role: 'blue' }];
+    if (f.type === 'strip') {
+      if (f.white === true) fixture.white = true;
+      if (LAYOUTS.some(([id]) => id === f.layout) && f.layout !== 'line') fixture.layout = f.layout;
+      if (fixture.layout === 'curve') Object.assign(fixture, { cx: num(f.cx, -1, 2, (fixture.x + fixture.x2) / 2), cy: num(f.cy, -1, 2, (fixture.y + fixture.y2) / 2 - 0.2) });
+      // Each pixel's own place. A strip whose length has changed since goes back to a line.
+      if (fixture.layout === 'points') {
+        const points = Array.isArray(f.points) && f.points.length === count ? f.points : [];
+        if (points.length && points.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))) fixture.points = points.map((p) => [clamp(p[0], 0, 1), clamp(p[1], 0, 1)]);
+        else delete fixture.layout;
+      }
+      if (['grid', 'snake'].includes(fixture.layout)) fixture.cols = int(f.cols, 1, count, Math.ceil(Math.sqrt(count)));
+      if (num(f.maxAmps, 0, 200, 0)) fixture.maxAmps = num(f.maxAmps, 0, 200, 0);
+    }
     if (isMover(fixture))
       Object.assign(fixture, {
         move: MOVES.some(([m]) => m === f.move) ? f.move : 'aim',
@@ -111,7 +171,7 @@ export function sanitizeFixtures(raw) {
         tiltMin: num(f.tiltMin, 0, 1, 0.2),
         tiltMax: num(f.tiltMax, 0, 1, 0.6),
       });
-    fixture.address = int(f.address, 1, fixture.type === 'strip' ? 510 : 513 - channelCount(fixture), 1);
+    fixture.address = int(f.address, 1, fixture.type === 'strip' ? 513 - pixelSize(fixture) : 513 - channelCount(fixture), 1);
     return [fixture];
   });
 }
@@ -137,18 +197,56 @@ export function sampleRegion(pixels, width, height, cx, cy, half) {
   return n ? [r / n, g / n, b / n] : [0, 0, 0];
 }
 
+// Where a strip's pixels are on the picture (0 to 1), in wiring order.
+export function pixelPlaces(f, aspect = 16 / 9) {
+  const at = (t) => [f.x + (f.x2 - f.x) * t, f.y + (f.y2 - f.y) * t];
+  const n = f.count;
+  if (f.layout === 'points') return f.points;
+  if (f.layout === 'curve') {
+    // Even steps along the curve, not along its parameter.
+    const point = (t) => [0, 1].map((k) => (1 - t) ** 2 * [f.x, f.y][k] + 2 * t * (1 - t) * [f.cx, f.cy][k] + t * t * [f.x2, f.y2][k]);
+    const steps = 100,
+      run = [0];
+    let before = point(0);
+    for (let i = 1; i <= steps; i++) {
+      const p = point(i / steps);
+      run.push(run[i - 1] + Math.hypot((p[0] - before[0]) * aspect, p[1] - before[1]));
+      before = p;
+    }
+    let k = 0;
+    return Array.from({ length: n }, (_, i) => {
+      const want = n === 1 ? run[steps] / 2 : (i / (n - 1)) * run[steps];
+      while (k < steps - 1 && run[k + 1] < want) k++;
+      return point((k + (want - run[k]) / (run[k + 1] - run[k] || 1)) / steps);
+    });
+  }
+  if (f.layout === 'ring') {
+    const dx = (f.x2 - f.x) * aspect,
+      dy = f.y2 - f.y,
+      r = Math.hypot(dx, dy),
+      a = Math.atan2(dy, dx);
+    return Array.from({ length: n }, (_, i) => [f.x + (r * Math.cos(a + (2 * Math.PI * i) / n)) / aspect, f.y + r * Math.sin(a + (2 * Math.PI * i) / n)]);
+  }
+  if (f.layout === 'grid' || f.layout === 'snake') {
+    const rows = Math.ceil(n / f.cols);
+    return Array.from({ length: n }, (_, i) => {
+      const row = Math.floor(i / f.cols);
+      let col = i % f.cols;
+      if (f.layout === 'snake' && row % 2) col = f.cols - 1 - col;
+      return [f.x + (f.x2 - f.x) * (f.cols === 1 ? 0.5 : col / (f.cols - 1)), f.y + (f.y2 - f.y) * (rows === 1 ? 0.5 : row / (rows - 1))];
+    });
+  }
+  return Array.from({ length: n }, (_, i) => at(n === 1 ? 0.5 : i / (n - 1)));
+}
+
 // Colours (0–255 floats) for each fixture: one per light, `count` per strip.
 export function sampleFixtures(fixtures, pixels, width, height) {
   return fixtures.map((f) => {
     const half = f.size / 2;
     if (f.type !== 'strip') return [sampleRegion(pixels, width, height, f.x, f.y, half)];
-    const out = [];
-    const span = Math.max(1, f.count - 1);
-    for (let i = 0; i < f.count; i++) {
-      const t = f.count === 1 ? 0.5 : i / span;
-      out.push(sampleRegion(pixels, width, height, f.x + (f.x2 - f.x) * t, f.y + (f.y2 - f.y) * t, Math.min(half, 0.5 / span + 0.002)));
-    }
-    return out;
+    const across = f.cols || f.count;
+    const reach = Math.min(half, 0.5 / Math.max(1, across - 1) + 0.002);
+    return pixelPlaces(f, width / height).map(([x, y]) => sampleRegion(pixels, width, height, x, y, reach));
   });
 }
 
@@ -210,52 +308,133 @@ export function smoothColours(previous, next, smoothing) {
 }
 
 const ORDER_INDEX = { r: 0, g: 1, b: 2 };
+// Milliamps of one colour of one pixel at full, the usual figure for 5 V strips.
+export const PIXEL_MILLIAMPS = 20;
+/** How far a strip has to be turned down to stay under its supply: 1 is not at all. */
+export function powerScale(f, list, m = 1) {
+  if (!f.maxAmps) return 1;
+  let sum = 0;
+  for (const c of list) {
+    const w = f.white ? Math.min(...c) : 0;
+    sum += c[0] + c[1] + c[2] - 2 * w;
+  }
+  const amps = ((sum * m) / 255) * (PIXEL_MILLIAMPS / 1000);
+  return amps > f.maxAmps ? f.maxAmps / amps : 1;
+}
+// What a test shows on a fixture instead of its colours, `ms` after it began.
+export function testColours(mode, count, ms) {
+  const step = Math.floor(ms / 700) % 3;
+  const colour = mode === 'order' ? [0, 1, 2].map((k) => (k === step ? 255 : 0)) : [255, 255, 255];
+  const lit = Math.floor(ms / Math.max(20, 4000 / count)) % count;
+  return Array.from({ length: count }, (_, i) => (mode === 'chase' && i !== lit ? [0, 0, 0] : colour));
+}
+
 // Writes every fixture into 512-slot universes. Later fixtures win overlaps.
-export function buildUniverses(fixtures, colours, master = 1, identify = -1, aims = []) {
+// `dither` (a Map kept between frames) carries each channel's rounding error over
+// to the next frame, so slow fades on dim lights do not move in steps.
+export function buildUniverses(fixtures, colours, master = 1, identify = -1, aims = [], { test = 'white', testMs = 0, dither = null, testList = null } = {}) {
   const universes = new Map();
+  const open = (universe) => {
+    let data = universes.get(universe);
+    if (!data) universes.set(universe, (data = new Uint8Array(512)));
+    return data;
+  };
   fixtures.forEach((f, i) => {
-    let data = universes.get(f.universe);
-    if (!data) universes.set(f.universe, (data = new Uint8Array(512)));
-    const list = i === identify ? colours[i].map(() => [255, 255, 255]) : colours[i] || [];
-    const m = i === identify ? 1 : master;
+    const data = open(f.universe);
+    const testing = i === identify;
+    const list = testing ? testList || testColours(test, colours[i]?.length || 1, testMs) : colours[i] || [];
+    const m = testing ? 1 : master;
     const at = f.address - 1;
     const put = (offset, value) => {
       if (at + offset < 512) data[at + offset] = clamp(Math.round(value), 0, 255);
     };
+    // A light level: through the fixture's brightness curve, and dithered if asked.
+    const light = (out, universe, channel, value) => {
+      if (channel >= 512) return;
+      let v = clamp(value, 0, 255);
+      if (f.gamma && !testing) v = 255 * (v / 255) ** f.gamma;
+      if (dither && !testing) {
+        const key = universe * 512 + channel;
+        v += dither.get(key) || 0;
+        const shown = clamp(Math.round(v), 0, 255);
+        dither.set(key, clamp(v - shown, -0.5, 0.5));
+        v = shown;
+      }
+      out[channel] = Math.round(v);
+    };
+    const lamp = (offset, value) => light(data, f.universe, at + offset, value);
     const order = [...f.order].map((ch) => ORDER_INDEX[ch]);
     const [r, g, b] = list[0] || [0, 0, 0];
     switch (f.type) {
       case 'rgb':
-        order.forEach((c, k) => put(k, [r, g, b][c] * m));
+        order.forEach((c, k) => lamp(k, [r, g, b][c] * m));
         break;
       case 'rgbw': {
         const w = Math.min(r, g, b);
-        order.forEach((c, k) => put(k, ([r, g, b][c] - w) * m));
-        put(3, w * m);
+        order.forEach((c, k) => lamp(k, ([r, g, b][c] - w) * m));
+        lamp(3, w * m);
         break;
       }
       case 'drgb':
         put(0, 255 * m);
-        order.forEach((c, k) => put(k + 1, [r, g, b][c]));
+        order.forEach((c, k) => lamp(k + 1, [r, g, b][c]));
         break;
       case 'rgbd':
-        order.forEach((c, k) => put(k, [r, g, b][c]));
+        order.forEach((c, k) => lamp(k, [r, g, b][c]));
         put(3, 255 * m);
         break;
       case 'dimmer':
-        put(0, Math.max(r, g, b) * m);
+        lamp(0, Math.max(r, g, b) * m);
         break;
-      case 'strip':
+      case 'strip': {
+        const scale = m * powerScale(f, list, m);
+        const size = pixelSize(f);
         for (const part of stripParts(f)) {
-          let out = universes.get(part.universe);
-          if (!out) universes.set(part.universe, (out = new Uint8Array(512)));
+          const out = open(part.universe);
           for (let p = 0; p < part.pixels; p++) {
             const rgb = list[part.first + p];
             if (!rgb) break;
-            order.forEach((c, k) => (out[part.address - 1 + p * 3 + k] = clamp(Math.round(rgb[c] * m), 0, 255)));
+            const w = f.white ? Math.min(...rgb) : 0;
+            const from = part.address - 1 + p * size;
+            order.forEach((c, k) => light(out, part.universe, from + k, (rgb[c] - w) * scale));
+            if (f.white) light(out, part.universe, from + 3, w * scale);
           }
         }
         break;
+      }
+      case 'custom': {
+        const [pan, tilt] = aims[i] || [0.5, 0.5];
+        const roles = new Set(f.channels.map((c) => c.role));
+        const full = Math.max(r, g, b);
+        const coloured = ['red', 'cyan'].some((c) => roles.has(c));
+        const w = roles.has('white') && roles.has('red') ? Math.min(r, g, b) : 0;
+        // With a dimmer channel the master goes there; without colours it carries the brightness too.
+        const dim = m * (coloured ? 255 : full);
+        const own = roles.has('dimmer') ? 1 : m;
+        const fine = (v) => Math.round(clamp(v, 0, 1) * 65535);
+        const amber = roles.has('amber') ? Math.min(r - w, (g - w) * 2) : 0;
+        const level = {
+          red: () => (r - w) * own,
+          green: () => (g - w) * own,
+          blue: () => (b - w) * own,
+          white: () => (roles.has('red') ? w : roles.has('dimmer') ? 255 : full) * own,
+          amber: () => Math.max(0, amber) * own,
+        };
+        f.channels.forEach(({ role, value }, k) => {
+          if (level[role]) lamp(k, level[role]());
+          else if (role === 'fixed') put(k, value);
+          else if (role === 'cyan') put(k, 255 - r * own);
+          else if (role === 'magenta') put(k, 255 - g * own);
+          else if (role === 'yellow') put(k, 255 - b * own);
+          else if (role === 'dimmer') put(k, roles.has('dimmerFine') ? fine(dim / 255) >> 8 : dim);
+          else if (role === 'dimmerFine') put(k, fine(dim / 255) & 255);
+          else if (role === 'pan') put(k, roles.has('panFine') ? fine(pan) >> 8 : pan * 255);
+          else if (role === 'panFine') put(k, fine(pan) & 255);
+          else if (role === 'tilt') put(k, roles.has('tiltFine') ? fine(tilt) >> 8 : tilt * 255);
+          else if (role === 'tiltFine') put(k, fine(tilt) & 255);
+        });
+        break;
+      }
       case 'mover':
       case 'mover16': {
         const [pan, tilt] = aims[i] || [(f.panMin + f.panMax) / 2, (f.tiltMin + f.tiltMax) / 2];
@@ -268,7 +447,7 @@ export function buildUniverses(fixtures, colours, master = 1, identify = -1, aim
           } else put(k++, clamp(v, 0, 1) * 255);
         }
         put(k++, 255 * m);
-        order.forEach((c, n) => put(k + n, [r, g, b][c]));
+        order.forEach((c, n) => lamp(k + n, [r, g, b][c]));
         break;
       }
     }

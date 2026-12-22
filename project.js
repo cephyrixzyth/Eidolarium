@@ -9,6 +9,7 @@ import { validateSurfaces } from './control-surface.js';
 import { validateNowPlaying } from './now-playing.js';
 import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
+import { validateMoves } from './control-moves.js';
 import { validateFlow } from './show-flow.js';
 import { validateSchedule } from './schedule.js';
 import { cleanSceneParams } from './scene-params.js';
@@ -126,6 +127,7 @@ export async function readShow(text) {
   const nowPlaying = validateNowPlaying(data.nowPlaying);
   const surfaces = validateSurfaces(data.surfaces);
   const sequencer = validateSequencer(data.sequencer);
+  const moves = validateMoves(data.moves);
   const sceneParams = cleanSceneParams(data.sceneParams);
   const animations = validateAnimations(data.animations);
   const plan = validatePlan(data.plan);
@@ -167,6 +169,7 @@ export async function readShow(text) {
     nowPlaying,
     surfaces,
     sequencer,
+    moves,
     sceneParams,
     animations,
     plan,

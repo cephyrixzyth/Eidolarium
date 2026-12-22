@@ -4,9 +4,11 @@ import socket
 import sys
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import bridge  # noqa: E402
+import desk_input  # noqa: E402
 
 
 def packet(hours, minutes, seconds, frames, kind):
@@ -27,9 +29,9 @@ class ArtnetTimecodeTest(unittest.TestCase):
         probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.addCleanup(probe.close)
         probe.bind(("127.0.0.1", 0))
-        hub.timecode_in["enabled"] = True
-        hub.restart_timecode(0)
-        port = hub.timecode_sock.getsockname()[1]
+        with mock.patch.object(desk_input, "ARTNET_PORT", 0):
+            hub.configure({"timecode": {"artnet": True}})
+        port = hub.desk.socks["artnet"][0].getsockname()[1]
         probe.sendto(packet(10, 0, 5, 12, 3), ("127.0.0.1", port))
         for _ in range(100):
             if hub.timecode_version:
@@ -38,7 +40,7 @@ class ArtnetTimecodeTest(unittest.TestCase):
         self.assertEqual(hub.timecode_event(), {"kind": "timecode", "hours": 10, "minutes": 0, "seconds": 5, "frames": 12, "type": 3})
         self.assertTrue(hub.info()["timecode"]["last"].startswith("10:00:05:12 from 127.0.0.1"))
         hub.configure({"timecode": {"artnet": False}})
-        self.assertIsNone(hub.timecode_sock)
+        self.assertEqual(hub.desk.socks, {})
 
 
 if __name__ == "__main__":

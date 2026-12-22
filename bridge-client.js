@@ -4,14 +4,14 @@
 // file URL) it reports itself unavailable and does nothing else.
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
-const CONFIG_KEYS = /^(bridge|dmx|video)\.|^timecode\.artnet$|^tempo\.(source|djPlayer)$/;
+const CONFIG_KEYS = /^(bridge|dmx|video|desk)\.|^timecode\.artnet$|^tempo\.(source|djPlayer)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
 // The launcher notices a closed studio page within half a second.
 const FOLLOW_NOTICE_MS = 1500;
 export const REMOTE_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'miniMonitor', 'hud']);
 
-export function bridgeConfig(v) {
+export function bridgeConfig(v, universes = []) {
   return {
     osc: {
       enabled: v['bridge.oscEnabled'],
@@ -21,7 +21,8 @@ export function bridgeConfig(v) {
     },
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'] },
     pin: v['bridge.pin'],
-    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false },
+    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '' },
+    desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off' },
     timecode: { artnet: !!v['timecode.artnet'] },
     sync: {
       mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
@@ -99,7 +100,7 @@ export function routeCommand(cmd, api) {
   }
 }
 
-export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, program, notify = () => {}, fetchImpl = globalThis.fetch }) {
+export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, deskUniverses = () => [], program, notify = () => {}, fetchImpl = globalThis.fetch }) {
   let available = false,
     info = null,
     events = null,
@@ -153,7 +154,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     current.configPending = false;
     let next = null;
     try {
-      const r = await post('/api/config', JSON.stringify(bridgeConfig(settings.values())), 'application/json',
+      const r = await post('/api/config', JSON.stringify(bridgeConfig(settings.values(), deskUniverses())), 'application/json',
         { 'X-Eidolarium-Studio': current.token, 'X-Eidolarium-Config-Revision': String(++current.revision) }, current.abort.signal);
       if (r.ok) next = await r.json();
     } catch {}
@@ -227,6 +228,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       }
       if (msg?.kind === 'tempo') return onTempo(msg);
       if (msg?.kind === 'timecode') return onTimecode(msg);
+      if (msg?.kind === 'desk') return onDesk(msg);
       if (msg?.kind !== 'command' || !lead) return;
       if (msg.type === 'snapshot') return sendSnapshot(msg);
       const error = onCommand(msg);
@@ -312,6 +314,12 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     },
     // Raw access for the lights, projector and video panels.
     post,
+    /** Sends the settings again, for parts of them that are not in the settings store. */
+    refreshConfig() {
+      if (!session) return;
+      session.configPending = true;
+      pushConfig();
+    },
     // A small request that still goes out while the page is closing (bodies up to 64 KB).
     postKeepalive: (path, body, type) =>
       fetchImpl(path, { method: 'POST', headers: { ...HEADERS, 'Content-Type': type }, body, keepalive: true }),
