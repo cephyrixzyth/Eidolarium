@@ -138,3 +138,5 @@ The summary lists screen coverage, overlap, the darkest covered spot in lux and 
 Every number field in the plan accepts sums: type `40+40`, `*2` to double the current value, `/2` to halve it or `+-0.5` to take 0.5 off. Scroll over a focused field to step it, and hold Shift for finer steps.
 
 The lens classes are generic. Check the real projector's throw and lens shift chart before you rig.
+
+The flat sum covers one screen that every projector faces squarely. For slanted or curved surfaces, shadows, fold mirrors, trusses and a view from any seat, choose **Open as a 3D room** and go on with [Plan a room in 3D](plan.md).

@@ -862,7 +862,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       return { pos: l.pos, frame: [l.right, l.up, l.axis.map((v) => -v)], zoom: l.ratio * l.aspect, shift: [l.sx, l.sy], beams: false };
     }
     if (o.kind === 'camera') return { pos: o.pos, turn: o.turn, zoom: o.focal / 20.25, beams: false, who: o.id };
-    return { pos: [o.pos[0], o.pos[1] + o.eye, o.pos[2]], turn: o.turn, zoom: 24 / 20.25, near: 0.35, beams: false, who: o.id };
+    return { pos: [o.pos[0], o.pos[1] + o.eye, o.pos[2]], turn: o.turn, zoom: 18 / 20.25, near: 0.35, beams: false, who: o.id };
   };
   const shape = (o) => (o.kind === 'person' ? 16 / 9 : o.pxW / o.pxH);
   async function makeVideo(tell, check) {
