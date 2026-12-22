@@ -29,4 +29,4 @@ Each exposes a structure-specific control, speed, magnification and three colors
 
 ## Run the exhibition
 
-In **Cue list → Example shows**, choose **Kinetic Score**. Its six named cues move through water, birds, pendulums, cells, silk and a shell. The show specifies a UHD master, four cropped outputs, 12% overlap, a 4K30 network profile at 25 Mbps and a 250 ms target presentation delay. The receiver panel displays the negotiated result. [Download Kinetic Score](../examples/kinetic-score.eidolarium.json)
+Under **Start → Example shows**, choose **Kinetic Score**. Its six named cues move through water, birds, pendulums, cells, silk and a shell. The show specifies a UHD master, four cropped outputs, 12% overlap, a 4K30 network profile at 25 Mbps and a 250 ms target presentation delay. The receiver panel displays the negotiated result. [Download Kinetic Score](../examples/kinetic-score.eidolarium.json)

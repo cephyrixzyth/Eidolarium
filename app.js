@@ -73,6 +73,11 @@ import { mountVenue } from './venue-page.js';
 import { defaultVenue, usesVenue } from './venue-model.js';
 import { enhanceControls } from './param-controls.js';
 import { createControlHistory, labelOf } from './control-history.js';
+import { createGuide, mountFirstRun } from './first-run.js';
+import { mountHelpLine } from './help-line.js';
+import { mountStartWindow } from './start-window.js';
+import { STARTERS, blankShow, starterShow } from './starter-shows.js';
+import { venueTemplate } from './venue-templates.js';
 import { mountStageLayout, popOutButton } from './stage-layout.js';
 import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
@@ -167,7 +172,7 @@ import { createPerfHud, rendererName, scaledSize } from './perf-hud.js';
 import { mountBenchmark, pickScenes, runBenchmark } from './benchmark.js';
 import { mountLtcInput } from './ltc-input.js';
 import { createGamepad } from './gamepad.js';
-import { ACTIONS as KEY_ACTIONS, typingTarget } from './settings.js';
+import { ACTIONS as KEY_ACTIONS, keyLabel, typingTarget } from './settings.js';
 import { createCueHistory } from './cue-history.js';
 import { personalKey } from './account-client.js';
 import { mountAccount } from './account.js';
@@ -2881,6 +2886,110 @@ function navigate() {
   if (tab === 'workshop') workshop?.visit();
   else workshop?.leave();
 }
+// The Start window, the first-run checklist and the tour.
+let startWindow = null, firstRun = null, freshStudio = false;
+function mountStart(revisions, revisionsUi, restoreRevision) {
+  const guide = createGuide({
+    go(page) {
+      if ((location.hash.slice(1) || 'stage') === page) return;
+      return new Promise((resolve) => {
+        window.addEventListener('hashchange', () => requestAnimationFrame(resolve), { once: true });
+        location.hash = '#' + page;
+      });
+    },
+  });
+  // The three cues a new studio comes with are not the person's own.
+  const givenCues = freshStudio ? JSON.stringify(state.cues) : '';
+  let boundControls = 0;
+  perf?.onBindings((list) => (boundControls = list.length));
+  firstRun = mountFirstRun({
+    host: $('first-run-host'),
+    fresh: freshStudio,
+    guide,
+    notify,
+    openStart: () => startWindow.open('starters'),
+    status: () => ({
+      audio: $('audio-source').value,
+      outputs: projection.getSummary().open + (remote?.getConnectedCount() || 0) + (local?.presenting ? 1 : 0),
+      projection: projection.serialize(),
+      cues: JSON.stringify(state.cues) === givenCues ? 0 : state.cues.length,
+      mappings: boundControls + (midi?.mappingCount || 0),
+    }),
+  });
+  // The show that makes way is also kept as a checkpoint, so it is under Recent shows.
+  const keepCurrent = async () => {
+    if (state.cues.length || state.assets.length) await revisionsUi.checkpoint(true);
+  };
+  const openText = async (text) => {
+    const rev = ++showRevision;
+    await keepCurrent();
+    return openShow(text, rev);
+  };
+  const room = () => ({ projection: projection.serialize(), network: { ...state.network }, resolution: state.resolution });
+  startWindow = mountStartWindow({
+    settings,
+    revisions,
+    notify,
+    guide,
+    firstRun,
+    showName: () => $('show-name').value.trim() || 'Studio session',
+    hasPrevious: () => !$('recover').hidden,
+    actions: {
+      blank: () => openText(JSON.stringify(blankShow(room()))),
+      async starter(id) {
+        if (!(await openText(JSON.stringify(starterShow(id, room()))))) return false;
+        const { name, bpm } = STARTERS.find((s) => s.id === id);
+        if (settings.get('tempo.source') === 'tap') settings.set('tempo.bpm', bpm);
+        if (!state.playing) togglePlay();
+        takeCue(0, 0);
+        notify(name + ' is playing' + (state.blackout ? ', but blackout is on' : '') + '. Its cues are on the Cue list.');
+      },
+      async example(id) {
+        const response = await fetch('examples/' + encodeURIComponent(id) + '.eidolarium.json');
+        if (!response.ok) throw Error('The example show could not be loaded.');
+        return openText(await response.text());
+      },
+      async recent(id) {
+        const text = await revisions.text(id);
+        await keepCurrent();
+        return restoreRevision(text);
+      },
+      venue(id) {
+        projection.restore(venueTemplate(id));
+        if (mappingHistory.track(mappingState(projection.serialize()))) syncMappingUndo();
+        outputSummary();
+        changed();
+        location.hash = '#mapping';
+        notify('Applied the venue layout. Drag its surfaces to fit your room, or press Undo to go back.');
+      },
+      openFile: () => void $('show-file').click(),
+      restorePrevious: () => void $('recover').click(),
+    },
+  });
+  // A way in from the Projection page, beside the arrangement.
+  const venues = document.createElement('button');
+  venues.type = 'button';
+  venues.id = 'venue-layouts';
+  venues.className = 'secondary';
+  venues.textContent = 'Venue layouts…';
+  venues.title = 'Start from a mapping for a festival, club, arena, immersive room, stacked cubes or a building front';
+  venues.onclick = () => startWindow.open('venues');
+  $('mapping-page').querySelector('.mp-layout-fields')?.append(venues);
+}
+// What the help line knows beyond a control's own label.
+const HELP_KEYS = { '#blackout': 'blackout', '#play': 'togglePlay', '#still': 'still', '#cue-next': 'nextCue', '#cue-cut': 'cutCue', '#cue-back': 'prevCue', '#open-output': 'openOutput' };
+function mountHelp() {
+  const items = new Map(SETTING_SECTIONS.flatMap((s) => s.items).map((item) => ['setting-' + item.key.replace('.', '-'), item.help]));
+  mountHelpLine({
+    settings,
+    settingHelp: (el) => items.get(el.id) || '',
+    shortcut(el) {
+      const id = Object.entries(HELP_KEYS).find(([selector]) => el.matches(selector))?.[1];
+      const code = id && settings.get('keys.enabled') && settings.get('keys.' + id);
+      return code ? keyLabel(code) : '';
+    },
+  });
+}
 async function restore(raw, rev) {
   const show = await readShow(raw);
   if (rev !== showRevision) return false;
@@ -3296,19 +3405,8 @@ function bind() {
   $('import').onclick = () => $('preset-file').click();
   bindFile($('preset-file'), loadPreset);
   $('save').onclick = () => exportShow().catch((e) => notify('Export failed. ' + e.message));
-  $('cue-example').onchange = async () => {
-    const field = $('cue-example'), id = field.value;
-    if (!id) return;
-    field.value = '';
-    const rev = ++showRevision;
-    try {
-      const response = await fetch('examples/' + encodeURIComponent(id) + '.eidolarium.json');
-      if (!response.ok) throw Error('The example show could not be loaded.');
-      await openShow(await response.text(), rev);
-    } catch (e) {
-      if (rev === showRevision) notify(e.message);
-    }
-  };
+  $('cue-example').onclick = () => startWindow?.open('starters');
+  $('start-open').onclick = () => startWindow?.open();
   $('open').onclick = () => $('show-file').click();
   bindFile($('show-file'), async (file, rev) => {
     if (await isZip(file)) return openPackage(file, rev);
@@ -3337,23 +3435,26 @@ function bind() {
       }
     },
   });
-  mountRevisions({
+  const revisions = createRevisions({ store: snapshotStore, key: personalKey('eidolarium.revisions.v1') });
+  const restoreRevision = async (text) => {
+    const rev = ++showRevision;
+    try {
+      return await openShow(text, rev);
+    } catch (e) {
+      if (rev === showRevision) notify('The revision could not be opened. ' + e.message);
+      return false;
+    }
+  };
+  const revisionsUi = mountRevisions({
     button: $('revisions-open'),
-    revisions: createRevisions({ store: snapshotStore, key: personalKey('eidolarium.revisions.v1') }),
+    revisions,
     showText: () => JSON.stringify(showObject()),
     showName: () => $('show-name').value.trim() || 'Studio session',
-    async restore(text) {
-      const rev = ++showRevision;
-      try {
-        return await openShow(text, rev);
-      } catch (e) {
-        if (rev === showRevision) notify('The revision could not be opened. ' + e.message);
-        return false;
-      }
-    },
+    restore: restoreRevision,
     notify,
     settings,
   });
+  mountStart(revisions, revisionsUi, restoreRevision);
   $('recover').onclick = async () => {
     const copy = autosave.recovery();
     if (!copy) return syncRecovery();
@@ -3634,6 +3735,7 @@ function resumeAfterCrash() {
     if (!!live.blackout !== state.blackout) blackout();
     if (!!live.playing !== state.playing) togglePlay();
     notify('Eidolarium closed unexpectedly. Resumed ' + (live.cueIndex >= 0 ? 'cue ' + (live.cueIndex + 1) : 'the live scene') + ' where it was.');
+    return true;
   } catch (e) {
     notify('Could not resume after the unexpected close. ' + e.message);
   }
@@ -4469,8 +4571,9 @@ async function start() {
   clearTimeout(saveTimer);
   autosave.settle(JSON.stringify(showObject()));
   syncRecovery();
+  freshStudio = !stored && !link && !boot.safe;
   bind();
-  if (!boot.safe) resumeAfterCrash();
+  const resumed = !boot.safe && resumeAfterCrash();
   scriptsReady = true;
   openedShowScripts(!boot.safe);
   if (!boot.safe && state.flow.startup && cueIndex < 0 && state.cues.length && !presence.others()) {
@@ -4493,6 +4596,9 @@ async function start() {
   else if (rigImport === 'failed') notify('Could not apply the rig file. Check browser storage and try importing again.');
   else if (rigImport === 'partial') notify('Rig import failed and some previous settings could not be restored. Check the rig before going live.');
   mountStageLayout({ page: $('stage-page'), notify });
+  // Above the layout bar and the panels it arranges.
+  $('stage-page').prepend($('first-run-host'));
+  mountHelp();
   {
     const cuePanel = document.querySelector('#cues-page > .cue-panel');
     const pop = popOutButton(cuePanel, 'Cue list', notify);
@@ -4501,6 +4607,9 @@ async function start() {
   }
   if (link) await followLink(link).catch((e) => notify('The link could not be followed. ' + e.message));
   if (isLookLink(location.hash)) openLookLink();
+  // Never over a running show: a crash recovery, a link, a start-up cue or a second tab.
+  if (settings.get('startup.window') === 'always' && !resumed && !link && !boot.safe && cueIndex < 0 && !isLookLink(location.hash) && !presence.others())
+    startWindow.open();
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
 }
@@ -4579,6 +4688,7 @@ function quickFindEntries() {
     run: go(link.dataset.page),
   }));
   const actions = KEY_ACTIONS.map(([id, label]) => ({ kind: 'action', label, weight: 1, run: () => local.run(id) }));
+  actions.push({ kind: 'action', label: 'Start window', search: 'starter example recent blank show venue layout tour checklist', weight: 1, run: () => setTimeout(() => startWindow?.open()) });
   const settingsRows = SETTING_SECTIONS.flatMap((section) =>
     section.items
       .filter((item) => item.type !== 'hidden')
