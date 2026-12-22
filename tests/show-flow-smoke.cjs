@@ -6,7 +6,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const { waitForStudio } = require('./readiness.cjs');
+const { savedShow, waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const remotePort = 20000 + Math.floor(Math.random() * 20000);
 
@@ -23,8 +23,7 @@ const remotePort = 20000 + Math.floor(Math.random() * 20000);
     await p.evaluate(() => (location.hash = '#cues'));
     const rows = p.locator('.cue-row');
     const saved = async () => {
-      await p.waitForTimeout(700); // Edits are saved a moment after the last one.
-      return p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')));
+      return savedShow(p);
     };
     const active = () => p.evaluate(() => [...document.querySelectorAll('.cue-row')].findIndex((r) => r.classList.contains('active')));
     const status = (re) => p.waitForFunction((t) => new RegExp(t).test(document.querySelector('#cue-status').textContent), re, { timeout: 30000 });

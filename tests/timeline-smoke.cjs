@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const { waitForStudio } = require('./readiness.cjs');
+const { savedShow, waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 // 32 seconds at 120 BPM: a kick on every beat, and a loud lead in the middle half.
@@ -57,8 +57,7 @@ function songFile() {
     await p.evaluate(() => (location.hash = '#cues'));
     const active = () => p.evaluate(() => [...document.querySelectorAll('.cue-row')].findIndex((r) => r.classList.contains('active')));
     const show = async () => {
-      await p.waitForTimeout(600);
-      return p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')));
+      return savedShow(p);
     };
     await p.setInputFiles('#import-markers-file', {
       name: 'cues.csv', mimeType: 'text/csv',
