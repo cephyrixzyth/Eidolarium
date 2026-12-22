@@ -87,7 +87,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -475,10 +475,25 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'studios',
+    title: 'Linked studios',
+    description:
+      'Run several computers as one show, or keep a second one ready as a backup. One is the lead; the others copy its cue, scene, play, freeze, blackout and sliders. Turn on the phone remote on the followers: the lead uses its address and PIN.',
+    items: [
+      { key: 'studios.role', label: 'This studio', type: 'select', default: 'off',
+        options: [['off', 'Works alone'], ['lead', 'Leads the others'], ['follow', 'Follows the lead'], ['backup', 'Stands by as a backup (dark until the lead fails)']] },
+      { key: 'studios.addresses', label: 'Other studios', type: 'text', default: '', max: 1000, placeholder: '192.168.1.21:4864, 192.168.1.22:4864',
+        help: 'For the lead: the remote addresses of the others, with commas between them.' },
+      { key: 'studios.pin', label: 'Their PIN', type: 'text', default: '', max: 12, pattern: /^(\d{4,12})?$/, placeholder: '4 to 12 digits', invalid: 'A PIN has 4 to 12 digits.',
+        help: 'For the lead. Give the others the same Remote PIN, or it changes each time they start.' },
+      { key: 'studios.takeover', label: 'A backup takes over after', type: 'number', unit: 's', min: 2, max: 120, step: 1, default: 5, help: 'Seconds without a word from the lead.' },
+    ],
+  },
+  {
     id: 'stream',
     title: 'Live streaming',
     description:
-      'Send the program with the selected sound input to YouTube, Twitch, a church or venue server, OBS or MediaMTX. Go live is on the Stage page under Program recording. RTMP and SRT need ffmpeg on this computer; WHIP streams straight from the browser.',
+      'Send the program with the selected sound input to YouTube, Twitch, a church or venue server, OBS or MediaMTX. Go live is on the Live stage under Program recording. RTMP and SRT need ffmpeg on this computer; WHIP streams straight from the browser.',
     items: [
       { key: 'stream.kind', label: 'Stream over', type: 'select', default: 'rtmp',
         options: [['rtmp', 'RTMP (YouTube, Twitch, Facebook)'], ['srt', 'SRT'], ['whip', 'WHIP (WebRTC, under a second late)']] },

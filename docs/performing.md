@@ -315,6 +315,14 @@ To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Sen
 
 *Settings › Stills and recording* adds a **format** (automatic WebM, VP9, AV1 or MP4 H.264 where the browser can encode it, falling back to automatic otherwise), a **recording size** (program, half, 720p, 1080p or 2160p height) and a **file name pattern** with an optional date and time.
 
+**Render PNG** in the Workshop has a **Still quality**: *Smooth* draws at twice the size and averages it down, and *16-bit PNG* keeps the finer steps for grading in Photoshop or Affinity.
+
+## Sharing a look
+
+**Copy link** in the Preset library and in the Workshop copies an address that holds the whole look after its `#`. No server ever sees that part. Whoever opens it is asked before the look joins their show. The link starts with your own studio's address; someone whose Eidolarium runs elsewhere puts everything from `#look=` behind theirs. Video clips are not included, and a look with embedded images is too large: send those with **Export artwork**.
+
+**Save as web page** in the ISF shader layer makes one HTML file that plays the shader in any browser, for a website or an `<iframe>`. Sound and the layer below are missing there. **Download .fs** gives the ISF file for other VJ software.
+
 ## Live streaming
 
 **Go live**, next to *Record program* on the Live stage, sends the program and the selected sound input to a streaming service. Fill in *Settings › Live streaming* first:

@@ -2526,6 +2526,60 @@
    "default": "0"
   },
   {
+   "key": "studios.role",
+   "section": "Linked studios",
+   "label": "This studio",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Works alone"
+    ],
+    [
+     "lead",
+     "Leads the others"
+    ],
+    [
+     "follow",
+     "Follows the lead"
+    ],
+    [
+     "backup",
+     "Stands by as a backup (dark until the lead fails)"
+    ]
+   ],
+   "default": "off"
+  },
+  {
+   "key": "studios.addresses",
+   "section": "Linked studios",
+   "label": "Other studios",
+   "type": "text",
+   "max": 1000,
+   "default": "",
+   "help": "For the lead: the remote addresses of the others, with commas between them."
+  },
+  {
+   "key": "studios.pin",
+   "section": "Linked studios",
+   "label": "Their PIN",
+   "type": "text",
+   "max": 12,
+   "default": "",
+   "help": "For the lead. Give the others the same Remote PIN, or it changes each time they start."
+  },
+  {
+   "key": "studios.takeover",
+   "section": "Linked studios",
+   "label": "A backup takes over after",
+   "type": "number",
+   "min": 2,
+   "max": 120,
+   "unit": "s",
+   "default": 5,
+   "help": "Seconds without a word from the lead."
+  },
+  {
    "key": "stream.kind",
    "section": "Live streaming",
    "label": "Stream over",

@@ -95,6 +95,8 @@ import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
+import { askToAdd, isLookLink, readLook } from './look-link.js';
+import { createLinkedStudios } from './linked-studios.js';
 import { answerPhone } from './phone-camera.js';
 import { createStreamOut, mountStreamButton } from './stream-out.js';
 import { receivePhoneMedia, stillToVideo } from './phone-media.js';
@@ -806,7 +808,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, body, lights, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -2249,6 +2251,7 @@ function changeOverlay(index, patch) {
   overlaysUi?.render();
 }
 function runCueSends(cue, index) {
+  if (linked?.dark) return;
   for (const send of cue.sends || []) sendCueMessage(send, index);
   if (cue.sound && isGrouped(state.cues, index)) cueSounds.also(cue.sound);
 }
@@ -2940,6 +2943,19 @@ function applyShow(show) {
   // Tells automation (tools/run-through.cjs) that another show is open now.
   document.documentElement.dataset.show = String(Number(document.documentElement.dataset.show || 0) + 1);
 }
+// A look somebody shared as a link (look-link.js).
+async function openLookLink() {
+  const link = location.hash;
+  history.replaceState(null, '', '#stage');
+  navigate();
+  try {
+    const doc = await readLook(link);
+    if (!(await askToAdd(doc))) return;
+    await loadPreset(new File([JSON.stringify(doc)], 'look.eidolart'), showRevision);
+  } catch (e) {
+    notify(e.message);
+  }
+}
 async function loadPreset(file, rev) {
   const ext = file.name.split('.').pop().toLowerCase();
   let kind = {
@@ -3479,7 +3495,7 @@ function bind() {
     syncStems();
   };
   // Keyboard shortcuts are configurable and handled in local-stage.js.
-  window.addEventListener('hashchange', navigate);
+  window.addEventListener('hashchange', () => (isLookLink(location.hash) ? openLookLink() : navigate()));
   window.addEventListener('storage', (e) => {
     if (e.key === null || e.key.startsWith(storageKey + ':')) syncRecovery();
     if (
@@ -3603,7 +3619,8 @@ const sideParts = [
   ['Recording', () => recording?.render()],
   ['Live streaming', (stamp) => streamOut?.frame(stamp)],
   ['Video sharing', (stamp) => videoShare?.frame(stamp)],
-  ['Lights', () => lights?.frame(performance.now())],
+  // A backup in waiting leaves the lights to the lead.
+  ['Lights', () => linked?.dark || lights?.frame(performance.now())],
   ['Body tracking', (stamp) => body?.tick(stamp)],
 ].map(([name, run]) => ({ name, run, wait: 0, retryAt: 0 }));
 function runSideParts(stamp) {
@@ -3680,14 +3697,15 @@ function animate(stamp) {
         mixer.active.controls = { ...state.controls };
         modulated = false;
       }
-      if (local.frozen) mixer.display(state.blackout);
-      else mixer.render(time, dt, a, state.blackout);
-      perf.composite(time, a, state.blackout, local.frozen, stamp);
+      const dark = state.blackout || Boolean(linked?.dark);
+      if (local.frozen) mixer.display(dark);
+      else mixer.render(time, dt, a, dark);
+      perf.composite(time, a, dark, local.frozen, stamp);
       clipPlayer.setFrozen(local.frozen);
-      clipPlayer.draw(preview, state.clipGrid, { black: state.blackout, now: stamp });
-      masterFx?.apply(state.blackout, time, a);
-      local.postProcess(state.blackout);
-      perf.limit(state.blackout, stamp);
+      clipPlayer.draw(preview, state.clipGrid, { black: dark, now: stamp });
+      masterFx?.apply(dark, time, a);
+      local.postProcess(dark);
+      perf.limit(dark, stamp);
       dirty = false;
     }
     if (skipFailedCue) {
@@ -4449,6 +4467,7 @@ async function start() {
     cuePanel.querySelector('.panel-title').append(pop);
   }
   if (link) await followLink(link).catch((e) => notify('The link could not be followed. ' + e.message));
+  if (isLookLink(location.hash)) openLookLink();
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
 }
@@ -4484,6 +4503,7 @@ function bridgeState() {
     cues: state.cues.slice(0, 99).map(cueName),
     playing: state.playing,
     blackout: state.blackout,
+    standby: Boolean(linked?.dark),
     frozen: local.frozen,
     bpm: Math.round(v['tempo.bpm'] * 10) / 10,
     autopilot: v['tempo.autopilot'],
@@ -4752,6 +4772,11 @@ function mountConnections() {
       }).catch((e) => notify('Could not add ' + cmd.name + ' from the phone. ' + e.message));
       return '';
     },
+    follow: (cmd) => linked?.receive(cmd) ?? 'Not ready.',
+    followShow(cmd) {
+      linked?.receiveShow(cmd);
+      return '';
+    },
     phoneCamera(cmd) {
       answerPhone(cmd, { post: bridge.post, notify }).catch((e) => notify('A phone camera could not connect. ' + e.message));
       return '';
@@ -4813,6 +4838,48 @@ function mountConnections() {
     program: preview,
     region: (which) => (which === 'all' ? null : projection.sourceRegion(which === 'selected' ? undefined : Number(which) - 1)),
   });
+  linked = createLinkedStudios({
+    settings,
+    bridge,
+    notify,
+    announce,
+    onDark: () => (dirty = true),
+    async packShow() {
+      persist();
+      const text = JSON.stringify(showObject());
+      return (await packShow(text, [...collectHashes([text])], getClipRecord)).blob;
+    },
+    openShow: (blob) => openPackage(blob, ++showRevision),
+    studio: {
+      state: () => ({ show: $('show-name').value, cueIndex, sceneId: state.scene, playing: state.playing, blackout: state.blackout, frozen: local.frozen, controls: bridgeState().controls }),
+      takeCue: (index) => {
+        if (!state.cues[index]) return 'There is no cue ' + (index + 1) + ' here.';
+        takeCue(index);
+        return '';
+      },
+      takeScene(id) {
+        const scene = sceneById(id);
+        if (!scene) return 'The lead shows a scene that is not here.';
+        selectScene(scene, DEFAULTS, state.fade);
+        stopSequence();
+        return '';
+      },
+      toggle: (what) => (what === 'playing' ? togglePlay() : what === 'blackout' ? blackout() : local.run('freeze')),
+      setControl(id, value) {
+        const t = PERF_TARGET.get(id);
+        if (t) perf.applyTarget(id, t.min + (t.max - t.min) * value);
+      },
+      setMacro: (index, value) => perf.setMacro(index, value),
+      setTempo: api.setTempo,
+    },
+  });
+  const studiosPanel = addSettingsPanel(host, {
+    id: 'studio-links',
+    title: 'Studios right now',
+    description: 'Who follows, what they show, and whether a backup is waiting.',
+    before: 'studios',
+  });
+  linked.mount(studiosPanel.content);
   let streamButton = null;
   streamOut = createStreamOut({ settings, bridge, getCanvas: () => preview, input: signal, notify, onChange: () => streamButton?.show() });
   streamButton = mountStreamButton({
