@@ -20,6 +20,7 @@ import { validateSchedule } from './schedule.js';
 import { cleanSceneParams } from './scene-params.js';
 import { validateAnimations } from './param-animation.js';
 import { validatePlan } from './plan-model.js';
+import { validateVenue } from './venue-model.js';
 import { PRESETS } from './synth.js';
 import { DISTANCE_PRESET } from './distance-field.js';
 export const BUILTINS = [...PRESETS, DISTANCE_PRESET];
@@ -141,6 +142,7 @@ export async function readShow(text) {
   const sceneParams = cleanSceneParams(data.sceneParams);
   const animations = validateAnimations(data.animations);
   const plan = validatePlan(data.plan);
+  const venue = validateVenue(data.venue);
   const flow = validateFlow(data.flow);
   const schedule = validateSchedule(data.schedule);
   const cues = data.cues.map((c) => {
@@ -188,6 +190,7 @@ export async function readShow(text) {
     sceneParams,
     animations,
     plan,
+    venue,
     flow,
     schedule,
     clockOrigin,
