@@ -15,6 +15,8 @@ export const ENGINES = {
   kinetics: { title: 'Kinetic systems', load: () => import('./kinetic-lab.js').then((m) => m.kineticLab) },
   shader: { title: 'ISF shader', load: () => import('./shader-lab.js').then((m) => m.shaderLab) },
   media: { title: 'Media & sprites', load: () => import('./media-lab.js').then((m) => m.mediaLab) },
+  vector: { title: 'Line art', load: () => import('./vector-lab.js').then((m) => m.vectorLab) },
+  solid: { title: '3D objects and text', load: () => import('./solid-lab.js').then((m) => m.solidLab) },
   library: { title: 'Scene library', load: () => import('./library-lab.js').then((m) => m.libraryLab) },
 };
 export const BLENDS = [
