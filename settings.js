@@ -87,7 +87,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -437,6 +437,8 @@ export const SECTIONS = [
       { key: 'ui.miniCorner', label: 'Mini monitor position', type: 'select', default: 'bottom-right',
         options: [['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'], ['top-right', 'Top right'], ['top-left', 'Top left']] },
       { key: 'ui.miniSize', label: 'Mini monitor width', type: 'number', unit: 'px', min: 160, max: 640, step: 10, default: 280 },
+      { key: 'ui.offline', label: 'Keep a copy for offline use', type: 'bool', default: false,
+        help: 'Stores the studio’s files in this browser as you use them, so it opens when the server can’t be reached. Presets and effects you never opened are not in the copy.' },
       { key: 'ui.confirmClose', label: 'Ask before closing a live studio', type: 'bool', default: true,
         help: 'When output windows, network receivers or a recording are running, closing or reloading the studio asks first.' },
       { key: 'ui.reduceMotion', label: 'Reduce interface animation', type: 'select', default: 'auto',
@@ -470,6 +472,40 @@ export const SECTIONS = [
         options: [['24', '24 fps'], ['25', '25 fps'], ['30', '30 fps'], ['50', '50 fps'], ['60', '60 fps']] },
       { key: 'capture.recordBitrate', label: 'Recording quality', type: 'select', default: '0',
         options: [['0', 'Browser default'], ['4', '4 Mbit/s'], ['8', '8 Mbit/s'], ['16', '16 Mbit/s'], ['32', '32 Mbit/s'], ['64', '64 Mbit/s']] },
+    ],
+  },
+  {
+    id: 'studios',
+    title: 'Linked studios',
+    description:
+      'Run several computers as one show, or keep a second one ready as a backup. One is the lead; the others copy its cue, scene, play, freeze, blackout and sliders. Turn on the phone remote on the followers: the lead uses its address and PIN.',
+    items: [
+      { key: 'studios.role', label: 'This studio', type: 'select', default: 'off',
+        options: [['off', 'Works alone'], ['lead', 'Leads the others'], ['follow', 'Follows the lead'], ['backup', 'Stands by as a backup (dark until the lead fails)']] },
+      { key: 'studios.addresses', label: 'Other studios', type: 'text', default: '', max: 1000, placeholder: '192.168.1.21:4864, 192.168.1.22:4864',
+        help: 'For the lead: the remote addresses of the others, with commas between them.' },
+      { key: 'studios.pin', label: 'Their PIN', type: 'text', default: '', max: 12, pattern: /^(\d{4,12})?$/, placeholder: '4 to 12 digits', invalid: 'A PIN has 4 to 12 digits.',
+        help: 'For the lead. Give the others the same Remote PIN, or it changes each time they start.' },
+      { key: 'studios.takeover', label: 'A backup takes over after', type: 'number', unit: 's', min: 2, max: 120, step: 1, default: 5, help: 'Seconds without a word from the lead.' },
+    ],
+  },
+  {
+    id: 'stream',
+    title: 'Live streaming',
+    description:
+      'Send the program with the selected sound input to YouTube, Twitch, a church or venue server, OBS or MediaMTX. Go live is on the Live stage under Program recording. RTMP and SRT need ffmpeg on this computer; WHIP streams straight from the browser.',
+    items: [
+      { key: 'stream.kind', label: 'Stream over', type: 'select', default: 'rtmp',
+        options: [['rtmp', 'RTMP (YouTube, Twitch, Facebook)'], ['srt', 'SRT'], ['whip', 'WHIP (WebRTC, under a second late)']] },
+      { key: 'stream.url', label: 'Server address', type: 'text', default: '', max: 1000, placeholder: 'rtmp://a.rtmp.youtube.com/live2' },
+      { key: 'stream.key', label: 'Stream key', type: 'text', default: '', max: 500, placeholder: 'From your streaming service',
+        help: 'Kept in this browser, never in the show file. Anyone with the key can stream to your channel.' },
+      { key: 'stream.size', label: 'Picture width', type: 'select', default: '1280',
+        options: [['854', '854'], ['1280', '1280'], ['1920', '1920'], ['2560', '2560'], ['3840', '3840']] },
+      { key: 'stream.fps', label: 'Stream frame rate', type: 'select', default: '30', options: [['25', '25 fps'], ['30', '30 fps'], ['50', '50 fps'], ['60', '60 fps']] },
+      { key: 'stream.kbps', label: 'Stream quality', type: 'select', default: '4500',
+        options: [['1500', '1.5 Mbit/s'], ['3000', '3 Mbit/s'], ['4500', '4.5 Mbit/s'], ['6000', '6 Mbit/s'], ['9000', '9 Mbit/s'], ['15000', '15 Mbit/s']],
+        help: 'Stay under two thirds of what your line can upload.' },
     ],
   },
   {
@@ -507,6 +543,8 @@ export const SECTIONS = [
       { key: 'bridge.oscOutPort', label: 'OSC feedback port', type: 'number', min: 1, max: 65535, step: 1, default: 9001 },
       { key: 'bridge.remoteEnabled', label: 'Phone and tablet remote', type: 'bool', default: false,
         help: 'Opens a control page for devices on the same network. Anyone on the network who knows the PIN can run the show.' },
+      { key: 'bridge.remoteSecure', label: 'Secure remote (HTTPS)', type: 'bool', default: false,
+        help: 'Needed for the phone camera, and for tilt and compass on iPhone. The phone warns once about the certificate; docs/control-bridge.md shows how to trust it.' },
       { key: 'bridge.remotePort', label: 'Remote port', type: 'number', min: 1024, max: 65535, step: 1, default: 4864 },
       { key: 'bridge.pin', label: 'Remote PIN', type: 'text', default: '', max: 12, pattern: /^(\d{4,12})?$/,
         placeholder: 'Blank uses a new PIN each launch', invalid: 'Use 4 to 12 digits.' },
@@ -590,6 +628,8 @@ export const SECTIONS = [
       { key: 'video.ndi', label: 'Share over NDI', type: 'bool', default: false },
       { key: 'video.spout', label: 'Share over Spout (Windows)', type: 'bool', default: false },
       { key: 'video.syphon', label: 'Share over Syphon (macOS)', type: 'bool', default: false },
+      { key: 'video.webcam', label: 'Virtual camera', type: 'bool', default: false,
+        help: 'Zoom, Teams, OBS and browsers can choose the program as a camera. Needs the pyvirtualcam module and OBS Studio’s virtual camera (v4l2loopback on Linux).' },
       { key: 'video.name', label: 'Source name', type: 'text', default: 'Eidolarium', max: 63,
         help: 'The name other apps list for this picture.' },
       { key: 'video.size', label: 'Picture size', type: 'select', default: '1280',
@@ -672,6 +712,21 @@ export const SECTIONS = [
         help: 'Macro and show numbers take the cue with that number. The keys space, B and F are next cue, blackout and freeze.' },
       { key: 'desk.tracking', label: 'Tracking', type: 'select', default: 'off',
         options: [['off', 'Off'], ['psn', 'PosiStageNet (stage trackers)'], ['tuio', 'TUIO (touch tables, reacTIVision)']] },
+    ],
+  },
+  {
+    id: 'alerts',
+    title: 'Alerts',
+    description: 'For installations: a message to your phone or chat when the studio page closes or stops responding, an output window closes, the picture runs slowly or the sound stops, and again when it is over. Sent by the launcher, so it works while the page is stuck. Needs launch.py.',
+    items: [
+      { key: 'alerts.kind', label: 'Send through', type: 'select', default: 'json',
+        options: [['json', 'A web address (JSON)'], ['ntfy', 'ntfy'], ['discord', 'Discord'], ['slack', 'Slack'], ['telegram', 'Telegram']] },
+      { key: 'alerts.url', label: 'Address', type: 'text', default: '', max: 500, pattern: /^(https?:\/\/\S+)?$/, placeholder: 'Blank for off', invalid: 'Enter an address starting with http:// or https://.',
+        help: 'The web hook of your channel, https://ntfy.sh/your-topic, or https://api.telegram.org/bot<token>/sendMessage. Anyone with it can post there. Kept in this browser as plain text, and included when you export settings.' },
+      { key: 'alerts.chat', label: 'Telegram chat id', type: 'text', default: '', max: 80 },
+      { key: 'alerts.name', label: 'Name of this installation', type: 'text', default: '', max: 80, placeholder: 'For example: Lobby wall' },
+      { key: 'alerts.fps', label: 'Tell me below', type: 'number', unit: 'fps', min: 0, max: 240, step: 1, default: 20, help: 'After 30 seconds of a slower picture. 0 for never.' },
+      { key: 'alerts.silence', label: 'Tell me after silence of', type: 'number', unit: 'min', min: 0, max: 1440, step: 1, default: 0, help: '0 for never.' },
     ],
   },
   {

@@ -14,8 +14,10 @@ and the others keep working.
 """
 import ctypes
 import ctypes.util
+import json
 import os
 import pathlib
+import re
 import sys
 import threading
 import time
@@ -92,6 +94,34 @@ def ndi_library_candidates():
         found = ctypes.util.find_library("ndi")
         if found:
             yield found
+
+
+def use_discovery_server(address, folder, env=os.environ, home=None):
+    """Point the NDI library at a discovery server, for networks where devices
+    can't find each other. The person's other NDI settings are kept. Must run
+    before the library is loaded. Returns the file written."""
+    names = [part.strip() for part in address.split(",") if part.strip()]
+    if not names or any(not re.fullmatch(r"[A-Za-z0-9.\-]+(:\d{1,5})?|\[[0-9A-Fa-f:]+\](:\d{1,5})?", n) for n in names):
+        raise ValueError("Enter the discovery server's address, such as 10.0.0.5 or 10.0.0.5:5959.")
+    own = pathlib.Path(env.get("NDI_CONFIG_DIR") or pathlib.Path(home or pathlib.Path.home()) / ".ndi") / "ndi-config.v1.json"
+    try:
+        config = json.loads(own.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        config = {}
+    config = config if isinstance(config, dict) else {}
+    ndi = config.setdefault("ndi", {})
+    if not isinstance(ndi, dict):
+        ndi = config["ndi"] = {}
+    networks = ndi.setdefault("networks", {})
+    if not isinstance(networks, dict):
+        networks = ndi["networks"] = {}
+    networks["discovery"] = ",".join(names)
+    folder = pathlib.Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "ndi-config.v1.json"
+    path.write_text(json.dumps(config, indent=1), encoding="utf-8")
+    env["NDI_CONFIG_DIR"] = str(folder)
+    return path
 
 
 def load_ndi():
@@ -324,11 +354,71 @@ class SyphonOutput:
         self.size = (0, 0)
 
 
+class WebcamOutput:
+    """The program as a camera other apps can choose (Zoom, Teams, OBS, a browser)."""
+
+    label = "Virtual camera"
+
+    def __init__(self, module=None):
+        self.module = module
+        self.np = None
+        self.sender = None
+        self.shape = None
+        self.tried = -60.0
+        self.error = ""
+        self.receivers = 0
+
+    def available(self):
+        if self.module is None:
+            try:
+                import pyvirtualcam  # type: ignore
+                self.module = pyvirtualcam
+            except Exception:
+                self.error = "The virtual camera needs the pyvirtualcam module: run  py -3 -m pip install pyvirtualcam  and restart Eidolarium."
+                return False
+        return True
+
+    def open(self, name):
+        # The camera needs a picture size, so it opens with the first frame.
+        return self.available()
+
+    def send(self, frame, width, height, fps):
+        if self.module is None:
+            return
+        shape = (width, height, fps)
+        if self.shape != shape:
+            self.close()
+            if time.monotonic() - self.tried < 5:
+                return
+            try:
+                self.sender = self.module.Camera(width=width, height=height, fps=fps)
+            except Exception as exc:
+                self.tried = time.monotonic()
+                self.error = ("The virtual camera could not start (%s). It needs OBS Studio's virtual camera on Windows "
+                              "and macOS, or v4l2loopback on Linux." % exc)
+                return
+            self.shape, self.error, self.tried = shape, "", -60.0
+        if self.np is None:
+            import numpy  # type: ignore  # Comes with pyvirtualcam.
+            self.np = numpy
+        picture = self.np.frombuffer(frame, dtype=self.np.uint8).reshape(height, width, 4)
+        self.sender.send(self.np.ascontiguousarray(picture[:, :, :3]))
+
+    def close(self):
+        if self.sender:
+            try:
+                self.sender.close()
+            except Exception:
+                pass
+        self.sender = None
+        self.shape = None
+
+
 class VideoOut:
     """Keeps the newest frame and hands it to every enabled output on one thread."""
 
     def __init__(self, outputs=None):
-        self.outputs = outputs or {"ndi": NdiOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput()}
+        self.outputs = outputs or {"ndi": NdiOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput(), "webcam": WebcamOutput()}
         self.enabled = {k: False for k in self.outputs}
         self.name = "Eidolarium"
         self.cond = threading.Condition()

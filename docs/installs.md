@@ -1,0 +1,71 @@
+# Installations, kiosks and scripts
+
+For a lobby wall, a museum room or a signage screen that should start by itself, keep running and tell you when it does not. Everything here needs `launch.py`.
+
+## Start on a show
+
+```
+python3 launch.py --show lobby.zip                 opens the studio on that show and plays from cue 1
+python3 launch.py --show lobby.zip --kiosk         the program alone, full screen
+python3 launch.py --show lobby.zip --kiosk --start-at-login
+```
+
+- `--show` takes a show file or an exported show package with its clips. It is read again at every start, so replacing the file changes the show. The show saved in the browser is not touched, and nothing is saved while the show from the file is open.
+- `--kiosk` needs Chrome, Edge or Chromium. It uses its own browser profile and opens the window again when it closes. Set `EIDOLARIUM_BROWSER` to use another browser. Hold Esc for two seconds to leave the program and reach the studio.
+- `--start-at-login` writes a start-up entry for your user account with the same options (the Startup folder on Windows, a LaunchAgent on macOS, `~/.config/autostart` on Linux). `--no-start-at-login` removes it. The computer must sign in by itself for a start without anyone there.
+
+A new kiosk profile has the default settings. Leave the program once, import your settings file under Settings, and start again. The first use of the camera, microphone or extra screens asks for permission in that window.
+
+## Links
+
+The same options work in the studio's address, for signage players and bookmarks:
+
+| Part | Meaning |
+| --- | --- |
+| `show=boot` | The file given with `--show` |
+| `show=five-windows` | An example show |
+| `scene=Night City` | A scene, by name or id |
+| `cue=3` | Take a cue |
+| `play=1` or `play=0` | Play or pause |
+| `exhibit=1` | The program alone, without controls |
+| `view=1` | Nothing is saved, and the cue list is locked |
+
+For example `http://127.0.0.1:4863/?show=boot&cue=1&play=1&exhibit=1`. A link with a show, `exhibit` or `view` never changes the show saved in that browser.
+
+## Alerts
+
+**Settings › Alerts** sends a message through ntfy, Discord, Slack, Telegram or any web address when the studio page closes or stops responding, an output window closes, the picture stays slow for 30 seconds, or no sound comes in for a time you set. It tells you once, and once more when it is over. The launcher sends it, so a stuck page is noticed too; a computer that is off cannot say so. Try it with **Send a test alert** under **This computer**.
+
+## Metrics
+
+`http://127.0.0.1:4863/api/metrics` gives frame rate, outputs, cue, tempo, sound level, processor, memory and NVIDIA graphics figures for Prometheus. Like the rest of the API it answers only on this computer, so run the Prometheus agent there. **Settings › This computer** shows the same figures as graphs.
+
+## Command line
+
+`eidolarium_cli.py` runs the show from a script. `python3 eidolarium_cli.py --help` lists the commands, such as `go`, `cue 4`, `scene "Night City"`, `set look.dimmer 0.5`, `snapshot out.jpg` and `wait`. The exit code is 1 when something did not work.
+
+## A player for one show
+
+`python3 tools/build-player.py "My show.eidolshow.zip" "/Volumes/USB/My show"` makes a folder with the studio, the show and one start file each for Windows, macOS and Linux. Hand it to a client or a venue: the start file opens the show full screen from its first cue, locked. The computer needs Python 3.9 or newer and Chrome, Edge or Chromium. `python3 tools/build-player.py --check FOLDER` says whether any file was changed since. The show inside is not encrypted: anyone with the folder can open it in Eidolarium.
+
+## Several studios as one
+
+Under *Settings › Linked studios*, one computer **leads** and the others **follow** it: they copy its cue, scene, play, freeze, blackout, sliders, macros and tempo. Use it for a wall that needs more than one computer, or rooms that run the same show.
+
+1. On each other computer, turn on **Phone and tablet remote** and set the same **Remote PIN** on all of them. Set **This studio** to *Follows the lead* or *Stands by as a backup*.
+2. On the lead, choose *Leads the others*, enter that PIN, and press **Find studios** (or type the addresses).
+3. Press **Send this show to them**. It goes over with its clips and replaces the open show there. Do this again after each change to the show.
+
+**A backup** follows in the dark: its picture is black, and it sends no light levels and no cue messages. When it has not heard from the lead for the seconds you set, it lights up on the same cue. It then stays in charge until you press **Stand by again**, even when the lead comes back. Connect both computers to a video switcher that mixes or adds the two, or to one that changes to the input with a picture. A backup that never heard from a lead waits a minute before it takes over.
+
+The studios are not locked frame to frame: expect a few hundredths of a second between them, and random or simulated looks differ in detail. For one seamless picture over several projectors use one computer, or [network receivers](projection-calibration.md). Linked studios do not work with sign-in (`--accounts`), because the remote has no PIN then.
+
+## Stream Deck (Bitfocus Companion)
+
+The `companion/` folder is a Companion module with actions, button colours and variables for the show, scene, cue and tempo. In Companion's settings, point the **developer modules path** at a folder that holds a copy of it, run `npm install` in that copy, then add an *Eidolarium* connection. [HELP.md](../companion/companion/HELP.md) says what to enter. Without the module, Companion's generic OSC and HTTP connections work too.
+
+## Without a network
+
+**Settings › Interface › Keep a copy for offline use** keeps the studio's files in this browser, so it opens when the server can't be reached. Chrome and Edge can also install the studio as an app from the address bar.
+
+`launch.py --ndi-discovery 10.0.0.5` uses an NDI discovery server, for venue networks where NDI devices can't find each other. Your other NDI settings are kept.

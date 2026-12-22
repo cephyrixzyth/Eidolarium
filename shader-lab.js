@@ -3,6 +3,7 @@ import { feedbackLantern } from './feedback-lantern.js';
 import { STARTERS } from './shader-starters.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
 import { mountShaderEditor } from './shader-editor.js';
+import { shaderPage } from './shader-page.js';
 import { shadertoyReport } from './import-report.js';
 import { MAX_TRIES, askModel, modelReady, writeShader } from './ai-shader.js';
 import { LOG_BANDS, HISTORY_ROWS } from './audio-analysis.js';
@@ -135,6 +136,22 @@ function schema(source) {
     throw new Error('Use one lower-layer image input and up to twelve textures.');
   return { inputs, passes, body: source.slice(header[0].length), line: header[0].split('\n').length };
 }
+// The WebGL 2 shaders for a checked ISF source.
+const vertex =
+  '#version 300 es\nin vec2 pos;out vec2 isf_FragNormCoord;void main(){isf_FragNormCoord=(pos+1.)*.5;gl_Position=vec4(pos,0.,1.);}';
+function fragmentText(next) {
+  const uniforms = [
+    ...next.inputs.map((i) => 'uniform ' + types[i.TYPE] + ' ' + i.NAME + ';'),
+    ...next.passes.filter((p) => p.TARGET).map((p) => 'uniform sampler2D ' + p.TARGET + ';'),
+  ].join('\n');
+  return (
+    '#version 300 es\nprecision highp float;precision highp int;in vec2 isf_FragNormCoord;out vec4 outColor;uniform vec2 RENDERSIZE;uniform float TIME,TIMEDELTA;uniform int FRAMEINDEX,PASSINDEX;uniform vec4 DATE,eidolariumAudio,eidolariumControls,eidolariumBeat;uniform sampler2D eidolariumSpectrum,eidolariumSpectrumHistory,eidolariumBlack;\n#define gl_FragColor outColor\n#define IMG_NORM_PIXEL(s,p) texture(s,p)\n#define IMG_THIS_NORM_PIXEL(s) texture(s,isf_FragNormCoord)\n#define IMG_PIXEL(s,p) texture(s,(p)/vec2(textureSize(s,0)))\n#define IMG_SIZE(s) vec2(textureSize(s,0))\n' +
+    OLD_SHADER_DEFINES +
+    uniforms +
+    '\n#line ' + next.line + '\n' +
+    next.body
+  );
+}
 function inputValue(i, v) {
   const type = i.TYPE;
   if (type === 'bool') {
@@ -240,20 +257,9 @@ function player(canvas, s, prepared, options = {}) {
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     return t;
   }
-  const vertex =
-    '#version 300 es\nin vec2 pos;out vec2 isf_FragNormCoord;void main(){isf_FragNormCoord=(pos+1.)*.5;gl_Position=vec4(pos,0.,1.);}';
   function build(source) {
     const next = schema(source);
-    const uniforms = [
-      ...next.inputs.map((i) => 'uniform ' + types[i.TYPE] + ' ' + i.NAME + ';'),
-      ...next.passes.filter((p) => p.TARGET).map((p) => 'uniform sampler2D ' + p.TARGET + ';'),
-    ].join('\n');
-    const frag =
-      '#version 300 es\nprecision highp float;precision highp int;in vec2 isf_FragNormCoord;out vec4 outColor;uniform vec2 RENDERSIZE;uniform float TIME,TIMEDELTA;uniform int FRAMEINDEX,PASSINDEX;uniform vec4 DATE,eidolariumAudio,eidolariumControls,eidolariumBeat;uniform sampler2D eidolariumSpectrum,eidolariumSpectrumHistory,eidolariumBlack;\n#define gl_FragColor outColor\n#define IMG_NORM_PIXEL(s,p) texture(s,p)\n#define IMG_THIS_NORM_PIXEL(s) texture(s,isf_FragNormCoord)\n#define IMG_PIXEL(s,p) texture(s,(p)/vec2(textureSize(s,0)))\n#define IMG_SIZE(s) vec2(textureSize(s,0))\n' +
-      OLD_SHADER_DEFINES +
-      uniforms +
-      '\n#line ' + next.line + '\n' +
-      next.body;
+    const frag = fragmentText(next);
     const made = gl.createProgram();
     let vs, fs;
     try {
@@ -478,6 +484,23 @@ function keptValues(source, old) {
   }
   return values;
 }
+/** The look as one web page that runs without Eidolarium. */
+export function webPage(settings, name) {
+  const checked = validate(settings);
+  const parts = schema(checked.source);
+  const black = [0, 0, 0, 255];
+  return shaderPage({
+    name,
+    vertex,
+    fragment: fragmentText(parts),
+    passes: parts.passes,
+    values: parts.inputs.filter((i) => types[i.TYPE] !== 'sampler2D').map((i) => ({ name: i.NAME, type: i.TYPE, value: checked.values[i.NAME] })),
+    textures: [
+      ...parts.inputs.filter((i) => types[i.TYPE] === 'sampler2D').map((i) => ({ name: i.NAME, pixel: i.TYPE === 'audio' ? [128, 128, 128, 255] : i.TYPE === 'image' ? [0, 0, 0, 0] : black })),
+      ...['eidolariumSpectrum', 'eidolariumSpectrumHistory', 'eidolariumBlack'].map((n) => ({ name: n, pixel: black })),
+    ],
+  });
+}
 /** Compiles a shader away from the show and throws the compiler's message when it fails. */
 export function testCompile(source) {
   const canvas = document.createElement('canvas');
@@ -489,7 +512,7 @@ function mount(host, initial, edit, context = {}) {
   let s = structuredClone(initial);
   let editor = null;
   host.innerHTML =
-    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option>' + Object.entries(STARTERS).map(([id, r]) => '<option value="' + id + '">' + r.name + '</option>').join('') + '</select></label><label>Import a shader file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><details data-s="ai"><summary>Write it with AI</summary><label>Describe the picture<textarea data-s="wish" rows="2" maxlength="2000" placeholder="Slow ink clouds that bloom on the beat, deep blue to orange"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="write">Write a new shader</button><button class="secondary" data-s="revise">Change this shader</button><button class="secondary" data-s="stop" hidden>Stop</button><span data-s="ai-status" role="status"></span></div></details><p class="ws-hint">Paste ISF source, a GLSL Sandbox or Bonzomatic shader, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
+    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option>' + Object.entries(STARTERS).map(([id, r]) => '<option value="' + id + '">' + r.name + '</option>').join('') + '</select></label><label>Import a shader file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><details data-s="ai"><summary>Write it with AI</summary><label>Describe the picture<textarea data-s="wish" rows="2" maxlength="2000" placeholder="Slow ink clouds that bloom on the beat, deep blue to orange"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="write">Write a new shader</button><button class="secondary" data-s="revise">Change this shader</button><button class="secondary" data-s="stop" hidden>Stop</button><span data-s="ai-status" role="status"></span></div></details><p class="ws-hint">Paste ISF source, a GLSL Sandbox or Bonzomatic shader, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="page" title="One HTML file that plays this shader in any browser">Save as web page</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
   const q = (k) => host.querySelector('[data-s="' + k + '"]');
   function refresh() {
     if (q('source').value !== s.source) q('source').value = s.source;
@@ -621,13 +644,15 @@ function mount(host, initial, edit, context = {}) {
     if (f && f.size <= 512000) apply(await f.text());
     else q('status').textContent = 'Choose an ISF or Shadertoy file under 500 KB.';
   };
-  q('download').onclick = () => {
+  const save = (text, type, name) => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([q('source').value], { type: 'text/plain' }));
-    a.download = 'eidolarium-shader.fs';
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
+  q('download').onclick = () => save(q('source').value, 'text/plain', 'eidolarium-shader.fs');
+  q('page').onclick = () => save(webPage(s, 'Eidolarium shader'), 'text/html', 'eidolarium-shader.html');
   editor = mountShaderEditor(q('source'), { apply: (src) => apply(src, true), canvas: context.previewCanvas });
   refresh();
   return () => editor.release();

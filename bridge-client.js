@@ -4,7 +4,7 @@
 // file URL) it reports itself unavailable and does nothing else.
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
-const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt)\.|^timecode\.artnet$|^tempo\.(source|djPlayer)$/;
+const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt|studios)\.|^timecode\.artnet$|^tempo\.(source|djPlayer)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
 // The launcher notices a closed studio page within half a second.
@@ -19,17 +19,19 @@ export function bridgeConfig(v, universes = [], watch = {}) {
       outHost: v['bridge.oscOutHost'],
       outPort: v['bridge.oscOutPort'],
     },
-    remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'] },
+    remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'], secure: !!v['bridge.remoteSecure'] },
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '' },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off' },
     data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
     timecode: { artnet: !!v['timecode.artnet'] },
+    alerts: { url: v['alerts.url'] || '', kind: v['alerts.kind'] || 'json', chat: v['alerts.chat'] || '', name: v['alerts.name'] || '', fps: Number(v['alerts.fps']) || 0, silence: Number(v['alerts.silence']) || 0 },
     sync: {
       mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
     },
-    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], name: v['video.name'] || 'Eidolarium' },
+    studios: { role: v['studios.role'] || 'off', addresses: v['studios.addresses'] || '', pin: v['studios.pin'] || '' },
+    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], webcam: !!v['video.webcam'], name: v['video.name'] || 'Eidolarium' },
   };
 }
 
@@ -91,6 +93,15 @@ export function routeCommand(cmd, api) {
     case 'media':
       if (!api.media || typeof cmd.id !== 'string') return 'Unknown command.';
       return api.media(cmd);
+    case 'follow':
+      if (!api.follow || !cmd.state || typeof cmd.state !== 'object') return 'Unknown command.';
+      return api.follow(cmd);
+    case 'followShow':
+      if (!api.followShow || typeof cmd.id !== 'string') return 'Unknown command.';
+      return api.followShow(cmd);
+    case 'phoneCamera':
+      if (!api.phoneCamera || typeof cmd.id !== 'string' || typeof cmd.sdp !== 'string') return 'Unknown command.';
+      return api.phoneCamera(cmd);
     case 'nudge':
       if (!api.nudge) return 'Unknown command.';
       return api.nudge(cmd.dx, cmd.dy, cmd.px, cmd.corner ?? null);

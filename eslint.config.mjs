@@ -40,7 +40,7 @@ export default [
   },
   {
     // Browser tests: Node code that also hands functions to the page.
-    files: ['tests/**/*.cjs', 'tools/**/*.cjs'],
+    files: ['tests/**/*.cjs', 'tools/**/*.cjs', 'companion/**/*.js'],
     // no-undef is off because page.evaluate callbacks use names the page defines.
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },
     rules: { ...faults, 'no-undef': 'off' },
