@@ -231,7 +231,11 @@
                 ></label>
                 <div id="track-tools" hidden>
                   <audio id="audio-player" controls></audio
-                  ><button class="text-button" id="replace-track">Choose another file</button>
+                  ><button class="text-button" id="replace-track">Choose another file</button
+                  ><button type="button" class="text-button" id="add-stems" title="Drums, bass and vocals files of this track drive the picture from their real levels">Add stems…</button
+                  ><button type="button" class="text-button" id="clear-stems" hidden>Remove stems</button
+                  ><input id="stem-files" type="file" accept="audio/*" multiple hidden aria-label="Stem files" />
+                  <small id="stems-status" role="status"></small>
                 </div>
               </div>
             </section>

@@ -1,6 +1,7 @@
 // Kick, snare and hat triggers, and the audio reaction delay. Pure logic over
 // FFT bins, so it runs the same on live input and in tests.
 import { bandLevel, createOnsetDetector } from './audio-analysis.js';
+import { STRUCTURE_KEYS } from './music-structure.js';
 
 // Frequency regions each drum stands out in. The snare is its crack (the
 // noisy 1.5-5 kHz burst) weighed with its body; the hat is the top octave.
@@ -35,7 +36,7 @@ export function createDrumDetector() {
 }
 
 // Fields of an analysis frame worth delaying (the arrays are left live).
-export const DELAYED = ['level', 'bass', 'mid', 'treble', 'hit', 'presence', 'sub', 'lowMid', 'highMid', 'air', 'kick', 'snare', 'hat'];
+export const DELAYED = ['level', 'bass', 'mid', 'treble', 'hit', 'presence', 'sub', 'lowMid', 'highMid', 'air', 'kick', 'snare', 'hat', ...STRUCTURE_KEYS];
 
 // Delays audio reactions by `ms`, for a sound system that is heard later than
 // the picture is seen (delay towers, a long wireless chain, streaming). Keeps
