@@ -1,0 +1,6660 @@
+{
+ "about": "Made by tools/build-agent-catalog.mjs. See docs/control-bridge.md for how to send these.",
+ "actions": [
+  {
+   "id": "togglePlay",
+   "label": "Pause or resume animation",
+   "osc": "/eidolarium/action/togglePlay"
+  },
+  {
+   "id": "blackout",
+   "label": "Blackout",
+   "osc": "/eidolarium/action/blackout"
+  },
+  {
+   "id": "fadeBlack",
+   "label": "Fade to black and back",
+   "osc": "/eidolarium/action/fadeBlack"
+  },
+  {
+   "id": "freeze",
+   "label": "Freeze frame",
+   "osc": "/eidolarium/action/freeze"
+  },
+  {
+   "id": "nextCue",
+   "label": "Go to next cue (crossfade)",
+   "osc": "/eidolarium/action/nextCue"
+  },
+  {
+   "id": "cutCue",
+   "label": "Cut to next cue",
+   "osc": "/eidolarium/action/cutCue"
+  },
+  {
+   "id": "prevCue",
+   "label": "Back to previous cue",
+   "osc": "/eidolarium/action/prevCue"
+  },
+  {
+   "id": "nextSong",
+   "label": "Next song in the cue list",
+   "osc": "/eidolarium/action/nextSong"
+  },
+  {
+   "id": "prevSong",
+   "label": "Previous song in the cue list",
+   "osc": "/eidolarium/action/prevSong"
+  },
+  {
+   "id": "nextScene",
+   "label": "Next scene in library",
+   "osc": "/eidolarium/action/nextScene"
+  },
+  {
+   "id": "prevScene",
+   "label": "Previous scene in library",
+   "osc": "/eidolarium/action/prevScene"
+  },
+  {
+   "id": "randomScene",
+   "label": "Random scene",
+   "osc": "/eidolarium/action/randomScene"
+  },
+  {
+   "id": "speedUp",
+   "label": "Speed up",
+   "osc": "/eidolarium/action/speedUp"
+  },
+  {
+   "id": "speedDown",
+   "label": "Slow down",
+   "osc": "/eidolarium/action/speedDown"
+  },
+  {
+   "id": "speedReset",
+   "label": "Normal speed",
+   "osc": "/eidolarium/action/speedReset"
+  },
+  {
+   "id": "dimUp",
+   "label": "Master dimmer up",
+   "osc": "/eidolarium/action/dimUp"
+  },
+  {
+   "id": "dimDown",
+   "label": "Master dimmer down",
+   "osc": "/eidolarium/action/dimDown"
+  },
+  {
+   "id": "tap",
+   "label": "Tap tempo",
+   "osc": "/eidolarium/action/tap"
+  },
+  {
+   "id": "autopilot",
+   "label": "Autopilot on or off",
+   "osc": "/eidolarium/action/autopilot"
+  },
+  {
+   "id": "strobe",
+   "label": "Strobe on or off",
+   "osc": "/eidolarium/action/strobe"
+  },
+  {
+   "id": "xfadeAuto",
+   "label": "Auto crossfade A ↔ B",
+   "osc": "/eidolarium/action/xfadeAuto"
+  },
+  {
+   "id": "swapAB",
+   "label": "Take deck B live",
+   "osc": "/eidolarium/action/swapAB"
+  },
+  {
+   "id": "textNext",
+   "label": "Show next text or lyric line",
+   "osc": "/eidolarium/action/textNext"
+  },
+  {
+   "id": "textPrev",
+   "label": "Show previous text line",
+   "osc": "/eidolarium/action/textPrev"
+  },
+  {
+   "id": "textClear",
+   "label": "Hide text overlay",
+   "osc": "/eidolarium/action/textClear"
+  },
+  {
+   "id": "fxReset",
+   "label": "Turn master effects off",
+   "osc": "/eidolarium/action/fxReset"
+  },
+  {
+   "id": "still",
+   "label": "Save program image",
+   "osc": "/eidolarium/action/still"
+  },
+  {
+   "id": "record",
+   "label": "Start or stop recording",
+   "osc": "/eidolarium/action/record"
+  }
+ ],
+ "controls": [
+  {
+   "id": "control.intensity",
+   "label": "Intensity",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/control.intensity"
+  },
+  {
+   "id": "control.scale",
+   "label": "Scale",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/control.scale"
+  },
+  {
+   "id": "control.motion",
+   "label": "Motion",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/control.motion"
+  },
+  {
+   "id": "control.hue",
+   "label": "Hue shift",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/control.hue"
+  },
+  {
+   "id": "playback.speed",
+   "label": "Speed",
+   "min": 0.1,
+   "max": 4,
+   "osc": "/eidolarium/set/playback.speed"
+  },
+  {
+   "id": "look.dimmer",
+   "label": "Master dimmer",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/look.dimmer"
+  },
+  {
+   "id": "look.brightness",
+   "label": "Brightness",
+   "min": 0,
+   "max": 2,
+   "osc": "/eidolarium/set/look.brightness"
+  },
+  {
+   "id": "look.contrast",
+   "label": "Contrast",
+   "min": 0,
+   "max": 2,
+   "osc": "/eidolarium/set/look.contrast"
+  },
+  {
+   "id": "look.saturation",
+   "label": "Saturation",
+   "min": 0,
+   "max": 3,
+   "osc": "/eidolarium/set/look.saturation"
+  },
+  {
+   "id": "look.hue",
+   "label": "Hue rotate",
+   "min": -180,
+   "max": 180,
+   "osc": "/eidolarium/set/look.hue"
+  },
+  {
+   "id": "look.blur",
+   "label": "Soften",
+   "min": 0,
+   "max": 12,
+   "osc": "/eidolarium/set/look.blur"
+  },
+  {
+   "id": "audio.gain",
+   "label": "Audio sensitivity",
+   "min": 0,
+   "max": 4,
+   "osc": "/eidolarium/set/audio.gain"
+  },
+  {
+   "id": "perf.crossfader",
+   "label": "A/B crossfader",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/perf.crossfader"
+  },
+  {
+   "id": "strobe.rate",
+   "label": "Strobe rate",
+   "min": 0.5,
+   "max": 20,
+   "osc": "/eidolarium/set/strobe.rate"
+  },
+  {
+   "id": "strobe.duty",
+   "label": "Strobe length",
+   "min": 0.05,
+   "max": 0.9,
+   "osc": "/eidolarium/set/strobe.duty"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "tidal-knot",
+   "name": "Tidal Knot",
+   "family": "Filament",
+   "description": "Copper and cyan light trace the folds of a slowly turning knot."
+  },
+  {
+   "id": "violet-echo",
+   "name": "Violet Echo",
+   "family": "Feedback",
+   "description": "A violet rosette recirculates through a rotating feedback field."
+  },
+  {
+   "id": "solar-fern",
+   "name": "Solar Fern",
+   "family": "Fractal flame",
+   "description": "Iterated spiral branches scatter gold and vermilion embers."
+  },
+  {
+   "id": "phase-garden",
+   "name": "Phase Garden",
+   "family": "Interference",
+   "description": "Drifting circular zone plates interfere in rose, indigo and pearl."
+  },
+  {
+   "id": "living-reef",
+   "name": "Living Reef",
+   "family": "Reaction diffusion",
+   "description": "Two reacting fields form luminous coral ridges and deep green pools."
+  },
+  {
+   "id": "satin-orbit",
+   "name": "Satin Orbit",
+   "family": "Filament",
+   "description": "A folded rose-colored ribbon twists inside its own orbit."
+  },
+  {
+   "id": "magnetic-north",
+   "name": "Magnetic North",
+   "family": "Feedback",
+   "description": "Currents of mint and electric blue curl into the previous frame."
+  },
+  {
+   "id": "ultraviolet",
+   "name": "Ultraviolet",
+   "family": "Fractal flame",
+   "description": "A luminous branching Julia flame condenses into a spiral."
+  },
+  {
+   "id": "eclipse-array",
+   "name": "Eclipse Array",
+   "family": "Interference",
+   "description": "Nested amber and scarlet rings sweep past eclipsing centers."
+  },
+  {
+   "id": "orbital-loom",
+   "name": "Orbital Loom",
+   "family": "Polygon trails",
+   "description": "Rotating hexagons accumulate into concentric woven rings."
+  },
+  {
+   "id": "blue-culture",
+   "name": "Blue Culture",
+   "family": "Reaction diffusion",
+   "description": "A blue reaction front divides into pearlescent cells."
+  }
+ ],
+ "settings": [
+  {
+   "key": "present.fullscreen",
+   "section": "Present on this computer",
+   "label": "Use fullscreen",
+   "type": "bool",
+   "default": true,
+   "help": "Off fills the browser window instead, which is handy beside other apps."
+  },
+  {
+   "key": "present.fit",
+   "section": "Present on this computer",
+   "label": "Picture fit",
+   "type": "select",
+   "options": [
+    [
+     "contain",
+     "Fit inside (letterbox)"
+    ],
+    [
+     "cover",
+     "Fill screen (crop edges)"
+    ],
+    [
+     "fill",
+     "Stretch to screen"
+    ]
+   ],
+   "default": "contain"
+  },
+  {
+   "key": "present.source",
+   "section": "Present on this computer",
+   "label": "Image",
+   "type": "select",
+   "options": [
+    [
+     "program",
+     "Program canvas"
+    ],
+    [
+     "mapped",
+     "Selected projection output (corners, crop, blends)"
+    ]
+   ],
+   "default": "program"
+  },
+  {
+   "key": "present.hideCursor",
+   "section": "Present on this computer",
+   "label": "Hide the pointer when idle",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "present.hudSeconds",
+   "section": "Present on this computer",
+   "label": "Hide on-screen controls after",
+   "type": "number",
+   "min": 0,
+   "max": 60,
+   "unit": "s",
+   "default": 2.5,
+   "help": "0 keeps the controls visible."
+  },
+  {
+   "key": "present.showInfo",
+   "section": "Present on this computer",
+   "label": "Show scene and cue in the controls",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "present.background",
+   "section": "Present on this computer",
+   "label": "Letterbox colour",
+   "type": "color",
+   "default": "#000000"
+  },
+  {
+   "key": "output.display",
+   "section": "Projector windows",
+   "label": "Open on display",
+   "type": "display",
+   "default": "auto",
+   "help": "Choose Detect displays to list every screen attached to this computer (Chrome and Edge)."
+  },
+  {
+   "key": "output.coverDisplay",
+   "section": "Projector windows",
+   "label": "Size the window to cover that display",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "output.width",
+   "section": "Projector windows",
+   "label": "Window width",
+   "type": "number",
+   "min": 320,
+   "max": 7680,
+   "unit": "px",
+   "default": 960
+  },
+  {
+   "key": "output.height",
+   "section": "Projector windows",
+   "label": "Window height",
+   "type": "number",
+   "min": 180,
+   "max": 4320,
+   "unit": "px",
+   "default": 540
+  },
+  {
+   "key": "output.clickFullscreen",
+   "section": "Projector windows",
+   "label": "Single click enters fullscreen",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "output.hideCursor",
+   "section": "Projector windows",
+   "label": "Hide the pointer when idle",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "output.hudSeconds",
+   "section": "Projector windows",
+   "label": "Hide the window label after",
+   "type": "number",
+   "min": 0.5,
+   "max": 60,
+   "unit": "s",
+   "default": 2.6
+  },
+  {
+   "key": "output.background",
+   "section": "Projector windows",
+   "label": "Background colour",
+   "type": "color",
+   "default": "#000000"
+  },
+  {
+   "key": "xfade.curve",
+   "section": "Playback",
+   "label": "A/B crossfader curve",
+   "type": "select",
+   "options": [
+    [
+     "linear",
+     "Linear"
+    ],
+    [
+     "smooth",
+     "Smooth (S-curve)"
+    ],
+    [
+     "fast",
+     "Fast start"
+    ],
+    [
+     "slow",
+     "Slow start"
+    ],
+    [
+     "cut",
+     "Cut at the middle"
+    ]
+   ],
+   "default": "linear",
+   "help": "How deck B rises as the fader moves. Smooth eases both ends; Cut switches at the middle."
+  },
+  {
+   "key": "xfade.deadZone",
+   "section": "Playback",
+   "label": "A/B crossfader end dead zone",
+   "type": "range",
+   "min": 0,
+   "max": 0.2,
+   "unit": "%",
+   "default": 0.02,
+   "help": "Near either end the fader snaps to fully A or fully B, so a worn fader still reaches the end."
+  },
+  {
+   "key": "xfade.blend",
+   "section": "Playback",
+   "label": "A/B crossfade blend",
+   "type": "select",
+   "options": [
+    [
+     "source-over",
+     "Fade"
+    ],
+    [
+     "lighter",
+     "Add"
+    ],
+    [
+     "screen",
+     "Screen"
+    ],
+    [
+     "multiply",
+     "Multiply"
+    ],
+    [
+     "difference",
+     "Difference"
+    ],
+    [
+     "overlay",
+     "Overlay"
+    ],
+    [
+     "lighten",
+     "Lighten"
+    ],
+    [
+     "darken",
+     "Darken"
+    ],
+    [
+     "exclusion",
+     "Exclusion"
+    ],
+    [
+     "color-dodge",
+     "Colour dodge"
+    ],
+    [
+     "hard-light",
+     "Hard light"
+    ],
+    [
+     "soft-light",
+     "Soft light"
+    ],
+    [
+     "luminosity",
+     "Luminosity"
+    ]
+   ],
+   "default": "source-over",
+   "help": "How deck B mixes over deck A as it fades in."
+  },
+  {
+   "key": "playback.speed",
+   "section": "Playback",
+   "label": "Animation speed",
+   "type": "range",
+   "min": 0.1,
+   "max": 4,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "fx.crt",
+   "section": "Playback",
+   "label": "CRT screen",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0
+  },
+  {
+   "key": "playback.fpsCap",
+   "section": "Playback",
+   "label": "Frame rate limit",
+   "type": "select",
+   "options": [
+    [
+     "0",
+     "Display rate"
+    ],
+    [
+     "60",
+     "60 fps"
+    ],
+    [
+     "50",
+     "50 fps"
+    ],
+    [
+     "30",
+     "30 fps"
+    ],
+    [
+     "25",
+     "25 fps"
+    ],
+    [
+     "24",
+     "24 fps"
+    ],
+    [
+     "15",
+     "15 fps (low power)"
+    ]
+   ],
+   "default": "0"
+  },
+  {
+   "key": "quality.preset",
+   "section": "Playback",
+   "label": "Quality preset",
+   "type": "select",
+   "options": [
+    [
+     "custom",
+     "Custom"
+    ],
+    [
+     "low",
+     "Low (50% scale, 30 fps)"
+    ],
+    [
+     "medium",
+     "Medium (75%, 30 fps)"
+    ],
+    [
+     "high",
+     "High (100%, display rate)"
+    ],
+    [
+     "show",
+     "Show (100%, steady 60 fps)"
+    ]
+   ],
+   "default": "custom",
+   "help": "Sets render scale and frame rate limit together."
+  },
+  {
+   "key": "quality.renderScale",
+   "section": "Playback",
+   "label": "Render scale",
+   "type": "range",
+   "min": 0.25,
+   "max": 2,
+   "unit": "%",
+   "default": 1,
+   "help": "Renders scenes smaller (faster) or larger (sharper) than the program size. Applies from the next scene change."
+  },
+  {
+   "key": "quality.adaptive",
+   "section": "Playback",
+   "label": "Lower the scale when frames run long",
+   "type": "bool",
+   "default": false,
+   "help": "Steps down by 10% (to 50% at most) and back up when there is headroom. Applies from the next scene change."
+  },
+  {
+   "key": "quality.batterySaver",
+   "section": "Playback",
+   "label": "Battery saver (30 fps while unplugged)",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "playback.fadeBlackSeconds",
+   "section": "Playback",
+   "label": "Fade to black time",
+   "type": "number",
+   "min": 0,
+   "max": 30,
+   "unit": "s",
+   "default": 2
+  },
+  {
+   "key": "playback.speedStep",
+   "section": "Playback",
+   "label": "Speed key step",
+   "type": "number",
+   "min": 0.01,
+   "max": 1,
+   "unit": "×",
+   "default": 0.1
+  },
+  {
+   "key": "playback.dimStep",
+   "section": "Playback",
+   "label": "Dimmer key step",
+   "type": "number",
+   "min": 1,
+   "max": 50,
+   "unit": "%",
+   "default": 10
+  },
+  {
+   "key": "playback.prewarm",
+   "section": "Playback",
+   "label": "Load the next cue early",
+   "type": "bool",
+   "default": true,
+   "help": "While a cue holds, prepare the next one so Go starts without a stall. Uses a little more graphics memory."
+  },
+  {
+   "key": "playback.keepRendering",
+   "section": "Playback",
+   "label": "Keep rendering when this window is hidden",
+   "type": "bool",
+   "default": true,
+   "help": "Projector windows, recordings and network outputs keep moving when the studio is minimised or covered."
+  },
+  {
+   "key": "playback.wakeLock",
+   "section": "Playback",
+   "label": "Keep the screen awake while playing",
+   "type": "bool",
+   "default": true,
+   "help": "Stops this computer dimming or sleeping its displays while the show plays. Browsers release it when the studio tab is hidden."
+  },
+  {
+   "key": "look.dimmer",
+   "section": "Master look",
+   "label": "Master dimmer",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 1
+  },
+  {
+   "key": "look.brightness",
+   "section": "Master look",
+   "label": "Brightness",
+   "type": "range",
+   "min": 0,
+   "max": 2,
+   "unit": "%",
+   "default": 1
+  },
+  {
+   "key": "look.contrast",
+   "section": "Master look",
+   "label": "Contrast",
+   "type": "range",
+   "min": 0,
+   "max": 2,
+   "unit": "%",
+   "default": 1
+  },
+  {
+   "key": "look.saturation",
+   "section": "Master look",
+   "label": "Saturation",
+   "type": "range",
+   "min": 0,
+   "max": 3,
+   "unit": "%",
+   "default": 1
+  },
+  {
+   "key": "look.hue",
+   "section": "Master look",
+   "label": "Hue rotate",
+   "type": "range",
+   "min": -180,
+   "max": 180,
+   "unit": "°",
+   "default": 0
+  },
+  {
+   "key": "look.blur",
+   "section": "Master look",
+   "label": "Soften",
+   "type": "range",
+   "min": 0,
+   "max": 12,
+   "unit": "px",
+   "default": 0
+  },
+  {
+   "key": "look.invert",
+   "section": "Master look",
+   "label": "Invert colours",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "look.grayscale",
+   "section": "Master look",
+   "label": "Monochrome",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "look.flipH",
+   "section": "Master look",
+   "label": "Mirror left to right (rear projection)",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "look.flipV",
+   "section": "Master look",
+   "label": "Flip upside down (ceiling mount)",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "fx.mirror",
+   "section": "Master effects",
+   "label": "Mirror",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "horizontal",
+     "Left half mirrored"
+    ],
+    [
+     "vertical",
+     "Top half mirrored"
+    ],
+    [
+     "quad",
+     "Four-way"
+    ]
+   ],
+   "default": "off"
+  },
+  {
+   "key": "fx.kaleido",
+   "section": "Master effects",
+   "label": "Kaleidoscope segments",
+   "type": "range",
+   "min": 0,
+   "max": 16,
+   "unit": "",
+   "default": 0,
+   "help": "0 or 1 is off."
+  },
+  {
+   "key": "fx.kaleidoSpin",
+   "section": "Master effects",
+   "label": "Kaleidoscope spin",
+   "type": "range",
+   "min": -2,
+   "max": 2,
+   "unit": "",
+   "default": 0.1
+  },
+  {
+   "key": "fx.split",
+   "section": "Master effects",
+   "label": "RGB split",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0
+  },
+  {
+   "key": "fx.splitAudio",
+   "section": "Master effects",
+   "label": "RGB split on bass",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0
+  },
+  {
+   "key": "fx.pixel",
+   "section": "Master effects",
+   "label": "Pixelate",
+   "type": "range",
+   "min": 1,
+   "max": 64,
+   "unit": "px",
+   "default": 1
+  },
+  {
+   "key": "fx.trails",
+   "section": "Master effects",
+   "label": "Trails",
+   "type": "range",
+   "min": 0,
+   "max": 0.97,
+   "unit": "%",
+   "default": 0
+  },
+  {
+   "key": "fx.zoom",
+   "section": "Master effects",
+   "label": "Zoom",
+   "type": "range",
+   "min": 0.5,
+   "max": 3,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "fx.slice",
+   "section": "Master effects",
+   "label": "Glitch slices",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0,
+   "help": "Horizontal bands of the picture slide sideways."
+  },
+  {
+   "key": "fx.blocks",
+   "section": "Master effects",
+   "label": "Glitch blocks",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0,
+   "help": "Square blocks jump out of place and lose colour, like a damaged video stream."
+  },
+  {
+   "key": "fx.vhs",
+   "section": "Master effects",
+   "label": "VHS tape",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0,
+   "help": "Smeared colour, wobbling lines, grain and a tracking band that rolls down the picture."
+  },
+  {
+   "key": "fx.glitchHit",
+   "section": "Master effects",
+   "label": "Glitch on hits",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0,
+   "help": "Adds slices and blocks on each detected hit in the music."
+  },
+  {
+   "key": "fx.scope",
+   "section": "Master effects",
+   "label": "Oscilloscope",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "line",
+     "Line across the middle"
+    ],
+    [
+     "circle",
+     "Ring round the centre"
+    ]
+   ],
+   "default": "off",
+   "help": "Draws the audio input’s waveform over the program."
+  },
+  {
+   "key": "fx.scopeSize",
+   "section": "Master effects",
+   "label": "Oscilloscope size",
+   "type": "range",
+   "min": 0.05,
+   "max": 1,
+   "unit": "%",
+   "default": 0.3
+  },
+  {
+   "key": "fx.scopeWidth",
+   "section": "Master effects",
+   "label": "Oscilloscope line",
+   "type": "range",
+   "min": 1,
+   "max": 12,
+   "unit": "px",
+   "default": 2
+  },
+  {
+   "key": "fx.scopeColor",
+   "section": "Master effects",
+   "label": "Oscilloscope colour",
+   "type": "color",
+   "default": "#ffffff"
+  },
+  {
+   "key": "fx.theme",
+   "section": "Master effects",
+   "label": "Colour theme",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "ember",
+     "Ember"
+    ],
+    [
+     "ice",
+     "Ice"
+    ],
+    [
+     "acid",
+     "Acid"
+    ],
+    [
+     "mono",
+     "Mono"
+    ],
+    [
+     "sunset",
+     "Sunset"
+    ],
+    [
+     "ultraviolet",
+     "Ultraviolet"
+    ],
+    [
+     "teal",
+     "Teal"
+    ]
+   ],
+   "default": "off",
+   "help": "Recolours the program from shadows to highlights, so every scene shares one palette."
+  },
+  {
+   "key": "fx.themeMix",
+   "section": "Master effects",
+   "label": "Colour theme amount",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 1
+  },
+  {
+   "key": "fx.dome",
+   "section": "Master effects",
+   "label": "Fulldome output",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "wrap",
+     "Wrap round the dome"
+    ],
+    [
+     "front",
+     "Front screen"
+    ]
+   ],
+   "default": "off",
+   "help": "Turns the program into a domemaster for planetarium and dome projectors: a circle with the zenith in the middle and the front at the bottom edge. Pick the Dome 2K or Dome 4K resolution for a square output."
+  },
+  {
+   "key": "fx.domeTilt",
+   "section": "Master effects",
+   "label": "Dome screen tilt",
+   "type": "range",
+   "min": 0,
+   "max": 60,
+   "unit": "°",
+   "default": 20,
+   "help": "For Front screen: how far above the horizon the middle of the picture sits."
+  },
+  {
+   "key": "fx.domeTurn",
+   "section": "Master effects",
+   "label": "Dome turn",
+   "type": "range",
+   "min": -180,
+   "max": 180,
+   "unit": "°",
+   "default": 0,
+   "help": "Turns the picture round the dome, to line it up with the seating."
+  },
+  {
+   "key": "text.font",
+   "section": "Text and lyrics overlay",
+   "label": "Typeface",
+   "type": "select",
+   "options": [
+    [
+     "system-ui, sans-serif",
+     "Sans serif"
+    ],
+    [
+     "Georgia, serif",
+     "Serif"
+    ],
+    [
+     "ui-monospace, monospace",
+     "Monospace"
+    ],
+    [
+     "Impact, Haettenschweiler, sans-serif",
+     "Condensed bold"
+    ]
+   ],
+   "default": "system-ui, sans-serif"
+  },
+  {
+   "key": "text.size",
+   "section": "Text and lyrics overlay",
+   "label": "Text size",
+   "type": "range",
+   "min": 0.03,
+   "max": 0.3,
+   "unit": "%",
+   "default": 0.08,
+   "help": "As a share of the picture height."
+  },
+  {
+   "key": "text.bold",
+   "section": "Text and lyrics overlay",
+   "label": "Bold",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "text.color",
+   "section": "Text and lyrics overlay",
+   "label": "Colour",
+   "type": "color",
+   "default": "#ffffff"
+  },
+  {
+   "key": "text.position",
+   "section": "Text and lyrics overlay",
+   "label": "Position",
+   "type": "select",
+   "options": [
+    [
+     "top",
+     "Top"
+    ],
+    [
+     "middle",
+     "Middle"
+    ],
+    [
+     "bottom",
+     "Bottom"
+    ]
+   ],
+   "default": "bottom"
+  },
+  {
+   "key": "text.align",
+   "section": "Text and lyrics overlay",
+   "label": "Alignment",
+   "type": "select",
+   "options": [
+    [
+     "left",
+     "Left"
+    ],
+    [
+     "center",
+     "Centre"
+    ],
+    [
+     "right",
+     "Right"
+    ]
+   ],
+   "default": "center"
+  },
+  {
+   "key": "text.box",
+   "section": "Text and lyrics overlay",
+   "label": "Dark band behind text",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "text.fade",
+   "section": "Text and lyrics overlay",
+   "label": "Fade in and out",
+   "type": "number",
+   "min": 0,
+   "max": 5,
+   "unit": "s",
+   "default": 0.3
+  },
+  {
+   "key": "audio.gain",
+   "section": "Audio response",
+   "label": "Input sensitivity",
+   "type": "range",
+   "min": 0,
+   "max": 4,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "audio.gate",
+   "section": "Audio response",
+   "label": "Noise gate",
+   "type": "range",
+   "min": 0,
+   "max": 0.5,
+   "unit": "%",
+   "default": 0,
+   "help": "Ignore levels below this, so room noise does not move the picture."
+  },
+  {
+   "key": "audio.bass",
+   "section": "Audio response",
+   "label": "Bass weight",
+   "type": "range",
+   "min": 0,
+   "max": 3,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "audio.mid",
+   "section": "Audio response",
+   "label": "Mid weight",
+   "type": "range",
+   "min": 0,
+   "max": 3,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "audio.treble",
+   "section": "Audio response",
+   "label": "Treble weight",
+   "type": "range",
+   "min": 0,
+   "max": 3,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "audio.smoothing",
+   "section": "Audio response",
+   "label": "Smoothing",
+   "type": "range",
+   "min": 0,
+   "max": 0.95,
+   "unit": "%",
+   "default": 0,
+   "help": "Higher values make the picture follow the music more gently."
+  },
+  {
+   "key": "audio.attack",
+   "section": "Audio response",
+   "label": "Attack (rise)",
+   "type": "range",
+   "min": 0,
+   "max": 0.95,
+   "unit": "%",
+   "default": 0,
+   "help": "Slows how fast bands rise. 0 reacts instantly."
+  },
+  {
+   "key": "audio.release",
+   "section": "Audio response",
+   "label": "Release (fall)",
+   "type": "range",
+   "min": 0,
+   "max": 0.98,
+   "unit": "%",
+   "default": 0,
+   "help": "Slows how fast bands fall back, for a longer glow after each hit."
+  },
+  {
+   "key": "audio.hitSensitivity",
+   "section": "Audio response",
+   "label": "Hit detection threshold",
+   "type": "range",
+   "min": 1.1,
+   "max": 3,
+   "unit": "×",
+   "default": 1.5,
+   "help": "How far above the recent average a sound must jump to count as a hit. Lower catches more hits."
+  },
+  {
+   "key": "audio.delay",
+   "section": "Audio response",
+   "label": "Delay audio reactions",
+   "type": "range",
+   "min": 0,
+   "max": 500,
+   "unit": "ms",
+   "default": 0,
+   "help": "For a sound system heard later than the picture is seen (delay towers, a long wireless chain, a stream): visuals react this much later."
+  },
+  {
+   "key": "audio.fftSize",
+   "section": "Audio analysis",
+   "label": "FFT size",
+   "type": "select",
+   "options": [
+    [
+     "512",
+     "512 (fastest)"
+    ],
+    [
+     "1024",
+     "1024"
+    ],
+    [
+     "2048",
+     "2048"
+    ],
+    [
+     "4096",
+     "4096"
+    ],
+    [
+     "8192",
+     "8192 (most detail)"
+    ]
+   ],
+   "default": "1024"
+  },
+  {
+   "key": "audio.monitor",
+   "section": "Audio analysis",
+   "label": "Play the input through the speakers",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0,
+   "help": "Lets you hear a microphone, line in, NDI or Audiotheca input on this computer. Use headphones with a microphone, or it will feed back. Tab, system and computer audio already play where they come from."
+  },
+  {
+   "key": "audio.weighting",
+   "section": "Audio analysis",
+   "label": "Frequency weighting",
+   "type": "select",
+   "options": [
+    [
+     "none",
+     "None (flat)"
+    ],
+    [
+     "A",
+     "A-weighting"
+    ],
+    [
+     "C",
+     "C-weighting"
+    ],
+    [
+     "D",
+     "D-weighting"
+    ],
+    [
+     "468",
+     "ITU-R 468"
+    ]
+   ],
+   "default": "none",
+   "help": "Makes bands follow how loud sounds seem. A tames rumble and boosts the presence range; C is flatter for loud rooms."
+  },
+  {
+   "key": "audio.analyserSmoothing",
+   "section": "Audio analysis",
+   "label": "Analyser smoothing",
+   "type": "range",
+   "min": 0,
+   "max": 0.95,
+   "unit": "%",
+   "default": 0.68
+  },
+  {
+   "key": "audio.lowCut",
+   "section": "Audio analysis",
+   "label": "Bass / mid crossover",
+   "type": "number",
+   "min": 40,
+   "max": 1000,
+   "unit": "Hz",
+   "default": 250
+  },
+  {
+   "key": "audio.highCut",
+   "section": "Audio analysis",
+   "label": "Mid / treble crossover",
+   "type": "number",
+   "min": 500,
+   "max": 8000,
+   "unit": "Hz",
+   "default": 2500
+  },
+  {
+   "key": "audio.topCut",
+   "section": "Audio analysis",
+   "label": "Treble upper limit",
+   "type": "number",
+   "min": 4000,
+   "max": 20000,
+   "unit": "Hz",
+   "default": 12000
+  },
+  {
+   "key": "audio.device",
+   "section": "Audio analysis",
+   "label": "Microphone or line input",
+   "type": "hidden",
+   "default": ""
+  },
+  {
+   "key": "tempo.bpm",
+   "section": "Tempo and autopilot",
+   "label": "Tempo",
+   "type": "number",
+   "min": 20,
+   "max": 300,
+   "unit": "BPM",
+   "default": 120
+  },
+  {
+   "key": "tempo.source",
+   "section": "Tempo and autopilot",
+   "label": "Tempo source",
+   "type": "select",
+   "options": [
+    [
+     "tap",
+     "Tap or typed tempo"
+    ],
+    [
+     "midi",
+     "MIDI clock from the selected MIDI input"
+    ],
+    [
+     "link",
+     "Ableton Link (DJ apps, Live, Bitwig)"
+    ],
+    [
+     "djlink",
+     "Pioneer Pro DJ Link (CDJ and XDJ players)"
+    ]
+   ],
+   "default": "tap",
+   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players on the same network. Link and Pro DJ Link need launch.py."
+  },
+  {
+   "key": "tempo.djPlayer",
+   "section": "Tempo and autopilot",
+   "label": "Follow player",
+   "type": "select",
+   "options": [
+    [
+     "0",
+     "The tempo master, or whichever player is playing"
+    ],
+    [
+     "1",
+     "Player 1"
+    ],
+    [
+     "2",
+     "Player 2"
+    ],
+    [
+     "3",
+     "Player 3"
+    ],
+    [
+     "4",
+     "Player 4"
+    ],
+    [
+     "5",
+     "Player 5"
+    ],
+    [
+     "6",
+     "Player 6"
+    ]
+   ],
+   "default": "0",
+   "help": "For Pro DJ Link. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
+  },
+  {
+   "key": "tempo.linkLead",
+   "section": "Tempo and autopilot",
+   "label": "Send my tempo changes to Link",
+   "type": "bool",
+   "default": true,
+   "help": "Tapping or typing a tempo changes it for every app in the Link session."
+  },
+  {
+   "key": "tempo.detect",
+   "section": "Tempo and autopilot",
+   "label": "Follow the audio tempo automatically",
+   "type": "bool",
+   "default": false,
+   "help": "Listens to the audio input when Tap or typed tempo is selected. External clocks take precedence. Tapping a tempo turns detection off."
+  },
+  {
+   "key": "tempo.detectMin",
+   "section": "Tempo and autopilot",
+   "label": "Detected tempo at least",
+   "type": "number",
+   "min": 40,
+   "max": 200,
+   "unit": "BPM",
+   "default": 70,
+   "help": "Narrow the range when the detector reads half or double time: drum and bass at 170-180, say, or hip-hop at 80-100."
+  },
+  {
+   "key": "tempo.detectMax",
+   "section": "Tempo and autopilot",
+   "label": "Detected tempo at most",
+   "type": "number",
+   "min": 60,
+   "max": 300,
+   "unit": "BPM",
+   "default": 180
+  },
+  {
+   "key": "tempo.detectConfidence",
+   "section": "Tempo and autopilot",
+   "label": "Follow only when at least this sure",
+   "type": "range",
+   "min": 0.1,
+   "max": 0.9,
+   "unit": "%",
+   "default": 0.35
+  },
+  {
+   "key": "tempo.lead",
+   "section": "Tempo and autopilot",
+   "label": "Picture runs late by",
+   "type": "range",
+   "min": 0,
+   "max": 300,
+   "unit": "ms",
+   "default": 0,
+   "help": "Projector or LED processor delay. Beat-synced cue changes, autopilot, clip launches and beat ramps run this much early, so they land on the beat in the room."
+  },
+  {
+   "key": "tempo.beatsPerBar",
+   "section": "Tempo and autopilot",
+   "label": "Beats per bar",
+   "type": "number",
+   "min": 2,
+   "max": 12,
+   "default": 4
+  },
+  {
+   "key": "tempo.click",
+   "section": "Tempo and autopilot",
+   "label": "Metronome click",
+   "type": "bool",
+   "default": false,
+   "help": "Clicks on every beat, higher on the downbeat. Choose its output beside the Click button on the Live stage (headphones, say)."
+  },
+  {
+   "key": "tempo.clickPan",
+   "section": "Tempo and autopilot",
+   "label": "Click plays on",
+   "type": "select",
+   "options": [
+    [
+     "both",
+     "Both channels"
+    ],
+    [
+     "left",
+     "Left channel only"
+    ],
+    [
+     "right",
+     "Right channel only"
+    ]
+   ],
+   "default": "both",
+   "help": "One channel only lets you keep the click in one ear of a cue mix."
+  },
+  {
+   "key": "tempo.clickLevel",
+   "section": "Tempo and autopilot",
+   "label": "Click level",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.6
+  },
+  {
+   "key": "tempo.autopilot",
+   "section": "Tempo and autopilot",
+   "label": "Autopilot changes scenes on the beat",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "tempo.beats",
+   "section": "Tempo and autopilot",
+   "label": "Change every",
+   "type": "select",
+   "options": [
+    [
+     "4",
+     "4 beats (1 bar)"
+    ],
+    [
+     "8",
+     "8 beats (2 bars)"
+    ],
+    [
+     "16",
+     "16 beats (4 bars)"
+    ],
+    [
+     "32",
+     "32 beats (8 bars)"
+    ],
+    [
+     "64",
+     "64 beats (16 bars)"
+    ]
+   ],
+   "default": "32"
+  },
+  {
+   "key": "tempo.mode",
+   "section": "Tempo and autopilot",
+   "label": "Autopilot picks",
+   "type": "select",
+   "options": [
+    [
+     "next",
+     "Next scene in the library"
+    ],
+    [
+     "random",
+     "A random scene"
+    ],
+    [
+     "cue",
+     "The next cue"
+    ]
+   ],
+   "default": "next"
+  },
+  {
+   "key": "tempo.pool",
+   "section": "Tempo and autopilot",
+   "label": "Autopilot and random choose from",
+   "type": "select",
+   "options": [
+    [
+     "all",
+     "Every scene not marked \"never auto-pick\""
+    ],
+    [
+     "rated",
+     "Scenes rated 3 stars or more"
+    ],
+    [
+     "top",
+     "5-star scenes"
+    ],
+    [
+     "playlist",
+     "The playlist chosen on the Live stage"
+    ]
+   ],
+   "default": "all",
+   "help": "Mark scenes with the stars, labels and playlist buttons under the program monitor."
+  },
+  {
+   "key": "tempo.fade",
+   "section": "Tempo and autopilot",
+   "label": "Autopilot crossfade",
+   "type": "select",
+   "options": [
+    [
+     "show",
+     "Show crossfade"
+    ],
+    [
+     "0",
+     "Cut"
+    ],
+    [
+     "beat",
+     "One beat"
+    ],
+    [
+     "bar",
+     "One bar"
+    ]
+   ],
+   "default": "show"
+  },
+  {
+   "key": "tempo.land",
+   "section": "Tempo and autopilot",
+   "label": "Autopilot crossfades finish on the beat",
+   "type": "bool",
+   "default": false,
+   "help": "Starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat instead of starting there."
+  },
+  {
+   "key": "safety.limiter",
+   "section": "Strobe, flash safety and crossfader",
+   "label": "Flash limiter",
+   "type": "bool",
+   "default": true,
+   "help": "Softens rapid brightness flashes of the whole picture or of a quarter of it or more, and saturated red flashes. It reduces risk but cannot guarantee safety: use Check scene for flashes and the clip check before a public show."
+  },
+  {
+   "key": "safety.maxFlashes",
+   "section": "Strobe, flash safety and crossfader",
+   "label": "Maximum flashes per second",
+   "type": "number",
+   "min": 1,
+   "max": 3,
+   "unit": "/s",
+   "default": 3
+  },
+  {
+   "key": "safety.threshold",
+   "section": "Strobe, flash safety and crossfader",
+   "label": "Brightness change counted as a flash",
+   "type": "range",
+   "min": 0.05,
+   "max": 0.5,
+   "unit": "%",
+   "default": 0.1
+  },
+  {
+   "key": "strobe.mode",
+   "section": "Strobe, flash safety and crossfader",
+   "label": "Strobe style",
+   "type": "select",
+   "options": [
+    [
+     "white",
+     "White flashes"
+    ],
+    [
+     "black",
+     "Black gaps"
+    ],
+    [
+     "color",
+     "Colour flashes"
+    ],
+    [
+     "invert",
+     "Invert flashes"
+    ]
+   ],
+   "default": "white"
+  },
+  {
+   "key": "strobe.color",
+   "section": "Strobe, flash safety and crossfader",
+   "label": "Strobe colour",
+   "type": "color",
+   "default": "#ffffff"
+  },
+  {
+   "key": "strobe.sync",
+   "section": "Strobe, flash safety and crossfader",
+   "label": "Strobe timing",
+   "type": "select",
+   "options": [
+    [
+     "0",
+     "Free rate"
+    ],
+    [
+     "1",
+     "Every beat"
+    ],
+    [
+     "0.5",
+     "Eighth notes"
+    ],
+    [
+     "0.25",
+     "Sixteenth notes"
+    ],
+    [
+     "2",
+     "Every other beat"
+    ]
+   ],
+   "default": "0"
+  },
+  {
+   "key": "strobe.rate",
+   "section": "Strobe, flash safety and crossfader",
+   "label": "Strobe rate",
+   "type": "range",
+   "min": 0.5,
+   "max": 20,
+   "unit": " Hz",
+   "default": 3
+  },
+  {
+   "key": "strobe.duty",
+   "section": "Strobe, flash safety and crossfader",
+   "label": "Flash length",
+   "type": "range",
+   "min": 0.05,
+   "max": 0.9,
+   "unit": "%",
+   "default": 0.3
+  },
+  {
+   "key": "cues.quantize",
+   "section": "Cues",
+   "label": "Go waits for",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Nothing (take immediately)"
+    ],
+    [
+     "beat",
+     "The next beat"
+    ],
+    [
+     "bar",
+     "The next bar"
+    ]
+   ],
+   "default": "off",
+   "help": "Lines manual Go presses up with the tempo on the Live stage."
+  },
+  {
+   "key": "clips.loopFade",
+   "section": "Cues",
+   "label": "Clip loop crossfade",
+   "type": "number",
+   "min": 0.2,
+   "max": 5,
+   "unit": "s",
+   "default": 1,
+   "help": "How long the end of a clip blends into its start when you press ⟳ on a clip layer slot."
+  },
+  {
+   "key": "cues.soundLevel",
+   "section": "Cues",
+   "label": "Cue sounds level",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 1,
+   "help": "For the sound files set on cues. Choose their output on the Cue list, under Cue sounds."
+  },
+  {
+   "key": "cues.soundVisuals",
+   "section": "Cues",
+   "label": "Visuals listen to cue sounds",
+   "type": "bool",
+   "default": false,
+   "help": "Switches the audio input to the cue sounds when one starts."
+  },
+  {
+   "key": "cues.soundDevice",
+   "section": "Cues",
+   "label": "Cue sounds output",
+   "type": "hidden",
+   "default": ""
+  },
+  {
+   "key": "failover.audio",
+   "section": "Input failover",
+   "label": "If the audio input goes silent, switch to",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Nothing (stay on it)"
+    ],
+    [
+     "pulse",
+     "Internal pulse"
+    ],
+    [
+     "mic",
+     "Microphone / line in"
+    ],
+    [
+     "desktop",
+     "Computer audio (Windows launcher)"
+    ]
+   ],
+   "default": "off",
+   "help": "Applies to live inputs: microphone, tab or system audio, computer audio, NDI audio and Audiotheca."
+  },
+  {
+   "key": "failover.audioSeconds",
+   "section": "Input failover",
+   "label": "Silent for",
+   "type": "number",
+   "min": 2,
+   "max": 300,
+   "unit": "s",
+   "default": 15
+  },
+  {
+   "key": "failover.videoSeconds",
+   "section": "Input failover",
+   "label": "Switch live video when NDI, Spout or Syphon stops sending for",
+   "type": "number",
+   "min": 0,
+   "max": 30,
+   "unit": "s",
+   "default": 3,
+   "help": "Plus one second to notice. An unplugged camera switches at once."
+  },
+  {
+   "key": "revisions.autoMinutes",
+   "section": "Revisions",
+   "label": "Keep a checkpoint every",
+   "type": "number",
+   "min": 0,
+   "max": 120,
+   "unit": "min",
+   "default": 10,
+   "help": "Only while the show changes. 0 turns automatic checkpoints off."
+  },
+  {
+   "key": "revisions.keepAuto",
+   "section": "Revisions",
+   "label": "Checkpoints to keep",
+   "type": "number",
+   "min": 1,
+   "max": 100,
+   "default": 20,
+   "help": "The oldest checkpoints are dropped first. Named revisions are always kept."
+  },
+  {
+   "key": "defaults.cueSeconds",
+   "section": "Defaults",
+   "label": "New cue length",
+   "type": "number",
+   "min": 1,
+   "max": 3600,
+   "unit": "s",
+   "default": 20
+  },
+  {
+   "key": "xfade.seconds",
+   "section": "Defaults",
+   "label": "Deck A/B Auto crossfade time",
+   "type": "number",
+   "min": 0.1,
+   "max": 60,
+   "unit": "s",
+   "default": 3
+  },
+  {
+   "key": "defaults.clipTrigger",
+   "section": "Defaults",
+   "label": "New clip trigger",
+   "type": "select",
+   "options": [
+    [
+     "toggle",
+     "Toggle: tap again to stop"
+    ],
+    [
+     "normal",
+     "Normal: tap again to restart"
+    ],
+    [
+     "piano",
+     "Piano: plays while held"
+    ]
+   ],
+   "default": "toggle"
+  },
+  {
+   "key": "defaults.clipFit",
+   "section": "Defaults",
+   "label": "New clip fit",
+   "type": "select",
+   "options": [
+    [
+     "fill",
+     "Fill (crop to cover)"
+    ],
+    [
+     "fit",
+     "Fit (show all)"
+    ],
+    [
+     "stretch",
+     "Stretch"
+    ],
+    [
+     "original",
+     "Original size"
+    ]
+   ],
+   "default": "fill"
+  },
+  {
+   "key": "defaults.clipEnd",
+   "section": "Defaults",
+   "label": "New clip ending",
+   "type": "select",
+   "options": [
+    [
+     "loop",
+     "Loop"
+    ],
+    [
+     "pingpong",
+     "Ping-pong"
+    ],
+    [
+     "hold",
+     "Play once, hold last frame"
+    ],
+    [
+     "stop",
+     "Play once, then stop"
+    ],
+    [
+     "next",
+     "Play once, then the next clip"
+    ]
+   ],
+   "default": "loop"
+  },
+  {
+   "key": "startup.page",
+   "section": "Startup",
+   "label": "Open on",
+   "type": "select",
+   "options": [
+    [
+     "remember",
+     "Last page used"
+    ],
+    [
+     "stage",
+     "Live stage"
+    ],
+    [
+     "presets",
+     "Preset library"
+    ],
+    [
+     "workshop",
+     "Scene workshop"
+    ],
+    [
+     "cues",
+     "Cue list"
+    ],
+    [
+     "mapping",
+     "Projection"
+    ]
+   ],
+   "default": "remember"
+  },
+  {
+   "key": "startup.paused",
+   "section": "Startup",
+   "label": "Start paused",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "startup.blackout",
+   "section": "Startup",
+   "label": "Start in blackout",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "startup.resume",
+   "section": "Startup",
+   "label": "Resume the show after a crash",
+   "type": "bool",
+   "default": true,
+   "help": "If the studio closes unexpectedly mid-show, reopening it goes back to the same cue, time, play and blackout state."
+  },
+  {
+   "key": "output.gpu",
+   "section": "Startup",
+   "label": "Graphics chip",
+   "type": "select",
+   "options": [
+    [
+     "default",
+     "Let the browser choose"
+    ],
+    [
+     "high-performance",
+     "Fastest (dedicated graphics card)"
+    ],
+    [
+     "low-power",
+     "Battery saver (built-in graphics)"
+    ]
+   ],
+   "default": "default",
+   "help": "For laptops with two graphics chips. Takes effect after a reload. The browser or operating system may still override it."
+  },
+  {
+   "key": "startup.lastPage",
+   "section": "Startup",
+   "label": "Last page",
+   "type": "hidden",
+   "default": "stage"
+  },
+  {
+   "key": "ui.depth",
+   "section": "Interface",
+   "label": "View",
+   "type": "select",
+   "options": [
+    [
+     "full",
+     "Full: every page and setting"
+    ],
+    [
+     "simple",
+     "Simple: play, cue and present"
+    ]
+   ],
+   "default": "full",
+   "help": "Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the rail."
+  },
+  {
+   "key": "ui.cleanNames",
+   "section": "Interface",
+   "label": "Mask strong words in scene names",
+   "type": "bool",
+   "default": false,
+   "help": "For imported presets. The real name stays in the show file."
+  },
+  {
+   "key": "ui.accent",
+   "section": "Interface",
+   "label": "Accent colour",
+   "type": "color",
+   "default": "#e8ba7c",
+   "help": "Used for focus rings, selections and sliders. A warning shows when it is too dark to see."
+  },
+  {
+   "key": "ui.noticeSeconds",
+   "section": "Interface",
+   "label": "Keep messages on screen for",
+   "type": "number",
+   "min": 1,
+   "max": 60,
+   "unit": "s",
+   "default": 5.2
+  },
+  {
+   "key": "ui.showFps",
+   "section": "Interface",
+   "label": "Show frame rate",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "ui.hud",
+   "section": "Interface",
+   "label": "Performance HUD on the program monitor",
+   "type": "bool",
+   "default": false,
+   "help": "Frame time graph, program size, render scale, slow frames and graphics card."
+  },
+  {
+   "key": "ui.miniMonitor",
+   "section": "Interface",
+   "label": "Mini monitor on other pages",
+   "type": "bool",
+   "default": false,
+   "help": "A small live view of the program while you work in the library, workshop or projection pages."
+  },
+  {
+   "key": "ui.miniCorner",
+   "section": "Interface",
+   "label": "Mini monitor position",
+   "type": "select",
+   "options": [
+    [
+     "bottom-right",
+     "Bottom right"
+    ],
+    [
+     "bottom-left",
+     "Bottom left"
+    ],
+    [
+     "top-right",
+     "Top right"
+    ],
+    [
+     "top-left",
+     "Top left"
+    ]
+   ],
+   "default": "bottom-right"
+  },
+  {
+   "key": "ui.miniSize",
+   "section": "Interface",
+   "label": "Mini monitor width",
+   "type": "number",
+   "min": 160,
+   "max": 640,
+   "unit": "px",
+   "default": 280
+  },
+  {
+   "key": "ui.confirmClose",
+   "section": "Interface",
+   "label": "Ask before closing a live studio",
+   "type": "bool",
+   "default": true,
+   "help": "When output windows, network receivers or a recording are running, closing or reloading the studio asks first."
+  },
+  {
+   "key": "ui.reduceMotion",
+   "section": "Interface",
+   "label": "Reduce interface animation",
+   "type": "select",
+   "options": [
+    [
+     "auto",
+     "Follow this computer"
+    ],
+    [
+     "on",
+     "Always reduce"
+    ],
+    [
+     "off",
+     "Never reduce"
+    ]
+   ],
+   "default": "auto",
+   "help": "Follow this computer uses the operating system's reduce-motion setting."
+  },
+  {
+   "key": "ui.contrast",
+   "section": "Interface",
+   "label": "Contrast",
+   "type": "select",
+   "options": [
+    [
+     "auto",
+     "Follow this computer"
+    ],
+    [
+     "normal",
+     "Normal"
+    ],
+    [
+     "high",
+     "High contrast"
+    ]
+   ],
+   "default": "auto",
+   "help": "High contrast uses stronger borders, brighter text and a clearer focus ring."
+  },
+  {
+   "key": "ui.scale",
+   "section": "Interface",
+   "label": "Interface size",
+   "type": "range",
+   "min": 0.75,
+   "max": 1.75,
+   "unit": "×",
+   "default": 1,
+   "help": "Scales the studio without changing browser zoom. Output windows are not affected."
+  },
+  {
+   "key": "ui.titleStatus",
+   "section": "Interface",
+   "label": "Save status in the tab title",
+   "type": "bool",
+   "default": true,
+   "help": "A dot before the show name while edits wait to be saved, and a warning if saving failed."
+  },
+  {
+   "key": "capture.stillFormat",
+   "section": "Stills and recording",
+   "label": "Still image format",
+   "type": "select",
+   "options": [
+    [
+     "png",
+     "PNG (lossless)"
+    ],
+    [
+     "jpeg",
+     "JPEG"
+    ],
+    [
+     "webp",
+     "WebP"
+    ]
+   ],
+   "default": "png"
+  },
+  {
+   "key": "capture.stillQuality",
+   "section": "Stills and recording",
+   "label": "JPEG / WebP quality",
+   "type": "range",
+   "min": 0.3,
+   "max": 1,
+   "unit": "%",
+   "default": 0.92
+  },
+  {
+   "key": "capture.recordFormat",
+   "section": "Stills and recording",
+   "label": "Recording format",
+   "type": "select",
+   "options": [
+    [
+     "auto",
+     "Automatic (WebM VP8)"
+    ],
+    [
+     "vp9",
+     "WebM VP9"
+    ],
+    [
+     "av1",
+     "AV1 (newer browsers)"
+    ],
+    [
+     "h264",
+     "MP4 H.264 (where the browser supports it)"
+    ]
+   ],
+   "default": "auto",
+   "help": "Falls back to the automatic format when this browser cannot encode the choice."
+  },
+  {
+   "key": "capture.recordSize",
+   "section": "Stills and recording",
+   "label": "Recording size",
+   "type": "select",
+   "options": [
+    [
+     "program",
+     "Same as the program"
+    ],
+    [
+     "half",
+     "Half size"
+    ],
+    [
+     "720",
+     "720p height"
+    ],
+    [
+     "1080",
+     "1080p height"
+    ],
+    [
+     "2160",
+     "2160p height"
+    ]
+   ],
+   "default": "program"
+  },
+  {
+   "key": "capture.filename",
+   "section": "Stills and recording",
+   "label": "File name pattern",
+   "type": "select",
+   "options": [
+    [
+     "show",
+     "Show name"
+    ],
+    [
+     "show-date",
+     "Show name and date-time"
+    ],
+    [
+     "date",
+     "Date-time only"
+    ]
+   ],
+   "default": "show"
+  },
+  {
+   "key": "capture.recordFps",
+   "section": "Stills and recording",
+   "label": "Recording frame rate",
+   "type": "select",
+   "options": [
+    [
+     "24",
+     "24 fps"
+    ],
+    [
+     "25",
+     "25 fps"
+    ],
+    [
+     "30",
+     "30 fps"
+    ],
+    [
+     "50",
+     "50 fps"
+    ],
+    [
+     "60",
+     "60 fps"
+    ]
+   ],
+   "default": "30"
+  },
+  {
+   "key": "capture.recordBitrate",
+   "section": "Stills and recording",
+   "label": "Recording quality",
+   "type": "select",
+   "options": [
+    [
+     "0",
+     "Browser default"
+    ],
+    [
+     "4",
+     "4 Mbit/s"
+    ],
+    [
+     "8",
+     "8 Mbit/s"
+    ],
+    [
+     "16",
+     "16 Mbit/s"
+    ],
+    [
+     "32",
+     "32 Mbit/s"
+    ],
+    [
+     "64",
+     "64 Mbit/s"
+    ]
+   ],
+   "default": "0"
+  },
+  {
+   "key": "gamepad.enabled",
+   "section": "Gamepad",
+   "label": "Use a connected gamepad",
+   "type": "bool",
+   "default": false,
+   "help": "Press any button on the controller once so the browser shares it."
+  },
+  {
+   "key": "gamepad.deadzone",
+   "section": "Gamepad",
+   "label": "Stick dead zone",
+   "type": "range",
+   "min": 0,
+   "max": 0.5,
+   "unit": "%",
+   "default": 0.15
+  },
+  {
+   "key": "gamepad.b0",
+   "section": "Gamepad",
+   "label": "A / Cross",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "tap"
+  },
+  {
+   "key": "gamepad.b1",
+   "section": "Gamepad",
+   "label": "B / Circle",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "blackout"
+  },
+  {
+   "key": "gamepad.b2",
+   "section": "Gamepad",
+   "label": "X / Square",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "strobe"
+  },
+  {
+   "key": "gamepad.b3",
+   "section": "Gamepad",
+   "label": "Y / Triangle",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "randomScene"
+  },
+  {
+   "key": "gamepad.b4",
+   "section": "Gamepad",
+   "label": "Left bumper",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "prevScene"
+  },
+  {
+   "key": "gamepad.b5",
+   "section": "Gamepad",
+   "label": "Right bumper",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "nextScene"
+  },
+  {
+   "key": "gamepad.b6",
+   "section": "Gamepad",
+   "label": "Left trigger",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "gamepad.b7",
+   "section": "Gamepad",
+   "label": "Right trigger",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "gamepad.b8",
+   "section": "Gamepad",
+   "label": "Back / Share",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "fadeBlack"
+  },
+  {
+   "key": "gamepad.b9",
+   "section": "Gamepad",
+   "label": "Start / Options",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "togglePlay"
+  },
+  {
+   "key": "gamepad.b10",
+   "section": "Gamepad",
+   "label": "Left stick press",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "gamepad.b11",
+   "section": "Gamepad",
+   "label": "Right stick press",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "gamepad.b12",
+   "section": "Gamepad",
+   "label": "D-pad up",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "dimUp"
+  },
+  {
+   "key": "gamepad.b13",
+   "section": "Gamepad",
+   "label": "D-pad down",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "dimDown"
+  },
+  {
+   "key": "gamepad.b14",
+   "section": "Gamepad",
+   "label": "D-pad left",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "prevCue"
+  },
+  {
+   "key": "gamepad.b15",
+   "section": "Gamepad",
+   "label": "D-pad right",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "present",
+     "Present on this screen"
+    ],
+    [
+     "openOutput",
+     "Open projector window"
+    ],
+    [
+     "pip",
+     "Floating preview window"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "learn",
+     "Learn mode for MIDI and keys"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "still",
+     "Save program image"
+    ],
+    [
+     "record",
+     "Start or stop recording"
+    ],
+    [
+     "settings",
+     "Open settings"
+    ],
+    [
+     "help",
+     "Show keyboard shortcuts"
+    ]
+   ],
+   "default": "nextCue"
+  },
+  {
+   "key": "gamepad.leftX",
+   "section": "Gamepad",
+   "label": "Left stick left/right moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "master-dimmer",
+     "Master dimmer"
+    ],
+    [
+     "macro-1",
+     "Macro 1"
+    ],
+    [
+     "macro-2",
+     "Macro 2"
+    ],
+    [
+     "macro-3",
+     "Macro 3"
+    ],
+    [
+     "macro-4",
+     "Macro 4"
+    ],
+    [
+     "macro-5",
+     "Macro 5"
+    ],
+    [
+     "macro-6",
+     "Macro 6"
+    ],
+    [
+     "macro-7",
+     "Macro 7"
+    ],
+    [
+     "macro-8",
+     "Macro 8"
+    ],
+    [
+     "lfo-1-depth",
+     "LFO 1 depth"
+    ],
+    [
+     "strobe-rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "crossfader"
+  },
+  {
+   "key": "gamepad.leftY",
+   "section": "Gamepad",
+   "label": "Left stick up/down moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "master-dimmer",
+     "Master dimmer"
+    ],
+    [
+     "macro-1",
+     "Macro 1"
+    ],
+    [
+     "macro-2",
+     "Macro 2"
+    ],
+    [
+     "macro-3",
+     "Macro 3"
+    ],
+    [
+     "macro-4",
+     "Macro 4"
+    ],
+    [
+     "macro-5",
+     "Macro 5"
+    ],
+    [
+     "macro-6",
+     "Macro 6"
+    ],
+    [
+     "macro-7",
+     "Macro 7"
+    ],
+    [
+     "macro-8",
+     "Macro 8"
+    ],
+    [
+     "lfo-1-depth",
+     "LFO 1 depth"
+    ],
+    [
+     "strobe-rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "gamepad.rightX",
+   "section": "Gamepad",
+   "label": "Right stick left/right moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "master-dimmer",
+     "Master dimmer"
+    ],
+    [
+     "macro-1",
+     "Macro 1"
+    ],
+    [
+     "macro-2",
+     "Macro 2"
+    ],
+    [
+     "macro-3",
+     "Macro 3"
+    ],
+    [
+     "macro-4",
+     "Macro 4"
+    ],
+    [
+     "macro-5",
+     "Macro 5"
+    ],
+    [
+     "macro-6",
+     "Macro 6"
+    ],
+    [
+     "macro-7",
+     "Macro 7"
+    ],
+    [
+     "macro-8",
+     "Macro 8"
+    ],
+    [
+     "lfo-1-depth",
+     "LFO 1 depth"
+    ],
+    [
+     "strobe-rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "gamepad.rightY",
+   "section": "Gamepad",
+   "label": "Right stick up/down moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "master-dimmer",
+     "Master dimmer"
+    ],
+    [
+     "macro-1",
+     "Macro 1"
+    ],
+    [
+     "macro-2",
+     "Macro 2"
+    ],
+    [
+     "macro-3",
+     "Macro 3"
+    ],
+    [
+     "macro-4",
+     "Macro 4"
+    ],
+    [
+     "macro-5",
+     "Macro 5"
+    ],
+    [
+     "macro-6",
+     "Macro 6"
+    ],
+    [
+     "macro-7",
+     "Macro 7"
+    ],
+    [
+     "macro-8",
+     "Macro 8"
+    ],
+    [
+     "lfo-1-depth",
+     "LFO 1 depth"
+    ],
+    [
+     "strobe-rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "macro-1"
+  },
+  {
+   "key": "gamepad.lt",
+   "section": "Gamepad",
+   "label": "Left trigger moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "master-dimmer",
+     "Master dimmer"
+    ],
+    [
+     "macro-1",
+     "Macro 1"
+    ],
+    [
+     "macro-2",
+     "Macro 2"
+    ],
+    [
+     "macro-3",
+     "Macro 3"
+    ],
+    [
+     "macro-4",
+     "Macro 4"
+    ],
+    [
+     "macro-5",
+     "Macro 5"
+    ],
+    [
+     "macro-6",
+     "Macro 6"
+    ],
+    [
+     "macro-7",
+     "Macro 7"
+    ],
+    [
+     "macro-8",
+     "Macro 8"
+    ],
+    [
+     "lfo-1-depth",
+     "LFO 1 depth"
+    ],
+    [
+     "strobe-rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "gamepad.rt",
+   "section": "Gamepad",
+   "label": "Right trigger moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "master-dimmer",
+     "Master dimmer"
+    ],
+    [
+     "macro-1",
+     "Macro 1"
+    ],
+    [
+     "macro-2",
+     "Macro 2"
+    ],
+    [
+     "macro-3",
+     "Macro 3"
+    ],
+    [
+     "macro-4",
+     "Macro 4"
+    ],
+    [
+     "macro-5",
+     "Macro 5"
+    ],
+    [
+     "macro-6",
+     "Macro 6"
+    ],
+    [
+     "macro-7",
+     "Macro 7"
+    ],
+    [
+     "macro-8",
+     "Macro 8"
+    ],
+    [
+     "lfo-1-depth",
+     "LFO 1 depth"
+    ],
+    [
+     "strobe-rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "keys.enabled",
+   "section": "Keyboard shortcuts",
+   "label": "Enable keyboard shortcuts",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "midi.feedback",
+   "section": "Keyboard shortcuts",
+   "label": "Light controller pads",
+   "type": "bool",
+   "default": true,
+   "help": "Pads mapped with Learn to buttons and switches light up while they are on (for controllers that accept it)."
+  },
+  {
+   "key": "keys.cueNumbers",
+   "section": "Keyboard shortcuts",
+   "label": "Number keys 1 to 9 take that cue",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "bridge.oscEnabled",
+   "section": "Remote control and OSC",
+   "label": "Listen for OSC",
+   "type": "bool",
+   "default": false,
+   "help": "Addresses start with /eidolarium, for example /eidolarium/go, /eidolarium/macro/1 0.5 or /eidolarium/set/look.dimmer 0.8."
+  },
+  {
+   "key": "bridge.oscPort",
+   "section": "Remote control and OSC",
+   "label": "OSC input port",
+   "type": "number",
+   "min": 1024,
+   "max": 65535,
+   "default": 9000
+  },
+  {
+   "key": "bridge.oscOutHost",
+   "section": "Remote control and OSC",
+   "label": "Send OSC feedback to",
+   "type": "text",
+   "max": 120,
+   "default": "",
+   "help": "Scene, cue, tempo, dimmer and macro values are sent here when they change."
+  },
+  {
+   "key": "bridge.oscOutPort",
+   "section": "Remote control and OSC",
+   "label": "OSC feedback port",
+   "type": "number",
+   "min": 1,
+   "max": 65535,
+   "default": 9001
+  },
+  {
+   "key": "bridge.remoteEnabled",
+   "section": "Remote control and OSC",
+   "label": "Phone and tablet remote",
+   "type": "bool",
+   "default": false,
+   "help": "Opens a control page for devices on the same network. Anyone on the network who knows the PIN can run the show."
+  },
+  {
+   "key": "bridge.remotePort",
+   "section": "Remote control and OSC",
+   "label": "Remote port",
+   "type": "number",
+   "min": 1024,
+   "max": 65535,
+   "default": 4864
+  },
+  {
+   "key": "bridge.pin",
+   "section": "Remote control and OSC",
+   "label": "Remote PIN",
+   "type": "text",
+   "max": 12,
+   "default": ""
+  },
+  {
+   "key": "bridge.previewFps",
+   "section": "Remote control and OSC",
+   "label": "Picture on the remote",
+   "type": "select",
+   "options": [
+    [
+     "0",
+     "Off"
+    ],
+    [
+     "1",
+     "1 frame a second"
+    ],
+    [
+     "2",
+     "2 frames a second"
+    ],
+    [
+     "5",
+     "5 frames a second"
+    ]
+   ],
+   "default": "2"
+  },
+  {
+   "key": "control.priority",
+   "section": "Remote control and OSC",
+   "label": "When two sources move the same control",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off: the last change wins"
+    ],
+    [
+     "studio-midi",
+     "Studio, MIDI, OSC, phone, REST/MCP"
+    ],
+    [
+     "studio-osc",
+     "Studio, OSC, MIDI, phone, REST/MCP"
+    ],
+    [
+     "show-control",
+     "OSC, REST/MCP, studio, MIDI, phone (show control in charge)"
+    ],
+    [
+     "phone-first",
+     "Phone, studio, MIDI, OSC, REST/MCP"
+    ]
+   ],
+   "default": "off",
+   "help": "The source earlier in the list keeps a control while it is moving it. A lower one takes over once the control has been still for the hold time. Your own hands on the studio always win. Audio and LFO modulation are not sources."
+  },
+  {
+   "key": "control.hold",
+   "section": "Remote control and OSC",
+   "label": "Hold a control for",
+   "type": "number",
+   "min": 0.2,
+   "max": 30,
+   "unit": "s",
+   "default": 2
+  },
+  {
+   "key": "ai.control",
+   "section": "AI assistants",
+   "label": "An assistant may change the show",
+   "type": "select",
+   "options": [
+    [
+     "allow",
+     "Yes"
+    ],
+    [
+     "ask",
+     "Ask me each time"
+    ],
+    [
+     "off",
+     "No, only look"
+    ]
+   ],
+   "default": "allow",
+   "help": "Ask me each time shows every change here first; it is dropped when nobody answers within 25 seconds. An assistant can always read the show and try a scene or shader out of sight."
+  },
+  {
+   "key": "ai.url",
+   "section": "AI assistants",
+   "label": "Language model server",
+   "type": "text",
+   "max": 300,
+   "default": "http://127.0.0.1:11434/v1",
+   "help": "Any server with OpenAI-style chat: Ollama (port 11434), LM Studio (port 1234), or a service you have a key for. Descriptions and shader code are sent to it."
+  },
+  {
+   "key": "ai.model",
+   "section": "AI assistants",
+   "label": "Model name",
+   "type": "text",
+   "max": 120,
+   "default": ""
+  },
+  {
+   "key": "ai.key",
+   "section": "AI assistants",
+   "label": "Key",
+   "type": "text",
+   "max": 300,
+   "default": "",
+   "help": "Kept in this browser as plain text, and included when you export settings."
+  },
+  {
+   "key": "timecode.artnet",
+   "section": "Timecode",
+   "label": "Listen for Art-Net timecode",
+   "type": "bool",
+   "default": false,
+   "help": "From lighting desks and timecode boxes on the network. Needs launch.py. Follow timecode must be on for it to run the cues."
+  },
+  {
+   "key": "timecode.freewheel",
+   "section": "Timecode",
+   "label": "Carry on without timecode for",
+   "type": "number",
+   "min": 0,
+   "max": 60,
+   "unit": "s",
+   "default": 0,
+   "help": "When the timecode drops out, the show goes on at the same speed for this long before it holds. 0 holds at once."
+  },
+  {
+   "key": "timecode.inOffset",
+   "section": "Timecode",
+   "label": "Shift incoming timecode by",
+   "type": "number",
+   "min": -5000,
+   "max": 5000,
+   "unit": "ms",
+   "default": 0,
+   "help": "Above 0 plays the show earlier, to make up for a slow projector or a late feed."
+  },
+  {
+   "key": "timecode.outMidi",
+   "section": "Timecode",
+   "label": "Send MIDI timecode",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "timecode.outLtc",
+   "section": "Timecode",
+   "label": "Send LTC as audio",
+   "type": "bool",
+   "default": false,
+   "help": "A loud buzz. Send it to an output that feeds the other device, never to the speakers."
+  },
+  {
+   "key": "timecode.outRate",
+   "section": "Timecode",
+   "label": "Frame rate to send",
+   "type": "select",
+   "options": [
+    [
+     "24",
+     "24 fps"
+    ],
+    [
+     "25",
+     "25 fps"
+    ],
+    [
+     "29.97",
+     "29.97 fps drop frame"
+    ],
+    [
+     "30",
+     "30 fps"
+    ]
+   ],
+   "default": "25"
+  },
+  {
+   "key": "timecode.outSource",
+   "section": "Timecode",
+   "label": "Time to send",
+   "type": "select",
+   "options": [
+    [
+     "show",
+     "The position in the cue list"
+    ],
+    [
+     "clock",
+     "The time of day"
+    ]
+   ],
+   "default": "show"
+  },
+  {
+   "key": "timecode.outOffset",
+   "section": "Timecode",
+   "label": "Shift sent timecode by",
+   "type": "number",
+   "min": -5000,
+   "max": 5000,
+   "unit": "ms",
+   "default": 0
+  },
+  {
+   "key": "timecode.outLevel",
+   "section": "Timecode",
+   "label": "LTC level",
+   "type": "range",
+   "min": 0.05,
+   "max": 1,
+   "unit": "%",
+   "default": 0.5
+  },
+  {
+   "key": "timecode.midiPort",
+   "section": "Timecode",
+   "label": "MIDI timecode output",
+   "type": "hidden",
+   "default": ""
+  },
+  {
+   "key": "timecode.device",
+   "section": "Timecode",
+   "label": "LTC audio output",
+   "type": "hidden",
+   "default": ""
+  },
+  {
+   "key": "video.ndi",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Share over NDI",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "video.spout",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Share over Spout (Windows)",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "video.syphon",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Share over Syphon (macOS)",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "video.name",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Source name",
+   "type": "text",
+   "max": 63,
+   "default": "Eidolarium",
+   "help": "The name other apps list for this picture."
+  },
+  {
+   "key": "video.size",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Picture size",
+   "type": "select",
+   "options": [
+    [
+     "640",
+     "640 × 360"
+    ],
+    [
+     "960",
+     "960 × 540"
+    ],
+    [
+     "1280",
+     "1280 × 720"
+    ],
+    [
+     "1920",
+     "1920 × 1080"
+    ]
+   ],
+   "default": "1280",
+   "help": "Larger pictures cost more processor time. The height follows the program shape."
+  },
+  {
+   "key": "video.fps",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Frames per second",
+   "type": "select",
+   "options": [
+    [
+     "15",
+     "15"
+    ],
+    [
+     "24",
+     "24"
+    ],
+    [
+     "30",
+     "30"
+    ],
+    [
+     "60",
+     "60"
+    ]
+   ],
+   "default": "30"
+  },
+  {
+   "key": "video.region",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Part to share",
+   "type": "select",
+   "options": [
+    [
+     "all",
+     "The whole program"
+    ],
+    [
+     "selected",
+     "Selected output’s source region"
+    ],
+    [
+     "1",
+     "Output 1’s source region"
+    ],
+    [
+     "2",
+     "Output 2’s source region"
+    ],
+    [
+     "3",
+     "Output 3’s source region"
+    ],
+    [
+     "4",
+     "Output 4’s source region"
+    ],
+    [
+     "5",
+     "Output 5’s source region"
+    ],
+    [
+     "6",
+     "Output 6’s source region"
+    ],
+    [
+     "7",
+     "Output 7’s source region"
+    ],
+    [
+     "8",
+     "Output 8’s source region"
+    ],
+    [
+     "9",
+     "Output 9’s source region"
+    ],
+    [
+     "10",
+     "Output 10’s source region"
+    ],
+    [
+     "11",
+     "Output 11’s source region"
+    ],
+    [
+     "12",
+     "Output 12’s source region"
+    ],
+    [
+     "13",
+     "Output 13’s source region"
+    ],
+    [
+     "14",
+     "Output 14’s source region"
+    ],
+    [
+     "15",
+     "Output 15’s source region"
+    ],
+    [
+     "16",
+     "Output 16’s source region"
+    ]
+   ],
+   "default": "all",
+   "help": "Source regions are set on the Projection page. The picture height follows the shape of the region."
+  },
+  {
+   "key": "video.alpha",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Make black transparent",
+   "type": "bool",
+   "default": false,
+   "help": "Sends an alpha channel made from brightness, so the visuals can sit over another picture in OBS, vMix or a media server."
+  },
+  {
+   "key": "body.enabled",
+   "section": "Camera effects and body control",
+   "label": "Body control",
+   "type": "bool",
+   "default": false,
+   "help": "Watches the default camera and moves the controls below as you move. The camera light stays on while this is on."
+  },
+  {
+   "key": "body.leftHand",
+   "section": "Camera effects and body control",
+   "label": "Left hand height moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "macro.1"
+  },
+  {
+   "key": "body.rightHand",
+   "section": "Camera effects and body control",
+   "label": "Right hand height moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "macro.2"
+  },
+  {
+   "key": "body.spread",
+   "section": "Camera effects and body control",
+   "label": "Hands apart moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "body.position",
+   "section": "Camera effects and body control",
+   "label": "Left–right position moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "body.energy",
+   "section": "Camera effects and body control",
+   "label": "Movement energy moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "body.gesture",
+   "section": "Camera effects and body control",
+   "label": "Both hands up for half a second",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Does nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "body.smoothing",
+   "section": "Camera effects and body control",
+   "label": "Smoothing",
+   "type": "range",
+   "min": 0,
+   "max": 0.95,
+   "unit": "%",
+   "default": 0.6
+  },
+  {
+   "key": "body.mirror",
+   "section": "Camera effects and body control",
+   "label": "Mirror (camera faces you)",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "dmx.enabled",
+   "section": "Lights (DMX)",
+   "label": "Send to lights",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "dmx.releaseOnStop",
+   "section": "Lights (DMX)",
+   "label": "Black out the lights when sending stops",
+   "type": "bool",
+   "default": true,
+   "help": "DMX lights keep their last colours when frames stop arriving. With this on, switching off Send to lights or closing the studio sends one all-dark frame first. Turn it off to let the lights hold their last look."
+  },
+  {
+   "key": "dmx.protocol",
+   "section": "Lights (DMX)",
+   "label": "Protocol",
+   "type": "select",
+   "options": [
+    [
+     "artnet",
+     "Art-Net"
+    ],
+    [
+     "sacn",
+     "sACN (E1.31)"
+    ],
+    [
+     "ddp",
+     "DDP (WLED, xLights, ESPixelStick)"
+    ],
+    [
+     "openrgb",
+     "OpenRGB (lights in and on this PC)"
+    ],
+    [
+     "hue",
+     "Philips Hue bulbs"
+    ]
+   ],
+   "default": "artnet",
+   "help": "DDP sends pixels straight to a WLED or other DDP controller: set Send to address to its IP. Each universe is 170 LEDs, so universe 0 is LEDs 1-170, universe 1 is LEDs 171-340 and so on. OpenRGB and Hue count the same way: the first pixel is the first LED or bulb."
+  },
+  {
+   "key": "dmx.host",
+   "section": "Lights (DMX)",
+   "label": "Send to address",
+   "type": "text",
+   "max": 120,
+   "default": ""
+  },
+  {
+   "key": "dmx.adapter",
+   "section": "Lights (DMX)",
+   "label": "Network adapter",
+   "type": "text",
+   "max": 15,
+   "default": "",
+   "help": "With Wi-Fi and a wired lighting network at once, type the address this computer has on the lighting network (the Light fixtures panel lists them). Art-Net broadcasts and sACN multicast then go out on that network only."
+  },
+  {
+   "key": "dmx.fps",
+   "section": "Lights (DMX)",
+   "label": "Updates per second",
+   "type": "number",
+   "min": 1,
+   "max": 44,
+   "default": 30
+  },
+  {
+   "key": "dmx.master",
+   "section": "Lights (DMX)",
+   "label": "Lights master level",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 1
+  },
+  {
+   "key": "dmx.smoothing",
+   "section": "Lights (DMX)",
+   "label": "Colour smoothing",
+   "type": "range",
+   "min": 0,
+   "max": 0.95,
+   "unit": "%",
+   "default": 0.3,
+   "help": "Softens fast flicker on lights. The flash limiter still applies to the picture they sample."
+  },
+  {
+   "key": "dmx.dither",
+   "section": "Lights (DMX)",
+   "label": "Smoother dim colours",
+   "type": "bool",
+   "default": false,
+   "help": "Dithering over time: slow fades on dim LEDs stop moving in steps. Needs 30 updates a second or more, and controllers that show every frame."
+  },
+  {
+   "key": "dmx.sync",
+   "section": "Lights (DMX)",
+   "label": "Keep controllers in step",
+   "type": "bool",
+   "default": false,
+   "help": "Sends ArtSync or sACN synchronization after each frame, so an LED wall over several universes does not tear. The controllers must support it."
+  },
+  {
+   "key": "dmx.priority",
+   "section": "Lights (DMX)",
+   "label": "sACN priority",
+   "type": "number",
+   "min": 1,
+   "max": 200,
+   "default": 100,
+   "help": "When a lighting desk sends the same universe, receivers follow the higher number. Use a number below the desk to act as its backup."
+  },
+  {
+   "key": "dmx.merge",
+   "section": "Lights (DMX)",
+   "label": "Merge with the lighting desk",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "htp",
+     "Highest level wins, channel by channel"
+    ],
+    [
+     "backup",
+     "Desk first: take over when it goes silent"
+    ]
+   ],
+   "default": "off",
+   "help": "Combines the lights with the same universe from the desk chosen in Desk and tracking input. Let the desk send here and only this studio send to the lights."
+  },
+  {
+   "key": "dmx.hueKey",
+   "section": "Lights (DMX)",
+   "label": "Hue Bridge key",
+   "type": "text",
+   "max": 128,
+   "default": "",
+   "help": "The bridge passes on about ten colours a second for all bulbs together, so bulbs suit slow colours, not strobes."
+  },
+  {
+   "key": "dmx.wledSound",
+   "section": "Lights (DMX)",
+   "label": "Send the music to WLED",
+   "type": "bool",
+   "default": false,
+   "help": "WLED controllers with the audio reactive module set to receive (Sync, port 11988) follow the sound heard here. Works with every protocol, and while Send to lights is off."
+  },
+  {
+   "key": "desk.protocol",
+   "section": "Desk and tracking input",
+   "label": "Listen to a lighting desk",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "artnet",
+     "Art-Net"
+    ],
+    [
+     "sacn",
+     "sACN (E1.31)"
+    ]
+   ],
+   "default": "off"
+  },
+  {
+   "key": "desk.triggers",
+   "section": "Desk and tracking input",
+   "label": "Take cues from ArtTrigger",
+   "type": "bool",
+   "default": false,
+   "help": "Macro and show numbers take the cue with that number. The keys space, B and F are next cue, blackout and freeze."
+  },
+  {
+   "key": "desk.tracking",
+   "section": "Desk and tracking input",
+   "label": "Tracking",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "psn",
+     "PosiStageNet (stage trackers)"
+    ],
+    [
+     "tuio",
+     "TUIO (touch tables, reacTIVision)"
+    ]
+   ],
+   "default": "off"
+  }
+ ]
+}

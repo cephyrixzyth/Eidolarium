@@ -46,12 +46,15 @@ from desk_input import DeskInput
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 import legacy
 import ptz
+from ai_bridge import Budget, chat
 from accounts import AccountError, device_name
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MAX_BODY = 1 << 20
+# What an AI assistant may ask the studio besides sending it commands.
+ASK_KINDS = ("diagnostics", "parameters", "preview", "add_shader")
 REMOTE_FILES = {
     "control.html": "text/html; charset=utf-8",
     "control.js": "text/javascript",
@@ -602,6 +605,9 @@ class Hub:
         # Full-size program snapshots asked for over REST or MCP, by request id.
         self.snapshot_seq = 0
         self.snapshots = {}
+        # Questions the studio answers with JSON (AI assistants), by the same kind of id.
+        self.answers = {}
+        self.ai_budget = Budget()
         self.studio_seen = 0.0
         self.studio_streams = 0
         self.remote_streams = 0
@@ -755,6 +761,41 @@ class Hub:
                     break
                 self.cond.wait(left)
             return self.snapshots.pop(sid, None)
+
+    def ask(self, question, timeout=35.0):
+        """Put a question from an AI assistant to the studio in charge and wait for its
+        JSON answer. The studio may be asking its operator, so this can take a while."""
+        busy = self.ai_budget.enter()
+        if busy:
+            return {"error": busy}, 429
+        try:
+            with self.cond:
+                if not self.leader:
+                    return {"error": "No studio tab is open. Open the studio in a browser."}, 503
+                self.snapshot_seq += 1
+                qid = self.snapshot_seq
+                self.answers[qid] = None
+                self.seq += 1
+                self.commands.append((self.seq, {"type": "ask", "id": qid, "question": question}))
+                self.cond.notify_all()
+                deadline = time.monotonic() + timeout
+                while self.answers.get(qid) is None and not self.closed:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        break
+                    self.cond.wait(left)
+                answer = self.answers.pop(qid, None)
+        finally:
+            self.ai_budget.leave()
+        return (answer, 200) if answer is not None else ({"error": "The studio did not answer in time."}, 504)
+
+    def set_answer(self, qid, answer):
+        with self.cond:
+            if qid not in self.answers or not isinstance(answer, dict):
+                return False
+            self.answers[qid] = answer
+            self.cond.notify_all()
+            return True
 
     def set_snapshot(self, sid, data):
         with self.cond:
@@ -1446,8 +1487,34 @@ class StudioApi:
             hub.set_state(data)
             send_json(self, {"ok": True, "remoteClients": hub.remote_streams})
         elif method == "POST" and path == "/api/command":
-            ok = hub.push(read_json(self), "api")
-            send_json(self, {"ok": ok}, 200 if ok else 400)
+            data = read_json(self)
+            if self.headers.get("X-Eidolarium-Client") == "mcp" and hub.leader:
+                # The studio checks what an assistant may do and says what came of it.
+                command = clean_command(data)
+                if command is None:
+                    send_json(self, {"ok": False}, 400)
+                else:
+                    answer, code = hub.ask({"kind": "command", "command": command})
+                    send_json(self, dict(answer, ok=not answer.get("error")), code)
+            else:
+                ok = hub.push(data, "api")
+                send_json(self, {"ok": ok}, 200 if ok else 400)
+        elif method == "POST" and path == "/api/ask":
+            data = read_json(self, 256 * 1024)
+            if not isinstance(data, dict) or data.get("kind") not in ASK_KINDS:
+                send_json(self, {"error": "Unknown question."}, 400)
+            else:
+                answer, code = hub.ask(data)
+                send_json(self, answer, code)
+        elif method == "POST" and path == "/api/answer":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                qid = int((query.get("id") or [""])[0])
+            except ValueError:
+                qid = -1
+            send_json(self, {"ok": hub.set_answer(qid, read_json(self, 8 * 1048576))})
+        elif method == "POST" and path == "/api/llm":
+            send_json(self, chat(read_json(self, 512 * 1024)))
         elif method == "POST" and path == "/api/config":
             data = read_json(self)
             try:

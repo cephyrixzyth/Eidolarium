@@ -18,6 +18,7 @@ class FakeBridge(BaseHTTPRequestHandler):
     commands = []
     snapshot_paths = []
     connected = True
+    refuse = False
 
     def log_message(self, *args):
         pass
@@ -50,6 +51,17 @@ class FakeBridge(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/api/ask" and self.headers.get("X-Eidolarium-Client") == "mcp":
+            FakeBridge.commands.append(body)
+            answers = {
+                "diagnostics": {"notices": [{"message": "Shader failed"}]},
+                "preview": {"image": "data:image/jpeg;base64,/9j/"} if body.get("sceneId") else {"error": "ERROR: 0:7: 'x' : undeclared"},
+                "add_shader": {"sceneId": "user-7"},
+                "parameters": {"parameters": [{"number": 1, "label": "Density"}]},
+            }
+            return self.reply(answers[body["kind"]])
+        if self.path == "/api/command" and FakeBridge.refuse:
+            return self.reply({"ok": False, "error": "The operator said no."})
         if self.path != "/api/command" or self.headers.get("X-Eidolarium-Bridge") != "1":
             return self.reply({}, 403)
         FakeBridge.commands.append(body)
@@ -100,6 +112,7 @@ class EidolariumMcpTest(unittest.TestCase):
         FakeBridge.commands = []
         FakeBridge.snapshot_paths = []
         FakeBridge.connected = True
+        FakeBridge.refuse = False
         self.mcp = McpSession(self.url)
 
     def tearDown(self):
@@ -114,7 +127,8 @@ class EidolariumMcpTest(unittest.TestCase):
         unknown = self.mcp.call("initialize", {"protocolVersion": "1999-01-01"})
         self.assertEqual(unknown["result"]["protocolVersion"], "2025-11-25")
         names = [t["name"] for t in self.mcp.call("tools/list")["result"]["tools"]]
-        self.assertEqual(names, ["get_show_state", "go_to_cue", "run_action", "set_control", "set_macro", "load_scene", "show_text", "get_program_snapshot", "set_tempo"])
+        self.assertEqual(names, ["get_show_state", "go_to_cue", "run_action", "set_control", "set_macro", "load_scene", "show_text", "get_program_snapshot", "set_tempo",
+                                 "preview_scene", "add_shader", "list_scene_parameters", "set_scene_parameter", "get_diagnostics", "search_docs"])
         self.assertEqual(self.mcp.call("nope")["error"]["code"], -32601)
 
     def test_tools_send_bridge_commands(self):
@@ -179,6 +193,29 @@ class EidolariumMcpTest(unittest.TestCase):
         error, text = self.mcp.tool("get_program_snapshot", {})
         self.assertTrue(error)
         self.assertIn("No studio tab answered", text)
+
+    def test_a_refused_change_is_an_error(self):
+        FakeBridge.refuse = True
+        self.assertEqual(self.mcp.tool("go_to_cue", {"cue": 1}), (True, "The operator said no."))
+
+    def test_questions_for_the_studio(self):
+        picture = self.mcp.call("tools/call", {"name": "preview_scene", "arguments": {"scene_id": "aurora"}})["result"]
+        self.assertEqual(picture["content"], [{"type": "image", "data": "/9j/", "mimeType": "image/jpeg"}])
+        error, text = self.mcp.tool("preview_scene", {"shader_source": "void main(){}"})
+        self.assertTrue(error)
+        self.assertIn("0:7", text)
+        self.assertIn("user-7", self.mcp.tool("add_shader", {"name": "Ink", "shader_source": "x"})[1])
+        self.assertIn("Density", self.mcp.tool("list_scene_parameters", {})[1])
+        self.assertIn("Shader failed", self.mcp.tool("get_diagnostics", {})[1])
+        self.assertTrue(self.mcp.tool("preview_scene", {})[0])
+        self.assertEqual([c["kind"] for c in FakeBridge.commands], ["preview", "preview", "add_shader", "parameters", "diagnostics"])
+
+    def test_searches_the_manual(self):
+        error, text = self.mcp.tool("search_docs", {"query": "how do I add a QR code overlay"})
+        self.assertFalse(error)
+        self.assertTrue(text.startswith("# Overlays (performing.md)"), text[:80])
+        self.assertIn("Nothing in the manual", self.mcp.tool("search_docs", {"query": "zzqx"})[1])
+        self.assertEqual(FakeBridge.commands, [])
 
     def test_warns_when_no_studio_is_open(self):
         FakeBridge.connected = False

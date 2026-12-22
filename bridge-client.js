@@ -102,7 +102,7 @@ export function routeCommand(cmd, api) {
   }
 }
 
-export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, deskUniverses = () => [], program, notify = () => {}, fetchImpl = globalThis.fetch }) {
+export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, onAsk = null, deskUniverses = () => [], program, notify = () => {}, fetchImpl = globalThis.fetch }) {
   let available = false,
     info = null,
     events = null,
@@ -233,6 +233,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       if (msg?.kind === 'desk') return onDesk(msg);
       if (msg?.kind !== 'command' || !lead) return;
       if (msg.type === 'snapshot') return sendSnapshot(msg);
+      if (msg.type === 'ask') return answerAsk(msg);
       const error = onCommand(msg);
       if (error) notify('Remote: ' + error);
     };
@@ -254,6 +255,18 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       'image/jpeg',
       0.88,
     );
+  }
+  // A question from an AI assistant (ai-assistant.js), answered with JSON.
+  async function answerAsk(msg) {
+    const current = session;
+    let answer;
+    try {
+      answer = onAsk ? await onAsk(msg.question) : { error: 'This studio does not answer assistants.' };
+    } catch (e) {
+      answer = { error: e.message };
+    }
+    if (session === current && canSend())
+      post('/api/answer?id=' + msg.id, JSON.stringify(answer || {}), 'application/json', {}, current.abort.signal).catch(() => {});
   }
   async function sendState() {
     if (!canSend()) return;

@@ -17,3 +17,9 @@ Select **Reaction diffusion**. Two concentrations evolve on a regular grid using
 Click the seed canvas to add discs of the second chemical. Adjust the brush size before placing a large cluster or a line of small seeds. The random seed also determines reproducible initial placements. Wrap boundaries connect opposite edges. Sealed boundaries use adjacent boundary values. Grid size changes both detail and simulation workload.
 
 Use Density to inspect the concentration, Contours to reveal repeating bands, and Relief to highlight gradients. Set the low, middle and high colors. Key the feed or kill rate over several seconds to move between regimes, or map audio to contrast. Use the offline render queue to evolve the grid from its initial conditions for a reproducible silent clip. [Pearson's reaction-diffusion study](https://doi.org/10.1126/science.261.5118.189)
+
+## Shaders written by a language model
+
+The ISF shader layer in the Workshop has **Write it with AI**. Describe a picture and press **Write a new shader**, or press **Change this shader** to have the present one altered. A shader that does not compile goes back to the model with the error, up to four tries, and only a working one replaces what you have. Undo in the Workshop brings the old one back.
+
+Choose the model under **Settings › AI assistants**: the address of any server with OpenAI-style chat, and the model's name. [Ollama](https://ollama.com) (`http://127.0.0.1:11434/v1`) and LM Studio (`http://127.0.0.1:1234/v1`) run models on this computer, so nothing leaves it. A service on the internet needs a key, and gets your description and the shader's code. This needs the launcher.
