@@ -1,6 +1,7 @@
 """Sign-in and saved shows: the store, and the web server with sign-in on."""
 import functools
 import http.client
+import io
 import json
 import pathlib
 import sqlite3
@@ -223,6 +224,77 @@ class StoreTests(unittest.TestCase):
         self.assertTrue(self.store.user("admin")["admin"])
         self.assertEqual(admin["name"], "admin")
 
+    def test_sign_up_is_closed_unless_turned_on(self):
+        self.store.create_user("admin", "long enough", admin=True)
+        with self.assertRaises(accounts.AccountError) as caught:
+            self.store.sign_up("guest", "long enough")
+        self.assertEqual(caught.exception.status, 403)
+        self.assertIsNone(self.store.user("guest"))
+        self.assertEqual([accounts.signup_mode(v) for v in ("", None, "off", "On", "approve")], ["off", "off", "off", "on", "approve"])
+        with self.assertRaises(ValueError):
+            accounts.signup_mode("maybe")
+
+    def test_people_who_sign_up_wait_to_be_let_in(self):
+        self.store.signup = "approve"
+        with self.assertRaises(accounts.AccountError):
+            self.store.sign_up("guest", "long enough")  # The first account is the administrator's.
+        admin = self.store.create_user("admin", "long enough", admin=True)
+        self.assertTrue(self.store.sign_up("guest", "long enough")["waiting"])
+        self.assertFalse(self.store.user("guest")["admin"])
+        with self.assertRaises(accounts.AccountError) as caught:
+            self.store.login("guest", "long enough")
+        self.assertIn("let you in", str(caught.exception))
+        with self.assertRaises(accounts.AccountError) as caught:
+            self.store.login("guest", "wrong password")
+        self.assertIn("Wrong name", str(caught.exception))
+        self.assertIsNone(self.store.session_user(self.store.start_session(self.store.user("guest"))))
+        self.assertEqual(self.store.shares.people(admin), [])
+        self.assertEqual(self.store.waiting(), 1)
+        self.store.approve("guest")
+        self.assertEqual(self.store.login("guest", "long enough")["name"], "guest")
+        self.assertEqual(self.store.shares.people(admin), ["guest"])
+
+    def test_sign_ups_are_limited_for_each_address(self):
+        self.store.signup = "on"
+        self.store.create_user("admin", "long enough", admin=True)
+        self.store.sign_up("guest0", "long enough", "10.0.0.1")
+        for _ in range(accounts.SIGNUP_LIMIT - 1):  # A name that is taken counts as well.
+            with self.assertRaises(accounts.AccountError) as caught:
+                self.store.sign_up("guest0", "long enough", "10.0.0.1")
+            self.assertEqual(caught.exception.status, 409)
+        with self.assertRaises(accounts.AccountError) as caught:
+            self.store.sign_up("another", "long enough", "10.0.0.1")
+        self.assertEqual(caught.exception.status, 429)
+        self.store.sign_up("another", "long enough", "10.0.0.2")
+        self.clock[0] += accounts.SIGNUP_WINDOW + 1
+        self.store.sign_up("later", "long enough", "10.0.0.1")
+        self.assertEqual(set(self.store.signups), {"signup:10.0.0.1", "signups"})
+
+    def test_the_working_copy_is_not_replaced_unseen(self):
+        user = self.store.create_user("chris", "long enough")
+        self.assertEqual(self.store.draft(user), {"version": 0})
+        first = self.store.save_draft(user, SHOW, 0, "d1", "Chrome on Windows")
+        for base in (0, None, True, first["version"] + 1):
+            with self.assertRaises(accounts.AccountError) as caught:
+                self.store.save_draft(user, SHOW, base)
+            self.assertEqual(caught.exception.status, 409)
+        second = self.store.save_draft(user, SHOW, first["version"], "d2")
+        self.assertGreater(second["version"], first["version"])
+        self.assertNotIn("show", self.store.draft(user))
+        self.assertEqual(self.store.draft(user, text=True)["show"], SHOW)
+        self.assertEqual(self.store.draft(user)["name"], "Night one")
+        with self.assertRaises(accounts.AccountError):
+            self.store.save_draft(user, "{}", second["version"])
+        self.assertEqual(self.store.shows(user), [])
+
+    def test_clips_of_the_working_copy_are_kept(self):
+        user = self.store.create_user("chris", "long enough")
+        data = b"clip"
+        digest = accounts.clip_digest(io.BytesIO(data).read, len(data))
+        self.store.add_clip(user, digest, io.BytesIO(data).read, len(data))
+        self.store.save_draft(user, json.dumps({"format": "eidolarium", "version": 1, "clip": digest}), 0)
+        self.assertEqual(self.store.prune_clips(user)["removed"], 0)
+
     def test_setup_needs_the_code_and_works_once(self):
         code = self.store.new_setup_code()
         with self.assertRaises(accounts.AccountError):
@@ -280,7 +352,7 @@ class ServerTests(unittest.TestCase):
         for path in ("/login.html", "/login.js", "/account-client.js", "/mark.svg", "/fonts/dm-sans.ttf"):
             self.assertEqual(self.request("GET", path)[0].status, 200, path)
         status = json.loads(self.request("GET", "/account/status")[1])
-        self.assertEqual(status, {"enabled": True, "setup": False, "user": None})
+        self.assertEqual(status, {"enabled": True, "setup": False, "signup": "off", "user": None})
 
     def test_signed_in_people_reach_the_studio_and_their_shows(self):
         cookie = self.sign_in()
@@ -391,6 +463,30 @@ class ServerTests(unittest.TestCase):
         finally:
             accounts.MAX_USER_CLIP_BYTES = quota
         self.assertEqual(json.loads(self.request("GET", "/account/clips", cookie=admin)[1])["clips"], [])
+
+    def test_sign_up_and_the_working_copy_over_http(self):
+        status = lambda cookie=None: json.loads(self.request("GET", "/account/status", cookie=cookie)[1])
+        self.assertEqual(status()["signup"], "off")
+        self.assertEqual(self.request("POST", "/account/signup", {"username": "walkin", "password": "long enough"})[0].status, 403)
+        self.assertEqual(self.request("GET", "/account/draft")[0].status, 401)
+        self.store.signup = "approve"
+        try:
+            response, data = self.request("POST", "/account/signup", {"username": "walkin", "password": "long enough", "admin": True})
+            self.assertEqual((response.status, json.loads(data)), (200, {"waiting": True}))
+            self.assertIsNone(response.headers["Set-Cookie"])
+            admin = self.sign_in()
+            self.assertEqual(status(admin)["waiting"], 1)
+            self.assertEqual(self.request("POST", "/account/users/approve", {"username": "walkin"}, admin)[0].status, 200)
+            guest = self.sign_in("walkin", "long enough")
+            self.assertEqual(status(guest)["user"], {"name": "walkin", "admin": False})
+            self.assertNotIn("waiting", status(guest))
+            self.assertEqual(self.request("POST", "/account/users/approve", {"username": "walkin"}, guest)[0].status, 403)
+            saved = json.loads(self.request("POST", "/account/draft", {"show": SHOW, "base": 0, "digest": "d"}, guest)[1])
+            self.assertEqual(self.request("POST", "/account/draft", {"show": SHOW, "base": 0}, guest)[0].status, 409)
+            self.assertEqual(json.loads(self.request("GET", "/account/draft?text=1", cookie=guest)[1])["version"], saved["version"])
+            self.assertEqual(json.loads(self.request("GET", "/account/draft", cookie=admin)[1]), {"version": 0})
+        finally:
+            self.store.signup = "off"
 
     def test_sign_out_ends_the_session(self):
         cookie = self.sign_in()

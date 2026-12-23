@@ -147,7 +147,8 @@
 .account-form label.account-check input {
   width: auto;
 }
-.account-clips {
+.account-clips,
+.account-sync {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

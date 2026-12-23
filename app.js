@@ -246,6 +246,7 @@ const state = {
   playing: true,
 };
 let account = null; // My shows (account.js), once somebody is signed in
+let accountReady = Promise.resolve(null);
 let planUi = null,
   venueUi = null;
 let notesUi = null;
@@ -1109,6 +1110,7 @@ function persist(options, { quiet = false } = {}) {
   if (!projection) return 'failed';
   const failed = () => {
     titleStatus.set('failed');
+    account?.sync.changed();
     if (!quiet && !storageWarning) {
       notify('Local storage is full or unavailable. Export the show to keep these changes.');
       storageWarning = true;
@@ -1127,6 +1129,7 @@ function persist(options, { quiet = false } = {}) {
     if (result !== 'clean') {
       savedElsewhereNoted = false;
       syncRecovery();
+      account?.sync.changed();
     }
     return result;
   };
@@ -4058,7 +4061,7 @@ function bind() {
     if (file.size > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
     await openShow(await file.text(), rev);
   });
-  void mountAccount({
+  accountReady = mountAccount({
     showText: () => JSON.stringify(showObject()),
     showName: () => $('show-name').value.trim() || 'Studio session',
     async openText(text) {
@@ -4078,6 +4081,19 @@ function bind() {
       } catch {
         return null;
       }
+    },
+    working: {
+      key: storageKey,
+      // When browser storage is full, the account still gets the show.
+      savedText: () => (titleStatus.status === 'failed' ? JSON.stringify(showObject()) : autosave.saved),
+      async open(text) {
+        try {
+          return await openShow(text, ++showRevision);
+        } catch (e) {
+          notify('The show from your account could not be opened. ' + e.message);
+          return false;
+        }
+      },
     },
     live: { show: showObject, take: takeShared, uploading, announce, playMidi: (bytes) => midi?.replay(bytes) },
   }).then((mounted) => (account = mounted));
@@ -5286,6 +5302,8 @@ async function start() {
     pop.id = 'cue-popout';
     cuePanel.querySelector('.panel-title').append(pop);
   }
+  // A show opened by a link is not this person's work, so it is not copied either.
+  if (!link && !boot.safe) void accountReady.then(() => account?.sync.start({ mayOpen: !resumed && cueIndex < 0 && !presence.others() }));
   if (link) await followLink(link).catch((e) => notify('The link could not be followed. ' + e.message));
   if (isLookLink(location.hash)) openLookLink();
   else if (isItemLink(location.hash)) openItemLink();
