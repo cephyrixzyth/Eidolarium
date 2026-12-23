@@ -173,6 +173,10 @@ export function createAutosave(
       unsaved = true;
       saveRevision++;
     },
+    /** The record as it is stored now, or null. */
+    get saved() {
+      return get(key);
+    },
     get unsaved() {
       return unsaved;
     },

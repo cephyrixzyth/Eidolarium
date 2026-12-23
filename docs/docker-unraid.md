@@ -48,13 +48,21 @@ Sign-in is off by default. Turn it on when several people use one server, or whe
 | --- | --- |
 | `EIDOLARIUM_ACCOUNTS=on` | Ask everyone to sign in, and keep each person's shows on the server. |
 | `EIDOLARIUM_ADMIN_USER` and `EIDOLARIUM_ADMIN_PASSWORD` | Create the first administrator at startup, when nobody has an account yet. Ignored after that, so you can remove them once you have signed in. |
+| `EIDOLARIUM_SIGNUP` | Whether people can make their own account on the sign-in page. `off` (the default), `approve` (an administrator lets each one in) or `on`. See below. |
 | `EIDOLARIUM_TRUSTED_PROXIES` | Behind a reverse proxy: its address or network as the container sees it, for example `172.17.0.1` or `172.16.0.0/12` (comma separated for several). See below. |
 
 Accounts and saved shows are kept in `/config/accounts.db`, and video clips in `/config/clips`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back them up with your appdata.
 
 If you do not set an administrator, the server log shows a setup code such as `Sign-in is on and nobody has an account yet. Open the studio and use setup code 4F2A-91C0-7B3E`. Open the studio, enter that code, and choose the administrator name and password.
 
-The administrator adds people under **My shows > Manage people**, and can give someone a new password or remove them (with their saved shows). Everyone can change their own password there. Passwords are stored as scrypt hashes, sign-ins last 30 days or until a browser has not been used for 14 days, and eight wrong passwords within 15 minutes make the server pause sign-ins for that name. The sign-in page warns before that happens and says how long is left. One address pauses as a whole only after 40 failures, so one person's mistakes do not lock out the household. If the only administrator forgets their password, set a new one from the Unraid console:
+The administrator adds people under **My shows > Manage people**, or lets people make their own account:
+
+- `EIDOLARIUM_SIGNUP=approve` puts **Create an account** on the sign-in page. A new person can't sign in until an administrator presses **Let in** under **Manage people**, which shows how many are waiting. **Remove** turns somebody away.
+- `EIDOLARIUM_SIGNUP=on` lets them in right away. Everybody who can reach the server can then use the studio, see shows shared with **Everybody here**, and fill their share of the disk. In LAN bridge mode they can also drive the lights and outputs. Use it only on a network you trust.
+
+People who sign up are never administrators. One address can try 10 new accounts in an hour. Without `EIDOLARIUM_TRUSTED_PROXIES`, everybody behind a reverse proxy counts as one address.
+
+The administrator can give someone a new password or remove them (with their saved shows). Everyone can change their own password there. Passwords are stored as scrypt hashes, sign-ins last 30 days or until a browser has not been used for 14 days, and eight wrong passwords within 15 minutes make the server pause sign-ins for that name. The sign-in page warns before that happens and says how long is left. One address pauses as a whole only after 40 failures, so one person's mistakes do not lock out the household. If the only administrator forgets their password, set a new one from the Unraid console:
 
 ```
 docker exec -it eidolarium python accounts.py reset-password NAME
@@ -73,12 +81,13 @@ Things to know:
 - People can share saved shows, edit one at the same time and offer looks to each other; see [Working together](together.md). Behind a reverse proxy, let requests to `/account/live/` stay open for at least 30 seconds (the usual 60 is fine).
 - Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings.
 - Video clips are copied to your account as you import or use them, and kept in `/config/clips`. Open a saved show in another browser and its clips download from the server the first time they play. **My shows** lists how much clip space you use and can remove clips that none of your saved shows use. One clip can be up to 2 GB and each person can keep 20 GB; change these with `EIDOLARIUM_CLIP_MAX_MB` and `EIDOLARIUM_CLIP_QUOTA_MB` (sizes in MB).
-- The studio still keeps a working copy in the browser as you edit, separately for each person, so two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.
+- The show you are working on is copied to your account a few seconds after each change, without a name and without pressing Save. Sign in with another browser and it opens as you left it. If you changed it in two browsers, the studio asks which one to go on with. The other one is kept under **Restore previous** when you open the newer one. Turn this off for a browser under **My shows > Keep the show I am working on in my account**.
+- The browser keeps its own copy too, separately for each person, so you can go on when the server is away and two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.
 - Projector receivers and output windows on other devices are pages of the studio too, so each of those devices signs in once.
 - The phone remote (bridge mode only) asks for a name and password instead of the PIN. It stays signed in until you tap **Sign out** on the phone, or as long as any other sign-in. Its own port has no HTTPS, so on an untrusted network use it only through a VPN such as Tailscale.
 - Use sign-in together with HTTPS (built-in or a proxy), so passwords are not sent in plain text.
 
-The workstation launcher takes `--accounts` and `--accounts-db FILE` (default `~/.eidolarium/accounts.db`).
+The workstation launcher takes `--accounts`, `--signup` and `--accounts-db FILE` (default `~/.eidolarium/accounts.db`).
 
 ## Lights, OSC, Link and NDI from Docker (LAN bridge mode)
 
