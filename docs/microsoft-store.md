@@ -33,7 +33,7 @@ The package version is one ahead in its first number, because the Store refuses 
 >
 > Start from a ready show for techno, house, ambient, a live band, a stream or a wedding, then change it as it plays. Shows and clips stay on your computer.
 >
-> AI pictures and the show assistant are optional and use a service you choose and enter yourself. Report a problem with a result through the support link.
+> AI pictures, AI video and the show assistant are optional and use a service you choose and enter yourself. Report a problem with a result through the support link.
 
 **Features**
 
