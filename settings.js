@@ -88,7 +88,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'dome-ball', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -235,20 +235,6 @@ export const SECTIONS = [
         help: 'For Front screen: how far above the horizon the middle of the picture sits.' },
       { key: 'fx.domeTurn', label: 'Dome turn', type: 'range', min: -180, max: 180, step: 1, default: 0, unit: '°',
         help: 'Turns the picture round the dome, to line it up with the seating.' },
-    ],
-  },
-  {
-    id: 'dome-ball',
-    title: 'Mirror-ball dome',
-    description: 'One projector for a whole small dome. These belong to the room, so effect looks leave them alone.',
-    items: [
-      { key: 'fx.domeBall', label: 'One projector and a mirror ball', type: 'bool', default: false,
-        help: 'For small and inflatable domes: the projector points at a half mirror ball at the edge of the dome, which throws the picture all over it. Bends the dome picture so that it comes out straight. Use a wide resolution and choose a Fulldome output under Master effects.' },
-      { key: 'fx.ballSize', label: 'Mirror ball: width, share of the dome’s', type: 'range', min: 0.04, max: 0.6, step: 0.01, default: 0.3, unit: '%' },
-      { key: 'fx.ballDistance', label: 'Mirror ball: projector away from it, dome radii', type: 'range', min: 0.1, max: 1.5, step: 0.01, default: 0.4 },
-      { key: 'fx.ballHeight', label: 'Mirror ball: projector higher than it, dome radii', type: 'range', min: -0.5, max: 0.5, step: 0.01, default: 0 },
-      { key: 'fx.ballTilt', label: 'Mirror ball: projector tilt', type: 'range', min: -30, max: 40, step: 0.5, default: 8, unit: '°' },
-      { key: 'fx.ballThrow', label: 'Mirror ball: projector throw ratio', type: 'range', min: 0.3, max: 3, step: 0.01, default: 1.4 },
     ],
   },
   {

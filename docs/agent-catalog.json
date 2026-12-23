@@ -1168,61 +1168,6 @@
    "help": "Turns the picture round the dome, to line it up with the seating."
   },
   {
-   "key": "fx.domeBall",
-   "section": "Mirror-ball dome",
-   "label": "One projector and a mirror ball",
-   "type": "bool",
-   "default": false,
-   "help": "For small and inflatable domes: the projector points at a half mirror ball at the edge of the dome, which throws the picture all over it. Bends the dome picture so that it comes out straight. Use a wide resolution and choose a Fulldome output under Master effects."
-  },
-  {
-   "key": "fx.ballSize",
-   "section": "Mirror-ball dome",
-   "label": "Mirror ball: width, share of the dome’s",
-   "type": "range",
-   "min": 0.04,
-   "max": 0.6,
-   "unit": "%",
-   "default": 0.3
-  },
-  {
-   "key": "fx.ballDistance",
-   "section": "Mirror-ball dome",
-   "label": "Mirror ball: projector away from it, dome radii",
-   "type": "range",
-   "min": 0.1,
-   "max": 1.5,
-   "default": 0.4
-  },
-  {
-   "key": "fx.ballHeight",
-   "section": "Mirror-ball dome",
-   "label": "Mirror ball: projector higher than it, dome radii",
-   "type": "range",
-   "min": -0.5,
-   "max": 0.5,
-   "default": 0
-  },
-  {
-   "key": "fx.ballTilt",
-   "section": "Mirror-ball dome",
-   "label": "Mirror ball: projector tilt",
-   "type": "range",
-   "min": -30,
-   "max": 40,
-   "unit": "°",
-   "default": 8
-  },
-  {
-   "key": "fx.ballThrow",
-   "section": "Mirror-ball dome",
-   "label": "Mirror ball: projector throw ratio",
-   "type": "range",
-   "min": 0.3,
-   "max": 3,
-   "default": 1.4
-  },
-  {
    "key": "text.font",
    "section": "Text and lyrics overlay",
    "label": "Typeface",
