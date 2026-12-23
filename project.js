@@ -1,5 +1,6 @@
 import { isFormat } from './legacy-names.js';
-import { readCueOptions } from './cue-timing.js';
+import { readCueOptions, readSeconds } from './cue-timing.js';
+import { readTimelines, untangle } from './nested-timelines.js';
 import { readClockOrigin } from './show-clock.js';
 import { prepareArtwork } from './artwork.js';
 import { validateNetworkSettings } from './network-stream.js';
@@ -146,15 +147,19 @@ export async function readShow(text, { reuse = () => null } = {}) {
   const venue = validateVenue(data.venue);
   const flow = validateFlow(data.flow);
   const schedule = validateSchedule(data.schedule);
-  const cues = data.cues.map((c) => {
-    if (!c || !known(c.scene) || !Number.isInteger(c.seconds) || c.seconds < 1 || c.seconds > 3600)
+  const readCue = (c) => {
+    const seconds = readSeconds(c?.seconds);
+    if (!c || !known(c.scene) || seconds === null)
       throw new Error('Invalid cue or duration.');
     if (c.label !== undefined && (typeof c.label !== 'string' || c.label.length > 72))
       throw new Error('Invalid cue look name.');
-    const cue = { scene: c.scene, controls: controlsOf(c.controls), seconds: c.seconds };
+    const cue = { scene: c.scene, controls: controlsOf(c.controls), seconds };
     if (c.label?.trim()) cue.label = c.label.trim();
     return Object.assign(cue, readCueOptions(c));
-  });
+  };
+  const cues = data.cues.map(readCue);
+  const timelines = readTimelines(data.timelines, readCue);
+  untangle(cues, timelines);
   const factoryScenes = new Map();
   if (factoryIds.size) {
     const { findPreset, loadPresetScene } = await import('./preset-catalog.js');
@@ -173,6 +178,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
     scene: data.scene,
     controls,
     cues,
+    timelines,
     factoryScenes,
     projection,
     network,

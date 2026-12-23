@@ -142,7 +142,7 @@ import { createFrameClock } from './frame-clock.js';
 import { createTempoDetector, detectRange, tempoSummary } from './tempo-detect.js';
 import { mountAudioControls } from './audio-controls.js';
 import { audioTempoActive, createMidiClock } from './tempo-clock.js';
-import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cue-timing.js';
+import { cueFade, createTakeScheduler, readSeconds, quantizeDelay, shouldAdvance } from './cue-timing.js';
 import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
@@ -179,6 +179,9 @@ import { personalKey } from './account-client.js';
 import { mountAccount } from './account.js';
 import { keepFocus } from './live-ui.js';
 import { merge3, mergeCues, same } from './show-merge.js';
+import { canNest, everyCue, frontOf, innerBlocks, lengthOf, locateNested, looksIn, nestCues, nestedLanes, newTimelineId, tangled, unpackCue, MAX_SECONDS, MAX_TIMELINES } from './nested-timelines.js';
+import { clipCue, clipModel, splitCue } from './montage.js';
+import { clock as shortClock, mountNested } from './nested-ui.js';
 
 const $ = (id) => document.getElementById(id);
 // With sign-in on, each person's in-browser copy is kept apart on a shared computer.
@@ -224,6 +227,7 @@ const state = {
   flow: defaultFlow(),
   schedule: defaultSchedule(),
   cues: [blankCue(PRESETS[0].id), blankCue('orbital-loom'), blankCue('solar-fern')],
+  timelines: [],
   blackout: false,
   playing: true,
 };
@@ -397,16 +401,25 @@ function studioControl(key) {
 }
 // The automation lanes at this moment of the show, as offsets like the animations.
 // A look that is not part of the plan (an interlude, a called cue) is left alone.
-let laid = null; // layoutLanes() of the cue list, until it changes
-const lanesNow = () => (laid ||= layoutLanes(state.cues));
+let laid = null; // layoutLanes() of the cue list and of nested timelines, until something changes
+const lanesOf = (cues) => {
+  laid ||= new Map();
+  if (!laid.has(cues)) laid.set(cues, layoutLanes(cues));
+  return laid.get(cues);
+};
+const lanesNow = () => lanesOf(state.cues);
 function runLanes(mods) {
   if (cueIndex < 0 || comeBack || !inFlow(state.cues, cueIndex)) return;
   const { lanes } = lanesNow();
-  if (!lanes.size) return;
+  const inner = nestedLanes(nestedNow(), lanesOf);
+  if (!lanes.size && !inner.length) return;
   const t = showSeconds();
-  for (const [id, points] of lanes) {
+  const wanted = new Map([...lanes].map(([id, points]) => [id, laneValue(points, t)]));
+  // A lane inside a nested timeline wins over the one of the list around it.
+  for (const [id, points, at] of inner) wanted.set(id, laneValue(points, at));
+  for (const [id, value] of wanted) {
     const c = studioControl(id);
-    if (c) mods.set(id, (mods.get(id) || 0) + laneValue(points, t) - c.value);
+    if (c) mods.set(id, (mods.get(id) || 0) + value - c.value);
   }
 }
 // Runs every animation for this frame. Studio controls the performance panel
@@ -761,8 +774,21 @@ const sceneById = (id) => factoryScenes.get(id) || catalog().find((item) => item
 // Factory scenes no cue uses any more are kept aside for a while, so an undo can bring
 // back a removed cue that used one.
 const retiredScenes = new Map();
+// ── Nested timelines (nested-timelines.js) ──
+// While one is open on the Cue list page, state.cues is its list and `root` keeps
+// the show's own, so everything on that page edits and plays the timeline.
+let openTimeline = null; // { id, root }
+const rootCues = () => openTimeline?.root || state.cues;
+const timelinesNow = () => (openTimeline ? state.timelines.map((t) => (t.id === openTimeline.id ? { ...t, cues: state.cues } : t)) : state.timelines);
+const cueDoc = () => ({ cues: rootCues(), timelines: timelinesNow() });
+function useCueDoc({ cues, timelines }) {
+  state.timelines = timelines;
+  const open = openTimeline && timelines.find((t) => t.id === openTimeline.id);
+  openTimeline = open ? { ...openTimeline, root: cues } : null;
+  state.cues = open ? open.cues : cues;
+}
 function keepUsedFactoryScenes() {
-  const used = new Set([state.scene, ...state.cues.map((c) => c.scene)]);
+  const used = new Set([state.scene, ...everyCue(rootCues(), timelinesNow()).map((c) => c.scene)]);
   for (const [key, scene] of factoryScenes)
     if (!used.has(key)) {
       factoryScenes.delete(key);
@@ -772,18 +798,20 @@ function keepUsedFactoryScenes() {
     }
 }
 const cueHistory = createCueHistory();
+cueHistory.reset(cueDoc());
 function syncUndo() {
   $('cue-undo').disabled = !cueHistory.canUndo || showLocked;
   $('cue-redo').disabled = !cueHistory.canRedo || showLocked;
 }
 function stepCueHistory(direction) {
   if (showLocked) return notify('The show is locked. Unlock it to change the cue list.');
-  const cues = direction < 0 ? cueHistory.undo() : cueHistory.redo();
-  if (!cues) return;
-  for (const c of cues)
+  const doc = direction < 0 ? cueHistory.undo() : cueHistory.redo();
+  if (!doc) return;
+  for (const c of everyCue(doc.cues, doc.timelines))
     if (!sceneById(c.scene) && retiredScenes.has(c.scene)) factoryScenes.set(c.scene, retiredScenes.get(c.scene));
   stopSequence();
-  state.cues = cues.filter((c) => sceneById(c.scene));
+  const drawable = (cues) => cues.filter((c) => sceneById(c.scene));
+  useCueDoc({ cues: drawable(doc.cues), timelines: doc.timelines.map((t) => ({ ...t, cues: drawable(t.cues) })) });
   keepUsedFactoryScenes();
   renderCues();
   changed();
@@ -848,8 +876,8 @@ const showClock = mountShowClock({
   options: () => ({ freewheel: settings.get('timecode.freewheel'), offset: settings.get('timecode.inOffset') }),
   locate(hit, fromClock) {
     if (cueIndex !== hit.index || !fromClock)
-      takeCue(hit.index, 0, startNavigation(hit.index), fromClock);
-    mixer.active.locate(time, hit.elapsed);
+      takeCueAt(hit.elapsed, hit.index, 0, startNavigation(hit.index), fromClock);
+    locatePicture(hit.elapsed);
     dirty = true;
     cueHeld = false;
     cueElapsed = hit.elapsed;
@@ -862,14 +890,15 @@ function mountTimeline() {
   timeline = mountCueTimeline($('cue-timeline'), {
     cues: () => state.cues,
     position: () => ({ index: cueIndex, elapsed: cueElapsed }),
+    inner: (cue) => (cue.nested ? innerBlocks(cue, timelinesNow()) : []),
     cueName: (i) => state.cues[i]?.label || sceneById(state.cues[i]?.scene)?.name || '',
     locate(seconds) {
       const hit = locateCue(state.cues, seconds);
       if (!hit) return;
       try {
         if (!state.playing) togglePlay();
-        if (cueIndex !== hit.index) takeCue(hit.index, 0, startNavigation(hit.index));
-        mixer.active.locate(time, hit.elapsed);
+        if (cueIndex !== hit.index) takeCueAt(hit.elapsed, hit.index, 0, startNavigation(hit.index));
+        locatePicture(hit.elapsed);
         dirty = true;
         cueElapsed = hit.elapsed;
         updateCountdown();
@@ -884,6 +913,25 @@ function mountTimeline() {
       } catch (e) {
         notify(e.message);
       }
+    },
+    split(seconds) {
+      editTimelines(() => {
+        const hit = locateCue(state.cues, seconds);
+        const { cues, move } = splitCue(state.cues, hit?.index, hit?.elapsed);
+        const at = cueIndex;
+        state.cues = cues;
+        if (!openTimeline) followMoves([], state.flow, cues.map((_, i) => (i > hit.index ? i - 1 : i)));
+        // The running cue goes on: in its second half when that is where it is.
+        if (at >= 0) {
+          const later = at === hit.index && cueElapsed >= cues[at].seconds;
+          if (later) cueElapsed -= cues[at].seconds;
+          cueNavigation = moveNavigation(cueNavigation, (i) => (later && i === at ? i + 1 : move(i)));
+          cueIndex = later ? at + 1 : move(at);
+          nestMark = soundMark = cueElapsed;
+          nestAt = nestedNow()?.key || '';
+          dropPrepared();
+        }
+      });
     },
     setSeconds(i, seconds, done) {
       const c = state.cues[i];
@@ -1004,7 +1052,8 @@ function showObject() {
     clockOrigin: state.clockOrigin,
     scene: state.scene,
     controls: { ...state.controls },
-    cues: state.cues,
+    cues: rootCues(),
+    ...(state.timelines.length && { timelines: timelinesNow() }),
     assets: state.assets.map(packAsset),
     projection: projection.serialize(),
     network: { ...state.network },
@@ -1075,7 +1124,7 @@ function persist(options, { quiet = false } = {}) {
 // a large show is not rewritten mid-gesture. Leaving the page still saves at once.
 function changed({ live = false } = {}) {
   laid = null;
-  if (cueHistory.track(state.cues)) syncUndo();
+  if (cueHistory.track(cueDoc())) syncUndo();
   autosave.touch();
   account?.live.changed();
   if (titleStatus.status !== 'failed') titleStatus.set('pending');
@@ -1589,9 +1638,12 @@ function warmNextCue() {
   if (prepareTask || cueIndex < 0 || !state.playing || !settings.get('playback.prewarm')) return;
   const cue = state.cues[cueIndex];
   if (!cue || cueElapsed < 1.5 || (!cueHeld && cue.seconds - cueElapsed < 0.4)) return;
+  const inner = nestedNow();
+  if (inner?.left < cue.seconds - cueElapsed) return warmInnerCue(cue, inner);
   if (prepared?.from === cueNavigation) return;
   const proposal = forwardNavigation();
-  const nextCue = proposal && state.cues[proposal.current],
+  const next = proposal && state.cues[proposal.current],
+    nextCue = next && frontOf(next, timelinesNow()),
     scene = nextCue && sceneById(nextCue.scene);
   if (!scene) return;
   const key = deckKey(scene, nextCue.controls);
@@ -1613,6 +1665,22 @@ function warmNextCue() {
   prepareTask = window.requestIdleCallback
     ? requestIdleCallback(run, { timeout: 1500 })
     : setTimeout(run, 50);
+}
+// The same for the next look inside a nested timeline.
+function warmInnerCue(cue, inner) {
+  if (inner.left < 0.4 || prepared?.from === inner.key) return;
+  const next = locateNested(cue, cueElapsed + inner.left + 0.001, timelinesNow())?.cue,
+    scene = next && !next.keepLook && sceneById(next.scene);
+  if (!scene || prepared?.key === deckKey(scene, next.controls)) return;
+  const run = () => {
+    prepareTask = 0;
+    if (nestedNow()?.key !== inner.key) return;
+    dropPrepared();
+    try {
+      prepared = { key: deckKey(scene, next.controls), deck: create(scene, state.resolution, next.controls), from: inner.key, navigation: null };
+    } catch {} // Taking it will report the error.
+  };
+  prepareTask = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 1500 }) : setTimeout(run, 50);
 }
 const recents = recentLooks();
 let recentUi = null,
@@ -1651,10 +1719,27 @@ function stopSequence() {
   cueNavigation = startNavigation();
   syncSequence();
 }
+let takeFrom = 0; // How far into its cue the next take starts, so a nested timeline starts with the right look.
+function takeCueAt(seconds, ...take) {
+  takeFrom = seconds;
+  try {
+    takeCue(...take);
+  } finally {
+    takeFrom = 0;
+  }
+}
+// Shows the picture as it is at this time of the running cue.
+function locatePicture(seconds) {
+  const cue = state.cues[cueIndex];
+  const { cue: look, elapsed } = locateNested(cue, seconds, timelinesNow()) || { cue, elapsed: seconds };
+  mixer.active.locate(time, elapsed + (look.from || 0));
+}
 function takeCue(index, fade = state.fade, navigation = startNavigation(index), fromClock = false) {
   if (!fromClock) showClock.disarm();
   const cue = state.cues[index],
-    scene = sceneById(cue.scene);
+    inner = locateNested(cue, takeFrom, timelinesNow()),
+    look = inner?.cue || cue,
+    scene = sceneById(look.scene);
   // Taken by hand, a grouped cue only does its own part; the running cue stays.
   if (isGrouped(state.cues, index)) return runCueSends(cue, index);
   takes.cancel();
@@ -1664,7 +1749,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   leaveFlow(index);
   try {
     // A trigger-only cue keeps the look on screen and only sends its messages.
-    if (!cue.keepLook) selectScene(scene, cue.controls, fade, cue);
+    if (!cue.keepLook) selectScene(scene, look.controls, fade, cue);
   } catch (e) {
     // Outside a running sequence the caller reports it, as before.
     if (cueIndex < 0 || !state.playing) throw e;
@@ -1681,6 +1766,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   cueIndex = index;
   cueTakes++;
   cueElapsed = 0;
+  if (look.from && !cue.keepLook) mixer.active.locate(time, (inner ? inner.elapsed : 0) + look.from);
   cueFadeSeconds = state.playing && !cue.keepLook ? fade : 0;
   syncSequence();
   announce('Cue ' + (index + 1) + (cue.label ? ', ' + cue.label : '') + ': ' + (scene?.name || '') + ' live.');
@@ -1690,9 +1776,10 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
       groupTimers.push(setTimeout(() => runCueSends(state.cues[i], i), (state.cues[i].preWait || 0) * 1000));
   }
   cueSounds.take(cue.sound);
-  const moves = !returning && cue.moves && state.moves.find((t) => t.id === cue.moves);
-  if (moves) controlMoves.start(moves);
-  soundMark = 0;
+  if (!returning) startMoves(cue);
+  soundMark = nestMark = 0;
+  nestAt = inner?.key || '';
+  if (inner) innerExtras(inner);
   if (cue.sound && settings.get('cues.soundVisuals')) hearCueSounds();
   markWatch.reset(inFlow(state.cues, index) ? cueStarts(state.cues).starts[index] : null);
   animClock.cue();
@@ -1703,6 +1790,52 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
     rehearsal.take(index, cue.label || scene?.name || '', performance.now(), how, cue.advance === 'manual' ? null : cue.seconds, cueFadeSeconds, (i) => !inFlow(state.cues, i));
     renderRehearsal();
   }
+}
+function startMoves(cue) {
+  const moves = cue.moves && state.moves.find((t) => t.id === cue.moves);
+  if (moves) controlMoves.start(moves);
+}
+// The inner cues of a nested timeline, taken as the clock of the cue around them passes.
+let nestAt = '', // which inner cue is on
+  nestMark = 0; // the cue's time on the last frame, to tell a jump from playing on
+const nestedNow = () => (cueIndex < 0 ? null : locateNested(state.cues[cueIndex], cueElapsed, timelinesNow()));
+function innerExtras({ timeline, index, cue }) {
+  if (!returning) {
+    const where = timeline.name + ', cue ' + (index + 1) + ': ';
+    const send = (c) => {
+      if (!linked?.dark) for (const s of c.sends || []) sendCueMessage(s, index, where);
+    };
+    send(cue);
+    for (const i of groupOf(timeline.cues, index)) {
+      const c = timeline.cues[i];
+      groupTimers.push(setTimeout(() => (send(c), c.sound && cueSounds.also(c.sound)), (c.preWait || 0) * 1000));
+    }
+    startMoves(cue);
+  }
+  if (cue.sound) cueSounds.also(cue.sound);
+  if (cue.bpm) settings.set('tempo.bpm', cue.bpm);
+}
+function nestTick() {
+  const hit = nestedNow();
+  const jumped = Math.abs(cueElapsed - nestMark) > 0.5 && nestMark !== cueElapsed;
+  nestMark = cueElapsed;
+  if (!hit || takes.pending || (hit.key === nestAt && !jumped)) return;
+  if (hit.key !== nestAt) {
+    nestAt = hit.key;
+    const { cue } = hit;
+    const scene = sceneById(cue.scene);
+    if (!state.cues[cueIndex].keepLook && !cue.keepLook) {
+      try {
+        selectScene(scene, cue.controls, jumped ? 0 : cueFade(cue, state.fade, state.fade), cue);
+        if (cue.from) mixer.active.locate(time, hit.elapsed + cue.from);
+      } catch (e) {
+        notify((scene?.name || 'A look') + ' in ' + hit.timeline.name + ' could not be shown (' + e.message + '). The look before it stays.');
+      }
+    }
+    innerExtras(hit);
+    updateCountdown();
+  }
+  if (jumped) locatePicture(cueElapsed);
 }
 // ── Show flow: the end of the list, songs, interludes and the attract cue ──
 let returning = false, // Going back to an interrupted cue: its messages were already sent.
@@ -1769,7 +1902,7 @@ function cueDone() {
   } else if (step.kind === 'next') stepCue(1, state.fade, { manual: false });
   else {
     cueElapsed = 0;
-    mixer.active.locate(time, 0);
+    locatePicture(0);
     if (!attract) runCueSends(cue, cueIndex);
   }
   // An attract list goes on from cue to cue and still remembers the way back.
@@ -1803,14 +1936,14 @@ function goBack() {
   returning = true;
   try {
     takeHow = 'jump';
-    takeCue(back.cueIndex, state.fade, back.navigation);
+    takeCueAt(back.elapsed, back.cueIndex, state.fade, back.navigation);
   } finally {
     returning = false;
   }
   if (back.ended) return finishShow(back.ended === 'black');
   runStart = back.runStart;
   cueElapsed = back.elapsed;
-  mixer.active.locate(time, back.elapsed);
+  locatePicture(back.elapsed);
   cueHeld = back.held;
   flowHeld = back.flowHeld;
   syncSequence();
@@ -1847,11 +1980,11 @@ function marksTick() {
     }
     if (goal.cue !== cueIndex) {
       takeHow = 'jump';
-      takeCue(goal.cue, state.fade);
+      takeCueAt(state.cues[goal.cue].marks[goal.index].t, goal.cue, state.fade);
     }
     markJumps.set(id, made + 1);
     cueElapsed = state.cues[goal.cue].marks[goal.index].t;
-    mixer.active.locate(time, cueElapsed);
+    locatePicture(cueElapsed);
     dirty = true;
     markWatch.reset(goal.t + 0.001);
     updateCountdown();
@@ -1888,6 +2021,7 @@ async function hearCueSounds() {
 let heardSounds = null;
 function flowTick(dt, stamp) {
   marksTick();
+  if (openTimeline) return noteActivity(stamp); // Their cues are places in the show's own list.
   const running = cueIndex >= 0 && state.playing && !cueHeld && !showClock.following;
   if (running && !comeBack && !takes.pending && cueIndex !== state.flow.interlude.cue && interlude.tick(dt, state.flow.interlude.minutes))
     interrupt('interlude', state.flow.interlude.cue);
@@ -1996,6 +2130,7 @@ function runScheduled({ action, target, name, late }) {
     notify('Schedule: the show is closed.');
     return state.schedule.warmup ? projectorRun.close() : undefined;
   }
+  closeTimeline();
   if (!state.cues.length) return notify('Schedule: the cue list is empty, so nothing was started.');
   const songs = songsOf(state.cues);
   const hit = findTarget(target, state.cues, songs, cueTitle);
@@ -2135,15 +2270,23 @@ function drawn(deck, probe) {
   probe.getImageData(0, 0, 1, 1);
 }
 const cueClips = (cue) => {
-  const asset = state.assets.find((a) => a.id === cue.scene);
-  return asset ? clipReferences({ assets: [packAsset(asset)] }) : [];
+  const scenes = new Set(looksIn(cue, timelinesNow()).map((c) => c.scene));
+  const assets = state.assets.filter((a) => scenes.has(a.id));
+  return assets.length ? clipReferences({ assets: assets.map(packAsset) }) : [];
 };
 function beginRunCheck() {
   if (cueIndex >= 0 && state.playing && !cueHeld) throw new Error('Stop the cue list before checking it.');
   const probe = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }).getContext('2d', { willReadFrequently: true });
   return {
     fps: Number(settings.get('playback.fpsCap')) || 60,
+    // A cue with a nested timeline is as good as its worst look.
     async measure(cue) {
+      const looks = new Map(looksIn(cue, timelinesNow()).map((c) => [deckKey({ id: c.scene }, c.controls), c]));
+      const all = [];
+      for (const look of looks.values()) all.push(await this.measureLook(look));
+      return { readyMs: Math.max(0, ...all.map((r) => r.readyMs)), times: all.flatMap((r) => r.times) };
+    },
+    async measureLook(cue) {
       const scene = sceneById(cue.scene);
       if (!scene) throw new Error('its scene is no longer in this show');
       const start = performance.now();
@@ -2180,6 +2323,166 @@ function beginRunCheck() {
       return names;
     },
   };
+}
+// ── Editing nested timelines ──
+let nestedUi = null;
+function editTimelines(change) {
+  if (showLocked) return notify('The show is locked. Unlock it to change the cue list.');
+  try {
+    const message = change();
+    if (message === false) return;
+    keepUsedFactoryScenes();
+    renderCues();
+    changed();
+    if (message) notify(message);
+  } catch (e) {
+    notify(e.message);
+  }
+}
+function openNested(id) {
+  if (!timelinesNow().some((t) => t.id === id)) return;
+  closeTimeline();
+  stopSequence();
+  openTimeline = { id, root: state.cues, length: lengthOf(state.timelines.find((t) => t.id === id)) };
+  state.cues = state.timelines.find((t) => t.id === id).cues;
+  renderCues();
+  $('timeline-bar').querySelector('button')?.focus();
+}
+function closeTimeline() {
+  if (!openTimeline) return;
+  const { id, length } = openTimeline;
+  stopSequence();
+  const timelines = timelinesNow();
+  Object.assign(state, { cues: openTimeline.root, timelines });
+  openTimeline = null;
+  const now = lengthOf(timelines.find((t) => t.id === id));
+  for (const c of everyCue(state.cues, timelines)) {
+    if (!c.nested) continue;
+    // A cue that played it once through still does, and the list shows its first look.
+    if (c.nested.id === id && c.seconds === length && now) c.seconds = Math.min(MAX_SECONDS, now);
+    const front = frontOf(c, timelines);
+    if (front !== c) Object.assign(c, { scene: front.scene, controls: { ...front.controls } });
+  }
+  keepUsedFactoryScenes();
+  renderCues();
+  changed();
+}
+const timelineCue = (t) => {
+  const front = t.cues.find((c, i) => inFlow(t.cues, i));
+  if (!front) throw new Error('Put a cue on this timeline first.');
+  return { scene: front.scene, controls: { ...front.controls }, seconds: Math.min(MAX_SECONDS, lengthOf(t)), label: t.name, nested: { id: t.id } };
+};
+// What the cue panel offers: which timelines this cue can play, and what follows from a choice.
+const nestedChoice = {
+  list: () => timelinesNow().filter((t) => canNest(timelinesNow(), t.id, openTimeline?.id ?? null)),
+  choose(cue, id) {
+    const t = timelinesNow().find((x) => x.id === id);
+    if (t) {
+      const { label, ...rest } = timelineCue(t);
+      Object.assign(cue, rest);
+      cue.label ||= label;
+    } else delete cue.nested;
+    renderCues();
+    changed();
+  },
+  open: openNested,
+  unpack: (index) =>
+    editTimelines(() => {
+      stopSequence();
+      const { cues, move } = unpackCue(state.cues, index, timelinesNow());
+      state.cues = cues;
+      if (!openTimeline) for (const key of ['idle', 'interlude']) if (state.flow[key].minutes) state.flow[key] = { ...state.flow[key], cue: move(state.flow[key].cue) };
+      return 'The cues are back in the list. The timeline is still there for other cues.';
+    }),
+  about(cue) {
+    const t = cue.nested && timelinesNow().find((x) => x.id === cue.nested.id);
+    return t ? { name: t.name, text: t.name + ' · ' + t.cues.length + (t.cues.length === 1 ? ' cue' : ' cues') + ' · ' + shortClock(lengthOf(t)), length: lengthOf(t) } : null;
+  },
+};
+function mountNestedTimelines() {
+  nestedUi = mountNested($('show-flow-host'), $('timeline-bar'), {
+    cues: () => state.cues,
+    root: rootCues,
+    timelines: timelinesNow,
+    open: () => openTimeline?.id ?? null,
+    locked: () => showLocked,
+    openTimeline: openNested,
+    close: closeTimeline,
+    nest: (from, to, name) =>
+      editTimelines(() => {
+        if (state.timelines.length >= MAX_TIMELINES) throw new Error('A show holds up to ' + MAX_TIMELINES + ' nested timelines.');
+        const { cues, timeline: made, order } = nestCues(state.cues, from, to, { name, id: newTimelineId() });
+        const timelines = [...timelinesNow(), made];
+        const parent = openTimeline?.id;
+        if (tangled(parent ? rootCues() : cues, timelines.map((t) => (t.id === parent ? { ...t, cues } : t)))) throw new Error('Timelines can only be nested four deep.');
+        stopSequence();
+        state.timelines = timelines;
+        state.cues = cues;
+        followMoves(state.cues, openTimeline ? null : state.flow, order);
+        return 'Cue ' + (from + 1) + ' now plays the timeline "' + made.name + '".';
+      }),
+    async montage(files, name) {
+      const rev = showRevision;
+      const cues = [];
+      let short = 0;
+      try {
+        if (state.timelines.length >= MAX_TIMELINES) throw new Error('A show holds up to ' + MAX_TIMELINES + ' nested timelines.');
+        if (state.cues.length >= 256) throw new Error('The cue list holds up to 256 entries.');
+        for (const [i, file] of files.entries()) {
+          notify('Adding video ' + (i + 1) + ' of ' + files.length + ': ' + file.name);
+          const clip = await storeClip(file);
+          if (rev !== showRevision) return;
+          // The same video again shares its scene.
+          const model = await clipModel(clip);
+          const source = JSON.stringify(model);
+          let scene = state.assets.find((a) => a.source === source);
+          if (!scene) {
+            scene = await imported({ id: 'user-' + studioId(), kind: 'artwork', name: clip.name.replace(/\.[^.]+$/, '').slice(0, 96) || 'Video', source });
+            if (rev !== showRevision) return;
+            commitAsset(scene, { live: false });
+          }
+          if (clip.duration > model.duration) short++;
+          cues.push(clipCue(scene.id, clip, DEFAULTS));
+        }
+      } catch (e) {
+        notify(e.message);
+        if (!cues.length) return;
+      }
+      editTimelines(() => {
+        const t = { id: newTimelineId(), name: name || 'Montage', cues };
+        const cue = timelineCue(t);
+        if (tangled(openTimeline ? rootCues() : [...state.cues, cue], [...timelinesNow(), t].map((x) => (x.id === openTimeline?.id ? { ...x, cues: [...x.cues, cue] } : x)))) throw new Error('Timelines can only be nested four deep.');
+        state.timelines = [...timelinesNow(), t];
+        state.cues.push(cue);
+        return 'Cue ' + state.cues.length + ' plays the montage of ' + cues.length + (cues.length === 1 ? ' video.' : ' videos.') + ' Open its timeline to cut it.' + (short ? ' A piece shows at most the first ten minutes of a video.' : '');
+      });
+    },
+    rename: (id, name) =>
+      editTimelines(() => {
+        const t = state.timelines.find((x) => x.id === id);
+        for (const c of everyCue(rootCues(), timelinesNow())) if (c.nested?.id === id && c.label === t.name) c.label = name;
+        t.name = name;
+      }),
+    add: (id) =>
+      editTimelines(() => {
+        if (state.cues.length >= 256) throw new Error('The cue list holds up to 256 entries.');
+        if (!canNest(timelinesNow(), id, openTimeline?.id ?? null)) throw new Error('This timeline cannot play inside itself, or more than four deep.');
+        state.cues.push(timelineCue(timelinesNow().find((t) => t.id === id)));
+        return 'Added as cue ' + state.cues.length + '.';
+      }),
+    copy: (id) =>
+      editTimelines(() => {
+        if (state.timelines.length >= MAX_TIMELINES) throw new Error('A show holds up to ' + MAX_TIMELINES + ' nested timelines.');
+        const t = timelinesNow().find((x) => x.id === id);
+        state.timelines = [...state.timelines, { id: newTimelineId(), name: (t.name + ' copy').slice(0, 72), cues: structuredClone(t.cues) }];
+      }),
+    remove: (id) =>
+      editTimelines(() => {
+        state.timelines = state.timelines.filter((t) => t.id !== id);
+        return 'Deleted the timeline. Undo brings it back.';
+      }),
+  });
+  nestedUi.render();
 }
 function mountFlow() {
   flowUi = mountShowFlow($('show-flow-host'), $('setlist'), {
@@ -2223,6 +2526,7 @@ function mountFlow() {
     download,
     notify,
   });
+  mountNestedTimelines();
   mountTimecodeOut();
   mountSoundPanel();
   settings.subscribe((keys) => {
@@ -2351,11 +2655,13 @@ function syncSequence() {
 }
 function updateCountdown() {
   const cue = state.cues[cueIndex];
+  const inner = nestedNow();
   const status = cue
     ? 'Cue ' +
       (cueIndex + 1) +
       ' of ' +
       state.cues.length +
+      (inner ? ' · ' + inner.timeline.name + ' ' + (inner.index + 1) + ' of ' + inner.timeline.cues.length : '') +
       ' · ' +
       Math.max(0, Math.ceil(cue.seconds - cueElapsed)) +
       (showClock.following ? ' s remaining · timecode' : cueHeld ? ' s remaining · held' : ' s remaining')
@@ -2400,11 +2706,13 @@ function actionButton(label, ico, fn) {
 function moveCues(order) {
   const old = state.cues;
   state.cues = order.map((i) => old[i]);
-  followMoves(state.cues, state.flow, order);
+  followMoves(state.cues, openTimeline ? null : state.flow, order);
 }
 function renderCues() {
   laid = null;
+  $('cue-list').dataset.timeline = openTimeline?.id || '';
   timeline?.render();
+  nestedUi?.render();
   flowUi?.render();
   nowPlayingUi?.render();
   $('cue-badge').textContent = state.cues.length;
@@ -2444,6 +2752,11 @@ function renderCues() {
     const describeLook = () => {
       const percent = (v) => Math.round(v * 100) + '%';
       const { intensity, scale, motion, hue } = c.controls;
+      const nested = nestedChoice.about(c);
+      if (nested) {
+        look.textContent = 'Plays ' + nested.text + (c.seconds > nested.length ? (c.nested.end === 'hold' ? ' · then stays on its last look' : ' · repeats') : c.seconds < nested.length ? ' · cut short' : '');
+        return;
+      }
       look.textContent = (c.label ? name + ' · ' : '') + 'Intensity ' + percent(intensity) +
         ' · Scale ' + percent(scale) + ' · Motion ' + percent(motion) +
         ' · Hue ' + Math.round(hue * 360) + '°' +
@@ -2459,6 +2772,14 @@ function renderCues() {
     };
     if (c.song) identity.append(node('span', 'cue-song', 'Song: ' + c.song));
     identity.append(label, look);
+    if (c.nested) {
+      row.classList.add('nested');
+      const open = node('button', 'text-button', 'Open timeline');
+      open.type = 'button';
+      open.setAttribute('aria-label', 'Open the timeline of cue ' + (i + 1));
+      open.onclick = () => openNested(c.nested.id);
+      identity.append(open);
+    }
     const play = actionButton('Run from ' + name, 'play', () => {
       try {
         if (!state.playing) togglePlay();
@@ -2470,14 +2791,16 @@ function renderCues() {
     const hold = node('label', null, 'Hold '),
       sec = node('input');
     sec.type = 'number';
-    sec.min = 1;
+    sec.min = 0.1;
     sec.max = 3600;
+    sec.step = 'any';
     sec.value = c.seconds;
     sec.setAttribute('aria-label', 'Cue ' + (i + 1) + ' duration in seconds');
     sec.onchange = () => {
-      const n = Number(sec.value);
-      if (Number.isInteger(n) && n >= 1 && n <= 3600) {
-        c.seconds = n;
+      const n = readSeconds(Number(sec.value));
+      if (n !== null) {
+        c.seconds = sec.value = n;
+        describeLook();
         changed();
       } else sec.value = c.seconds;
     };
@@ -2501,6 +2824,7 @@ function renderCues() {
       changed();
       notify('Captured ' + current.name + ' and its live controls into cue ' + (i + 1) + '.');
     });
+    if (c.nested) capture.hidden = true; // Its look comes from the timeline.
     up.disabled = i === 0;
     down.disabled = i === state.cues.length - 1;
     const options = cueOptionsEditor(c, i, {
@@ -2517,6 +2841,7 @@ function renderCues() {
         notify(which === 'all' ? 'Pasted the timing onto all ' + targets.length + ' cues.' : 'Pasted the timing onto cue ' + (which[0] + 1) + '.');
       },
       count: () => state.cues.length,
+      nested: nestedChoice,
       onSendTest: (send) => send && sendCueMessage(send, i),
       showFade: () => state.fade,
       onChange: () => {
@@ -2577,7 +2902,7 @@ function cueTimecode(i) {
 }
 function importCueSheet(text) {
   const { cues, problems, order } = cuesFromCsv(text, state.cues, { scenes: catalog(), fallback: state.scene });
-  followMoves([], state.flow, order);
+  if (!openTimeline) followMoves([], state.flow, order);
   stopSequence();
   state.cues = cues;
   keepUsedFactoryScenes();
@@ -3014,9 +3339,11 @@ function applyShow(show) {
   thumbCache.clear();
   editor?.reset();
   workshop?.reconcile(show.assets);
+  openTimeline = null;
   Object.assign(state, {
     assets: show.assets,
     cues: show.cues,
+    timelines: show.timelines || [],
     scene: show.scene,
     controls: show.controls,
     resolution: show.resolution,
@@ -3064,7 +3391,7 @@ function applyShow(show) {
   showOutputNotes();
   clipPlayer.sync(state.clipGrid);
   clipUi?.render();
-  cueHistory.reset(state.cues);
+  cueHistory.reset(cueDoc());
   syncUndo();
   $('show-name').value = show.name;
   showClock.restore();
@@ -3123,7 +3450,8 @@ const SHARED_PARTS = {
 // Puts a version of this show that others changed in place without stopping the
 // picture: only what differs from `before` is replaced, and the running cue goes
 // on from its new place in the list (cueNow). False when the show moved on here.
-async function takeShared(raw, cueNow, before) {
+async function takeShared(raw, cueMoved, before) {
+  let cueNow = openTimeline ? (i) => i : cueMoved;
   const was = JSON.stringify(before);
   const old = JSON.parse(was);
   const known = new Map(state.assets.map((a) => [a.id, a]));
@@ -3137,7 +3465,7 @@ async function takeShared(raw, cueNow, before) {
   const keys = [...new Set([...Object.keys(old), ...Object.keys(raw)])].filter((k) => !same(old[k], raw[k]));
   const differs = (k) => keys.includes(k);
   // A part this studio does not know how to replace while running: open the show anew.
-  if (keys.some((k) => !Object.hasOwn(SHARED_PARTS, k) && !['cues', 'assets', 'projection'].includes(k))) {
+  if (keys.some((k) => !Object.hasOwn(SHARED_PARTS, k) && !['cues', 'timelines', 'assets', 'projection'].includes(k))) {
     applyShow(show);
     changed();
     return true;
@@ -3177,11 +3505,20 @@ async function takeShared(raw, cueNow, before) {
       sceneParamsUi?.render();
     }
     for (const k of keys) SHARED_PARTS[k]?.(show[k]);
-    if (differs('cues') || differs('assets')) renderSharedCues(cueNow);
+    if (differs('cues') || differs('timelines') || differs('assets')) renderSharedCues(cueNow);
   };
-  if (differs('cues')) {
-    state.cues = show.cues;
-    cueHistory.rebase(state.cues, (base, mine, theirs) => mergeCues(base, mine, theirs).cues);
+  if (differs('cues') || differs('timelines')) {
+    const list = state.cues;
+    const inner = openTimeline?.id;
+    useCueDoc({ cues: show.cues, timelines: show.timelines });
+    // With a nested timeline open, places are places in that one.
+    if (inner && openTimeline) cueNow = mergeCues(list, list, state.cues).fromMine;
+    else if (inner) {
+      stopSequence();
+      cueNow = () => -1;
+      notify('The timeline you had open was deleted by somebody else. This is the cue list.');
+    }
+    cueHistory.rebase(cueDoc(), merge3);
     syncUndo();
     if (cueIndex >= 0) {
       dropPrepared();
@@ -3834,7 +4171,7 @@ function saveLive(clean = false) {
         at: Date.now(),
         show: $('show-name').value,
         scene: state.scene,
-        cueIndex,
+        cueIndex: openTimeline ? -1 : cueIndex, // A timeline open for editing is closed after a restart.
         cueElapsed,
         cueHeld,
         // An interlude is not repeated: a restart goes on with the cue it interrupted.
@@ -3857,7 +4194,7 @@ function resumeAfterCrash() {
   if (live.show !== $('show-name').value || !settings.get('startup.resume') || presence.others()) return;
   try {
     if (Number.isInteger(live.cueIndex) && live.cueIndex >= 0 && state.cues[live.cueIndex]) {
-      takeCue(live.cueIndex, 0);
+      takeCueAt(Number(live.cueElapsed) || 0, live.cueIndex, 0);
       cueElapsed = Math.max(0, Math.min(Number(live.cueElapsed) || 0, state.cues[live.cueIndex].seconds - 0.5));
       cueHeld = !!live.cueHeld;
       syncSequence();
@@ -3943,6 +4280,7 @@ function animate(stamp) {
     if (cueIndex >= 0 && state.playing && !cueHeld && !showClock.following) {
       if (!takes.pending && shouldAdvance(state.cues[cueIndex], cueElapsed, cueFadeSeconds)) cueDone();
     }
+    nestTick();
     flowTick(dt, stamp);
     const workStart = performance.now();
     if (state.playing) takes.tick(stamp);
@@ -4155,7 +4493,7 @@ async function start() {
     },
     currentScene: () => state.scene,
     targets() {
-      const scenes = [...new Set([state.scene, ...state.cues.map((c) => c.scene)])];
+      const scenes = [...new Set([state.scene, ...everyCue(rootCues(), timelinesNow()).map((c) => c.scene)])];
       const outputs = projection?.serialize().outputs?.length || 1;
       return [
         ...scenes.map((id) => ['scene:' + id, 'Scene: ' + sceneById(id).name]),
@@ -4223,7 +4561,7 @@ async function start() {
     },
     getCues: () => state.cues.map((c) => ({ name: c.label || sceneById(c.scene)?.name || '', moves: c.moves })),
     linkCue(index, id) {
-      for (const c of state.cues) if (c.moves === id) delete c.moves;
+      for (const c of everyCue(rootCues(), timelinesNow())) if (c.moves === id) delete c.moves;
       if (state.cues[index]) state.cues[index].moves = id;
       changed();
       movesUi.render();
@@ -4885,7 +5223,7 @@ let benchmarking = false;
 async function benchmarkScenes({ size, mode, seconds, signal, onProgress }) {
   if (benchmarking) return null;
   if (cueIndex >= 0 && state.playing) throw new Error('Stop the cue list before running the benchmark.');
-  const scenes = pickScenes(mode, { cues: state.cues, catalog: catalog(), sceneById });
+  const scenes = pickScenes(mode, { cues: everyCue(rootCues(), timelinesNow()), catalog: catalog(), sceneById });
   if (!scenes.length) throw new Error(mode === 'cues' ? 'The cue list is empty. Choose One scene of each family instead.' : 'No scenes to measure.');
   const saved = {
     scene: sceneById(state.scene),
