@@ -101,6 +101,30 @@ class SharingTests(Base):
         self.assertEqual(self.store.readable_clip(self.ana, added).read_bytes(), b"film two")
         self.assertEqual(self.store.prune_clips(self.ben)["removed"], 0)
 
+    def test_the_library_of_a_server(self):
+        library = self.store.library
+        digest = self.clip(self.ana, b"loop")
+        item = {"format": "eidolarium-library-item", "version": 1, "kind": "look", "title": " Red  room ", "tags": ["warm", 5],
+                "thumb": "https://spy.example/a.png", "doc": {"model": {"hash": digest}}}
+        new = library.add(self.ana, item)["id"]
+        [listed] = library.items(self.ben)
+        self.assertEqual((listed["title"], listed["by"], listed["tags"], listed["own"], "thumb" in listed), ("Red room", "ana", ["warm"], bool(self.ben["admin"]), False))
+        self.assertEqual(json.loads(library.text(new))["doc"], item["doc"])
+        # Its video comes along, and stays while the library has the item.
+        self.assertEqual(self.store.readable_clip(self.ben, digest).read_bytes(), b"loop")
+        self.assertEqual(self.store.prune_clips(self.ana)["removed"], 0)
+        with self.assertRaises(AccountError):
+            library.remove(self.ben, new)
+        for bad in ({}, {**item, "kind": "exe"}, {**item, "title": " "}, {**item, "doc": "x"}, None):
+            with self.assertRaises(AccountError):
+                library.add(self.ana, bad)
+        # An item that names a clip its owner does not have gives nothing away.
+        private = self.clip(self.ben, b"private")
+        library.add(self.ana, {**item, "doc": {"hash": private}})
+        self.assertFalse(self.store.readable_clip(self.ana, private).exists())
+        library.remove(self.ana, new)
+        self.assertFalse(self.store.readable_clip(self.ben, digest).exists())
+
 
 class ChangeTests(unittest.TestCase):
     def test_operations(self):

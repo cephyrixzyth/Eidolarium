@@ -103,7 +103,10 @@ import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
-import { askToAdd, isLookLink, readLook } from './look-link.js';
+import { askToAdd, isItemLink, isLookLink, readLook } from './look-link.js';
+import { createLibrary } from './library-store.js';
+import { mountLibrary } from './library-window.js';
+import { forRoom, shareableShow } from './library-item.js';
 import { createLinkedStudios } from './linked-studios.js';
 import { answerPhone } from './phone-camera.js';
 import { createStreamOut, mountStreamButton } from './stream-out.js';
@@ -175,7 +178,7 @@ import { mountLtcInput } from './ltc-input.js';
 import { createGamepad } from './gamepad.js';
 import { ACTIONS as KEY_ACTIONS, keyLabel, typingTarget } from './settings.js';
 import { createCueHistory } from './cue-history.js';
-import { personalKey } from './account-client.js';
+import { accountRequest, personalKey, signedInName } from './account-client.js';
 import { mountAccount } from './account.js';
 import { keepFocus } from './live-ui.js';
 import { merge3, mergeCues, same } from './show-merge.js';
@@ -3216,6 +3219,60 @@ function navigate() {
   if (tab === 'workshop') workshop?.visit();
   else workshop?.leave();
 }
+// The library: looks and shows of one's own, of this server and of the community.
+let libraryWindow = null;
+function mountLibraryWindow(openText, room) {
+  const authorKey = 'eidolarium.library-author.v1';
+  const library = createLibrary({
+    store: snapshotStore,
+    request: signedInName() ? accountRequest : null,
+    address: () => settings.get('library.address').trim(),
+  });
+  // The program picture, small.
+  function thumb() {
+    const c = Object.assign(document.createElement('canvas'), { width: 256, height: 144 });
+    const { width, height } = preview,
+      zoom = Math.max(256 / width, 144 / height);
+    c.getContext('2d').drawImage(preview, (256 - width * zoom) / 2, (144 - height * zoom) / 2, width * zoom, height * zoom);
+    for (const quality of [0.75, 0.5, 0.3]) {
+      const url = c.toDataURL('image/webp', quality);
+      if (url.length < 40000) return url;
+    }
+    return '';
+  }
+  libraryWindow = mountLibrary(library, {
+    async make(kind) {
+      if (kind === 'show') return { title: $('show-name').value.trim() || 'Studio session', doc: shareableShow(showObject()), thumb: thumb() };
+      const scene = sceneById(state.scene);
+      return { title: scene.name, doc: { format: 'eidolarium-artwork', version: 1, name: scene.name, model: await sceneToArtwork(scene) }, thumb: thumb() };
+    },
+    async use(item) {
+      if (item.kind === 'show') {
+        if (!(await openText(JSON.stringify(forRoom(item.doc, room()))))) return false;
+        notify('Opened ' + item.title + '. The show from before is under Recent shows in the Start window.');
+        return true;
+      }
+      const had = state.assets.length;
+      await loadPreset(new File([JSON.stringify({ ...item.doc, name: item.title })], 'look.eidolart'), showRevision);
+      return state.assets.length > had;
+    },
+    author: { get: () => localStorage.getItem(authorKey) || '', set: (name) => localStorage.setItem(authorKey, name) },
+    openLink: (address) => window.open(address, '_blank', 'noopener'),
+    download,
+    notify,
+  });
+  $('library-open').onclick = () => libraryWindow.open();
+}
+async function openItemLink() {
+  const link = location.hash;
+  history.replaceState(null, '', '#stage');
+  navigate();
+  try {
+    await libraryWindow.openLink(link);
+  } catch (e) {
+    notify(e.message);
+  }
+}
 // The Start window, the first-run checklist and the tour.
 let startWindow = null, firstRun = null, freshStudio = false;
 function mountStart(revisions, revisionsUi, restoreRevision) {
@@ -3256,6 +3313,7 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
     return openShow(text, rev);
   };
   const room = () => ({ projection: projection.serialize(), network: { ...state.network }, resolution: state.resolution });
+  mountLibraryWindow(openText, room);
   startWindow = mountStartWindow({
     settings,
     revisions,
@@ -3265,6 +3323,7 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
     showName: () => $('show-name').value.trim() || 'Studio session',
     hasPrevious: () => !$('recover').hidden,
     actions: {
+      library: () => void setTimeout(() => libraryWindow.open()),
       blank: () => openText(JSON.stringify(blankShow(room()))),
       async starter(id) {
         if (!(await openText(JSON.stringify(starterShow(id, room()))))) return false;
@@ -4099,7 +4158,7 @@ function bind() {
     syncStems();
   };
   // Keyboard shortcuts are configurable and handled in local-stage.js.
-  window.addEventListener('hashchange', () => (isLookLink(location.hash) ? openLookLink() : navigate()));
+  window.addEventListener('hashchange', () => (isLookLink(location.hash) ? openLookLink() : isItemLink(location.hash) ? openItemLink() : navigate()));
   window.addEventListener('storage', (e) => {
     if (e.key === null || e.key.startsWith(storageKey + ':')) syncRecovery();
     if (
@@ -5081,8 +5140,9 @@ async function start() {
   }
   if (link) await followLink(link).catch((e) => notify('The link could not be followed. ' + e.message));
   if (isLookLink(location.hash)) openLookLink();
+  else if (isItemLink(location.hash)) openItemLink();
   // Never over a running show: a crash recovery, a link, a start-up cue or a second tab.
-  if (settings.get('startup.window') === 'always' && !resumed && !link && !boot.safe && cueIndex < 0 && !isLookLink(location.hash) && !presence.others())
+  if (settings.get('startup.window') === 'always' && !resumed && !link && !boot.safe && cueIndex < 0 && !isLookLink(location.hash) && !isItemLink(location.hash) && !presence.others())
     startWindow.open();
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
@@ -5162,6 +5222,7 @@ function quickFindEntries() {
     run: go(link.dataset.page),
   }));
   const actions = KEY_ACTIONS.map(([id, label]) => ({ kind: 'action', label, weight: 1, run: () => local.run(id) }));
+  actions.push({ kind: 'action', label: 'Shared library', search: 'community looks shows templates server share download', weight: 1, run: () => setTimeout(() => libraryWindow?.open()) });
   actions.push({ kind: 'action', label: 'Start window', search: 'starter example recent blank show venue layout tour checklist', weight: 1, run: () => setTimeout(() => startWindow?.open()) });
   const settingsRows = SETTING_SECTIONS.flatMap((section) =>
     section.items

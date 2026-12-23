@@ -33,7 +33,7 @@ function sketch(id) {
   return art;
 }
 
-// actions: { blank, starter(id), example(id), recent(id), venue(id), openFile, restorePrevious }
+// actions: { library, blank, starter(id), example(id), recent(id), venue(id), openFile, restorePrevious }
 // Each returns true (or a promise of it) when the window can close.
 export function mountStartWindow({ settings, revisions, showName, hasPrevious, actions, firstRun, guide, notify }) {
   const dialog = el('dialog', { id: 'start-window', className: 'start-window' });
@@ -91,6 +91,7 @@ export function mountStartWindow({ settings, revisions, showName, hasPrevious, a
       quick.append(b);
     };
     action('Blank show', 'plus', actions.blank, 'start-blank');
+    action('Shared library…', 'import', actions.library, 'start-library');
     action('Open a show file…', 'folder', actions.openFile, 'start-file');
     if (hasPrevious()) action('Restore previous', 'reset', actions.restorePrevious, 'start-previous');
     action('Start the tour', 'play', () => void queueMicrotask(() => guide.start(TOUR)), 'start-tour');

@@ -447,6 +447,8 @@ export const SECTIONS = [
         help: 'A line at the foot of the studio that says what the control under the pointer does. Hold Alt over a control for a card with a link into the manual, or press F1 to go there.' },
       { key: 'ui.confirmClose', label: 'Ask before closing a live studio', type: 'bool', default: true,
         help: 'When output windows, network receivers or a recording are running, closing or reloading the studio asks first.' },
+      { key: 'library.address', label: 'Community library address', type: 'text', default: '', max: 300, pattern: /^(https?:\/\/\S+)?$/, invalid: 'The address starts with https://.', placeholder: 'The Eidolarium library',
+        help: 'Where the Library window looks for community items. Empty is the library of the Eidolarium project. It is only asked when you press Look for new community items or open an item that is not on this computer.' },
       { key: 'ui.reduceMotion', label: 'Reduce interface animation', type: 'select', default: 'auto',
         options: [['auto', 'Follow this computer'], ['on', 'Always reduce'], ['off', 'Never reduce']],
         legacy: { true: 'on', false: 'auto' },
