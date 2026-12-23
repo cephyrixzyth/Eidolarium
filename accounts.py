@@ -32,6 +32,7 @@ import time
 import urllib.parse
 
 import legacy
+import shared_library
 import shared_shows
 from account_error import AccountError
 from web_guard import client_address
@@ -240,6 +241,7 @@ class AccountStore:
         self.clip_root = (pathlib.Path(tempfile.mkdtemp(prefix="eidolarium-clips-")) if self.path == ":memory:"
                           else pathlib.Path(self.path).parent / "clips")
         self.shares = shared_shows.SharedShows(self)
+        self.library = shared_library.SharedLibrary(self)
         self.failures = {}
         self.fail_lock = threading.Lock()
         self.setup_code = None
@@ -529,11 +531,11 @@ class AccountStore:
         return bool(self._q("SELECT 1 FROM clips WHERE user_id = ? AND hash = ?", (user["id"], digest))) and path.is_file()
 
     def readable_clip(self, user, digest):
-        """This person's own copy of a clip, or one from a show that is shared with them."""
+        """This person's own copy of a clip, or one from a show that is shared with them or from the library."""
         path = self.clip_file(user, digest)
         if self.has_clip(user, digest):
             return path
-        for holder in self.shares.clip_holders(user, digest):
+        for holder in (*self.shares.clip_holders(user, digest), *self.library.clip_holders(digest)):
             other = self.clip_root / str(holder) / digest
             if other.is_file():
                 return other
@@ -583,7 +585,7 @@ class AccountStore:
     def prune_clips(self, user, keep=()):
         """Remove this person's clips that none of their saved shows, nor `keep`, mention."""
         used = {h for h in keep if isinstance(h, str) and CLIP_HASH_RE.match(h)}
-        for body in self.shares.bodies(user):
+        for body in (*self.shares.bodies(user), *self.library.bodies(user)):
             used.update(HASH_RUN_RE.findall(body))
         removed, freed = [], 0
         for clip in self.clips(user):
@@ -760,7 +762,7 @@ class AccountApi:
                 return self._send({"exists": store.has_clip(user, self._query("hash"))})
             if path == "/account/clips/get":
                 return self._send_clip(method, store.readable_clip(user, self._query("hash")))
-            if shared_shows.handle(self, method, path, user):
+            if shared_shows.handle(self, method, path, user) or shared_library.handle(self, method, path, user):
                 return
             raise AccountError("Not found.", 404)
         if method != "POST":
@@ -840,7 +842,7 @@ class AccountApi:
             if isinstance(name, str) and name.lower() == user["name"].lower():
                 return self._send({"ok": True}, cookies=self._cookies("", "", 0))
             return self._send({"ok": True})
-        if shared_shows.handle(self, method, path, user):
+        if shared_shows.handle(self, method, path, user) or shared_library.handle(self, method, path, user):
             return
         raise AccountError("Not found.", 404)
 
