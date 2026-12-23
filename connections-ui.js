@@ -29,9 +29,24 @@ import {
 import { applyPatterns } from './led-patterns.js';
 import { patchCsv, readFixtureFile } from './fixture-files.js';
 import { mountMonitor, mountPatterns, mountSerial } from './lights-extras-ui.js';
+import { projectorOrder } from './show-control.js';
 
 export const WATCH_KEY = 'eidolarium.projector-watch.v1';
 const PROJECTORS_KEY = 'eidolarium.projectors.v1';
+// How to talk to a projector: the usual port, and how its inputs are named.
+export const PROJECTOR_KINDS = [
+  ['pjlink', 'PJ-Link (most makers)', 4352, 'Input (31 = HDMI 1)'],
+  ['epson', 'Epson (ESC/VP.net)', 3629, 'Input (30 = HDMI 1)'],
+  ['panasonic', 'Panasonic', 1024, 'Input (HD1 = HDMI 1)'],
+  ['sony', 'Sony (ADCP)', 53595, 'Input (hdmi1)'],
+  ['nec', 'NEC and Sharp', 7142, 'Input (1A = HDMI 1, by model)'],
+  ['christie', 'Christie', 3002, 'Input (3 = HDMI 1, by model)'],
+  ['barco', 'Barco (Pulse)', 9090, 'Input (its name on the projector)'],
+];
+const kindOf = (id) => PROJECTOR_KINDS.find(([k]) => k === id) || PROJECTOR_KINDS[0];
+// Makers whose own protocol sets the light level.
+const DIMMABLE = new Set(['epson', 'sony', 'christie', 'barco']);
+
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -234,6 +249,10 @@ export function videoParts(video) {
   return out;
 }
 
+/** One RGB light for each lamp of a Hue entertainment area: left to right as in the room, high lamps high on the picture. */
+export const areaFixtures = (area) =>
+  area.channels.map((c, i) => ({ ...defaultFixture(i), name: area.name.slice(0, 40) + ' ' + (i + 1), universe: 0, address: i * 3 + 1, x: (c.x + 1) / 2, y: (1 - c.z) / 2, size: 0.2 }));
+
 // ── Lights ───────────────────────────────────────────────────────────────
 export function mountLights(content, { settings, bridge, program, notify, getBeats = () => 0, getLevel = () => 0, download = () => {} }) {
   let fixtures = sanitizeFixtures(read(FIXTURES_KEY, []));
@@ -279,15 +298,66 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     pairHue.disabled = true;
     try {
       const r = await (await bridge.post('/api/hue-pair', JSON.stringify({ host: settings.get('dmx.host') }))).json();
-      if (r.ok) settings.set('dmx.hueKey', r.key);
-      notify(r.ok ? 'Paired. Each light, or each pixel of a strip, now colours one Hue bulb, in the order of their addresses.' : r.error);
+      if (r.ok) {
+        settings.set('dmx.hueKey', r.key);
+        settings.set('dmx.hueClientKey', r.clientKey || '');
+      }
+      notify(!r.ok ? r.error : settings.get('dmx.protocol') === 'hue-area' ? 'Paired. Now find the entertainment areas and choose one.' : 'Paired. Each light, or each pixel of a strip, now colours one Hue bulb, in the order of their addresses.');
     } catch {
       notify('The launcher is not running, so the Hue Bridge cannot be reached.');
     }
     pairHue.disabled = false;
   };
-  const showPair = () => (pairHue.hidden = settings.get('dmx.protocol') !== 'hue');
-  settings.subscribe((keys) => keys.includes('dmx.protocol') && showPair());
+  // The rooms made for light shows in the Hue app, for the fast stream.
+  const areaRow = el('div', 'cx-toolbar');
+  areaRow.id = 'hue-area-row';
+  const areaPick = el('select');
+  areaPick.id = 'hue-area';
+  areaPick.setAttribute('aria-label', 'Hue entertainment area');
+  const findAreas = button('Find areas');
+  const placeArea = button('Place its lights', 'secondary', 'Adds one light for each lamp of the area, where the Hue app says it stands');
+  let areas = [];
+  const showAreas = () => {
+    const chosen = settings.get('dmx.hueArea');
+    const list = areas.some((a) => a.id === chosen) || !chosen ? areas : [{ id: chosen, name: 'The saved area' }, ...areas];
+    areaPick.replaceChildren(new Option('Choose an entertainment area', ''), ...list.map((a) => new Option(a.name + (a.channels ? ' (' + a.channels.length + ' lights)' : ''), a.id)));
+    areaPick.value = chosen;
+    placeArea.disabled = !areas.some((a) => a.id === chosen);
+  };
+  areaPick.onchange = () => {
+    settings.set('dmx.hueArea', areaPick.value);
+    showAreas();
+  };
+  findAreas.onclick = async () => {
+    findAreas.disabled = true;
+    try {
+      const r = await (await bridge.post('/api/hue-areas', JSON.stringify({ host: settings.get('dmx.host') }))).json();
+      areas = r.areas;
+      if (!r.ok) notify(r.error);
+      else if (!settings.get('dmx.hueArea') && areas.length === 1) settings.set('dmx.hueArea', areas[0].id);
+      showAreas();
+    } catch {
+      notify('The launcher is not running, so the Hue Bridge cannot be reached.');
+    }
+    findAreas.disabled = false;
+  };
+  placeArea.onclick = () => {
+    const area = areas.find((a) => a.id === settings.get('dmx.hueArea'));
+    if (!area) return;
+    if (fixtures.length) notify('The lamps of a Hue area take the first channels. Move other lights to a later universe if their addresses overlap.');
+    fixtures = sanitizeFixtures([...fixtures, ...areaFixtures(area)]);
+    selected = fixtures.length - 1;
+    save();
+    render();
+  };
+  areaRow.append(areaPick, findAreas, placeArea);
+  const showPair = () => {
+    const protocol = settings.get('dmx.protocol');
+    pairHue.hidden = protocol !== 'hue' && protocol !== 'hue-area';
+    areaRow.hidden = protocol !== 'hue-area';
+    showAreas();
+  };
+  settings.subscribe((keys) => keys.some((k) => k === 'dmx.protocol' || k === 'dmx.hueArea') && showPair());
   showPair();
   toolbar.append(addLight, addStrip, addMover, importBtn, exportBtn, pairHue, importFile, status);
   importFile.onchange = async () => {
@@ -368,7 +438,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   layout.append(map, list);
   const warn = el('p', 'cx-error');
   warn.hidden = true;
-  content.append(toolbar, modes, adapters, layout, warn);
+  content.append(toolbar, areaRow, modes, adapters, layout, warn);
   const groupNames = () => [...new Set(fixtures.map((f) => f.group).filter(Boolean))].sort();
   const patterns = mountPatterns(content, { groups: groupNames });
   const usb = mountSerial(content, { notify });
@@ -755,12 +825,27 @@ export function sanitizeProjectors(raw) {
           {
             name: typeof p.name === 'string' && p.name.trim() ? p.name.slice(0, 60) : 'Projector ' + (i + 1),
             host: typeof p.host === 'string' ? p.host.trim().slice(0, 120) : '',
-            port: Number.isInteger(p.port) && p.port > 0 && p.port < 65536 ? p.port : 4352,
+            kind: kindOf(p.kind)[0],
+            port: Number.isInteger(p.port) && p.port > 0 && p.port < 65536 ? p.port : kindOf(p.kind)[2],
             password: typeof p.password === 'string' ? p.password.slice(0, 32) : '',
           },
         ]
       : [],
   );
+}
+
+/** Sends one command to a projector; resolves to { ok, reply, message }. */
+export const askProjector = async (bridge, { kind, host, port, password }, command, value) =>
+  (await bridge.post('/api/projector', JSON.stringify({ kind, host, port, password, command, value }))).json();
+
+/** A cue's "projector <name>: close shutter", or "projector all: light 60". Resolves to the first problem, or ''. */
+export async function runProjectors(bridge, name, words, projectors = savedProjectors()) {
+  const order = projectorOrder(words);
+  const chosen = name.toLowerCase() === 'all' ? projectors : projectors.filter((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (!order) return 'Projectors take on, standby, close shutter, open shutter, input or light.';
+  if (!chosen.length) return 'There is no projector called ' + name + '. Add it in Settings, Projectors.';
+  const answers = await Promise.all(chosen.map(async (p) => [p, p.host ? await askProjector(bridge, p, ...order) : { ok: false, message: 'it has no address' }]));
+  return answers.filter(([, r]) => !r.ok).map(([p, r]) => p.name + ': ' + r.message).join(' ');
 }
 
 /** One projector's answers as a badge: { on, tone, text }. */
@@ -810,8 +895,7 @@ export function mountProjectors(content, { bridge, notify }) {
   let states = [],
     checking = false;
   async function ask(p, command) {
-    const r = await bridge.post('/api/pjlink', JSON.stringify({ host: p.host, port: p.port, password: p.password, command }));
-    return r.json();
+    return askProjector(bridge, p, command);
   }
   async function checkAll() {
     if (checking) return;
@@ -865,8 +949,7 @@ export function mountProjectors(content, { bridge, notify }) {
     if (!p?.host) return notify('Enter the address of ' + (p?.name || 'the projector') + ' first.');
     if (out) out.textContent = 'Asking…';
     try {
-      const r = await bridge.post('/api/pjlink', JSON.stringify({ host: p.host, port: p.port, password: p.password, command, value }));
-      const result = await r.json();
+      const result = await askProjector(bridge, p, command, value);
       if (out) {
         out.textContent = result.message;
         out.dataset.tone = result.ok ? 'ok' : 'warn';
@@ -884,7 +967,7 @@ export function mountProjectors(content, { bridge, notify }) {
   function render() {
     list.replaceChildren();
     if (!projectors.length)
-      list.append(el('p', 'cx-note', 'Add a projector that supports PJ-Link (most network projectors from Epson, Panasonic, NEC, Sony, Optoma and others).'));
+      list.append(el('p', 'cx-note', 'Add a network projector. Most speak PJ-Link; choose its maker instead to set the light level too, or when PJ-Link is missing.'));
     projectors.forEach((p, i) => {
       const row = el('div', 'cx-projector');
       const input = (key, label, type = 'text', width) => {
@@ -893,18 +976,29 @@ export function mountProjectors(content, { bridge, notify }) {
         if (width) f.style.width = width;
         f.setAttribute('aria-label', label);
         f.onchange = () => {
-          projectors[i] = { ...projectors[i], [key]: type === 'number' ? f.valueAsNumber : f.value };
+          projectors[i] = { ...projectors[i], [key]: type === 'number' ? f.valueAsNumber : type === 'password' ? f.value : f.value.trim() };
           projectors = sanitizeProjectors(projectors);
           save();
         };
         return f;
       };
       const fields = el('div', 'cx-projector-fields');
+      const kind = el('select');
+      for (const [id, label] of PROJECTOR_KINDS) kind.append(new Option(label, id));
+      kind.value = p.kind;
+      kind.setAttribute('aria-label', 'Control protocol');
+      kind.onchange = () => {
+        projectors = sanitizeProjectors(projectors.map((q, k) => (k === i ? { ...q, kind: kind.value, port: kindOf(kind.value)[2] } : q)));
+        states[i] = null;
+        save();
+        render();
+      };
       fields.append(
         input('name', 'Name'),
+        kind,
         input('host', 'IP address'),
         input('port', 'Port', 'number', '84px'),
-        input('password', 'PJ-Link password (if set)', 'password'),
+        input('password', p.kind === 'panasonic' ? 'Password, or name:password' : 'Password (if set)', 'password'),
       );
       const actions = el('div', 'cx-projector-actions');
       for (const [cmd, label] of [
@@ -921,7 +1015,7 @@ export function mountProjectors(content, { bridge, notify }) {
         actions.append(b);
       }
       const inputSel = el('input');
-      Object.assign(inputSel, { type: 'text', placeholder: 'Input (31 = HDMI 1)', maxLength: 2, size: 14 });
+      Object.assign(inputSel, { type: 'text', placeholder: kindOf(p.kind)[3], maxLength: 60, size: 18 });
       inputSel.setAttribute('aria-label', 'Input number');
       const setInput = button('Switch input');
       setInput.onclick = () => send(i, 'setInput', inputSel.value.trim());
@@ -932,6 +1026,15 @@ export function mountProjectors(content, { bridge, notify }) {
         save();
         render();
       };
+      if (DIMMABLE.has(p.kind)) {
+        const level = el('input');
+        Object.assign(level, { type: 'range', min: 0, max: 100, step: 1, value: 100, title: 'Light level' });
+        level.setAttribute('aria-label', p.name + ' light level');
+        level.onchange = () => send(i, 'light', level.valueAsNumber);
+        const label = el('label', 'cx-note', 'Light level ');
+        label.append(level);
+        actions.append(label);
+      }
       actions.append(inputSel, setInput, remove);
       const out = el('output', 'cx-out');
       out.dataset.out = i;

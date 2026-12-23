@@ -2,7 +2,7 @@
 
 Eidolarium can be driven from other devices and can drive lights and projectors. All of this goes through the small control bridge built into `launch.py`, so start the studio with `python launch.py` (or the launch shortcut) on the computer running the show. Without the launcher, for example when the files are opened from another web server, the panels say the bridge is not running and nothing else changes.
 
-Open **Settings** and scroll to **Connection status**, **Remote control and OSC**, **Projectors (PJ-Link)**, **Light fixtures** and **Lights (DMX)**. Every option is saved on this computer and travels in an exported rig file.
+Open **Settings** and scroll to **Connection status**, **Remote control and OSC**, **Projectors**, **Light fixtures** and **Lights (DMX)**. Every option is saved on this computer and travels in an exported rig file.
 
 ## More than one studio tab
 
@@ -252,7 +252,8 @@ For LEDs that hang any which way: fix a camera so it sees all of them, darken th
 ### OpenRGB, Philips Hue and WLED sound
 
 - **OpenRGB** (*Protocol*) colours the keyboard, fans and strips of a PC. Start the SDK server in OpenRGB, and add an LED strip with as many pixels as there are LEDs: they fill the devices in OpenRGB's own order.
-- **Philips Hue**: enter the bridge's address in *Send to address*, press the round button on the bridge, then **Pair with the Hue Bridge**. Each light, or each pixel of a strip, colours one bulb. The bridge passes on about ten colours a second for all bulbs together, so use them for slow colours. Hue's faster entertainment streaming is not supported.
+- **Philips Hue**: enter the bridge's address in *Send to address*, press the round button on the bridge, then **Pair with the Hue Bridge**. Each light, or each pixel of a strip, colours one bulb. The bridge passes on about ten colours a second for all bulbs together, so use them for slow colours. For anything faster, use an entertainment area.
+- **Philips Hue entertainment area (fast)** streams to up to 20 lights at once, 50 times a second. Make the area in the Hue app first. Then enter the bridge's address, pair as above, press **Find areas** and choose it. **Place its lights** adds one light for each lamp, placed on the picture where the Hue app says it stands in the room. The first pixel colours the area's first lamp, and so on. While it streams, the Hue app cannot control those lights; two seconds after sending stops, it can again. If you paired before this was added, pair once more. This was tested against a stand-in, not a real bridge.
 - **Send the music to WLED** lets controllers with WLED's audio reactive module follow the sound heard here. In WLED, set *Sync* to *Receive* on port 11988.
 
 ### WLED and other DDP controllers
@@ -280,9 +281,28 @@ fixtures panel lists the addresses; click one). Art-Net then broadcasts on that
 network (2.255.255.255 or 10.255.255.255 for the usual Art-Net ranges, the /24
 broadcast otherwise), and sACN multicast goes out of that adapter.
 
-## Projectors (PJ-Link)
+## Projectors
 
-Most network projectors support PJ-Link class 1 on port 4352. **Add projector**, enter its IP address and its PJ-Link password if one is set, then use **On**, **Standby**, **Close shutter**, **Open shutter**, **Status**, **Errors** and **Lamp hours**. **Switch input** takes the two-digit PJ-Link input number, for example 31 for HDMI 1 on many models. **Check all** asks every projector for its power, faults and lamp hours and shows them as badges; **Check every 30 seconds** keeps doing it and tells you about a new fault or a projector that stops answering. The **All projectors** buttons act on every projector in the list. Passwords are stored in this browser and included in exported rig files.
+Most network projectors support PJ-Link class 1 on port 4352. **Add projector**, enter its IP address and its password if one is set, then use **On**, **Standby**, **Close shutter**, **Open shutter**, **Status**, **Errors** and **Lamp hours**. **Switch input** takes the input's code in the chosen protocol, for example 31 for HDMI 1 over PJ-Link on many models. **Check all** asks every projector for its power, faults and lamp hours and shows them as badges; **Check every 30 seconds** keeps doing it and tells you about a new fault or a projector that stops answering. The **All projectors** buttons act on every projector in the list. Passwords are stored in this browser and included in exported rig files.
+
+Choose the maker's own protocol when a model has no PJ-Link, or to set the **Light level**:
+
+| Protocol | Port | Light level | Password |
+|---|---|---|---|
+| Epson (ESC/VP.net) | 3629 | yes | the network control password |
+| Panasonic | 1024 | no | `name:password`; the name `admin1` may be left out |
+| Sony (ADCP) | 53595 | yes, on models with a custom light level | the ADCP password, `Projector` from the factory on many models |
+| NEC and Sharp | 7142 | no | none |
+| Christie | 3002 | yes | none |
+| Barco (Pulse) | 9090 | yes, laser models | the pin code |
+
+These follow the makers' published command lists and have been tested against stand-ins, not real projectors. Codes and features differ from model to model.
+
+A cue controls projectors with the send `projector Main: close shutter`: the projector's name (or `all`), a colon, and `on`, `standby`, `close shutter`, `open shutter`, `input 31` or `light 60`.
+
+## Other devices
+
+*Settings › Other devices* sends typed commands over TCP or UDP to anything else with a text protocol: video switchers, screens, relays. Give each command a name and the text from the device's manual. `\r` and `\n` write the line endings, `\x02` any other byte. A cue sends one with `device Switcher: Input 2`, or sends text directly with `device Switcher: IN2\r`. Only devices saved on this computer are reached, so a show from somebody else cannot send to other addresses this way.
 
 ## Tempo sync and video sharing
 

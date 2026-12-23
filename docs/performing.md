@@ -303,7 +303,7 @@ Open **Show preflight** on Stage and run the check. It reports missing stored cl
 - **Carry on without timecode for** keeps the show moving at the same speed for up to 60 seconds after the timecode drops out, then holds. At 0 it holds at once.
 - **Shift incoming timecode by** moves the show earlier or later, in milliseconds, to make up for a slow projector or a late feed.
 
-To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Send MIDI timecode to** or **Send LTC audio to**, and choose the output. It sends the position in the cue list, counted from the show start timecode, or the time of day (*Settings › Timecode › Time to send*). The code stops while the show is paused, held or waiting for Go. LTC is a loud buzz: send it to an audio output that feeds the other device, never to the speakers. Sending Art-Net timecode is not supported.
+To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Send MIDI timecode to** or **Send LTC audio to**, and choose the output. **Send Art-Net timecode** goes to everyone on the network, or to one address set under *Settings › Timecode*, and needs `launch.py`. It sends the position in the cue list, counted from the show start timecode, or the time of day (*Settings › Timecode › Time to send*). The code stops while the show is paused, held or waiting for Go. LTC is a loud buzz: send it to an audio output that feeds the other device, never to the speakers. Sending Art-Net timecode is not supported.
 
 ## Performance and quality
 
