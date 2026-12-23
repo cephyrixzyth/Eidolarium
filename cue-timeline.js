@@ -43,7 +43,7 @@ const el = (tag, cls, text) => {
   return n;
 };
 
-export function mountCueTimeline(host, { cues, position, cueName, locate, take, setSeconds, notify, liveValue, changed, download, playSong, cutCues }) {
+export function mountCueTimeline(host, { cues, position, inner = () => [], cueName, locate, take, setSeconds, notify, liveValue, changed, download, playSong, cutCues, split }) {
   host.classList.add('cue-timeline');
   const head = el('div', 'ct-head');
   const title = el('strong', null, 'Timeline');
@@ -66,7 +66,12 @@ export function mountCueTimeline(host, { cues, position, cueName, locate, take, 
   const clearSong = el('button', 'text-button', 'Remove song');
   clearSong.type = 'button';
   clearSong.hidden = true;
-  head.append(title, readout, zoomLabel, whole, songBtn, songInput, clearSong);
+  const cut = el('button', 'secondary', 'Cut here');
+  cut.type = 'button';
+  cut.id = 'timeline-cut';
+  cut.title = 'Cut the cue in two at the playhead, or where you last clicked. The picture goes on as if nothing happened.';
+  cut.onclick = () => split(showTime() ?? cursor);
+  head.append(title, readout, zoomLabel, whole, cut, songBtn, songInput, clearSong);
   const songTools = el('div', 'ct-lanes');
   songTools.id = 'song-tools';
   songTools.hidden = true;
@@ -276,6 +281,11 @@ export function mountCueTimeline(host, { cues, position, cueName, locate, take, 
       g.fillStyle = active ? '#3a3528' : muted;
       g.fillText(c.seconds + ' s' + (c.advance === 'manual' ? ' · waits' : ''), x + 6, 43);
       g.restore();
+      // The cues of a nested timeline, as a strip along its foot.
+      for (const b of inner(c)) {
+        g.fillStyle = b.index % 2 ? 'rgba(166, 199, 165, 0.85)' : 'rgba(166, 199, 165, 0.45)';
+        g.fillRect(x + 1 + b.t * k, 45, Math.max(1, b.seconds * k - 1), 3);
+      }
       // Resize handle
       g.fillStyle = active ? '#1b1a16' : muted;
       g.fillRect(x + w - 4, 24, 2, 14);
@@ -316,8 +326,10 @@ export function mountCueTimeline(host, { cues, position, cueName, locate, take, 
     if (lanes.move(e, spot(e))) return draw();
     if (drag) {
       const r = canvas.getBoundingClientRect();
-      const seconds = Math.round((e.clientX - r.left + (scroller.scrollLeft || 0)) / pps() - drag.start);
-      const next = Math.min(3600, Math.max(1, seconds));
+      const seconds = (e.clientX - r.left + (scroller.scrollLeft || 0)) / pps() - drag.start;
+      // Whole seconds from afar, tenths once there is room to aim.
+      const step = pps() >= 30 ? 10 : 1;
+      const next = Math.min(3600, Math.max(1 / step, Math.round(seconds * step) / step));
       if (next !== cues()[drag.index].seconds) setSeconds(drag.index, next, false);
       draw();
       return;
