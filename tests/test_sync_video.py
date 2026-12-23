@@ -414,6 +414,16 @@ class OscTempoTests(unittest.TestCase):
                     {"dx": 1, "dy": 0, "corner": 4}, {"dx": True, "dy": 0}):
             self.assertIsNone(clean_command(dict(bad, type="nudge")), bad)
 
+    def test_mapping_command(self):
+        move = {"type": "mapping", "op": "move", "shape": 0, "index": 3, "x": 0.25, "y": 1}
+        self.assertEqual(clean_command(dict(move, extra=1)), dict(move, x=0.25, y=1.0, done=False))
+        self.assertIs(clean_command(dict(move, done=True))["done"], True)
+        for op in ({"op": "grid"}, {"op": "undo"}, {"op": "raster", "on": True}, {"op": "output", "by": -1}):
+            self.assertEqual(clean_command(dict(op, type="mapping")), dict(op, type="mapping"))
+        for bad in ({"op": "raster"}, {"op": "output", "by": 2}, {"op": "output", "by": True}, {"op": "erase"}, {},
+                    dict(move, index=-1), dict(move, shape=65), dict(move, index=True), dict(move, x="0"), dict(move, y=9)):
+            self.assertIsNone(clean_command(dict(bad, type="mapping")), bad)
+
 
 class FakeNdi:
     def __init__(self):
