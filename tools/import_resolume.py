@@ -300,6 +300,9 @@ def convert_effects(chain, width, height, where, lost, mask_image=lambda name: N
                     anim[ours] = {"from": round(lo * factor, 5), "to": round(hi * factor, 5), "seconds": move["seconds"], "mode": move["mode"]}
                     if move["back"]:
                         anim[ours]["back"] = True
+            if name == "Mirror":
+                # Resolume repeats the right side over the left one, and Flip X swaps them.
+                fx["flip"] = not fx.get("flip", False)
             if anim:
                 fx["anim"] = anim
             if kind == "mask":
