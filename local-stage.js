@@ -904,6 +904,7 @@ export function createLocalStage({
     get presenting() {
       return presenting;
     },
+    fadeLevel: () => fadeLevel(),
     get fadedOut() {
       return fade.to < 0.5;
     },

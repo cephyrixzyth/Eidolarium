@@ -25,7 +25,7 @@ test('a shared show leaves the room, the equipment and the notes at home', () =>
   const cue = (more) => ({ scene: 'tidal-knot', seconds: 4, controls: { intensity: 0.5, scale: 0.5, motion: 0.5, hue: 0 }, ...more });
   const show = {
     ...blankShow({ projection: venueTemplate('club'), network: { secret: 1 } }),
-    cues: [cue({ notes: 'Call Sam on 555', sends: [{ kind: 'http', url: 'http://10.0.0.2/' }, { kind: 'overlay', name: 'Title', on: true }] })],
+    cues: [cue({ outputs: [{ n: 2, show: 'black' }], notes: 'Call Sam on 555', sends: [{ kind: 'http', url: 'http://10.0.0.2/' }, { kind: 'overlay', name: 'Title', on: true }] })],
     timelines: [{ id: 'tl-a', name: 'a', cues: [cue({ sends: [{ kind: 'osc', address: '/x' }] })] }],
     scripts: [{ id: 'x' }], schedule: { a: 1 }, notes: [1], dataSources: [1], flow: { end: 'hold', startup: true },
   };
@@ -33,6 +33,7 @@ test('a shared show leaves the room, the equipment and the notes at home', () =>
   for (const key of ['projection', 'network', 'scripts', 'schedule', 'notes', 'dataSources']) assert.equal(out[key], undefined, key);
   assert.deepEqual(out.cues[0].sends, [{ kind: 'overlay', name: 'Title', on: true }]);
   assert.equal(out.cues[0].notes, undefined);
+  assert.equal(out.cues[0].outputs, undefined);
   assert.equal(out.timelines[0].cues[0].sends, undefined);
   assert.deepEqual(out.flow, { end: 'hold' });
   assert.equal(show.cues[0].notes, 'Call Sam on 555');

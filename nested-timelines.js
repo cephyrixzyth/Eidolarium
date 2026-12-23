@@ -196,6 +196,9 @@ export function unpackCue(cues, index, timelines) {
   for (const c of inner) if (c.jump !== undefined) c.jump += index;
   const start = inner[0];
   delete start.group;
+  // What the cue did on single outputs goes on for each of its cues, unless they do something else there.
+  for (const o of cue.outputs || [])
+    for (const c of inner) if (!c.outputs?.some((own) => own.n === o.n)) c.outputs = [...(c.outputs || []), { ...o }];
   for (const key of SONG_KEYS) if (cue[key] !== undefined) start[key] = cue[key];
   // Jumps of the cues around it follow their cue; a jump to this one goes to its first.
   const grow = inner.length - 1;

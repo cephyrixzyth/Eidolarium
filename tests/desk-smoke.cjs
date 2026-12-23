@@ -3,6 +3,7 @@
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
+const net = require('node:net');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
@@ -26,6 +27,35 @@ function sacn(universe, levels) {
   b.writeUInt16BE(levels.length + 1, 123);
   b.set(levels, 126);
   return b;
+}
+
+/** Asks for the pictures of all cues, as a desk with MSEX 1.0 does. */
+function deskThumbnails(port) {
+  const message = (layer, body) => {
+    const b = Buffer.concat([Buffer.from('CITP\x01\0\x01\0', 'latin1'), Buffer.alloc(4), Buffer.from([1, 0, 0, 0]), Buffer.from(layer), body]);
+    b.writeUInt32LE(b.length, 8);
+    return b;
+  };
+  return new Promise((resolve, reject) => {
+    const s = net.connect(port, '127.0.0.1'),
+      out = [];
+    let data = Buffer.alloc(0);
+    setTimeout(() => (s.destroy(), reject(Error('No pictures came for the desk.'))), 15000).unref();
+    s.on('error', reject);
+    s.write(message('PINF', Buffer.from('PNamTest console\0')));
+    s.write(message('MSEX', Buffer.from('\x01\0GETh' + 'RGB8' + '\x40\0\x40\0\x01' + '\x01\x01\0', 'latin1')));
+    s.on('data', (d) => {
+      data = Buffer.concat([data, d]);
+      while (data.length >= 20 && data.length >= data.readUInt32LE(8)) {
+        const m = data.subarray(0, data.readUInt32LE(8));
+        data = data.subarray(m.length);
+        if (m.toString('latin1', 22, 26) === 'EThn') out.push({ n: m[28], w: m.readUInt16LE(33), h: m.readUInt16LE(35), data: m.subarray(39) });
+        // The desk stays connected for the status line.
+        if (out.length === 2) resolve(out);
+      }
+    });
+    deskThumbnails.end = () => s.destroy();
+  });
 }
 
 (async () => {
@@ -81,6 +111,18 @@ function sacn(universe, levels) {
     await box.locator('#desk-monitor summary').click();
     if (process.env.EIDOLARIUM_SHOTS) await box.screenshot({ path: process.env.EIDOLARIUM_SHOTS + '/desk.png' });
 
+    // The desk sees the cues with pictures over CITP.
+    await p.locator('#setting-desk-citp').check();
+    let port = 0;
+    for (let i = 0; i < 50 && !port; i++) {
+      port = await p.evaluate(async () => (await (await fetch('/api/info')).json()).desk.citp.port);
+      await p.waitForTimeout(100);
+    }
+    const thumbs = await deskThumbnails(port);
+    assert.equal(thumbs.length, 2);
+    for (const t of thumbs) assert.ok(t.data.length > 1000 && t.data.length === t.w * t.h * 3 && new Set(t.data).size > 20, t.w + 'x' + t.h);
+    await p.waitForFunction(() => /are shown on Test console/.test(document.querySelector('#desk-status').textContent));
+
     // The recorder: a fader move, played back after the desk has gone.
     await p.evaluate(() => (location.hash = '#stage'));
     await p.locator('#moves-record').click();
@@ -98,6 +140,7 @@ function sacn(universe, levels) {
     console.log('desk smoke passed');
   } finally {
     clearInterval(timer);
+    deskThumbnails.end?.();
     socket.close();
     await browser.close();
   }

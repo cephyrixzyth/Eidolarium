@@ -66,6 +66,7 @@ Under **Surfaces**, open **Map from a camera or photo** to turn real objects int
 1. Open the output on the projector.
 2. **Take a camera picture** shows four dots, finds them, then lights the wall white and takes the picture. Or choose **Show the dots**, photograph the wall, **Load a photo** and drag 1 to 4 onto the dots yourself, then choose **Dots are lined up**.
 3. Click things in the picture to pick them by colour, or use **Find shapes** for bright areas, dark areas or areas inside outlines. Click a pick to leave it out.
+   **Ask the AI model** sends the picture to the language model in *Settings › AI assistants* and picks what it suggests, with names: walls, windows, doors, steps. Type what you want under **Only these**, such as *windows and the door*. The model has to be one that can see pictures (in Ollama for example a *vision* model). Its corners are a start, not exact; move them afterwards.
 4. **Make surfaces** places them where the projector hits the objects. Fine-tune them on the preview.
 
 The four dots work for one flat wall. Objects well in front of it or behind it land a little off, because the camera sees them from another angle; put the camera close to the projector lens to keep that small.
@@ -76,7 +77,7 @@ The four dots work for one flat wall. Objects well in front of it or behind it l
 
 For a box, column, stage set or building model, open **3D model** on the Projection page.
 
-1. Choose a simple shape and type its size, or open a GLB, OBJ, STL or PLY file. Set the file's units and up axis first. Files with more than 40,000 triangles need simplifying in a 3D program. Blender turns FBX, DAE and E57 files into one of these. A PLY scan without faces is drawn as points.
+1. Choose a simple shape and type its size, or open a GLB, OBJ, STL or PLY file. Set the file's units and up axis first. Files with more than 40,000 triangles need simplifying in a 3D program. Blender turns FBX and DAE files into one of these. Laser scans open too: E57, LAS, PLY without faces, and text files with x, y and z on each line (PTS, XYZ). They are drawn as points and thinned to 40,000.
 2. Open the output on the projector. Click a corner on the grey model, then drag its numbered point on the output preview until it sits on the same corner of the real object. After four corners the picture snaps onto the object. Six or more, not all on one flat side, also work out the lens shift.
 3. Each corner shows how many pixels it is off. One large number usually means the wrong corner; all of them large means the size is wrong.
 
@@ -91,6 +92,10 @@ For a box, column, stage set or building model, open **3D model** on the Project
 | As a mask only | The plain picture, only where the object is |
 
 **Look** adds glowing edges, keeps the picture near the edges, on the tops or on the sides, or sends a band of light up the object on the beat. Corner pins, warp, masks and blends still apply on top, for small corrections. An output with a 3D model does not show its surfaces.
+
+**Shrink-wrap a sheet onto it** makes a scan or a complicated model usable as a screen: a sheet falls onto it like cloth, from the front or from all around, and the picture lies on the sheet. *Squares along the longer side* sets how closely it follows; *Close gaps* fills holes in the scan but not the outside. A big scan is read with up to 400,000 points for this while the page stays open; after reopening the show only the 40,000 saved ones are used. Cut a scan of a whole building down to the front you light first.
+
+**Dome through a mirror ball** is for one projector that shines on a mirror ball, or a quarter of one, at the edge of a dome. Type the sizes and places in metres and choose **Set up the mirror**; the output then shows the domemaster so that it is right on the dome. Aim the projector so that the drawn mirror covers the real one, then correct with the corner pins and the warp. The brightness is not evened out. This was checked by calculation, not with a real mirror.
 
 **Ring of dome projectors** sets one output per projector round a dome, each lighting its own slice and blending into its neighbours. Use a square domemaster as the program. The coverage figure assumes 16:10 projectors aimed 40 degrees up; line each one up afterwards by matching corners or with its warp. This was checked by calculation and in the preview, not on a real dome.
 
@@ -123,6 +128,14 @@ On a network receiver, **Hold the last picture if the signal is lost** keeps the
 To correct the picture at a receiver without touching the show, press **N** while projecting. Arrow keys move the whole picture, 1 to 4 pick a corner (Shift for 10 pixels, Alt for a tenth), R resets and N ends. Corrections stay on that computer, on top of what the stage sends. **Corrections at this projector** on the pairing page saves and loads them as a file.
 
 **Undo** and **Redo** at the top of the Projection page step back and forward through the last 50 mapping changes: layouts, corners, masks, crops, blends and output settings. Ctrl+Z (Cmd+Z on a Mac) undoes and Ctrl+Shift+Z or Ctrl+Y redoes while the Projection page is showing and no text box has focus. Choosing which output to edit is not an undo step.
+## Cast an output to a TV
+
+Under **Network projectors**, select an output and choose **Cast selected output…**. Pick a Chromecast, a TV with Google Cast, or a display that is attached and not mirrored. The browser opens the picture there with the output's crop, mapping and stream settings, and no pairing codes are needed. **Disconnect** ends it.
+
+Casting needs Chrome or Edge on a computer, with the studio opened at localhost or over HTTPS. For a Chromecast the browser draws the output on the studio computer and sends it on as video, so expect a delay of up to a second or so: good for a lobby screen, not for one picture across several projectors. Use a cable or a receiver computer for those.
+
+Casting was checked with a second browser window in place of the TV. It has not been tried with a real Chromecast.
+
 ## Sixteen-output software check
 
 The 4 × 4 layout was exercised with sixteen independent Chromium output windows. The stage rendered two successive source patterns and sampled three positions per window per pattern. All 96 RGB samples matched the intended route. Switching back to a single projector closed the fifteen surplus windows. The test uses a 1280 × 720 master and 256 × 144 receiver windows. Run `node tests/sixteen-outputs-smoke.cjs` with the local studio open to repeat it.

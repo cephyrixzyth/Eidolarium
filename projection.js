@@ -9,6 +9,7 @@ import {
   snapPoint,
 } from './projection-advanced.js';
 import { blackLift, blendAlpha, neutralBlend, placedCorners, quarterTurn } from './output-depth.js';
+import { FULL_CROP } from './cue-outputs.js';
 import { drawWithGl } from './output-gl.js';
 import { advancedEditor } from './projection-advanced-editor.js';
 import { drawSurfaces } from './surface-gl.js';
@@ -547,6 +548,7 @@ export function createProjection({
   onStatus = () => {},
   onChange = () => {},
   isBlackout = () => false,
+  ownFrame = () => null,
   windowFeatures = () => 'popup,width=960,height=540',
   photoStore = memoryStore(),
   beat = () => (performance.now() / 1000) * 2,
@@ -1126,6 +1128,11 @@ export function createProjection({
     if (!w || !h) return;
     const black = isBlackout();
     const frame = master;
+    // An output with cues of its own has its whole picture ready.
+    const pictureFor = (index) => {
+      const own = ownFrame(index);
+      return own ? [own, { ...conf.outputs[index], crop: FULL_CROP }] : [frame, conf.outputs[index]];
+    };
     const scene = { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked, viewer: surfaces.viewer };
     media?.setFrozen(!!isFrozen());
     for (const [index, entry] of windows) {
@@ -1163,8 +1170,7 @@ export function createProjection({
       }
       paint(
         entry.target,
-        frame,
-        conf.outputs[index],
+        ...pictureFor(index),
         w,
         h,
         entry.win.devicePixelRatio || 1,
@@ -1179,8 +1185,7 @@ export function createProjection({
     if (previewDue) {
       paint(
         preview,
-        frame,
-        output(),
+        ...pictureFor(conf.selected),
         stage.clientWidth,
         stage.clientHeight,
         window.devicePixelRatio || 1,

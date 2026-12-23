@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canNest, innerBlocks, lengthOf, locateNested, looksIn, nestCues, nestedLanes, readNested, readTimelines, tangled, unpackCue, untangle, usesOf } from '../nested-timelines.js';
+import { withOutputs } from '../cue-outputs.js';
 import { blankShow } from '../starter-shows.js';
 import { venueTemplate } from '../venue-templates.js';
 import { readShow } from '../project.js';
@@ -90,6 +91,17 @@ test('automation inside, and the strip on the timeline', () => {
   assert.deepEqual(innerBlocks(parent, list).map((b) => [b.t, b.seconds, b.index]), [[0, 2, 0], [2, 2, 1], [4, 2, 0], [6, 1, 1]]);
   parent.nested.end = 'hold';
   assert.deepEqual(innerBlocks(parent, list).map((b) => [b.t, b.seconds]), [[0, 2], [2, 5]]);
+});
+
+test('single outputs: the innermost cue counts', () => {
+  const list = [tl('a', cue('one', 2, { outputs: [{ n: 1, show: 'black' }] }), cue('two', 2))];
+  const parent = play('a', 4, { outputs: [{ n: 0, show: 'hold' }, { n: 1, show: 'hold' }] });
+  const shows = (s) => withOutputs(parent, locateNested(parent, s, list).path).outputs.map((o) => [o.n, o.show]);
+  assert.deepEqual(shows(0), [[0, 'hold'], [1, 'black']]);
+  assert.deepEqual(shows(3), [[0, 'hold'], [1, 'hold']]);
+  assert.equal(withOutputs(list[0].cues[1]), list[0].cues[1]);
+  const { cues } = unpackCue([parent], 0, list);
+  assert.deepEqual(cues.map((c) => c.outputs.map((o) => o.show).sort()), [['black', 'hold'], ['hold', 'hold']]);
 });
 
 test('stored timelines are checked', async () => {

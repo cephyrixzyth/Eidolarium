@@ -45,6 +45,10 @@ API int NDIlib_recv_capture_v2(void* r, vf_t* v, af_t* a, void* m, uint32_t t){
   memset(v,0,sizeof *v); v->xres=w; v->yres=h; v->p=p; v->stride=s; return 1;}
 API void NDIlib_recv_free_video_v2(void* r, vf_t* v){free(v->p);}
 API void NDIlib_recv_free_audio_v2(void* r, af_t* a){free(a->p);}
+typedef struct { bool program, preview; } tally_t;
+static int told = -1;
+API bool NDIlib_recv_set_tally(void* r, const tally_t* t){told=t->program; return true;}
+API int fake_tally(void){return told;}
 /* send side stubs so video_out loader is happy too */
 API void* NDIlib_send_create(void* c){return 0;} API void NDIlib_send_destroy(void* s){}
 API void NDIlib_send_send_video_v2(void* s, void* v){} API int NDIlib_send_get_no_connections(void* s, uint32_t t){return 0;}

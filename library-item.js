@@ -55,6 +55,7 @@ export function shareableShow(show) {
   const out = Object.fromEntries(SHOW_KEYS.filter((k) => show[k] !== undefined).map((k) => [k, structuredClone(show[k])]));
   for (const c of [out.cues || [], ...(out.timelines || []).map((t) => t.cues)].flat()) {
     delete c.notes;
+    delete c.outputs; // Which projector is which belongs to the room.
     if (!c.sends) continue;
     c.sends = c.sends.filter((s) => SENDS.has(s.kind));
     if (!c.sends.length) delete c.sends;
