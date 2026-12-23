@@ -16,6 +16,7 @@ import {
 } from './media-camera.js';
 import { isNdiChoice, listNdiSources, NDI_PREFIX, ndiChoice } from './ndi-input.js';
 import { isPhoneChoice, onPhones, PHONE, phoneChoices, phoneLabel } from './phone-camera.js';
+import { depthLabel, isDepthChoice, listDepthSensors } from './depth-sensor.js';
 import { isShareChoice, listShareSources, shareLabel } from './share-input.js';
 import { createMediaPlayer, prepareMedia } from './media-player.js';
 import { EFFECTS } from './camera-ai.js';
@@ -384,6 +385,9 @@ function mountEditor(host, settings, onEdit) {
     const shared = await listShareSources();
     if (isShareChoice(choice) && !shared.includes(choice)) shared.push(choice);
     for (const value of shared) pick.append(new Option(shareLabel(value), value));
+    const depth = (await listDepthSensors()).sources;
+    if (isDepthChoice(choice) && !depth.some((d) => d.choice === choice)) depth.push({ choice, name: depthLabel(choice) });
+    for (const d of depth) pick.append(new Option(d.name, d.choice));
     // Phones that send their camera through the phone remote.
     const phones = [PHONE, ...phoneChoices()];
     if (isPhoneChoice(choice) && !phones.includes(choice)) phones.push(choice);
@@ -406,6 +410,8 @@ function mountEditor(host, settings, onEdit) {
         ? 'Start phone camera'
       : isNdiChoice(pick.value)
         ? 'Start NDI input'
+        : isDepthChoice(pick.value)
+          ? 'Start depth sensor'
         : isShareChoice(pick.value)
           ? 'Start ' + shareLabel(pick.value).split(':')[0] + ' input'
           : 'Enable camera';

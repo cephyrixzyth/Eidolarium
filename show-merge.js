@@ -5,6 +5,8 @@
 // `base`: everything only one side touched is kept, and where both changed the
 // very same value, mine stands, because it is the later one to be sent.
 
+import { cueScenes } from './cue-outputs.js';
+
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 export function same(a, b) {
   if (a === b) return true;
@@ -259,7 +261,7 @@ export function merge3(base, mine, theirs) {
   return mine;
 }
 
-const scenesUsed = (show) => [show.scene, ...(show.cues || []), ...(show.timelines || []).flatMap((t) => t.cues || [])].map((c) => (typeof c === 'string' ? c : c?.scene));
+const scenesUsed = (show) => [show.scene, ...cueScenes([show.cues || [], ...(show.timelines || []).map((t) => t.cues || [])].flat())];
 /**
  * Two versions of a whole show that both came from `base`. Returns the show and
  * `cueNow(i)`: where cue i of mine is now, or -1.

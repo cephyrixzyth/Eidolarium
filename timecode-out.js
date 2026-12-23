@@ -60,7 +60,9 @@ const JUMP = 0.12; // s of difference that counts as a relocate
 
 // position() returns { seconds, running } of the source at this moment, and
 // origin() the address of zero; options() the settings below.
-export function createTimecodeOut({ options, position, origin, midiOutputs, notify = () => {}, onState = () => {} }) {
+// sendArtnet({ frame, rate } or { running: false }) resolves to { ok, error }: the
+// launcher sends the frames in between.
+export function createTimecodeOut({ options, position, origin, midiOutputs, sendArtnet = null, notify = () => {}, onState = () => {} }) {
   let timer = 0,
     context = null,
     anchor = null, // { at: ms, frame: float } where the running output started
@@ -69,11 +71,22 @@ export function createTimecodeOut({ options, position, origin, midiOutputs, noti
     sources = [],
     ports = [],
     sink = null,
-    asked = 0;
+    asked = 0,
+    toldArtnet = 0, // when the launcher last heard where the output is
+    artnetError = '';
   const now = () => performance.now();
 
+  function tellArtnet(body) {
+    Promise.resolve(sendArtnet?.(body)).then((r) => {
+      const error = r?.error || '';
+      if (error && error !== artnetError) notify('Timecode: ' + error);
+      artnetError = error;
+    }, () => {});
+  }
   function stopSending() {
     anchor = null;
+    if (toldArtnet) tellArtnet({ running: false });
+    toldArtnet = 0;
     nextLtc = null;
     for (const s of sources) {
       try {
@@ -101,6 +114,11 @@ export function createTimecodeOut({ options, position, origin, midiOutputs, noti
     if (!anchor) {
       anchor = { at: t, frame, rate };
       nextQuarter = Math.ceil((frame * 4) / 8) * 8;
+    }
+    if (o.artnet && (!toldArtnet || t - toldArtnet > 400)) {
+      const day = dayFrames(rate);
+      tellArtnet({ frame: ((expected(rate, t) % day) + day) % day, rate: o.rate });
+      toldArtnet = t;
     }
     if (o.midi) {
       const until = expected(rate, t + LOOKAHEAD) * 4;
@@ -142,7 +160,7 @@ export function createTimecodeOut({ options, position, origin, midiOutputs, noti
     const mine = ++asked;
     clearInterval(timer);
     stopSending();
-    if (!o.midi && !o.ltc) {
+    if (!o.midi && !o.ltc && !o.artnet) {
       context?.close().catch(() => {});
       context = null;
       sink = null;

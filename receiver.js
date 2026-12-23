@@ -452,5 +452,27 @@ window.addEventListener('pageshow', (event) => {
   reset('Paste a fresh offer to pair again.');
   frameId = requestAnimationFrame(draw);
 });
+// Opened by the studio on a TV or display (Cast selected output): the browser
+// carries the pairing codes, and there is nobody here to press a button.
+navigator.presentation?.receiver?.connectionList.then((list) => {
+  document.body.classList.add('projecting');
+  const add = (connection) => {
+    const send = (data) => connection.send(JSON.stringify(data));
+    connection.addEventListener('message', async (e) => {
+      try {
+        const msg = JSON.parse(e.data);
+        if (msg?.type !== 'offer' || typeof msg.text !== 'string') return;
+        el('offer').value = msg.text;
+        await begin();
+        send(el('answer').value ? { type: 'answer', text: el('answer').value } : { type: 'problem', text: status.textContent });
+      } catch (error) {
+        send({ type: 'problem', text: error.message });
+      }
+    });
+    send({ type: 'ready' });
+  };
+  list.connections.forEach(add);
+  list.addEventListener('connectionavailable', (e) => add(e.connection));
+});
 blank();
 draw();

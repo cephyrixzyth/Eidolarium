@@ -6,6 +6,7 @@ export const ACTIONS = [
   ['start', 'Start the show'],
   ['stop', 'Close the show'],
   ['cue', 'Take a cue'],
+  ['shutdown', 'Close the show and shut this computer down'],
 ];
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const MAX_ROWS = 60;
@@ -313,7 +314,7 @@ export function occurrences(schedule, from, to) {
 // Whether the house should be open now, for a studio that starts late: the last
 // start or stop of the past day, when it is a start.
 export function catchUp(schedule, now) {
-  const last = occurrences(schedule, now - DAY, now + 1).filter((o) => o.action === 'start' || o.action === 'stop').at(-1);
+  const last = occurrences(schedule, now - DAY, now + 1).filter((o) => ['start', 'stop', 'shutdown'].includes(o.action)).at(-1);
   return last?.action === 'start' ? last : null;
 }
 
@@ -335,6 +336,8 @@ export function createScheduleClock(now) {
       const due = occurrences(schedule, from, at + 1);
       if (at - from < 120000) return due;
       const main = due.filter((o) => o.action !== 'cue' && o.action !== 'warm').at(-1);
+      // Somebody just woke this computer: too late to shut it down, but the show stays closed.
+      if (main?.action === 'shutdown') return [{ ...main, action: 'stop' }];
       return main ? [main] : [];
     },
   };

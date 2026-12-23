@@ -3,6 +3,7 @@ import { validLabelColor } from './labels.js';
 import { readCueFlow } from './show-flow.js';
 import { readCueLanes } from './show-lanes.js';
 import { readNested } from './nested-timelines.js';
+import { readCueOutputs } from './cue-outputs.js';
 // Per-cue timing options (QLab-style): own fade time and curve, transition,
 // how the cue advances, pre-wait, and operator notes. Plus a small scheduler
 // for takes that wait for pre-wait or the next beat/bar.
@@ -91,7 +92,7 @@ export function readCueOptions(c) {
     if (!validLabelColor(c.color)) throw new Error('Invalid cue colour label.');
     out.color = c.color;
   }
-  return Object.assign(out, readShowControl(c), readCueFlow(c), readCueLanes(c), readNested(c));
+  return Object.assign(out, readShowControl(c), readCueFlow(c), readCueLanes(c), readNested(c), readCueOutputs(c, (t) => ok(TRANSITIONS, t) || GL_TRANSITION.test(t)));
 }
 
 // Fade for a take: an explicit cut stays a cut; otherwise the cue's own time wins.
