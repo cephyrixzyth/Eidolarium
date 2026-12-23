@@ -268,7 +268,7 @@ class MediaFinder:
 def probe(ffprobe, path):
     """Width, height, duration, alpha and audio of a video or image."""
     cmd = [ffprobe, "-v", "error", "-show_entries",
-           "stream=codec_type,codec_name,codec_tag_string,width,height,pix_fmt:stream_tags=alpha_mode:format=duration",
+           "stream=codec_type,codec_name,codec_tag_string,width,height,pix_fmt,color_space:stream_tags=alpha_mode:format=duration",
            "-of", "json", str(path)]
     try:
         out = subprocess.run(cmd, capture_output=True, check=True, text=True).stdout
@@ -292,7 +292,30 @@ def probe(ffprobe, path):
         "alpha": alpha,
         "audio": any(s.get("codec_type") == "audio" for s in data.get("streams", [])),
         "codec": video.get("codec_name") or "",
+        "pix_fmt": pix,
+        "color_space": video.get("color_space") or "",
     }
+
+
+RGB_FORMATS = re.compile(r"(rgb|bgr|argb|abgr|0rgb|0bgr|gbr|x2rgb|x2bgr|pal8)")
+
+
+def colour_filters(info, scale):
+    """The scaling filter with whatever brings the clip's colours to BT.709, the
+    matrix browsers assume for video. DXV's high quality frames are full range YCgCo:
+    ffmpeg's scaler refuses that matrix, and VP9 cannot label it, so zscale converts it.
+    The scaler only resizes there, so the frames carry another label while it runs."""
+    if info.get("color_space") == "ycgco":
+        resize = "setparams=colorspace=bt709:range=pc,%s:in_range=pc:out_range=pc" % scale
+        convert = "setparams=colorspace=ycgco:range=pc,zscale=matrixin=ycgco:rangein=full:matrix=709:range=limited"
+        if not info["alpha"]:
+            return "%s,%s" % (resize, convert)
+        # zscale garbles the alpha plane of yuva420p, so alpha goes around it.
+        return ("%s,format=yuva420p,split[colour][alpha];[alpha]alphaextract[key];"
+                "[colour]%s[converted];[converted][key]alphamerge" % (resize, convert))
+    if RGB_FORMATS.match(info.get("pix_fmt") or ""):
+        return scale + ":out_color_matrix=bt709:out_range=tv"
+    return scale
 
 
 def encode_settings(info, still, args):
@@ -301,6 +324,7 @@ def encode_settings(info, still, args):
     scale_w = min(width, args.max_width) if args.max_width else width
     # Even sizes, and no wider than --max-width (the height follows).
     vf = "scale='trunc(min(iw,%d)/2)*2':-2" % scale_w if scale_w else "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+    vf = colour_filters(info, vf)
     if info["alpha"]:
         return "webm", "video/webm", [
             "-vf", vf + ",format=yuva420p", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p",

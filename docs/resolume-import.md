@@ -13,6 +13,11 @@ repository or share the package.
 
 - Python 3.9 or later
 - ffmpeg and ffprobe on your PATH (or pass `--ffmpeg` and `--ffprobe`)
+  with the `zscale` filter, which the usual full builds include. DXV clips in
+  Resolume's high quality format need it for correct colours.
+  Some ffmpeg 8.1 builds decode DXV clips slanted when their width is not a
+  multiple of 16. If that happens, use another build and delete the
+  `<package>-clips` folder so the clips are converted again.
 
 ## Run it
 

@@ -2369,6 +2369,15 @@
    "help": "When output windows, network receivers or a recording are running, closing or reloading the studio asks first."
   },
   {
+   "key": "library.address",
+   "section": "Interface",
+   "label": "Community library address",
+   "type": "text",
+   "max": 300,
+   "default": "",
+   "help": "Where the Library window looks for community items. Empty is the library of the Eidolarium project. It is only asked when you press Look for new community items or open an item that is not on this computer."
+  },
+  {
    "key": "ui.reduceMotion",
    "section": "Interface",
    "label": "Reduce interface animation",
@@ -7427,6 +7436,28 @@
    "unit": "min",
    "default": 0,
    "help": "0 for never."
+  },
+  {
+   "key": "updates.mode",
+   "section": "Updates",
+   "label": "New versions",
+   "type": "select",
+   "options": [
+    [
+     "tell",
+     "Tell me"
+    ],
+    [
+     "auto",
+     "Download, and use it at the next start"
+    ],
+    [
+     "off",
+     "Do not look"
+    ]
+   ],
+   "default": "tell",
+   "help": "Looks at the project’s releases on GitHub about once a day. Nothing about you or your show is sent. EIDOLARIUM_UPDATES=off turns it off for everyone on this computer."
   },
   {
    "key": "mqtt.host",

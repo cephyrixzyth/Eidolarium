@@ -2,7 +2,7 @@
 import { OLD_USER_COOKIE } from './legacy-names.js';
 
 /** GET when `body` is omitted, otherwise a JSON POST. Resolves with the parsed reply. */
-export async function accountRequest(path, body, { fetchImpl = globalThis.fetch } = {}) {
+export async function accountRequest(path, body, { fetchImpl = globalThis.fetch, keepalive = false } = {}) {
   const init = body === undefined
     ? { credentials: 'same-origin', cache: 'no-store' }
     : {
@@ -10,6 +10,7 @@ export async function accountRequest(path, body, { fetchImpl = globalThis.fetch 
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-Eidolarium-Account': '1' },
         body: JSON.stringify(body),
+        ...(keepalive && { keepalive }),
       };
   let response;
   try {

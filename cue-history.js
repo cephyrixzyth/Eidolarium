@@ -23,6 +23,15 @@ export function createCueHistory(limit = 50) {
       current = now;
       return true;
     },
+    /** Somebody else changed the list to `next`. Their change goes into every step, so
+     * undoing takes back only what was done here. merge(base, mine, theirs) combines. */
+    rebase(next, merge) {
+      const was = JSON.parse(current);
+      const over = (step) => JSON.stringify(merge(was, JSON.parse(step), next));
+      current = JSON.stringify(next);
+      past = past.map(over).filter((step, i, all) => step !== (all[i + 1] ?? current));
+      future = future.map(over).filter((step, i, all) => step !== (all[i + 1] ?? current));
+    },
     undo() {
       if (!past.length) return null;
       future.push(current);

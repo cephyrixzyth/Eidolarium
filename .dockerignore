@@ -9,6 +9,7 @@
 !/*.zip
 !/*.py
 !/LICENSE
+!/VERSION
 !/README.md
 !/RESEARCH.md
 !/docs/
@@ -21,6 +22,8 @@
 !/examples/**
 !/fonts/
 !/fonts/**
+!/library/
+!/library/**
 !/preset-thumbs/
 !/preset-thumbs/**
 !/thumbs/

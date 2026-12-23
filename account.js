@@ -3,6 +3,7 @@
 // Shows nothing when the server runs without sign-in.
 import { accountRequest } from './account-client.js';
 import { icon } from './icons.js';
+import { mountLive } from './live-ui.js';
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -24,8 +25,9 @@ const size = (bytes) =>
  * showText(): the current show as JSON text. showName(): its name.
  * openText(text): opens a show (resolves true when opened). notify(message).
  * legacyText(): the show this browser kept before sign-in was turned on, or null.
+ * live: { show, take, playMidi, announce } for editing a show together (live-ui.js).
  */
-export async function mountAccount({ showText, showName, openText, notify, legacyText = () => null, request = accountRequest }) {
+export async function mountAccount({ showText, showName, openText, notify, legacyText = () => null, live: studio, request = accountRequest }) {
   let status;
   try {
     status = await request('status');
@@ -44,7 +46,19 @@ export async function mountAccount({ showText, showName, openText, notify, legac
   const status$ = document.querySelector('.workspace-status');
   if (status$) status$.lastChild.textContent = ' Signed in as ' + user.name;
 
+  const live = mountLive({
+    ...studio,
+    request,
+    user,
+    notify,
+    studio: { show: studio.show, take: studio.take, uploading: studio.uploading, open: (show) => openText(JSON.stringify(show)) },
+  });
+  // The show of somebody else that was last opened here, for saving it back.
+  let borrowed = null;
   const list = el('ul', { className: 'account-list' });
+  const sharedList = el('ul', { className: 'account-list' });
+  const sharedSection = el('section', { hidden: true }, el('h3', {}, 'Shared with me'), sharedList);
+  const saveBack = el('button', { type: 'button', hidden: true });
   const message = el('p', { className: 'account-message', role: 'status' });
   const saveButton = el('button', { type: 'button', className: 'account-primary' });
   const legacyButton = el('button', { type: 'button', className: 'account-legacy', hidden: true });
@@ -243,9 +257,10 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     'dialog',
     { id: 'account-dialog', className: 'account-dialog' },
     el('header', {}, el('div', {}, el('h2', {}, 'My shows'), el('p', {}, 'Signed in as ' + user.name + (user.admin ? ' · administrator' : ''))), close),
-    el('div', { className: 'account-save' }, saveButton, legacyButton),
+    el('div', { className: 'account-save' }, saveButton, saveBack, legacyButton),
     message,
     list,
+    sharedSection,
     clipsSection,
     el('footer', {}, passwordToggle, devicesToggle, peopleToggle, signOut),
     passwordForm,
@@ -255,8 +270,134 @@ export async function mountAccount({ showText, showName, openText, notify, legac
   document.body.append(dialog);
   close.onclick = () => dialog.close();
 
+  // Opens the show for everybody who has it, or joins the people already in it.
+  async function together(s) {
+    try {
+      say('Joining…');
+      if (!(await live.start(s.id))) return say('');
+      borrowed = null;
+      dialog.close();
+      notify('You are editing “' + s.name + '” together. Changes are saved on the server as you make them.');
+    } catch (e) {
+      say('Could not join ' + s.name + '. ' + e.message, true);
+    }
+  }
+  const inside = (s) => (s.live?.length ? ' · being edited by ' + s.live.join(', ') : '');
+  const togetherButton = (s) => {
+    const here = live.active && live.show === s.id;
+    const b = el('button', { type: 'button', disabled: here }, here ? 'You are in it' : s.live?.length ? 'Join' : 'Edit together');
+    b.onclick = () => together(s);
+    return b;
+  };
+  // Who has one of my shows, and what they may do with it.
+  function shareForm(s) {
+    const box = el('div', { className: 'account-share' });
+    const change = async (person, mode, said) => {
+      try {
+        s.shared = (await request('shared/set', { show: s.id, person, mode })).shared;
+        say(said);
+      } catch (e) {
+        say(e.message, true);
+      }
+      draw();
+    };
+    const modes = () => {
+      const pick = el('select', {}, new Option('can look', 'view'), new Option('can edit', 'edit'));
+      return pick;
+    };
+    let names = [];
+    function draw() {
+      const rows = s.shared.map((h) => {
+        const who = h.person || 'Everybody here';
+        const pick = modes();
+        pick.value = h.edit ? 'edit' : 'view';
+        pick.setAttribute('aria-label', 'What ' + who + ' may do');
+        pick.onchange = () => change(h.person, pick.value, who + (pick.value === 'edit' ? ' can edit ' : ' can look at ') + s.name + '.');
+        const stop = el('button', { type: 'button', className: 'account-danger' }, 'Stop sharing');
+        stop.onclick = () => change(h.person, 'off', 'No longer shared with ' + who + '.');
+        return el('div', { className: 'account-share-row' }, el('span', {}, who), pick, stop);
+      });
+      const left = names.filter((n) => !s.shared.some((h) => h.person === n));
+      const person = el('select', {}, ...left.map((n) => new Option(n, n)), s.shared.some((h) => !h.person) ? null : new Option('Everybody here', ''));
+      person.setAttribute('aria-label', 'Share with');
+      const mode = modes();
+      mode.setAttribute('aria-label', 'What they may do');
+      const add = el('button', { type: 'button' }, 'Share');
+      add.onclick = () => change(person.value || null, mode.value, 'Shared with ' + (person.value || 'everybody here') + '. It is under My shows for them.');
+      const link = el('button', { type: 'button', title: 'For people it is shared with. They sign in and go straight in.' }, 'Copy a link to it');
+      link.onclick = async () => {
+        const address = location.origin + location.pathname + '#join=' + s.id;
+        try {
+          await navigator.clipboard.writeText(address);
+          say('Copied the link. It opens for the people the show is shared with.');
+        } catch {
+          say('The link is ' + address);
+        }
+      };
+      box.replaceChildren(...rows, el('div', { className: 'account-share-row' }, person.options.length ? person : null, person.options.length ? mode : null, person.options.length ? add : null, link));
+    }
+    box.fill = async () => {
+      try {
+        names = (await request('shared/people')).people;
+      } catch (e) {
+        say(e.message, true);
+      }
+      draw();
+    };
+    return box;
+  }
+  function renderShared(shows) {
+    sharedSection.hidden = !shows.length;
+    sharedList.replaceChildren(
+      ...shows.map((s) => {
+        const open = el('button', { type: 'button' }, 'Open a copy');
+        open.onclick = async () => {
+          try {
+            const text = await request('shows/open?id=' + s.id);
+            await live.leave();
+            if (!(await openText(text))) return;
+            borrowed = s.edit ? s : null;
+            dialog.close();
+          } catch (e) {
+            say('Could not open ' + s.name + '. ' + e.message, true);
+          }
+        };
+        const drop = s.direct ? el('button', { type: 'button', className: 'account-danger' }, 'Remove') : null;
+        if (drop)
+          drop.onclick = async () => {
+            if (!confirm('Take “' + s.name + '” off your list? ' + s.owner + ' can share it with you again.')) return;
+            try {
+              await request('shared/leave', { show: s.id });
+              refresh();
+            } catch (e) {
+              say(e.message, true);
+            }
+          };
+        return el(
+          'li',
+          {},
+          el('span', { className: 'account-name' }, s.name, el('small', {}, ' from ' + s.owner)),
+          el('span', { className: 'account-meta' }, (s.edit ? 'You can edit it' : 'You can look at it') + ' · ' + when(s.updated) + inside(s)),
+          el('span', { className: 'account-actions' }, togetherButton(s), open, drop),
+        );
+      }),
+    );
+  }
+  saveBack.onclick = async () => {
+    try {
+      const saved = await request('shared/save', { show: borrowed.id, text: showText(), base: borrowed.updated });
+      borrowed.updated = saved.updated;
+      say('Saved to ' + borrowed.owner + '’s “' + borrowed.name + '”.');
+      refresh();
+    } catch (e) {
+      say(e.message, true);
+    }
+  };
+
   async function refresh() {
     refreshClips();
+    saveBack.hidden = !borrowed || live.active;
+    if (borrowed) saveBack.textContent = 'Save to ' + borrowed.owner + '’s “' + borrowed.name + '”';
     saveButton.textContent = 'Save “' + showName() + '” to my account';
     const legacy = legacyText();
     let legacyName = '';
@@ -266,7 +407,8 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     legacyButton.hidden = !legacyName || legacy === showText();
     legacyButton.textContent = 'Open “' + legacyName + '”, kept in this browser before sign-in';
     try {
-      const { shows } = await request('shows');
+      const { shows, shared = [] } = await request('shows');
+      renderShared(shared);
       if (!shows.length) {
         list.replaceChildren(el('li', { className: 'account-empty' }, 'No shows saved yet. Save the current show to keep it on the server.'));
         return;
@@ -277,7 +419,10 @@ export async function mountAccount({ showText, showName, openText, notify, legac
           open.onclick = async () => {
             try {
               const text = await request('shows/open?name=' + encodeURIComponent(s.name));
-              if (await openText(text)) dialog.close();
+              await live.leave();
+              if (!(await openText(text))) return;
+              borrowed = null;
+              dialog.close();
             } catch (e) {
               say('Could not open ' + s.name + '. ' + e.message, true);
             }
@@ -293,12 +438,23 @@ export async function mountAccount({ showText, showName, openText, notify, legac
               say(e.message, true);
             }
           };
+          const form = shareForm(s);
+          form.hidden = true;
+          const share = el('button', { type: 'button' }, 'Share');
+          share.setAttribute('aria-expanded', 'false');
+          share.onclick = () => {
+            form.hidden = !form.hidden;
+            share.setAttribute('aria-expanded', String(!form.hidden));
+            if (!form.hidden) form.fill();
+          };
+          const people = s.shared.map((h) => h.person || 'everybody here');
           return el(
             'li',
             {},
             el('span', { className: 'account-name' }, s.name),
-            el('span', { className: 'account-meta' }, when(s.updated) + ' · ' + size(s.bytes)),
-            el('span', { className: 'account-actions' }, open, remove),
+            el('span', { className: 'account-meta' }, when(s.updated) + ' · ' + size(s.bytes) + (people.length ? ' · shared with ' + people.join(', ') : '') + inside(s)),
+            el('span', { className: 'account-actions' }, togetherButton(s), open, share, remove),
+            form,
           );
         }),
       );
@@ -338,5 +494,19 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     refresh();
     dialog.showModal();
   };
-  return { dialog, refresh, save, user };
+  // A link somebody sent to a show they share.
+  async function followJoinLink() {
+    const id = Number(/^#join=(\d{1,15})$/.exec(location.hash)?.[1] || 0);
+    if (!id) return;
+    history.replaceState(null, '', '#stage');
+    dispatchEvent(new HashChangeEvent('hashchange'));
+    openButton.onclick();
+    const { shows, shared } = await request('shows');
+    const found = [...shows, ...shared].find((s) => s.id === id);
+    if (!found) return say('That show is not here, or it is not shared with you.', true);
+    if (confirm('Edit “' + found.name + '” together? It takes the place of the show that is open here, which is kept under Restore previous.')) await together(found);
+  }
+  addEventListener('hashchange', () => followJoinLink().catch((e) => say(e.message, true)));
+  followJoinLink().catch((e) => say(e.message, true));
+  return { dialog, refresh, save, user, live };
 }
