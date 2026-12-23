@@ -1,3 +1,5 @@
+// The random-number function follows "Hash without Sine", Copyright (c) 2014
+// David Hoskins, MIT: vendor/adapted-code.LICENSE.
 // Eight original procedural surfaces. Each geometry returns the body tone, trim
 // coverage and trim temperature. Two editable layers can then share a drawing
 // while an operator changes either palette, mutes trim or rehearses a transition.
