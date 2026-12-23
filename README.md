@@ -4,7 +4,7 @@ _Formerly Prism Stage. Settings, saved shows, clips, shader names and OSC addres
 
 Eidolarium is a browser studio for audio-reactive visuals, live cue lists and projection mapping. It runs on your own computer with `python launch.py`, or on a server or NAS from a Docker image, and renders in the browser with WebGL.
 
-**Latest release: [v0.5.0](https://github.com/cephyrixzyth/Eidolarium/releases/tag/v0.5.0)** (portable zip, plus Docker images on GHCR and Docker Hub).
+**Latest release: [v0.6.0](https://github.com/cephyrixzyth/Eidolarium/releases/tag/v0.6.0)** (portable zip, plus Docker images on GHCR and Docker Hub).
 
 ![Eidolarium Workshop](docs/workshop-container.webp)
 
