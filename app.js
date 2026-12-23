@@ -1395,6 +1395,43 @@ function stepMappingHistory(direction) {
 }
 $('mapping-undo').onclick = () => stepMappingHistory(-1);
 $('mapping-redo').onclick = () => stepMappingHistory(1);
+// Projection mapping for the XR workspace, here or on the remote page.
+let rasterTimer = 0;
+const xrMapping = {
+  view: () => ({ ...projection.mappingView(), canUndo: mappingHistory.canUndo }),
+  move: (shape, index, point) => projection.movePoint(shape, index, point),
+  commit: () => projection.commitPoints(),
+  output(by) {
+    const { output, outputs } = projection.mappingView();
+    projection.selectOutput((output + by + outputs) % outputs);
+  },
+  grid: () => projection.setGrid(!projection.getSummary().grid),
+  undo: () => stepMappingHistory(-1),
+  // The test grid never stays on a projector because a headset went away.
+  raster(on) {
+    clearTimeout(rasterTimer);
+    projection.setRaster(on);
+    if (on) rasterTimer = setTimeout(() => projection.setRaster(false), 180000);
+  },
+};
+function mappingCommand(cmd) {
+  if (!projection) return 'Projection mapping is not ready.';
+  if (cmd.op === 'move') {
+    const ok = xrMapping.move(cmd.shape, cmd.index, [cmd.x, cmd.y]);
+    if (cmd.done) xrMapping.commit();
+    return ok ? '' : 'That point cannot go there.';
+  }
+  if (cmd.op === 'output') xrMapping.output(cmd.by);
+  else if (cmd.op === 'raster') xrMapping.raster(cmd.on);
+  else if (cmd.op === 'grid' || cmd.op === 'undo') xrMapping[cmd.op]();
+  else return 'Unknown command.';
+  return '';
+}
+// What the remote page gets of it, rounded so an unchanged mapping stays equal.
+function sentMapping() {
+  const view = xrMapping.view();
+  return { ...view, targets: view.targets.map((t) => ({ ...t, points: t.points.map((p) => p.map((v) => Math.round(v * 1e5) / 1e5)) })) };
+}
 // Beats since the tempo clock started, for surface chases and outline effects.
 const mappingBeat = () => {
   const b = local?.beatInfo();
@@ -1428,7 +1465,7 @@ import('./remote.js')
         changed();
       },
       getFrame: () => preview,
-      getMapping: () => projection.serialize(),
+      getMapping: () => projection.sending(),
       isBlackout: () => state.blackout,
       getBeat: () => ({ beat: mappingBeat(), bpm: settings.get('tempo.bpm') }),
       onStatus: notify,
@@ -4484,6 +4521,8 @@ async function start() {
     getMacro: (index) => perf.macros()[index]?.value ?? 0,
     takeCue: (direction) => cueAction(direction, state.fade),
     notify,
+    mapping: xrMapping,
+    keepDrawing: () => frameClock.drive(),
     cues: {
       list: () => state.cues.map((c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1)),
       live: () => cueIndex,
@@ -4674,6 +4713,7 @@ function bridgeState() {
     clipColumns: state.clipGrid.layers[0]?.slots.length || 0,
     actions: KEY_ACTIONS.map(([id, label]) => ({ id, label })),
     stage: stageState(),
+    mapping: projection ? sentMapping() : null,
   };
 }
 // Everything Quick find can reach, read fresh each time it opens.
@@ -4924,6 +4964,7 @@ function mountConnections() {
       answerPhone(cmd, { post: bridge.post, notify }).catch((e) => notify('A phone camera could not connect. ' + e.message));
       return '';
     },
+    mapping: mappingCommand,
     nudge: (dx, dy, px, corner) => (projection ? projection.nudgeCorner(dx, dy, px, corner) : 'Projection mapping is not ready.'),
     // Clip layers from OSC, REST or the MCP server; returns an error message or ''.
     clip(layer, slot) {

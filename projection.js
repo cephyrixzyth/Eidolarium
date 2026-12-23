@@ -18,6 +18,7 @@ import { mountSurfaces } from './surfaces-ui.js';
 import { mountOutputTools, mountSourceView } from './output-tools.js';
 import { mountAutoCalibration } from './auto-calibrate.js';
 import { createClipboard, pickWarp, validWarp } from './clipboard.js';
+import { mappingTargets, movedPoint } from './mapping-points.js';
 const clipboard = createClipboard();
 const LAYOUTS = [
   ['solo', 'Single projector', 1, 1],
@@ -40,7 +41,7 @@ const percent = (value) => Math.round(value * 1000) / 10;
 const within = (v, low = 0, high = 1) => Number.isFinite(v) && v >= low && v <= high;
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const pair = (p) => Array.isArray(p) && p.length === 2 && p.every((v) => within(v));
-const unitQuad = (q) =>
+export const unitQuad = (q) =>
   Array.isArray(q) &&
   q.length === 4 &&
   q.every(pair) &&
@@ -569,6 +570,10 @@ export function createProjection({
   const windows = new Map();
   // Output windows showing a calibration pattern instead of the show.
   const overrides = new Map();
+  // Output showing the plain test grid, unwarped to its full light, while its
+  // corners are marked on the real wall from a headset. Never saved.
+  let raster = null;
+  const rasterOutput = () => ({ ...extras(), crop: [0, 0, 1, 1], corners: fullQuad(), feather: { left: 0, right: 0, top: 0, bottom: 0 } });
   let conf = layoutConfig(),
     selectedCorner = 0,
     disposed = false;
@@ -900,6 +905,45 @@ export function createProjection({
     const [x, y] = o.corners[i];
     return editCorner(i, x + (dx * px) / w, y + (dy * px) / h) ? '' : 'That would fold the picture.';
   }
+  // For the XR workspace and the phone remote: the draggable points of the chosen
+  // output. Moves apply at once; commitPoints makes them one undo step.
+  const mappingView = () => ({
+    output: conf.selected,
+    outputs: conf.outputs.length,
+    name: outputName(conf.selected),
+    grid: conf.grid,
+    raster: raster !== null,
+    targets: mappingTargets(output()),
+  });
+  function movePoint(target, index, point) {
+    const next = movedPoint(output(), target, index, point, unitQuad);
+    if (!next) return false;
+    Object.assign(output(), next);
+    if (next.corners) selectedCorner = index;
+    syncCorners();
+    previewDirty = true;
+    return true;
+  }
+  function selectOutput(index) {
+    if (!conf.outputs[index] || index === conf.selected) return;
+    conf.selected = index;
+    selectedCorner = 0;
+    raster = null;
+    syncForm();
+    changed();
+  }
+  function setRaster(on) {
+    raster = on ? conf.selected : null;
+  }
+  // What a network receiver should show now.
+  function sending() {
+    const map = serialize();
+    if (raster !== null && map.outputs[raster]) {
+      map.outputs[raster] = rasterOutput();
+      map.grid = true;
+    }
+    return map;
+  }
   function closeExtra(count) {
     for (const [index, entry] of windows)
       if (index >= count) {
@@ -1164,12 +1208,12 @@ export function createProjection({
       paint(
         entry.target,
         frame,
-        conf.outputs[index],
+        raster === index ? rasterOutput() : conf.outputs[index],
         w,
         h,
         entry.win.devicePixelRatio || 1,
-        black,
-        conf.grid,
+        black && raster !== index,
+        conf.grid || raster === index,
         true,
         scene,
       );
@@ -1212,5 +1256,5 @@ export function createProjection({
   window.addEventListener('pagehide', onPageHide);
   syncLayoutForm();
   syncForm();
-  return { renderFrame, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, dispose };
+  return { renderFrame, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, commitPoints: changed, selectOutput, setRaster, sending, dispose };
 }
