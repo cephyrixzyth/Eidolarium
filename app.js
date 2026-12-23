@@ -60,6 +60,7 @@ import {
   storeClip,
   storeMedia,
   storeSound,
+  storedBlob,
 } from './media-assets.js';
 import { coerceParam, createLiveParams, flatParams, fromUnitParam, unitParam } from './scene-params.js';
 import { mountSceneParams } from './scene-params-ui.js';
@@ -154,6 +155,7 @@ import { shaderOrigin, toIsf } from './shader-import.js';
 import { mountSystem } from './system-ui.js';
 import { setOffline } from './offline.js';
 import { linkedScene, readLink } from './link-options.js';
+import { mountAiVideo } from './ai-video.js';
 import { createAiPictures, createSpend, mountAiPictures, usesAiPictures, validateAiPictures } from './ai-pictures.js';
 import { addCredit } from './media-credits.js';
 import { mountMediaCredits, onMediaCredit, openMediaSearch } from './media-search-ui.js';
@@ -335,7 +337,8 @@ function followSources() {
 }
 // ── AI pictures ──
 const aiSpend = createSpend();
-let aiPicturesUi = null;
+let aiPicturesUi = null,
+  aiVideoUi = null;
 const aiPicturesReady = () =>
   !bridge?.available ? 'AI pictures need the launcher.' : !settings.get('aiPictures.url') ? 'Set the picture server under Settings, AI pictures first.' : aiSpend.check(settings.get('aiPictures.limit'));
 const aiPictures = createAiPictures({
@@ -3993,6 +3996,26 @@ async function start() {
     },
     notify,
   });
+  aiVideoUi = mountAiVideo({
+    host: $('ai-video-host'),
+    wishKey: personalKey('eidolarium.ai-video.v1'),
+    flowKey: personalKey('eidolarium.ai-video-workflows.v1'),
+    server: () => ({
+      ...Object.fromEntries(['kind', 'url', 'key', 'price'].map((k) => [k, settings.get('aiVideo.' + k)])),
+      models: Object.fromEntries(['words', 'pictures', 'clip'].map((k) => [k, settings.get('aiVideo.' + k).trim()])),
+      lines: Number(settings.get('aiVideo.lines')),
+      output: [preview.width, preview.height],
+    }),
+    ready: () => (!bridge?.available ? 'AI video needs the launcher.' : settings.get(settings.get('aiVideo.kind') === 'comfyui' ? 'aiVideo.url' : 'aiVideo.key') ? '' : 'Set the video model under Settings, AI video first.'),
+    post: (path, body) => bridge.post(path, JSON.stringify(body)),
+    get: (path) => fetch(path, { cache: 'no-store' }),
+    grab: () => new Promise((resolve, reject) => preview.toBlob((b) => (b ? resolve(b) : reject(new Error('The picture could not be read.'))), 'image/jpeg', 0.92)),
+    clips: () => [...new Map(state.clipGrid.layers.flatMap((l) => l.slots).filter(Boolean).map((a) => [a.name, { name: a.name, blob: () => storedBlob(a) }])).values()],
+    toClip: (file) => clipUi.place(file),
+    save: (file) => download(file, file.name),
+    notify,
+  });
+  settings.subscribe((keys) => keys.some((k) => k.startsWith('aiVideo.')) && aiVideoUi.render());
   creditsUi = mountMediaCredits({
     host: $('media-credits-host'),
     getCredits: () => state.mediaCredits,
@@ -4971,6 +4994,12 @@ function mountConnections() {
     deskUniverses: () => [...new Set([...(deskControl?.universes || []), ...(settings.get('dmx.merge') !== 'off' ? lights?.universes || [] : [])])],
     onTempo: receiveExternalTempo,
     onTimecode: (msg) => showClock.receive(clockFromArtnet(msg)),
+  });
+  // Clips that were being made before the page was reloaded.
+  const stopWaiting = bridge.subscribe(({ available }) => {
+    if (!available) return;
+    aiVideoUi?.refresh();
+    queueMicrotask(() => stopWaiting());
   });
   setModelService({ settings, post: bridge.post, available: () => bridge.available });
   settings.subscribe((keys) => keys.includes('ai.control') && aiGate.close());
