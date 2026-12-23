@@ -30,6 +30,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
+      # The studio compares VERSION with the newest release to offer updates.
+      - name: The tag and VERSION agree
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
       # Depth effects ship in the image: the runtime and model are not in Git.
       - run: python tools/fetch-depth.py
       - run: python tools/fetch-depth.py --check

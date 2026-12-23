@@ -48,6 +48,36 @@ For example `http://127.0.0.1:4863/?show=boot&cue=1&play=1&exhibit=1`. A link wi
 
 `python3 tools/build-player.py "My show.eidolshow.zip" "/Volumes/USB/My show"` makes a folder with the studio, the show and one start file each for Windows, macOS and Linux. Hand it to a client or a venue: the start file opens the show full screen from its first cue, locked. The computer needs Python 3.9 or newer and Chrome, Edge or Chromium. `python3 tools/build-player.py --check FOLDER` says whether any file was changed since. The show inside is not encrypted: anyone with the folder can open it in Eidolarium.
 
+Add `--with-python` and Windows needs nothing installed: Python travels in the folder, and Edge is already there.
+
+**A signed player** starts only when nothing in it was changed since you signed it, so a venue can't run a damaged copy or a swapped show by accident.
+
+```
+python3 tools/build-player.py --new-key my-key.json
+python3 tools/build-player.py "My show.eidolshow.zip" "/Volumes/USB/My show" --sign my-key.json
+python3 tools/build-player.py --replace-show "New show.eidolshow.zip" "/Volumes/USB/My show" --sign my-key.json
+python3 tools/build-player.py --check "/Volumes/USB/My show" --key PUBLIC-KEY
+```
+
+- The first line is needed once. Keep `my-key.json` to yourself and keep a copy. It shows the public key, which you can give to anyone.
+- `--replace-show` puts a new show in a player you signed. It needs the same key.
+- `--check` with your public key says whether a folder is still exactly yours. Run it from your own computer: someone who rewrites the programs in the folder could also remove the check the player does by itself.
+
+## A window of its own
+
+`python3 launch.py --app` opens the studio in a window without tabs, and stops the launcher when that window and its outputs are closed. It has its own browser profile, so shows saved in your usual browser are not in it: export them there and open them here.
+
+## Updates
+
+The portable studio updates itself. About once a day it looks at the project's releases, and **Settings › Version** says when there is a new one. Press **Download the update**. It goes in the next time the studio starts, or right away with **Restart with the update**. Nothing changes under a running show.
+
+- **Settings › Updates** can download new versions by themselves, or stop looking. In a kiosk no message appears on the picture.
+- The version before is kept. A new version that fails to start twice is taken back by itself. `launch.py --undo-update` goes back by hand, after you close the studio.
+- Files of the studio you changed yourself are replaced. Files you added stay.
+- `launch.py --update` updates from the command line. `EIDOLARIUM_UPDATES=off` turns all of it off on that computer.
+- Each download is checked against the checksum GitHub publishes for it, and against the project's own signature once it has one.
+- Players never update. The Microsoft Store, Docker and Git copies are updated there. Copies of v0.5.0 and older have no updater: download the next version once by hand.
+
 ## Several studios as one
 
 Under *Settings › Linked studios*, one computer **leads** and the others **follow** it: they copy its cue, scene, play, freeze, blackout, sliders, macros and tempo. Use it for a wall that needs more than one computer, or rooms that run the same show.

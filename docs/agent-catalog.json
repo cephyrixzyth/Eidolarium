@@ -7101,6 +7101,28 @@
    "help": "0 for never."
   },
   {
+   "key": "updates.mode",
+   "section": "Updates",
+   "label": "New versions",
+   "type": "select",
+   "options": [
+    [
+     "tell",
+     "Tell me"
+    ],
+    [
+     "auto",
+     "Download, and use it at the next start"
+    ],
+    [
+     "off",
+     "Do not look"
+    ]
+   ],
+   "default": "tell",
+   "help": "Looks at the project’s releases on GitHub about once a day. Nothing about you or your show is sent. EIDOLARIUM_UPDATES=off turns it off for everyone on this computer."
+  },
+  {
    "key": "mqtt.host",
    "section": "Live data (MQTT)",
    "label": "Broker address",

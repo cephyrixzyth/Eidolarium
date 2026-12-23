@@ -14,7 +14,7 @@ Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also 
 | DM Sans | The DM Sans Project Authors | SIL Open Font License, `fonts/dm-sans.OFL` |
 | Instrument Serif | The Instrument Serif Project Authors | SIL Open Font License, `fonts/instrument-serif.OFL` |
 
-Release packages may add [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft, MIT) and [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (Apache 2.0). Versions, download addresses and checksums are in [vendor/SOURCES.md](vendor/SOURCES.md).
+Release packages may add [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft, MIT) and [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (Apache 2.0). The Microsoft Store package and players made with `--with-python` hold [Python](https://www.python.org) (Python Software Foundation License, `python/LICENSE.txt`). Versions, download addresses and checksums are in [vendor/SOURCES.md](vendor/SOURCES.md).
 
 ## What it learned from
 
