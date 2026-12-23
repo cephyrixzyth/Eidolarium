@@ -149,6 +149,8 @@ export function validatePatch(raw) {
 export const hexToRgba = (hex) => [1, 3, 5].map((k) => Math.round((parseInt(hex.slice(k, k + 2), 16) / 255) * 1000) / 1000).concat(1);
 export const rgbaToHex = (v) => '#' + v.slice(0, 3).map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
 
+// The random-number function follows "Hash without Sine", Copyright (c) 2014
+// David Hoskins, MIT: vendor/adapted-code.LICENSE.
 const HELPERS = `float pt_random(vec3 v) { v = fract(v * vec3(0.1031, 0.11369, 0.13787)); v += dot(v, v.yzx + 19.19); return fract((v.x + v.y) * v.z); }
 vec2 pt_random2(vec2 v) { return vec2(pt_random(vec3(v, 1.7)), pt_random(vec3(v, 8.3))); }
 float pt_noise(vec3 v) {
