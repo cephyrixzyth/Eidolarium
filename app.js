@@ -152,6 +152,7 @@ import { importReport, reportSummary, shadertoyReport } from './import-report.js
 import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
 import { mountSystem } from './system-ui.js';
+import { mountUpdates } from './updates-ui.js';
 import { setOffline } from './offline.js';
 import { linkedScene, readLink } from './link-options.js';
 import { createAiPictures, createSpend, mountAiPictures, usesAiPictures, validateAiPictures } from './ai-pictures.js';
@@ -5046,6 +5047,19 @@ function mountConnections() {
     before: 'alerts',
   });
   mountSystem(systemPanel.content, { bridge, settings, frames: () => frameHealth.summary(), notify });
+  const versionPanel = addSettingsPanel(host, {
+    id: 'version',
+    title: 'Version',
+    description: 'The version on this computer. A new one goes in only when the studio starts, never during a show.',
+    before: 'updates',
+  });
+  mountUpdates(versionPanel.content, {
+    bridge,
+    settings,
+    notify,
+    quiet: () => Boolean(document.querySelector('.ls-exhibit')) || projection.getSummary().open > 0,
+    beforeReload: () => window.removeEventListener('beforeunload', guardClose),
+  });
   const lightsPanel = addSettingsPanel(host, {
     id: 'fixtures',
     title: 'Light fixtures',

@@ -736,6 +736,16 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'updates',
+    title: 'Updates',
+    description: 'For the portable studio. Copies from the Microsoft Store, Docker and Git are updated there.',
+    items: [
+      { key: 'updates.mode', label: 'New versions', type: 'select', default: 'tell',
+        options: [['tell', 'Tell me'], ['auto', 'Download, and use it at the next start'], ['off', 'Do not look']],
+        help: 'Looks at the project’s releases on GitHub about once a day. Nothing about you or your show is sent. EIDOLARIUM_UPDATES=off turns it off for everyone on this computer.' },
+    ],
+  },
+  {
     id: 'mqtt',
     title: 'Live data (MQTT)',
     description: 'The broker of a home automation or sensor network. Its topics can drive controls and overlays, and cues and scripts can send to it. Choose topics in Live data on the Live stage. Needs launch.py.',
