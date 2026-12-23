@@ -1,0 +1,30 @@
+# Privacy
+
+Eidolarium runs on your own computer. It has no account with us, no adverts and no usage statistics. We receive nothing about you or your shows.
+
+## What stays on your computer
+
+Shows, clips, settings and the keys you enter are kept in the browser profile the studio runs in, and in the `.eidolarium` folder in your user folder. Sound, camera and screen input is used for the picture while the studio runs. It is kept only when you record or save it yourself. To remove everything, delete that folder and clear the site data of the studio's address in your browser.
+
+If you turn on sign-in, names, passwords (stored only as salted hashes) and saved shows are kept on the computer that runs the launcher, and its owner can manage them.
+
+## What goes over the internet
+
+| When | To | What |
+| --- | --- | --- |
+| About once a day in the portable, Git and Docker copies, unless turned off under **Settings › Updates** | GitHub | A request for the newest version number. GitHub sees your internet address, as with any visit. The Microsoft Store copy does not do this. |
+| You search for pictures and clips online | Openverse, Wikimedia Commons | Your search words |
+| You add live weather or air quality | Open-Meteo | The place you chose |
+| You use AI pictures, AI video or the assistant | The service whose address or key you entered | Your prompt, and the pictures or show details it needs |
+| You put a web page in the picture | That page | What a browser sends to any page |
+| You set up alerts, a stream, MQTT or a linked studio | The address you entered | The message, picture or values you chose to send |
+
+Those services have their own privacy terms. None of them is used until you turn it on or start it.
+
+## On your local network
+
+Phone remotes, projector computers, lights, OSC and NDI use your local network when you turn them on. The phone remote asks for a PIN.
+
+## Questions
+
+Open an [issue](https://github.com/cephyrixzyth/Eidolarium/issues/new). It is public, so leave out anything private.

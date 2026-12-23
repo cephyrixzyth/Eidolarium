@@ -56,6 +56,7 @@ import laser
 import power
 import projectors
 import ptz
+import updater
 import citp
 import tally
 import watch
@@ -656,6 +657,8 @@ class Hub:
         self.ai_budget = Budget()
         self.media_search = MediaSearch()
         self.boot_show = None  # launch.py --show
+        self.updates = None  # updater.Updates and a way to start again, from launch.py
+        self.restart = None
         self.computer = watch.Computer()
         self.watch = watch.Watch()
         threading.Thread(target=self._watch_loop, daemon=True).start()
@@ -1626,6 +1629,10 @@ class StudioApi:
             send_json(self, hub.state)
         elif method == "GET" and path == "/api/computer":
             send_json(self, dict(hub.computer.read(), alerts=hub.watch.error))
+        elif method == "GET" and path == "/api/update":
+            send_json(self, hub.updates.info() if hub.updates else {"kind": ""})
+        elif method == "POST" and path == "/api/update":
+            self.change_version(hub, read_json(self))
         elif method == "POST" and path == "/api/alert-test":
             read_json(self)
             error = hub.watch.tell("This is a test. Alerts from Eidolarium arrive here.")
@@ -1965,6 +1972,27 @@ class StudioApi:
             self.send_error(404, "Not found")
         return True
 
+
+    def change_version(self, hub, data):
+        """Look for a new version, fetch it, or start again with it."""
+        what = data.get("do") if isinstance(data, dict) else None
+        updates = hub.updates
+        if updates is None or what not in ("check", "download", "restart"):
+            return send_json(self, {"error": "Unknown request."}, 400)
+        if self.lan:
+            return send_json(self, {"error": "Update a shared server on the server itself."}, 403)
+        if what == "restart":
+            send_json(self, {"ok": True})
+            return hub.restart()
+        if what == "check" and data.get("quiet"):
+            # The page asks by itself: at most about once a day, and nothing is said when it fails.
+            try:
+                updates.check(force=False)
+            except updater.UpdateError:
+                pass
+        else:
+            updates.run(what)
+        send_json(self, updates.info())
 
     def send_boot_show(self, path):
         try:
