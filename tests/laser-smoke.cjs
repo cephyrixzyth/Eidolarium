@@ -41,6 +41,8 @@ async function test() {
     await waitForStudio(p);
     await p.goto(url + '#settings');
     await p.locator('#settings-bridge-status .cx-status[data-tone="ok"]').waitFor();
+    // A Helios is reached from the page itself, so the page must be allowed to use USB.
+    assert.equal(await p.evaluate(() => navigator.usb.getDevices().then(() => 'allowed', (e) => e.message)), 'allowed');
     const panel = p.locator('#settings-laser'),
       banner = p.locator('#laser-banner'),
       armed = p.locator('#laser-state', { hasText: 'Armed.' }),
