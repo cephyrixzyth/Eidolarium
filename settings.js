@@ -727,6 +727,8 @@ export const SECTIONS = [
         options: [['off', 'Off'], ['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)']] },
       { key: 'desk.triggers', label: 'Take cues from ArtTrigger', type: 'bool', default: false,
         help: 'Macro and show numbers take the cue with that number. The keys space, B and F are next cue, blackout and freeze.' },
+      { key: 'desk.citp', label: 'Show cues and clips on the desk (CITP)', type: 'bool', default: false,
+        help: 'Desks that speak CITP/MSEX list the cues and clips with pictures and can watch the program. They pick them with the channels set in Desk control.' },
       { key: 'desk.tracking', label: 'Tracking', type: 'select', default: 'off',
         options: [['off', 'Off'], ['psn', 'PosiStageNet (stage trackers)'], ['tuio', 'TUIO (touch tables, reacTIVision)']] },
     ],

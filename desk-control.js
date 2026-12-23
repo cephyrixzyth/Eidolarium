@@ -7,7 +7,7 @@ export const MAP_KEY = 'eidolarium.desk-map.v1';
 export const MAX_ROWS = 64;
 export const AXES = [['x', 'X (left, right)'], ['y', 'Y'], ['z', 'Z']];
 const MACROS = Array.from({ length: 8 }, (_, i) => ['macro.' + (i + 1), 'Macro ' + (i + 1)]);
-const EXTRAS = [['cue', 'Cue by number'], ['column', 'Clip column by number'], ['go', 'Next cue'], ['blackout', 'Blackout'], ['freeze', 'Freeze']];
+const EXTRAS = [['cue', 'Cue by number'], ['column', 'Clip column by number'], ...[1, 2, 3, 4].map((n) => ['clip.' + n, 'Clip layer ' + n + ' by number']), ['go', 'Next cue'], ['blackout', 'Blackout'], ['freeze', 'Freeze']];
 export const DESTINATIONS = [['', 'Nothing yet'], ...TARGETS.map(([id, label]) => [id, label]), ...MACROS, ...EXTRAS];
 const KNOWN = new Set(DESTINATIONS.map(([id]) => id));
 const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.min(hi, Math.max(lo, Number(v))) : d);
@@ -72,6 +72,10 @@ export function createDeskReader() {
         if (TARGET.has(row.to)) out.push({ type: 'set', target: row.to, value: low + (high - low) * r.at, normalized: true });
         else if (row.to.startsWith('macro.')) out.push({ type: 'macro', index: Number(row.to.slice(6)) - 1, value: low + (high - low) * r.at });
         else if (!was) return;
+        // 0 stops the layer.
+        else if (row.to.startsWith('clip.')) {
+          if (r.step !== was.step) out.push({ type: 'clip', layer: Number(row.to.slice(5)) - 1, slot: r.step ? r.step - 1 : null });
+        }
         else if (row.to === 'cue' || row.to === 'column') {
           if (r.step > 0 && r.step !== was.step) out.push(row.to === 'cue' ? { type: 'cue', index: r.step - 1 } : { type: 'clip', column: r.step - 1 });
         } else {
@@ -234,9 +238,10 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
     const { info, available, lead } = bridge.status();
     const d = info?.desk;
     const on = settings.get('desk.protocol') !== 'off',
+      citp = settings.get('desk.citp'),
       tracking = settings.get('desk.tracking') !== 'off';
     let text = '';
-    if (!on && !tracking) text = 'Off. Choose Listen to a lighting desk or Tracking in Desk and tracking input.';
+    if (!on && !tracking && !citp) text = 'Off. Choose Listen to a lighting desk or Tracking in Desk and tracking input.';
     else if (!available) text = 'The launcher is not running, so nothing can be heard.';
     else if (lead === false) text = 'Another studio tab is using the control bridge.';
     else {
@@ -245,6 +250,8 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
         const heard = (d?.sources || []).map((s) => 'universe ' + s.universe + ' from ' + s.name + (s.live ? ' at ' + s.fps + ' a second (jitter ' + s.jitter + ' ms, priority ' + s.priority + ')' : ' has stopped'));
         parts.push(heard.length ? 'Hears ' + heard.join('; ') + '.' : wanted().length ? 'Listening. Nothing has come in on universe ' + wanted().join(', ') + '.' : 'Add a channel to choose the universe to listen to.');
       }
+      if (d?.citp?.on) parts.push(d.citp.desks.length ? 'Cues and clips are shown on ' + d.citp.desks.join(', ') + '.' : 'No desk has asked for cues and clips yet.');
+      if (d?.citp?.error) parts.push(d.citp.error);
       if (tracking) parts.push(d?.trackers?.length ? 'Trackers: ' + d.trackers.map((t) => t.id + (t.name ? ' (' + t.name + ')' : '')).join(', ') + '.' : 'No tracker has been heard yet.');
       text = parts.join(' ');
     }
@@ -254,6 +261,9 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
   const unset = settings.subscribe((keys) => keys.some((k) => k.startsWith('desk.')) && describe());
   render();
   return {
+    get rows() {
+      return rows;
+    },
     get universes() {
       return wanted();
     },

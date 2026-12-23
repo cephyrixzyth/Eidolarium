@@ -45,6 +45,14 @@ Any screen on the network can show the performers or the crew where the show is.
 
 The big view has the running cue, its remaining time, its notes, the next cue with its notes, and a clock. **Rundown** lists every cue with its start time and length, marks the running one and says how late or early the show is against the plan. The remaining time turns red for the last ten seconds, and a cue that waits for Go says so. A message typed on the Cue list, or sent to `/eidolarium/stage` over OSC, appears across the top until you take it down. The page only reads: nothing on it can change the show.
 
+## Cues and clips on a lighting desk (CITP)
+
+Turn on *Settings › Desk and tracking input › Show cues and clips on the desk*. A console that speaks CITP/MSEX (versions 1.0 to 1.2), such as grandMA, ChamSys, Avolites or Hog, then finds a media server called Eidolarium. It lists the cues and each clip layer with pictures, shows what plays, and can watch the program as a stream.
+
+The console picks them over DMX. In *Desk control*, give one channel **Cue by number** and one channel to each **Clip layer by number**: the value is the number in the library, and 0 stops a clip layer. A cue changes when the value changes to another number. The console and this computer must be on the same network, and its firewall must let the console connect to the launcher. The Windows firewall asks for this the first time.
+
+This follows the published CITP documents and was tested with a stand-in desk, not with a real console.
+
 ## Lighting desk and tracking input
 
 *Settings › Desk and tracking input* lets a lighting desk move the studio's controls. Choose Art-Net or sACN, then add channels under **Desk control**: type the universe and channel, or press **Learn** and move a fader. A channel can move any control or macro (within limits, and in 16 bit with the next channel), take a cue by number (level 1 is cue 1), start a clip column, go to the next cue, or switch blackout and freeze. **Add the 16-channel layout** adds these from one start address, to patch as a 16-channel fixture on the desk:
