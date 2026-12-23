@@ -2369,6 +2369,15 @@
    "help": "When output windows, network receivers or a recording are running, closing or reloading the studio asks first."
   },
   {
+   "key": "library.address",
+   "section": "Interface",
+   "label": "Community library address",
+   "type": "text",
+   "max": 300,
+   "default": "",
+   "help": "Where the Library window looks for community items. Empty is the library of the Eidolarium project. It is only asked when you press Look for new community items or open an item that is not on this computer."
+  },
+  {
    "key": "ui.reduceMotion",
    "section": "Interface",
    "label": "Reduce interface animation",

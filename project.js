@@ -1,5 +1,6 @@
 import { isFormat } from './legacy-names.js';
-import { readCueOptions } from './cue-timing.js';
+import { readCueOptions, readSeconds } from './cue-timing.js';
+import { readTimelines, untangle } from './nested-timelines.js';
 import { readClockOrigin } from './show-clock.js';
 import { prepareArtwork } from './artwork.js';
 import { validateNetworkSettings } from './network-stream.js';
@@ -90,7 +91,8 @@ export function packAsset({ kind, id, name, realName, source }) {
   // A name masked on screen (clean-names.js) is saved as it was.
   return { kind, id, name: realName ?? name, source };
 }
-export async function readShow(text) {
+/** `reuse(asset)` may give back a scene that was read before. */
+export async function readShow(text, { reuse = () => null } = {}) {
   if (text.length > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
   const data = JSON.parse(text);
   if (!isFormat(data?.format, 'eidolarium') || data.version !== 1)
@@ -145,17 +147,21 @@ export async function readShow(text) {
   const venue = validateVenue(data.venue);
   const flow = validateFlow(data.flow);
   const schedule = validateSchedule(data.schedule);
-  const cues = data.cues.map((c) => {
-    if (!c || !known(c.scene) || !Number.isInteger(c.seconds) || c.seconds < 1 || c.seconds > 3600)
+  const readCue = (c) => {
+    const seconds = readSeconds(c?.seconds);
+    if (!c || !known(c.scene) || seconds === null)
       throw new Error('Invalid cue or duration.');
     if (c.label !== undefined && (typeof c.label !== 'string' || c.label.length > 72))
       throw new Error('Invalid cue look name.');
     // A scene for one output that is gone does not stop the show from opening.
     for (const o of Array.isArray(c.outputs) ? c.outputs : []) if (o?.scene) known(o.scene);
-    const cue = { scene: c.scene, controls: controlsOf(c.controls), seconds: c.seconds };
+    const cue = { scene: c.scene, controls: controlsOf(c.controls), seconds };
     if (c.label?.trim()) cue.label = c.label.trim();
     return Object.assign(cue, readCueOptions(c));
-  });
+  };
+  const cues = data.cues.map(readCue);
+  const timelines = readTimelines(data.timelines, readCue);
+  untangle(cues, timelines);
   const factoryScenes = new Map();
   if (factoryIds.size) {
     const { findPreset, loadPresetScene } = await import('./preset-catalog.js');
@@ -165,7 +171,7 @@ export async function readShow(text) {
     for (const id of factoryIds) factoryScenes.set(id, await loadPresetScene(id));
   }
   const assets = [];
-  for (const asset of data.assets) assets.push(await imported(asset));
+  for (const asset of data.assets) assets.push(reuse(asset) || (await imported(asset)));
   return {
     name: data.name.trim(),
     resolution: data.resolution,
@@ -174,6 +180,7 @@ export async function readShow(text) {
     scene: data.scene,
     controls,
     cues,
+    timelines,
     factoryScenes,
     projection,
     network,
