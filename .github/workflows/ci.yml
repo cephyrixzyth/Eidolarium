@@ -105,8 +105,8 @@ jobs:
             hardware-smoke laser-smoke depth-sensor-smoke usb-inputs-smoke output-cues-smoke
             models-pages-smoke ai-video-smoke hdr-smoke
           )
-          # The parts take the checks in turn, so slow neighbours are spread out. Every check
-          # runs, so one failure does not hide the next.
+          # Dealt out in turn, so slow neighbours land in different parts.
+          # Every check runs, so one failure does not hide the next.
           failed=()
           for (( i = PART - 1; i < ${#tests[@]}; i += PARTS )); do
             t="${tests[i]}"
