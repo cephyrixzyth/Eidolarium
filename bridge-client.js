@@ -24,10 +24,11 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '' },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off' },
     data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
+    tally: { host: v['video.tallyHost'] || '', port: Number(v['video.tallyPort']) || 8900, address: Number(v['video.tallyAddress']) || 0 },
     timecode: { artnet: !!v['timecode.artnet'], outHost: v['timecode.outHost'] || '' },
     alerts: { url: v['alerts.url'] || '', kind: v['alerts.kind'] || 'json', chat: v['alerts.chat'] || '', name: v['alerts.name'] || '', fps: Number(v['alerts.fps']) || 0, silence: Number(v['alerts.silence']) || 0 },
     sync: {
-      mode: v['tempo.source'] === 'link' || v['tempo.source'] === 'djlink' ? v['tempo.source'] : 'off',
+      mode: ['link', 'djlink', 'stagelinq'].includes(v['tempo.source']) ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
     },
     studios: { role: v['studios.role'] || 'off', addresses: v['studios.addresses'] || '', pin: v['studios.pin'] || '' },
@@ -351,6 +352,9 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     // A small request that still goes out while the page is closing (bodies up to 64 KB).
     postKeepalive: (path, body, type) =>
       fetchImpl(path, { method: 'POST', headers: { ...HEADERS, 'Content-Type': type }, body, keepalive: true }),
+    get token() {
+      return session?.token || '';
+    },
     /** Lets light out of a network laser. Resolves to { ok, token, error }. */
     async armLaser(options) {
       if (!canSend()) return { ok: false, error: 'This studio tab is not in charge of the launcher. Close other studio tabs and try again.' };

@@ -52,8 +52,10 @@ from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 from hue_stream import AREA, HueStream
 import legacy
 import laser
+import power
 import projectors
 import ptz
+import tally
 import watch
 from ai_bridge import Budget, chat
 import stream_out
@@ -665,6 +667,8 @@ class Hub:
         self.hue = Hue()
         self.hue_stream = HueStream()
         self.laser = laser.LaserOut()
+        self.power = power.Power()
+        self.tally = tally.Tally(self.out_sock_send)
         self.dmx_sock = None
         self.dmx_sock_for = None
         # Universes whose last frame had light in it, blacked out when the launcher stops.
@@ -892,6 +896,9 @@ class Hub:
             self.cond.notify_all()
             return True
 
+    def out_sock_send(self, data, target):
+        self.out_sock.sendto(data, target)
+
     def set_state(self, state):
         # Control surface pages are large and change rarely: phones get a version
         # with each state and fetch the pages from /api/surfaces when it changes.
@@ -910,6 +917,8 @@ class Hub:
                 self.state_version += 1
                 self.cond.notify_all()
         self.studios.changed(state)
+        self.tally.update(state)
+        self.video_in.on_air = not state.get("blackout") and not state.get("standby")
         target = self.osc_target()
         if target:
             for msg in state_messages(state, self.last_sent_state):
@@ -968,6 +977,7 @@ class Hub:
                     # Phones signed in with the old PIN lose their live stream.
                     self.cond.notify_all()
         self.watch.configure(cfg.get("alerts"))
+        self.tally.configure(cfg.get("tally"), valid_host)
         self.studios.configure(cfg.get("studios"))
         if isinstance(cfg.get("data"), dict):
             self.live_data.configure(cfg["data"])
@@ -1295,6 +1305,8 @@ class Hub:
             "remote": dict(self.remote),
             "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey")},
             "laser": self.laser.info(),
+            "power": self.power.info(),
+            "tally": {"error": self.tally.error},
             "desk": self.desk.info(),
             "timecode": dict(self.timecode_in),
             "data": self.live_data.info(),
@@ -1322,6 +1334,8 @@ class Hub:
     def close(self):
         self.closed = True
         self.laser.stop()
+        self.power.cancel()
+        self.tally.close()
         self.tempo_sync.stop()
         self.video.close()
         self.stream_out.close()
@@ -1847,6 +1861,13 @@ class StudioApi:
                 send_json(self, {"ok": False, "message": "Enter the camera's IP address or host name."})
             else:
                 send_json(self, ptz.send(data["host"], data.get("command"), data, data.get("transport"), data.get("port")))
+        elif method == "POST" and path == "/api/power":
+            data = read_json(self)
+            studio = legacy.header(self.headers, "Studio")
+            if not studio or studio != hub.leader or self.lan:
+                send_json(self, {"ok": False, "error": "Only the studio on this computer can shut it down."}, 403)
+            else:
+                send_json(self, hub.power.cancel() if isinstance(data, dict) and data.get("cancel") else hub.power.shut_down())
         elif method == "POST" and path == "/api/laser-arm":
             data = read_json(self)
             studio = legacy.header(self.headers, "Studio")

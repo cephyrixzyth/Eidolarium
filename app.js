@@ -1979,13 +1979,42 @@ const projectorRun = createProjectorRun({
   },
   log: (message) => notify('Projector: ' + message),
 });
+// Asks the launcher, which waits a minute and only listens when it was started for this.
+async function shutDown() {
+  const post = async (cancel) => (await bridge.post('/api/power', JSON.stringify({ cancel }), 'application/json', { 'X-Eidolarium-Studio': bridge.token })).json();
+  let answer;
+  try {
+    answer = await post(false);
+  } catch {
+    answer = { ok: false, error: 'The launcher did not answer.' };
+  }
+  if (!answer.ok) return notify('Schedule: this computer stays on. ' + answer.error);
+  const dialog = document.createElement('dialog'),
+    text = document.createElement('p'),
+    keep = document.createElement('button');
+  dialog.id = 'shutdown-dialog';
+  dialog.className = 'laser-dialog';
+  text.textContent = 'The schedule shuts this computer down in ' + answer.seconds + ' seconds.';
+  keep.type = 'button';
+  keep.className = 'primary';
+  keep.textContent = 'Keep it on';
+  keep.onclick = () => dialog.close();
+  dialog.onclose = () => {
+    dialog.remove();
+    post(true).then(() => notify('This computer stays on.'), () => notify('The launcher did not answer, so this computer may still shut down.'));
+  };
+  dialog.append(text, keep);
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function runScheduled({ action, target, name, late }) {
   const title = name || target;
   if (action === 'warm') {
     notify('Schedule: projectors are warming up for ' + (title || 'the show') + '.');
     return projectorRun.warm();
   }
-  if (action === 'stop') {
+  if (action === 'shutdown') shutDown();
+  if (action === 'stop' || action === 'shutdown') {
     // Already dark? Then only the projectors are left to do.
     if (!local.fadedOut) local.toggleFadeBlack();
     setTimeout(() => {
