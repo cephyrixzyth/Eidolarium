@@ -79,6 +79,24 @@ The launcher can also receive video that another app on the same computer shares
 
 Frames travel to the browser uncompressed, so a smaller sender picture keeps things smooth. If nothing arrives, the picker says why: a missing module, or a sender that has stopped. The Docker image has no launcher bridge, so it has no Spout or Syphon input.
 
+## Depth sensors
+
+A depth sensor measures how far away everything is, so it sees people in the dark and through a projected picture. The launcher reads these, each with its maker's own software installed:
+
+| Sensor | Install |
+| --- | --- |
+| Intel RealSense | `pip install pyrealsense2` |
+| Stereolabs ZED | The ZED SDK and its Python API |
+| Kinect for Xbox One, Kinect for Windows v2 (Windows) | Kinect for Windows SDK 2.0 |
+| Kinect 360, Orbbec Astra, PrimeSense, Structure | OpenNI 2 and the sensor's driver |
+
+1. Open **Settings › Depth sensors**. It lists the sensors it finds and says what software is missing. **Show its picture** opens a preview.
+2. Set **From** and **To** to the part of the room that matters. Near is bright and far is dark; **White shapes** makes everything in that range plain white, which suits masks and silhouettes.
+3. With nobody in view, press **Learn the empty room**. From then on only what stands in front of it shows. Learn it again after the sensor is moved.
+4. Add a media layer with **Camera** as its source and choose **Depth: [sensor]** in the live video picker. It works like any camera, so blend modes and camera zones apply to it.
+
+The sensors were tested with stand-in software only, not with real ones. The Docker image has no launcher bridge, so it has no depth sensors.
+
 ## Bringing NDI audio in
 
 Start Eidolarium with the launcher and choose a network source under **Stage → Audio input → NDI audio**. Open the menu again to refresh discovery. The source drives the audio meter, reactive visuals, beat analysis and audio-following LFOs. Eidolarium uses mono or the first stereo pair and can include it when recording the show with sound. The input is silent at the speakers. Choose another audio input or **Silent** to stop receiving.

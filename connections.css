@@ -429,7 +429,8 @@
   border-radius: 6px;
 }
 #laser-host,
-#laser-text {
+#laser-text,
+#settings-depth-sensors input[type='number'] {
   padding: 7px 9px;
   border: 1px solid #42483f;
   border-radius: 5px;

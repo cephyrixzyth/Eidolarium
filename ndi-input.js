@@ -57,10 +57,10 @@ export function openNdiStream(name, options) {
 
 // Pulls raw frames from a launcher endpoint into a canvas and returns its
 // live video stream. urlFor(after) builds the request for frames newer than
-// the given sequence number. Shared by NDI, Spout and Syphon input.
+// the given sequence number. Shared by NDI, Spout, Syphon and depth sensor input.
 // No new frame for this long marks a frame-stream input as stalled.
 export const STALL_MS = 1000;
-export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document } = {}) {
+export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document, decode = readFrame } = {}) {
   const canvas = doc.createElement('canvas');
   canvas.width = 16;
   canvas.height = 9;
@@ -74,7 +74,7 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
     const res = await fetcher(urlFor(seq), { cache: 'no-store' });
     error = res.headers.get('X-Video-Error') || '';
     if (launcherRestarted(res, seq)) seq = 0;
-    const frame = await readFrame(res);
+    const frame = await decode(res);
     if (!frame || ended()) return false;
     if (canvas.width !== frame.width || canvas.height !== frame.height) {
       canvas.width = frame.width;

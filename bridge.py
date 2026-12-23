@@ -41,6 +41,7 @@ import uuid
 from tempo_sync import TempoSync
 from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
+from depth_in import DepthInput
 from share_in import share_inputs
 from now_playing import NowPlaying
 from desktop_audio import DesktopAudio
@@ -691,6 +692,7 @@ class Hub:
         # Phones that offer their camera, and the studio's answers.
         self.camera_answers = {}
         self.video_in = NdiInput()
+        self.depth_in = DepthInput()
         self.share_in = share_inputs()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
@@ -1325,6 +1327,7 @@ class Hub:
         self.stream_out.close()
         self.studios.close()
         self.video_in.close()
+        self.depth_in.close()
         for receiver in self.share_in.values():
             receiver.close()
         self.audio_in.close()
@@ -1617,6 +1620,10 @@ class StudioApi:
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
             self.send_ndi_input(hub.video_in)
+        elif method == "GET" and path == "/api/depth-in/sources":
+            send_json(self, hub.depth_in.info())
+        elif method == "GET" and path == "/api/depth-in/frame":
+            self.send_ndi_input(hub.depth_in)
         elif method == "GET" and path == "/api/now-playing":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             send_json(self, hub.now_playing.get((query.get("app") or [""])[0]))
@@ -1940,6 +1947,8 @@ class StudioApi:
         else:
             self.send_header("X-Frame-Width", str(first))
             self.send_header("X-Frame-Height", str(second))
+            if isinstance(receiver, DepthInput):
+                self.send_header("X-Depth-Scale", str(receiver.scale))
         self.send_header("X-Frame-Seq", str(seq))
         try:
             self.end_headers()
