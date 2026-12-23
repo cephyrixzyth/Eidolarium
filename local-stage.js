@@ -1,6 +1,8 @@
 // Single-computer performance: present the program on this screen, float a
 // preview, place projector windows on a chosen display, apply a master look,
 // and drive everything from configurable keyboard shortcuts.
+import { stageContext } from './fine-colour.js';
+import { dropHdr, presentHdr } from './hdr-output.js';
 import { createMappedOutput } from './projection.js';
 import { icon } from './icons.js';
 import { ACTIONS, eventCode, keyLabel, lookFilter, tapTempo, typingTarget, SLIDER_KEYS } from './settings.js';
@@ -54,8 +56,8 @@ export function createLocalStage({
 
   // ── Master look ────────────────────────────────────────────────────────
   const scratch = document.createElement('canvas');
-  const scratchCtx = scratch.getContext('2d', { alpha: false });
-  const programCtx = program.getContext('2d', { alpha: false });
+  const scratchCtx = stageContext(scratch);
+  const programCtx = stageContext(program);
   let fade = { level: 1, from: 1, to: 1, start: 0, seconds: 0 };
   let frozen = false;
   function fadeLevel(now = performance.now()) {
@@ -500,7 +502,7 @@ export function createLocalStage({
     }
     return mapCache;
   }
-  const presentCtx = presentCanvas.getContext('2d', { alpha: false });
+  const presentCtx = stageContext(presentCanvas);
   function renderPresent() {
     if (!presenting) return;
     const values = v();
@@ -513,6 +515,7 @@ export function createLocalStage({
     mappedHost.hidden = !useMap;
     layer.style.background = values['present.background'];
     if (useMap) {
+      dropHdr(presentCanvas);
       const conf = mapping();
       const out = conf?.outputs?.[conf.selected];
       if (!out) return;
@@ -530,6 +533,7 @@ export function createLocalStage({
     presentCtx.fillRect(0, 0, pw, ph);
     const [x, y, w, h] = fitRect(program.width, program.height, pw, ph, values['present.fit']);
     presentCtx.drawImage(program, x, y, w, h);
+    presentHdr(presentCanvas);
   }
 
   // ── Floating preview (picture in picture) ──────────────────────────────

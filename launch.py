@@ -6,6 +6,7 @@ import io
 import http.server
 import os
 import pathlib
+import signal
 import ssl
 import subprocess
 import sys
@@ -61,6 +62,14 @@ RUNTIME_FILES = frozenset((
     "vendor/mediapipe/blaze_face_short_range.tflite",
     "vendor/mediapipe/gesture_recognizer.task",
     "vendor/mediapipe/efficientdet_lite0.tflite",
+    # Reading printed text from the camera: Tesseract and its English data.
+    "vendor/tesseract/tesseract.esm.min.js",
+    "vendor/tesseract/worker.min.js",
+    "vendor/tesseract/tesseract-core-simd-lstm.wasm.js",
+    "vendor/tesseract/eng.traineddata.gz",
+    # Compressed 3D models (three.js loads this decoder by itself).
+    "vendor/draco/draco_wasm_wrapper.js",
+    "vendor/draco/draco_decoder.wasm",
     # Depth effects: ONNX Runtime Web and Depth Anything V2 Small (tools/fetch-depth.py).
     "vendor/onnxruntime/ort.webgpu.bundle.min.mjs",
     "vendor/onnxruntime/ort-wasm-simd-threaded.asyncify.mjs",
@@ -349,6 +358,9 @@ def main():
         print("LAN bridge mode: signed-in studio pages on other computers can drive the lights, OSC, Link, NDI and projectors."
               + ("" if tls else " Turn on HTTPS (EIDOLARIUM_TLS) or use an HTTPS proxy so sign-in is not sent in plain text."), flush=True)
     print("Eidolarium is ready at "+url+"  |  Ctrl+C stops the server.",flush=True)
+    # Asked to stop (docker stop, a service manager), it tidies up as with Ctrl+C.
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         with server: server.serve_forever()
     except KeyboardInterrupt:

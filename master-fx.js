@@ -3,6 +3,7 @@
 // colour theme and CRT (one WebGL pass), then
 // an optional text or lyrics overlay drawn on top.
 
+import { stageContext } from './fine-colour.js';
 const VERTEX = `#version 300 es
 in vec2 pos;
 out vec2 uv;
@@ -244,7 +245,7 @@ export function wrapLines(ctx, text, maxWidth) {
 }
 
 export function createMasterFx({ program, values, invalidate, drawOver = () => {} }) {
-  const ctx = program.getContext('2d', { alpha: false });
+  const ctx = stageContext(program);
   let gl = null,
     surface = null,
     shader = null,
