@@ -129,3 +129,26 @@ test('a Helios is dark until a frame comes, goes dark in silence, disarms, and s
   assert.match(ended, /disarmed/);
   assert.deepEqual(log, ['7,6', '2,1', '1,0', '2,0', 'close']);
 });
+
+test('a Helios that is stopped while it connects never gets light', async () => {
+  for (const wait of [0, 2, 7, 12]) {
+    const { usb, log, frames } = fakeUsb();
+    const h = createHelios({ usb });
+    const arming = h.arm({ pps: 20000 }).catch((e) => assert.equal(e.name, 'AbortError'));
+    await new Promise((r) => setTimeout(r, wait));
+    await h.stop();
+    await arming;
+    h.frame(buildFrame(circle(), set()).points);
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(frames.length, 0);
+    assert.ok(!log.includes('2,1') || log.lastIndexOf('2,0') > log.lastIndexOf('2,1'), log.join(' '));
+  }
+});
+
+test('thousands of short lines do not hold up the picture', () => {
+  const paths = Array.from({ length: 6000 }, (_, i) => ({ closed: false, color: [1, 1, 1], points: [[(i % 80) / 80, Math.floor(i / 80) / 80], [(i % 80) / 80 + 0.01, Math.floor(i / 80) / 80]] }));
+  const start = performance.now();
+  const { points, dropped } = buildFrame(paths, set());
+  assert.ok(points.length && dropped > 5000);
+  assert.ok(performance.now() - start < 500);
+});

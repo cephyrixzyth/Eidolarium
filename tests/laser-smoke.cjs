@@ -121,6 +121,24 @@ async function test() {
     const refused = await fetch(url + 'api/laser-arm', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1', 'X-Eidolarium-Studio': 'x' }, body: JSON.stringify({ device: 'idn', host: '127.0.0.1', pps: 20000, level: 1 }) });
     assert.equal(refused.status, 403);
 
+    // Behind another tab it goes dark, and then it is disarmed.
+    await arm();
+    await pause(400);
+    const hide = (on) => p.evaluate((h) => {
+      if (h) Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, on);
+    await hide(true);
+    await pause(700);
+    reset();
+    await pause(300);
+    assert.equal(heard.lit, 0, JSON.stringify(heard));
+    await off.waitFor();
+    await hide(false);
+    await pause(300);
+    assert.equal(await banner.isVisible(), false, 'coming back does not arm it');
+
     // Ten seconds of the drawing as an ILDA file, which opens again.
     const saved = p.waitForEvent('download', { timeout: 60000 });
     await panel.locator('#laser-record').click();
