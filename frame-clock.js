@@ -10,10 +10,12 @@ export function createFrameClock(tick, { hiddenFps = 60, doc = globalThis.docume
     raf = 0,
     worker = null,
     url = '',
-    hiddenTicks = 0;
+    hiddenTicks = 0,
+    last = -Infinity;
   function onFrame(stamp) {
     raf = 0;
     if (!running) return;
+    last = performance.now();
     tick(stamp);
     schedule();
   }
@@ -28,6 +30,7 @@ export function createFrameClock(tick, { hiddenFps = 60, doc = globalThis.docume
         worker.onmessage = () => {
           if (!running || !doc.hidden || !enabled()) return;
           hiddenTicks++;
+          last = performance.now();
           tick(performance.now());
         };
       }
@@ -60,6 +63,14 @@ export function createFrameClock(tick, { hiddenFps = 60, doc = globalThis.docume
       cancelAnimationFrame(raf);
       raf = 0;
       stopWorker();
+    },
+    /** Called on every frame of a VR or AR session. A headset can stop the page's
+        own animation frames while it shows one, so draw here if none came. */
+    drive(quietMs = 40) {
+      const now = performance.now();
+      if (!running || now - last < quietMs) return;
+      last = now;
+      tick(now);
     },
     /** Frames delivered by the worker while hidden (for diagnostics and tests). */
     get hiddenTicks() {

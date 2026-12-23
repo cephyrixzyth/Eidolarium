@@ -15,14 +15,14 @@ test('handedness falls back to right for touch and gaze rays', () => {
 });
 
 test('select on the toolbar is a tool intent and never takes the pad', () => {
-  const xr = createXrIntents(panelTarget);
+  const xr = createXrIntents((uv) => panelTarget(uv));
   assert.deepEqual(xr.start(1, 'select', 'right', TOOLBAR_GO), [{ type: 'tool', name: 'Go', hand: 'right' }]);
   assert.equal(xr.padOwner, null);
   assert.deepEqual(xr.start(2, 'select', 'left', null), []);
 });
 
 test('one hand owns the macro pad until it lets go', () => {
-  const xr = createXrIntents(panelTarget);
+  const xr = createXrIntents((uv) => panelTarget(uv));
   assert.deepEqual(types(xr.start(1, 'select', 'right', PAD)), ['macro-begin', 'macro']);
   assert.deepEqual(xr.start(2, 'select', 'left', [0.1, 0.9]), [], 'the other hand is ignored');
   const { intents, cursors } = xr.frame([
@@ -37,7 +37,7 @@ test('one hand owns the macro pad until it lets go', () => {
 });
 
 test('lost tracking or an off-panel ray holds the last value', () => {
-  const xr = createXrIntents(panelTarget);
+  const xr = createXrIntents((uv) => panelTarget(uv));
   xr.start(1, 'select', 'right', PAD);
   assert.deepEqual(xr.frame([{ id: 1, hit: null, ray: null }]).intents, []);
   assert.deepEqual(xr.frame([{ id: 1, hit: null, ray: [] }]).intents, []);
@@ -46,7 +46,7 @@ test('lost tracking or an off-panel ray holds the last value', () => {
 });
 
 test('squeeze during a pad drag cancels it, and the pad stays released', () => {
-  const xr = createXrIntents(panelTarget);
+  const xr = createXrIntents((uv) => panelTarget(uv));
   xr.start(1, 'select', 'right', PAD);
   assert.deepEqual(xr.start(1, 'squeeze', 'right', PAD), [{ type: 'macro-cancel', hand: 'right' }]);
   assert.equal(xr.grabOwner, null, 'the cancelling squeeze does not also grab');
@@ -55,10 +55,10 @@ test('squeeze during a pad drag cancels it, and the pad stays released', () => {
 });
 
 test('squeeze on the panel grabs it and moves with the ray', () => {
-  const xr = createXrIntents(panelTarget);
+  const xr = createXrIntents((uv) => panelTarget(uv));
   const hit = { uv: PAD, local: [0, 0], distance: 2 };
   assert.deepEqual(xr.start(1, 'squeeze', 'left', hit), [{ type: 'grab-start', hand: 'left', hit }]);
-  assert.deepEqual(xr.start(2, 'squeeze', 'right', hit), [], 'only one grab at a time');
+  assert.deepEqual(xr.start(2, 'squeeze', 'right', { ...hit, panel: 'controls' }), [], 'only one panel at a time');
   assert.deepEqual(xr.start(1, 'select', 'left', hit), [], 'select while grabbing does nothing');
   const ray = [1];
   assert.deepEqual(xr.frame([{ id: 1, hand: 'left', hit: null, ray }]).intents, [{ type: 'grab-move', hand: 'left', ray }]);
@@ -67,8 +67,23 @@ test('squeeze on the panel grabs it and moves with the ray', () => {
   assert.deepEqual(xr.start(1, 'squeeze', 'left', null), [], 'squeeze off the panel grabs nothing');
 });
 
+test('a second grip on the carried panel resizes it until either hand lets go', () => {
+  const xr = createXrIntents((uv) => panelTarget(uv));
+  const hit = { uv: PAD, local: [0, 0], distance: 2, panel: 'program' };
+  xr.start(1, 'squeeze', 'left', hit);
+  assert.deepEqual(types(xr.start(2, 'squeeze', 'right', hit)), ['resize-start']);
+  assert.deepEqual(xr.start(2, 'select', 'right', hit), [], 'the resizing hand presses nothing');
+  const both = [{ id: 2, hand: 'right', hit, ray: [2] }, { id: 1, hand: 'left', hit, ray: [1] }];
+  assert.deepEqual(xr.frame(both).intents.at(-1), { type: 'resize-move', rays: [[1], [2]] }, 'carrier first');
+  assert.deepEqual(types(xr.frame([both[1], { id: 2, hit: null, ray: null }]).intents), ['grab-move'], 'one hand lost: no resize');
+  assert.deepEqual(types(xr.end(2, 'squeeze')), ['resize-end']);
+  assert.equal(xr.grabOwner, 1, 'the first hand still carries it');
+  xr.start(2, 'squeeze', 'right', hit);
+  assert.deepEqual(types(xr.end(1, 'squeeze')), ['resize-end', 'grab-end']);
+});
+
 test('a controller that disappears releases what it held', () => {
-  const xr = createXrIntents(panelTarget);
+  const xr = createXrIntents((uv) => panelTarget(uv));
   xr.start(1, 'select', 'right', PAD);
   xr.start(2, 'squeeze', 'left', { uv: PAD, local: [0, 0], distance: 1 });
   assert.deepEqual(types(xr.remove(1)), ['macro-end']);
@@ -79,7 +94,7 @@ test('a controller that disappears releases what it held', () => {
 });
 
 test('cursors report the hovered toolbar button', () => {
-  const xr = createXrIntents(panelTarget);
+  const xr = createXrIntents((uv) => panelTarget(uv));
   const { cursors } = xr.frame([{ id: 1, hand: 'left', hit: TOOLBAR_GO, ray: [] }]);
   assert.deepEqual(cursors, [{ hand: 'left', at: TOOLBAR_GO, tool: 'Go', active: false }]);
 });
