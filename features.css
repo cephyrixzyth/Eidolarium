@@ -2132,6 +2132,9 @@ button.secondary {
   padding-left: 18px;
   font-size: 13px;
 }
+.update-lines p {
+  margin: 0 0 6px;
+}
 @media (max-width: 640px) {
   .system-row {
     grid-template-columns: 1fr;

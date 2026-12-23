@@ -82,6 +82,43 @@ class Kiosk:
             self.process.terminate()
 
 
+def app_command(browser, url, profile):
+    """A window of its own without tabs, in a profile that keeps the shows."""
+    return [browser, "--app=" + url, "--user-data-dir=" + str(profile), "--autoplay-policy=no-user-gesture-required", "--no-first-run",
+            "--no-default-browser-check", "--disable-background-mode", "--window-size=1600,1000"]
+
+
+class AppWindow:
+    """Opens the studio's window and calls done() when it and its output windows are closed."""
+
+    def __init__(self, command, pages, done, log=print, run=subprocess.Popen, opened=False, quick=8.0, grace=20.0, step=0.5):
+        self.command, self.pages, self.done, self.log, self.run = command, pages, done, log, run
+        self.opened, self.quick, self.grace, self.step = opened, quick, grace, step
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+
+    def start(self):
+        self.thread.start()
+
+    def _loop(self):
+        if not self.opened:
+            began = time.monotonic()
+            try:
+                self.run(self.command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).wait()
+            except OSError as e:
+                self.log("The window could not be opened (%s)." % e)
+                return self.done()
+            if time.monotonic() - began > self.quick:
+                return self.done()
+        # The window went to a browser that was already running, or it was open
+        # before a restart: stop once no studio page has been there for a while.
+        last = time.monotonic()
+        while time.monotonic() - last < self.grace:
+            if self.pages() > 0:
+                last = time.monotonic()
+            time.sleep(self.step)
+        self.done()
+
+
 def entry_path(platform=sys.platform, home=None, env=os.environ):
     home = pathlib.Path(home or pathlib.Path.home())
     if platform == "win32":
