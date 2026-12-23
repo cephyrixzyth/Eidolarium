@@ -104,6 +104,18 @@ class LiveDataTest(unittest.TestCase):
         data.configure(dict(cfg, topics=["x"]))
         self.assertIsNone(data.event(0))
 
+    def test_a_busy_topic_does_not_keep_the_broker_waiting_for_a_ping(self):
+        with mock.patch.object(ld, "KEEPALIVE", 1):
+            broker, data = Broker(), ld.LiveData()
+            self.addCleanup(broker.close)
+            self.addCleanup(data.close)
+            data.configure({"host": "127.0.0.1", "port": broker.port, "topics": ["x"]})
+            self.assertTrue(until(lambda: 0x82 in broker.kinds()))
+            for _ in range(36):
+                broker.client.sendall(ld.publish_packet("x", "1"))
+                time.sleep(0.05)
+        self.assertGreaterEqual(broker.kinds().count(0xC0), 2)
+
     def test_refusals_and_unreachable(self):
         broker = Broker(code=4)
         data = ld.LiveData()
