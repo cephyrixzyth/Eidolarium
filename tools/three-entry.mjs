@@ -3,7 +3,7 @@
 //   npm install three@0.188.0 esbuild@0.28.2 && cp <repository>/tools/three-entry.mjs .
 //   npx esbuild three-entry.mjs --bundle --format=esm --minify --legal-comments=eof --outfile=three-0.188.0.min.js
 export {
-  AmbientLight, AnimationMixer, Box3, CanvasTexture, Color, DataUtils, DirectionalLight, FloatType, Group, HalfFloatType, LoadingManager,
+  AmbientLight, AnimationMixer, Box3, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, EquirectangularReflectionMapping, FloatType, Group, HalfFloatType, LinearFilter, LoadingManager,
   MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';

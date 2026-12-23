@@ -332,7 +332,19 @@ To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Sen
 
 *Settings › Stills and recording* adds a **format** (automatic WebM, VP9, AV1 or MP4 H.264 where the browser can encode it, falling back to automatic otherwise), a **recording size** (program, half, 720p, 1080p or 2160p height) and a **file name pattern** with an optional date and time.
 
-**Render PNG** in the Workshop has a **Still quality**: *Smooth* draws at twice the size and averages it down, and *16-bit PNG* keeps the finer steps for grading in Photoshop or Affinity.
+**Render PNG** in the Workshop has a **Still quality**: *Smooth* draws at twice the size and averages it down, and *16-bit PNG* keeps the finer steps for grading in Photoshop or Affinity. *EXR* saves the same picture as light in half floats, for compositing in Resolve, Nuke, After Effects or Blender. Both put the layers of a composition together in finer steps than a screen has.
+
+## HDR screens
+
+*Settings › HDR screens › Brighter highlights on HDR screens* makes the brightest parts of the show shine brighter than white, in projector windows and when presenting on this computer. **Brightest parts, times white** sets how much, and **Starts at brightness** where it begins; anything darker stays exactly as it is.
+
+- It needs Chrome or Edge with graphics acceleration, and HDR switched on for that screen in the display settings of the computer. On other screens the picture stays ordinary, and a note says so.
+- A receiver on another computer has its own switch on its page.
+- The show itself is an ordinary picture and only its highlights are lifted, so recordings, streams, NDI and the network stay ordinary.
+- Calibration patterns are never lifted.
+- *Settings › Playback › Finer colour (16 bits)* puts layers, cues and outputs together in half floats, so slow fades and dark gradients stay smooth on HDR and 10-bit screens. It takes about twice the graphics memory. Effects that run on the graphics card (master glitch, colour tables, dense warps) still hand over 256 levels.
+- **.hdr and .exr** pictures open like any other picture in *Media & sprites* and on surfaces. They are brought down to what a show picture holds.
+- This has been checked by the numbers sent to the screen, not yet on a real HDR projector. Try yours before the show.
 
 ## Sharing a look
 

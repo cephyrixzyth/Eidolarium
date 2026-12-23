@@ -463,6 +463,34 @@
    "default": "#000000"
   },
   {
+   "key": "output.hdr",
+   "section": "HDR screens",
+   "label": "Brighter highlights on HDR screens",
+   "type": "bool",
+   "default": false,
+   "help": "Screens without HDR keep showing the ordinary picture. A receiver on another computer has its own switch."
+  },
+  {
+   "key": "output.hdrBoost",
+   "section": "HDR screens",
+   "label": "Brightest parts, times white",
+   "type": "range",
+   "min": 1.5,
+   "max": 8,
+   "unit": "×",
+   "default": 3
+  },
+  {
+   "key": "output.hdrFrom",
+   "section": "HDR screens",
+   "label": "Starts at brightness",
+   "type": "range",
+   "min": 0.3,
+   "max": 0.95,
+   "default": 0.7,
+   "help": "Anything darker stays exactly as it is."
+  },
+  {
    "key": "xfade.curve",
    "section": "Playback",
    "label": "A/B crossfader curve",
@@ -688,6 +716,14 @@
    ],
    "default": "32",
    "help": "How finely MilkDrop presets bend the picture. Finer looks smoother and needs more processor time. Used from the next preset that opens."
+  },
+  {
+   "key": "quality.fine",
+   "section": "Playback",
+   "label": "Finer colour (16 bits)",
+   "type": "bool",
+   "default": false,
+   "help": "Layers, cues and outputs are put together in half floats, for smooth slow fades and dark gradients on HDR and 10-bit screens. Needs about twice the graphics memory. Takes effect after a reload."
   },
   {
    "key": "quality.adaptive",
@@ -5939,6 +5975,103 @@
    "type": "number",
    "min": 0,
    "max": 100,
+   "default": 0,
+   "help": "What the service charges, to see the running total on the panel."
+  },
+  {
+   "key": "aiVideo.kind",
+   "section": "AI video",
+   "label": "Made by",
+   "type": "select",
+   "options": [
+    [
+     "comfyui",
+     "ComfyUI (your own computer)"
+    ],
+    [
+     "fal",
+     "fal (paid, with your key)"
+    ],
+    [
+     "replicate",
+     "Replicate (paid, with your key)"
+    ]
+   ],
+   "default": "comfyui"
+  },
+  {
+   "key": "aiVideo.url",
+   "section": "AI video",
+   "label": "ComfyUI address",
+   "type": "text",
+   "max": 300,
+   "default": ""
+  },
+  {
+   "key": "aiVideo.key",
+   "section": "AI video",
+   "label": "Key",
+   "type": "text",
+   "max": 300,
+   "default": "",
+   "help": "Kept in this browser as plain text, and included when you export settings."
+  },
+  {
+   "key": "aiVideo.words",
+   "section": "AI video",
+   "label": "Model for words",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "A text-to-video model, as the service writes its name."
+  },
+  {
+   "key": "aiVideo.pictures",
+   "section": "AI video",
+   "label": "Model for pictures",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "An image-to-video model. Not every one takes an end picture."
+  },
+  {
+   "key": "aiVideo.clip",
+   "section": "AI video",
+   "label": "Model for clips",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "A model that enlarges or restyles a video."
+  },
+  {
+   "key": "aiVideo.lines",
+   "section": "AI video",
+   "label": "Size",
+   "type": "select",
+   "options": [
+    [
+     "480",
+     "480 lines"
+    ],
+    [
+     "720",
+     "720 lines"
+    ],
+    [
+     "1080",
+     "1080 lines"
+    ]
+   ],
+   "default": "720",
+   "help": "Models that choose their own size ignore this."
+  },
+  {
+   "key": "aiVideo.price",
+   "section": "AI video",
+   "label": "Price of one clip",
+   "type": "number",
+   "min": 0,
+   "max": 1000,
    "default": 0,
    "help": "What the service charges, to see the running total on the panel."
   },

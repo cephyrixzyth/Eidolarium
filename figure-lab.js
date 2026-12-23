@@ -3,6 +3,7 @@
 // three.js reads and draws them; figure-model.js holds the settings and timing.
 import { buildForm, copy, element, withMotion } from './lab-form.js';
 import { copiesOf } from './solid-lab.js';
+import { hdrKind, readHdr } from './hdr-image.js';
 import { storedBlob, storeModel } from './media-assets.js';
 import { color, fileRow } from './vector-lab.js';
 import { FIGURE_LOOKS, MORPH_BANDS, createPace, figureDefaults, figureLimits, figureMotion, moveMix, moveTime, validateFigure } from './figure-model.js';
@@ -91,6 +92,42 @@ function figureOf(file) {
   return p;
 }
 
+// A picture of a whole surrounding (.hdr or .exr, twice as wide as high) that lights the model.
+async function readSky(blob) {
+  const T = await three(),
+    { data, width, height, channels } = await readHdr(blob);
+  if (Math.abs(width / height - 2) > 0.02) throw new Error('Choose a picture of the whole surrounding, twice as wide as it is high.');
+  // Smaller is enough for light and a backdrop, and saves graphics memory.
+  const by = Math.max(1, Math.ceil(width / 4096)),
+    w = Math.floor(width / by),
+    h = Math.floor(height / by),
+    half = new Uint16Array(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      for (let c = 0; c < 4; c++) {
+        let sum = 0;
+        if (c < 3) for (let j = 0; j < by; j++) for (let i = 0; i < by; i++) sum += Math.min(65000, Math.max(0, data[((y * by + j) * width + x * by + i) * channels + (channels < 3 ? 0 : c)] || 0));
+        half[((h - 1 - y) * w + x) * 4 + c] = T.DataUtils.toHalfFloat(c < 3 ? sum / (by * by) : 1);
+      }
+  const texture = new T.DataTexture(half, w, h, undefined, T.HalfFloatType, T.EquirectangularReflectionMapping, undefined, undefined, T.LinearFilter, T.LinearFilter);
+  texture.needsUpdate = true;
+  return texture;
+}
+const skies = new Map(); // hash -> promise of readSky()
+function skyOf(file) {
+  let p = skies.get(file.hash);
+  if (!p) {
+    p = storedBlob(file).then((blob) => {
+      if (!blob) throw new Error(file.name + ' is missing on this computer. Open the file again.');
+      return readSky(blob);
+    });
+    p.catch(() => skies.delete(file.hash));
+    skies.set(file.hash, p);
+    if (skies.size > 4) skies.delete(skies.keys().next().value);
+  }
+  return p;
+}
+
 // ---- Drawing ----
 
 // One WebGL context draws every model layer, so many layers stay cheap.
@@ -107,8 +144,25 @@ function renderer(T) {
   const prem = new T.PMREMGenerator(gl);
   const room = prem.fromScene(new T.RoomEnvironment(), 0.04).texture;
   prem.dispose();
-  shared = { gl, canvas, room, users: 1 };
+  shared = { gl, canvas, room, skies: new Map(), users: 1 };
   return shared;
+}
+// The light a surrounding gives, worked out once.
+function skyLight(T, hub, sky) {
+  let light = hub.skies.get(sky);
+  if (!light) {
+    const prem = new T.PMREMGenerator(hub.gl);
+    light = prem.fromEquirectangular(sky);
+    prem.dispose();
+    hub.skies.set(sky, light);
+    for (const old of hub.skies.keys())
+      if (hub.skies.size > 4) {
+        hub.skies.get(old).dispose();
+        old.dispose();
+        hub.skies.delete(old);
+      }
+  }
+  return light.texture;
 }
 function release() {
   // Kept a moment longer: the next cue often has a model too.
@@ -116,6 +170,10 @@ function release() {
     setTimeout(() => {
       if (!shared || shared.users) return;
       shared.room.dispose();
+      for (const [sky, light] of shared.skies) {
+        light.dispose();
+        sky.dispose();
+      }
       shared.gl.dispose();
       shared.gl.forceContextLoss();
       shared = null;
@@ -305,6 +363,12 @@ function player(canvas, initial, prepared) {
       kit.sun.intensity = v.light * 3 * bright;
       kit.fill.intensity = s.room * 0.3 * bright;
       kit.scene.environmentIntensity = s.room * bright;
+      const sky = s.sky && prepared.sky;
+      kit.scene.environment = sky ? skyLight(kit.T, hub, sky) : hub.room;
+      kit.scene.environmentRotation.y = sky ? turn : 0;
+      kit.scene.background = sky && s.skyShown ? sky : null;
+      kit.scene.backgroundRotation.y = turn;
+      kit.scene.backgroundIntensity = s.room * bright;
       if (s.look === 'picture' && environment.inputCanvas) {
         const p = kit.picture.image,
           from = environment.inputCanvas;
@@ -409,6 +473,26 @@ function editor(host, initial, onEdit) {
   form.range(look, 'lightTurn', 'Light from', figureLimits.lightTurn, '°');
   color(form, look, 'lightColor', 'Light colour');
   form.range(look, 'room', 'Light from all round', figureLimits.room);
+  const sky = fileRow(form, look, 'Surrounding that lights it (.hdr, .exr)', '.hdr,.exr', async (file) => {
+    if (file.size > MAX_BYTES) throw new Error('Choose a picture under 200 MB.');
+    if (!hdrKind(new Uint8Array(await file.slice(0, 16).arrayBuffer()))) throw new Error('Choose an .hdr or .exr picture.');
+    const texture = await readSky(file);
+    const stored = await storeModel(file);
+    skies.set(stored.hash, Promise.resolve(texture));
+    return { sky: stored };
+  });
+  const lit = element('small'),
+    plain = element('button', 'Use the plain studio light');
+  plain.type = 'button';
+  plain.onclick = () => form.change({ sky: null });
+  look.append(lit, plain);
+  form.check(look, 'skyShown', 'Show the surrounding behind the model');
+  const behind = look.lastElementChild;
+  form.bindings.push((s) => {
+    lit.hidden = plain.hidden = behind.hidden = !s.sky;
+    lit.textContent = s.sky ? 'Lit by ' + s.sky.name + '. “Light from” turns it round.' : '';
+    sky.title = 'A picture of a whole surrounding, twice as wide as high. Poly Haven has free ones.';
+  });
   const view = form.group('View');
   form.select(view, 'view', 'Camera', { fit: 'Shows the whole model', file: 'The camera in the file' });
   form.range(view, 'lens', 'Angle of view', figureLimits.lens, '°');
@@ -425,5 +509,16 @@ function editor(host, initial, onEdit) {
   return () => form.dispose();
 }
 // A model that is missing leaves its layer empty; it does not stop the show.
-const prepare = async (s) => (s.file ? figureOf(s.file).catch((e) => ({ error: e.message })) : null);
+// The same model and surrounding give the same object, so nothing is built twice.
+const lit = new WeakMap();
+async function prepare(s) {
+  if (!s.file) return null;
+  const figure = await figureOf(s.file).catch((e) => ({ error: e.message })),
+    sky = s.sky && !figure.error && (await skyOf(s.sky).catch(() => null)); // without it, the plain light
+  if (!sky) return figure;
+  if (!lit.has(sky)) lit.set(sky, new WeakMap());
+  const known = lit.get(sky);
+  if (!known.has(figure)) known.set(figure, { ...figure, sky });
+  return known.get(figure);
+}
 export const figureLab = { id: 'figure', title: 'Animated 3D model', defaults: () => copy(figureDefaults), validate: validateFigure, motionTargets: figureMotion, prepare, mountEditor: editor, createPlayer: player };

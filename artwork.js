@@ -1,3 +1,4 @@
+import { stageContext } from './fine-colour.js';
 import { isFormat } from './legacy-names.js';
 import { studioId } from './studio-id.js';
 import { defaultGuide, validateGuide, drawGuide } from './guide-path.js';
@@ -296,7 +297,7 @@ export function valuesFor(layer, supported, time, audio, macros, live) {
 }
 // Keep stateful simulations alive while only layer placement or animation curves change.
 export function createArtworkPlayer(canvas, descriptor, options = {}) {
-  const outer = canvas.getContext('2d', { alpha: false });
+  const outer = stageContext(canvas, options.fine);
   let content = canvas,
     ctx = outer;
   const slots = new Map();
@@ -313,7 +314,7 @@ export function createArtworkPlayer(canvas, descriptor, options = {}) {
     content = letterbox ? (content === canvas ? document.createElement('canvas') : content) : canvas;
     if (content.width !== width) content.width = width;
     if (content.height !== height) content.height = height;
-    ctx = content.getContext('2d', { alpha: false });
+    ctx = stageContext(content, options.fine);
     const staged = new Map(),
       edits = [];
     try {
@@ -353,7 +354,7 @@ export function createArtworkPlayer(canvas, descriptor, options = {}) {
     } catch (error) {
       for (const [id, slot] of staged) if (slots.get(id) !== slot) slot.player.dispose?.();
       content = previousContent;
-      ctx = content.getContext('2d', { alpha: false });
+      ctx = stageContext(content, options.fine);
       throw error;
     }
     for (const [id, slot] of slots) if (staged.get(id) !== slot) slot.player.dispose?.();

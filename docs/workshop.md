@@ -61,6 +61,8 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 
 **Animated 3D model** shows a **GLB, glTF or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG or WebP textures.
 
+**Surrounding that lights it** takes an **.hdr or .exr** picture of a whole place, twice as wide as it is high (Poly Haven has free ones under CC0). The model is lit and mirrored by that place; **Light from** turns it round, and **Show the surrounding behind the model** makes it the backdrop too.
+
 - **Movement:** choose one of the file's animations and run it at any speed, or let one pass take a number of beats so that it stays with the music. It can play there and back, stay on the spot while it walks, and change to the next animation every few beats with a blend.
 - **Shapes:** a model with morph targets, such as a face, can move one of them with the loudness, bass, middle or treble.
 - **Look:** the model's own materials, matte, metal, glowing wires, or the layers below as its surface. Turn the light and its direction as you like.

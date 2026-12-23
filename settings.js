@@ -88,7 +88,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -126,6 +126,18 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'hdr',
+    title: 'HDR screens',
+    description: 'For projectors, TVs and LED walls that show HDR: the brightest parts of the show shine brighter than white, in projector windows and when presenting on this computer. Needs Chrome or Edge, and HDR switched on in the display settings of the computer.',
+    items: [
+      { key: 'output.hdr', label: 'Brighter highlights on HDR screens', type: 'bool', default: false,
+        help: 'Screens without HDR keep showing the ordinary picture. A receiver on another computer has its own switch.' },
+      { key: 'output.hdrBoost', label: 'Brightest parts, times white', type: 'range', unit: '×', min: 1.5, max: 8, step: 0.1, default: 3 },
+      { key: 'output.hdrFrom', label: 'Starts at brightness', type: 'range', min: 0.3, max: 0.95, step: 0.01, default: 0.7,
+        help: 'Anything darker stays exactly as it is.' },
+    ],
+  },
+  {
     id: 'playback',
     title: 'Playback',
     description: 'How the program animates. Speed and dimmer are also on the Live stage.',
@@ -148,6 +160,8 @@ export const SECTIONS = [
       { key: 'quality.milkMesh', label: 'MilkDrop detail', type: 'select', default: '32',
         options: [['32', 'Normal (32 × 24)'], ['48', 'Fine (48 × 36)'], ['64', 'Finer (64 × 48)'], ['96', 'Finest (96 × 72)']],
         help: 'How finely MilkDrop presets bend the picture. Finer looks smoother and needs more processor time. Used from the next preset that opens.' },
+      { key: 'quality.fine', label: 'Finer colour (16 bits)', type: 'bool', default: false,
+        help: 'Layers, cues and outputs are put together in half floats, for smooth slow fades and dark gradients on HDR and 10-bit screens. Needs about twice the graphics memory. Takes effect after a reload.' },
       { key: 'quality.adaptive', label: 'Lower the scale when frames run long', type: 'bool', default: false,
         help: 'Steps down by 10% (to 50% at most) and back up when there is headroom. Applies from the next scene change.' },
       { key: 'quality.batterySaver', label: 'Battery saver (30 fps while unplugged)', type: 'bool', default: false },
