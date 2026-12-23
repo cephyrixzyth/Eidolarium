@@ -8,6 +8,7 @@ import { MAX_SENDS, parseSendText, sendText } from './show-control.js';
 import { pickCueTiming } from './clipboard.js';
 import { cueOutputRows } from './output-cues.js';
 import { SONG_ENDS } from './show-flow.js';
+import { NEST_ENDS } from './nested-timelines.js';
 
 let ids = 0;
 function field(labelText, control) {
@@ -26,9 +27,9 @@ function select(options, value) {
 }
 
 const customised = (cue) =>
-  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined || cue.group || cue.skip || cue.song || cue.bpm || cue.sound || cue.outputs;
+  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined || cue.group || cue.skip || cue.song || cue.bpm || cue.sound || cue.nested || cue.from || cue.outputs;
 
-export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null, onFlow = () => {}, onSound = null, scenes = () => [] }) {
+export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null, onFlow = () => {}, onSound = null, nested = null, scenes = () => [] }) {
   const panelId = 'cue-opts-' + ++ids;
   const button = document.createElement('button');
   button.type = 'button';
@@ -276,6 +277,51 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
     return row;
   }
   renderSends();
+  // A timeline of cues that plays inside this one.
+  const inner = select([['', 'Its own look']], '');
+  inner.setAttribute('aria-label', 'Cue ' + (index + 1) + ': what it plays');
+  const fillInner = () => {
+    inner.replaceChildren(new Option('Its own look', ''), ...(nested?.list() || []).map((t) => new Option('Timeline: ' + t.name, t.id)));
+    inner.value = cue.nested?.id || '';
+  };
+  fillInner();
+  inner.addEventListener('pointerdown', fillInner);
+  inner.onchange = () => {
+    try {
+      nested.choose(cue, inner.value);
+    } catch (e) {
+      inner.value = cue.nested?.id || '';
+      inner.title = e.message;
+    }
+  };
+  // A video, a composition or a timeline can start part of the way in.
+  const from = number('from', 0, 36000, 0.01, 'Its start');
+  from.title = 'How far into the video, composition or timeline this cue starts';
+  const nestedFields = [field('Shows', inner)];
+  if (cue.nested) {
+    const end = select(NEST_ENDS, cue.nested.end || 'loop');
+    end.title = 'When the hold time of this cue is longer than its timeline';
+    end.onchange = () => {
+      cue.nested = { id: cue.nested.id, ...(end.value === 'hold' && { end: 'hold' }) };
+      done();
+      onFlow();
+    };
+    const row = document.createElement('span');
+    row.className = 'cue-nested-tools';
+    const mk = (text, title, run) => {
+      const b = document.createElement('button');
+      Object.assign(b, { type: 'button', className: 'text-button', textContent: text, title, onclick: run });
+      b.setAttribute('aria-label', 'Cue ' + (index + 1) + ': ' + text.toLowerCase());
+      row.append(b);
+    };
+    mk('Play it once through', 'Sets the hold time to the length of the timeline', () => {
+      cue.seconds = Math.min(3600, nested.about(cue)?.length || cue.seconds);
+      done();
+      onFlow();
+    });
+    mk('Unpack into the list', 'Puts its cues here in place of this one', () => nested.unpack(index));
+    nestedFields.push(field('After its last cue', end), field('Timeline', row));
+  }
   // A sound file that plays with the cue.
   const soundBox = document.createElement('div');
   soundBox.className = 'cue-sound';
@@ -357,6 +403,8 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
     field('Moves on', advance),
     field('Pre-wait', n(pre, 's')),
     field('Notes', notes),
+    field('Look starts at', n(from, 's')),
+    ...(nested ? nestedFields : []),
     field('Plays', plays),
     field('Then', then),
     timesField,

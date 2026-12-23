@@ -70,6 +70,7 @@ Behind a reverse proxy, every request reaches the server from the proxy's addres
 
 Things to know:
 
+- People can share saved shows, edit one at the same time and offer looks to each other; see [Working together](together.md). Behind a reverse proxy, let requests to `/account/live/` stay open for at least 30 seconds (the usual 60 is fine).
 - Saved shows hold the show itself: scenes, cues, imported presets, projection and network settings.
 - Video clips are copied to your account as you import or use them, and kept in `/config/clips`. Open a saved show in another browser and its clips download from the server the first time they play. **My shows** lists how much clip space you use and can remove clips that none of your saved shows use. One clip can be up to 2 GB and each person can keep 20 GB; change these with `EIDOLARIUM_CLIP_MAX_MB` and `EIDOLARIUM_CLIP_QUOTA_MB` (sizes in MB).
 - The studio still keeps a working copy in the browser as you edit, separately for each person, so two people sharing one computer do not see each other's work. A show this browser kept before sign-in was turned on can be opened once from **My shows**.

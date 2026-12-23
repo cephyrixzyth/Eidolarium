@@ -2,6 +2,12 @@ export function startNavigation(current = -1) {
   return { current, past: [], future: [], visited: current < 0 ? [] : [current] };
 }
 
+// The list changed under the running show: now(i) is the new place of cue i, or -1.
+export function moveNavigation(cursor, now) {
+  const move = (list) => list.map(now).filter((i) => i >= 0);
+  return { current: cursor.current < 0 ? -1 : now(cursor.current), past: move(cursor.past), future: move(cursor.future), visited: move(cursor.visited) };
+}
+
 // A cue's follow action jumps straight to another cue; Back returns along the same path.
 export function jumpNavigation(cursor, target) {
   const { current, past, visited } = cursor;

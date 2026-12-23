@@ -154,7 +154,7 @@ The gear turns gold when a cue has its own settings. Older show files open uncha
 
 ### Cues for single outputs
 
-Outputs normally show their part of the program. In a cue's options (the gear), **Single outputs › Add an output** gives one projector or screen something else in that cue: another scene over its whole area, black, or *What it shows now*. Each can have its own fade time and transition; empty uses the cue's.
+Outputs normally show their part of the program. In a cue's options (the gear), **Single outputs › Add an output** gives one projector or screen something else in that cue: another scene over its whole area, black, or *What it shows now*. Each can have its own fade time and transition; empty uses the cue's. Cues inside a [nested timeline](cue-performance.md#put-cues-inside-a-cue) can do this too, and count before the cue that plays the timeline.
 
 An output that a cue does not name goes back to the program with that cue. A cue with *Keep the current look* leaves the program and every output it does not name alone, so it can change one screen only. Corner pins, masks, blending and surfaces of the output stay as they are. The master dimmer, fade to black, blackout and freeze work on these outputs too; clip layers, master effects and overlays are part of the program and do not appear on them. Every scene on an output of its own is drawn beside the program, so watch the frame rate.
 
