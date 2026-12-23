@@ -100,6 +100,7 @@ import { createClipboard, applyCueTiming } from './clipboard.js';
 import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
+import { mountDepthSensors } from './depth-sensor-ui.js';
 import { mountLaser } from './laser-ui.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
@@ -5109,6 +5110,13 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountDevices(devicesPanel.content, { bridge, notify });
+  const depthPanel = addSettingsPanel(host, {
+    id: 'depth-sensors',
+    title: 'Depth sensors',
+    description: 'A Kinect, RealSense, ZED or OpenNI sensor as live video: near is bright, far is dark. Choose it as the live video source of a camera layer. How its picture is made is set here.',
+    before: 'other-devices',
+  });
+  mountDepthSensors(depthPanel.content, { bridge, notify });
   const laserPanel = addSettingsPanel(host, {
     id: 'laser',
     title: 'Laser',
