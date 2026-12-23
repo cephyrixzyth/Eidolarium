@@ -231,11 +231,12 @@ export function syncParts(sync) {
     const peers = sync.peers === 1 ? '1 other app' : sync.peers + ' other apps';
     return ['Ableton Link: ' + peers + bpm];
   }
+  const [name, kind] = sync.mode === 'stagelinq' ? ['StagelinQ', 'Denon DJ'] : ['Pro DJ Link', 'Pioneer'];
   if (!sync.connected) {
-    const seen = sync.devices?.length ? sync.devices.length + ' players seen, none playing' : 'listening for Pioneer players';
-    return ['Pro DJ Link: ' + seen];
+    const seen = sync.devices?.length ? sync.devices.length + ' players seen, none playing' : 'listening for ' + kind + ' players';
+    return [name + ': ' + seen];
   }
-  return ['Pro DJ Link: following player ' + sync.player + bpm];
+  return [name + ': following player ' + sync.player + bpm];
 }
 export function videoParts(video) {
   if (!video) return [];
@@ -243,7 +244,7 @@ export function videoParts(video) {
   for (const [key, label] of [['ndi', 'NDI'], ['spout', 'Spout'], ['syphon', 'Syphon'], ['webcam', 'Virtual camera']]) {
     const o = video[key];
     if (!o?.enabled || o.error) continue;
-    const who = key === 'ndi' ? (o.receivers === 1 ? '1 receiver' : o.receivers + ' receivers') : o.receivers ? 'in use' : 'ready';
+    const who = key === 'ndi' ? (o.receivers === 1 ? '1 receiver' : o.receivers + ' receivers') + ({ program: ', on air there', preview: ', in preview there' }[o.tally] || '') : o.receivers ? 'in use' : 'ready';
     out.push(label + ' "' + video.name + '": ' + (video.receiving ? who : 'waiting for frames'));
   }
   return out;

@@ -1499,10 +1499,14 @@
     [
      "djlink",
      "Pioneer Pro DJ Link (CDJ and XDJ players)"
+    ],
+    [
+     "stagelinq",
+     "Denon StagelinQ (Engine DJ players and mixers)"
     ]
    ],
    "default": "tap",
-   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players on the same network. Link and Pro DJ Link need launch.py."
+   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players and StagelinQ follows Denon DJ and Numark players on the same network. Link, Pro DJ Link and StagelinQ need launch.py."
   },
   {
    "key": "tempo.djPlayer",
@@ -1540,7 +1544,7 @@
     ]
    ],
    "default": "0",
-   "help": "For Pro DJ Link. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
+   "help": "For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
   },
   {
    "key": "tempo.linkLead",
@@ -6326,6 +6330,33 @@
    "type": "bool",
    "default": false,
    "help": "Sends an alpha channel made from brightness, so the visuals can sit over another picture in OBS, vMix or a media server."
+  },
+  {
+   "key": "video.tallyHost",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Send tally to (IP address)",
+   "type": "text",
+   "max": 120,
+   "default": "",
+   "help": "Tells a multiviewer, tally light or Tally Arbiter whether the studio is live or in blackout, with the name of the cue (TSL UMD 3.1 over UDP). Empty sends nothing."
+  },
+  {
+   "key": "video.tallyPort",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Tally port",
+   "type": "number",
+   "min": 1,
+   "max": 65535,
+   "default": 8900
+  },
+  {
+   "key": "video.tallyAddress",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Tally display number",
+   "type": "number",
+   "min": 0,
+   "max": 126,
+   "default": 1
   },
   {
    "key": "body.enabled",

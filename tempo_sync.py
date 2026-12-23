@@ -22,6 +22,8 @@ import socket
 import threading
 import time
 
+from stagelinq import PORT as STAGELINQ_PORT, StagelinqFollower
+
 CARABINER_PORT = 17000
 PRODJLINK_PORT = 50001
 PRODJLINK_STATUS_PORT = 50002
@@ -762,12 +764,13 @@ class TempoSync:
     """Owns whichever follower the studio asked for and keeps the latest report."""
 
     def __init__(self, on_report, link_module=None, carabiner_port=CARABINER_PORT, djlink_port=PRODJLINK_PORT,
-                 djlink_status_port=PRODJLINK_STATUS_PORT, link_port=LINK_PORT):
+                 djlink_status_port=PRODJLINK_STATUS_PORT, link_port=LINK_PORT, stagelinq_port=STAGELINQ_PORT):
         self.on_report = on_report
         self.link_module = link_module if link_module is not None else load_link_module()
         self.carabiner_port = carabiner_port
         self.link_port = link_port
         self.djlink_port = djlink_port
+        self.stagelinq_port = stagelinq_port
         self.djlink_status_port = djlink_status_port
         self.mode = "off"
         self.player = 0
@@ -780,7 +783,7 @@ class TempoSync:
 
     def configure(self, mode, player=0):
         """Switches follower. Returns True when the follower changed."""
-        mode = mode if mode in ("off", "link", "djlink") else "off"
+        mode = mode if mode in ("off", "link", "djlink", "stagelinq") else "off"
         player = player if isinstance(player, int) and 0 <= player <= 6 else 0
         if mode == self.mode and player == self.player and (self.follower or mode == "off"):
             return False
@@ -796,6 +799,8 @@ class TempoSync:
         elif mode == "djlink":
             self.follower = ProDjLinkFollower(self._report, player, port=self.djlink_port,
                                               status_port=self.djlink_status_port)
+        elif mode == "stagelinq":
+            self.follower = StagelinqFollower(self._report, player, port=self.stagelinq_port)
         if self.follower:
             self.follower.start()
         return True
@@ -827,7 +832,7 @@ class TempoSync:
             "peers": latest["peers"] if fresh else 0,
             "player": latest.get("player") if fresh else None,
         }
-        if self.mode == "djlink" and f:
+        if self.mode in ("djlink", "stagelinq") and f:
             now = time.monotonic()
             out["devices"] = sorted(
                 ({"player": d["player"], "name": d["name"], "bpm": d["bpm"]} for d in list(f.devices.values()) if now - d["seen"] < 5),

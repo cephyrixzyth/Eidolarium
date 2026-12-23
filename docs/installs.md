@@ -16,6 +16,10 @@ python3 launch.py --show lobby.zip --kiosk --start-at-login
 
 A new kiosk profile has the default settings. Leave the program once, import your settings file under Settings, and start again. The first use of the camera, microphone or extra screens asks for permission in that window.
 
+### Shut the computer down at night
+
+Start the launcher with `--allow-shutdown` and add the time *Close the show and shut this computer down* to the schedule. The show fades out, and a message counts one minute in which **Keep it on** calls it off. Without that option the schedule only closes the show. A computer that was asleep at that time is not shut down when it wakes. Use the BIOS or a smart plug to switch it on again in the morning. On Linux the user needs permission to run `systemctl poweroff`; macOS asks once whether the launcher may control System Events.
+
 ## Links
 
 The same options work in the studio's address, for signage players and bookmarks:
