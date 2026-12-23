@@ -17,6 +17,9 @@
 //   { type: 'grab-start', hand, hit }       squeeze on the panel picks it up
 //   { type: 'grab-move', hand, ray }        the grabbing ray moved
 //   { type: 'grab-end', hand }              the panel was put down
+//   { type: 'resize-start', hand }          the other hand squeezed the panel being carried
+//   { type: 'resize-move', rays: [a, b] }   both hands are seen: carrier first
+//   { type: 'resize-end', hand }            either hand let go; the carrier may keep it
 
 export const HANDS = ['left', 'right'];
 
@@ -36,6 +39,8 @@ export function createXrIntents(targetOf) {
   let padOwner = null;
   let held = null;
   let grabOwner = null;
+  let grabPanel;
+  let resizeOwner = null;
   const entry = (id, hand) => {
     let e = sources.get(id);
     if (!e) sources.set(id, (e = { hand, select: false, squeeze: false, cancelled: false }));
@@ -55,13 +60,17 @@ export function createXrIntents(targetOf) {
         held = null;
       } else if (hit && grabOwner === null) {
         grabOwner = id;
+        grabPanel = hit.panel;
         out.push({ type: 'grab-start', hand: e.hand, hit });
+      } else if (hit && grabOwner !== id && resizeOwner === null && hit.panel === grabPanel) {
+        resizeOwner = id;
+        out.push({ type: 'resize-start', hand: e.hand });
       }
       return out;
     }
     e.select = true;
     e.cancelled = false;
-    if (!hit || grabOwner === id) return out;
+    if (!hit || grabOwner === id || resizeOwner === id) return out;
     const target = targetOf(uvOf(hit), hit);
     if (target.tool) out.push({ type: 'tool', name: target.tool, hand: e.hand });
     else if (target.macros && padOwner === null) {
@@ -82,6 +91,10 @@ export function createXrIntents(targetOf) {
     const out = [];
     if (button === 'squeeze') {
       e.squeeze = false;
+      if (resizeOwner !== null && (resizeOwner === id || grabOwner === id)) {
+        resizeOwner = null;
+        out.push({ type: 'resize-end', hand: e.hand });
+      }
       if (grabOwner === id) {
         grabOwner = null;
         out.push({ type: 'grab-end', hand: e.hand });
@@ -123,9 +136,15 @@ export function createXrIntents(targetOf) {
         hand: e.hand,
         at: uvOf(hit),
         ...(hit.panel ? { panel: hit.panel } : {}),
+        ...(Number.isInteger(hit.index) ? { index: hit.index } : {}),
         tool: target.tool ?? null,
-        active: padOwner === id || grabOwner === id,
+        active: padOwner === id || grabOwner === id || resizeOwner === id,
       });
+    }
+    if (resizeOwner !== null) {
+      const rayOf = (id) => samples.find((s) => s.id === id)?.ray;
+      const rays = [rayOf(grabOwner), rayOf(resizeOwner)];
+      if (rays[0] && rays[1]) intents.push({ type: 'resize-move', rays });
     }
     return { intents, cursors };
   }
