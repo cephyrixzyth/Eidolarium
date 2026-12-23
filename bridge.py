@@ -50,6 +50,7 @@ from timecode_out import TimecodeOut
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 from hue_stream import AREA, HueStream
 import legacy
+import laser
 import projectors
 import ptz
 import watch
@@ -662,6 +663,7 @@ class Hub:
         self.open_rgb = OpenRgb()
         self.hue = Hue()
         self.hue_stream = HueStream()
+        self.laser = laser.LaserOut()
         self.dmx_sock = None
         self.dmx_sock_for = None
         # Universes whose last frame had light in it, blacked out when the launcher stops.
@@ -713,6 +715,7 @@ class Hub:
         return token
 
     def close_studio(self, token):
+        self.laser.owner_gone(token)
         with self.config_lock, self.cond:
             if token == self.leader:
                 self.config_revision = 0
@@ -1289,6 +1292,7 @@ class Hub:
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
             "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey")},
+            "laser": self.laser.info(),
             "desk": self.desk.info(),
             "timecode": dict(self.timecode_in),
             "data": self.live_data.info(),
@@ -1315,6 +1319,7 @@ class Hub:
 
     def close(self):
         self.closed = True
+        self.laser.stop()
         self.tempo_sync.stop()
         self.video.close()
         self.stream_out.close()
@@ -1835,6 +1840,25 @@ class StudioApi:
                 send_json(self, {"ok": False, "message": "Enter the camera's IP address or host name."})
             else:
                 send_json(self, ptz.send(data["host"], data.get("command"), data, data.get("transport"), data.get("port")))
+        elif method == "POST" and path == "/api/laser-arm":
+            data = read_json(self)
+            studio = legacy.header(self.headers, "Studio")
+            if not isinstance(data, dict) or not valid_host(data.get("host") or ""):
+                send_json(self, {"ok": False, "error": "Enter the laser DAC's IP address, or find it on the network."})
+            elif not studio or studio != hub.leader:
+                send_json(self, {"ok": False, "error": "Another studio tab is in charge. Arm the laser there."}, 403)
+            else:
+                send_json(self, hub.laser.arm(data, studio))
+        elif method == "POST" and path == "/api/laser-frame":
+            data = read_body(self, laser.MAX_POINTS * 7)
+            send_json(self, hub.laser.frame(legacy.header(self.headers, "Laser"), data if data is not None else b"?"))
+        elif method == "POST" and path == "/api/laser-stop":
+            # From any studio tab, and with nothing to check: stopping always works.
+            hub.laser.stop()
+            send_json(self, {"ok": True})
+        elif method == "POST" and path == "/api/laser-find":
+            read_json(self)
+            send_json(self, {"found": laser.find(sorted({"255.255.255.255"} | {broadcast_for(ip) for ip in lan_addresses()}))})
         elif method == "POST" and path == "/api/projector":
             data = read_json(self)
             if not isinstance(data, dict) or not valid_host(data.get("host") or ""):

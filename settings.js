@@ -63,6 +63,7 @@ export const ACTIONS = [
   ['textClear', 'Hide text overlay', 'KeyH'],
   ['fxReset', 'Turn master effects off', 'Shift+KeyX'],
   ['hud', 'Show or hide performance HUD', 'Shift+KeyH'],
+  ['laserStop', 'Stop the laser', 'Shift+KeyL'],
   ['still', 'Save program image', 'KeyS'],
   ['record', 'Start or stop recording', 'Shift+KeyR'],
   ['settings', 'Open settings', 'Shift+Comma'],

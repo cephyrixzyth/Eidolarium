@@ -100,6 +100,7 @@ import { createClipboard, applyCueTiming } from './clipboard.js';
 import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
+import { mountLaser } from './laser-ui.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
 import { askToAdd, isLookLink, readLook } from './look-link.js';
@@ -818,7 +819,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -3657,6 +3658,7 @@ function bind() {
     saveLive(true);
     if (!e.persisted) {
       lights?.dispose();
+      laser?.stop();
       persist();
       ltcInput?.stop();
       timecodeOut.dispose();
@@ -3765,6 +3767,7 @@ const sideParts = [
   ['Live streaming', (stamp) => streamOut?.frame(stamp)],
   ['Video sharing', (stamp) => videoShare?.frame(stamp)],
   // A backup in waiting leaves the lights to the lead.
+  ['The laser', (stamp) => laser?.frame(stamp)],
   ['Lights', () => linked?.dark || lights?.frame(performance.now())],
   ['Body tracking', (stamp) => body?.tick(stamp)],
 ].map(([name, run]) => ({ name, run, wait: 0, retryAt: 0 }));
@@ -4293,6 +4296,7 @@ async function start() {
         notify('Master effects off.');
       },
       hud: () => settings.set('ui.hud', !settings.get('ui.hud')),
+      laserStop: () => laser?.stop(),
     },
     program: preview,
     notify,
@@ -5105,6 +5109,22 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountDevices(devicesPanel.content, { bridge, notify });
+  const laserPanel = addSettingsPanel(host, {
+    id: 'laser',
+    title: 'Laser',
+    description: 'Draws lines with a laser projector: outlines of the picture, text, shapes or an ILDA file. No light leaves the projector until you arm it here, and it is never armed by itself, by a cue or from a remote.',
+    before: 'other-devices',
+  });
+  laser = mountLaser(laserPanel.content, {
+    bridge,
+    program: preview,
+    getLevel: () => lastAudio?.level || 0,
+    getDimmer: () => settings.get('look.dimmer'),
+    isDark: () => state.blackout || !!local?.fadedOut || !!linked?.dark,
+    notify,
+    announce,
+    download,
+  });
   body = createBodyControl({
     settings,
     targets: PERF_TARGET,

@@ -351,6 +351,13 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     // A small request that still goes out while the page is closing (bodies up to 64 KB).
     postKeepalive: (path, body, type) =>
       fetchImpl(path, { method: 'POST', headers: { ...HEADERS, 'Content-Type': type }, body, keepalive: true }),
+    /** Lets light out of a network laser. Resolves to { ok, token, error }. */
+    async armLaser(options) {
+      if (!canSend()) return { ok: false, error: 'This studio tab is not in charge of the launcher. Close other studio tabs and try again.' };
+      return (await post('/api/laser-arm', JSON.stringify(options), 'application/json', { 'X-Eidolarium-Studio': session.token })).json();
+    },
+    /** Goes out even while the page is closing. */
+    stopLaser: () => available && fetchImpl('/api/laser-stop', { method: 'POST', headers: HEADERS, body: '{}', keepalive: true }).catch(() => {}),
     // Sends one OSC message for a cue (show control). Resolves to { ok, error }.
     async sendOsc(message) {
       if (!available) return { ok: false, error: 'The launcher is not running, so OSC cannot be sent.' };
