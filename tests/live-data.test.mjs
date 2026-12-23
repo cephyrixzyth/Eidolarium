@@ -92,5 +92,5 @@ test('live data in overlays, links and cue messages', () => {
   assert.deepEqual(send, { kind: 'mqtt', topic: 'home/lamp', value: 'ON now' });
   assert.equal(sendText(send), 'mqtt home/lamp ON now');
   assert.throws(() => parseSendText('mqtt home/+ ON'));
-  assert.deepEqual(bridgeConfig({ 'mqtt.host': 'b', 'mqtt.port': 1883 }, [], { topics: ['t'], osc: [] }).data, { host: 'b', port: 1883, user: '', password: '', topics: ['t'], osc: [] });
+  assert.deepEqual(bridgeConfig({ 'mqtt.host': 'b', 'mqtt.port': 1883 }, [], { topics: ['t'], osc: [] }).data, { host: 'b', port: 1883, tls: 'off', user: '', password: '', topics: ['t'], osc: [] });
 });

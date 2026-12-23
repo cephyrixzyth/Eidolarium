@@ -250,7 +250,7 @@ function mountEditor(host, settings, onEdit) {
   fileButton(
     images,
     'Choose image',
-    'image/png,image/jpeg,image/webp,image/bmp,image/gif,image/avif',
+    'image/png,image/jpeg,image/webp,image/bmp,image/gif,image/avif,.hdr,.exr',
     chooseImage,
   );
   findButton(images, 'image', chooseImage);

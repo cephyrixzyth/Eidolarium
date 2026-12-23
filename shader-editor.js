@@ -3,6 +3,7 @@
 // set, and the colour under the pointer in the preview.
 import { SNIPPETS, helperPlace, snippetText } from './shader-snippets.js';
 import { codeView } from './code-view.js';
+import { CHAIN_WORDS, isChain } from './chain-code.js';
 
 const WORDS = (
   'float int bool vec2 vec3 vec4 mat2 mat3 mat4 const return for if else while break continue void struct ' +
@@ -67,7 +68,7 @@ export function completions(source, at, limit = 8) {
   if (word.length < 2 || /[\w]/.test(source[at] || '') || source[start - 1] === '.') return { start: at, list: [] };
   const own = new Set(source.slice(0, start).concat(' ', source.slice(at)).match(/[A-Za-z_]\w{2,}/g) || []);
   const low = word.toLowerCase();
-  const list = [...new Set([...own, ...WORDS])].filter((w) => w !== word && w.toLowerCase().startsWith(low));
+  const list = [...new Set([...own, ...(isChain(source) ? CHAIN_WORDS : WORDS)])].filter((w) => w !== word && w.toLowerCase().startsWith(low));
   return { start, list: list.sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, limit) };
 }
 
@@ -208,6 +209,7 @@ export function mountShaderEditor(area, { apply, canvas }) {
   };
   insert.addEventListener('click', () => {
     if (typing) return stopTyping();
+    if (isChain(area.value)) return problem('The helpers are for shader source, not for chained code.');
     const code = snippetText(choice.value, area.value);
     if (!code) return problem(SNIPPETS.find((s) => s.id === choice.value).name + ' is already in this shader.');
     const at = helperPlace(area.value);
