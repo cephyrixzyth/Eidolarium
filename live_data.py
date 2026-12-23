@@ -3,7 +3,9 @@ their newest value. Standard library only."""
 import json
 import math
 import secrets
+import select
 import socket
+import ssl
 import threading
 import time
 
@@ -14,6 +16,60 @@ KEEPALIVE = 30
 MIN_GAP = 1 / 30
 REFUSED = {1: "it speaks another version of MQTT", 2: "it refused the client name", 3: "it is not available",
            4: "the user name or password is wrong", 5: "this user is not allowed in"}
+
+
+class SecureSocket:
+    """A TLS connection that one thread reads while others write. OpenSSL allows
+    one call at a time, so waiting happens outside the lock."""
+
+    def __init__(self, sock, host, checked):
+        context = ssl.create_default_context()
+        if not checked:
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE
+        self.lock = threading.Lock()
+        self.timeout = sock.gettimeout()
+        self.sock = context.wrap_socket(sock, server_hostname=host)
+        self.sock.setblocking(False)
+
+    def settimeout(self, seconds):
+        self.timeout = seconds
+
+    def _do(self, call):
+        end = None if self.timeout is None else time.monotonic() + self.timeout
+        while True:
+            reads, writes = [], []
+            with self.lock:
+                try:
+                    return call()
+                except ssl.SSLWantReadError:
+                    reads = [self.sock]
+                except ssl.SSLWantWriteError:
+                    writes = [self.sock]
+            left = None if end is None else end - time.monotonic()
+            try:
+                ready = select.select(reads, writes, [], left if left is None else max(0, left))
+            except ValueError as exc:  # Closed by another thread.
+                raise OSError("closed") from exc
+            if not any(ready):
+                raise TimeoutError("timed out")
+
+    def recv(self, most):
+        try:
+            return self._do(lambda: self.sock.recv(most))
+        except ssl.SSLEOFError:
+            return b""
+
+    def sendall(self, data):
+        view = memoryview(data)
+        while view:
+            view = view[self._do(lambda: self.sock.send(view)):]
+
+    def shutdown(self, how):
+        self.sock.shutdown(how)
+
+    def close(self):
+        self.sock.close()
 
 
 def _text(value):
@@ -118,7 +174,8 @@ class LiveData:
         topics = tuple(dict.fromkeys(t for t in listed("topics") if valid_topic(t)))[:MAX_WATCHED]
         text = lambda key, most: cfg.get(key).strip()[:most] if isinstance(cfg.get(key), str) else ""
         port = cfg.get("port")
-        broker = (text("host", 200), port if type(port) is int and 1 <= port <= 65535 else 1883, text("user", 200), (cfg.get("password") or "")[:200] if isinstance(cfg.get("password"), str) else "")
+        broker = (text("host", 200), port if type(port) is int and 1 <= port <= 65535 else 1883, text("user", 200), (cfg.get("password") or "")[:200] if isinstance(cfg.get("password"), str) else "",
+                  cfg.get("tls") if cfg.get("tls") in ("on", "unchecked") else "")
         broker = broker if broker[0] else None
         with self.lock:
             reconnect = broker != self.broker
@@ -220,7 +277,11 @@ class LiveData:
         wait = 1
         while self.run == run:
             try:
-                sock = socket.create_connection(broker[:2], timeout=5)
+                sock = self._reach(broker)
+            except ssl.SSLCertVerificationError as exc:
+                problem = "The MQTT broker's certificate is not trusted (%s). For a broker of your own, choose Encrypted, certificate not checked." % (exc.verify_message or "unknown")
+            except (ssl.SSLError, ConnectionResetError):
+                problem = "The MQTT broker does not answer with encryption on this port." if broker[4] else "The MQTT broker closed the connection."
             except OSError as exc:
                 problem = "Cannot reach the MQTT broker (%s)." % (exc.strerror or exc)
             else:
@@ -237,6 +298,20 @@ class LiveData:
             self.status, self.error = "error", problem
             time.sleep(wait)
             wait = min(wait * 2, 30)
+
+    @staticmethod
+    def _reach(broker):
+        sock = socket.create_connection(broker[:2], timeout=5)
+        if not broker[4]:
+            return sock
+        try:
+            return SecureSocket(sock, broker[0], broker[4] == "on")
+        except TimeoutError as exc:
+            sock.close()
+            raise ssl.SSLError("no answer") from exc
+        except BaseException:
+            sock.close()
+            raise
 
     def _talk(self, run, sock, broker):
         """Runs one connection until it ends. Returns why it ended."""

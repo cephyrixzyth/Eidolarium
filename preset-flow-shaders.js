@@ -310,7 +310,8 @@ export const grain = makeShader(
   null,
   `
 vec2 hash2(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
-// Simplex noise in 2D, after the published skewed-grid construction.
+// Simplex noise in 2D from webgl-noise: Copyright (C) 2011 Ashima Arts, MIT License,
+// https://github.com/ashima/webgl-noise (full text: vendor/adapted-code.LICENSE).
 vec3 permute(vec3 x){return mod(((x*34.0)+1.0)*x,289.0);}
 float simplex(vec2 v){
   const vec4 C=vec4(0.211324865405187,0.366025403784439,-0.577350269189626,0.024390243902439);

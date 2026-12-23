@@ -71,6 +71,12 @@ void main(void) {
         }
       };
       for (const s of SNIPPETS) attempt(s.id, '/*{"ISFVSN":"2"}*/\n' + snippetText(s.id) + '\nvoid main() { gl_FragColor = vec4(1.0); }');
+      const { CHAIN_STARTERS, chainHelp } = await import('/chain-code.js');
+      for (const [id, { source }] of Object.entries(CHAIN_STARTERS)) attempt(id, source);
+      for (const { kind, text } of chainHelp()) {
+        const name = text.split('(')[0];
+        attempt(name, kind === 'source' ? name + '()' : 'osc().' + name + (kind === 'mix' || kind === 'bend' ? '(noise(4))' : '()'));
+      }
       attempt('sandbox', toIsf(sandbox));
       attempt('bonzomatic', toIsf(bonzomatic));
       return out;
@@ -131,6 +137,28 @@ void main(void) {
     await p.keyboard.press('Alt+ArrowUp');
     assert.match(await s('source').inputValue(), /green, 0\.51,/);
     if (process.env.EIDOLARIUM_SHOTS) await p.locator('.ws-inspector').screenshot({ path: process.env.EIDOLARIUM_SHOTS + '/shader-editor.png' });
+
+    // Chained code plays from its own text, with its knob as a control.
+    await s('source').fill('let glow = solid(0, knob("Glow", 0.2), 1)\nosc().mult(solid()).add(glow).out()');
+    await s('inputs').getByLabel('Glow').waitFor();
+    assert.match(await s('source').inputValue(), /^let glow/);
+    const tint = async (test) => {
+      const end = Date.now() + 10000;
+      let rgb;
+      while (!test((rgb = await middle('[data-w="canvas"]')))) {
+        assert.ok(Date.now() < end, String(rgb));
+        await p.waitForTimeout(100);
+      }
+    };
+    await tint(([r, g, b]) => r < 20 && g > 35 && g < 80 && b > 200);
+    await s('inputs').getByLabel('Glow').fill('0.9');
+    await s('inputs').getByLabel('Glow').press('Tab');
+    await tint(([, g]) => g > 180);
+    await s('source').fill('osc()\n  .spin(2)');
+    await p.locator('.sh-problems button', { hasText: 'Line 2: There is no step called spin.' }).waitFor();
+    await s('source').fill(counting('0.51'));
+    await s('apply').click();
+    await tint(([r]) => r > 200);
 
     // Live, then an edit that goes straight to the program.
     await settled();
