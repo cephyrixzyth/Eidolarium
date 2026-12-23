@@ -105,6 +105,8 @@ export function routeCommand(cmd, api) {
     case 'nudge':
       if (!api.nudge) return 'Unknown command.';
       return api.nudge(cmd.dx, cmd.dy, cmd.px, cmd.corner ?? null);
+    case 'mapping':
+      return api.mapping ? api.mapping(cmd) : 'Unknown command.';
     case 'beat':
       if (!api.beat) return 'Unknown command.';
       api.beat(Number.isInteger(cmd.beat) ? cmd.beat : null);
