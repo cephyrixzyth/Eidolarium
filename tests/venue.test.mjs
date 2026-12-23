@@ -4,7 +4,8 @@ import { defaultPlan, projectorImage } from '../plan-model.js';
 import * as M from '../venue-model.js';
 import { buildList, legendOf, cellColour, standardView } from '../venue-scene.js';
 import { viewPoint, viewRay, orbitCamera, viewMatrix, packList, unpackList } from '../venue-view.js';
-import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines } from '../venue-files.js';
+import fs from 'node:fs';
+import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines, wrapText } from '../venue-files.js';
 import { CATALOGUE, readOwn, searchCatalogue, figuresOf } from '../projector-catalogue.js';
 import { sealRoom, snapshotPage } from '../venue-snapshot.js';
 
@@ -349,4 +350,45 @@ test('the client page holds the room, and a password hides it', async () => {
   const base = await crypto.subtle.importKey('raw', Buffer.from('pw'), 'PBKDF2', false, ['deriveKey']), key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: from(sealed.salt), iterations: sealed.rounds }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: from(sealed.iv) }, key, from(sealed.data));
   assert.deepEqual(JSON.parse(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text()), room);
+});
+
+test('PDF: words are read with their place, also with the fonts a browser packs', async () => {
+  const own = await readPdfPage(writePdf([{ title: 'Größe (1) \\', pictures: [], text: [{ x: 15, y: 40, text: '5 € – x' }] }]));
+  const words = own.shapes.filter((s) => s.text).map((s) => s.text);
+  assert.deepEqual(words.slice(0, 2), ['Größe (1) \\', '5 € – x']);
+  const page = await readPdfPage(new Uint8Array(fs.readFileSync(new URL('./fixtures/plan-text.pdf', import.meta.url))));
+  const said = page.shapes.filter((s) => s.text);
+  assert.equal(said[0].text, 'Hall plan 12.5 m');
+  assert.equal(said.slice(1, 18).map((s) => s.text).join(''), 'Größe:Bühne→10×6m');
+  near(said[0].width, 7.06, 0.01);
+  const door = said.find((s) => s.text === 'Door left');
+  assert.ok(Math.abs(door.at[0]) < 1e-6 && door.at[1] < 0, 'turned to read upwards');
+});
+
+test('several of one thing: row, ring, fan and stack', () => {
+  const o = M.newThing('projector', [], { name: 'Dome 1', pos: [0, 2, 5], turn: [0, -10, 0] }), at = (l) => l.map((x) => x.pos.map((n) => Math.round(n * 100) / 100));
+  assert.deepEqual(at(M.repeatThing(o, [o], 'row', 3, 1.5)), [[1.5, 2, 5], [3, 2, 5]]);
+  assert.deepEqual(at(M.repeatThing(o, [o], 'stack', 2, 0.5)), [[0, 2.5, 5]]);
+  const ring = M.repeatThing(o, [o], 'ring', 4, 0);
+  assert.deepEqual(ring.map((x) => x.name), ['Dome 2', 'Dome 3', 'Dome 4']);
+  assert.equal(new Set([o, ...ring].map((x) => x.id)).size, 4);
+  // Each looks at the middle as the first one does.
+  for (const x of [o, ...ring]) {
+    const f = M.frameOf(x), m = M.toLocal(f, [0, x.pos[1], 0]);
+    near(m[0], 0, 1e-9);
+    assert.ok(m[2] < 0);
+    near(Math.hypot(x.pos[0], x.pos[2]), 5, 1e-9);
+  }
+  assert.deepEqual(M.repeatThing(o, [o], 'fan', 3, 20).map((x) => x.turn[0]), [20, 40]);
+  const share = M.sharedSettings({ ...o, lumens: 9000 });
+  assert.ok(share.lumens === 9000 && !('pos' in share) && !('name' in share));
+});
+
+test('the study keeps the order of its pages and your own text', () => {
+  const v = M.defaultVenue();
+  v.study = { ...v.study, pages: ['light', 'notes', 'cover', 'light', 'x'], notes: 'Load in at 8' };
+  const s = M.validateVenue(v).study;
+  assert.deepEqual([s.pages, s.heading, s.notes], [['light', 'notes', 'cover'], 'Notes', 'Load in at 8']);
+  assert.deepEqual(wrapText('one two three\n\nabcdefghij', 7), ['one two', 'three', '', 'abcdefg', 'hij']);
+  assert.deepEqual(wrapText('', 7), []);
 });

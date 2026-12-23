@@ -11,7 +11,7 @@ Plan is part of the full view. If you do not see it, choose **Full view** at the
 - **Add…** puts an object in the room. **Model file…** adds a GLB, OBJ, STL or PLY model; choose its units first.
 - **Start from a rider or the flat sum** reads a list of equipment, one item on each line, such as `2x 12k WUXGA projectors at 9 m`, `Screen 8 x 4.5 m`, `12 m truss at 5 m` or `8 moving heads`. It is a first guess, so check the sizes and places.
 - **Start from Plan the rig** copies the flat sum on the [Projection page](projection-calibration.md#plan-the-rig).
-- **Floor plan** lays a picture, a PDF page or a DXF drawing under the room. A DXF usually says how large it is. For the others, choose **Set the scale from two spots**, click two spots and type their distance. PDF text is left out, and a PDF that only holds a scan must hold it as a JPEG.
+- **Floor plan** lays a picture, a PDF page or a DXF drawing under the room. A DXF usually says how large it is. For the others, choose **Set the scale from two spots**, click two spots and type their distance. Text in a PDF is drawn in this computer's own letters. A PDF that only holds a scan must hold it as a JPEG.
 
 ## Move around
 
@@ -41,6 +41,7 @@ A screen or LED wall can show what a camera in the room sees. A moving light can
 ## Hand it over
 
 - **Flythrough**: save places to look from, play them, and make a WebM video. Chrome or Edge is needed for the video.
-- **Lists and study**: CSV lists of projectors and LED walls, which also come back in; pictures of every view; and a PDF with a title block and the pages you choose.
+- **Several of it**, under an object's name, repeats it in a row, one above the other, in a fan on the spot or in a ring round the room's middle, for example eight projectors round a dome. **Give its settings to all of this kind** then keeps lens, resolution and the rest the same on all of them.
+- **Lists and study**: CSV lists of projectors and LED walls, which also come back in; pictures of every view; and a PDF with a title block, the pages you choose in the order you choose, and a page of your own text.
 - **To the show**: gives each projector its own output, with its part of the screen, its corners and its blends. It replaces the outputs on the Projection page, and Undo there brings them back. It works for flat screens.
 - **Client page**: one read-only web page file with the layers that show now. A password encrypts it. Anyone with the file and the password can open it, so send a new file when the plan changes; an old file cannot be called back.
