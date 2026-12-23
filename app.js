@@ -37,7 +37,7 @@ import { carryLanes, createMarkWatch, findMark, laneValue, layoutLanes } from '.
 import { createCueSounds } from './cue-sounds.js';
 import { audioOutputs } from './metronome.js';
 import { cueStarts, mountCueTimeline } from './cue-timeline.js';
-import { jumpNavigation, nextNavigation, startNavigation } from './cue-navigation.js';
+import { moveNavigation, jumpNavigation, nextNavigation, startNavigation } from './cue-navigation.js';
 import {
   createIdleWatch, createInterval, createJumpCounter, cueSpan, defaultFlow, endOfCue, followMoves, groupOf, inFlow, isGrouped, locateSong,
   packFlow, runDelay, skipper, songAt, songsOf,
@@ -60,6 +60,7 @@ import {
   storeClip,
   storeMedia,
   storeSound,
+  uploading,
 } from './media-assets.js';
 import { coerceParam, createLiveParams, flatParams, fromUnitParam, unitParam } from './scene-params.js';
 import { mountSceneParams } from './scene-params-ui.js';
@@ -176,6 +177,8 @@ import { ACTIONS as KEY_ACTIONS, keyLabel, typingTarget } from './settings.js';
 import { createCueHistory } from './cue-history.js';
 import { personalKey } from './account-client.js';
 import { mountAccount } from './account.js';
+import { keepFocus } from './live-ui.js';
+import { merge3, mergeCues, same } from './show-merge.js';
 
 const $ = (id) => document.getElementById(id);
 // With sign-in on, each person's in-browser copy is kept apart on a shared computer.
@@ -224,6 +227,7 @@ const state = {
   blackout: false,
   playing: true,
 };
+let account = null; // My shows (account.js), once somebody is signed in
 let planUi = null,
   venueUi = null;
 let notesUi = null;
@@ -1073,6 +1077,7 @@ function changed({ live = false } = {}) {
   laid = null;
   if (cueHistory.track(state.cues)) syncUndo();
   autosave.touch();
+  account?.live.changed();
   if (titleStatus.status !== 'failed') titleStatus.set('pending');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(
@@ -3085,6 +3090,133 @@ function applyShow(show) {
   // Tells automation (tools/run-through.cjs) that another show is open now.
   document.documentElement.dataset.show = String(Number(document.documentElement.dataset.show || 0) + 1);
 }
+// ── Editing a show together (live-show.js) ──
+// What to redraw when others changed one part of the show. Cues, scenes and the
+// projection have more to them and are in takeShared().
+const SHARED_PARTS = {
+  name: (v) => {
+    $('show-name').value = v;
+    syncName();
+  },
+  fade: (v) => ($('fade').value = v),
+  cueOrder: (v) => ($('cue-order').value = v),
+  clockOrigin: () => showClock.restore(),
+  clipGrid: () => (clipPlayer.sync(state.clipGrid), clipUi?.render()),
+  notes: () => (notesUi?.render(), showSceneNote(), showOutputNotes()),
+  audioTriggers: () => triggersUi?.render(),
+  nowPlaying: () => nowPlayingUi?.render(),
+  surfaces: () => surfaceUi?.render(),
+  sequencer: () => seqUi?.render(),
+  moves: () => movesUi?.render(),
+  overlays: () => overlaysUi?.render(),
+  mediaCredits: () => creditsUi?.render(),
+  aiPictures: () => aiPicturesUi?.render(),
+  dataSources: () => (followSources(), dataUi?.render()),
+  scripts: () => scriptsUi?.render(), // A script never starts because somebody else wrote it.
+  sceneParams: () => sceneParamsUi?.render(),
+  animations: () => sceneParamsUi?.render(),
+  plan: () => planUi?.render(),
+  venue: () => venueUi?.reload(),
+  flow: () => flowUi?.render(),
+  schedule: () => scheduleUi?.render(),
+};
+// Puts a version of this show that others changed in place without stopping the
+// picture: only what differs from `before` is replaced, and the running cue goes
+// on from its new place in the list (cueNow). False when the show moved on here.
+async function takeShared(raw, cueNow, before) {
+  const was = JSON.stringify(before);
+  const old = JSON.parse(was);
+  const known = new Map(state.assets.map((a) => [a.id, a]));
+  const show = await readShow(JSON.stringify(raw), {
+    reuse(asset) {
+      const a = known.get(asset.id);
+      return a && same(packAsset(a), asset) ? a : null;
+    },
+  });
+  if (JSON.stringify(showObject()) !== was) return false;
+  const keys = [...new Set([...Object.keys(old), ...Object.keys(raw)])].filter((k) => !same(old[k], raw[k]));
+  const differs = (k) => keys.includes(k);
+  // A part this studio does not know how to replace while running: open the show anew.
+  if (keys.some((k) => !Object.hasOwn(SHARED_PARTS, k) && !['cues', 'assets', 'projection'].includes(k))) {
+    applyShow(show);
+    changed();
+    return true;
+  }
+  for (const [id, scene] of show.factoryScenes) if (!factoryScenes.has(id)) factoryScenes.set(id, scene);
+  if (differs('assets')) {
+    const live = known.get(state.scene);
+    state.assets = show.assets;
+    for (const a of show.assets) if (known.get(a.id) !== a) thumbCache.delete(a.id);
+    workshop?.reconcile(state.assets);
+    const now = state.assets.find((a) => a.id === state.scene);
+    if (live && !now) state.assets = [...state.assets, live]; // Still on screen here.
+    else if (now && now !== live) {
+      try {
+        mixer.take(create(now, state.resolution, state.controls), 0);
+      } catch (e) {
+        notify(now.name + ' was changed and cannot be shown here. ' + e.message);
+      }
+    }
+  }
+  for (const k of keys) {
+    if (k === 'name' || !Object.hasOwn(SHARED_PARTS, k)) continue;
+    // What is switched on at this studio stays so.
+    const armed = state[k]?.armed;
+    state[k] = armed === undefined ? show[k] : { ...show[k], armed };
+  }
+  if (differs('projection')) {
+    projection.restore(show.projection);
+    mappingHistory.rebase(mappingState(projection.serialize()), merge3);
+    syncMappingUndo();
+    outputSummary();
+  }
+  const redraw = () => {
+    if (differs('assets')) {
+      refreshFamilies();
+      renderGallery();
+      sceneParamsUi?.render();
+    }
+    for (const k of keys) SHARED_PARTS[k]?.(show[k]);
+    if (differs('cues') || differs('assets')) renderSharedCues(cueNow);
+  };
+  if (differs('cues')) {
+    state.cues = show.cues;
+    cueHistory.rebase(state.cues, (base, mine, theirs) => mergeCues(base, mine, theirs).cues);
+    syncUndo();
+    if (cueIndex >= 0) {
+      dropPrepared();
+      cueNavigation = moveNavigation(cueNavigation, cueNow);
+      if (comeBack?.cueIndex >= 0) comeBack.cueIndex = cueNow(comeBack.cueIndex);
+      if (runStart) runStart.index = Math.max(0, cueNow(runStart.index));
+      cueIndex = cueNow(cueIndex);
+      if (cueIndex < 0) {
+        stopSequence();
+        notify('The running cue was removed by somebody else. Its look stays on screen; the list has stopped.');
+      }
+    }
+  }
+  keepUsedFactoryScenes();
+  keepFocus(redraw);
+  laid = null;
+  dirty = true;
+  changed();
+  return true;
+}
+// The cue list drawn anew, with the open cue panels and the field in use as they were.
+function renderSharedCues(cueNow) {
+  const rows = [...$('cue-list').children];
+  const open = rows.flatMap((row, i) => (row.querySelector('.cue-opts:not([hidden])') ? [cueNow(i)] : []));
+  const fields = (row) => [...(row?.querySelectorAll('input, select, textarea, button') || [])];
+  const at = rows.findIndex((row) => row.contains(document.activeElement)),
+    nth = fields(rows[at]).indexOf(document.activeElement);
+  keepFocus(
+    () => {
+      renderCues();
+      for (const i of open) $('cue-list').children[i]?.querySelector('[aria-controls^="cue-opts-"]')?.click();
+    },
+    { find: () => (at < 0 ? null : fields($('cue-list').children[cueNow(at)])[nth]) },
+  );
+}
 // A look somebody shared as a link (look-link.js).
 async function openLookLink() {
   const link = location.hash;
@@ -3413,7 +3545,7 @@ function bind() {
     if (file.size > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
     await openShow(await file.text(), rev);
   });
-  mountAccount({
+  void mountAccount({
     showText: () => JSON.stringify(showObject()),
     showName: () => $('show-name').value.trim() || 'Studio session',
     async openText(text) {
@@ -3434,7 +3566,8 @@ function bind() {
         return null;
       }
     },
-  });
+    live: { show: showObject, take: takeShared, uploading, announce, playMidi: (bytes) => midi?.replay(bytes) },
+  }).then((mounted) => (account = mounted));
   const revisions = createRevisions({ store: snapshotStore, key: personalKey('eidolarium.revisions.v1') });
   const restoreRevision = async (text) => {
     const rev = ++showRevision;
@@ -3952,7 +4085,10 @@ async function start() {
         nextCue: () => jump(1),
         previousCue: () => jump(-1),
         onActivity: () => noteActivity(),
-        onMessage: (bytes) => controlMoves.hear({ type: 'midi', bytes: [...bytes].slice(0, 3) }),
+        onMessage(bytes) {
+          controlMoves.hear({ type: 'midi', bytes: [...bytes].slice(0, 3) });
+          account?.live.heardMidi(bytes);
+        },
         // A note that starts a song says so in the signal monitor.
         onNote(note) {
           const k = songsOf(state.cues).findIndex((s) => s.note === note);
