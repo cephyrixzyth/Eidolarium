@@ -78,6 +78,13 @@ REMOTE_FILES = {
     "control-surface.css": "text/css",
     "control-surface.js": "text/javascript",
     "surface-view.js": "text/javascript",
+    "xr-remote.js": "text/javascript",
+    "xr-stage.js": "text/javascript",
+    "xr-intents.js": "text/javascript",
+    "xr-controls.js": "text/javascript",
+    "xr-hands.js": "text/javascript",
+    "xr-room.js": "text/javascript",
+    "xr-map-board.js": "text/javascript",
     "mark.svg": "image/svg+xml",
 }
 TARGET_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
@@ -184,6 +191,22 @@ def clean_command(cmd):
         if dx in (-1, 0, 1) and dy in (-1, 0, 1) and (dx or dy) and number(px) and 0 < px <= 50 \
                 and (corner is None or corner in (0, 1, 2, 3)) and not isinstance(dx, bool) and not isinstance(dy, bool):
             return {"type": "nudge", "dx": int(dx), "dy": int(dy), "px": float(px), "corner": corner}
+        return None
+    if kind == "mapping":
+        # Projection mapping from a headset: move one point of one shape (0 is the
+        # output's own corners, then its surfaces), or change what is worked on.
+        op = cmd.get("op")
+        if op in ("grid", "undo"):
+            return {"type": "mapping", "op": op}
+        if op == "raster" and isinstance(cmd.get("on"), bool):
+            return {"type": "mapping", "op": op, "on": cmd["on"]}
+        if op == "output" and cmd.get("by") in (-1, 1) and not isinstance(cmd["by"], bool):
+            return {"type": "mapping", "op": op, "by": int(cmd["by"])}
+        shape, index, x, y = cmd.get("shape"), cmd.get("index"), cmd.get("x"), cmd.get("y")
+        if op == "move" and all(isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 64 for n in (shape, index)) \
+                and number(x) and number(y) and -2 <= x <= 3 and -2 <= y <= 3:
+            return {"type": "mapping", "op": op, "shape": shape, "index": index, "x": float(x), "y": float(y),
+                    "done": cmd.get("done") is True}
         return None
     if kind == "media":
         mid, name, mime, layer = cmd.get("id"), cmd.get("name"), cmd.get("mime"), cmd.get("layer")
