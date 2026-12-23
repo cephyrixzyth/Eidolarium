@@ -55,6 +55,7 @@ import laser
 import power
 import projectors
 import ptz
+import citp
 import tally
 import watch
 from ai_bridge import Budget, chat
@@ -668,6 +669,7 @@ class Hub:
         self.hue_stream = HueStream()
         self.laser = laser.LaserOut()
         self.power = power.Power()
+        self.citp = citp.Citp(self.ask_page, lambda: self.preview)
         self.tally = tally.Tally(self.out_sock_send)
         self.dmx_sock = None
         self.dmx_sock_for = None
@@ -860,25 +862,34 @@ class Hub:
         if busy:
             return {"error": busy}, 429
         try:
-            with self.cond:
-                if not self.leader:
-                    return {"error": "No studio tab is open. Open the studio in a browser."}, 503
-                self.snapshot_seq += 1
-                qid = self.snapshot_seq
-                self.answers[qid] = None
-                self.seq += 1
-                self.commands.append((self.seq, {"type": "ask", "id": qid, "question": question}))
-                self.cond.notify_all()
-                deadline = time.monotonic() + timeout
-                while self.answers.get(qid) is None and not self.closed:
-                    left = deadline - time.monotonic()
-                    if left <= 0:
-                        break
-                    self.cond.wait(left)
-                answer = self.answers.pop(qid, None)
+            if not self.leader:
+                return {"error": "No studio tab is open. Open the studio in a browser."}, 503
+            answer = self.put_question(question, timeout)
         finally:
             self.ai_budget.leave()
         return (answer, 200) if answer is not None else ({"error": "The studio did not answer in time."}, 504)
+
+    def put_question(self, question, timeout):
+        with self.cond:
+            if not self.leader:
+                return None
+            self.snapshot_seq += 1
+            qid = self.snapshot_seq
+            self.answers[qid] = None
+            self.seq += 1
+            self.commands.append((self.seq, {"type": "ask", "id": qid, "question": question}))
+            self.cond.notify_all()
+            deadline = time.monotonic() + timeout
+            while self.answers.get(qid) is None and not self.closed:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self.cond.wait(left)
+            return self.answers.pop(qid, None)
+
+    def ask_page(self, question):
+        """A question from a desk about the show, not from an assistant."""
+        return self.put_question(question, 5) or {}
 
     def set_answer(self, qid, answer):
         with self.cond:
@@ -918,6 +929,7 @@ class Hub:
                 self.cond.notify_all()
         self.studios.changed(state)
         self.tally.update(state)
+        self.citp.update(state)
         self.video_in.on_air = not state.get("blackout") and not state.get("standby")
         target = self.osc_target()
         if target:
@@ -989,6 +1001,8 @@ class Hub:
             self.timecode_host = host if host and valid_host(host) else ""
         if isinstance(timecode, dict) or isinstance(cfg.get("desk"), dict):
             self.desk.configure(cfg.get("desk"), listen=self.timecode_in["enabled"])
+        if isinstance(cfg.get("desk"), dict):
+            self.citp.configure(cfg["desk"].get("citp"))
             self.timecode_in["error"] = self.desk.errors.get("artnet", "") if self.timecode_in["enabled"] else ""
         remote = cfg.get("remote")
         if isinstance(remote, dict):
@@ -1307,7 +1321,7 @@ class Hub:
             "laser": self.laser.info(),
             "power": self.power.info(),
             "tally": {"error": self.tally.error},
-            "desk": self.desk.info(),
+            "desk": dict(self.desk.info(), citp=self.citp.info()),
             "timecode": dict(self.timecode_in),
             "data": self.live_data.info(),
             "addresses": lan_addresses(),
@@ -1336,6 +1350,7 @@ class Hub:
         self.laser.stop()
         self.power.cancel()
         self.tally.close()
+        self.citp.close()
         self.tempo_sync.stop()
         self.video.close()
         self.stream_out.close()

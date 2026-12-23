@@ -42,7 +42,7 @@ test('the standard layout and the universes asked for', () => {
   assert.equal(standardRows(3, 10).length, 16);
   assert.equal(standardRows(3, 510).length, 3);
   assert.deepEqual(universesOf(standardRows(3, 10)), [3]);
-  assert.deepEqual(bridgeConfig({ 'desk.protocol': 'sacn' }, [3]).desk, { protocol: 'sacn', universes: [3], triggers: false, tracking: 'off' });
+  assert.deepEqual(bridgeConfig({ 'desk.protocol': 'sacn' }, [3]).desk, { protocol: 'sacn', universes: [3], triggers: false, tracking: 'off', citp: false });
 });
 
 test('records moves and plays them back in time', () => {

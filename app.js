@@ -100,6 +100,7 @@ import { createClipboard, applyCueTiming } from './clipboard.js';
 import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
+import { createDeskLibrary } from './desk-library.js';
 import { mountDepthSensors } from './depth-sensor-ui.js';
 import { mountLaser } from './laser-ui.js';
 import { mountScopes } from './scopes.js';
@@ -5001,6 +5002,24 @@ function mountConnections() {
     controlMoves.hear(cmd);
     return routeCommand(cmd, api);
   }
+  const assistant = createAssistant({ gate: aiGate, log: (text) => noticeLog.add(text), studio: assistantStudio(runBridgeCommand) });
+  const deskLibrary = createDeskLibrary({
+    list: () => ({
+      cues: state.cues.map(cueName),
+      layers: state.clipGrid.layers.map((l) => l.slots.map((a) => a?.name || '')),
+      rows: deskControl?.rows || [],
+      protocol: settings.get('desk.protocol'),
+    }),
+    async find(library, n) {
+      if (library === 0) return preview;
+      if (library === 1) {
+        const scene = sceneById(state.cues[n - 1]?.scene);
+        return scene ? sceneThumb(scene) : null;
+      }
+      const asset = state.clipGrid.layers[library - 2]?.slots[n - 1];
+      return asset ? (await prepareClip(asset))?.poster : null;
+    },
+  });
   bridge = createBridge({
     settings,
     program: preview,
@@ -5010,7 +5029,10 @@ function mountConnections() {
     onData: (values) => liveData.receive(values),
     watch: () => watchList(state.dataSources),
     onDesk: (msg) => deskControl?.receive(msg),
-    onAsk: createAssistant({ gate: aiGate, log: (text) => noticeLog.add(text), studio: assistantStudio(runBridgeCommand) }),
+    onAsk(question) {
+      if (question.kind === 'library' || question.kind === 'picture') return deskLibrary(question);
+      return assistant(question);
+    },
     // With merging on, the desk's levels for the lights' own universes are needed too.
     deskUniverses: () => [...new Set([...(deskControl?.universes || []), ...(settings.get('dmx.merge') !== 'off' ? lights?.universes || [] : [])])],
     onTempo: receiveExternalTempo,
