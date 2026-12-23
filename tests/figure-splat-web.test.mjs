@@ -144,3 +144,22 @@ test('one stream feeds every view of a page and ends with the last', async () =>
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(asked, before);
 });
+test('clicks and typing reach a page in order, however slow the launcher is', async () => {
+  const got = [];
+  let sent = 0;
+  const fetcher = async (url, options) => {
+    if (!url.endsWith('/act')) {
+      await new Promise((r) => setTimeout(r, 5));
+      return new Response('{}');
+    }
+    await new Promise((r) => setTimeout(r, sent++ ? 1 : 20)); // The first one is the slowest.
+    const { event } = JSON.parse(options.body);
+    got.push(event.text || event.type + (event.x ?? ''));
+    return new Response('{}');
+  };
+  const view = openPage(pageOf(validateWeb({ ...webDefaults, url: 'example.org' })), fetcher);
+  for (const event of [{ type: 'down' }, { type: 'move', x: 1 }, { type: 'move', x: 2 }, { type: 'up' }, { type: 'text', text: 'h' }, { type: 'text', text: 'i' }]) view.act(event);
+  await new Promise((r) => setTimeout(r, 80));
+  view.release();
+  assert.deepEqual(got, ['down', 'move2', 'up', 'h', 'i']);
+});
