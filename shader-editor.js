@@ -3,6 +3,8 @@
 // set, and the colour under the pointer in the preview.
 import { SNIPPETS, helperPlace, snippetText } from './shader-snippets.js';
 import { codeView } from './code-view.js';
+import { codeShare, takeText } from './code-share.js';
+import { signedInName } from './account-client.js';
 
 const WORDS = (
   'float int bool vec2 vec3 vec4 mat2 mat3 mat4 const return for if else while break continue void struct ' +
@@ -103,6 +105,48 @@ export function mountShaderEditor(area, { apply, canvas }) {
   (area.closest('label') || area).before(row);
   (area.closest('label') || area).after(values, list);
 
+  // While a show is edited together (live-ui.js) this text can be one that others type in too.
+  const together = node('select', { title: 'Everybody who picks the same text types in it at the same time' }),
+    togetherLabel = node('label', { hidden: true }, 'Write together ', together);
+  together.dataset.s = 'together';
+  row.append(togetherLabel);
+  let text = '', // the name of the shared text, or '' for this studio's own
+    agreed = '';
+  function fillTogether() {
+    if (text && codeShare.text(text) === undefined) text = '';
+    togetherLabel.hidden = !codeShare.active;
+    const names = codeShare.names();
+    together.replaceChildren(new Option('Off', ''), ...names.map((n) => new Option(n + '’s text', 'on:' + n)), ...(codeShare.edit ? [new Option('Share this text', 'new')] : []));
+    together.value = text ? 'on:' + text : '';
+  }
+  function hearOthers() {
+    fillTogether();
+    if (!text) return;
+    const was = area.value;
+    agreed = takeText(area, agreed, codeShare.text(text));
+    if (area.value !== was) soon();
+  }
+  function tellOthers() {
+    if (!text || area.value === agreed) return;
+    agreed = area.value;
+    codeShare.write(text, agreed);
+  }
+  together.addEventListener('change', () => {
+    const pick = together.value;
+    if (pick === 'new') {
+      text = codeShare.freeName(signedInName() || 'Shared');
+      agreed = area.value;
+      codeShare.write(text, agreed);
+    } else if (pick) {
+      text = pick.slice(3);
+      agreed = codeShare.text(text) ?? '';
+      if (area.value !== agreed) replace(0, area.value.length, agreed);
+      applyNow();
+    } else text = '';
+    fillTogether();
+  });
+  const unshare = codeShare.subscribe(hearOthers);
+
   let timer = 0,
     typing = 0,
     released = false;
@@ -122,9 +166,11 @@ export function mountShaderEditor(area, { apply, canvas }) {
   }
   const applyNow = () => {
     clearTimeout(timer);
+    tellOthers();
     apply(area.value);
   };
   const soon = () => {
+    tellOthers();
     show();
     if (!live.checked) return;
     clearTimeout(timer);
@@ -264,10 +310,12 @@ export function mountShaderEditor(area, { apply, canvas }) {
   canvas?.addEventListener('pointermove', onMove);
   canvas?.addEventListener('pointerleave', onLeave);
   look();
+  fillTogether();
   return {
     problem,
     release() {
       released = true;
+      unshare();
       clearTimeout(timer);
       stopTyping();
       canvas?.removeEventListener('pointermove', onMove);

@@ -294,6 +294,8 @@ async function serverError(response) {
   } catch {}
   return new Error(message || 'The server answered ' + response.status + '.');
 }
+/** Whether a clip named in this text is still on its way to the server. */
+export const uploading = (text) => [...uploads.keys()].some((hash) => text.includes(hash));
 export function uploadClip(hash, blob) {
   if (!serverOn() || synced.has(hash)) return Promise.resolve(false);
   if (uploads.has(hash)) return uploads.get(hash);

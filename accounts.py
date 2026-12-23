@@ -32,6 +32,8 @@ import time
 import urllib.parse
 
 import legacy
+import shared_shows
+from account_error import AccountError
 from web_guard import client_address
 
 SESSION_COOKIE = "eidolarium_session"
@@ -83,13 +85,6 @@ SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1}
 PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/eidolarium-ca.crt", legacy.OLD_CA_URL))
 PUBLIC_PREFIXES = ("/fonts/",)
 PUBLIC_API = frozenset(("/account/status", "/account/login", "/account/setup", "/account/logout"))
-
-
-class AccountError(Exception):
-    def __init__(self, message, status=400, retry_after=None):
-        super().__init__(message)
-        self.status = status
-        self.retry_after = retry_after
 
 
 def describe_wait(seconds):
@@ -244,6 +239,7 @@ class AccountStore:
         self._add_session_columns()
         self.clip_root = (pathlib.Path(tempfile.mkdtemp(prefix="eidolarium-clips-")) if self.path == ":memory:"
                           else pathlib.Path(self.path).parent / "clips")
+        self.shares = shared_shows.SharedShows(self)
         self.failures = {}
         self.fail_lock = threading.Lock()
         self.setup_code = None
@@ -268,6 +264,7 @@ class AccountStore:
             raise
 
     def close(self):
+        self.shares.live.stop()
         with self.lock:
             self.db.close()
 
@@ -322,6 +319,8 @@ class AccountStore:
             raise AccountError("No such person.", 404)
         if user["admin"] and self._q("SELECT COUNT(*) FROM users WHERE admin = 1")[0][0] <= 1:
             raise AccountError("Keep at least one administrator.", 409)
+        for show in self.shows(user):
+            self.shares.live.close(show["id"])
         self._q("DELETE FROM users WHERE id = ?", (user["id"],))
         shutil.rmtree(self.clip_root / str(user["id"]), ignore_errors=True)
 
@@ -473,17 +472,23 @@ class AccountStore:
     # Shows
 
     def shows(self, user):
-        rows = self._q("SELECT name, updated, LENGTH(body) FROM shows WHERE user_id = ? ORDER BY updated DESC", (user["id"],))
-        return [{"name": n, "updated": u, "bytes": b} for n, u, b in rows]
+        rows = self._q("SELECT id, name, updated, LENGTH(body) FROM shows WHERE user_id = ? ORDER BY updated DESC", (user["id"],))
+        return [{"id": i, "name": n, "updated": u, "bytes": b} for i, n, u, b in rows]
 
     def show(self, user, name):
+        for (show_id,) in self._q("SELECT id FROM shows WHERE user_id = ? AND name = ?", (user["id"], name)):
+            self.shares.live.flush(show_id)
         rows = self._q("SELECT body FROM shows WHERE user_id = ? AND name = ?", (user["id"], name))
         if not rows:
             raise AccountError("That show is not saved in your account.", 404)
         return rows[0][0]
 
-    def save_show(self, user, name, text, overwrite=False):
+    def save_show(self, user, name, text, overwrite=False, live=False):
+        """`live` is set when the people editing a show together save it."""
         name = valid_show(name, text)
+        if overwrite and not live:
+            for (show_id,) in self._q("SELECT id FROM shows WHERE user_id = ? AND name = ?", (user["id"], name)):
+                self.shares.refuse_live(show_id)
         with self.lock:
             existing = self.db.execute("SELECT id, LENGTH(body) FROM shows WHERE user_id = ? AND name = ?",
                                        (user["id"], name)).fetchone()
@@ -504,6 +509,8 @@ class AccountStore:
         return {"name": name, "updated": now, "bytes": len(text)}
 
     def delete_show(self, user, name):
+        for (show_id,) in self._q("SELECT id FROM shows WHERE user_id = ? AND name = ?", (user["id"], name)):
+            self.shares.live.close(show_id)
         with self.lock:
             gone = self.db.execute("DELETE FROM shows WHERE user_id = ? AND name = ?", (user["id"], name)).rowcount
         if not gone:
@@ -520,6 +527,17 @@ class AccountStore:
     def has_clip(self, user, digest):
         path = self.clip_file(user, digest)
         return bool(self._q("SELECT 1 FROM clips WHERE user_id = ? AND hash = ?", (user["id"], digest))) and path.is_file()
+
+    def readable_clip(self, user, digest):
+        """This person's own copy of a clip, or one from a show that is shared with them."""
+        path = self.clip_file(user, digest)
+        if self.has_clip(user, digest):
+            return path
+        for holder in self.shares.clip_holders(user, digest):
+            other = self.clip_root / str(holder) / digest
+            if other.is_file():
+                return other
+        return path
 
     def clips(self, user):
         rows = self._q("SELECT hash, bytes, created FROM clips WHERE user_id = ? ORDER BY created DESC", (user["id"],))
@@ -565,7 +583,7 @@ class AccountStore:
     def prune_clips(self, user, keep=()):
         """Remove this person's clips that none of their saved shows, nor `keep`, mention."""
         used = {h for h in keep if isinstance(h, str) and CLIP_HASH_RE.match(h)}
-        for (body,) in self._q("SELECT body FROM shows WHERE user_id = ?", (user["id"],)):
+        for body in self.shares.bodies(user):
             used.update(HASH_RUN_RE.findall(body))
         removed, freed = [], 0
         for clip in self.clips(user):
@@ -717,10 +735,11 @@ class AccountApi:
             if not user:
                 raise AccountError("Sign in first.", 401)
             if path == "/account/shows":
-                return self._send({"shows": store.shows(user)})
+                return self._send({"shows": store.shares.decorate(store.shows(user)), "shared": store.shares.shared_with(user)})
             if path == "/account/shows/open":
-                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-                text = store.show(user, (query.get("name") or [""])[0]).encode("utf-8")
+                show_id = self._query("id")
+                text = (store.shares.text(user, int(show_id) if show_id.isdecimal() else 0) if show_id
+                        else store.show(user, self._query("name"))).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(text)))
@@ -740,7 +759,9 @@ class AccountApi:
             if path == "/account/clips/has":
                 return self._send({"exists": store.has_clip(user, self._query("hash"))})
             if path == "/account/clips/get":
-                return self._send_clip(method, store.clip_file(user, self._query("hash")))
+                return self._send_clip(method, store.readable_clip(user, self._query("hash")))
+            if shared_shows.handle(self, method, path, user):
+                return
             raise AccountError("Not found.", 404)
         if method != "POST":
             raise AccountError("Not found.", 404)
@@ -819,6 +840,8 @@ class AccountApi:
             if isinstance(name, str) and name.lower() == user["name"].lower():
                 return self._send({"ok": True}, cookies=self._cookies("", "", 0))
             return self._send({"ok": True})
+        if shared_shows.handle(self, method, path, user):
+            return
         raise AccountError("Not found.", 404)
 
     def _query(self, key):

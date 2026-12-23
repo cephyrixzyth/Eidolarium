@@ -90,7 +90,8 @@ export function packAsset({ kind, id, name, realName, source }) {
   // A name masked on screen (clean-names.js) is saved as it was.
   return { kind, id, name: realName ?? name, source };
 }
-export async function readShow(text) {
+/** `reuse(asset)` may give back a scene that was read before. */
+export async function readShow(text, { reuse = () => null } = {}) {
   if (text.length > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
   const data = JSON.parse(text);
   if (!isFormat(data?.format, 'eidolarium') || data.version !== 1)
@@ -163,7 +164,7 @@ export async function readShow(text) {
     for (const id of factoryIds) factoryScenes.set(id, await loadPresetScene(id));
   }
   const assets = [];
-  for (const asset of data.assets) assets.push(await imported(asset));
+  for (const asset of data.assets) assets.push(reuse(asset) || (await imported(asset)));
   return {
     name: data.name.trim(),
     resolution: data.resolution,

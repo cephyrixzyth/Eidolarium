@@ -305,6 +305,8 @@ def main():
             kiosk.stop()
         if hub is not None:
             hub.close()
+        if accounts is not None:
+            accounts.close()  # Writes down shows that are being edited together.
     return 0
 
 if __name__=="__main__":

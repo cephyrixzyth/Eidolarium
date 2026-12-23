@@ -157,3 +157,183 @@
 .account-devices > button {
   margin-top: 10px;
 }
+.account-share {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 4px;
+}
+.account-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.account-share-row > span {
+  min-width: 120px;
+}
+.account-share[hidden] {
+  display: none;
+}
+.account-dialog select {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--ink);
+  font: 13px var(--font);
+}
+/* Editing together (live-ui.js). --who is a person's colour. */
+.live-people {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--input);
+  color: var(--ink);
+  cursor: pointer;
+}
+.live-people[hidden] {
+  display: none;
+}
+.live-people.waiting {
+  border-color: #e59a8c;
+}
+.live-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.live-chip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--who);
+  color: #17130c;
+  font: 700 10px/1 var(--font);
+}
+.live-panel {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+.live-panel[hidden] {
+  display: none;
+}
+.live-panel h2 {
+  margin: 0 0 4px;
+  font: 400 20px/1.2 var(--serif);
+}
+.live-panel button {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--ink);
+  font: 13px var(--font);
+  cursor: pointer;
+}
+.live-note,
+.live-panel small {
+  color: var(--muted);
+}
+.live-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+}
+.live-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.live-list li > span:nth-child(2) {
+  flex: 1;
+}
+.live-list small {
+  display: block;
+}
+.live-holds {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.live-holds div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.live-midi {
+  display: block;
+  margin-bottom: 12px;
+}
+.live-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+  pointer-events: none;
+}
+.live-box {
+  position: absolute;
+  border: 2px solid var(--who);
+  border-radius: 6px;
+}
+.live-box span,
+.live-arrow span {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  padding: 1px 6px;
+  border-radius: 4px 4px 4px 0;
+  background: var(--who);
+  color: #17130c;
+  font: 600 11px/1.4 var(--font);
+  white-space: nowrap;
+}
+.live-arrow {
+  position: absolute;
+  width: 14px;
+  height: 18px;
+  transition:
+    left 0.12s linear,
+    top 0.12s linear;
+}
+.live-arrow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--who);
+  clip-path: polygon(0 0, 100% 62%, 45% 66%, 20% 100%);
+}
+.live-arrow span {
+  left: 12px;
+  top: 14px;
+  bottom: auto;
+  border-radius: 0 4px 4px 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-arrow {
+    transition: none;
+  }
+}
