@@ -35,6 +35,8 @@ test('launcher serves runtime assets and refuses everything else', { skip: !pyth
       '/',
       '/index.html',
       '/app.js',
+      '/vendor/three-0.188.0.min.js',
+      '/vendor/draco/draco_decoder.wasm',
       '/receiver.html',
       '/factory-milk-decks.json',
       '/docs/milk-lab.md',
@@ -45,6 +47,7 @@ test('launcher serves runtime assets and refuses everything else', { skip: !pyth
       '/vendor/mediapipe/vision_bundle.mjs',
       '/vendor/mediapipe/vision_wasm_internal.wasm',
       '/vendor/mediapipe/selfie_segmenter.tflite',
+      '/vendor/tesseract/eng.traineddata.gz',
       '/evidence/ember-arc-renderers.png',
       '/index.html?v=1',
     ];

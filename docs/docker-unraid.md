@@ -111,6 +111,17 @@ What works from Docker on Linux: DMX over Art-Net and sACN, OSC in and out, PJ-L
 
 The workstation launcher takes `--bridge-lan` (with `--accounts` and `--host 0.0.0.0`) for the same mode.
 
+### Web pages in Docker
+
+The image has no browser, so [web page layers](workshop.md#web-pages) need one in a container of its own beside it, for example [chromedp/headless-shell](https://hub.docker.com/r/chromedp/headless-shell):
+
+```
+docker run -d --name eidolarium-browser --restart unless-stopped --shm-size 1g \
+  -p 127.0.0.1:9222:9222 chromedp/headless-shell:stable
+```
+
+Then add `-e EIDOLARIUM_BROWSER_URL=http://127.0.0.1:9222` to Eidolarium (with host networking, as above). Keep the port on `127.0.0.1`: whoever reaches it controls that browser. Each account has its own sign-ins on pages, kept until the browser is no longer in use. Addresses on the server itself (`localhost`, `127.0.0.1`) are refused for people on other computers; use the server's network address.
+
 ## HTTPS through a reverse proxy
 
 Leave `EIDOLARIUM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. With sign-in on, raise the proxy's upload limit so video clips can reach the server: in Nginx Proxy Manager add `client_max_body_size 2048m;` under the host's **Advanced** tab. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
