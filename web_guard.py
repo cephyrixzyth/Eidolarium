@@ -7,9 +7,9 @@ import urllib.parse
 BASELINE_HEADERS = (
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "strict-origin-when-cross-origin"),
-    # The studio uses the camera, microphone, MIDI, screens and motion sensors;
-    # only what no page needs is switched off.
-    ("Permissions-Policy", "geolocation=(), payment=(), usb=()"),
+    # The studio uses the camera, microphone, MIDI, screens, motion sensors and
+    # USB (a Helios laser DAC); only what no page needs is switched off.
+    ("Permissions-Policy", "geolocation=(), payment=(), usb=(self)"),
 )
 
 
