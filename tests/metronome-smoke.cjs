@@ -33,7 +33,12 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.locator('#metronome').click();
     assert.equal(await p.getAttribute('#metronome', 'aria-pressed'), 'true');
     await p.locator('#beat-sync').click();
-    await p.waitForFunction(() => window.clicks.length >= 3, null, { timeout: 10000 });
+    // A downbeat comes once a bar, and a slow computer can miss one, so wait for both kinds of click.
+    await p.waitForFunction(
+      () => window.clicks.some((c) => c.hz === 1760) && window.clicks.some((c) => c.hz !== 1760),
+      null,
+      { timeout: 30000 },
+    );
     // Just after a sync the phrase counter is near the start of bar 1.
     const step = Number(await p.getAttribute('#phrase-counter', 'data-step'));
     assert.ok(step >= 1 && step <= 16, 'phrase step ' + step);
