@@ -362,3 +362,77 @@
   background: var(--accent);
   border-color: var(--accent);
 }
+/* The laser panel (laser-ui.js), its stop banner over every page, and the arming dialog. */
+.laser-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  margin-top: 10px;
+}
+@media (max-width: 860px) {
+  .laser-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.laser-view {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  touch-action: none;
+}
+.laser-stop {
+  background: #b3261e;
+  border: 1px solid #ff9d94;
+  color: #fff;
+  font-weight: 700;
+}
+.laser-stop:disabled {
+  opacity: 0.45;
+}
+.laser-banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px 8px 16px;
+  border: 2px solid #ff9d94;
+  border-radius: 8px;
+  background: #2a0f0c;
+  color: #fff;
+}
+.laser-banner[hidden] {
+  display: none;
+}
+.laser-dialog {
+  max-width: 520px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px;
+  background: var(--panel, #191c18);
+  color: inherit;
+}
+.laser-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+.laser-dialog .cx-toolbar {
+  margin-top: 14px;
+}
+.laser-stop {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 6px;
+}
+#laser-host,
+#laser-text,
+#settings-depth-sensors input[type='number'] {
+  padding: 7px 9px;
+  border: 1px solid #42483f;
+  border-radius: 5px;
+  background: var(--input);
+}

@@ -35,7 +35,7 @@ ACTIONS = [
     "togglePlay", "blackout", "fadeBlack", "freeze", "nextCue", "cutCue", "prevCue", "nextSong", "prevSong",
     "nextScene", "prevScene", "randomScene", "speedUp", "speedDown", "speedReset",
     "dimUp", "dimDown", "tap", "autopilot", "strobe", "xfadeAuto", "swapAB",
-    "textNext", "textPrev", "textClear", "fxReset", "still", "record",
+    "textNext", "textPrev", "textClear", "fxReset", "laserStop", "still", "record",
 ]
 # [id, label, min, max], matching TARGETS in performance-model.js.
 CONTROLS = [
@@ -83,7 +83,7 @@ TOOLS = [
         "title": "Run a studio action",
         "description": "Press a studio button: playback (togglePlay, freeze), blackout and fades, cue and scene "
         "stepping, speed and dimmer nudges, tap tempo, autopilot, strobe, the A/B crossfade (xfadeAuto, swapAB), "
-        "text overlay lines, resetting master effects, saving a still or starting and stopping a recording.",
+        "text overlay lines, resetting master effects, stopping the laser, saving a still or starting and stopping a recording.",
         "inputSchema": _schema({"action": {"type": "string", "enum": ACTIONS}}, ["action"]),
     },
     {

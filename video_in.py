@@ -13,7 +13,7 @@ import threading
 import time
 from collections import deque
 
-from video_out import NdiVideoFrame, ndi_library_candidates
+from video_out import NdiTally, NdiVideoFrame, ndi_library_candidates
 
 NDI_FRAME_NONE = 0
 NDI_FRAME_VIDEO = 1
@@ -87,6 +87,10 @@ def load_ndi_receive():
             lib.NDIlib_recv_free_video_v2.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiVideoFrame)]
         except AttributeError:
             continue
+        set_tally = getattr(lib, "NDIlib_recv_set_tally", None)
+        if set_tally is not None:
+            set_tally.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiTally)]
+            set_tally.restype = ctypes.c_bool
         free_audio = getattr(lib, "NDIlib_recv_free_audio_v2", None)
         if free_audio is not None:
             free_audio.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiAudioFrame)]
@@ -139,6 +143,8 @@ class NdiInput:
         self.wanted = 0.0
         self.thread = None
         self.closed = False
+        # Whether the audience can see this source now, for the red light on the camera.
+        self.on_air = False
 
     def available(self):
         with self.lock:
@@ -243,6 +249,8 @@ class NdiInput:
 
     def _loop(self):
         lib, recv, watching = self.lib, None, None
+        told = None
+        set_tally = None if self.audio else getattr(lib, "NDIlib_recv_set_tally", None)
         try:
             while not self.closed:
                 with self.lock:
@@ -258,7 +266,7 @@ class NdiInput:
                     create = NdiRecvCreate(NdiSource(want[0].encode("utf-8"), None), NDI_COLOR_RGBX_RGBA,
                                            bandwidth, False, b"Eidolarium")
                     recv = lib.NDIlib_recv_create_v3(ctypes.byref(create))
-                    watching = want
+                    watching, told = want, None
                     if not recv:
                         self.error = "NDI could not receive " + want[0] + "."
                         with self.lock:
@@ -266,6 +274,10 @@ class NdiInput:
                         watching = None
                         continue
                     self.error = ""
+                on_air = self.on_air and not want[1]
+                if set_tally and on_air != told:
+                    told = on_air
+                    set_tally(recv, ctypes.byref(NdiTally(on_air, False)))
                 frame = self._capture(lib, recv)
                 if frame is None:
                     continue

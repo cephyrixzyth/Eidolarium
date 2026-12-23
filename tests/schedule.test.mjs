@@ -129,3 +129,13 @@ test('proof of play as CSV', () => {
   assert.match(row, /,60,"A, B",,1,'=1\+1,Tidal,,/);
   assert.match(row, /^2026-01-0\dT\d\d:[03]0:00[+-]\d\d:\d\d/);
 });
+
+test('a shutdown closes the day, and one that was slept through only closes the show', () => {
+  const schedule = validateSchedule({ rows: [{ days: [], when: '18:00', action: 'start' }, { days: [], when: '23:00', action: 'shutdown' }] });
+  const at = (h, m = 0) => new Date(2026, 5, 10, h, m).getTime();
+  assert.equal(catchUp(schedule, at(20)).action, 'start');
+  assert.equal(catchUp(schedule, at(23, 30)), null);
+  const clock = createScheduleClock(at(22, 59));
+  assert.deepEqual(clock.tick(schedule, at(23, 0)).map((o) => o.action), ['shutdown']);
+  assert.deepEqual(createScheduleClock(at(22)).tick(schedule, at(23, 30)).map((o) => o.action), ['stop']);
+});

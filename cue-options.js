@@ -6,6 +6,7 @@ import { ADVANCE, CURVES, TRANSITIONS } from './cue-timing.js';
 import { GL_TRANSITION_NAMES } from './gl-transition-names.js';
 import { MAX_SENDS, parseSendText, sendText } from './show-control.js';
 import { pickCueTiming } from './clipboard.js';
+import { cueOutputRows } from './output-cues.js';
 import { SONG_ENDS } from './show-flow.js';
 
 let ids = 0;
@@ -25,9 +26,9 @@ function select(options, value) {
 }
 
 const customised = (cue) =>
-  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined || cue.group || cue.skip || cue.song || cue.bpm || cue.sound;
+  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined || cue.group || cue.skip || cue.song || cue.bpm || cue.sound || cue.outputs;
 
-export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null, onFlow = () => {}, onSound = null }) {
+export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null, onFlow = () => {}, onSound = null, scenes = () => [] }) {
   const panelId = 'cue-opts-' + ++ids;
   const button = document.createElement('button');
   button.type = 'button';
@@ -342,6 +343,13 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
       num('Fade out s', 'fadeOut', 0.5, 60, 0.1), check('Repeat', 'loop'), check('Play on under the next cues', 'carry'));
   };
   renderSound();
+  // A div, not a label: a click between the rows must not open the first one.
+  const outputsField = document.createElement('div');
+  outputsField.className = 'cue-opt';
+  outputsField.append(
+    Object.assign(document.createElement('span'), { textContent: 'Single outputs', title: 'These projectors and screens show something else than the program in this cue. The others follow the program.' }),
+    cueOutputRows(cue, { scenes, onChange: done, label: 'Cue ' + (index + 1) + ' ' }),
+  );
   panel.append(
     field('Fade time', n(fade, 's')),
     field('Fade curve', curve),
@@ -358,6 +366,7 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
     field('Trigger only', Object.assign(document.createElement('span'), { className: 'cue-opt-unit' })),
     field('Send on take', sends),
     field('Sound', soundBox),
+    outputsField,
   );
   const trig = panel.querySelectorAll('.cue-opt-unit');
   trig[trig.length - 1].append(keep, ' Keep the current look (only send)');

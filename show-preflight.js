@@ -1,3 +1,4 @@
+import { cueScenes } from './cue-outputs.js';
 import { inFlow } from './show-flow.js';
 
 // Show preflight: a quick check before the doors open. Each result is
@@ -41,7 +42,7 @@ export function cueScheduleCheck(cues, { showFade = 0, sceneExists = () => true 
   cues.forEach((cue, i) => {
     const fade = cue.fade ?? showFade;
     const mode = cue.advance || 'timer';
-    if (!sceneExists(cue.scene)) missing.push(i + 1);
+    if (!cueScenes([cue]).every(sceneExists)) missing.push(i + 1);
     if (mode === 'timer' && cue.seconds < fade)
       problems.push('cue ' + (i + 1) + ' holds ' + cue.seconds + ' s but fades for ' + fade + ' s');
     if (waitsAt < 0 && inFlow(cues, i)) {
@@ -66,7 +67,7 @@ export function cueScheduleCheck(cues, { showFade = 0, sceneExists = () => true 
   return { state: 'ready', message: run + (manual ? ' ' + manual + ' cue(s) wait for Go.' : '') };
 }
 
-const SOURCE_NAMES = { midi: 'MIDI clock', link: 'Ableton Link', djlink: 'Pioneer Pro DJ Link' };
+const SOURCE_NAMES = { midi: 'MIDI clock', link: 'Ableton Link', djlink: 'Pioneer Pro DJ Link', stagelinq: 'Denon StagelinQ' };
 
 // Whether the chosen tempo source is actually arriving, and what that means
 // for Go when takes wait for the beat or bar.

@@ -229,6 +229,8 @@ def main():
         help="Start only when this signed player is exactly as it was signed (tools/build-player.py --sign).")
     parser.add_argument("--update", action="store_true", help="Update a portable copy to the newest release now, and exit.")
     parser.add_argument("--undo-update", action="store_true", help="Go back to the version before the last update, and exit.")
+    parser.add_argument("--allow-shutdown", action="store_true",
+        help="Let the show schedule shut this computer down, after a minute in which it can be called off.")
     parser.add_argument("--start-at-login", action="store_true",
         help="From now on, start with these same options when you sign in to this computer.")
     parser.add_argument("--no-start-at-login", action="store_true", help="Stop starting when you sign in, and exit.")
@@ -339,6 +341,7 @@ def main():
         hub.boot_show = boot_show
         hub.updates = updates
         hub.restart = lambda: stop(restart=True)
+        hub.power.allowed = args.allow_shutdown and not args.bridge_lan
         # With sign-in on, phones sign in to the remote with an account, not the PIN.
         hub.accounts = accounts
     kiosk = None

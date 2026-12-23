@@ -12,6 +12,7 @@ function make(tag, props = {}, ...kids) {
 const label = (text, control, after = '') => make('label', {}, text ? text + ' ' : '', control, after ? ' ' + after : '');
 const time = (at) => new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+const ends = (action) => action === 'stop' || action === 'shutdown';
 export function mountSchedule(host, { get, changed, names, armed, setArmed, logging, setLogging, playLog, ready, run, download, notify }) {
   const arm = make('input', { id: 'schedule-armed', type: 'checkbox' });
   const next = make('p', { id: 'schedule-next', className: 'cue-note' });
@@ -143,10 +144,10 @@ export function mountSchedule(host, { get, changed, names, armed, setArmed, logg
     action.value = row.action;
     action.onchange = () => {
       row.action = action.value;
-      if (row.action === 'stop') delete row.target;
+      if (ends(row.action)) delete row.target;
       done();
     };
-    const target = make('input', { type: 'text', value: row.target || '', maxLength: 72, placeholder: row.action === 'cue' ? 'Cue 1' : 'The whole list', hidden: row.action === 'stop' });
+    const target = make('input', { type: 'text', value: row.target || '', maxLength: 72, placeholder: row.action === 'cue' ? 'Cue 1' : 'The whole list', hidden: ends(row.action) });
     target.setAttribute('list', 'schedule-targets');
     target.setAttribute('aria-label', where + ': song or cue');
     target.onchange = () => {

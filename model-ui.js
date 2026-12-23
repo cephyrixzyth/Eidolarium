@@ -3,6 +3,8 @@
 // set up a ring of dome projectors.
 import { quarterTurn, placedCorners } from './output-depth.js';
 import { defaultCamera, defaultEye, drawModel } from './model-gl.js';
+import { MIRROR_DEFAULTS, mirrorDome } from './mirror-dome.js';
+import { parseScan, scatter, SCAN_FILES, shrinkWrap } from './point-scan.js';
 import { cleanModel, domeCoverage, domeRing, extent, geometryOf, KINDS, lookAt, LOOKS, MAPS, MAX_PAIRS, newModel, packModel, parseModel, pickPoints, seePoint, solveCamera, UNITS } from './model3d.js';
 
 const options = (list) => list.map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
@@ -15,7 +17,7 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
   section.innerHTML = `<div class="mp-heading"><h3>3D model</h3><span data-md="state"></span></div>
     <p>Give this output the shape of the real object, match a few corners, and the picture lies on it correctly. While an object is set, this output’s surfaces are not shown.</p>
     <div class="mp-options-row"><label>Object<select data-md="kind"><option value="">None</option>${options(KINDS)}</select></label>
-    <button type="button" data-md="load">Open a model file…</button><input type="file" data-md="file" accept=".glb,.gltf,.obj,.stl,.ply" hidden>
+    <button type="button" data-md="load">Open a model file…</button><input type="file" data-md="file" accept=".glb,.gltf,.obj,.stl,.ply,${SCAN_FILES.map((k) => '.' + k).join()}" hidden>
     <label>File units<select data-md="units">${options(UNITS)}</select></label><label>Up in the file<select data-md="up"><option value="y">Y</option><option value="z">Z</option></select></label></div>
     <div data-md="edit" hidden>
       <div class="mp-options-row">${number('w', 'Width m', 0.001, 5000, 'any')}${number('h', 'Height m', 0.001, 5000, 'any')}${number('d', 'Depth m', 0.001, 5000, 'any')}
@@ -30,15 +32,28 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
       <ul class="mp-surface-list" data-md="pairs" aria-label="Matched corners"></ul>
       <div class="mp-options-row"><button type="button" data-md="remove">Remove this corner</button><button type="button" data-md="clear">Start again</button><span data-md="fit" role="status"></span></div>
     </div>
+    <details data-md="wrap" hidden><summary>Shrink-wrap a sheet onto it</summary>
+      <p>Lays a sheet over a laser scan or a complicated model, like cloth, and puts the picture on the sheet. What you lined up stays lined up.</p>
+      <div class="mp-options-row"><label>The sheet comes<select data-md="wrap-way"><option value="front">From the front</option><option value="around">From all around</option></select></label>
+      ${number('wrap-detail', 'Squares along the longer side', 8, 140, 1)}${number('wrap-holes', 'Close gaps up to (squares)', 0, 40, 1)}${number('wrap-smooth', 'Smoothing', 0, 10, 1)}</div>
+      <div class="mp-options-row"><button type="button" data-md="wrap-make">Wrap it</button></div></details>
     <details data-md="dome"><summary>Ring of dome projectors</summary>
       <p>Sets one output per projector, spaced evenly round the dome, and blends them. Fine-tune each one by matching corners, or with its corner pins and warp.</p>
       <div class="mp-options-row">${number('ring-count', 'Projectors', 1, 16, 1)}${number('ring-diameter', 'Dome diameter m', 1, 200, 'any')}${number('ring-height', 'Dome height m', 0.5, 200, 'any')}${number('ring-size', 'Ring diameter m', 0, 200, 'any')}
       ${number('ring-low', 'Lens above the dome’s edge m', -50, 50, 'any')}${number('ring-throw', 'Throw ratio', 0.2, 10, 'any')}${number('ring-turn', 'First projector at °', 0, 359, 1)}${number('ring-overlap', 'Overlap °', 0, 90, 1)}
       <label>Each lights<select data-md="ring-across"><option value="1">The far side</option><option value="0">Its own side</option></select></label></div>
-      <div class="mp-options-row"><button type="button" data-md="ring-make">Set up the ring</button><span data-md="ring-note" role="status"></span></div></details>`;
+      <div class="mp-options-row"><button type="button" data-md="ring-make">Set up the ring</button><span data-md="ring-note" role="status"></span></div></details>
+    <details data-md="mirror"><summary>Dome through a mirror ball</summary>
+      <p>One projector shines on a mirror ball, or a quarter of one, at the edge of the dome. This output then shows the domemaster so that it is right on the dome. All sizes are in metres; heights are measured from the edge of the dome.</p>
+      <div class="mp-options-row">${number('mir-dome', 'Dome diameter', 1, 60, 'any')}${number('mir-mirror', 'Mirror diameter', 0.1, 5, 'any')}${number('mir-at', 'Mirror stands at °, 0 is the front', 0, 359, 1)}${number('mir-away', 'Mirror to the middle of the dome', 0, 60, 'any')}${number('mir-height', 'Middle of the mirror, height', -10, 30, 'any')}
+      ${number('mir-throwFrom', 'Lens to the middle of the mirror', 0.1, 60, 'any')}${number('mir-lens', 'Lens height', -10, 30, 'any')}${number('mir-throwRatio', 'Throw ratio', 0.2, 10, 'any')}</div>
+      <div class="mp-options-row"><button type="button" data-md="mir-make">Set up the mirror</button><span data-md="mir-note" role="status"></span></div></details>`;
   root.append(section);
   const get = (k) => section.querySelector('[data-md="' + k + '"]');
   for (const [k, v] of Object.entries({ count: 6, diameter: 12, height: 6, size: 11, low: 0, throw: 0.5, turn: 0, overlap: 20 })) get('ring-' + k).value = v;
+  for (const [k, v] of Object.entries({ detail: 80, holes: 6, smooth: 1 })) get('wrap-' + k).value = v;
+  for (const [k, v] of Object.entries(MIRROR_DEFAULTS)) get('mir-' + k).value = v;
+  const scans = new WeakMap(); // stored file -> all points of the scan, while this page is open
   const view = get('view'),
     vctx = view.getContext('2d');
   const overlay = document.createElement('div');
@@ -95,14 +110,30 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
     const file = get('file').files[0];
     get('file').value = '';
     if (!file) return;
-    if (file.size > 80e6) return onStatus('That file is over 80 MB. Simplify the model first.');
+    const scan = SCAN_FILES.includes(file.name.toLowerCase().split('.').pop());
+    if (file.size > (scan ? 1.5e9 : 80e6)) return onStatus(scan ? 'That scan is over 1.5 GB. Cut out the part you need first.' : 'That file is over 80 MB. Simplify the model first.');
+    if (scan) {
+      // Scanners measure with Z up.
+      if (/\.(e57|las)$/i.test(file.name)) get('up').value = 'z';
+      onStatus('Reading ' + file.name + '…');
+      await new Promise((r) => setTimeout(r, 30));
+    }
     const o = output();
     try {
-      const raw = parseModel(file.name, new Uint8Array(await file.arrayBuffer()));
-      const packed = packModel(raw, { name: file.name, scale: Number(get('units').value), up: get('up').value });
+      const bytes = new Uint8Array(await file.arrayBuffer()),
+        raw = scan ? parseScan(file.name, bytes) : parseModel(file.name, bytes),
+        scale = Number(get('units').value),
+        up = get('up').value;
+      const packed = packModel(raw, { name: file.name, scale, up });
+      if (!raw.faces.length) {
+        const all = raw.points.map((p) => (up === 'z' ? [p[0], p[2], -p[1]] : p).map((v) => v * scale)),
+          low = extent(all).low;
+        scans.set(packed, all.map((p) => p.map((v, k) => v - low[k] + packed.low[k])));
+      }
       if (output() !== o) return;
       const reach = Math.hypot(...packed.size);
       chosen = -1;
+      if (!raw.faces.length) get('wrap').open = true;
       set({ ...newModel('file'), file: packed, map: raw.uvs ? 'uv' : 'front', width: round(reach * 0.02, 4) || 0.0001, slice: undefined });
       activate();
       const [w, h] = packed.size;
@@ -350,6 +381,44 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
     onStatus('Set up ' + units.length + (units.length === 1 ? ' dome projector.' : ' dome projectors.') + ' Undo brings the old layout back.');
   };
 
+  // ---- Shrink wrap ----
+  get('wrap-make').onclick = () => {
+    const m = model(),
+      v = (k) => Number(get('wrap-' + k).value);
+    if (!m?.file) return;
+    if (['detail', 'holes', 'smooth'].some((k) => !get('wrap-' + k).checkValidity())) return onStatus('Check the numbers of the sheet.');
+    try {
+      const g = geometryOf(m),
+        points = scans.get(m.file) || (g.faces.length ? scatter(g) : g.points);
+      const mesh = shrinkWrap(points, { way: get('wrap-way').value, detail: v('detail'), holes: v('holes'), smooth: v('smooth') });
+      const file = packModel(mesh, { name: m.file.name.replace(/( \(sheet\))?$/, ' (sheet)'), still: true });
+      // The next try starts from the scan again, not from this sheet.
+      scans.set(file, points);
+      set({ file, map: 'uv' });
+      onStatus('The sheet has ' + mesh.faces.length.toLocaleString() + ' triangles. Undo brings the scan back.');
+    } catch (error) {
+      onStatus(error.message);
+    }
+  };
+
+  // ---- Dome through a mirror ball ----
+  function mirrorSetup() {
+    const fields = Object.keys(MIRROR_DEFAULTS);
+    const made = fields.every((k) => get('mir-' + k).checkValidity() && get('mir-' + k).value !== '') ? mirrorDome({ ...Object.fromEntries(fields.map((k) => [k, Number(get('mir-' + k).value)])), aspect: aspect() }) : null;
+    get('mir-make').disabled = !made;
+    get('mir-note').textContent = made ? 'The mirror can light about ' + Math.round(made.lit * 100) + '% of the dome.' : 'Check the numbers: the lens has to be outside the mirror, and the mirror inside the dome.';
+    return made;
+  }
+  for (const k of Object.keys(MIRROR_DEFAULTS)) get('mir-' + k).addEventListener('change', mirrorSetup);
+  get('mirror').addEventListener('toggle', mirrorSetup);
+  get('mir-make').onclick = () => {
+    const made = mirrorSetup();
+    if (!made) return;
+    chosen = -1;
+    set({ ...newModel('file'), file: packModel(made.mesh, { name: 'Mirror ball for a dome', still: true }), map: 'uv', camera: made.camera, slice: undefined });
+    onStatus('The mirror is set up. Aim the projector at it, then fine-tune with the corner pins and the warp.');
+  };
+
   function sync() {
     const m = model();
     if (seen !== output()) {
@@ -357,10 +426,12 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
       chosen = -1;
     }
     get('edit').hidden = !m;
+    if (!m) get('wrap').hidden = true;
     get('kind').value = m?.kind || '';
     get('state').textContent = !m ? '' : m.file ? m.file.name : m.camera ? 'Lined up' : 'Not lined up yet';
     draw();
     if (!m) return;
+    get('wrap').hidden = !m.file;
     const size = m.kind === 'file' ? m.file.size : m.size;
     ['w', 'h', 'd'].forEach((k, i) => (get(k).value = round(size[i], 4)));
     for (const k of ['map', 'look', 'colour', 'beats', 'shade']) get(k).value = m[k];
@@ -394,8 +465,8 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
     get('remove').disabled = chosen < 0;
     const worst = errors.length ? errors.indexOf(Math.max(...errors)) : -1;
     get('fit').textContent =
-      m.slice && !m.pairs.length
-        ? 'Placed by the dome ring.'
+      m.camera && !m.pairs.length
+        ? 'Placed by the sizes of the dome.'
         : m.pairs.length < 4
           ? 'Match ' + (4 - m.pairs.length) + ' more.'
           : errors[worst] > 12

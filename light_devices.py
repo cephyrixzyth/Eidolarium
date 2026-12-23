@@ -198,13 +198,16 @@ class Hue:
     def pair(self, host):
         """Asks the bridge for a key. Its round button must have been pressed just before."""
         try:
-            answer = self.request(host, "POST", "/api", {"devicetype": "eidolarium#studio"})
+            answer = self.request(host, "POST", "/api", {"devicetype": "eidolarium#studio", "generateclientkey": True})
             first = answer[0] if isinstance(answer, list) and answer else {}
         except (OSError, ValueError, http.client.HTTPException) as exc:
             return {"ok": False, "error": "The Hue Bridge does not answer (%s)." % exc}
         key = (first.get("success") or {}).get("username")
         if isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9-]{8,128}", key):
-            return {"ok": True, "key": key, "error": ""}
+            # The second key is for entertainment areas (hue_stream.py). Very old bridges give none.
+            client = first["success"].get("clientkey")
+            client = client if isinstance(client, str) and re.fullmatch(r"[0-9A-Fa-f]{32}", client) else ""
+            return {"ok": True, "key": key, "clientKey": client, "error": ""}
         if (first.get("error") or {}).get("type") == 101:
             return {"ok": False, "error": "Press the round button on the Hue Bridge, then try again within 30 seconds."}
         return {"ok": False, "error": "The Hue Bridge refused."}
