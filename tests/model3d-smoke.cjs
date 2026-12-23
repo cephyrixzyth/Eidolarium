@@ -167,6 +167,28 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     show = await stored();
     assert.equal(show.outputs.length, 1);
     assert.equal(show.outputs[0].model.file.name, 'plinth.obj');
+
+    // A scan of a wall with a step: opened as points, then a sheet on it.
+    let xyz = '';
+    for (let x = 0; x < 120; x++) for (let z = 0; z < 60; z++) xyz += x / 20 + ' ' + (x < 60 ? 0 : -1) + ' ' + z / 20 + '\n';
+    await p.selectOption('[data-md="units"]', '1');
+    await p.selectOption('[data-md="up"]', 'z');
+    await p.setInputFiles('[data-md="file"]', { name: 'wall.xyz', mimeType: 'text/plain', buffer: Buffer.from(xyz) });
+    await p.waitForFunction(() => document.querySelector('[data-md="state"]').textContent === 'wall.xyz');
+    await p.fill('[data-md="wrap-detail"]', '40');
+    await p.click('[data-md="wrap-make"]');
+    show = await stored();
+    assert.equal(show.outputs[0].model.file.name, 'wall.xyz (sheet)');
+    assert.ok(show.outputs[0].model.file.faces && show.outputs[0].model.map === 'uv');
+    if (process.env.EIDOLARIUM_SHOTS) await p.locator('.mp-model').screenshot({ path: process.env.EIDOLARIUM_SHOTS + '/wrap.png' });
+
+    // A dome through a mirror ball.
+    await p.click('[data-md="mirror"] summary');
+    await p.waitForFunction(() => /light about \d+% of the dome/.test(document.querySelector('[data-md="mir-note"]').textContent));
+    await p.click('[data-md="mir-make"]');
+    show = await stored();
+    assert.equal(show.outputs[0].model.file.name, 'Mirror ball for a dome');
+    if (process.env.EIDOLARIUM_SHOTS) await p.screenshot({ path: process.env.EIDOLARIUM_SHOTS + '/mirror.png' });
     assert.deepEqual(errors, []);
     console.log('3D model smoke passed');
   } finally {

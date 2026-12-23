@@ -67,7 +67,7 @@ It needs Playwright (`npm install playwright`). Without `--gpu` it draws on the 
 2. Choose what happens: start the show (or one song or cue, by name), take a cue, or close. Closing fades to black and stops the list.
 3. For sunrise and sunset, enter the place in degrees; south and west are negative.
 4. To follow a venue calendar, use **Import a calendar (ICS)**. Each event starts at its time and closes at its end. An event named like a song or cue plays that one, and any other name plays the whole list. Import the file again when the calendar changes.
-5. Set **Projectors on** to the minutes your projectors need. The ones saved under *Settings › Projectors (PJ-Link)* are switched on that long before a start with their shutters closed, opened at the start, and put in standby after closing. At 0 they are left alone.
+5. Set **Projectors on** to the minutes your projectors need. The ones saved under *Settings › Projectors* are switched on that long before a start with their shutters closed, opened at the start, and put in standby after closing. At 0 they are left alone.
 6. Tick **Run the schedule on this computer**. The times are saved with the show, but this switch belongs to the computer, so opening the show elsewhere switches nothing on.
 
 The line above the times lists what comes next. If the studio opens in the middle of a planned show, it starts at once. Keep the studio tab open and the computer awake; Eidolarium does not wake or shut down the computer. With several studio tabs, only the one in charge runs the schedule.
