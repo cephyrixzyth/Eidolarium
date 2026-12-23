@@ -302,6 +302,7 @@
     render();
     syncSurface();
     connect();
+    offerXr();
     return '';
   }
 
@@ -562,6 +563,24 @@
     b.addEventListener('click', (e) => {
       if (e.detail === 0) nudge();
     });
+  }
+  // A headset, or a phone with AR, can run and map this studio (xr-remote.js).
+  let xrReady = false;
+  async function offerXr() {
+    if (xrReady || !navigator.xr) return;
+    xrReady = true;
+    try {
+      const { mountRemoteXr } = await import('./xr-remote.js');
+      await mountRemoteXr($('xr-stage'), {
+        getState: () => state,
+        send,
+        pictureUrl: () => '/api/preview.jpg?' + authQuery() + '&t=' + Date.now(),
+        notify: toast,
+      });
+      $('xr-section').hidden = $('xr-stage').hidden;
+    } catch {
+      xrReady = false; // try again at the next sign-in
+    }
   }
   $('login').addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -69,7 +69,7 @@ jobs:
           python-version: '3.12'
       - name: Install Playwright and Chromium
         run: |
-          npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT_VERSION"
+          npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT_VERSION" iwer@2.10.0
           npx playwright install --with-deps chromium
       - name: Download the depth effect runtime
         run: python tools/fetch-depth.py --runtime-only
@@ -103,7 +103,7 @@ jobs:
             ai-pictures-smoke installs-smoke streaming-smoke linked-studios-smoke exports-smoke venue-smoke
             start-smoke nested-timelines-smoke live-show-smoke library-smoke
             hardware-smoke laser-smoke depth-sensor-smoke usb-inputs-smoke output-cues-smoke
-            models-pages-smoke ai-video-smoke hdr-smoke
+            models-pages-smoke ai-video-smoke hdr-smoke xr-room-smoke xr-remote-smoke
           )
           # Dealt out in turn, so slow neighbours land in different parts.
           # Every check runs, so one failure does not hide the next.
