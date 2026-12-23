@@ -1484,6 +1484,52 @@ button.secondary {
   color: var(--accent);
   font-size: 12px;
 }
+.cue-row.nested {
+  border-left: 3px solid #a6c7a5;
+}
+.cue-nested-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.timeline-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 15px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.timeline-bar[hidden] {
+  display: none;
+}
+.timeline-bar span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.nested-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 15px 12px;
+  display: grid;
+  gap: 6px;
+}
+.nested-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.nested-list input {
+  flex: 1 1 160px;
+  max-width: 260px;
+}
+.nested-list small {
+  flex: 1 1 200px;
+  color: var(--muted);
+}
 .cue-opts input.invalid {
   outline: 1px solid #e05a5a;
 }

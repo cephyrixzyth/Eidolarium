@@ -103,6 +103,30 @@ async function test() {
     await ben.waitForFunction(() => document.querySelectorAll('.cue-label')[2].value === '');
     assert.equal(await ben.locator('.cue-label').nth(1).inputValue(), 'Doors');
 
+    // Ana puts two cues into a nested timeline. Both open it, and Ben's change in it
+    // reaches Ana, whose place in the timeline is kept.
+    await ana.click('#nested-timelines > summary');
+    await ana.fill('#nest-from', '2');
+    await ana.fill('#nest-to', '3');
+    await ana.fill('#nest-name', 'Verse');
+    await ana.click('#nest-make');
+    await ben.waitForFunction((n) => document.querySelectorAll('.cue-row').length === n, count - 1);
+    for (const p of [ana, ben]) await p.getByRole('button', { name: 'Open the timeline of cue 2' }).click();
+    await ana.locator('.cue-row').nth(0).locator('button[aria-label^="Run from"]').click();
+    await ben.locator('.cue-row').nth(0).locator('button[aria-label$="later"]').click();
+    await ana.waitForFunction(() => document.querySelectorAll('.cue-label')[1]?.value === 'Doors');
+    assert.equal(await ana.evaluate(() => [...document.querySelectorAll('.cue-row')].findIndex((r) => r.classList.contains('active'))), 1);
+    await ben.click('#timeline-bar button');
+    // Ben unpacks it while Ana still has it open; her page stays on the timeline.
+    await ben.locator('.cue-row').nth(1).locator('.cue-opts-toggle').click();
+    await ben.getByRole('button', { name: 'Cue 2: unpack into the list' }).click();
+    await ana.waitForFunction(() => document.querySelector('#nested-list small').textContent.includes('not played yet'));
+    assert.equal(await ana.locator('.cue-row').count(), 2);
+    await ana.click('#timeline-bar button');
+    await ana.waitForFunction((n) => document.querySelectorAll('.cue-row').length === n, count);
+    await ana.locator('.cue-row').nth(2).locator('button[aria-label$="earlier"]').click();
+    await ben.waitForFunction(() => document.querySelectorAll('.cue-label')[1].value === 'Doors');
+
     // The picture stays each person's own.
     const scene = await ben.locator('#scene-name').textContent();
     await ana.evaluate(() => (location.hash = '#stage'));

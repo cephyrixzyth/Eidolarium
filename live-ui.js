@@ -17,13 +17,14 @@ export function spotOf(node, doc = document) {
   const label = node.getAttribute('aria-label');
   const tag = node.localName;
   const alike = [...home.querySelectorAll(tag)].filter((n) => !label || n.getAttribute('aria-label') === label);
-  return { in: home.id, tag, ...(label && { label: label.slice(0, 120) }), n: alike.indexOf(node) };
+  const list = home.dataset?.timeline; // Which cue list is open here (nested timelines).
+  return { in: home.id, ...(list && { list }), tag, ...(label && { label: label.slice(0, 120) }), n: alike.indexOf(node) };
 }
 export function findSpot(spot, doc = document) {
   if (!spot || typeof spot !== 'object') return null;
   if (typeof spot.id === 'string') return doc.getElementById(spot.id);
   const home = typeof spot.in === 'string' && doc.getElementById(spot.in);
-  if (!home || typeof spot.tag !== 'string' || !/^[a-z][a-z0-9-]*$/.test(spot.tag)) return null;
+  if (!home || (home.dataset?.timeline || '') !== (spot.list || '') || typeof spot.tag !== 'string' || !/^[a-z][a-z0-9-]*$/.test(spot.tag)) return null;
   return [...home.querySelectorAll(spot.tag)].filter((n) => !spot.label || n.getAttribute('aria-label') === spot.label)[spot.n] || null;
 }
 

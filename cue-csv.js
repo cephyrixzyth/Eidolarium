@@ -83,7 +83,7 @@ export function cuesFromCsv(text, current, { scenes, fallback }) {
     if (scene) cue.scene = scene.id;
     else if ((id || name) && !from) problems.push(where + 'scene "' + (name || id) + '" is not in this studio; the current scene is used.');
     else if (id || name) problems.push(where + 'scene "' + (name || id) + '" is not in this studio; the cue keeps its scene.');
-    const num = (column, key, lo, hi, { whole = false, drop = false } = {}) => {
+    const num = (column, key, lo, hi, { drop = false } = {}) => {
       const t = get(column);
       if (t === undefined) return;
       if (t === '') {
@@ -92,9 +92,10 @@ export function cuesFromCsv(text, current, { scenes, fallback }) {
       }
       const n = Number(t.replace(',', '.'));
       if (!Number.isFinite(n) || n < lo || n > hi) problems.push(where + column + ' "' + t + '" is not between ' + lo + ' and ' + hi + '.');
-      else cue[key] = whole ? Math.round(n) : n;
+      else cue[key] = n;
     };
-    num('seconds', 'seconds', 1, 3600, { whole: true });
+    num('seconds', 'seconds', 0.1, 3600);
+    cue.seconds = Math.round(cue.seconds * 100) / 100;
     num('fade', 'fade', 0, 60, { drop: true });
     num('pre-wait', 'preWait', 0, 600, { drop: true });
     num('tempo', 'bpm', 20, 300, { drop: true });
