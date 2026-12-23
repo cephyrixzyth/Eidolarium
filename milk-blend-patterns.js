@@ -1,5 +1,8 @@
 // MilkDrop 3 double-preset header names, in the generator's order. Classic
 // Eidolarium shows still use their own image-space masks in milk-lab.js.
+// The pattern formulas follow Lactea (Copyright (c) 2026 The Lactea Authors, MIT)
+// and the MilkDrop 2 source (Copyright 2005-2013 Nullsoft, Inc., BSD 3-Clause).
+// Both licences are in vendor/adapted-code.LICENSE.
 export const nativePatterns = {
   zoom: 'Uniform zoom blend',
   side: 'Directional wipe',
