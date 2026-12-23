@@ -88,8 +88,9 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
 
-Hash without Sine: the hash() function in shader-snippets.js and
-shader-starters.js
+Hash without Sine: the random-number functions in preset-spatial.js (the
+Projection art collections, and artworks downloaded from them),
+patch-graph.js, shader-snippets.js and shader-starters.js
 https://www.shadertoy.com/view/4djSRW
 
 Copyright (c) 2014 David Hoskins.
