@@ -423,7 +423,7 @@ Give each source a short name, then use it in three ways:
 
 For JSON, **Value inside JSON** says where to look, such as `main.temp` or `list[0].name`. Some sites do not let web pages read them (CORS); those cannot be used directly. Weather and air quality come from Open-Meteo.com, which gets the place rounded to about 1 km. It is free for non-commercial use.
 
-MQTT needs the launcher and the broker's address in **Settings > Live data (MQTT)**. Encrypted connections are not supported. A cue can send a message too: type `mqtt home/lamp ON` among the messages it sends.
+MQTT needs the launcher and the broker's address in **Settings > Live data (MQTT)**. Set **Encryption** there for a broker that uses TLS, usually on port 8883. A cue can send a message too: type `mqtt home/lamp ON` among the messages it sends.
 
 ## Scripts
 

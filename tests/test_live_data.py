@@ -2,13 +2,16 @@
 import pathlib
 import socket
 import sys
+import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import bridge  # noqa: E402
 import live_data as ld  # noqa: E402
+import tls_cert  # noqa: E402
 import web_guard  # noqa: E402
 
 
@@ -24,8 +27,9 @@ def until(ok, seconds=5):
 class Broker:
     """Enough of an MQTT broker for one client."""
 
-    def __init__(self, code=0):
+    def __init__(self, code=0, context=None):
         self.server = socket.create_server(("127.0.0.1", 0))
+        self.context = context
         self.port = self.server.getsockname()[1]
         self.code, self.packets, self.client = code, [], None
         threading.Thread(target=self.run, daemon=True).start()
@@ -35,6 +39,8 @@ class Broker:
         while True:
             try:
                 client, _ = self.server.accept()
+                if self.context:
+                    client = self.context.wrap_socket(client, server_side=True)
                 while True:
                     first, body = reader._read(client)
                     self.packets.append((first, body))
@@ -110,6 +116,39 @@ class LiveDataTest(unittest.TestCase):
         self.assertTrue(until(lambda: "Cannot reach" in data.info()["error"]))
         data.configure({})
         self.assertEqual(data.info(), {"mqtt": "off", "error": ""})
+
+    def test_encryption(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        cert, key, ca = tls_cert.ensure_self_signed(folder.name, [], log=lambda m: None)
+        broker, plain = Broker(context=tls_cert.server_context(cert, key)), socket.create_server(("127.0.0.1", 0))
+        threading.Thread(target=lambda: plain.accept()[0].sendall(b"no secrets here"), daemon=True).start()
+        data = ld.LiveData()
+        for thing in (broker, plain, data):
+            self.addCleanup(thing.close)
+        cfg = {"host": "127.0.0.1", "port": broker.port, "topics": ["a"], "tls": "on"}
+        data.configure(cfg)
+        self.assertTrue(until(lambda: "certificate is not trusted" in data.info()["error"]), data.info())
+        with mock.patch.dict("os.environ", {"SSL_CERT_FILE": str(ca)}):
+            data.configure(dict(cfg, user="u"))
+            self.assertTrue(until(lambda: data.info()["mqtt"] == "connected"), data.info())
+        data.configure(dict(cfg, tls="unchecked"))
+        self.assertTrue(until(lambda: broker.kinds().count(0x82) == 2), data.info())
+        # Many messages both ways at once, some larger than one TLS record.
+        big = "x" * 40000
+        def send():
+            for i in range(200):
+                broker.client.sendall(ld.publish_packet("a", big + str(i)))
+        thread = threading.Thread(target=send)
+        thread.start()
+        for i in range(200):
+            self.assertEqual(data.publish({"topic": "b", "value": str(i)}), {"ok": True})
+        thread.join(10)
+        self.assertTrue(until(lambda: data.event(0) and data.event(0)["values"]["mqtt:a"][1] == 200), data.info())
+        self.assertTrue(until(lambda: broker.kinds().count(0x30) == 200))
+        self.assertEqual(data.info(), {"mqtt": "connected", "error": ""})
+        data.configure(dict(cfg, port=plain.getsockname()[1]))
+        self.assertTrue(until(lambda: "does not answer with encryption" in data.info()["error"]), data.info())
 
     def test_osc_through_the_hub(self):
         hub = bridge.Hub(4863)

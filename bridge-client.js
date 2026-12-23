@@ -23,7 +23,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '' },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off' },
-    data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
+    data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], tls: v['mqtt.tls'] || 'off', user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
     timecode: { artnet: !!v['timecode.artnet'] },
     alerts: { url: v['alerts.url'] || '', kind: v['alerts.kind'] || 'json', chat: v['alerts.chat'] || '', name: v['alerts.name'] || '', fps: Number(v['alerts.fps']) || 0, silence: Number(v['alerts.silence']) || 0 },
     sync: {

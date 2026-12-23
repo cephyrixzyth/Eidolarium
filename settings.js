@@ -781,7 +781,9 @@ export const SECTIONS = [
     description: 'The broker of a home automation or sensor network. Its topics can drive controls and overlays, and cues and scripts can send to it. Choose topics in Live data on the Live stage. Needs launch.py.',
     items: [
       { key: 'mqtt.host', label: 'Broker address', type: 'text', default: '', max: 120, pattern: /^([A-Za-z0-9.-]+)?$/, placeholder: 'Blank for off', invalid: 'Enter an IP address or host name.' },
-      { key: 'mqtt.port', label: 'Port', type: 'number', default: 1883, min: 1, max: 65535, step: 1, help: 'Usually 1883. Encrypted connections (8883) are not supported.' },
+      { key: 'mqtt.port', label: 'Port', type: 'number', default: 1883, min: 1, max: 65535, step: 1, help: 'Usually 1883, or 8883 with encryption.' },
+      { key: 'mqtt.tls', label: 'Encryption', type: 'select', default: 'off', options: [['off', 'Off'], ['on', 'Encrypted'], ['unchecked', 'Encrypted, certificate not checked']],
+        help: 'Encrypted checks that the broker is the one it says it is, as a browser does. The last choice is for a broker of your own with a home-made certificate: nobody can listen in, but a stranger on the network could pose as the broker.' },
       { key: 'mqtt.user', label: 'User name', type: 'text', default: '', max: 120, placeholder: 'Blank for none' },
       { key: 'mqtt.password', label: 'Password', type: 'text', default: '', max: 120, placeholder: 'Blank for none',
         help: 'Kept in this browser as plain text, and included when you export settings.' },

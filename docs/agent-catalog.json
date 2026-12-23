@@ -7296,7 +7296,29 @@
    "min": 1,
    "max": 65535,
    "default": 1883,
-   "help": "Usually 1883. Encrypted connections (8883) are not supported."
+   "help": "Usually 1883, or 8883 with encryption."
+  },
+  {
+   "key": "mqtt.tls",
+   "section": "Live data (MQTT)",
+   "label": "Encryption",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "on",
+     "Encrypted"
+    ],
+    [
+     "unchecked",
+     "Encrypted, certificate not checked"
+    ]
+   ],
+   "default": "off",
+   "help": "Encrypted checks that the broker is the one it says it is, as a browser does. The last choice is for a broker of your own with a home-made certificate: nobody can listen in, but a stranger on the network could pose as the broker."
   },
   {
    "key": "mqtt.user",
