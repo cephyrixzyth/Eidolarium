@@ -328,14 +328,18 @@ class LiveData:
             if topics:
                 sock.sendall(subscribe_packet(int.from_bytes(self._next_number(), "big"), topics))
             sock.settimeout(KEEPALIVE / 2)
-            quiet = False
+            quiet, told = False, time.monotonic()
             while self.run == run:
+                # The broker counts what it hears from here, however much it sends itself.
+                if time.monotonic() - told >= KEEPALIVE / 2:
+                    told = time.monotonic()
+                    sock.sendall(packet(0xC0))
                 try:
                     first, body = self._read(sock)
                 except TimeoutError:
                     if quiet:
                         return "The MQTT broker stopped answering."
-                    quiet = True
+                    quiet, told = True, time.monotonic()
                     sock.sendall(packet(0xC0))
                     continue
                 quiet = False

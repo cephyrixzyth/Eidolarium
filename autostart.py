@@ -166,17 +166,22 @@ def remove(path=None):
     return path
 
 
+# The entry starts in the studio's own folder, not where these were typed.
+PATH_OPTIONS = ("--show", "--accounts-db", "--tls-cert", "--tls-key", "--tls-dir", "--log", "--check-player")
+
+
 def rerun_command(argv, script):
     """This launch, without the switches that only write or remove the entry."""
+    whole = lambda value: str(pathlib.Path(value).expanduser().resolve()) if value else value
     keep, words = [], iter(argv)
     for word in words:
         if word in ("--start-at-login", "--no-start-at-login"):
             continue
-        if word == "--show":
-            word, value = "--show", next(words, "")
-            keep += [word, str(pathlib.Path(value).resolve())]
-        elif word.startswith("--show="):
-            keep.append("--show=" + str(pathlib.Path(word[7:]).resolve()))
+        option, equals, value = word.partition("=")
+        if word in PATH_OPTIONS:
+            keep += [word, whole(next(words, ""))]
+        elif equals and option in PATH_OPTIONS:
+            keep.append(option + "=" + whole(value))
         else:
             keep.append(word)
     return [sys.executable, str(script), *keep]
