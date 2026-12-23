@@ -566,14 +566,14 @@ export const SECTIONS = [
     id: 'ai',
     title: 'AI assistants',
     description:
-      'What an assistant connected through eidolarium_mcp.py may do, and the language model that writes shaders for you in the Workshop.',
+      'What an assistant connected through eidolarium_mcp.py may do, and the language model that writes shaders for you in the Workshop and finds surfaces in a photo on the Projection page.',
     items: [
       { key: 'ai.control', label: 'An assistant may change the show', type: 'select', default: 'allow',
         options: [['allow', 'Yes'], ['ask', 'Ask me each time'], ['off', 'No, only look']],
         help: 'Ask me each time shows every change here first; it is dropped when nobody answers within 25 seconds. An assistant can always read the show and try a scene or shader out of sight.' },
       { key: 'ai.url', label: 'Language model server', type: 'text', default: 'http://127.0.0.1:11434/v1', max: 300, pattern: /^(https?:\/\/[^\s?#]+)?$/,
         placeholder: 'http://127.0.0.1:11434/v1', invalid: 'Enter an address starting with http:// or https://.',
-        help: 'Any server with OpenAI-style chat: Ollama (port 11434), LM Studio (port 1234), or a service you have a key for. Descriptions and shader code are sent to it.' },
+        help: 'Any server with OpenAI-style chat: Ollama (port 11434), LM Studio (port 1234), or a service you have a key for. Descriptions and shader code are sent to it, and a photo when you ask it to find surfaces.' },
       { key: 'ai.model', label: 'Model name', type: 'text', default: '', max: 120, placeholder: 'As the server lists it' },
       { key: 'ai.key', label: 'Key', type: 'text', default: '', max: 300, placeholder: 'Blank for a model on this computer',
         help: 'Kept in this browser as plain text, and included when you export settings.' },
