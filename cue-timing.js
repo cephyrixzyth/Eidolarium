@@ -2,6 +2,8 @@ import { readShowControl } from './show-control.js';
 import { validLabelColor } from './labels.js';
 import { readCueFlow } from './show-flow.js';
 import { readCueLanes } from './show-lanes.js';
+import { readNested } from './nested-timelines.js';
+import { readCueOutputs } from './cue-outputs.js';
 // Per-cue timing options (QLab-style): own fade time and curve, transition,
 // how the cue advances, pre-wait, and operator notes. Plus a small scheduler
 // for takes that wait for pre-wait or the next beat/bar.
@@ -43,6 +45,12 @@ export const ADVANCE = [
   ['follow', 'Straight after its fade (auto-follow)'],
   ['manual', 'Wait for Go'],
 ];
+export const CUE_SECONDS = [0.1, 3600]; // the shortest and the longest hold
+/** A hold time as it is kept: hundredths of a second, or null when it is none. */
+export function readSeconds(v) {
+  const n = typeof v === 'number' ? Math.round(v * 100) / 100 : NaN;
+  return n >= CUE_SECONDS[0] && n <= CUE_SECONDS[1] ? n : null;
+}
 const ok = (list, v) => list.some(([id]) => id === v);
 
 // Validates the optional timing fields of a stored cue and returns only the
@@ -71,6 +79,11 @@ export function readCueOptions(c) {
       throw new Error('Invalid cue pre-wait.');
     if (c.preWait) out.preWait = Math.round(c.preWait * 100) / 100;
   }
+  // Where in the look this cue starts: a video from its 12th second, say.
+  if (c.from !== undefined) {
+    if (typeof c.from !== 'number' || !(c.from >= 0 && c.from <= 36000)) throw new Error('Invalid start of a cue look.');
+    if (c.from) out.from = Math.round(c.from * 1000) / 1000;
+  }
   if (c.notes !== undefined) {
     if (typeof c.notes !== 'string' || c.notes.length > 500) throw new Error('Invalid cue notes.');
     if (c.notes.trim()) out.notes = c.notes.trim();
@@ -79,7 +92,7 @@ export function readCueOptions(c) {
     if (!validLabelColor(c.color)) throw new Error('Invalid cue colour label.');
     out.color = c.color;
   }
-  return Object.assign(out, readShowControl(c), readCueFlow(c), readCueLanes(c));
+  return Object.assign(out, readShowControl(c), readCueFlow(c), readCueLanes(c), readNested(c), readCueOutputs(c, (t) => ok(TRANSITIONS, t) || GL_TRANSITION.test(t)));
 }
 
 // Fade for a take: an explicit cut stays a cut; otherwise the cue's own time wins.

@@ -6,6 +6,8 @@ import { project } from './output-depth.js';
 import { findDots, findShapes, MARKER_IDS, markerSvg, orderCorners, wand } from './shape-finder.js';
 import { cameraMatrix, DOTS } from './surface-tracking.js';
 import { newSurface } from './surfaces.js';
+import { askModel, modelReady } from './ai-shader.js';
+import { photoMessages, readSurfaces } from './photo-map.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const LONG = 960; // working size of a picture
@@ -44,6 +46,7 @@ export function mountCameraMap(parent, { output, show, hasWindow, addSurfaces, s
     <div data-cm="work" hidden><canvas data-cm="view" aria-label="The picture. Drag the four numbered corners onto the projected dots, then click things to pick them."></canvas>
     <div class="mp-options-row"><button type="button" data-cm="lined">Dots are lined up</button><label>Pick by colour, tolerance<input type="range" data-cm="tolerance" min="2" max="60" value="12"></label>
     <label>Find<select data-cm="mode"><option value="bright">Bright areas</option><option value="dark">Dark areas</option><option value="edges">Areas inside outlines</option></select></label><button type="button" data-cm="find">Find shapes</button>
+    <label>Only these<input type="text" data-cm="wish" maxlength="300" placeholder="windows and the door"></label><button type="button" data-cm="ask" title="Sends this picture to the language model in Settings › AI assistants">Ask the AI model</button>
     <button type="button" data-cm="clear">Clear picks</button><button type="button" data-cm="make">Make surfaces</button></div></div>`;
   parent.append(box);
   const get = (k) => box.querySelector('[data-cm="' + k + '"]');
@@ -236,6 +239,25 @@ export function mountCameraMap(parent, { output, show, hasWindow, addSurfaces, s
     draw();
     say(picks.length ? picks.length + ' shapes picked. Click one to leave it out.' : 'No separate shapes found. Try another kind, or click things yourself.');
   };
+  get('ask').onclick = async () => {
+    if (!modelReady()) return say('Choose a language model that can see pictures in Settings › AI assistants first. The launcher has to be running.');
+    const asked = picture;
+    get('ask').disabled = true;
+    say('The model is looking at the picture…');
+    try {
+      const reply = await askModel(photoMessages(asked.canvas.toDataURL('image/jpeg', 0.8), get('wish').value));
+      if (picture !== asked) return;
+      if (!reply?.ok) throw new Error(reply?.error || 'The model server did not answer.');
+      const found = readSurfaces(reply.text);
+      picks = [...picks.filter((p) => p.on), ...found.map((s) => ({ ...s, on: true }))];
+      draw();
+      say(found.length ? found.length + ' suggested: ' + found.map((s) => s.name || 'no name').join(', ') + '. Click one to leave it out.' : 'The model found nothing to map.');
+    } catch (error) {
+      say(error.message);
+    } finally {
+      get('ask').disabled = false;
+    }
+  };
   get('clear').onclick = () => {
     picks = [];
     draw();
@@ -249,8 +271,8 @@ export function mountCameraMap(parent, { output, show, hasWindow, addSurfaces, s
       // Things the projector cannot reach are left out.
       if (points.some(([x, y]) => x < -0.5 || y < -0.5 || x > 1.5 || y > 1.5 || !Number.isFinite(x + y))) return [];
       const s = newSurface('path', i);
-      if (points.length === 4) return [{ ...s, shape: 'quad', path: undefined, corners: orderCorners(points), name: 'Found ' + (i + 1) }];
-      return [{ ...s, path: points.map((q) => ({ p: q })), name: 'Found ' + (i + 1) }];
+      if (points.length === 4) return [{ ...s, shape: 'quad', path: undefined, corners: orderCorners(points), name: p.name || 'Found ' + (i + 1) }];
+      return [{ ...s, path: points.map((q) => ({ p: q })), name: p.name || 'Found ' + (i + 1) }];
     });
     if (!made.length) return say(chosen.length ? 'Those shapes are outside the projected picture.' : 'Pick something first.');
     addSurfaces(made);

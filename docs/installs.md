@@ -16,6 +16,10 @@ python3 launch.py --show lobby.zip --kiosk --start-at-login
 
 A new kiosk profile has the default settings. Leave the program once, import your settings file under Settings, and start again. The first use of the camera, microphone or extra screens asks for permission in that window.
 
+### Shut the computer down at night
+
+Start the launcher with `--allow-shutdown` and add the time *Close the show and shut this computer down* to the schedule. The show fades out, and a message counts one minute in which **Keep it on** calls it off. Without that option the schedule only closes the show. A computer that was asleep at that time is not shut down when it wakes. Use the BIOS or a smart plug to switch it on again in the morning. On Linux the user needs permission to run `systemctl poweroff`; macOS asks once whether the launcher may control System Events.
+
 ## Links
 
 The same options work in the studio's address, for signage players and bookmarks:
@@ -59,6 +63,18 @@ Under *Settings › Linked studios*, one computer **leads** and the others **fol
 **A backup** follows in the dark: its picture is black, and it sends no light levels and no cue messages. When it has not heard from the lead for the seconds you set, it lights up on the same cue. It then stays in charge until you press **Stand by again**, even when the lead comes back. Connect both computers to a video switcher that mixes or adds the two, or to one that changes to the input with a picture. A backup that never heard from a lead waits a minute before it takes over.
 
 The studios are not locked frame to frame: expect a few hundredths of a second between them, and random or simulated looks differ in detail. For one seamless picture over several projectors use one computer, or [network receivers](projection-calibration.md). Linked studios do not work with sign-in (`--accounts`), because the remote has no PIN then.
+
+## Ableton Live (Max for Live)
+
+`ableton/Eidolarium.amxd` is a MIDI effect for Ableton Live Suite, or Standard with Max for Live. Drag it onto a MIDI track, and turn on *Settings › Remote control and OSC › Listen for OSC* in Eidolarium.
+
+- Eight dials move macros 1 to 8. They can be automated and mapped in Live like any other parameter.
+- **Back**, **Go** and **Blackout** press those buttons.
+- **Notes take cues**: a clip on the track takes cues at exact times. C1 (note 36) is cue 1, C#1 is cue 2, and so on. The notes also pass through to the next device.
+- **Send tempo and beat** sends the tempo of the Live set and its beat while it plays. For tighter sync use Ableton Link instead, and do not use both.
+- **OSC port** has to match the port in Eidolarium's settings.
+
+The device sends to this computer. For another one, open it in Max and change the address in `udpsend 127.0.0.1 9000`. It is built by `tools/build-max-device.py` from standard Max objects. It has not been opened in Live yet, only checked for its file format and its messages.
 
 ## Stream Deck (Bitfocus Companion)
 

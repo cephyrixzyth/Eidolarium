@@ -42,14 +42,22 @@ import uuid
 from tempo_sync import TempoSync
 from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
+from depth_in import DepthInput
 from share_in import share_inputs
 from now_playing import NowPlaying
 from desktop_audio import DesktopAudio
 from desk_input import DeskInput
 from live_data import LiveData
+from timecode_out import TimecodeOut
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
+from hue_stream import AREA, HueStream
 import legacy
+import laser
+import power
+import projectors
 import ptz
+import citp
+import tally
 import watch
 from ai_bridge import Budget, chat
 import stream_out
@@ -668,11 +676,13 @@ class Hub:
         self.failures = {}
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
         self.remote = {"enabled": False, "port": 4864, "secure": False, "error": "", "addresses": []}
-        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "error": "", "frames": 0}
+        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "hueClientKey": "", "hueArea": "", "error": "", "frames": 0}
         self.dmx_lock = threading.Lock()
         # Art-Net timecode from desks on the network, passed on to the studio.
         self.timecode_in = {"enabled": False, "error": "", "last": ""}
         self.timecode = None
+        self.timecode_out = TimecodeOut(self.send_timecode)
+        self.timecode_host = ""
         self.timecode_version = 0
         # A lighting desk or tracking system steering the studio.
         self.desk = DeskInput(self.desk_changed, self.receive_artnet, lambda cmd: self.push(cmd, "artnet"),
@@ -682,6 +692,11 @@ class Hub:
         self.wled_count = 0
         self.open_rgb = OpenRgb()
         self.hue = Hue()
+        self.hue_stream = HueStream()
+        self.laser = laser.LaserOut()
+        self.power = power.Power()
+        self.citp = citp.Citp(self.ask_page, lambda: self.preview)
+        self.tally = tally.Tally(self.out_sock_send)
         self.dmx_sock = None
         self.dmx_sock_for = None
         # Universes whose last frame had light in it, blacked out when the launcher stops.
@@ -709,6 +724,7 @@ class Hub:
         # Phones that offer their camera, and the studio's answers.
         self.camera_answers = {}
         self.video_in = NdiInput()
+        self.depth_in = DepthInput()
         self.share_in = share_inputs()
         self.web_pages = WebPages()
         self.ai_video = AiVideo()
@@ -735,6 +751,7 @@ class Hub:
         return token
 
     def close_studio(self, token):
+        self.laser.owner_gone(token)
         with self.config_lock, self.cond:
             if token == self.leader:
                 self.config_revision = 0
@@ -873,25 +890,34 @@ class Hub:
         if busy:
             return {"error": busy}, 429
         try:
-            with self.cond:
-                if not self.leader:
-                    return {"error": "No studio tab is open. Open the studio in a browser."}, 503
-                self.snapshot_seq += 1
-                qid = self.snapshot_seq
-                self.answers[qid] = None
-                self.seq += 1
-                self.commands.append((self.seq, {"type": "ask", "id": qid, "question": question}))
-                self.cond.notify_all()
-                deadline = time.monotonic() + timeout
-                while self.answers.get(qid) is None and not self.closed:
-                    left = deadline - time.monotonic()
-                    if left <= 0:
-                        break
-                    self.cond.wait(left)
-                answer = self.answers.pop(qid, None)
+            if not self.leader:
+                return {"error": "No studio tab is open. Open the studio in a browser."}, 503
+            answer = self.put_question(question, timeout)
         finally:
             self.ai_budget.leave()
         return (answer, 200) if answer is not None else ({"error": "The studio did not answer in time."}, 504)
+
+    def put_question(self, question, timeout):
+        with self.cond:
+            if not self.leader:
+                return None
+            self.snapshot_seq += 1
+            qid = self.snapshot_seq
+            self.answers[qid] = None
+            self.seq += 1
+            self.commands.append((self.seq, {"type": "ask", "id": qid, "question": question}))
+            self.cond.notify_all()
+            deadline = time.monotonic() + timeout
+            while self.answers.get(qid) is None and not self.closed:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self.cond.wait(left)
+            return self.answers.pop(qid, None)
+
+    def ask_page(self, question):
+        """A question from a desk about the show, not from an assistant."""
+        return self.put_question(question, 5) or {}
 
     def set_answer(self, qid, answer):
         with self.cond:
@@ -908,6 +934,9 @@ class Hub:
             self.snapshots[sid] = data
             self.cond.notify_all()
             return True
+
+    def out_sock_send(self, data, target):
+        self.out_sock.sendto(data, target)
 
     def set_state(self, state):
         # Control surface pages are large and change rarely: phones get a version
@@ -927,6 +956,9 @@ class Hub:
                 self.state_version += 1
                 self.cond.notify_all()
         self.studios.changed(state)
+        self.tally.update(state)
+        self.citp.update(state)
+        self.video_in.on_air = not state.get("blackout") and not state.get("standby")
         target = self.osc_target()
         if target:
             for msg in state_messages(state, self.last_sent_state):
@@ -985,14 +1017,20 @@ class Hub:
                     # Phones signed in with the old PIN lose their live stream.
                     self.cond.notify_all()
         self.watch.configure(cfg.get("alerts"))
+        self.tally.configure(cfg.get("tally"), valid_host)
         self.studios.configure(cfg.get("studios"))
         if isinstance(cfg.get("data"), dict):
             self.live_data.configure(cfg["data"])
         timecode = cfg.get("timecode")
         if isinstance(timecode, dict) and bool(timecode.get("artnet")) != self.timecode_in["enabled"]:
             self.timecode_in.update(enabled=bool(timecode.get("artnet")), last="")
+        if isinstance(timecode, dict):
+            host = timecode.get("outHost")
+            self.timecode_host = host if host and valid_host(host) else ""
         if isinstance(timecode, dict) or isinstance(cfg.get("desk"), dict):
             self.desk.configure(cfg.get("desk"), listen=self.timecode_in["enabled"])
+        if isinstance(cfg.get("desk"), dict):
+            self.citp.configure(cfg["desk"].get("citp"))
             self.timecode_in["error"] = self.desk.errors.get("artnet", "") if self.timecode_in["enabled"] else ""
         remote = cfg.get("remote")
         if isinstance(remote, dict):
@@ -1014,7 +1052,7 @@ class Hub:
             except ValueError:
                 adapter = ""
             with self.dmx_lock:
-                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp", "openrgb", "hue") else "artnet",
+                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp", "openrgb", "hue", "hue-area") else "artnet",
                                 host=host if host == "" or valid_host(host) else "", adapter=adapter)
                 self.dmx_release = dmx.get("release") is not False
                 priority = dmx.get("priority")
@@ -1023,6 +1061,9 @@ class Hub:
                 self.dmx["merge"] = dmx.get("merge") if dmx.get("merge") in ("htp", "backup") else "off"
                 key = dmx.get("hueKey")
                 self.dmx["hueKey"] = key if isinstance(key, str) and len(key) <= 128 and set(key) <= TARGET_CHARS else ""
+                key, area = dmx.get("hueClientKey"), dmx.get("hueArea")
+                self.dmx["hueClientKey"] = key if isinstance(key, str) and re.fullmatch(r"[0-9A-Fa-f]{32}", key) else ""
+                self.dmx["hueArea"] = area if isinstance(area, str) and AREA.fullmatch(area) else ""
                 if self.dmx["protocol"] != "openrgb":
                     self.open_rgb.close()
         sync = cfg.get("sync")
@@ -1037,13 +1078,21 @@ class Hub:
 
     def receive_artnet(self, data, sender):
         """Art-Net packets the desk input has no use for: timecode."""
-        code = parse_artnet_timecode(data) if self.timecode_in["enabled"] else None
+        # A broadcast of our own timecode comes back here too.
+        code = parse_artnet_timecode(data) if self.timecode_in["enabled"] and not self.own_socket(*sender[:2]) else None
         if code:
             with self.cond:
                 self.timecode = code
                 self.timecode_version += 1
                 self.timecode_in["last"] = "%02d:%02d:%02d:%02d from %s" % (*code[:4], sender[0])
                 self.cond.notify_all()
+
+    def send_timecode(self, packet):
+        try:
+            self.out_sock.sendto(packet, (self.timecode_host or broadcast_for(self.dmx["adapter"]), ARTNET_PORT))
+        except OSError as exc:
+            return "Art-Net timecode could not be sent (%s)." % (exc.strerror or exc)
+        return ""
 
     def desk_changed(self):
         with self.cond:
@@ -1192,8 +1241,13 @@ class Hub:
             sent, skipped, failures = [], set(), {}
             if self.dmx["merge"] != "off":
                 universes = [(u, self.desk.merge(u, data, self.dmx["merge"])) for u, data in universes]
-            if proto in ("openrgb", "hue"):
-                problem = self.open_rgb.send(host, universes) if proto == "openrgb" else self.hue.send(host, self.dmx["hueKey"], universes)
+            if proto in ("openrgb", "hue", "hue-area"):
+                if proto == "openrgb":
+                    problem = self.open_rgb.send(host, universes)
+                elif proto == "hue":
+                    problem = self.hue.send(host, self.dmx["hueKey"], universes)
+                else:
+                    problem = self.hue_stream.send(host, self.dmx["hueKey"], self.dmx["hueClientKey"], self.dmx["hueArea"], universes)
                 sent = [] if problem else [u for u, _ in universes]
                 self.dmx_lit = {u for u, data in universes if any(data)}
                 self.dmx["frames"] += bool(sent)
@@ -1291,8 +1345,11 @@ class Hub:
             | {"received": self.osc_received, "recent": list(self.osc_log),
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
-            "dmx": {k: v for k, v in self.dmx.items() if k != "hueKey"},
-            "desk": self.desk.info(),
+            "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey")},
+            "laser": self.laser.info(),
+            "power": self.power.info(),
+            "tally": {"error": self.tally.error},
+            "desk": dict(self.desk.info(), citp=self.citp.info()),
             "timecode": dict(self.timecode_in),
             "data": self.live_data.info(),
             "addresses": lan_addresses(),
@@ -1318,11 +1375,16 @@ class Hub:
 
     def close(self):
         self.closed = True
+        self.laser.stop()
+        self.power.cancel()
+        self.tally.close()
+        self.citp.close()
         self.tempo_sync.stop()
         self.video.close()
         self.stream_out.close()
         self.studios.close()
         self.video_in.close()
+        self.depth_in.close()
         for receiver in self.share_in.values():
             receiver.close()
         self.web_pages.close()
@@ -1333,6 +1395,7 @@ class Hub:
         self.osc["enabled"] = False
         self.restart_osc()
         self.timecode_in["enabled"] = False
+        self.timecode_out.close()
         self.desk.close()
         self.live_data.close()
         self.remote["enabled"] = False
@@ -1341,6 +1404,7 @@ class Hub:
         self.release_dmx()
         self.open_rgb.close()
         self.hue.close()
+        self.hue_stream.close()
         if self.dmx_sock:
             self.dmx_sock.close()
             self.dmx_sock = None
@@ -1615,6 +1679,10 @@ class StudioApi:
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
             self.send_ndi_input(hub.video_in)
+        elif method == "GET" and path == "/api/depth-in/sources":
+            send_json(self, hub.depth_in.info())
+        elif method == "GET" and path == "/api/depth-in/frame":
+            self.send_ndi_input(hub.depth_in)
         elif method == "GET" and path == "/api/now-playing":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             send_json(self, hub.now_playing.get((query.get("app") or [""])[0]))
@@ -1787,6 +1855,8 @@ class StudioApi:
             send_json(self, {"ok": bool(ok)})
         elif method == "POST" and path == "/api/wled-sound":
             send_json(self, {"ok": hub.send_wled_sound(read_json(self))})
+        elif method == "POST" and path == "/api/timecode-out":
+            send_json(self, hub.timecode_out.tell(read_json(self)))
         elif method == "POST" and path == "/api/artnet-nodes":
             read_json(self)
             send_json(self, hub.desk.find_nodes(broadcast_for(hub.dmx["adapter"])))
@@ -1794,6 +1864,12 @@ class StudioApi:
             data = read_json(self)
             host = data.get("host") if isinstance(data, dict) else None
             send_json(self, hub.hue.pair(host) if host and valid_host(host) else {"ok": False, "error": "Enter the Hue Bridge's address in Send to address first."})
+        elif method == "POST" and path == "/api/hue-areas":
+            data = read_json(self)
+            host = data.get("host") if isinstance(data, dict) else None
+            key = hub.dmx["hueKey"]
+            send_json(self, hub.hue_stream.areas(host, key) if host and valid_host(host) and key else
+                      {"ok": False, "areas": [], "error": "Enter the Hue Bridge's address in Send to address, then press Pair with the Hue Bridge."})
         elif method == "POST" and path == "/api/osc-send":
             send_json(self, hub.send_cue_osc(read_json(self)))
         elif method == "POST" and path == "/api/mqtt":
@@ -1834,6 +1910,49 @@ class StudioApi:
                 send_json(self, {"ok": False, "message": "Enter the camera's IP address or host name."})
             else:
                 send_json(self, ptz.send(data["host"], data.get("command"), data, data.get("transport"), data.get("port")))
+        elif method == "POST" and path == "/api/power":
+            data = read_json(self)
+            studio = legacy.header(self.headers, "Studio")
+            if not studio or studio != hub.leader or self.lan:
+                send_json(self, {"ok": False, "error": "Only the studio on this computer can shut it down."}, 403)
+            else:
+                send_json(self, hub.power.cancel() if isinstance(data, dict) and data.get("cancel") else hub.power.shut_down())
+        elif method == "POST" and path == "/api/laser-arm":
+            data = read_json(self)
+            studio = legacy.header(self.headers, "Studio")
+            if not isinstance(data, dict) or not valid_host(data.get("host") or ""):
+                send_json(self, {"ok": False, "error": "Enter the laser DAC's IP address, or find it on the network."})
+            elif not studio or studio != hub.leader:
+                send_json(self, {"ok": False, "error": "Another studio tab is in charge. Arm the laser there."}, 403)
+            else:
+                send_json(self, hub.laser.arm(data, studio))
+        elif method == "POST" and path == "/api/laser-frame":
+            data = read_body(self, laser.MAX_POINTS * 7)
+            send_json(self, hub.laser.frame(legacy.header(self.headers, "Laser"), data if data is not None else b"?"))
+        elif method == "POST" and path == "/api/laser-stop":
+            # From any studio tab, and with nothing to check: stopping always works.
+            hub.laser.stop()
+            send_json(self, {"ok": True})
+        elif method == "POST" and path == "/api/laser-find":
+            read_json(self)
+            send_json(self, {"found": laser.find(sorted({"255.255.255.255"} | {broadcast_for(ip) for ip in lan_addresses()}))})
+        elif method == "POST" and path == "/api/projector":
+            data = read_json(self)
+            if not isinstance(data, dict) or not valid_host(data.get("host") or ""):
+                send_json(self, {"ok": False, "message": "Enter the projector's IP address or host name."})
+            elif data.get("kind", "pjlink") == "pjlink":
+                port = data.get("port")
+                send_json(self, pjlink(data["host"], data.get("command"), data.get("password") or "",
+                                       port if type(port) is int else 4352, value=data.get("value")))
+            else:
+                send_json(self, projectors.control(data["kind"], data["host"], data.get("command"), data.get("password") or "",
+                                                   data.get("port"), data.get("value")))
+        elif method == "POST" and path == "/api/device":
+            data = read_json(self)
+            if not isinstance(data, dict) or not valid_host(data.get("host") or ""):
+                send_json(self, {"ok": False, "message": "Enter the device's IP address or host name."})
+            else:
+                send_json(self, projectors.send_raw(data["host"], data.get("port"), data.get("text"), data.get("transport")))
         elif method == "POST" and path == "/api/pjlink":
             data = read_json(self)
             if not isinstance(data, dict):
@@ -1898,6 +2017,8 @@ class StudioApi:
         else:
             self.send_header("X-Frame-Width", str(first))
             self.send_header("X-Frame-Height", str(second))
+            if isinstance(receiver, DepthInput):
+                self.send_header("X-Depth-Scale", str(receiver.scale))
         self.send_header("X-Frame-Seq", str(seq))
         try:
             self.end_headers()
