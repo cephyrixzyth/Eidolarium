@@ -50,6 +50,11 @@ RUNTIME_FILES = frozenset((
     "vendor/mediapipe/blaze_face_short_range.tflite",
     "vendor/mediapipe/gesture_recognizer.task",
     "vendor/mediapipe/efficientdet_lite0.tflite",
+    # Reading printed text from the camera: Tesseract and its English data.
+    "vendor/tesseract/tesseract.esm.min.js",
+    "vendor/tesseract/worker.min.js",
+    "vendor/tesseract/tesseract-core-simd-lstm.wasm.js",
+    "vendor/tesseract/eng.traineddata.gz",
     # Compressed 3D models (three.js loads this decoder by itself).
     "vendor/draco/draco_wasm_wrapper.js",
     "vendor/draco/draco_decoder.wasm",
