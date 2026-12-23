@@ -209,6 +209,23 @@ The **Data Looper** card on the Performance panel records a slider move and repe
 - One picture is made at a time and only the newest request waits. **Most pictures in an hour** stops a paid service from running on; enter the price of a picture to see the total.
 - The pictures themselves are not saved. **To a clip slot** keeps one as a clip.
 
+## AI video
+
+**AI video** on the Live stage asks a video model for a clip. Choose who makes it under **Settings › AI video**:
+
+- **ComfyUI** on your own computer or network: free, and as good as your graphics card. In ComfyUI build or open a workflow, end it with **Save Video**, choose **Export (API)** and open that file in the panel. Write `{prompt}` where the text goes, and `{start}`, `{end}` or `{video}` as the file name in a Load Image or Load Video node. `{avoid}`, `{seed}`, `{width}`, `{height}`, `{seconds}`, `{frames}` and `{fps}` work too. Without `{prompt}`, the text that leads to the sampler is replaced.
+- **fal** or **Replicate**: services with many video models that charge for each clip. Enter your key and the models' names as the service writes them (`owner/model`), one each for words, pictures and clips. Your length, shape and pictures are fitted to what the model takes.
+
+Then make a clip from:
+
+- **Words only**, with a camera move if you want one.
+- **A start picture**, and an end picture if the model takes one. **Use the screen now** starts from what is showing.
+- **A clip** from the clip slots, to enlarge it or give it another style, with a model made for that.
+
+A clip takes minutes. It goes on when you close or reload this page, as long as the launcher runs, and waits there for up to three hours. **Show** plays it, **To a clip slot** keeps it with the show, **Save file** downloads it. **More options for the model** passes on anything else that the model takes, for example `{"resolution": "1080p"}`.
+
+Your words and pictures go to the service you chose, and its terms say what you may do with the clip. Enter the price of a clip to see what you have spent since the page opened.
+
 ## Clip layers
 
 **Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.

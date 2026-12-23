@@ -602,6 +602,27 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'ai-video',
+    title: 'AI video',
+    description:
+      'The video model behind AI video on the Live stage. Your words are sent to it, with the pictures or the clip you choose. Nothing is sent until you press Make a clip.',
+    items: [
+      { key: 'aiVideo.kind', label: 'Made by', type: 'select', default: 'comfyui',
+        options: [['comfyui', 'ComfyUI (your own computer)'], ['fal', 'fal (paid, with your key)'], ['replicate', 'Replicate (paid, with your key)']] },
+      { key: 'aiVideo.url', label: 'ComfyUI address', type: 'text', default: '', max: 300, pattern: /^(https?:\/\/[^\s?#]+)?$/,
+        placeholder: 'http://127.0.0.1:8188', invalid: 'Enter an address starting with http:// or https://.' },
+      { key: 'aiVideo.key', label: 'Key', type: 'text', default: '', max: 300, placeholder: 'Only for fal and Replicate',
+        help: 'Kept in this browser as plain text, and included when you export settings.' },
+      { key: 'aiVideo.words', label: 'Model for words', type: 'text', default: '', max: 200, placeholder: 'owner/model',
+        help: 'A text-to-video model, as the service writes its name.' },
+      { key: 'aiVideo.pictures', label: 'Model for pictures', type: 'text', default: '', max: 200, placeholder: 'owner/model', help: 'An image-to-video model. Not every one takes an end picture.' },
+      { key: 'aiVideo.clip', label: 'Model for clips', type: 'text', default: '', max: 200, placeholder: 'owner/model', help: 'A model that enlarges or restyles a video.' },
+      { key: 'aiVideo.lines', label: 'Size', type: 'select', default: '720', options: [['480', '480 lines'], ['720', '720 lines'], ['1080', '1080 lines']],
+        help: 'Models that choose their own size ignore this.' },
+      { key: 'aiVideo.price', label: 'Price of one clip', type: 'number', min: 0, max: 1000, step: 0.01, default: 0, help: 'What the service charges, to see the running total on the panel.' },
+    ],
+  },
+  {
     id: 'timecode',
     title: 'Timecode',
     description:
