@@ -121,7 +121,8 @@ const shot = (page, name) => process.env.EIDOLARIUM_SHOTS && page.screenshot({ p
     assert.equal(await rows.count(), 3);
     show = await savedShow(p);
     const tour = show.timelines.find((t) => t.name === 'Tour');
-    assert.ok(tour.cues[1].from >= 1 && tour.cues[1].from < 1.6, 'the second half starts at the cut: ' + tour.cues[1].from);
+    // How far the playhead went on before the timer was held depends on the machine.
+    assert.ok(tour.cues[1].from >= 1 && Math.abs(tour.cues[1].from - tour.cues[0].seconds) < 0.011, 'the second half starts at the cut: ' + tour.cues[1].from);
     assert.ok(Math.abs(tour.cues[0].seconds + tour.cues[1].seconds - seconds) < 0.011);
     assert.equal(tour.cues[2].from, undefined);
     await shot(p, 'montage');
