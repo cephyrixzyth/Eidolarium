@@ -132,6 +132,11 @@
    "osc": "/eidolarium/action/fxReset"
   },
   {
+   "id": "laserStop",
+   "label": "Stop the laser",
+   "osc": "/eidolarium/action/laserStop"
+  },
+  {
    "id": "still",
    "label": "Save program image",
    "osc": "/eidolarium/action/still"
@@ -1530,10 +1535,14 @@
     [
      "djlink",
      "Pioneer Pro DJ Link (CDJ and XDJ players)"
+    ],
+    [
+     "stagelinq",
+     "Denon StagelinQ (Engine DJ players and mixers)"
     ]
    ],
    "default": "tap",
-   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players on the same network. Link and Pro DJ Link need launch.py."
+   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players and StagelinQ follows Denon DJ and Numark players on the same network. Link, Pro DJ Link and StagelinQ need launch.py."
   },
   {
    "key": "tempo.djPlayer",
@@ -1571,7 +1580,7 @@
     ]
    ],
    "default": "0",
-   "help": "For Pro DJ Link. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
+   "help": "For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
   },
   {
    "key": "tempo.linkLead",
@@ -2928,6 +2937,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -3083,6 +3096,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -3242,6 +3259,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -3397,6 +3418,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -3556,6 +3581,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -3711,6 +3740,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -3870,6 +3903,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -4025,6 +4062,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -4184,6 +4225,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -4339,6 +4384,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -4498,6 +4547,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -4653,6 +4706,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -4812,6 +4869,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -4967,6 +5028,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -5126,6 +5191,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -5281,6 +5350,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -5851,7 +5924,7 @@
    "type": "text",
    "max": 300,
    "default": "http://127.0.0.1:11434/v1",
-   "help": "Any server with OpenAI-style chat: Ollama (port 11434), LM Studio (port 1234), or a service you have a key for. Descriptions and shader code are sent to it."
+   "help": "Any server with OpenAI-style chat: Ollama (port 11434), LM Studio (port 1234), or a service you have a key for. Descriptions and shader code are sent to it, and a photo when you ask it to find surfaces."
   },
   {
    "key": "ai.model",
@@ -6119,6 +6192,22 @@
    "type": "bool",
    "default": false,
    "help": "A loud buzz. Send it to an output that feeds the other device, never to the speakers."
+  },
+  {
+   "key": "timecode.outArtnet",
+   "section": "Timecode",
+   "label": "Send Art-Net timecode",
+   "type": "bool",
+   "default": false,
+   "help": "To lighting desks and media servers on the network. Needs launch.py. It uses the network adapter chosen under Lights."
+  },
+  {
+   "key": "timecode.outHost",
+   "section": "Timecode",
+   "label": "Send Art-Net timecode to",
+   "type": "text",
+   "max": 120,
+   "default": ""
   },
   {
    "key": "timecode.outRate",
@@ -6421,6 +6510,33 @@
    "type": "bool",
    "default": false,
    "help": "Sends an alpha channel made from brightness, so the visuals can sit over another picture in OBS, vMix or a media server."
+  },
+  {
+   "key": "video.tallyHost",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Send tally to (IP address)",
+   "type": "text",
+   "max": 120,
+   "default": "",
+   "help": "Tells a multiviewer, tally light or Tally Arbiter whether the studio is live or in blackout, with the name of the cue (TSL UMD 3.1 over UDP). Empty sends nothing."
+  },
+  {
+   "key": "video.tallyPort",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Tally port",
+   "type": "number",
+   "min": 1,
+   "max": 65535,
+   "default": 8900
+  },
+  {
+   "key": "video.tallyAddress",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Tally display number",
+   "type": "number",
+   "min": 0,
+   "max": 126,
+   "default": 1
   },
   {
    "key": "body.enabled",
@@ -6976,6 +7092,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ]
    ],
    "default": ""
@@ -7037,6 +7157,10 @@
     [
      "hue",
      "Philips Hue bulbs"
+    ],
+    [
+     "hue-area",
+     "Philips Hue entertainment area (fast)"
     ]
    ],
    "default": "artnet",
@@ -7144,7 +7268,23 @@
    "type": "text",
    "max": 128,
    "default": "",
-   "help": "The bridge passes on about ten colours a second for all bulbs together, so bulbs suit slow colours, not strobes."
+   "help": "As ordinary bulbs, the bridge passes on about ten colours a second for all of them together. An entertainment area, made in the Hue app, follows without that limit, with up to 20 lights."
+  },
+  {
+   "key": "dmx.hueClientKey",
+   "section": "Lights (DMX)",
+   "label": "Hue entertainment key",
+   "type": "hidden",
+   "max": 32,
+   "default": ""
+  },
+  {
+   "key": "dmx.hueArea",
+   "section": "Lights (DMX)",
+   "label": "Hue entertainment area",
+   "type": "hidden",
+   "max": 36,
+   "default": ""
   },
   {
    "key": "dmx.wledSound",
@@ -7182,6 +7322,14 @@
    "type": "bool",
    "default": false,
    "help": "Macro and show numbers take the cue with that number. The keys space, B and F are next cue, blackout and freeze."
+  },
+  {
+   "key": "desk.citp",
+   "section": "Desk and tracking input",
+   "label": "Show cues and clips on the desk (CITP)",
+   "type": "bool",
+   "default": false,
+   "help": "Desks that speak CITP/MSEX list the cues and clips with pictures and can watch the program. They pick them with the channels set in Desk control."
   },
   {
    "key": "desk.tracking",

@@ -25,7 +25,7 @@ async function pair(stage, peer, index, receiverBase = base) {
   await field(stage, 'pair').click();
   const row = stage.locator('.lan-session').nth(index);
   await peer.goto(new URL('receiver.html', receiverBase).href);
-  await peer.locator('.lan-address summary').click();
+  await peer.locator('.lan-address summary').first().click();
   await peer.locator('#address').fill(ip);
   await peer.locator('#offer').fill(await code(field(row, 'offer')));
   await peer.locator('#accept').click();

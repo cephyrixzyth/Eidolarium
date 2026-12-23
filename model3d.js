@@ -220,7 +220,7 @@ export function parseModel(name, bytes) {
     : kind === 'stl' ? parseStl(bytes)
     : kind === 'ply' ? parsePly(bytes)
     : kind === 'glb' || kind === 'gltf' ? parseGltf(bytes)
-    : fail('Use a GLB, OBJ, STL or PLY file. Blender can turn FBX, DAE and E57 files into one of these.');
+    : fail('Use a GLB, OBJ, STL or PLY file, or an E57 or LAS scan. Blender can turn FBX and DAE files into one of these.');
   if (!raw.points.length || !raw.points.every((p) => p.length === 3 && p.every(Number.isFinite))) fail('No usable shape was found in that file.');
   if (raw.faces.some((f) => f.some((v) => !raw.points[v]))) fail('That model has faces without points.');
   return raw;
@@ -249,7 +249,8 @@ export function extent(points) {
 }
 // The model standing on the floor in the middle of the room, small enough to
 // save with the show. Points without faces are a scan and are thinned out.
-export function packModel(raw, { name = 'Model', scale = 1, up = 'y' } = {}) {
+// still: it keeps its place in the room.
+export function packModel(raw, { name = 'Model', scale = 1, up = 'y', still = false } = {}) {
   const cloud = !raw.faces.length;
   let points = raw.points.map((p) => (up === 'z' ? [p[0], p[2], -p[1]] : [...p]).map((v) => v * scale));
   if (cloud && points.length > MAX_CLOUD) {
@@ -284,7 +285,7 @@ export function packModel(raw, { name = 'Model', scale = 1, up = 'y' } = {}) {
     });
   const file = {
     name: String(name).slice(0, 80),
-    low: sub(box.low, move),
+    low: still ? box.low : sub(box.low, move),
     size,
     points: toText(new Uint16Array(place)),
     ...(index.length ? { faces: toText(place.length / 3 > 65535 ? new Uint32Array(index) : new Uint16Array(index)) } : {}),

@@ -36,6 +36,10 @@ Pro DJ Link sends tempo and the beat within the bar, including pitch changes. If
 
 **Which deck it follows.** With *Follow player* on automatic, Eidolarium follows the deck marked as tempo master when the players' status messages reach this computer (port 50002). Players send those only to devices they know about, and Eidolarium only listens and never joins the network as a player, so on many setups they do not arrive. Then it follows the deck that started first and stays with it while it plays. During a blend, choose the deck under *Follow player* if it matters.
 
+### Denon StagelinQ
+
+Connect this computer to the same network as the Denon DJ or Numark players and mixers that run Engine DJ, and choose **Denon StagelinQ** as the tempo source. On automatic it follows the deck marked as tempo master, else a deck that plays. Decks count through all players, so on two SC6000s the second player starts at number 3. It reads beat positions, not only beats, and never changes anything on a player. Other StagelinQ software on this computer (SoundSwitch, Resolume) may already hold port 51337; the status line says so. This follows the published work of the go-stagelinq and StageLinq projects and was tested with a stand-in player, not a real one.
+
 ### Tempo over OSC
 
 For anything else, such as beat-link-trigger, Mixxx controller scripts, a DAW or a lighting desk, send OSC to the port set under **Listen for OSC**:
@@ -60,6 +64,10 @@ Restart Eidolarium after installing. If a library is missing, **Connection statu
 
 The picture is the program after master effects, the dimmer and the flash limiter, the same as the projector windows. **Picture size** and **Frames per second** set how much the computer does; 1280 × 720 at 30 frames a second suits most laptops. Every frame is copied from the browser to the launcher, so on a slower computer choose 960 × 540 or 640 × 360.
 
+### Tally
+
+When the program goes out over NDI, the connection status says whether the switcher at the other end has it on air or in preview. **Send tally to** does the reverse: it tells a multiviewer, a tally light or Tally Arbiter whether the studio is live, with the cue's name (TSL UMD 3.1 over UDP). An NDI camera used as live video gets its red light while the studio is not in blackout.
+
 ## Bringing NDI video in
 
 With NDI Tools installed, the launcher can receive any NDI source on the network: a camera, OBS, a second computer running Resolume or TouchDesigner, or NDI Screen Capture.
@@ -79,6 +87,24 @@ The launcher can also receive video that another app on the same computer shares
 3. Press **Start Spout input** or **Start Syphon input**. The picture behaves like a camera, just like NDI input.
 
 Frames travel to the browser uncompressed, so a smaller sender picture keeps things smooth. If nothing arrives, the picker says why: a missing module, or a sender that has stopped. The Docker image has no launcher bridge, so it has no Spout or Syphon input.
+
+## Depth sensors
+
+A depth sensor measures how far away everything is, so it sees people in the dark and through a projected picture. The launcher reads these, each with its maker's own software installed:
+
+| Sensor | Install |
+| --- | --- |
+| Intel RealSense | `pip install pyrealsense2` |
+| Stereolabs ZED | The ZED SDK and its Python API |
+| Kinect for Xbox One, Kinect for Windows v2 (Windows) | Kinect for Windows SDK 2.0 |
+| Kinect 360, Orbbec Astra, PrimeSense, Structure | OpenNI 2 and the sensor's driver |
+
+1. Open **Settings › Depth sensors**. It lists the sensors it finds and says what software is missing. **Show its picture** opens a preview.
+2. Set **From** and **To** to the part of the room that matters. Near is bright and far is dark; **White shapes** makes everything in that range plain white, which suits masks and silhouettes.
+3. With nobody in view, press **Learn the empty room**. From then on only what stands in front of it shows. Learn it again after the sensor is moved.
+4. Add a media layer with **Camera** as its source and choose **Depth: [sensor]** in the live video picker. It works like any camera, so blend modes and camera zones apply to it.
+
+The sensors were tested with stand-in software only, not with real ones. The Docker image has no launcher bridge, so it has no depth sensors.
 
 ## Bringing NDI audio in
 
