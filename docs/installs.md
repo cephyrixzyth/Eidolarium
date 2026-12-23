@@ -64,6 +64,18 @@ Under *Settings › Linked studios*, one computer **leads** and the others **fol
 
 The studios are not locked frame to frame: expect a few hundredths of a second between them, and random or simulated looks differ in detail. For one seamless picture over several projectors use one computer, or [network receivers](projection-calibration.md). Linked studios do not work with sign-in (`--accounts`), because the remote has no PIN then.
 
+## Ableton Live (Max for Live)
+
+`ableton/Eidolarium.amxd` is a MIDI effect for Ableton Live Suite, or Standard with Max for Live. Drag it onto a MIDI track, and turn on *Settings › Remote control and OSC › Listen for OSC* in Eidolarium.
+
+- Eight dials move macros 1 to 8. They can be automated and mapped in Live like any other parameter.
+- **Back**, **Go** and **Blackout** press those buttons.
+- **Notes take cues**: a clip on the track takes cues at exact times. C1 (note 36) is cue 1, C#1 is cue 2, and so on. The notes also pass through to the next device.
+- **Send tempo and beat** sends the tempo of the Live set and its beat while it plays. For tighter sync use Ableton Link instead, and do not use both.
+- **OSC port** has to match the port in Eidolarium's settings.
+
+The device sends to this computer. For another one, open it in Max and change the address in `udpsend 127.0.0.1 9000`. It is built by `tools/build-max-device.py` from standard Max objects. It has not been opened in Live yet, only checked for its file format and its messages.
+
 ## Stream Deck (Bitfocus Companion)
 
 The `companion/` folder is a Companion module with actions, button colours and variables for the show, scene, cue and tempo. In Companion's settings, point the **developer modules path** at a folder that holds a copy of it, run `npm install` in that copy, then add an *Eidolarium* connection. [HELP.md](../companion/companion/HELP.md) says what to enter. Without the module, Companion's generic OSC and HTTP connections work too.
