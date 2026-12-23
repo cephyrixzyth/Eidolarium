@@ -2412,3 +2412,20 @@ button.secondary {
     display: none;
   }
 }
+/* A cue's single outputs */
+.cue-opt:has(> .cue-outputs) {
+  grid-column: 1 / -1;
+}
+.cue-output {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cue-output select {
+  width: auto;
+  max-width: 220px;
+}
+.cue-outputs .cue-output-add {
+  justify-self: start;
+}

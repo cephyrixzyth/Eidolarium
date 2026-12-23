@@ -145,6 +145,8 @@ import { createFrameClock } from './frame-clock.js';
 import { createTempoDetector, detectRange, tempoSummary } from './tempo-detect.js';
 import { mountAudioControls } from './audio-controls.js';
 import { audioTempoActive, createMidiClock } from './tempo-clock.js';
+import { createOutputCues } from './output-cues.js';
+import { cueScenes } from './cue-outputs.js';
 import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cue-timing.js';
 import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
@@ -762,7 +764,7 @@ const sceneById = (id) => factoryScenes.get(id) || catalog().find((item) => item
 // back a removed cue that used one.
 const retiredScenes = new Map();
 function keepUsedFactoryScenes() {
-  const used = new Set([state.scene, ...state.cues.map((c) => c.scene)]);
+  const used = new Set([state.scene, ...cueScenes(state.cues)]);
   for (const [key, scene] of factoryScenes)
     if (!used.has(key)) {
       factoryScenes.delete(key);
@@ -780,8 +782,7 @@ function stepCueHistory(direction) {
   if (showLocked) return notify('The show is locked. Unlock it to change the cue list.');
   const cues = direction < 0 ? cueHistory.undo() : cueHistory.redo();
   if (!cues) return;
-  for (const c of cues)
-    if (!sceneById(c.scene) && retiredScenes.has(c.scene)) factoryScenes.set(c.scene, retiredScenes.get(c.scene));
+  for (const id of cueScenes(cues)) if (!sceneById(id) && retiredScenes.has(id)) factoryScenes.set(id, retiredScenes.get(id));
   stopSequence();
   state.cues = cues.filter((c) => sceneById(c.scene));
   keepUsedFactoryScenes();
@@ -1404,9 +1405,27 @@ const mappingBeat = () => {
   const b = local?.beatInfo();
   return b ? b.beats : (performance.now() / 1000) * 2;
 };
+const outputCues = createOutputCues({
+  getMaster: () => preview,
+  getCrop: (n) => projection?.sourceRegion(n),
+  create: (scene, [w, h]) => {
+    const deck = makeDeck(scene, [w, h], DEFAULTS, () => perf?.macros().map((macro) => macro.value));
+    try {
+      deck.render(time, signal.sample(time));
+      return deck;
+    } catch (e) {
+      deck.dispose();
+      throw e;
+    }
+  },
+  sceneById,
+  dim: () => (settings.get('look.dimmer') ?? 1) * (local?.fadeLevel?.() ?? 1),
+  onError: (n, e) => notify('Output ' + (n + 1) + ' could not change: ' + e.message + '.'),
+});
 projection = createProjection({
   container: mappingControls,
   getFrame: () => preview,
+  ownFrame: (n) => outputCues.frame(n),
   isBlackout: () => state.blackout,
   onStatus: notify,
   windowFeatures: () => local?.windowFeatures() || 'popup,width=960,height=540',
@@ -1432,6 +1451,7 @@ import('./remote.js')
         changed();
       },
       getFrame: () => preview,
+      ownFrame: (n) => outputCues.frame(n),
       getMapping: () => projection.serialize(),
       isBlackout: () => state.blackout,
       getBeat: () => ({ beat: mappingBeat(), bpm: settings.get('tempo.bpm') }),
@@ -1664,6 +1684,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   try {
     // A trigger-only cue keeps the look on screen and only sends its messages.
     if (!cue.keepLook) selectScene(scene, cue.controls, fade, cue);
+    outputCues.take(cue, state.playing ? fade : null, cue);
   } catch (e) {
     // Outside a running sequence the caller reports it, as before.
     if (cueIndex < 0 || !state.playing) throw e;
@@ -2444,6 +2465,7 @@ function renderCues() {
   timeline?.render();
   flowUi?.render();
   nowPlayingUi?.render();
+  outputCues.use(state.cues);
   $('cue-badge').textContent = state.cues.length;
   $('cue-empty').hidden = state.cues.length > 0;
   const rows = state.cues.map((c, i) => {
@@ -2556,7 +2578,9 @@ function renderCues() {
       count: () => state.cues.length,
       onSendTest: (send) => send && sendCueMessage(send, i),
       showFade: () => state.fade,
+      scenes: () => catalog().map((s) => [s.id, s.name]),
       onChange: () => {
+        outputCues.use(state.cues);
         changed();
         updateCountdown();
       },
@@ -3048,6 +3072,7 @@ function applyShow(show) {
   syncMappingUndo();
   factoryScenes = show.factoryScenes;
   mixer.take(deck, 0);
+  outputCues.reset();
   thumbCache.clear();
   editor?.reset();
   workshop?.reconcile(show.assets);
@@ -3787,11 +3812,16 @@ function resumeAfterCrash() {
 // these (a projector window, the lights, a controller, the recorder) is reported
 // once and that part is retried after a pause, while the program and the other
 // parts keep running: only a fault in the program itself pauses the show.
-let frameWork = 0;
+let frameWork = 0,
+  owed = 0; // Seconds of transition the single outputs have not drawn yet.
 const sideParts = [
   ['The performance display', (stamp) => hud?.frame(stamp, frameWork)],
   ['The gamepad', () => gamepad?.poll()],
   ['Local outputs', (stamp) => local.renderOutputs(stamp)],
+  ['Cues for single outputs', () => {
+    if (!local.frozen) outputCues.render(time, owed, lastAudio);
+    owed = 0;
+  }],
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
   ['Recording', () => recording?.render()],
@@ -3879,6 +3909,7 @@ function animate(stamp) {
       const dark = state.blackout || Boolean(linked?.dark);
       if (local.frozen) mixer.display(dark);
       else mixer.render(time, dt, a, dark);
+      owed += dt;
       perf.composite(time, a, dark, local.frozen, stamp);
       clipPlayer.setFrozen(local.frozen);
       clipPlayer.draw(preview, state.clipGrid, { black: dark, now: stamp });
@@ -4063,7 +4094,7 @@ async function start() {
     },
     currentScene: () => state.scene,
     targets() {
-      const scenes = [...new Set([state.scene, ...state.cues.map((c) => c.scene)])];
+      const scenes = [...new Set([state.scene, ...cueScenes(state.cues)])].filter(sceneById);
       const outputs = projection?.serialize().outputs?.length || 1;
       return [
         ...scenes.map((id) => ['scene:' + id, 'Scene: ' + sceneById(id).name]),

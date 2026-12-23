@@ -111,6 +111,7 @@ export async function copyCode(field, note) {
 export function createRemote({
   container,
   getFrame,
+  ownFrame = () => null,
   getMapping,
   isBlackout = () => false,
   getBeat = () => null,
@@ -119,7 +120,8 @@ export function createRemote({
   onSettingsChange = () => {},
 }) {
   const peers = new Map();
-  const sources = sourcePool(getFrame);
+  const sources = sourcePool(getFrame, ownFrame);
+  const ownOf = (index) => (ownFrame(index) ? index : null);
   let defaults = validateNetworkSettings(settings);
   container.innerHTML = `<details class="lan-panel"><summary>Network projectors</summary>
     <p>On the projector computer, run Eidolarium locally and open <a href="receiver.html" target="_blank" rel="noopener">the receiver</a> at the same local address. Both computers must be on the same reachable network.</p>
@@ -231,7 +233,7 @@ export function createRemote({
   }
   async function reconfigure(record, next) {
     const old = record.source,
-      candidate = sources.acquire(next);
+      candidate = sources.acquire(next, ownOf(record.index));
     let replaced = false;
     try {
       if (old !== candidate) {
@@ -271,7 +273,7 @@ export function createRemote({
     if (record.channel.bufferedAmount > 32768) return;
     const route = JSON.stringify({
       type: 'route',
-      output: config,
+      output: record.source.output === null ? config : { ...config, crop: [0, 0, 1, 1] },
       grid: map.grid,
       index: record.index,
     });
@@ -300,7 +302,16 @@ export function createRemote({
           record.diagnostics.textContent = 'Receiver diagnostics are stale.';
         if (!map.outputs[record.index])
           end(record, label(record.index) + ' was removed from the layout.');
-        else pulse(record, map, black);
+        else {
+          // The cue list started or stopped using this output on its own.
+          if (record.source.output !== ownOf(record.index) && !record.switching && record.channel.readyState === 'open') {
+            record.switching = true;
+            reconfigure(record, record.settings)
+              .catch(() => {})
+              .finally(() => (record.switching = false));
+          }
+          pulse(record, map, black);
+        }
       }
     }
   }
@@ -318,7 +329,7 @@ export function createRemote({
       peer = new RTCPeerConnection({ iceServers: [] });
       const channel = peer.createDataChannel('eidolarium-mapping');
       const chosen = { ...defaults };
-      source = sources.acquire(chosen);
+      source = sources.acquire(chosen, ownOf(index));
       const sender = peer.addTrack(source.track, source.stream);
       const element = document.createElement('article');
       element.className = 'lan-session';
