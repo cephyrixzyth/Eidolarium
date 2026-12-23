@@ -57,6 +57,31 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     }
     await p.click('[data-cm="lined"]');
     assert.match(await status(), /Lined up/);
+
+    // A language model that sees the photo suggests a surface (a stand-in answers).
+    await p.click('[data-cm="ask"]');
+    assert.match(await status(), /Settings › AI assistants/);
+    await p.evaluate(async () => {
+      const { setModelService } = await import('./ai-shader.js');
+      const values = { 'ai.model': 'eyes', 'ai.url': 'http://127.0.0.1:9/v1', 'ai.key': '' };
+      setModelService({
+        settings: { get: (k) => values[k] },
+        available: () => true,
+        post: async (path, body) => {
+          window.asked = { path, ...JSON.parse(body) };
+          return { ok: true, json: async () => ({ ok: true, text: '{"surfaces":[{"name":"Red window","points":[[500,500],[625,500],[625,625],[500,625]]}]}' }) };
+        },
+      });
+    });
+    await p.click('[data-cm="ask"]');
+    await p.waitForFunction(() => /1 suggested: Red window/.test(document.querySelector('[data-cm="status"]').textContent));
+    assert.match(await p.evaluate(() => window.asked.messages[1].content[1].image_url.url), /^data:image\/jpeg;base64,/);
+    await p.click('[data-cm="make"]');
+    const asked = await surfaces();
+    assert.equal(asked[0].name, 'Red window');
+    near(asked[0].corners.flat(), [0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.7], 0.02, 'the suggested window');
+    await p.click('#mapping-undo');
+    await p.evaluate(() => document.querySelector('.mp-camera-map').scrollIntoView());
     await p.mouse.click(...(await point(0.55, 0.55)));
     await p.click('[data-cm="make"]');
     assert.match(await status(), /Made 1 surface/);

@@ -53,6 +53,7 @@ export async function localSignal(peer, type, id, address = '') {
     await new Promise((resolve, reject) => {
       const finish = (error) => {
         clearTimeout(timer);
+        clearTimeout(enough);
         peer.removeEventListener('icegatheringstatechange', changed);
         peer.removeEventListener('signalingstatechange', changed);
         error ? reject(error) : resolve();
@@ -65,6 +66,8 @@ export async function localSignal(peer, type, id, address = '') {
         () => finish(new Error('Local network discovery timed out. Create a fresh pairing.')),
         15000,
       );
+      // Some networks never say that they are done. One route found is enough to try.
+      const enough = setTimeout(() => peer.localDescription?.sdp.includes('a=candidate:') && finish(), 4000);
       peer.addEventListener('icegatheringstatechange', changed);
       peer.addEventListener('signalingstatechange', changed);
       changed();
@@ -108,6 +111,55 @@ export async function copyCode(field, note) {
   }
 }
 
+/**
+ * Asks the browser for a TV or display and opens the receiver page on it. The
+ * browser runs that page itself, so the pairing codes go over its connection.
+ * Must be called straight from a click.
+ */
+async function openOnDisplay(Request = window.PresentationRequest) {
+  const connection = await new Request([new URL('receiver.html', location.href).href]).start();
+  const waiting = [];
+  let received = [],
+    closed = '';
+  const settle = () => {
+    while (waiting.length && (received.length || closed)) {
+      const [resolve, reject] = waiting.shift();
+      received.length ? resolve(received.shift()) : reject(new Error(closed));
+    }
+  };
+  connection.addEventListener('message', (e) => {
+    try {
+      received = [...received, JSON.parse(e.data)].slice(-8);
+    } catch {}
+    settle();
+  });
+  const gone = () => {
+    closed = 'The display was disconnected.';
+    settle();
+  };
+  connection.addEventListener('close', gone);
+  connection.addEventListener('terminate', gone);
+  const next = () =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('The display did not answer. Try again.')), 20000);
+      waiting.push([(v) => (clearTimeout(timer), resolve(v)), (e) => (clearTimeout(timer), reject(e))]);
+      settle();
+    });
+  return {
+    next,
+    send: (data) => connection.send(JSON.stringify(data)),
+    onGone(run) {
+      connection.addEventListener('close', run);
+      connection.addEventListener('terminate', run);
+    },
+    end() {
+      try {
+        connection.terminate();
+      } catch {}
+    },
+  };
+}
+
 export function createRemote({
   container,
   getFrame,
@@ -135,6 +187,7 @@ export function createRemote({
     <p>Settings apply to the next pairing. Use a connected output’s Apply button to change its stream.</p>
     <details class="lan-address"><summary>Local network address</summary><label>This computer’s LAN IPv4 address (optional)<input data-lan="address" placeholder="Automatic" spellcheck="false"></label><p>Set the stage computer’s address if automatic discovery times out.</p></details>
     <button type="button" data-lan="pair">Pair selected output</button>
+    <button type="button" data-lan="cast" title="A Chromecast, a TV with Google Cast, or a display that is not mirrored. No pairing codes are needed.">Cast selected output…</button>
     <button type="button" data-lan="timing" disabled>Show timing mark on receivers</button>
     <div data-lan="sessions"></div><div data-lan="notice" role="status"></div></details>`;
   const button = container.querySelector('[data-lan="pair"]');
@@ -147,6 +200,11 @@ export function createRemote({
   ) {
     button.disabled = true;
     notice.textContent = 'Use a WebRTC-capable browser at localhost or HTTPS for network projectors.';
+  }
+  const castButton = container.querySelector('[data-lan="cast"]');
+  if (!window.PresentationRequest || button.disabled) {
+    castButton.disabled = true;
+    castButton.title = 'Casting needs Chrome or Edge on a computer, with the studio opened at localhost or over HTTPS.';
   }
   let nextPulse = 0,
     previousBlackout = false;
@@ -224,6 +282,7 @@ export function createRemote({
     record.peer.close();
     record.element.remove();
     sources.release(record.source);
+    record.cast?.end();
     field('timing').disabled = !clockedPeers().length;
     if (message) notice.textContent = message;
   }
@@ -315,12 +374,13 @@ export function createRemote({
       }
     }
   }
-  async function start() {
+  async function start(cast = null) {
     const map = getMapping(),
       index = map.selected;
     if (peers.has(index)) {
       peers.get(index).element.scrollIntoView({ block: 'nearest' });
       notice.textContent = label(index) + ' already has a pairing. Disconnect it to create another.';
+      cast?.end();
       return;
     }
     let record, peer, source;
@@ -345,7 +405,8 @@ export function createRemote({
       const status = find('state'),
         offer = find('offer'),
         connect = find('connect');
-      element.querySelector('strong').textContent = label(index);
+      element.querySelector('strong').textContent = label(index) + (cast ? ' · cast' : '');
+      element.querySelector('.lan-pairing').hidden = !!cast;
       record = {
         index,
         id,
@@ -359,6 +420,7 @@ export function createRemote({
         element,
         previousRoute: '',
         connectTimer: 0,
+        cast,
       };
       record.profile.textContent = describeSettings(chosen);
       peers.set(index, record);
@@ -445,19 +507,44 @@ export function createRemote({
         container.querySelector('[data-lan=address]').value,
       );
       if (peers.get(index) !== record) return;
+      if (cast) {
+        status.textContent = 'Opening the picture on the display…';
+        cast.onGone(() => end(record, label(index) + ' is no longer cast.'));
+        // The receiver page says when it is there.
+        while ((await cast.next())?.type !== 'ready');
+        cast.send({ type: 'offer', text: offer.value });
+        const reply = await cast.next();
+        if (peers.get(index) !== record) return;
+        if (reply?.type !== 'answer') throw new Error(typeof reply?.text === 'string' ? reply.text.slice(0, 200) : 'The display could not show the picture.');
+        find('answer').value = reply.text;
+        return void connect.onclick();
+      }
       connect.disabled = false;
       find('copy').disabled = false;
       status.textContent = 'Send this offer to the projector computer.';
     } catch (error) {
       if (record && peers.get(index) === record) end(record);
       else if (!record) {
+        cast?.end();
         peer?.close();
         sources.release(source);
       }
       notice.textContent = error.message;
     }
   }
-  button.addEventListener('click', start);
+  const pair = () => start();
+  button.addEventListener('click', pair);
+  castButton.onclick = async () => {
+    castButton.disabled = true;
+    try {
+      await start(await openOnDisplay());
+    } catch (error) {
+      // Closing the browser's list is no error.
+      if (!['NotAllowedError', 'AbortError'].includes(error.name)) notice.textContent = error.name === 'NotFoundError' ? 'No Chromecast, TV or free display was found.' : 'Casting did not start: ' + error.message;
+    } finally {
+      castButton.disabled = false;
+    }
+  };
   return {
     renderFrame,
     serialize: () => ({ ...defaults }),
@@ -473,7 +560,7 @@ export function createRemote({
     },
     dispose() {
       for (const record of [...peers.values()]) end(record);
-      button.removeEventListener('click', start);
+      button.removeEventListener('click', pair);
       container.replaceChildren();
     },
   };

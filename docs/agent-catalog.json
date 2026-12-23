@@ -5888,7 +5888,7 @@
    "type": "text",
    "max": 300,
    "default": "http://127.0.0.1:11434/v1",
-   "help": "Any server with OpenAI-style chat: Ollama (port 11434), LM Studio (port 1234), or a service you have a key for. Descriptions and shader code are sent to it."
+   "help": "Any server with OpenAI-style chat: Ollama (port 11434), LM Studio (port 1234), or a service you have a key for. Descriptions and shader code are sent to it, and a photo when you ask it to find surfaces."
   },
   {
    "key": "ai.model",

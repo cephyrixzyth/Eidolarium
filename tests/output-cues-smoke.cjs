@@ -1,5 +1,6 @@
 // Cues for single outputs: one projector window shows another scene or black,
 // with its own fade, while the other follows the program.
+// That window's output is also cast to a stand-in TV.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
@@ -9,6 +10,27 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1340, height: 1000 } });
+    await context.addInitScript(() => {
+      const link = () => {
+        const channel = new BroadcastChannel('fake-tv');
+        return Object.assign(channel, { send: (text) => channel.postMessage(text) });
+      };
+      // Asked for late: a new window runs this before it has its address.
+      let list;
+      const receiver = () => location.pathname.endsWith('receiver.html') && { connectionList: (list ||= Promise.resolve(Object.assign(new EventTarget(), { connections: [link()] }))) };
+      Object.defineProperty(navigator, 'presentation', { configurable: true, get: () => ({ receiver: receiver() || null }) });
+      window.PresentationRequest = class {
+        constructor([url]) {
+          this.url = url;
+        }
+        async start() {
+          const tv = window.open(this.url, '_blank', 'popup'),
+            connection = link();
+          connection.terminate = () => tv.close();
+          return connection;
+        }
+      };
+    });
     const p = await context.newPage();
     p.setDefaultTimeout(20000);
     const errors = [];
@@ -66,8 +88,29 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     });
     assert.ok(program > 20000, 'the program goes on');
 
+    // The same output cast to a TV: a window stands in for the display, and a
+    // broadcast channel for the connection that the browser makes.
+    await p.locator('.lan-panel > summary').click();
+    const tv = context.waitForEvent('page');
+    await p.locator('[data-lan=cast]').click();
+    const r = await tv;
+    await r.waitForFunction(() => document.querySelector('#screen')?.dataset.signal === 'live', null, { timeout: 30000 });
+    assert.ok(await r.locator('#pair-console').isHidden(), 'only the picture is on the TV');
+    const remote = () =>
+      r.evaluate(() => {
+        const t = Object.assign(document.createElement('canvas'), { width: 32, height: 18 }).getContext('2d');
+        t.drawImage(document.querySelector('canvas'), 0, 0, 32, 18);
+        return [...t.getImageData(0, 0, 32, 18).data].filter((_, i) => i % 4 !== 3).reduce((a, b) => a + b, 0);
+      });
+    const dark = await remote();
+    assert.ok(dark < 5000, 'the TV is black like the output: ' + dark);
     await command({ type: 'cue', index: 2 });
     await until((v) => v > 5000, 'output 1 shows its own scene');
+    for (let i = 0; i < 80 && (await remote()) < 5000; i++) await p.waitForTimeout(100);
+    assert.ok((await remote()) > 5000, 'the TV shows the scene of its output');
+    const closed = r.waitForEvent('close', { timeout: 10000 });
+    await p.locator('.lan-session [data-lan=end]').click();
+    await closed;
     await command({ type: 'cue', index: 0 });
     await until((v) => v > 20000, 'output 1 follows the program again');
     assert.deepEqual(errors, []);
