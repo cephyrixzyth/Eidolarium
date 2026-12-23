@@ -58,6 +58,7 @@ Open **Settings → Video sharing (NDI, Spout, Syphon)** and turn on the outputs
 | Spout (Windows) | Resolume, TouchDesigner, MadMapper, OBS (with the Spout2 plugin), Notch | `py -3 -m pip install SpoutGL glfw` |
 | Virtual camera | Zoom, Teams, Meet, Discord, OBS and any browser page that asks for a camera | `py -3 -m pip install pyvirtualcam`, plus OBS Studio (Windows and macOS: its virtual camera must have been started once) or the `v4l2loopback` module (Linux) |
 | Syphon (macOS) | Resolume, MadMapper, VDMX, Millumin, OBS (Syphon Client source) | `python3 -m pip install syphon-python` |
+| Over the desktop (Windows) | Nothing else: the show lies over every window of a screen, black is see-through and clicks go through it. For streams (capture the screen), parties and shop windows. Games in exclusive full screen hide it; choose borderless there | Nothing |
 
 Restart Eidolarium after installing. If a library is missing, **Connection status** says exactly what to install, and the other outputs keep working.
 

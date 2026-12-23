@@ -35,6 +35,13 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
           k.fillStyle = '#000';
           m.forEach((row, y) => row.forEach((on, x) => on && k.fillRect(360 + (x + 4) * s, 60 + (y + 4) * s, s, s)));
         }
+        if (window.scene.words) {
+          k.fillStyle = '#fff';
+          k.fillRect(330, 40, 290, 130);
+          k.fillStyle = '#111';
+          k.font = 'bold 34px Arial, sans-serif';
+          window.scene.words.forEach((line, i) => k.fillText(line, 350, 90 + i * 48));
+        }
         if (window.scene.photo) k.drawImage(window.scene.photo, 0, -190, 640, 640);
       }, 50);
       const stream = c.captureStream(20);
@@ -74,6 +81,23 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await becomes('code', "v === 'scene 4, please'");
     await p.evaluate(() => (window.scene.code = null));
     await becomes('code', "v === ''");
+
+    // Printed text, and a word in it, inside a zone.
+    await add('sign', 'text');
+    await panel.getByLabel('Zone left, %').fill('45');
+    await panel.getByLabel('Zone left, %').press('Tab');
+    await p.evaluate(() => (window.scene.words = ['DOORS OPEN', 'AT 21:30']));
+    await becomes('sign', "/^DOORS OPEN\\s+AT 21:30$/.test(v)");
+    await add('elsewhere', 'text');
+    await panel.getByLabel('Zone width, %').fill('40');
+    await panel.getByLabel('Zone width, %').press('Tab');
+    await add('open', 'text');
+    await panel.getByLabel('Only on when it says').fill('doors open');
+    await panel.getByLabel('Only on when it says').press('Tab');
+    await becomes('open', "v === 'true' || v === '1' || v === 'on'");
+    assert.equal(await value('elsewhere').textContent(), '');
+    await p.evaluate(() => (window.scene.words = null));
+    await becomes('sign', "v === ''");
 
     // Both models load and answer.
     await add('hands', 'hands');
