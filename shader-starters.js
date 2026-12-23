@@ -1,6 +1,7 @@
 // Starting shaders beside the ones in shader-lab.js: illusions that make a flat
 // wall look deep (aim them at a mapped surface), marbling to stir, and light
-// beams in haze. Written for Eidolarium.
+// beams in haze. Written for Eidolarium, except hash(), which follows "Hash without
+// Sine", Copyright (c) 2014 David Hoskins, MIT: vendor/adapted-code.LICENSE.
 const ROOM = `float hash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.1130, 0.0973));
   q += dot(q, q.yzx + 33.33);
