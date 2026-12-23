@@ -50,12 +50,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       PART: ${{ matrix.part }}
-      PARTS: 3
+      PARTS: 4
       PLAYWRIGHT_VERSION: 1.63.0
       EIDOLARIUM_URL: http://127.0.0.1:4863/
       EIDOLARIUM_READY_TIMEOUT: '180000'
@@ -101,13 +101,15 @@ jobs:
             timeline-smoke lights-smoke desk-smoke overlays-smoke ai-smoke shader-editor-smoke shapes-smoke
             scripts-smoke patch-smoke camera-data-smoke media-search-smoke milk-mashup-smoke
             ai-pictures-smoke installs-smoke streaming-smoke linked-studios-smoke exports-smoke venue-smoke
-            start-smoke models-pages-smoke ai-video-smoke hdr-smoke xr-room-smoke xr-remote-smoke
+            start-smoke nested-timelines-smoke live-show-smoke library-smoke
+            hardware-smoke laser-smoke depth-sensor-smoke usb-inputs-smoke output-cues-smoke
+            models-pages-smoke ai-video-smoke hdr-smoke xr-room-smoke xr-remote-smoke
           )
-          # This part's share, in order. Every check runs, so one failure does not hide the next.
-          from=$(( (PART - 1) * ${#tests[@]} / PARTS ))
-          to=$(( PART * ${#tests[@]} / PARTS ))
+          # Dealt out in turn, so slow neighbours land in different parts.
+          # Every check runs, so one failure does not hide the next.
           failed=()
-          for t in "${tests[@]:from:to-from}"; do
+          for (( i = PART - 1; i < ${#tests[@]}; i += PARTS )); do
+            t="${tests[i]}"
             echo "::group::$t"
             node "tests/$t.cjs" || failed+=("$t")
             echo "::endgroup::"

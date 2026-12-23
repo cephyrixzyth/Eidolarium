@@ -1,6 +1,7 @@
 import { isNdiChoice, NDI_PREFIX, openNdiStream } from './ndi-input.js';
 import { isPhoneChoice, openPhoneStream, onPhones, PHONE, phoneLabel } from './phone-camera.js';
 import { isShareChoice, openShareStream } from './share-input.js';
+import { isDepthChoice, openDepthStream } from './depth-sensor.js';
 const subscribers = new Set();
 const audioListeners = new Set();
 let sharedAudio = null;
@@ -139,6 +140,7 @@ export async function listCameras() {
 function requestVideo(choice) {
   if (isNdiChoice(choice)) return openNdiStream(choice.slice(NDI_PREFIX.length));
   if (isShareChoice(choice)) return openShareStream(choice);
+  if (isDepthChoice(choice)) return openDepthStream(choice);
   if (isPhoneChoice(choice)) return openPhoneStream(choice);
   if (choice === 'screen') {
     if (!navigator.mediaDevices?.getDisplayMedia)
@@ -162,7 +164,7 @@ function requestVideo(choice) {
 // This is called only by the explicit Enable camera button.
 export async function enableCamera(choice = liveVideoChoice()) {
   if (stream || requesting) return;
-  if (!isNdiChoice(choice) && !isShareChoice(choice) && !isPhoneChoice(choice) && !navigator.mediaDevices?.getUserMedia)
+  if (!isNdiChoice(choice) && !isShareChoice(choice) && !isDepthChoice(choice) && !isPhoneChoice(choice) && !navigator.mediaDevices?.getUserMedia)
     throw new Error('Camera input needs a secure localhost or HTTPS page and browser camera support.');
   const ticket = ++generation;
   requesting = true;
@@ -192,7 +194,7 @@ export async function enableCamera(choice = liveVideoChoice()) {
   } catch (e) {
     if (ticket !== generation) return;
     if (isNdiChoice(choice)) throw new Error(e.message || 'NDI input could not start.');
-    if (isPhoneChoice(choice)) throw e;
+    if (isPhoneChoice(choice) || isDepthChoice(choice)) throw e;
     if (isShareChoice(choice)) throw new Error(e.message || 'Spout or Syphon input could not start.');
     const note =
       e.name === 'NotAllowedError' && choice === 'screen'

@@ -61,10 +61,11 @@ export async function configureSender(sender, settings) {
   await sender.setParameters(params);
 }
 // Each source is retained until the last sender using that size and cadence releases it.
-export function sourcePool(getFrame) {
+// ownFrame(output): the picture of an output with cues of its own, or null.
+export function sourcePool(getFrame, ownFrame = () => null) {
   const sources = new Map();
   function paint(source) {
-    const frame = getFrame();
+    const frame = (source.output !== null && ownFrame(source.output)) || getFrame();
     if (!frame?.width || !frame.height) return;
     const [w, h] = captureSize(frame.width, frame.height, source.resolution);
     if (source.canvas.width !== w || source.canvas.height !== h) {
@@ -74,13 +75,14 @@ export function sourcePool(getFrame) {
     source.ctx.drawImage(frame, 0, 0, w, h);
   }
   return {
-    acquire(settings) {
-      const key = settings.resolution + '/' + settings.fps;
+    acquire(settings, output = null) {
+      const key = settings.resolution + '/' + settings.fps + (output === null ? '' : '/' + output);
       let source = sources.get(key);
       if (!source) {
         const canvas = document.createElement('canvas');
         source = {
           key,
+          output,
           canvas,
           ctx: canvas.getContext('2d', { alpha: false }),
           resolution: settings.resolution,

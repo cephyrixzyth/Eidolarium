@@ -36,6 +36,7 @@ RUNTIME_DIRS = {
     "evidence": (frozenset((".webp",".png",".jpg",".jpeg",".svg",".json")), False),
     "examples": (frozenset((".json",".milk",".milk2",".flame",".png",".webp",".jpg",".jpeg")), True),
     "fonts": (frozenset((".ttf",".woff",".woff2")), False),
+    "library": (frozenset((".json",)), True),
     "preset-thumbs": (frozenset((".webp",)), False),
     "thumbs": (frozenset((".webp",)), False),
     "vendor": (frozenset((".js",)), False),
@@ -210,6 +211,8 @@ def main():
         help="An NDI discovery server, for networks where NDI devices can't find each other. Env EIDOLARIUM_NDI_DISCOVERY.")
     parser.add_argument("--kiosk", action="store_true",
         help="Show only the program, full screen, in a Chrome, Edge or Chromium window that is opened again when it closes. EIDOLARIUM_BROWSER names another browser.")
+    parser.add_argument("--allow-shutdown", action="store_true",
+        help="Let the show schedule shut this computer down, after a minute in which it can be called off.")
     parser.add_argument("--start-at-login", action="store_true",
         help="From now on, start with these same options when you sign in to this computer.")
     parser.add_argument("--no-start-at-login", action="store_true", help="Stop starting when you sign in, and exit.")
@@ -290,6 +293,7 @@ def main():
     if hub is not None:
         StudioApi.hub = hub
         hub.boot_show = boot_show
+        hub.power.allowed = args.allow_shutdown and not args.bridge_lan
         # With sign-in on, phones sign in to the remote with an account, not the PIN.
         hub.accounts = accounts
     kiosk = None
@@ -317,6 +321,8 @@ def main():
             kiosk.stop()
         if hub is not None:
             hub.close()
+        if accounts is not None:
+            accounts.close()  # Writes down shows that are being edited together.
     return 0
 
 if __name__=="__main__":
