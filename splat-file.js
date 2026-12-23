@@ -2,6 +2,8 @@
 // point clouds) are repacked into one small layout on opening: 32 bytes a splat,
 // centred and scaled to about one unit, colours seen from the front only.
 
+import { readE57 } from './e57-file.js';
+
 export const SPLAT_MAGIC = 'EIDSPLT1';
 export const MAX_SPLATS = 2_000_000;
 export const SPLAT_BYTES = 32;
@@ -91,16 +93,23 @@ function pointCloud(loader, buffer, text) {
     tint = geometry.getAttribute('ink')?.array;
   if (!position?.length) throw new Error('There are no points in that PLY file.');
   if (geometry.index) throw new Error('That PLY file is a surface, not splats. Open it as a 3D object.');
-  geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox,
-    n = position.length / 3,
-    r = (Math.max(max.x - min.x, max.y - min.y, max.z - min.z) / Math.sqrt(n)) * 0.6,
-    covariance = new Float32Array(n * 6),
-    color = new Uint8Array(n * 4).fill(255);
-  for (let i = 0; i < n; i++) {
-    covariance[i * 6] = covariance[i * 6 + 3] = covariance[i * 6 + 5] = r * r;
-    if (tint) for (let k = 0; k < 3; k++) color[i * 4 + k] = Math.round(255 * Math.min(1, Math.max(0, tint[i * 3 + k] / full)));
+  const color = new Uint8Array((position.length / 3) * 4).fill(255);
+  if (tint) for (let i = 0; i < position.length / 3; i++) for (let k = 0; k < 3; k++) color[i * 4 + k] = Math.round(255 * Math.min(1, Math.max(0, tint[i * 3 + k] / full)));
+  return round({ position, color });
+}
+// Points as balls about as wide as the space between them.
+function round({ position, color }) {
+  const n = position.length / 3,
+    low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < position.length; i++) {
+    const k = i % 3;
+    if (position[i] < low[k]) low[k] = position[i];
+    if (position[i] > high[k]) high[k] = position[i];
   }
+  const r = (Math.max(...high.map((v, k) => v - low[k])) / Math.sqrt(n)) * 0.6,
+    covariance = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) covariance[i * 6] = covariance[i * 6 + 3] = covariance[i * 6 + 5] = r * r;
   return { position, covariance, color };
 }
 /** Any splat file as { file: packed File, count, upsideDown }. */
@@ -116,13 +125,14 @@ export async function readSplats(file) {
       if (!text.startsWith('ply')) throw new Error('no ply');
       if (/property\s+\S+\s+f_dc_0/.test(text)) geometry = new T.GaussianSplatPLYLoader().parse(buffer);
       else plain = pointCloud(new T.PLYLoader(), buffer, text);
-    } else {
+    } else if (kind === 'e57') plain = round(readE57(buffer, MAX_SPLATS));
+    else {
       const Loader = { splat: T.SPLATLoader, ksplat: T.KSPLATLoader, spz: T.SPZLoader }[kind];
-      if (!Loader) throw new Error('Use a PLY, SPLAT, KSPLAT or SPZ file.');
+      if (!Loader) throw new Error('Use a PLY, SPLAT, KSPLAT, SPZ or E57 file.');
       geometry = await new Loader().parse(buffer);
     }
   } catch (e) {
-    if (/^(Use a|That PLY|There are)/.test(e.message)) throw e;
+    if (/^(Use a|That PLY|That E57|Damaged E57|The points of|There are)/.test(e.message)) throw e;
     throw new Error('That splat file could not be read. ' + e.message.replace(/^THREE\.\w+: /, ''));
   }
   const get = (name) => geometry.getAttribute(name).array;

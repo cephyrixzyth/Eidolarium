@@ -70,7 +70,7 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 
 ## Gaussian splats
 
-**Gaussian splats** shows a scanned place or object as millions of soft dots. Open a **PLY, SPLAT, KSPLAT or SPZ** file from Polycam, Scaniverse, Luma, Postshot and other scanning apps. A plain coloured point cloud in PLY works too. The scan is repacked when it opens, to 32 bytes for each dot, and the 2 million dots that show most are kept. Colours that change with the viewing angle are left out.
+**Gaussian splats** shows a scanned place or object as millions of soft dots. Open a **PLY, SPLAT, KSPLAT or SPZ** file from Polycam, Scaniverse, Luma, Postshot and other scanning apps. A plain coloured point cloud in PLY and a laser scan in **E57** (Leica, Faro, Matterport) work too; all scans of an E57 file are put in their places and thinned evenly. The scan is repacked when it opens, to 32 bytes for each dot, and the 2 million dots that show most are kept. Colours that change with the viewing angle are left out.
 
 Fly into the scan, turn it, light it with a lamp, tint it, wipe it in from the middle, blow it apart or let it wave. **Fine points** and **Hard dots** give it a different look. All of these can be keyframed or follow the sound. Large scans need a real graphics card: if the picture stutters, use a smaller scan.
 

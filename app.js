@@ -1281,7 +1281,7 @@ let lastAudio = null;
 // file is offered as a replacement for every place the missing clip is used.
 function relinkClip({ hash, name }, item) {
   const input = document.createElement('input');
-  Object.assign(input, { type: 'file', accept: 'video/*,audio/*,.mp4,.webm,.ogv,.avi,.glb,.gltf,.fbx,.ply,.splat,.ksplat,.spz' });
+  Object.assign(input, { type: 'file', accept: 'video/*,audio/*,.mp4,.webm,.ogv,.avi,.glb,.gltf,.fbx,.ply,.splat,.ksplat,.spz,.e57' });
   input.onchange = async () => {
     const file = input.files[0];
     if (!file) return;

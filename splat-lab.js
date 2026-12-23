@@ -263,7 +263,7 @@ function player(canvas, initial, prepared, { offline = false } = {}) {
 function editor(host, initial, onEdit) {
   const form = buildForm(host, initial, validateSplat, onEdit);
   const what = form.group('Scene');
-  fileRow(form, what, 'Open PLY, SPLAT, KSPLAT or SPZ', '.ply,.splat,.ksplat,.spz', async (file) => {
+  fileRow(form, what, 'Open PLY, SPLAT, KSPLAT, SPZ or E57', '.ply,.splat,.ksplat,.spz,.e57', async (file) => {
     if (file.size > 1024 * 1024 * 1024) throw new Error('Choose a splat file under 1 GB.');
     const packed = await readSplats(file);
     return { file: { ...(await storeModel(packed.file)), count: packed.count } };

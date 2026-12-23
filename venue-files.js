@@ -142,6 +142,11 @@ class Ref {
     this.id = id;
   }
 }
+class Hex {
+  constructor(text) {
+    this.text = text;
+  }
+}
 class Name {
   constructor(text) {
     this.text = text;
@@ -198,7 +203,7 @@ function pdfReader(s, i = 0) {
     if (c === '<') {
       const j = s.indexOf('>', i), text = s.slice(i + 1, j);
       i = j < 0 ? s.length : j + 1;
-      return text;
+      return new Hex(text);
     }
     if (c === '[') {
       i++;
@@ -235,6 +240,75 @@ function pdfReader(s, i = 0) {
   }
   return { read, get at() { return i; }, set at(v) { i = v; } };
 }
+// ---- Letters in a PDF ----
+// The bytes of a string: ( ) with its escapes, or < > in hexadecimal.
+function pdfBytes(v) {
+  if (v instanceof Hex) {
+    const h = v.text.replace(/[^0-9a-f]/gi, '');
+    return Array.from({ length: Math.ceil(h.length / 2) }, (_, i) => parseInt(h.slice(i * 2, i * 2 + 2).padEnd(2, '0'), 16));
+  }
+  const plain = v.replace(/\\(\r\n|[0-7]{1,3}|[\s\S])/g, (_, c) => (/^[0-7]/.test(c) ? String.fromCharCode(parseInt(c, 8) & 255) : { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', '\n': '', '\r': '', '\r\n': '' }[c] ?? c));
+  return Array.from(plain, (c) => c.charCodeAt(0) & 255);
+}
+const WINDOWS = '€\0‚ƒ„…†‡ˆ‰Š‹Œ\0Ž\0\0‘’“”•–—˜™š›œ\0žŸ';
+const fromWindows = (b) => (b >= 128 && b < 160 ? WINDOWS[b - 128] : String.fromCharCode(b)).replace('\0', '');
+const GLYPHS = { space: ' ', period: '.', comma: ',', hyphen: '-', minus: '-', slash: '/', colon: ':', semicolon: ';', parenleft: '(', parenright: ')', plus: '+', equal: '=', quotesingle: "'", quotedbl: '"', quoteright: '’', quoteleft: '‘', ampersand: '&', percent: '%', numbersign: '#', at: '@', asterisk: '*', underscore: '_', degree: '°', bullet: '•', endash: '–', emdash: '—', zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', fi: 'fi', fl: 'fl', germandbls: 'ß', adieresis: 'ä', odieresis: 'ö', udieresis: 'ü', Adieresis: 'Ä', Odieresis: 'Ö', Udieresis: 'Ü', eacute: 'é', egrave: 'è' };
+const glyph = (name) => GLYPHS[name] ?? (name.length === 1 ? name : /^uni[0-9A-F]{4}/.test(name) ? String.fromCharCode(parseInt(name.slice(3, 7), 16)) : '');
+const utf16 = (list) => String.fromCharCode(...Array.from({ length: list.length >> 1 }, (_, i) => list[i * 2] * 256 + list[i * 2 + 1]));
+// The table that says which letters the codes of a font stand for.
+function readCmap(text) {
+  const map = new Map(), r = pdfReader(text), stack = [];
+  const code = (h) => pdfBytes(h).reduce((n, b) => n * 256 + b, 0);
+  for (let v = r.read(false); v !== undefined; v = r.read(false)) {
+    if (!v?.op) {
+      stack.push(v);
+      continue;
+    }
+    const a = stack.splice(0);
+    if (v.op === 'endbfchar') for (let i = 0; i + 1 < a.length; i += 2) map.set(code(a[i]), utf16(pdfBytes(a[i + 1])));
+    if (v.op === 'endbfrange')
+      for (let i = 0; i + 2 < a.length; i += 3)
+        for (let c = code(a[i]), k = 0; c <= code(a[i + 1]) && k < 65536; c++, k++) {
+          const to = Array.isArray(a[i + 2]) ? pdfBytes(a[i + 2][k] ?? '') : pdfBytes(a[i + 2]);
+          if (!Array.isArray(a[i + 2]) && to.length) {
+            const last = to.length - 2, n = to[last] * 256 + to[last + 1] + k;
+            to.splice(last, 2, (n >> 8) & 255, n & 255);
+          }
+          map.set(c, utf16(to));
+        }
+  }
+  return map;
+}
+// A font as a function from bytes to [{ text, width (in letter heights), space }].
+async function readFont(font, get, textOf) {
+  const two = get(font.Subtype)?.text === 'Type0', deep = two ? get((get(font.DescendantFonts) || [])[0]) || {} : font;
+  const map = font.ToUnicode ? readCmap(await textOf(font.ToUnicode)) : null, widths = new Map();
+  let usual = two ? get(deep.DW) ?? 1000 : 0;
+  if (two) {
+    const w = (get(deep.W) || []).map(get);
+    for (let i = 0; i < w.length; )
+      if (Array.isArray(w[i + 1])) {
+        w[i + 1].forEach((n, k) => widths.set(w[i] + k, get(n)));
+        i += 2;
+      } else {
+        for (let c = w[i]; c <= w[i + 1] && c - w[i] < 65536; c++) widths.set(c, w[i + 2]);
+        i += 3;
+      }
+  } else (get(font.Widths) || []).forEach((n, k) => widths.set((get(font.FirstChar) || 0) + k, get(n)));
+  if (!two && !widths.size) usual = 0; // one of the built-in fonts: as wide as the letters here
+  const names = new Map(), coding = get(font.Encoding);
+  let at = 0;
+  for (const d of get(coding?.Differences) || []) if (typeof d === 'number') at = d;
+    else names.set(at++, glyph(d.text || ''));
+  return (bytes) => {
+    const out = [];
+    for (let i = 0; i < bytes.length; i += two ? 2 : 1) {
+      const c = two ? bytes[i] * 256 + (bytes[i + 1] || 0) : bytes[i];
+      out.push({ text: map?.get(c) ?? (two ? '' : names.get(c) ?? fromWindows(c)), width: (widths.get(c) ?? usual) / 1000, space: !two && c === 32 });
+    }
+    return out;
+  };
+}
 async function inflate(bytes) {
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), parts = [];
   let size = 0;
@@ -258,7 +332,7 @@ async function inflate(bytes) {
   return out;
 }
 const times = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
-// → { width, height (points), shapes: [{ path, stroke, fill, line }], pictures: [{ at, jpeg }], pages, words }
+// → { width, height (points), shapes: [{ path, stroke, fill, line } or { text, at, width, fill }], pictures: [{ at, jpeg }], pages, words }
 export async function readPdfPage(bytes, page = 1) {
   const s = latin(bytes);
   if (!s.slice(0, 1024).includes('%PDF')) fail('That is not a PDF.');
@@ -309,16 +383,36 @@ export async function readPdfPage(bytes, page = 1) {
   const box = (inherited('CropBox') || inherited('MediaBox') || [0, 0, 595, 842]).map(get), turn = (((inherited('Rotate') || 0) % 360) + 360) % 360;
   const [w, h] = [box[2] - box[0], box[3] - box[1]];
   const start = { 0: [1, 0, 0, -1, -box[0], box[3]], 90: [0, 1, 1, 0, -box[1], -box[0]], 180: [-1, 0, 0, 1, box[2], -box[1]], 270: [0, -1, -1, 0, box[3], box[2]] }[turn] || [1, 0, 0, -1, -box[0], box[3]];
-  const shapes = [], pictures = [];
+  const shapes = [], pictures = [], fonts = new Map();
   let words = 0, count = 0;
+  const textOf = async (ref) => {
+    const item = ref instanceof Ref && objects.get(ref.id);
+    return item?.from ? latin(await data(item)) : '';
+  };
   async function run(text, resources, matrix, depth) {
     const r = pdfReader(text), stack = [], saved = [];
-    let state = { m: matrix, line: 1, ink: 0, fill: 0 }, path = [], here = [0, 0], first = [0, 0];
+    let state = { m: matrix, line: 1, ink: 0, fill: 0, size: 1, gap: 0, wordGap: 0, wide: 1, lead: 0, rise: 0, hidden: false, font: null }, text2 = [1, 0, 0, 1, 0, 0], line2 = text2, path = [], here = [0, 0], first = [0, 0];
     const put = (k, ...p) => {
       const out = [k];
       for (let i = 0; i < p.length; i += 2) out.push(p[i] * state.m[0] + p[i + 1] * state.m[2] + state.m[4], p[i] * state.m[1] + p[i + 1] * state.m[3] + state.m[5]);
       path.push(out);
       here = p.slice(-2);
+    };
+    const nextLine = (x, y) => (text2 = line2 = times([1, 0, 0, 1, x, y], line2));
+    const say = (list) => {
+      for (const v of list) {
+        if (typeof v === 'number') text2 = times([1, 0, 0, 1, (-v / 1000) * state.size * state.wide, 0], text2);
+        if (typeof v !== 'string' && !(v instanceof Hex)) continue;
+        words++;
+        const letters = state.font ? state.font(pdfBytes(v)) : pdfBytes(v).map((b) => ({ text: fromWindows(b), width: 0, space: b === 32 }));
+        const known = letters.some((l) => l.width), gaps = letters.reduce((n, l) => n + state.gap + (l.space ? state.wordGap : 0), 0);
+        const width = letters.reduce((n, l) => n + l.width, 0) + gaps / (state.size || 1), text = letters.map((l) => l.text).join('');
+        if (text.trim() && !state.hidden) {
+          if (++count > MAX_LINES) fail('That drawing is too detailed. Save it as a picture instead.');
+          shapes.push({ text, at: times([state.size * state.wide, 0, 0, state.size, 0, state.rise], times(text2, state.m)), width: known ? width : 0, fill: state.fill, stroke: null });
+        }
+        text2 = times([1, 0, 0, 1, (known ? width : letters.length * 0.5) * state.size * state.wide, 0], text2);
+      }
     };
     const grey = (v) => (v.length === 1 ? v[0] : v.length === 3 ? v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11 : v.length === 4 ? 1 - Math.min(1, v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11 + v[3]) : 0);
     const paint = (stroke, fill) => {
@@ -360,7 +454,27 @@ export async function readPdfPage(bytes, page = 1) {
         case 'n': path = []; break;
         case 'G': case 'RG': case 'K': case 'SC': case 'SCN': state.ink = grey(numbers); break;
         case 'g': case 'rg': case 'k': case 'sc': case 'scn': state.fill = grey(numbers); break;
-        case 'Tj': case 'TJ': case "'": case '"': words++; break;
+        case 'BT': text2 = line2 = [1, 0, 0, 1, 0, 0]; break;
+        case 'Tf': {
+          const ref = get(resources?.Font)?.[a.find((x) => x instanceof Name)?.text], font = get(ref);
+          if (font && !fonts.has(font)) fonts.set(font, await readFont(font, get, textOf).catch(() => null));
+          state = { ...state, font: fonts.get(font) || null, size: numbers[0] ?? 1 };
+          break;
+        }
+        case 'Tm': if (numbers.length === 6) text2 = line2 = numbers; break;
+        case 'Td': nextLine(numbers[0] || 0, numbers[1] || 0); break;
+        case 'TD': state.lead = -(numbers[1] || 0); nextLine(numbers[0] || 0, numbers[1] || 0); break;
+        case 'T*': nextLine(0, -state.lead); break;
+        case 'TL': state.lead = numbers[0] || 0; break;
+        case 'Tc': state.gap = numbers[0] || 0; break;
+        case 'Tw': state.wordGap = numbers[0] || 0; break;
+        case 'Tz': state.wide = (numbers[0] || 100) / 100; break;
+        case 'Ts': state.rise = numbers[0] || 0; break;
+        case 'Tr': state.hidden = numbers[0] === 3 || numbers[0] === 7; break;
+        case 'Tj': say(a); break;
+        case 'TJ': say(a.find(Array.isArray) || []); break;
+        case '"': state.wordGap = numbers[0] || 0; state.gap = numbers[1] || 0; // falls through
+        case "'": nextLine(0, -state.lead); say(a.filter((x) => typeof x !== 'number')); break;
         case 'BI': {
           // An inline picture: pass over its bytes.
           const end = text.slice(r.at).search(/\sEI\s/);
@@ -464,6 +578,27 @@ const PAGE = [297, 210];
 // Standard PDF fonts hold Western letters only.
 const PLAIN = { '–': '\x96', '—': '\x97', '‘': '\x91', '’': '\x92', '“': '\x93', '”': '\x94', '…': '\x85', '€': '\x80', '•': '\x95' };
 const winText = (s) => [...String(s)].map((c) => PLAIN[c] || (c.charCodeAt(0) < 256 && c.length === 1 && c >= ' ' ? c : '?')).join('').replace(/[\\()]/g, '\\$&');
+/** Text as lines of at most `width` letters, broken between words. */
+export function wrapText(text, width) {
+  const out = [];
+  for (const line of text.replace(/\s+$/, '').split(/\r?\n/)) {
+    let now = '';
+    for (let word of line.split(/ +/)) {
+      while (word.length > width) {
+        if (now) out.push(now);
+        now = '';
+        out.push(word.slice(0, width));
+        word = word.slice(width);
+      }
+      if (now && now.length + 1 + word.length > width) {
+        out.push(now);
+        now = word;
+      } else now += (now ? ' ' : '') + word;
+    }
+    out.push(now);
+  }
+  return out.length === 1 && !out[0] ? [] : out;
+}
 export function writePdf(pages, { title = 'Projection study', author = '' } = {}) {
   const parts = [], places = [];
   let size = 0;

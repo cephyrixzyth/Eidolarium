@@ -37,6 +37,8 @@ uniform float themeMix;
 uniform int dome;
 uniform float domeTilt;
 uniform float domeTurn;
+uniform int ball;
+uniform float ballAt[5]; // throw, tilt, distance, ball radius, projector height
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(41.37, 289.11)) + seed * 13.7) * 43758.5453);
@@ -76,9 +78,34 @@ bool domeMap(inout vec2 p) {
   return p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0;
 }
 
+// One projector and a mirror ball at the edge of the dome: where on the domemaster the light of
+// this pixel ends up. The dome is 1 in radius, its middle at zero, y up and z to the front.
+// ballPoint() below does the same sums. Returns false where the light misses.
+bool ballMap(inout vec2 p) {
+  float wide = size.x / size.y, r = ballAt[3];
+  vec3 at = vec3(0.0, ballAt[4], ballAt[2] - 1.0), middle = vec3(0.0, 0.0, -1.0);
+  float ct = cos(ballAt[1]), st = sin(ballAt[1]);
+  vec2 s = (p - 0.5) / ballAt[0] * vec2(1.0, 1.0 / wide);
+  vec3 d = normalize(vec3(s.x, s.y * ct + st, s.y * st - ct));
+  vec3 m = at - middle;
+  float b = dot(m, d), c = b * b - dot(m, m) + r * r;
+  if (c < 0.0) return false;
+  float t = -b - sqrt(c);
+  if (t < 0.0) return false;
+  vec3 hit = at + d * t, n = (hit - middle) / r, o = reflect(d, n);
+  float q = dot(hit, o), k = q * q - dot(hit, hit) + 1.0;
+  if (k < 0.0) return false;
+  vec3 e = hit + o * (sqrt(k) - q);
+  if (e.y < 0.0) return false;
+  // Back to the circle: zenith in the middle, the front at the bottom edge.
+  float th = acos(clamp(e.y, -1.0, 1.0)) / 1.5707963, az = atan(e.x, e.z);
+  p = vec2(sin(az), -cos(az)) * th * 0.5 / vec2(wide, 1.0) + 0.5;
+  return true;
+}
+
 void main() {
   vec2 p = uv;
-  if (dome > 0 && !domeMap(p)) {
+  if (dome > 0 && (ball > 0 && !ballMap(p) || !domeMap(p))) {
     color = vec4(0.0, 0.0, 0.0, 1.0);
     return;
   }
@@ -206,6 +233,34 @@ export function domeMode(value) {
   return { wrap: 1, front: 2 }[value] || 0;
 }
 
+/** The mirror-ball numbers the shader takes: throw, tilt, distance, ball radius, projector height. */
+export const ballSetup = (v) => [v['fx.ballThrow'] ?? 1.4, ((v['fx.ballTilt'] ?? 8) * Math.PI) / 180, v['fx.ballDistance'] ?? 0.4, (v['fx.ballSize'] ?? 0.3) / 2, v['fx.ballHeight'] ?? 0];
+/** Where the light of a pixel (0 to 1, y up) lands on the dome: [x right, y up, z front], or null. */
+export function ballPoint([px, py], wide, [thrown, tilt, distance, r, height]) {
+  const at = [0, height, distance - 1],
+    sx = (px - 0.5) / thrown,
+    sy = (py - 0.5) / thrown / wide,
+    d = [sx, sy * Math.cos(tilt) + Math.sin(tilt), sy * Math.sin(tilt) - Math.cos(tilt)],
+    dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    l = Math.sqrt(dot(d, d));
+  for (let i = 0; i < 3; i++) d[i] /= l;
+  const m = [0, height, distance],
+    b = dot(m, d),
+    c = b * b - dot(m, m) + r * r,
+    t = -b - Math.sqrt(c);
+  if (!(t >= 0)) return null;
+  const hit = at.map((a, i) => a + d[i] * t),
+    n = [hit[0] / r, hit[1] / r, (hit[2] + 1) / r],
+    turn = 2 * dot(d, n),
+    o = d.map((v, i) => v - turn * n[i]),
+    q = dot(hit, o),
+    k = q * q - dot(hit, hit) + 1;
+  if (k < 0) return null;
+  const far = Math.sqrt(k) - q,
+    e = hit.map((h, i) => h + o[i] * far);
+  return e[1] < 0 ? null : e;
+}
+
 // Colour themes: a gradient map from shadows through midtones to highlights.
 export const THEMES = {
   ember: ['#120302', '#c2410c', '#ffe7a3'],
@@ -285,7 +340,7 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     const loc = gl.getAttribLocation(shader, 'pos');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['program', 'previous', 'size', 'time', 'mirror', 'segments', 'spin', 'split', 'pixel', 'trails', 'zoom', 'crt', 'vhs', 'slice', 'blocks', 'seed', 'theme', 'themeMix', 'dome', 'domeTilt', 'domeTurn'])
+    for (const n of ['program', 'previous', 'size', 'time', 'mirror', 'segments', 'spin', 'split', 'pixel', 'trails', 'zoom', 'crt', 'vhs', 'slice', 'blocks', 'seed', 'theme', 'themeMix', 'dome', 'domeTilt', 'domeTurn', 'ball', 'ballAt'])
       locs[n] = gl.getUniformLocation(shader, n);
     const texture = () => {
       const t = gl.createTexture();
@@ -352,6 +407,8 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     gl.uniform1i(locs.dome, domeMode(v['fx.dome']));
     gl.uniform1f(locs.domeTilt, ((v['fx.domeTilt'] ?? 20) * Math.PI) / 180);
     gl.uniform1f(locs.domeTurn, (v['fx.domeTurn'] || 0) / 360);
+    gl.uniform1i(locs.ball, v['fx.domeBall'] ? 1 : 0);
+    gl.uniform1fv(locs.ballAt, ballSetup(v));
     // Draw into the other feedback texture (for trails), then to the screen surface.
     const target = feedback[1 - flip];
     if (v['fx.trails'] > 0) {
