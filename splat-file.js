@@ -132,7 +132,7 @@ export async function readSplats(file) {
       geometry = await new Loader().parse(buffer);
     }
   } catch (e) {
-    if (/^(Use a|That PLY|That E57|Damaged E57|The points of|There are)/.test(e.message)) throw e;
+    if (/^(Use a|That PLY|That E57|That is not an E57|The points of|There are)/.test(e.message)) throw e;
     throw new Error('That splat file could not be read. ' + e.message.replace(/^THREE\.\w+: /, ''));
   }
   const get = (name) => geometry.getAttribute(name).array;

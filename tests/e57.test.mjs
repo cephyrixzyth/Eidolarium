@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { parseXml, readE57 } from '../e57-file.js';
+import { parseE57 } from '../point-scan.js';
 
 // Written with libE57 (pye57): two scans of 60 points, the second a quarter turn
 // round and at (10, 20, 30). x = 1000 + i / 10, y = 2, z = i / 20, blue = i.
@@ -27,4 +28,10 @@ test('The description is read as XML', () => {
   const x = parseXml('<?xml version="1.0"?><!-- a --><r a="1 &gt; 0"><b/><c d=\'2\'><![CDATA[x<y]]></c>t&amp;u</r>');
   const r = x.children[0];
   assert.deepEqual([r.attributes.a, r.children.map((c) => c.name).join(), r.children[1].text, r.text], ['1 > 0', 'b,c', 'x<y', 't&u']);
+});
+test('Mapping reads the same places, exact and with z upwards', () => {
+  const { points } = parseE57(new Uint8Array(buffer));
+  assert.equal(points.length, 120);
+  near(points[10], [1001, 2, 0.5]);
+  near(points[60], [8, 1020, 30]);
 });

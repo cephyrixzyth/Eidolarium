@@ -1,6 +1,7 @@
 // Laser scans of a room or a building: reads E57, LAS and text point clouds,
 // and shrink-wraps a sheet onto a scan so that a picture can lie on it. Pure
 // functions; model-ui.js offers them. Large scans are thinned while reading.
+import { e57Points } from './e57-file.js';
 import { extent } from './model3d.js';
 
 export const SCAN_FILES = ['e57', 'las', 'pts', 'xyz', 'asc', 'txt'];
@@ -9,149 +10,9 @@ const fail = (text) => {
   throw new Error(text);
 };
 
-// ---- E57 (ASTM E2807) ----
-
-/** The XML of an E57 file as { name, at: attributes, kids, text }. */
-export function readXml(text) {
-  const root = { name: '', at: {}, kids: [], text: '' },
-    stack = [root];
-  const token = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
-  for (const m of text.matchAll(token)) {
-    const top = stack.at(-1);
-    if (m[1] !== undefined || m[6] !== undefined) top.text += m[1] ?? m[6];
-    else if (m[2]) {
-      if (stack.length > 1) stack.pop();
-    } else if (m[3]) {
-      const node = { name: m[3], at: {}, kids: [], text: '' };
-      for (const a of m[4].matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) node.at[a[1]] = a[2] ?? a[3];
-      top.kids.push(node);
-      if (!m[5]) stack.push(node);
-      if (stack.length > 64) fail('That E57 file is not readable.');
-    }
-  }
-  return root;
-}
-const kid = (node, ...path) => path.reduce((n, name) => n?.kids.find((k) => k.name === name), node);
-const value = (node, missing = 0) => (node ? Number(node.text.trim() || 0) : missing);
-
-/** How a value of the prototype is stored: { bits, read(buffer, bit) }. */
-function codec(node) {
-  const { type } = node.at;
-  if (type === 'Float') {
-    const single = node.at.precision === 'single',
-      bits = single ? 32 : 64;
-    return { bits, read: (view, bit) => (single ? view.getFloat32(bit / 8, true) : view.getFloat64(bit / 8, true)) };
-  }
-  const min = Number(node.at.minimum ?? -(2 ** 63)),
-    max = Number(node.at.maximum ?? 2 ** 63),
-    scale = type === 'ScaledInteger' ? Number(node.at.scale ?? 1) : 1,
-    offset = type === 'ScaledInteger' ? Number(node.at.offset ?? 0) : 0;
-  const bits = max > min ? Math.min(64, Math.floor(Math.log2(max - min)) + 1) : 0;
-  return {
-    bits,
-    read(view, bit) {
-      let raw = 0,
-        got = 0;
-      while (got < bits) {
-        const at = bit + got,
-          low = at & 7,
-          take = Math.min(8 - low, bits - got);
-        raw += ((view.getUint8(at >> 3) >> low) & ((1 << take) - 1)) * 2 ** got;
-        got += take;
-      }
-      return (raw + min) * scale + offset;
-    },
-  };
-}
-
 export function parseE57(bytes, limit = MAX_SCAN_POINTS) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length < 48 || new TextDecoder('latin1').decode(bytes.subarray(0, 8)) !== 'ASTM-E57') fail('That is not an E57 file.');
-  const big = (at) => Number(view.getBigUint64(at, true));
-  const page = big(40);
-  if (!(page >= 64 && page <= 1 << 24)) fail('That E57 file is not readable.');
-  const body = page - 4; // each page ends with a checksum
-  const logical = (physical) => Math.floor(physical / page) * body + (physical % page);
-  function copy(from, length) {
-    if (length < 0 || length > bytes.length) fail('That E57 file is damaged.');
-    const out = new Uint8Array(length);
-    for (let done = 0; done < length; ) {
-      const at = from + done,
-        inside = at % body,
-        start = Math.floor(at / body) * page + inside,
-        part = bytes.subarray(start, start + Math.min(body - inside, length - done));
-      if (!part.length) fail('That E57 file ends too early.');
-      out.set(part, done);
-      done += part.length;
-    }
-    return out;
-  }
-  const xml = readXml(new TextDecoder().decode(copy(logical(big(24)), big(32))));
-  const scans = (kid(xml, 'e57Root', 'data3D')?.kids || []).filter((s) => kid(s, 'points')?.at.fileOffset);
-  const total = scans.reduce((n, s) => n + Number(kid(s, 'points').at.recordCount || 0), 0);
-  if (!total) fail('That E57 file holds no scanned points.');
-  const step = Math.max(1, Math.ceil(total / limit)),
-    points = [];
-  for (const scan of scans) {
-    const source = kid(scan, 'points'),
-      count = Number(source.at.recordCount) || 0,
-      fields = (kid(source, 'prototype')?.kids || []).map((f) => ({ name: f.name.split(':').pop(), ...codec(f), carry: new Uint8Array(0), skip: 0, base: 0 }));
-    const find = (name) => fields.find((f) => f.name === name);
-    const flat = ['cartesianX', 'cartesianY', 'cartesianZ'].map(find),
-      round = ['sphericalRange', 'sphericalAzimuth', 'sphericalElevation'].map(find);
-    const three = flat.every(Boolean) ? flat : round.every(Boolean) ? round : null;
-    if (!count || !three) continue;
-    const bad = find(three === flat ? 'cartesianInvalidState' : 'sphericalInvalidState'),
-      wanted = Math.ceil(count / step);
-    for (const f of fields) if (three.includes(f) || f === bad) f.out = new Float64Array(wanted).fill(f.bits ? NaN : f.read(null, 0));
-    const section = logical(Number(source.at.fileOffset)),
-      head = new DataView(copy(section, 32).buffer);
-    let at = logical(Number(head.getBigUint64(16, true)));
-    const end = section + Number(head.getBigUint64(8, true));
-    while (at < end && three.concat(bad || []).some((f) => f.bits && f.base < count)) {
-      const top = copy(at, 4),
-        length = (top[2] | (top[3] << 8)) + 1;
-      if (top[0] > 2 || length < 4) fail('That E57 file is damaged.');
-      if (top[0] === 1) {
-        const packet = copy(at, length),
-          sizes = new DataView(packet.buffer);
-        if (sizes.getUint16(4, true) !== fields.length) fail('That E57 file is damaged.');
-        let from = 6 + fields.length * 2;
-        fields.forEach((f, i) => {
-          const size = sizes.getUint16(6 + i * 2, true),
-            part = packet.subarray(from, from + size);
-          from += size;
-          if (!f.out || !f.bits) return;
-          // A value can start in one packet and end in the next.
-          const all = new Uint8Array(f.carry.length + part.length);
-          all.set(f.carry);
-          all.set(part, f.carry.length);
-          const data = new DataView(all.buffer),
-            items = Math.floor((all.length * 8 - f.skip) / f.bits);
-          for (let k = Math.ceil(f.base / step) * step; k < Math.min(count, f.base + items); k += step) f.out[k / step] = f.read(data, f.skip + (k - f.base) * f.bits);
-          const used = f.skip + items * f.bits;
-          f.base += items;
-          f.carry = all.slice(used >> 3);
-          f.skip = used & 7;
-        });
-      }
-      at += length;
-    }
-    const turn = kid(scan, 'pose', 'rotation'),
-      move = kid(scan, 'pose', 'translation');
-    const [w, x, y, z] = ['w', 'x', 'y', 'z'].map((n, i) => value(kid(turn, n), i ? 0 : 1)),
-      shift = ['x', 'y', 'z'].map((n) => value(kid(move, n)));
-    for (let i = 0; i < wanted; i++) {
-      if (bad && bad.out[i]) continue;
-      let p = three.map((f) => f.out[i]);
-      if (three === round) p = [p[0] * Math.cos(p[2]) * Math.cos(p[1]), p[0] * Math.cos(p[2]) * Math.sin(p[1]), p[0] * Math.sin(p[2])];
-      if (!p.every(Number.isFinite)) continue;
-      const t = [2 * (y * p[2] - z * p[1]), 2 * (z * p[0] - x * p[2]), 2 * (x * p[1] - y * p[0])];
-      points.push([p[0] + w * t[0] + y * t[2] - z * t[1] + shift[0], p[1] + w * t[1] + z * t[0] - x * t[2] + shift[1], p[2] + w * t[2] + x * t[1] - y * t[0] + shift[2]]);
-    }
-  }
-  if (!points.length) fail('That E57 file holds no scanned points.');
-  return { points, faces: [] };
+  const { position } = e57Points(bytes, limit, { colors: false });
+  return { points: Array.from({ length: position.length / 3 }, (_, i) => [...position.subarray(i * 3, i * 3 + 3)]), faces: [] };
 }
 
 // ---- LAS and text ----

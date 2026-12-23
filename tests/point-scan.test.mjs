@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseE57, parseLas, parsePointText, readXml, scatter, shrinkWrap } from '../point-scan.js';
+import { parseE57, parseLas, parsePointText, scatter, shrinkWrap } from '../point-scan.js';
 import { MIRROR_DEFAULTS, mirrorDome } from '../mirror-dome.js';
 import { domeUv, extent, makeShape, packModel, seePoint } from '../model3d.js';
 
@@ -62,8 +62,7 @@ test('an E57 scan with packed numbers, a pose and invalid points', () => {
   // Thinned evenly: every fifth point of the file.
   const few = parseE57(e57(points), 100).points;
   assert.ok(few.length >= 80 && few.length <= 100 && Math.abs(few[1][1] - points[5][0]) < 1e-9);
-  assert.throws(() => parseE57(e57(points).subarray(0, 2048)), /ends too early|damaged/);
-  assert.equal(readXml('<a b="1"><c/>x<![CDATA[<y>]]></a>').kids[0].text, 'x<y>');
+  assert.throws(() => parseE57(e57(points).subarray(0, 2048)), /cut off|damaged/);
 });
 
 test('LAS and text scans', () => {
