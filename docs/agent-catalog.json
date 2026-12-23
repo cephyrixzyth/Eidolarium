@@ -132,6 +132,11 @@
    "osc": "/eidolarium/action/fxReset"
   },
   {
+   "id": "laserStop",
+   "label": "Stop the laser",
+   "osc": "/eidolarium/action/laserStop"
+  },
+  {
    "id": "still",
    "label": "Save program image",
    "osc": "/eidolarium/action/still"
@@ -2892,6 +2897,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -3047,6 +3056,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -3206,6 +3219,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -3361,6 +3378,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -3520,6 +3541,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -3675,6 +3700,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -3834,6 +3863,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -3989,6 +4022,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -4148,6 +4185,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -4303,6 +4344,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -4462,6 +4507,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -4617,6 +4666,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -4776,6 +4829,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -4931,6 +4988,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -5090,6 +5151,10 @@
      "Show or hide performance HUD"
     ],
     [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
      "still",
      "Save program image"
     ],
@@ -5245,6 +5310,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ],
     [
      "still",
@@ -6812,6 +6881,10 @@
     [
      "hud",
      "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
     ]
    ],
    "default": ""
