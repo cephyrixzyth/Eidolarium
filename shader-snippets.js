@@ -1,5 +1,7 @@
 // Helper functions and patterns to drop into a shader, written for Eidolarium
-// (MIT, like the rest of the studio). Each says what it needs first.
+// (MIT, like the rest of the studio). Each says what it needs first. The random
+// number follows "Hash without Sine", Copyright (c) 2014 David Hoskins, MIT:
+// vendor/adapted-code.LICENSE.
 export const SNIPPETS = [
   { id: 'rotate', name: 'Rotate a point', code: `mat2 turn(float a) {
   float c = cos(a), s = sin(a);
