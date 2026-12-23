@@ -1,6 +1,7 @@
 import { OLD_SHADER_DEFINES, OLD_SHADER_NAMES } from './legacy-names.js';
 import { feedbackLantern } from './feedback-lantern.js';
 import { STARTERS } from './shader-starters.js';
+import { CHAIN_STARTERS, chainHelp, chainToIsf, isChain } from './chain-code.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
 import { mountShaderEditor } from './shader-editor.js';
 import { shaderPage } from './shader-page.js';
@@ -68,7 +69,15 @@ const reserved = new Set([
   'prototype',
   '__proto__',
 ]);
-function schema(source) {
+// Chained code (chain-code.js) keeps its own text; the shader is made from it.
+const chained = { text: '', isf: '' };
+export function isfOf(source) {
+  if (!isChain(source)) return source;
+  if (chained.text !== source) Object.assign(chained, { isf: chainToIsf(source), text: source });
+  return chained.isf;
+}
+function schema(text) {
+  const source = isfOf(text);
   if (typeof source !== 'string' || source.length > 128000)
     throw new Error('An ISF shader must be under 128,000 characters.');
   const header = /^\s*\/\*([\s\S]*?)\*\//.exec(source);
@@ -512,7 +521,7 @@ function mount(host, initial, edit, context = {}) {
   let s = structuredClone(initial);
   let editor = null;
   host.innerHTML =
-    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option>' + Object.entries(STARTERS).map(([id, r]) => '<option value="' + id + '">' + r.name + '</option>').join('') + '</select></label><label>Import a shader file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><details data-s="ai"><summary>Write it with AI</summary><label>Describe the picture<textarea data-s="wish" rows="2" maxlength="2000" placeholder="Slow ink clouds that bloom on the beat, deep blue to orange"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="write">Write a new shader</button><button class="secondary" data-s="revise">Change this shader</button><button class="secondary" data-s="stop" hidden>Stop</button><span data-s="ai-status" role="status"></span></div></details><p class="ws-hint">Paste ISF source, a GLSL Sandbox or Bonzomatic shader, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><label>ISF fragment source<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="page" title="One HTML file that plays this shader in any browser">Save as web page</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
+    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option>' + Object.entries({ ...STARTERS, ...CHAIN_STARTERS }).map(([id, r]) => '<option value="' + id + '">' + r.name + '</option>').join('') + '</select></label><label>Import a shader file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><details data-s="ai"><summary>Write it with AI</summary><label>Describe the picture<textarea data-s="wish" rows="2" maxlength="2000" placeholder="Slow ink clouds that bloom on the beat, deep blue to orange"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="write">Write a new shader</button><button class="secondary" data-s="revise">Change this shader</button><button class="secondary" data-s="stop" hidden>Stop</button><span data-s="ai-status" role="status"></span></div></details><p class="ws-hint">Paste ISF source, a GLSL Sandbox or Bonzomatic shader, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><details data-s="chain"><summary>Live code in short chains</summary><p class="ws-hint">Write <code>osc(10).rotate(0.2).kaleid(5).out()</code> in the source box instead of a shader. A value can be a number, a sum, <code>bass</code>, <code>mid</code>, <code>high</code>, <code>level</code>, <code>beat</code>, <code>hit</code> or <code>time</code>, a list such as <code>[2, 4, 8]</code> that steps on the beat, or <code>knob("Name", 0.5, 0, 1)</code>, which becomes a control of the layer.</p><ul class="ws-hint">' + chainHelp().map((h) => '<li><code>' + h.text + '</code></li>').join('') + '<li><code>src(last)</code>: the picture one frame ago</li><li><code>src(below)</code>: the layer below</li></ul></details><label>ISF fragment source, or chained code<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="page" title="One HTML file that plays this shader in any browser">Save as web page</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
   const q = (k) => host.querySelector('[data-s="' + k + '"]');
   function refresh() {
     if (q('source').value !== s.source) q('source').value = s.source;
@@ -624,14 +633,14 @@ function mount(host, initial, edit, context = {}) {
     }
   }
   q('write').onclick = () => write('');
-  q('revise').onclick = () => write(s.source);
+  q('revise').onclick = () => write(isfOf(s.source));
   q('stop').onclick = () => {
     writing++;
     busy(false);
     q('ai-status').textContent = 'Stopped.';
   };
   q('recipe').onchange = () => {
-    const source = { feedback: first, filter, lantern: feedbackLantern }[q('recipe').value] || STARTERS[q('recipe').value]?.source;
+    const source = { feedback: first, filter, lantern: feedbackLantern }[q('recipe').value] || (STARTERS[q('recipe').value] || CHAIN_STARTERS[q('recipe').value])?.source;
     if (source) apply(source);
   };
   q('clear').onclick = () => {
@@ -651,7 +660,7 @@ function mount(host, initial, edit, context = {}) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  q('download').onclick = () => save(q('source').value, 'text/plain', 'eidolarium-shader.fs');
+  q('download').onclick = () => save(isfOf(s.source), 'text/plain', 'eidolarium-shader.fs');
   q('page').onclick = () => save(webPage(s, 'Eidolarium shader'), 'text/html', 'eidolarium-shader.html');
   editor = mountShaderEditor(q('source'), { apply: (src) => apply(src, true), canvas: context.previewCanvas });
   refresh();

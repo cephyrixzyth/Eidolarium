@@ -25,6 +25,7 @@ export const BLOCKS = [
   ['moves', 'Control recorder', '#moves-host'],
   ['overlays', 'Overlays', '#overlays-host'],
   ['ai-pictures', 'AI pictures', '#ai-pictures-host'],
+  ['ai-video', 'AI video', '#ai-video-host'],
   ['data', 'Live data', '#data-host'],
   ['scripts', 'Scripts', '#scripts-host'],
   ['text', 'Text and lyrics', '#text-overlay-host'],
@@ -35,7 +36,7 @@ export const BLOCKS = [
 ];
 const IDS = BLOCKS.map(([id]) => id);
 // Blocks that can move into their own window (popout.js).
-export const POP_OUT = ['scene-params', 'surface', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'data', 'scripts', 'text'];
+export const POP_OUT = ['scene-params', 'surface', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text'];
 
 // A title-bar button that moves `el` into its own window and back.
 export function popOutButton(el, title, notify = () => {}) {
@@ -58,12 +59,12 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },

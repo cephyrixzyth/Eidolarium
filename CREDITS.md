@@ -13,8 +13,12 @@ Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also 
 | Simplex noise in the Cells & Grain presets, from [webgl-noise](https://github.com/ashima/webgl-noise) | Ashima Arts, Stefan Gustavson | MIT, `vendor/adapted-code.LICENSE` |
 | The random-number function in the Projection art presets, patches, shader snippets and starters, after [Hash without Sine](https://www.shadertoy.com/view/4djSRW) | David Hoskins | MIT, `vendor/adapted-code.LICENSE` |
 | [GL Transitions](https://gl-transitions.com) | Each transition names its author, in the menu and in `vendor/gl-transitions-3.7.0.js` | MIT, `vendor/gl-transitions.LICENSE` |
+| [three.js](https://threejs.org), which reads and draws 3D models | three.js authors | MIT, `vendor/three.LICENSE` |
+| [fflate](https://github.com/101arrowz/fflate), [meshoptimizer](https://github.com/zeux/meshoptimizer) and [zstddec](https://github.com/donmccurdy/zstddec) with [Zstandard](https://github.com/facebook/zstd), inside three.js | Arjun Barrett; Arseny Kapoulkine; Don McCurdy; Meta | MIT and BSD, `vendor/three.LICENSE` |
+| [Draco](https://github.com/google/draco), for compressed 3D models | Google | Apache 2.0, `vendor/draco/LICENSE` |
 | [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | MIT, `vendor/qrcode-generator.LICENSE` |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Tasks Vision and its models | Google | Apache 2.0, `vendor/mediapipe/LICENSE` |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) with [Tesseract.js](https://github.com/naptha/tesseract.js) and its English data, for reading text from the camera | The Tesseract authors; Balearica, jeromewu and others | Apache 2.0, `vendor/tesseract/LICENSE` |
 | DM Sans | The DM Sans Project Authors | SIL Open Font License, `fonts/dm-sans.OFL` |
 | Instrument Serif | The Instrument Serif Project Authors | SIL Open Font License, `fonts/instrument-serif.OFL` |
 
