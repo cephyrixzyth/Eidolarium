@@ -202,7 +202,7 @@ class Update(unittest.TestCase):
         good = self.files("1.1.0", "new")
         self.release("1.1.0", good, digest="0" * 64)
         self.refused("damaged")
-        for name in ("../out.py", "/etc/x", "a\\b", "C:x", ".git/hooks/x", "install.json"):
+        for name in ("../out.py", "/etc/x", "..\\b", "C:x", ".git/hooks/x", "install.json"):
             self.release("1.1.0", {**good, name: "x"})
             self.refused("bad name")
         self.release("1.1.0", good, prefix="other/")
