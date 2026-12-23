@@ -1703,6 +1703,44 @@ button.secondary {
   gap: 6px 12px;
 }
 
+/* AI video (ai-video.js) */
+.ai-video-picture {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.ai-video-picture img {
+  height: 56px;
+  border-radius: 4px;
+}
+.ai-video-jobs:empty {
+  display: none;
+}
+.ai-video-job {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  width: 100%;
+}
+.ai-video-text,
+.ai-video-text textarea {
+  width: 320px;
+  max-width: 100%;
+}
+.ai-video-show {
+  width: 100%;
+}
+.ai-video-show video {
+  width: 480px;
+  max-width: 100%;
+  border-radius: 6px;
+}
+
 /* Overlays (overlays-ui.js) */
 .overlay-edit {
   display: flex;
