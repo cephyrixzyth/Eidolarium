@@ -31,7 +31,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
       player: Number(v['tempo.djPlayer']) || 0,
     },
     studios: { role: v['studios.role'] || 'off', addresses: v['studios.addresses'] || '', pin: v['studios.pin'] || '' },
-    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], webcam: !!v['video.webcam'], name: v['video.name'] || 'Eidolarium' },
+    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], webcam: !!v['video.webcam'], overlay: !!v['video.overlay'], overlayScreen: v['video.overlayScreen'], overlayOpacity: v['video.overlayOpacity'], name: v['video.name'] || 'Eidolarium' },
   };
 }
 

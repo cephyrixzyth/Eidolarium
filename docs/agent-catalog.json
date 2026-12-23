@@ -6281,6 +6281,53 @@
    "help": "Zoom, Teams, OBS and browsers can choose the program as a camera. Needs the pyvirtualcam module and OBS Studio’s virtual camera (v4l2loopback on Linux)."
   },
   {
+   "key": "video.overlay",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Over the desktop (Windows)",
+   "type": "bool",
+   "default": false,
+   "help": "Lays the show over everything on a screen of this computer, for streams and parties. Black is see-through and clicks reach the windows below. Other shared pictures become see-through as well while this is on."
+  },
+  {
+   "key": "video.overlayScreen",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Overlay: screen",
+   "type": "select",
+   "options": [
+    [
+     "primary",
+     "Main screen"
+    ],
+    [
+     "2",
+     "Second screen"
+    ],
+    [
+     "3",
+     "Third screen"
+    ],
+    [
+     "4",
+     "Fourth screen"
+    ],
+    [
+     "all",
+     "All screens as one"
+    ]
+   ],
+   "default": "primary"
+  },
+  {
+   "key": "video.overlayOpacity",
+   "section": "Video sharing (NDI, Spout, Syphon)",
+   "label": "Overlay: strength",
+   "type": "range",
+   "min": 0.05,
+   "max": 1,
+   "unit": "%",
+   "default": 1
+  },
+  {
    "key": "video.name",
    "section": "Video sharing (NDI, Spout, Syphon)",
    "label": "Source name",
