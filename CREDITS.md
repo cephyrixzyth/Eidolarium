@@ -9,6 +9,9 @@ Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also 
 | [Butterchurn](https://github.com/jberg/butterchurn), the MilkDrop player | Jordan Berg | MIT, `vendor/butterchurn.LICENSE` |
 | [MilkDrop Preset Converter](https://github.com/jberg/milkdrop-preset-converter) | Jordan Berg | MIT, `vendor/converter.LICENSE` |
 | [GL Transitions](https://gl-transitions.com) | Each transition names its author, in the menu and in `vendor/gl-transitions-3.7.0.js` | MIT, `vendor/gl-transitions.LICENSE` |
+| [three.js](https://threejs.org), which reads and draws 3D models | three.js authors | MIT, `vendor/three.LICENSE` |
+| [fflate](https://github.com/101arrowz/fflate), [meshoptimizer](https://github.com/zeux/meshoptimizer) and [zstddec](https://github.com/donmccurdy/zstddec) with [Zstandard](https://github.com/facebook/zstd), inside three.js | Arjun Barrett; Arseny Kapoulkine; Don McCurdy; Meta | MIT and BSD, `vendor/three.LICENSE` |
+| [Draco](https://github.com/google/draco), for compressed 3D models | Google | Apache 2.0, `vendor/draco/LICENSE` |
 | [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | MIT, `vendor/qrcode-generator.LICENSE` |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Tasks Vision and its models | Google | Apache 2.0, `vendor/mediapipe/LICENSE` |
 | DM Sans | The DM Sans Project Authors | SIL Open Font License, `fonts/dm-sans.OFL` |

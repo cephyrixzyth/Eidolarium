@@ -56,6 +56,7 @@ import studios
 import tls_cert
 from tls_server import TlsServer
 from ai_media import MAX_START, make_picture
+from web_page import PageError, WebPages
 from media_search import MediaSearch
 from accounts import AccountError, device_name
 from web_guard import PLAIN_POLICY, send_security_headers
@@ -684,6 +685,7 @@ class Hub:
         self.camera_answers = {}
         self.video_in = NdiInput()
         self.share_in = share_inputs()
+        self.web_pages = WebPages()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
         self.now_playing = NowPlaying()
@@ -1297,6 +1299,7 @@ class Hub:
         self.video_in.close()
         for receiver in self.share_in.values():
             receiver.close()
+        self.web_pages.close()
         self.audio_in.close()
         self.now_playing.close()
         self.desktop_audio.close()
@@ -1666,6 +1669,8 @@ class StudioApi:
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(data)
+        elif method == "POST" and path in ("/api/web-page/frame", "/api/web-page/act"):
+            self.serve_web_page(hub.web_pages, path.endswith("act"))
         elif method == "POST" and path == "/api/media-search":
             send_json(self, hub.media_search.search(read_json(self)))
         elif method == "GET" and path == "/api/media-found":
@@ -1870,6 +1875,34 @@ class StudioApi:
             self.wfile.write(frame)
         except ConnectionError:
             # Switching inputs can cancel a pending browser pull.
+            pass
+
+    def serve_web_page(self, pages, act):
+        data = read_json(self)
+        if not isinstance(data, dict):
+            return send_json(self, {"error": "Expected a JSON object."}, 400)
+        # People signed in from other computers each have their own sign-ins on pages.
+        store = getattr(self, "accounts", None)
+        user = store.session_user(self._token()) if self.lan and store else None
+        owner = user["name"] if user else None
+        after = data.get("after")
+        try:
+            if act:
+                return send_json(self, {"ok": pages.act(data.get("page"), data.get("event"), owner)})
+            frame, error = pages.latest(data.get("page"), after if isinstance(after, int) else 0, owner)
+        except PageError as e:
+            return send_json(self, {"error": str(e)}, 400)
+        if frame is None:
+            return send_json(self, {"error": error} if error else {})
+        self.send_response(200)
+        self.send_header("Content-Type", frame[1])
+        self.send_header("Content-Length", str(len(frame[2])))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Seq", str(frame[0]))
+        try:
+            self.end_headers()
+            self.wfile.write(frame[2])
+        except ConnectionError:
             pass
 
     def receive_frame(self, hub):

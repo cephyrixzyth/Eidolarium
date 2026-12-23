@@ -18,6 +18,9 @@ export const ENGINES = {
   media: { title: 'Media & sprites', load: () => import('./media-lab.js').then((m) => m.mediaLab) },
   vector: { title: 'Line art', load: () => import('./vector-lab.js').then((m) => m.vectorLab) },
   solid: { title: '3D objects and text', load: () => import('./solid-lab.js').then((m) => m.solidLab) },
+  figure: { title: 'Animated 3D model', load: () => import('./figure-lab.js').then((m) => m.figureLab) },
+  splat: { title: 'Gaussian splats', load: () => import('./splat-lab.js').then((m) => m.splatLab) },
+  web: { title: 'Web page', load: () => import('./web-lab.js').then((m) => m.webLab) },
   library: { title: 'Scene library', load: () => import('./library-lab.js').then((m) => m.libraryLab) },
 };
 export const BLENDS = [

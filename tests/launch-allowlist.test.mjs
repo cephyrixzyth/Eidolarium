@@ -35,6 +35,8 @@ test('launcher serves runtime assets and refuses everything else', { skip: !pyth
       '/',
       '/index.html',
       '/app.js',
+      '/vendor/three-0.188.0.min.js',
+      '/vendor/draco/draco_decoder.wasm',
       '/receiver.html',
       '/factory-milk-decks.json',
       '/docs/milk-lab.md',
