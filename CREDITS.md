@@ -11,6 +11,7 @@ Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also 
 | hlslparser, core-js and Lodash, inside that converter | Unknown Worlds Entertainment; Denis Pushkarev; JS Foundation and contributors | MIT, `vendor/adapted-code.LICENSE` |
 | MilkDrop blend patterns in `milk-blend-patterns.js`, adapted from [Lactea](https://github.com/M0Rf30/lactea) and the MilkDrop 2 source | The Lactea Authors; Nullsoft | MIT; BSD 3-Clause, `vendor/adapted-code.LICENSE` |
 | Simplex noise in the Cells & Grain presets, from [webgl-noise](https://github.com/ashima/webgl-noise) | Ashima Arts, Stefan Gustavson | MIT, `vendor/adapted-code.LICENSE` |
+| The random-number function in the shader snippets and starters, after [Hash without Sine](https://www.shadertoy.com/view/4djSRW) | David Hoskins | MIT, `vendor/adapted-code.LICENSE` |
 | [GL Transitions](https://gl-transitions.com) | Each transition names its author, in the menu and in `vendor/gl-transitions-3.7.0.js` | MIT, `vendor/gl-transitions.LICENSE` |
 | [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | MIT, `vendor/qrcode-generator.LICENSE` |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Tasks Vision and its models | Google | Apache 2.0, `vendor/mediapipe/LICENSE` |
