@@ -3,7 +3,7 @@
 import { targets, validateOptions } from './lab-form.js';
 
 export const figureDefaults = {
-  file: null, move: '', pace: 'clock', beats: 4, speed: 1, change: 0, blend: 1, pingpong: false, still: false,
+  file: null, sky: null, skyShown: false, move: '', pace: 'clock', beats: 4, speed: 1, change: 0, blend: 1, pingpong: false, still: false,
   look: 'own', colorA: '#e8edf0', colorB: '#58d6c9', lightColor: '#ffffff', light: 1, lightTurn: 35, room: 0.6,
   view: 'fit', size: 0.9, lens: 35, turnX: 0, turnY: 0, turnZ: 0, spinY: 0, swing: false,
   arrange: 'one', copies: 5, spacing: 1.2, response: 0.2, morph: '', morphBand: 'mid', morphAmount: 1,
@@ -35,10 +35,11 @@ export function cleanFile(file) {
   return { name: file.name, hash: file.hash, bytes: file.bytes };
 }
 export function validateFigure(value) {
-  const s = validateOptions(value, figureDefaults, figureLimits, choices, ['pingpong', 'still', 'swing']);
+  const s = validateOptions(value, figureDefaults, figureLimits, choices, ['pingpong', 'still', 'swing', 'skyShown']);
   for (const k of ['colorA', 'colorB', 'lightColor']) if (!COLOR.test((s[k] = value[k] ?? figureDefaults[k]))) throw new Error('Choose a colour.');
   // moves and shapes: the names of its animations and of its morph targets.
   s.file = value.file ? { ...cleanFile(value.file), moves: names(value.file.moves ?? [], 400), shapes: names(value.file.shapes ?? [], 400) } : null;
+  s.sky = cleanFile(value.sky);
   // A choice the file does not have (another file was opened) falls back.
   s.move = s.file?.moves.includes(value.move) || value.move === '-' ? value.move : '';
   s.morph = s.file?.shapes.includes(value.morph) ? value.morph : '';

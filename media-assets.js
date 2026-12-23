@@ -1,3 +1,4 @@
+import { hdrCanvas, hdrKind } from './hdr-image.js';
 import { moveMedia } from './legacy-names.js';
 import { signedInName } from './account-client.js';
 import { SPLAT_MAGIC, readSplats } from './splat-file.js';
@@ -121,34 +122,40 @@ function loadImage(url) {
     image.src = url;
   });
 }
+async function decodeImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    return await loadImage(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 export async function embedImage(file) {
   if (!file || !file.size) throw new Error('Choose a local image file.');
   if (file.size > 90 * 1024 * 1024) throw new Error('Choose a source image smaller than 90 MiB.');
   // Decode only raster formats. SVG may reference external resources.
   const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer()),
     sig = String.fromCharCode(...bytes);
+  const hdr = hdrKind(bytes);
   const raster =
+    hdr ||
     (bytes[0] === 137 && sig.slice(1, 4) === 'PNG') ||
     (bytes[0] === 255 && bytes[1] === 216) ||
     sig.startsWith('GIF8') ||
     (sig.startsWith('RIFF') && sig.slice(8, 12) === 'WEBP') ||
     sig.startsWith('BM') ||
     sig.slice(4, 8) === 'ftyp';
-  if (!raster) throw new Error('Choose a raster image such as PNG, JPEG, WebP, GIF or AVIF.');
-  const url = URL.createObjectURL(file);
-  let image;
-  try {
-    image = await loadImage(url);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-  let scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+  if (!raster) throw new Error('Choose a raster image such as PNG, JPEG, WebP, GIF, AVIF, HDR or EXR.');
+  const image = hdr ? await hdrCanvas(file) : await decodeImage(file),
+    wide = image.naturalWidth || image.width,
+    high = image.naturalHeight || image.height;
+  let scale = Math.min(1, 1600 / Math.max(wide, high));
   const canvas = document.createElement('canvas'),
     ctx = canvas.getContext('2d', { alpha: true });
   let blob;
   for (let i = 0; i < 9; i++) {
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.width = Math.max(1, Math.round(wide * scale));
+    canvas.height = Math.max(1, Math.round(high * scale));
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
     if (!blob) throw new Error('Image compression was unavailable.');
@@ -447,6 +454,9 @@ export function modelType(bytes) {
   if (text.startsWith('Kaydara FBX Binary') || /^; FBX \d/.test(text)) return 'model/x-fbx';
   if (text.startsWith(SPLAT_MAGIC)) return 'model/x-eidolarium-splats';
   if (/^\s*\{/.test(text)) return 'model/gltf+json';
+  // Pictures that light a model.
+  const sky = hdrKind(bytes);
+  if (sky) return sky === 'exr' ? 'image/x-exr' : 'image/vnd.radiance';
   return '';
 }
 export async function storeModel(file, expectedHash, options = {}) {

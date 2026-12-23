@@ -161,6 +161,8 @@ import { addCredit } from './media-credits.js';
 import { mountMediaCredits, onMediaCredit, openMediaSearch } from './media-search-ui.js';
 import { mountRecentLooks, recentLooks } from './recent-looks.js';
 import { setMilkMesh } from './milk.js';
+import { setFineColour } from './fine-colour.js';
+import { setHdr } from './hdr-output.js';
 import { codeView } from './code-view.js';
 import { createLiveData, mountLiveData, watchList } from './live-data.js';
 import { createEventFinder, createScriptRunner, mountScripts } from './user-scripts.js';
@@ -611,10 +613,11 @@ function showSceneNote() {
 const controlHistory = createControlHistory({ notify: (m) => notify(m) });
 const paramControls = enhanceControls({ perf: () => perf, animate: { can: (input) => !!animationTarget(input), open: animateSlider }, notify: (m) => notify(m) });
 const wake = createWakeLock();
-const preview = $('program'),
-  mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 const rigImport = applyPendingRig();
 const settings = createSettings();
+setFineColour(settings.get('quality.fine')); // before the first canvas is made
+const preview = $('program'),
+  mixer = createMixer(preview, { onSceneError: (deck, e) => sceneFailed(deck.scene, e) });
 // Control-source priorities: which of studio, MIDI, OSC, phone and REST/MCP keeps a control.
 let ownerBadge = null;
 let fxLooksUi = null;
@@ -642,6 +645,9 @@ settings.subscribe(async (keys) => {
 });
 setMilkMesh(settings.get('quality.milkMesh'));
 settings.subscribe((keys) => keys.includes('quality.milkMesh') && setMilkMesh(settings.get('quality.milkMesh')));
+const syncHdr = () => setHdr({ on: settings.get('output.hdr'), boost: settings.get('output.hdrBoost'), from: settings.get('output.hdrFrom') }, notify);
+syncHdr();
+settings.subscribe((keys) => keys.some((k) => k.startsWith('output.hdr')) && syncHdr());
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
