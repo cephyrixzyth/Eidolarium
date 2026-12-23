@@ -61,7 +61,8 @@ const remotePort = 20000 + Math.floor(Math.random() * 20000);
     await p.mouse.down();
     await p.mouse.move(b.x + 40 + (grid.width / 24) * 2, b.y + 40, { steps: 4 });
     await p.mouse.up();
-    await p.waitForTimeout(400);
+    // The show saves itself a moment after each change, later on a busy computer.
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).surfaces.pages[0].widgets.at(-1).x === 2).catch(() => {});
     let pages = await saved();
     const wheel = pages[0].widgets.at(-1);
     assert.deepEqual([wheel.type, wheel.x, wheel.y, wheel.w, wheel.to[0]], ['wheel', 2, 1, 7, 'color:text']);
@@ -79,7 +80,7 @@ const remotePort = 20000 + Math.floor(Math.random() * 20000);
     const layout = `<?xml version='1.0'?><lexml version='3'><node type='GROUP'><properties>${prop('r', 'frame', '<x>0</x><y>0</y><w>400</w><h>200</h>')}</properties><children>${node('FADER', 'speed', 0, '/eidolarium/set/playback.speed')}${node('BUTTON', 'lamp', 200, '/desk/lamp')}</children></node></lexml>`;
     await p.setInputFiles('#surface-file', { name: 'desk.tosc', mimeType: 'application/octet-stream', buffer: deflateSync(layout) });
     await p.waitForFunction(() => document.querySelectorAll('#surface-panel .cs-tabs button').length === 2);
-    await p.waitForTimeout(400);
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).surfaces.pages.length === 2);
     pages = await saved();
     assert.deepEqual(pages[1].widgets.map((w) => w.to[0]), ['set:playback.speed', '']);
 
