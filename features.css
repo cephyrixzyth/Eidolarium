@@ -1484,6 +1484,52 @@ button.secondary {
   color: var(--accent);
   font-size: 12px;
 }
+.cue-row.nested {
+  border-left: 3px solid #a6c7a5;
+}
+.cue-nested-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.timeline-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 15px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.timeline-bar[hidden] {
+  display: none;
+}
+.timeline-bar span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.nested-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 15px 12px;
+  display: grid;
+  gap: 6px;
+}
+.nested-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.nested-list input {
+  flex: 1 1 160px;
+  max-width: 260px;
+}
+.nested-list small {
+  flex: 1 1 200px;
+  color: var(--muted);
+}
 .cue-opts input.invalid {
   outline: 1px solid #e05a5a;
 }
@@ -2449,10 +2495,101 @@ button.secondary {
 }
 /* No room beside the page name: the Cue list, the checklist and Quick find open it too. */
 @media (max-width: 420px) {
-  #start-open {
+  #start-open,
+  #library-open {
     display: none;
   }
 }
+
+/* Library window (library-window.js) */
+.library-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.library-bar input {
+  flex: 1 1 220px;
+}
+.library-bar select {
+  flex: 0 1 170px;
+}
+.library-window :is(input[type='text'], input[type='search']),
+.nested-list input {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong, #5d665b);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.library-status {
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.library-grid {
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.library-grid li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.library-grid small {
+  color: var(--muted);
+}
+.library-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.library-badges span {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 11px;
+}
+.library-badges [data-source='mine'] {
+  border-color: var(--accent);
+}
+.library-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.library-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.library-form[hidden] {
+  display: none;
+}
+.library-form > label:not(.library-check) {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.library-form .library-status {
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .library-form > label:not(.library-check) {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
 /* A cue's single outputs */
 .cue-opt:has(> .cue-outputs) {
   grid-column: 1 / -1;

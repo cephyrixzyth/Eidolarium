@@ -22,6 +22,8 @@
 !/examples/**
 !/fonts/
 !/fonts/**
+!/library/
+!/library/**
 !/preset-thumbs/
 !/preset-thumbs/**
 !/thumbs/

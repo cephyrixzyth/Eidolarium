@@ -32,6 +32,15 @@ export function readCueOutputs(c, isTransition) {
 
 /** Every scene a cue list plays, on the program and on single outputs. */
 export const cueScenes = (cues) => cues.flatMap((c) => [c.scene, ...(c.outputs || []).flatMap((o) => (o.scene ? [o.scene] : []))]);
+/**
+ * A cue with what the cues playing inside it do on single outputs: the innermost
+ * one counts. path: the steps of locateNested in nested-timelines.js.
+ */
+export function withOutputs(cue, path = []) {
+  const steps = [cue, ...path.map((p) => p.timeline.cues[p.index])];
+  const outputs = [...new Map(steps.flatMap((c) => (c.outputs || []).map((o) => [o.n, o]))).values()];
+  return outputs.length ? { ...cue, outputs } : cue;
+}
 export const routedOutputs = (cues) => new Set(cues.flatMap((c) => (c.outputs || []).map((o) => o.n)));
 
 /**

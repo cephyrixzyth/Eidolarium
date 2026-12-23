@@ -11,7 +11,8 @@ Eidolarium is a browser studio for audio-reactive visuals, live cue lists and pr
 ## What it does
 
 - **Artwork.** A preset library of thousands of audio-reactive presets across MilkDrop-style, shader, flame, field and kinetic engines, plus the Flow & form families (Ink Currents, Feedback Halls, Lathe Forms, Resonant Knots, Cells & Grain). Import MilkDrop, ISF and Shadertoy material, or build your own in the labs.
-- **Performance.** Cue lists with timing, transitions and undo, A/B decks with a preview monitor, macros and snapshots, audio-following LFOs, master effects, lyrics, an XY pad and a phone remote. **Show preflight** checks outputs, render health, cue timing and the tempo source before a show and reopens closed outputs.
+- **Performance.** Cue lists with timing, transitions, nested timelines, video montages and undo, A/B decks with a preview monitor, macros and snapshots, audio-following LFOs, master effects, lyrics, an XY pad and a phone remote. **Show preflight** checks outputs, render health, cue timing and the tempo source before a show and reopens closed outputs.
+- **Together.** With sign-in on, share saved shows, edit one at the same time and write shaders together. A shared library passes looks and shows on, by link or through the [community library](library/README.md). See [`docs/together.md`](docs/together.md).
 - **Projection.** Output windows with projection mapping, a calibration grid and undo.
 - **Inputs.** Microphone, Windows computer audio, browser-tab audio, an Audiotheca feed, NDI video and audio, Spout (Windows) and Syphon (macOS) video, cameras with person segmentation, chroma key and body control.
 - **Sync and control.** Ableton Link (follow a session with nothing extra installed), Pioneer Pro DJ Link, LTC and MTC timecode, MIDI, gamepads, OSC in and out, and an MCP server so AI assistants can run a show.

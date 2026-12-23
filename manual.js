@@ -18,6 +18,7 @@ const topics = [
   ['projection-calibration', 'Projection calibration'],
   ['plan', 'Plan a room in 3D'],
   ['performing', 'Performing'],
+  ['together', 'Working together'],
   ['single-machine', 'One computer & settings'],
   ['control-bridge', 'Remote control & lights'],
   ['integrations', 'Tempo & video sharing'],

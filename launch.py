@@ -48,6 +48,7 @@ RUNTIME_DIRS = {
     "evidence": (frozenset((".webp",".png",".jpg",".jpeg",".svg",".json")), False),
     "examples": (frozenset((".json",".milk",".milk2",".flame",".png",".webp",".jpg",".jpeg")), True),
     "fonts": (frozenset((".ttf",".woff",".woff2")), False),
+    "library": (frozenset((".json",)), True),
     "preset-thumbs": (frozenset((".webp",)), False),
     "thumbs": (frozenset((".webp",)), False),
     "vendor": (frozenset((".js",)), False),
@@ -373,6 +374,8 @@ def main():
             kiosk.stop()
         if hub is not None:
             hub.close()
+        if accounts is not None:
+            accounts.close()  # Writes down shows that are being edited together.
         updates.release_hold()
     if again.is_set():
         os.environ["EIDOLARIUM_RESTARTED"] = "1"  # The open page finds the new launcher by itself.

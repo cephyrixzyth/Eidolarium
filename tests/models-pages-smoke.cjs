@@ -70,13 +70,13 @@ function splats() {
       for (let i = 0; i < d.length; i += 4) n += is(d[i], d[i + 1], d[i + 2], ((i / 4) % 160) / 160) ? 1 : 0;
       return n / 14400;
     }, test);
-    const until = async (test, ok, what, ms = 10000) => {
-      const end = Date.now() + ms;
+    const until = async (test, ok, what, wait = 10000) => {
+      const end = Date.now() + wait;
       let v;
       while (!ok((v = await share(test)))) {
         if (Date.now() > end) {
           await shot('failed');
-          assert.fail(what + ': ' + v);
+          assert.fail(what + ': ' + v + '. The layer says: ' + (await body.innerText()).replace(/\s+/g, ' '));
         }
         await p.waitForTimeout(80);
       }
@@ -116,7 +116,8 @@ function splats() {
     await body.getByText('Use an address that starts with').waitFor();
     await param('url').fill(page);
     await param('url').press('Enter');
-    await until('g > 198 && g < 210 && r < 12 && b < 12 && x < 0.5', (v) => v > 0.45, 'the green page in its own green', 60000); // A browser has to start first.
+    // The launcher gives its browser 20 s to start, and a busy runner needs more than 10.
+    await until('g > 198 && g < 210 && r < 12 && b < 12 && x < 0.5', (v) => v > 0.45, 'the green page in its own green', 60000);
     const pad = body.locator('.web-page-pad');
     const { width, height } = await pad.boundingBox();
     await pad.click({ position: { x: width * 0.8, y: height * 0.2 } });
