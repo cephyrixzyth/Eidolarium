@@ -483,7 +483,7 @@ export async function storedBlob(asset) {
 // A file of any kind, as packages and relinking hand them over.
 export async function storeMedia(file, expectedHash, options) {
   // Splat files are kept repacked, so the original is repacked before it is compared.
-  if (/\.(ply|splat|ksplat|spz)$/i.test(file.name || '') && !modelType(new Uint8Array(await file.slice(0, 24).arrayBuffer())))
+  if (/\.(ply|splat|ksplat|spz|e57)$/i.test(file.name || '') && !modelType(new Uint8Array(await file.slice(0, 24).arrayBuffer())))
     file = (await readSplats(file)).file;
   if (modelType(new Uint8Array(await file.slice(0, 24).arrayBuffer()))) return storeModel(file, expectedHash, options);
   const type = soundType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
