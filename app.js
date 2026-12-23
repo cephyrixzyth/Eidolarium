@@ -2280,45 +2280,45 @@ const cueClips = (cue) => {
 function beginRunCheck() {
   if (cueIndex >= 0 && state.playing && !cueHeld) throw new Error('Stop the cue list before checking it.');
   const probe = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }).getContext('2d', { willReadFrequently: true });
+  const measureLook = async (cue) => {
+    const scene = sceneById(cue.scene);
+    if (!scene) throw new Error('its scene is no longer in this show');
+    const start = performance.now();
+    for (const clip of cueClips(cue)) {
+      const record = await getClipRecord(clip.hash);
+      if (!record) continue;
+      const player = openClip(record.blob);
+      try {
+        await player.ready;
+      } finally {
+        player.dispose();
+      }
+    }
+    const deck = create(scene, state.resolution, cue.controls);
+    try {
+      drawn(deck, probe);
+      const readyMs = performance.now() - start;
+      const times = [];
+      for (let i = 0; i < 30; i++) {
+        await new Promise((done) => setTimeout(done, 0));
+        const t = performance.now();
+        deck.render(time + i / 60, signal.sample(time));
+        drawn(deck, probe);
+        times.push(performance.now() - t);
+      }
+      return { readyMs, times };
+    } finally {
+      deck.dispose();
+    }
+  };
   return {
     fps: Number(settings.get('playback.fpsCap')) || 60,
     // A cue with a nested timeline is as good as its worst look.
     async measure(cue) {
       const looks = new Map(looksIn(cue, timelinesNow()).map((c) => [deckKey({ id: c.scene }, c.controls), c]));
       const all = [];
-      for (const look of looks.values()) all.push(await this.measureLook(look));
+      for (const look of looks.values()) all.push(await measureLook(look));
       return { readyMs: Math.max(0, ...all.map((r) => r.readyMs)), times: all.flatMap((r) => r.times) };
-    },
-    async measureLook(cue) {
-      const scene = sceneById(cue.scene);
-      if (!scene) throw new Error('its scene is no longer in this show');
-      const start = performance.now();
-      for (const clip of cueClips(cue)) {
-        const record = await getClipRecord(clip.hash);
-        if (!record) continue;
-        const player = openClip(record.blob);
-        try {
-          await player.ready;
-        } finally {
-          player.dispose();
-        }
-      }
-      const deck = create(scene, state.resolution, cue.controls);
-      try {
-        drawn(deck, probe);
-        const readyMs = performance.now() - start;
-        const times = [];
-        for (let i = 0; i < 30; i++) {
-          await new Promise((done) => setTimeout(done, 0));
-          const t = performance.now();
-          deck.render(time + i / 60, signal.sample(time));
-          drawn(deck, probe);
-          times.push(performance.now() - t);
-        }
-        return { readyMs, times };
-      } finally {
-        deck.dispose();
-      }
     },
     async missing(cue) {
       const names = [];
