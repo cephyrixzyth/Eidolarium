@@ -170,3 +170,22 @@
   display: block;
   background: #050709;
 }
+/* The page of a web page layer, to click and type in. */
+.web-page-pad {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: default;
+  background: repeating-conic-gradient(#23281f 0% 25%, #191d17 0% 50%) 50% / 16px 16px;
+  border: 1px solid #434d40;
+  border-radius: 4px;
+  box-sizing: border-box;
+  touch-action: none;
+}
+.web-page-pad[hidden],
+.rf-actions[hidden] {
+  display: none;
+}
+.web-page-pad:focus-visible {
+  outline: 2px solid #eabb78;
+}

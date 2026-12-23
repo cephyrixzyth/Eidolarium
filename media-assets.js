@@ -1,5 +1,6 @@
 import { moveMedia } from './legacy-names.js';
 import { signedInName } from './account-client.js';
+import { SPLAT_MAGIC, readSplats } from './splat-file.js';
 const STORE = 'clips';
 // Version 2 adds a store for large show snapshots (recovery copies that do not
 // fit in localStorage), so the two can share one database connection.
@@ -437,8 +438,44 @@ export async function storeSound(file, expectedHash, options = {}) {
   if (!options.fromServer) uploadInBackground(hash, blob);
   return asset;
 }
-// A file of either kind, as packages and relinking hand them over.
+// ── 3D files ──
+// Animated models (figure-lab.js) and Gaussian splats (splat-lab.js) live in the
+// same store for the same reasons.
+export function modelType(bytes) {
+  const text = String.fromCharCode(...bytes.slice(0, 18));
+  if (text.startsWith('glTF')) return 'model/gltf-binary';
+  if (text.startsWith('Kaydara FBX Binary') || /^; FBX \d/.test(text)) return 'model/x-fbx';
+  if (text.startsWith(SPLAT_MAGIC)) return 'model/x-eidolarium-splats';
+  if (/^\s*\{/.test(text)) return 'model/gltf+json';
+  return '';
+}
+export async function storeModel(file, expectedHash, options = {}) {
+  const type = modelType(new Uint8Array(await file.slice(0, 24).arrayBuffer()));
+  if (!type) throw new Error('Choose a GLB, glTF or FBX model.');
+  const hash = await clipDigest(file);
+  if (expectedHash && hash !== expectedHash) throw new Error('This file differs from the saved clip. Relink the original file or choose Replace clip.');
+  const blob = new Blob([file], { type });
+  const asset = { name: (file.name || 'Model').slice(0, 128), hash, bytes: file.size };
+  await storage('readwrite', (store) => {
+    if (options.isCurrent && !options.isCurrent()) throw new Error('The show import was superseded.');
+    return store.put({ hash, blob, asset });
+  });
+  events.dispatchEvent(new CustomEvent('stored', { detail: hash }));
+  if (!options.fromServer) uploadInBackground(hash, blob);
+  return asset;
+}
+/** The stored file of a sound or model, fetched from the account when it is not here, or null. */
+export async function storedBlob(asset) {
+  const record = await getClipRecord(asset.hash);
+  if (record) uploadInBackground(asset.hash, record.blob);
+  return (record || (await downloadClip(asset)))?.blob || null;
+}
+// A file of any kind, as packages and relinking hand them over.
 export async function storeMedia(file, expectedHash, options) {
+  // Splat files are kept repacked, so the original is repacked before it is compared.
+  if (/\.(ply|splat|ksplat|spz)$/i.test(file.name || '') && !modelType(new Uint8Array(await file.slice(0, 24).arrayBuffer())))
+    file = (await readSplats(file)).file;
+  if (modelType(new Uint8Array(await file.slice(0, 24).arrayBuffer()))) return storeModel(file, expectedHash, options);
   const type = soundType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
   if (/^audio\/(wav|mpeg|aac|flac)$/.test(type)) return storeSound(file, expectedHash, options);
   try {
@@ -449,11 +486,7 @@ export async function storeMedia(file, expectedHash, options) {
     return storeSound(file, expectedHash, options).catch(() => Promise.reject(error));
   }
 }
-export async function soundBlob(asset) {
-  const record = await getClipRecord(asset.hash);
-  if (record) uploadInBackground(asset.hash, record.blob);
-  return (record || (await downloadClip(asset)))?.blob || null;
-}
+export const soundBlob = storedBlob;
 export async function prepareClip(asset) {
   if (!asset) return null;
   if (cache.has(asset.hash)) return cache.get(asset.hash);
