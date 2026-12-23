@@ -13,6 +13,8 @@ repository or share the package.
 
 - Python 3.9 or later
 - ffmpeg and ffprobe on your PATH (or pass `--ffmpeg` and `--ffprobe`)
+  with the `zscale` filter, which the usual full builds include. DXV clips in
+  Resolume's high quality format need it for correct colours.
 
 ## Run it
 
