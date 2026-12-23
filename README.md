@@ -11,7 +11,8 @@ Eidolarium is a browser studio for audio-reactive visuals, live cue lists and pr
 ## What it does
 
 - **Artwork.** A preset library of thousands of audio-reactive presets across MilkDrop-style, shader, flame, field and kinetic engines, plus the Flow & form families (Ink Currents, Feedback Halls, Lathe Forms, Resonant Knots, Cells & Grain). Import MilkDrop, ISF and Shadertoy material, or build your own in the labs.
-- **Performance.** Cue lists with timing, transitions and undo, A/B decks with a preview monitor, macros and snapshots, audio-following LFOs, master effects, lyrics, an XY pad and a phone remote. **Show preflight** checks outputs, render health, cue timing and the tempo source before a show and reopens closed outputs.
+- **Performance.** Cue lists with timing, transitions, nested timelines, video montages and undo, A/B decks with a preview monitor, macros and snapshots, audio-following LFOs, master effects, lyrics, an XY pad and a phone remote. **Show preflight** checks outputs, render health, cue timing and the tempo source before a show and reopens closed outputs.
+- **Together.** With sign-in on, share saved shows, edit one at the same time and write shaders together. A shared library passes looks and shows on, by link or through the [community library](library/README.md). See [`docs/together.md`](docs/together.md).
 - **Projection.** Output windows with projection mapping, a calibration grid and undo.
 - **Inputs.** Microphone, Windows computer audio, browser-tab audio, an Audiotheca feed, NDI video and audio, Spout (Windows) and Syphon (macOS) video, cameras with person segmentation, chroma key and body control.
 - **Sync and control.** Ableton Link (follow a session with nothing extra installed), Pioneer Pro DJ Link, LTC and MTC timecode, MIDI, gamepads, OSC in and out, and an MCP server so AI assistants can run a show.
@@ -20,7 +21,7 @@ Eidolarium is a browser studio for audio-reactive visuals, live cue lists and pr
 
 ## Getting started
 
-Run `python launch.py` and open `http://127.0.0.1:4863/`. **Start** in the sidebar has starter shows by genre, example shows, venue layouts and a tour ([`docs/start.md`](docs/start.md)). To run a show on one computer, press **Present here** (or **P**); see [`docs/single-machine.md`](docs/single-machine.md). Cue timing, scene ratings and playlists, master effects, lyrics, gamepads, LTC and the OBS/NDI route are in [`docs/performing.md`](docs/performing.md). Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon, camera person, depth and face effects, body control and the AI video round trip are in [`docs/integrations.md`](docs/integrations.md). AI assistants that speak MCP can run a show through `eidolarium_mcp.py`; see [AI assistants](docs/control-bridge.md#ai-assistants-mcp). Clip packs made for Resolume can be brought in with `tools/import_resolume.py`; see [`docs/resolume-import.md`](docs/resolume-import.md). Shows that start by themselves, kiosks, alerts and the command line are in [`docs/installs.md`](docs/installs.md). Rooms with projectors, screens, LED walls and lights are planned in 3D on the Plan page; see [`docs/plan.md`](docs/plan.md). Laser projectors, off until armed by hand, are in [`docs/laser.md`](docs/laser.md). The **Settings** page holds every preference for this machine. See `docs/` for artist and operator guides and `tests/` for automated checks.
+Run `python launch.py` and open `http://127.0.0.1:4863/`. **Start** in the sidebar has starter shows by genre, example shows, venue layouts and a tour ([`docs/start.md`](docs/start.md)). To run a show on one computer, press **Present here** (or **P**); see [`docs/single-machine.md`](docs/single-machine.md). Cue timing, scene ratings and playlists, master effects, lyrics, gamepads, LTC and the OBS/NDI route are in [`docs/performing.md`](docs/performing.md). Ableton Link, Pioneer Pro DJ Link, NDI, Spout and Syphon, camera person, depth and face effects, body control and the AI video round trip are in [`docs/integrations.md`](docs/integrations.md). AI assistants that speak MCP can run a show through `eidolarium_mcp.py`; see [AI assistants](docs/control-bridge.md#ai-assistants-mcp). Clip packs made for Resolume can be brought in with `tools/import_resolume.py`; see [`docs/resolume-import.md`](docs/resolume-import.md). Updates, shows that start by themselves, players, kiosks, alerts and the command line are in [`docs/installs.md`](docs/installs.md). Rooms with projectors, screens, LED walls and lights are planned in 3D on the Plan page; see [`docs/plan.md`](docs/plan.md). Laser projectors, off until armed by hand, are in [`docs/laser.md`](docs/laser.md). The **Settings** page holds every preference for this machine. See `docs/` for artist and operator guides and `tests/` for automated checks.
 
 ## Docker and Unraid
 
@@ -51,6 +52,10 @@ python3 tools/build-portable.py "/path/to/Eidolarium"      # Windows: py -3 tool
 ```
 
 This replaces `eidolarium/` with the committed files (without `docs/history/`), writes `Eidolarium.zip`, regenerates `SHA256SUMS.txt` (skipping macOS `._*` files and any Git working copy inside the folder) and checks every checksum and every local link in `START HERE.html`. Add `--check` to verify an existing copy without changing it; the shipped `eidolarium/tools/build-portable.py` can verify the release it sits in.
+
+Copies of this folder update themselves from the GitHub releases ([Updates](docs/installs.md#updates)). For that, each release needs `VERSION` to hold its number, which the release workflow checks against the tag, and a file named `Eidolarium-v1.2.3-portable.zip` on its release page. `tools/sign-release.py` can sign releases so that installed copies accept no others.
+
+The [Microsoft Store package](docs/microsoft-store.md) is built by the Windows app workflow. What the studio sends and keeps is in [Privacy](docs/privacy.md).
 
 ## Third-party materials and licensing
 

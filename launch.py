@@ -8,6 +8,7 @@ import os
 import pathlib
 import signal
 import ssl
+import subprocess
 import sys
 import tempfile
 import threading
@@ -15,10 +16,21 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
+import updater
+
+if __name__ == "__main__":
+    # A waiting update goes in before anything else of the studio is loaded.
+    _code = updater.command_line(sys.argv[1:])
+    if _code is not None:
+        sys.exit(_code)
+    if updater.Updates().at_start():
+        updater.run_again()
+
 from accounts import AccountApi, default_path as default_accounts_path, open_store
 import autostart
 from bridge import Hub, StudioApi
 import legacy
+import player_check
 import tls_cert
 from tls_server import TlsServer
 import video_out
@@ -36,6 +48,7 @@ RUNTIME_DIRS = {
     "evidence": (frozenset((".webp",".png",".jpg",".jpeg",".svg",".json")), False),
     "examples": (frozenset((".json",".milk",".milk2",".flame",".png",".webp",".jpg",".jpeg")), True),
     "fonts": (frozenset((".ttf",".woff",".woff2")), False),
+    "library": (frozenset((".json",)), True),
     "preset-thumbs": (frozenset((".webp",)), False),
     "thumbs": (frozenset((".webp",)), False),
     "vendor": (frozenset((".js",)), False),
@@ -210,12 +223,32 @@ def main():
         help="An NDI discovery server, for networks where NDI devices can't find each other. Env EIDOLARIUM_NDI_DISCOVERY.")
     parser.add_argument("--kiosk", action="store_true",
         help="Show only the program, full screen, in a Chrome, Edge or Chromium window that is opened again when it closes. EIDOLARIUM_BROWSER names another browser.")
+    parser.add_argument("--app", action="store_true",
+        help="Open the studio in a window of its own, and stop when that window closes. Needs Chrome, Edge or Chromium.")
+    parser.add_argument("--log", default="", metavar="FILE", help="Write messages to this file instead of the terminal. It starts empty each time.")
+    parser.add_argument("--check-player", default="", metavar="FOLDER",
+        help="Start only when this signed player is exactly as it was signed (tools/build-player.py --sign).")
+    parser.add_argument("--update", action="store_true", help="Update a portable copy to the newest release now, and exit.")
+    parser.add_argument("--undo-update", action="store_true", help="Go back to the version before the last update, and exit.")
     parser.add_argument("--allow-shutdown", action="store_true",
         help="Let the show schedule shut this computer down, after a minute in which it can be called off.")
     parser.add_argument("--start-at-login", action="store_true",
         help="From now on, start with these same options when you sign in to this computer.")
     parser.add_argument("--no-start-at-login", action="store_true", help="Stop starting when you sign in, and exit.")
     args=parser.parse_args()
+    if args.log:
+        try:
+            log_path = pathlib.Path(args.log).expanduser()
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            sys.stdout = sys.stderr = open(log_path, "w", encoding="utf-8", buffering=1)
+        except OSError as exc:
+            parser.error("--log: %s" % exc)
+    if args.check_player:
+        problems = player_check.check(args.check_player, signed=True)
+        if problems:
+            print("This player is not as it was signed, so it does not start:\n  " + "\n  ".join(problems[:20])
+                  + ("\n  and %d more" % (len(problems) - 20) if len(problems) > 20 else ""), file=sys.stderr)
+            return 3
     if args.no_start_at_login:
         gone = autostart.remove()
         print("Removed %s." % gone if gone else "Eidolarium was not set to start when you sign in.")
@@ -232,7 +265,11 @@ def main():
             parser.error("--show: there is no file %s" % boot_show)
         if boot_show.stat().st_size > autostart.MAX_SHOW:
             parser.error("--show: the file is larger than 2 GB.")
-    browser = autostart.find_browser() if args.kiosk else None
+    browser = autostart.find_browser() if args.kiosk or args.app else None
+    if args.app and (args.kiosk or args.no_browser or args.web_only):
+        parser.error("--app does not go with --kiosk, --no-browser or --web-only.")
+    if args.app and not browser:
+        parser.error("--app needs Chrome, Edge or Chromium on this computer, or EIDOLARIUM_BROWSER with the path of one.")
     if args.kiosk and (args.no_browser or args.web_only):
         parser.error("--kiosk opens a browser here, so it does not go with --no-browser or --web-only.")
     if args.kiosk and not browser:
@@ -269,6 +306,8 @@ def main():
         extra["lan"] = True
     handler_class = type(base.__name__, (base,), extra) if extra else base
     handler=functools.partial(handler_class,directory=str(ROOT))
+    data = pathlib.Path(env("DATA", "") or pathlib.Path.home() / ".eidolarium")
+    app_command = autostart.app_command(browser, autostart.start_url(url, boot_show, False), data / "app-browser") if args.app else None
     try:
         server=LocalServer((args.host,args.port),handler)
         server.tls, server.ca_pem = tls, ca_pem
@@ -283,15 +322,26 @@ def main():
         except (OSError,ValueError):
             own = False
         if own:
-            if not args.no_browser: webbrowser.open(url)
+            if app_command: subprocess.Popen(app_command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif not args.no_browser: webbrowser.open(url)
             print("Eidolarium is already running at "+url)
             return 0
         print(f"Cannot serve {url} ({exc}). Choose another port using --port.",file=sys.stderr)
         return 1
+    updates = updater.Updates()
+    updates.hold()
+    updates.started()
+    again = threading.Event()
+    def stop(restart=False):
+        if restart:
+            again.set()
+        threading.Thread(target=server.shutdown, daemon=True).start()
     hub = None if args.web_only else Hub(args.port)
     if hub is not None:
         StudioApi.hub = hub
         hub.boot_show = boot_show
+        hub.updates = updates
+        hub.restart = lambda: stop(restart=True)
         hub.power.allowed = args.allow_shutdown and not args.bridge_lan
         # With sign-in on, phones sign in to the remote with an account, not the PIN.
         hub.accounts = accounts
@@ -300,7 +350,11 @@ def main():
         profile = pathlib.Path(env("DATA", "") or pathlib.Path.home() / ".eidolarium") / "kiosk-browser"
         kiosk = autostart.Kiosk(autostart.kiosk_command(browser, autostart.start_url(url, boot_show, True), profile), log=lambda m: print(m, flush=True))
         threading.Timer(.25, kiosk.start).start()
-    elif not args.no_browser and not args.web_only:
+    elif app_command:
+        window = autostart.AppWindow(app_command, lambda: hub.studio_streams, stop, log=lambda m: print(m, flush=True),
+                                     opened=bool(os.environ.pop("EIDOLARIUM_RESTARTED", "")))
+        threading.Timer(.25, window.start).start()
+    elif not args.no_browser and not args.web_only and not os.environ.pop("EIDOLARIUM_RESTARTED", ""):
         threading.Timer(.25,lambda:webbrowser.open(autostart.start_url(url, boot_show, False))).start()
     if ca_pem:
         print("HTTPS uses a self-signed certificate. To trust it, install "+url+tls_cert.CA_FILE+" on each device.",flush=True)
@@ -320,6 +374,12 @@ def main():
             kiosk.stop()
         if hub is not None:
             hub.close()
+        if accounts is not None:
+            accounts.close()  # Writes down shows that are being edited together.
+        updates.release_hold()
+    if again.is_set():
+        os.environ["EIDOLARIUM_RESTARTED"] = "1"  # The open page finds the new launcher by itself.
+        updater.run_again()
     return 0
 
 if __name__=="__main__":

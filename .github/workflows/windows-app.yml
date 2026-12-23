@@ -1,0 +1,108 @@
+# The Microsoft Store package: built, installed and started on Windows. The
+# package is kept with the run for uploading to Partner Center by hand.
+name: Windows app
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'store/**'
+      - 'tools/build-store.py'
+      - 'tools/build-player.py'
+      - 'tools/windows_python.py'
+      - 'launch.py'
+      - 'updater.py'
+      - 'autostart.py'
+      - 'player_check.py'
+      - '.github/workflows/windows-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Keep line endings as they are in Git
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Updates, players and the package folder on Windows
+        run: |
+          python -m unittest tests/test_updater.py tests/test_player.py tests/test_store.py tests/test_installs.py
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Download the depth effect files
+        if: github.event_name != 'pull_request'
+        run: python tools/fetch-depth.py
+      - name: Build
+        run: |
+          $extra = if ('${{ github.event_name }}' -eq 'pull_request') { '--without-depth' } else { $null }
+          python tools/build-store.py "$env:RUNNER_TEMP\store" $extra
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Install and start it
+        # Windows PowerShell: the certificate and package commands belong to it, not to pwsh.
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = (Get-Item "$env:RUNNER_TEMP\store\*.msix").FullName
+          $test = "$env:RUNNER_TEMP\test.msix"
+          Copy-Item $package $test
+          # A key that exists only for this run: Windows installs nothing unsigned.
+          $who = (Get-Content store/identity.json | ConvertFrom-Json)
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $who.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\test.cer" | Out-Null
+          Import-Certificate "$env:RUNNER_TEMP\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $test
+          if ($LASTEXITCODE) { throw 'signtool failed' }
+          Add-AppxPackage $test
+          $app = Get-AppxPackage $who.name
+          "Installed $($app.PackageFullName)"
+          Start-Process "shell:AppsFolder\$($app.PackageFamilyName)!App"
+          $url = 'http://127.0.0.1:4863/'
+          $ok = $false
+          foreach ($i in 1..90) {
+            Start-Sleep 1
+            try { $m = Invoke-RestMethod "${url}api/metrics"; if ($m -match '(?m)^eidolarium_studio_connected 1') { $ok = $true; break } } catch { }
+          }
+          Start-Sleep 5
+          try {
+            Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $shot = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $shot.Save("$env:RUNNER_TEMP\screen.png")
+          } catch { "No picture of the screen: $_" }
+          Get-Content "$env:USERPROFILE\.eidolarium\launcher.log" -ErrorAction SilentlyContinue
+          if (-not $ok) { Get-Process | Where-Object Name -match 'edge|chrome|python|Eidol' | Format-Table Name, Id, Path; throw 'The studio window did not open.' }
+          $u = Invoke-RestMethod "${url}api/update"
+          $u | ConvertTo-Json
+          if ($u.kind -ne 'store') { throw 'It does not know that it came from the Store.' }
+          # Closing the window ends the launcher too.
+          Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'app-browser' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          foreach ($i in 1..45) { Start-Sleep 1; if (-not (Get-Process Eidolarium -ErrorAction SilentlyContinue)) { 'Closed.'; break } }
+          if (Get-Process Eidolarium -ErrorAction SilentlyContinue) { throw 'The launcher stayed after its window closed.' }
+          Remove-AppxPackage $app.PackageFullName
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: screen
+          path: ${{ runner.temp }}/screen.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: eidolarium-store-package
+          path: ${{ runner.temp }}/store/*.msix
+          if-no-files-found: error

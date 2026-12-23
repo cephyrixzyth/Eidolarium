@@ -287,6 +287,31 @@ console.log(JSON.stringify({ clips, layers: show.clipGrid.layers.length, columns
         self.assertNotIn("opts", grid["layers"][1]["slots"][0] or {})
         self.assertIsNone(grid["layers"][2]["slots"][0], "layer 3 was not asked for")
 
+    def test_ycgco_colours(self):
+        """DXV's high quality frames are full range YCgCo; browsers need BT.709."""
+        red = bytes([64, 64, 255])  # Y, Cg, Co of full red
+        for pix, alpha in (("yuv420p", False), ("yuva420p", True)):
+            w, h = 64, 32
+            frame = bytes([red[0]]) * (w * h) + bytes([red[1]]) * (w * h // 4) + bytes([red[2]]) * (w * h // 4)
+            if alpha:
+                frame += bytes([200]) * (w * h // 2) + bytes([0]) * (w * h // 2)
+            src = self.tmp / (pix + ".mkv")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", pix, "-s", "%dx%d" % (w, h), "-i", "-",
+                            "-vf", "setparams=colorspace=ycgco", "-c:v", "ffv1", str(src)], input=frame, check=True)
+            info = ir.probe("ffprobe", src)
+            self.assertEqual((info["color_space"], info["alpha"]), ("ycgco", alpha))
+            args = ir.parser().parse_args(["x", "--crf", "1", "--alpha-crf", "1", "--vp9-speed", "8"])
+            out, _ = ir.convert("ffmpeg", src, info, False, args, self.tmp)
+            decoder = ["-c:v", "libvpx-vp9"] if alpha else []
+            raw = subprocess.run(["ffmpeg", "-v", "error", *decoder, "-i", str(out), "-frames:v", "1", "-pix_fmt", "rgba",
+                                  "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+            got = raw[(8 * w + 32) * 4:][:4]
+            for value, want in zip(got, (255, 0, 0, 200 if alpha else 255)):
+                self.assertAlmostEqual(value, want, delta=6, msg="%s %r" % (pix, list(got)))
+            self.assertEqual(ir.probe("ffprobe", out)["color_space"], "bt709")
+            if alpha:
+                self.assertLess(raw[(24 * w + 32) * 4 + 3], 6)
+
     def test_too_big_for_a_package(self):
         old = ir.ZIP_LIMIT
         ir.ZIP_LIMIT = 1000
