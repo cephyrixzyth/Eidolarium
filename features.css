@@ -2454,7 +2454,8 @@ button.secondary {
 }
 /* No room beside the page name: the Cue list, the checklist and Quick find open it too. */
 @media (max-width: 420px) {
-  #start-open {
+  #start-open,
+  #library-open {
     display: none;
   }
 }
