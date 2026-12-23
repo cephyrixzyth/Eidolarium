@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFollower, createScene, findShapes, handMeasures, shareIn } from '../camera-watch.js';
+import { createCameraWatch, createFollower, createScene, findShapes, handMeasures, shareIn } from '../camera-watch.js';
+import { hasText, sureText } from '../text-read.js';
 import { createLiveData, defaultSource, validateSources } from '../live-data.js';
 
 const W = 80,
@@ -39,6 +40,39 @@ test('shapes keep their number while they pass each other by', () => {
   const top = list.find((k) => k.y > 0.5);
   assert.ok(Math.abs(top.x - (24 + 4) / W) < 0.02);
   assert.equal(follow([], 5).length, 0);
+});
+
+test('text: only sure words, found without case or accents', () => {
+  const w = (text, confidence) => ({ text, confidence });
+  const blocks = [{ paragraphs: [{ lines: [{ words: [w('Café', 90), w('~~', 95), w('xq', 20)] }, { words: [w('open', 80)] }, { words: [w('|', 99)] }] }] }];
+  assert.equal(sureText(blocks), 'Café\nopen');
+  assert.equal(sureText(null), '');
+  assert.ok(hasText('Café\nOpen', 'cafe open'));
+  assert.ok(!hasText('Café', ''));
+});
+
+test('each zone is read in turn, and one missed look keeps the text', async () => {
+  globalThis.document = { createElement: () => ({ play: async () => {}, videoWidth: 640, videoHeight: 360 }) };
+  const said = { '0,0,0.5,1': ['LEFT', '', ''], '0.5,0,0.5,1': ['RIGHT', 'RIGHT', 'RIGHT'] },
+    asked = [];
+  let closed = 0;
+  const watch = createCameraWatch({
+    camera: (use) => (use({}), () => {}),
+    textReader: () => ({ error: '', read: async (video, zone) => (asked.push(String(zone)), said[zone].shift()), dispose: () => closed++ }),
+  });
+  const left = { see: 'text', want: '', zone: [0, 0, 0.5, 1] },
+    right = { see: 'text', want: 'right', zone: [0, 0, 0.5, 1], mirror: true };
+  const seen = [];
+  for (let i = 1; i <= 6; i++) {
+    watch.tick([left, right], i * 600);
+    await new Promise((done) => setTimeout(done));
+    seen.push([watch.read(left), watch.read(right)]);
+  }
+  assert.deepEqual(asked, ['0,0,0.5,1', '0.5,0,0.5,1', '0,0,0.5,1', '0.5,0,0.5,1', '0,0,0.5,1', '0.5,0,0.5,1']);
+  assert.deepEqual(seen, [['LEFT', undefined], ['LEFT', true], ['LEFT', true], ['LEFT', true], ['', true], ['', true]]);
+  watch.tick([], 5000);
+  assert.equal(closed, 1, 'the reader goes with the last source');
+  delete globalThis.document;
 });
 
 test('hands', () => {

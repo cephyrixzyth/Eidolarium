@@ -10,7 +10,7 @@ import { pickVideoCodec } from './music-video.js';
 import * as M from './venue-model.js';
 import { buildList, legendOf, modeName, standardView } from './venue-scene.js';
 import { createRoomView, orbitCamera, steerRoom, viewRay, viewPoint, drawLabels, packList } from './venue-view.js';
-import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines } from './venue-files.js';
+import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines, wrapText } from './venue-files.js';
 import { CATALOGUE, readOwn, searchCatalogue, figuresOf } from './projector-catalogue.js';
 import { sealRoom, snapshotPage } from './venue-snapshot.js';
 
@@ -193,6 +193,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       el('p', { className: 'plan-legend', textContent: 'Select an object in the room or in the list to change it.' }),
     ];
   }
+  const repeat = { way: 'row', count: 3, step: 2, open: false };
   function thingFields(o) {
     const spec = M.THINGS[o.kind], out = [], name = el('input', { value: o.name, maxLength: 60, id: 'venue-name', onchange: () => change(o.id, { name: name.value.trim() || spec.label }) });
     const id = o.id, set1 = (key) => (v) => change(id, { [key]: v }), n = (def) => {
@@ -203,6 +204,19 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     out.push(el('h2', { textContent: spec.label }), field('Name', name), field('Layer', choose(venue().layers.map((l) => [l.id, l.name]), o.layer, (v) => change(id, { layer: v }))));
     const actions = el('div', { className: 'plan-row' }, button('Copy', () => addThing(M.copyThing(o, venue().objects)), { id: 'venue-copy' }), button('Mirror copy', () => addThing(M.mirrorCopy(o, venue().objects)), { id: 'venue-mirror-copy', title: 'A copy on the other side of the middle line' }), button('Remove', () => remove(), { id: 'venue-remove' }), tick('Lock', !!o.locked, (v) => change(id, { locked: v })));
     out.push(actions);
+    if (o.kind !== 'measure' && o.kind !== 'ink') {
+      const way = choose(M.COPY_WAYS, repeat.way, (v) => (repeat.way = v), { id: 'venue-repeat-way' }), count = el('input', { type: 'number', min: 2, max: 36, value: repeat.count, id: 'venue-repeat-count', onchange: () => (repeat.count = Math.min(36, Math.max(2, Math.round(+count.value) || 2))) }), step = el('input', { type: 'number', step: 0.5, value: repeat.step, id: 'venue-repeat-step', title: 'Metres for a row or a stack, degrees for a fan', onchange: () => (repeat.step = Math.min(360, Math.max(-360, +step.value || 0))) });
+      out.push(el('details', { open: repeat.open, ontoggle: (e) => (repeat.open = e.target.open) }, el('summary', { textContent: 'Several of it' }), field('Place them', way), field('How many in all', count), field('Step, m or °', step), el('div', { className: 'plan-row' },
+        button('Make them', () => {
+          const more = M.repeatThing(thing(id), venue().objects, repeat.way, repeat.count, repeat.step), all = [...venue().objects, ...more];
+          if (all.length > M.VENUE_LIMITS.objects || all.filter((x) => x.kind === 'projector').length > M.VENUE_LIMITS.projectors) return notify('A plan holds up to ' + M.VENUE_LIMITS.objects + ' objects and ' + M.VENUE_LIMITS.projectors + ' projectors.');
+          edit((r) => void r.objects.push(...more));
+        }, { id: 'venue-repeat' }),
+        button('Give its settings to all of this kind', () => edit((r) => {
+          const from = r.objects.find((x) => x.id === id);
+          for (const x of r.objects) if (x.kind === from.kind && x.id !== id && !x.locked) Object.assign(x, M.sharedSettings(from));
+        }), { id: 'venue-share-settings', title: 'Every ' + spec.label.toLowerCase() + ' that is not locked gets its settings; names and places stay' }))));
+    }
     if (o.kind !== 'measure' && o.kind !== 'ink') {
       const held = o.mount && thing(o.mount.to);
       if (!held) ['Left or right', 'Height', 'Towards the audience'].forEach((text, k) => out.push(number({ text, unit: 'm', low: -5000, high: 5000, step: 0.1, id: 'venue-pos-' + 'xyz'[k], get: () => thing(id).pos[k], set: (v) => change(id, (x) => ({ pos: x.pos.map((p, i) => (i === k ? v : p)) })) })));
@@ -765,7 +779,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       p.shapes.forEach((s, i) => {
         put(i);
         ctx.beginPath();
-        for (const [op, ...v] of s.path) {
+        for (const [op, ...v] of s.path || []) {
           const n = v.map((x) => x * k);
           if (op === 'M') ctx.moveTo(...n);
           else if (op === 'L') ctx.lineTo(...n);
@@ -773,9 +787,22 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
           else ctx.closePath();
         }
         const grey = (v) => 'rgb(' + Array(3).fill(Math.round(Math.min(1, Math.max(0, v)) * 255)).join() + ')';
-        if (s.fill !== null) {
+        if (s.path && s.fill !== null) {
           ctx.fillStyle = grey(s.fill);
           ctx.fill();
+        }
+        if (s.text) {
+          const [a, b, c, d, e, f] = s.at;
+          ctx.save();
+          ctx.setTransform(a * k, b * k, -c * k, -d * k, e * k, f * k);
+          ctx.font = '100px sans-serif';
+          // As wide as in the document, whatever letters this computer has.
+          const own = ctx.measureText(s.text).width / 100;
+          ctx.scale((s.width && own ? s.width / own : 1) / 100, 1 / 100);
+          ctx.fillStyle = grey(s.fill);
+          ctx.fillText(s.text, 0, 0);
+          ctx.restore();
+          return;
         }
         if (s.stroke !== null) {
           ctx.strokeStyle = grey(s.stroke);
@@ -905,15 +932,23 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
   }
   const fileName = (end) => (venue().title.project || 'plan').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 60) + ' ' + end;
 
+  let orderOpen = false;
   function drawStudy() {
     const r = venue(), t = (key, text) => {
       const input = el('input', { value: r.title[key], maxLength: 80, id: 'venue-title-' + key, onchange: () => edit((x) => void (x.title[key] = input.value.trim())) });
       return field(text, input);
     }, way = (key, text) => field(text, choose(M.MODES, r.study[key], (v) => edit((x) => void (x.study[key] = v)), { id: 'venue-study-' + key }));
+    const nameOf = (id) => M.STUDY_PAGES.find(([p]) => p === id)[1], move = (i, by) => edit((x) => {
+      const p = x.study.pages;
+      [p[i], p[i + by]] = [p[i + by], p[i]];
+    });
+    const order = r.study.pages.length < 2 ? '' : el('details', { open: orderOpen, ontoggle: (e) => (orderOpen = e.target.open) }, el('summary', { textContent: 'Order of the pages' }), el('ol', { className: 'venue-page-order' }, ...r.study.pages.map((id, i, all) => el('li', {}, nameOf(id) + ' ', button('↑', () => move(i, -1), { disabled: !i, ariaLabel: 'Move ' + nameOf(id) + ' up' }), button('↓', () => move(i, 1), { disabled: i === all.length - 1, ariaLabel: 'Move ' + nameOf(id) + ' down' })))));
+    const head = el('input', { value: r.study.heading, maxLength: 80, id: 'venue-study-heading', onchange: () => edit((x) => void (x.study.heading = head.value.trim() || 'Notes')) }), words = el('textarea', { rows: 6, maxLength: 6000, value: r.study.notes, id: 'venue-study-notes', placeholder: 'Load-in times, contacts, what the client decided…', onchange: () => edit((x) => void (x.study.notes = words.value)) });
+    const ownText = r.study.pages.includes('notes') ? el('div', {}, field('Heading of your text', head), field('Your text', words)) : '';
     studyBox.replaceChildren(
       el('div', { className: 'plan-row' }, button('Projector list (CSV)', () => list1('projector', 'projectors.csv'), { id: 'venue-csv-projectors' }), button('LED list (CSV)', () => list1('led', 'led-walls.csv'), { id: 'venue-csv-led' }), button('Add from a list (CSV)…', () => csvFile.click()), button('Pictures of every view (ZIP)', () => run('Pictures', makePictures), { id: 'venue-pictures' })),
       heading('Title block'), el('div', { className: 'venue-columns' }, t('project', 'Project'), t('client', 'Client'), t('author', 'Drawn by'), t('revision', 'Revision'), t('date', 'Date')),
-      heading('Study'), el('div', { className: 'venue-columns' }, ...M.STUDY_PAGES.map(([id, text]) => tick(text, r.study.pages.includes(id), (on) => edit((x) => void (x.study.pages = on ? [...x.study.pages, id] : x.study.pages.filter((p) => p !== id))))), way('mode', 'Main pictures show'), way('detail', 'Projector pages also show'), way('person', 'People see')),
+      heading('Study'), el('div', { className: 'venue-columns' }, ...M.STUDY_PAGES.map(([id, text]) => tick(text, r.study.pages.includes(id), (on) => edit((x) => void (x.study.pages = on ? [...x.study.pages, id] : x.study.pages.filter((p) => p !== id)))))), order, ownText, el('div', { className: 'venue-columns' }, way('mode', 'Main pictures show'), way('detail', 'Projector pages also show'), way('person', 'People see')),
       button('Make the study (PDF)', () => run('Study', makeStudy), { id: 'venue-pdf' }),
     );
   }
@@ -964,23 +999,33 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       pages.push({ foot, pictures: [], text: [], ...page });
       tell('page ' + pages.length);
     };
-    if (r.study.pages.includes('cover')) add({ big: true, title: r.title.project || 'Projection study', pictures: [await picture(eye('room'), main, 16 / 9, 15, 28, 210)], text: rows([['Client', r.title.client], ['Drawn by', r.title.author], ['Revision', r.title.revision], ['Date', r.title.date]].filter(([, v]) => v), 15, 160) });
-    if (r.study.pages.includes('overview')) {
-      const p = [];
-      for (const [i, [id, name]] of fourViews.entries()) p.push(await picture(eye(id), main, 16 / 9, 15 + (i % 2) * 135, 30 + Math.floor(i / 2) * 82, 128, name));
-      add({ title: 'Overview', pictures: p });
-    }
     const each = async (kind, front) => {
       for (const o of room.objects.filter((x) => x.kind === kind)) add({ title: o.name, pictures: await front(o), text: rows(studyLines(o, room, lit), 185, 32) });
     };
-    if (r.study.pages.includes('projectors')) await each('projector', async (o) => [await picture(cameraFor(o), main, shape(o), 15, 30, 110, 'What it sees'), await picture(eye('front'), detail, 16 / 9, 15, 112, 135, modeName(detail))]);
-    if (r.study.pages.includes('led')) await each('led', async () => [await picture(eye('front'), main, 16 / 9, 15, 30, 150, 'Front')]);
-    if (r.study.pages.includes('people')) for (const kind of ['person', 'camera']) await each(kind, async (o) => [await picture(cameraFor(o), 'picture', 16 / 9, 15, 30, 125, 'What it sees'), await picture(cameraFor(o), person, 16 / 9, 15, 112, 125, modeName(person))]);
-    if (r.study.pages.includes('light') && lit.lenses.length) {
-      const p = [];
-      for (const [i, way] of ['lux', 'contrast', 'overlap', 'focus'].entries()) p.push(await picture(eye('front'), way, 16 / 9, 15 + (i % 2) * 88, 30 + Math.floor(i / 2) * 58, 82, modeName(way)));
-      add({ title: 'Light', pictures: p, text: [...rows(surfaceRows(lit.total).map(([k, v]) => [k, v]), 195, 32), ...M.venueNotes(room, lit).slice(0, 8).map((n, i) => ({ x: 15, y: 150 + i * 6, text: '• ' + n.text.slice(0, 150) }))] });
-    }
+    const make = {
+      cover: async () => add({ big: true, title: r.title.project || 'Projection study', pictures: [await picture(eye('room'), main, 16 / 9, 15, 28, 210)], text: rows([['Client', r.title.client], ['Drawn by', r.title.author], ['Revision', r.title.revision], ['Date', r.title.date]].filter(([, v]) => v), 15, 160) }),
+      async overview() {
+        const p = [];
+        for (const [i, [id, name]] of fourViews.entries()) p.push(await picture(eye(id), main, 16 / 9, 15 + (i % 2) * 135, 30 + Math.floor(i / 2) * 82, 128, name));
+        add({ title: 'Overview', pictures: p });
+      },
+      projectors: () => each('projector', async (o) => [await picture(cameraFor(o), main, shape(o), 15, 30, 110, 'What it sees'), await picture(eye('front'), detail, 16 / 9, 15, 112, 135, modeName(detail))]),
+      led: () => each('led', async () => [await picture(eye('front'), main, 16 / 9, 15, 30, 150, 'Front')]),
+      async people() {
+        for (const kind of ['person', 'camera']) await each(kind, async (o) => [await picture(cameraFor(o), 'picture', 16 / 9, 15, 30, 125, 'What it sees'), await picture(cameraFor(o), person, 16 / 9, 15, 112, 125, modeName(person))]);
+      },
+      async light() {
+        if (!lit.lenses.length) return;
+        const p = [];
+        for (const [i, way] of ['lux', 'contrast', 'overlap', 'focus'].entries()) p.push(await picture(eye('front'), way, 16 / 9, 15 + (i % 2) * 88, 30 + Math.floor(i / 2) * 58, 82, modeName(way)));
+        add({ title: 'Light', pictures: p, text: [...rows(surfaceRows(lit.total).map(([k, v]) => [k, v]), 195, 32), ...M.venueNotes(room, lit).slice(0, 8).map((n, i) => ({ x: 15, y: 150 + i * 6, text: '• ' + n.text.slice(0, 150) }))] });
+      },
+      async notes() {
+        const lines = wrapText(r.study.notes, 118);
+        for (let i = 0; i < lines.length; i += 24) add({ title: r.study.heading, text: lines.slice(i, i + 24).map((text, k) => ({ x: 15, y: 32 + k * 6, size: 11, text })) });
+      },
+    };
+    for (const id of r.study.pages) await make[id]();
     if (!pages.length) throw new Error('None of the chosen pages has anything to show.');
     download(new Blob([writePdf(pages, { title: r.title.project || 'Projection study', author: r.title.author })], { type: 'application/pdf' }), fileName('study.pdf'));
   }

@@ -1,5 +1,6 @@
 import './legacy-names.js'; // First: moves this browser's saved settings to their new names.
 import { localSignal, readSignal, copyCode } from './remote.js';
+import { setHdr } from './hdr-output.js';
 import { createMappedOutput, layoutConfig, validateProjection } from './projection.js';
 import {
   defaultNetworkSettings,
@@ -59,6 +60,20 @@ el('hold').onchange = () => {
     localStorage.setItem(HOLD_KEY, hold ? '1' : '0');
   } catch {}
 };
+const HDR_KEY = 'eidolarium.receiver-hdr.v1';
+try {
+  el('hdr').checked = localStorage.getItem(HDR_KEY) === '1';
+} catch {
+  /* As above. */
+}
+const syncHdr = () => setHdr({ on: el('hdr').checked }, (text) => (el('state').textContent = text));
+el('hdr').onchange = () => {
+  syncHdr();
+  try {
+    localStorage.setItem(HDR_KEY, el('hdr').checked ? '1' : '0');
+  } catch {}
+};
+syncHdr();
 const holding = (record) => hold && !!record && !record.black && el('screen').dataset.signal === 'live';
 // Immediate mode asks the browser for its smallest jitter buffer; a requested
 // delay is handled by the playout scheduler instead.

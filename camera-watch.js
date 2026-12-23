@@ -1,10 +1,11 @@
 // What the default camera sees, as live data (live-data.js): movement and touch
-// in a zone, moving shapes, hands and their signs, things, and QR codes. All of
+// in a zone, moving shapes, hands and their signs, things, QR codes, and printed text. All of
 // it runs on this computer (camera-ai-worker.js for hands and things) and only
 // while the show has a camera source.
 import { createModelRunner } from './camera-ai.js';
 import { keepCamera } from './media-camera.js';
 import { readQr } from './qr-read.js';
+import { createTextReader, hasText } from './text-read.js';
 
 export const SEES = [
   ['movement', 'Movement in the zone', 0, 0.2],
@@ -19,6 +20,7 @@ export const SEES = [
   ['pinch', 'Thumb and finger apart', 0, 1],
   ['things', 'Number of things', 0, 5],
   ['qr', 'QR code', 0, 1],
+  ['text', 'Printed text', 0, 1],
 ];
 export const SIGNS = [
   ['', 'Any (its name)'],
@@ -33,6 +35,7 @@ export const SIGNS = [
 export const THINGS = ['person', 'bottle', 'wine glass', 'cup', 'cell phone', 'book', 'chair', 'sports ball', 'frisbee', 'umbrella', 'handbag', 'backpack', 'dog', 'cat', 'bird', 'bicycle', 'car', 'potted plant', 'teddy bear', 'scissors', 'banana', 'apple', 'orange', 'cake', 'laptop', 'remote', 'keyboard', 'mouse', 'clock', 'vase'];
 const W = 80,
   H = 45;
+export const usesZone = (see) => ['movement', 'cover', 'text'].includes(see);
 export const usesHands = (see) => ['sign', 'hands', 'handX', 'handY', 'pinch'].includes(see);
 
 /** Which cells differ from the background, which learns slowly what stays. */
@@ -144,22 +147,24 @@ export function handMeasures(hands) {
 }
 
 /** Watches the camera for the sources that need it; read(source) gives its value, undefined until there is one. */
-export function createCameraWatch({ camera = keepCamera } = {}) {
+export function createCameraWatch({ camera = keepCamera, textReader = createTextReader } = {}) {
   let release = null,
     video = null,
     hands = null,
     things = null,
+    reader = null,
     small = null,
     large = null,
     native = null;
   let scene, follow, sawAt, qrAt, qrBusy, last, needs;
+  let reading = null;
   const reset = () => {
     scene = createScene();
     follow = createFollower();
     sawAt = qrAt = 0;
     qrBusy = false;
     needs = '';
-    last = { front: null, moved: null, shapes: [], hand: null, things: null, qr: '', qrSeen: 0 };
+    last = { front: null, moved: null, shapes: [], hand: null, things: null, qr: '', qrSeen: 0, texts: new Map() };
   };
   reset();
   const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
@@ -178,7 +183,8 @@ export function createCameraWatch({ camera = keepCamera } = {}) {
     video = null;
     hands?.dispose();
     things?.dispose();
-    hands = things = null;
+    reader?.dispose();
+    hands = things = reader = reading = null;
     reset();
   }
   function start() {
@@ -189,6 +195,24 @@ export function createCameraWatch({ camera = keepCamera } = {}) {
       video.srcObject = stream;
       if (stream) video.play().catch(() => {});
     });
+  }
+  const zoneOf = (s) => (s.mirror ? [1 - s.zone[0] - s.zone[2], ...s.zone.slice(1)] : s.zone);
+  // One zone at a time, the one read longest ago first, with a pause between.
+  function lookForText(sources, now) {
+    const zones = new Map(sources.map((s) => [String(zoneOf(s)), zoneOf(s)]));
+    for (const key of last.texts.keys()) if (!zones.has(key)) last.texts.delete(key);
+    for (const key of zones.keys()) if (!last.texts.has(key)) last.texts.set(key, { text: undefined, at: -1e9, missed: 0 });
+    const [key, found] = [...last.texts].sort((a, b) => a[1].at - b[1].at)[0];
+    if (reading || now - found.at < 500) return;
+    found.at = now;
+    reader ||= textReader();
+    const mine = (reading = reader.read(video, zones.get(key)).then((text) => {
+      if (reading === mine) reading = null;
+      if (text === null) return;
+      // One blurred frame does not take the text away.
+      found.missed = text ? 0 : found.missed + 1;
+      if (text || found.missed > 1 || found.text === undefined) found.text = text;
+    }));
   }
   async function lookForQr(now) {
     qrBusy = true;
@@ -236,17 +260,25 @@ export function createCameraWatch({ camera = keepCamera } = {}) {
         qrAt = now;
         lookForQr(now);
       }
+      if (needs.includes('text')) lookForText(sources.filter((s) => s.see === 'text'), now);
+      else if (reader) {
+        reader.dispose();
+        reader = reading = null;
+      }
     },
     read(s) {
       const across = (x) => (s.mirror ? 1 - x : x);
       if (s.see === 'movement' || s.see === 'cover') {
         const cells = s.see === 'cover' ? last.front : last.moved;
-        const zone = s.mirror ? [1 - s.zone[0] - s.zone[2], ...s.zone.slice(1)] : s.zone;
-        return cells ? Math.round(shareIn(cells, W, H, zone) * 1000) / 1000 : undefined;
+        return cells ? Math.round(shareIn(cells, W, H, zoneOf(s)) * 1000) / 1000 : undefined;
       }
       if (s.see === 'shapes') return last.front ? last.shapes.length : undefined;
       if (s.see === 'shapeX' || s.see === 'shapeY') return last.shapes[0] ? (s.see === 'shapeX' ? across(last.shapes[0].x) : last.shapes[0].y) : undefined;
       if (s.see === 'things') return last.things ? last.things.filter((t) => t === s.want).length : undefined;
+      if (s.see === 'text') {
+        const found = last.texts.get(String(zoneOf(s)))?.text;
+        return found === undefined || !s.want ? found : hasText(found, s.want);
+      }
       if (s.see === 'qr') return s.want ? last.qr === s.want : last.qr;
       if (!last.hand) return undefined;
       if (s.see === 'sign') return s.want ? last.hand.sign === s.want : (SIGNS.find(([v]) => v && v === last.hand.sign)?.[1] ?? '');
@@ -256,7 +288,7 @@ export function createCameraWatch({ camera = keepCamera } = {}) {
     /** What stands in the way, or ''. */
     problem(s) {
       if (!video?.srcObject) return 'The camera is off. Press Turn on the camera.';
-      return (usesHands(s.see) && hands?.error) || (s.see === 'things' && things?.error) || '';
+      return (usesHands(s.see) && hands?.error) || (s.see === 'things' && things?.error) || (s.see === 'text' && reader?.error) || '';
     },
     dispose: stop,
   };

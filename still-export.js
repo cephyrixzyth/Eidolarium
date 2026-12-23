@@ -2,6 +2,9 @@
 // smooths edges and fine detail. Averaging four pixels also gives steps between
 // the 256 levels of the screen, and a 16-bit PNG keeps them for later grading.
 
+import { isFine } from './fine-colour.js';
+import { encodeExr, lightRows } from './exr-file.js';
+
 /** Averages factor × factor blocks of RGBA bytes into 16-bit values. */
 export function averageDown(pixels, width, height, factor) {
   const w = Math.floor(width / factor),
@@ -71,22 +74,34 @@ export async function png16(width, height, rows) {
   return new Blob([Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk('IHDR', head), chunk('IDAT', new Uint8Array(await packed)), chunk('IEND', new Uint8Array())], { type: 'image/png' });
 }
 
-/** Turns a canvas drawn `factor` times too large into a PNG blob, 8 or 16 bits a channel. */
+/** Turns a canvas drawn `factor` times too large into a picture file: a PNG with 8 or 16 bits a channel, or an EXR.
+ *  `deep` is false, true or 'exr'. */
 export async function smoothPng(canvas, factor, deep, { signal, progress = () => {} } = {}) {
   const w = Math.floor(canvas.width / factor),
     h = Math.floor(canvas.height / factor),
     ctx = canvas.getContext('2d', { willReadFrequently: true });
+  // A canvas that keeps more than 256 levels gives them all, on the same 0 to 255 scale.
+  const float = isFine(canvas);
+  function read(y, rows) {
+    if (!float) return ctx.getImageData(0, y, w * factor, rows).data;
+    const { data } = ctx.getImageData(0, y, w * factor, rows, { pixelFormat: 'rgba-float16' });
+    return Float32Array.from(data, (v) => (data instanceof Uint8ClampedArray ? v : Math.min(1, Math.max(0, v)) * 255));
+  }
   // A band at a time: an 8K picture is 130 MB and more.
   const BAND = 64;
   async function* bands() {
     for (let y = 0; y < h; y += BAND) {
       signal?.throwIfAborted();
       const n = Math.min(BAND, h - y);
-      yield { y, n, data: averageDown(ctx.getImageData(0, y * factor, w * factor, n * factor).data, w * factor, n * factor, factor) };
+      yield { y, n, data: averageDown(read(y * factor, n * factor), w * factor, n * factor, factor) };
       progress((y + n) / h);
       await new Promise((r) => setTimeout(r, 0));
     }
   }
+  if (deep === 'exr')
+    return encodeExr(w, h, (async function* () {
+      for await (const b of bands()) yield lightRows(b.data);
+    })());
   if (deep)
     return png16(w, h, (async function* () {
       for await (const b of bands()) yield b.data;
