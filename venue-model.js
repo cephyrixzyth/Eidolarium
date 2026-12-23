@@ -207,6 +207,7 @@ export const STUDY_PAGES = [
   ['led', 'One page for each LED wall'],
   ['people', 'One page for each person and camera'],
   ['light', 'Light, contrast and overlap'],
+  ['notes', 'Your own text'],
 ];
 function cleanThing(o) {
   const spec = THINGS[o?.kind];
@@ -297,7 +298,10 @@ export function validateVenue(data) {
     flight: { loop: flight.loop === true, marks },
     title,
     study: {
-      pages: STUDY_PAGES.map(([id]) => id).filter((id) => Array.isArray(study.pages) && study.pages.includes(id)),
+      // In the order they were put in.
+      pages: [...new Set(Array.isArray(study.pages) ? study.pages : [])].filter((id) => STUDY_PAGES.some(([known]) => known === id)),
+      heading: word(study.heading, 80) ? study.heading : 'Notes',
+      notes: typeof study.notes === 'string' ? study.notes.slice(0, 6000) : '',
       mode: mode(study.mode, 'picture'),
       detail: mode(study.detail, 'density'),
       person: mode(study.person, 'acuity'),
@@ -933,6 +937,35 @@ export function mirrorCopy(o, objects) {
   if (o.kind === 'projector') Object.assign(out, { shiftH: -o.shiftH, shiftLeft: o.shiftRight, shiftRight: o.shiftLeft, stackX: -o.stackX });
   if (o.kind === 'light') out.pan = -o.pan;
   if (o.mount) out.mount = { ...o.mount, along: 1 - o.mount.along };
+  return out;
+}
+
+export const COPY_WAYS = [['row', 'In a row'], ['ring', 'In a ring round the room’s middle'], ['fan', 'In a fan on the spot'], ['stack', 'One above the other']];
+/** `count` in all, with the first one staying: a step in metres for a row or stack, in degrees for a fan. */
+export function repeatThing(o, objects, way, count, step) {
+  const out = [];
+  const turned = ([x, y, z], a) => {
+    const c = Math.cos(a * RAD), s = Math.sin(a * RAD);
+    return [x * c - z * s, y, x * s + z * c];
+  };
+  for (let k = 1; k < count; k++) {
+    const next = copyThing(o, [...objects, ...out], [0, 0, 0]), angle = way === 'ring' ? (360 / count) * k : step * k;
+    next.name = (o.name.replace(/ \d+$/, '') + ' ' + (k + 1)).slice(0, 60);
+    delete next.mount; // each stands on its own, where the first one hangs
+    if (way === 'row') {
+      const [right] = axes([o.turn[0], 0, 0]);
+      next.pos = o.pos.map((p, i) => p + right[i] * step * k);
+    } else if (way === 'stack') next.pos[1] += step * k;
+    else next.turn[0] = ((o.turn[0] + angle + 540) % 360) - 180;
+    if (way === 'ring') next.pos = turned(o.pos, angle);
+    out.push(next);
+  }
+  return out;
+}
+/** What copies share: everything but the name and the place. */
+export function sharedSettings(o) {
+  const out = structuredClone(o);
+  for (const key of ['id', 'name', 'layer', 'pos', 'turn', 'mount', 'locked']) delete out[key];
   return out;
 }
 
