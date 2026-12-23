@@ -23,7 +23,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '' },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off', citp: !!v['desk.citp'] },
-    data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
+    data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], tls: v['mqtt.tls'] || 'off', user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
     tally: { host: v['video.tallyHost'] || '', port: Number(v['video.tallyPort']) || 8900, address: Number(v['video.tallyAddress']) || 0 },
     timecode: { artnet: !!v['timecode.artnet'], outHost: v['timecode.outHost'] || '' },
     alerts: { url: v['alerts.url'] || '', kind: v['alerts.kind'] || 'json', chat: v['alerts.chat'] || '', name: v['alerts.name'] || '', fps: Number(v['alerts.fps']) || 0, silence: Number(v['alerts.silence']) || 0 },
@@ -32,7 +32,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
       player: Number(v['tempo.djPlayer']) || 0,
     },
     studios: { role: v['studios.role'] || 'off', addresses: v['studios.addresses'] || '', pin: v['studios.pin'] || '' },
-    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], webcam: !!v['video.webcam'], name: v['video.name'] || 'Eidolarium' },
+    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], webcam: !!v['video.webcam'], overlay: !!v['video.overlay'], overlayScreen: v['video.overlayScreen'], overlayOpacity: v['video.overlayOpacity'], name: v['video.name'] || 'Eidolarium' },
   };
 }
 

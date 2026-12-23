@@ -1,3 +1,4 @@
+import { stageContext } from './fine-colour.js';
 import { drawTransition } from './transitions.js';
 import { createArtworkPlayer } from './artwork.js';
 import { createDistancePlayer, DISTANCE_PRESET } from './distance-field.js';
@@ -64,9 +65,9 @@ export function makeDeck(scene, size, controls, liveMacros, liveParams) {
 // onSceneError(deck, error) is called once when a scene throws while drawing.
 // The program then holds the last good picture instead of stopping the show.
 export function createMixer(program, { onSceneError } = {}) {
-  const ctx = program.getContext('2d', { alpha: false });
+  const ctx = stageContext(program);
   const mix = document.createElement('canvas');
-  const brush = mix.getContext('2d', { alpha: false });
+  const brush = stageContext(mix);
   let active = null,
     outgoing = null,
     elapsed = 0,
@@ -83,7 +84,7 @@ export function createMixer(program, { onSceneError } = {}) {
       const frozen = document.createElement('canvas');
       frozen.width = mix.width;
       frozen.height = mix.height;
-      frozen.getContext('2d').drawImage(mix, 0, 0);
+      stageContext(frozen).drawImage(mix, 0, 0);
       clearOutgoing();
       active?.dispose();
       outgoing = {

@@ -217,6 +217,23 @@ The **Data Looper** card on the Performance panel records a slider move and repe
 - One picture is made at a time and only the newest request waits. **Most pictures in an hour** stops a paid service from running on; enter the price of a picture to see the total.
 - The pictures themselves are not saved. **To a clip slot** keeps one as a clip.
 
+## AI video
+
+**AI video** on the Live stage asks a video model for a clip. Choose who makes it under **Settings › AI video**:
+
+- **ComfyUI** on your own computer or network: free, and as good as your graphics card. In ComfyUI build or open a workflow, end it with **Save Video**, choose **Export (API)** and open that file in the panel. Write `{prompt}` where the text goes, and `{start}`, `{end}` or `{video}` as the file name in a Load Image or Load Video node. `{avoid}`, `{seed}`, `{width}`, `{height}`, `{seconds}`, `{frames}` and `{fps}` work too. Without `{prompt}`, the text that leads to the sampler is replaced.
+- **fal** or **Replicate**: services with many video models that charge for each clip. Enter your key and the models' names as the service writes them (`owner/model`), one each for words, pictures and clips. Your length, shape and pictures are fitted to what the model takes.
+
+Then make a clip from:
+
+- **Words only**, with a camera move if you want one.
+- **A start picture**, and an end picture if the model takes one. **Use the screen now** starts from what is showing.
+- **A clip** from the clip slots, to enlarge it or give it another style, with a model made for that.
+
+A clip takes minutes. It goes on when you close or reload this page, as long as the launcher runs, and waits there for up to three hours. **Show** plays it, **To a clip slot** keeps it with the show, **Save file** downloads it. **More options for the model** passes on anything else that the model takes, for example `{"resolution": "1080p"}`.
+
+Your words and pictures go to the service you chose, and its terms say what you may do with the clip. Enter the price of a clip to see what you have spent since the page opened.
+
 ## Clip layers
 
 **Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
@@ -323,7 +340,19 @@ To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Sen
 
 *Settings › Stills and recording* adds a **format** (automatic WebM, VP9, AV1 or MP4 H.264 where the browser can encode it, falling back to automatic otherwise), a **recording size** (program, half, 720p, 1080p or 2160p height) and a **file name pattern** with an optional date and time.
 
-**Render PNG** in the Workshop has a **Still quality**: *Smooth* draws at twice the size and averages it down, and *16-bit PNG* keeps the finer steps for grading in Photoshop or Affinity.
+**Render PNG** in the Workshop has a **Still quality**: *Smooth* draws at twice the size and averages it down, and *16-bit PNG* keeps the finer steps for grading in Photoshop or Affinity. *EXR* saves the same picture as light in half floats, for compositing in Resolve, Nuke, After Effects or Blender. Both put the layers of a composition together in finer steps than a screen has.
+
+## HDR screens
+
+*Settings › HDR screens › Brighter highlights on HDR screens* makes the brightest parts of the show shine brighter than white, in projector windows and when presenting on this computer. **Brightest parts, times white** sets how much, and **Starts at brightness** where it begins; anything darker stays exactly as it is.
+
+- It needs Chrome or Edge with graphics acceleration, and HDR switched on for that screen in the display settings of the computer. On other screens the picture stays ordinary, and a note says so.
+- A receiver on another computer has its own switch on its page.
+- The show itself is an ordinary picture and only its highlights are lifted, so recordings, streams, NDI and the network stay ordinary.
+- Calibration patterns are never lifted.
+- *Settings › Playback › Finer colour (16 bits)* puts layers, cues and outputs together in half floats, so slow fades and dark gradients stay smooth on HDR and 10-bit screens. It takes about twice the graphics memory. Effects that run on the graphics card (master glitch, colour tables, dense warps) still hand over 256 levels.
+- **.hdr and .exr** pictures open like any other picture in *Media & sprites* and on surfaces. They are brought down to what a show picture holds.
+- This has been checked by the numbers sent to the screen, not yet on a real HDR projector. Try yours before the show.
 
 ## Sharing a look
 
@@ -373,7 +402,7 @@ OSC, a REST API, a phone and tablet remote, DMX lights over Art-Net or sACN, and
 
 ## Not built yet
 
-Denon DJ sync, NDI receiving and Pioneer CDJ track data such as titles and waveforms are not built in. Ableton Link, Pro DJ Link, NDI, Spout and Syphon output and camera person effects are in [Tempo sync, video sharing and camera effects](integrations.md).
+Denon DJ sync and Pioneer CDJ track data such as titles and waveforms are not built in. NDI video comes in as a live video layer. Ableton Link, Pro DJ Link, NDI, Spout and Syphon output and camera person effects are in [Tempo sync, video sharing and camera effects](integrations.md).
 
 ## Overlays
 
@@ -383,7 +412,7 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero.
 - **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
-- **Live code**: the shader text being edited in the Workshop, following the caret.
+- **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
@@ -402,7 +431,7 @@ Give each source a short name, then use it in three ways:
 
 For JSON, **Value inside JSON** says where to look, such as `main.temp` or `list[0].name`. Some sites do not let web pages read them (CORS); those cannot be used directly. Weather and air quality come from Open-Meteo.com, which gets the place rounded to about 1 km. It is free for non-commercial use.
 
-MQTT needs the launcher and the broker's address in **Settings > Live data (MQTT)**. Encrypted connections are not supported. A cue can send a message too: type `mqtt home/lamp ON` among the messages it sends.
+MQTT needs the launcher and the broker's address in **Settings > Live data (MQTT)**. Set **Encryption** there for a broker that uses TLS, usually on port 8883. A cue can send a message too: type `mqtt home/lamp ON` among the messages it sends.
 
 ## Scripts
 
@@ -427,7 +456,8 @@ Two kinds of live data watch and listen. Add **What the camera sees** under Live
 - **moving shapes**: how many, and where the first one is. A shape keeps its place in line while it moves;
 - **hands**: how many, where, how far thumb and finger are apart, and **hand signs** such as an open hand, a fist, a thumb up or a V;
 - **things**, such as cups, bottles, people or balls: how many are in view;
-- **QR codes**: the text of the code, or on and off for one particular code.
+- **QR codes**: the text of the code, or on and off for one particular code;
+- **printed text**: what a sign, a ticket or a held-up sheet says, inside a zone you choose, or on and off for a word. Put `{name}` in a text overlay to show it. It reads Latin letters without most accents, once or twice a second; large, straight, well-lit text works best and handwriting does not.
 
 Link a source to a button, such as Next cue, and it presses the button as the value passes halfway. All of this runs on your computer and nothing is sent away. Hands and things are heavier than the rest.
 
