@@ -5123,7 +5123,7 @@ function mountConnections() {
   const deskPanel = addSettingsPanel(host, {
     id: 'desk-control',
     title: 'Desk control',
-    description: 'What each channel of the lighting desk, or each tracker, moves in the studio. Moving it by hand here still works: the last change wins, unless Control priority says otherwise.',
+    description: 'What each channel of the lighting desk, each tracker, or each USB knob and button moves in the studio. Moving it by hand here still works: the last change wins, unless Control priority says otherwise.',
     before: 'desk',
   });
   deskControl = mountDeskControl(deskPanel.content, {

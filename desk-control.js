@@ -1,7 +1,9 @@
 // A lighting desk or a tracking system steering the studio: channels of an
 // Art-Net or sACN universe, PosiStageNet trackers and TUIO markers, each tied
-// to a control. The launcher does the listening (desk_input.py).
+// to a control. The launcher does the listening (desk_input.py). USB boards and
+// controllers (usb-inputs.js) use the same rows.
 import { TARGETS, TARGET } from './performance-model.js';
+import { mountUsbInputs } from './usb-inputs.js';
 
 export const MAP_KEY = 'eidolarium.desk-map.v1';
 export const MAX_ROWS = 64;
@@ -19,7 +21,8 @@ export function sanitizeMap(raw) {
     if (r.from === 'tracker') {
       Object.assign(out, { from: 'tracker', tracker: String(r.tracker ?? '1').trim().slice(0, 40) || '1', axis: AXES.some(([a]) => a === r.axis) ? r.axis : 'x', near: num(r.near, -1000, 1000, 0), far: num(r.far, -1000, 1000, 1) });
       if (out.near === out.far) out.far = out.near + 1;
-    } else {
+    } else if (r.from === 'usb') Object.assign(out, { from: 'usb', input: String(r.input ?? '').slice(0, 80) });
+    else {
       const fine = r.fine === true;
       Object.assign(out, { from: 'dmx', universe: Math.round(num(r.universe, 0, 63999, 1)), channel: Math.round(num(r.channel, 1, fine ? 511 : 512, 1)) });
       if (fine) out.fine = true;
@@ -44,6 +47,10 @@ export function reading(row, desk) {
     if (!Number.isFinite(v)) return null;
     const at = Math.min(1, Math.max(0, (v - row.near) / (row.far - row.near)));
     return { at, step: Math.round(at * 255) };
+  }
+  if (row.from === 'usb') {
+    const at = desk.inputs?.get(row.input);
+    return at === undefined ? null : { at, step: Math.round(at * 255) };
   }
   const data = desk.universes.get(row.universe);
   if (!data || row.channel > data.length) return null;
@@ -115,19 +122,24 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
   let desk = readDeskEvent(null),
     learning = -1,
     before = null,
-    watch = null;
+    watch = null,
+    meters = null,
+    known = 0;
   const reader = createDeskReader();
   const status = el('p', { className: 'cx-note', id: 'desk-status' });
   status.setAttribute('role', 'status');
   const list = el('div', { className: 'cx-list', id: 'desk-rows' });
   const add = el('button', { type: 'button', className: 'secondary', id: 'desk-add', textContent: 'Add a channel' });
   const addTracker = el('button', { type: 'button', className: 'secondary', id: 'desk-add-tracker', textContent: 'Add a tracker' });
+  const addUsb = el('button', { type: 'button', className: 'secondary', id: 'desk-add-usb', textContent: 'Add a USB control' });
   const universe = el('input', { type: 'number', min: 0, max: 63999, value: 1, id: 'desk-universe' });
   const start = el('input', { type: 'number', min: 1, max: 512, value: 1, id: 'desk-start' });
   const standard = el('button', { type: 'button', className: 'secondary', id: 'desk-standard', textContent: 'Add the 16-channel layout' });
   const find = el('button', { type: 'button', className: 'secondary', id: 'artnet-find', textContent: 'Find Art-Net devices' });
   const nodes = el('div', { id: 'artnet-nodes' });
-  host.append(status, el('div', { className: 'cx-toolbar' }, add, addTracker, field('Universe', universe), field('First channel', start), standard), list);
+  host.append(status, el('div', { className: 'cx-toolbar' }, add, addTracker, addUsb, field('Universe', universe), field('First channel', start), standard), list);
+  const usb = mountUsbInputs(host, { notify, onChange: usbChanged });
+  desk.inputs = usb.values;
   const monitor = mountMonitor(host, { id: 'desk-monitor', title: 'Incoming channels', onOpen: () => paint() });
   host.append(el('div', { className: 'cx-toolbar' }, find), nodes);
 
@@ -157,6 +169,7 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
     change([...rows, { from: 'dmx', universe: last?.universe ?? universe.valueAsNumber, channel: Math.min(512, last ? last.channel + (last.fine ? 2 : 1) : start.valueAsNumber || 1), to: '' }]);
   };
   addTracker.onclick = () => change([...rows, { from: 'tracker', tracker: [...desk.trackers.keys()][0] || '1', to: '' }]);
+  addUsb.onclick = () => change([...rows, { from: 'usb', input: [...usb.values.keys()].find((k) => !rows.some((r) => r.input === k)) || '', to: '' }]);
   standard.onclick = () => change([...rows, ...standardRows(universe.valueAsNumber || 0, start.valueAsNumber || 1)]);
   universe.onchange = () => {
     watch = universe.checkValidity() ? universe.valueAsNumber : null;
@@ -180,7 +193,6 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
     find.textContent = 'Find Art-Net devices';
   };
 
-  let meters = [];
   function render() {
     meters = [];
     list.replaceChildren(
@@ -211,6 +223,17 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
             render();
           };
           line.append(field('Universe', number('universe', row.universe, 0, 63999)), field('Channel', number('channel', row.channel, 1, 512)), learn, field('16 bit (with the next channel)', fine));
+        } else if (row.from === 'usb') {
+          const names = [...new Set([row.input, ...usb.values.keys()])];
+          const input = pick('input', names.map((n) => [n, n || 'Not chosen']));
+          const learn = el('button', { type: 'button', className: 'secondary', textContent: learning === i ? 'Move a control…' : 'Learn', title: 'Move or press one control to choose it' });
+          learn.setAttribute('aria-pressed', String(learning === i));
+          learn.onclick = () => {
+            learning = learning === i ? -1 : i;
+            before = new Map(usb.values);
+            render();
+          };
+          line.append(field('USB control', input), learn);
         } else {
           const name = el('input', { type: 'text', value: row.tracker, maxLength: 40 });
           name.onchange = () => set({ tracker: name.value });
@@ -233,6 +256,22 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
   function paint() {
     rows.forEach((row, i) => meters[i] && (meters[i].value = reading(row, desk)?.at ?? 0));
     if (monitor.open) monitor.draw(desk.universes);
+  }
+  function usbChanged(name) {
+    if (!meters) return;
+    const row = rows[learning];
+    if (row?.from === 'usb') {
+      if (name && Math.abs(usb.values.get(name) - (before.get(name) ?? usb.values.get(name))) > 0.2) change(rows.map((r) => (r === row ? { ...r, input: name } : r)));
+      else if (name && !before.has(name)) before.set(name, usb.values.get(name));
+      return paint();
+    }
+    // A control that is new to the lists.
+    if (known !== usb.values.size) {
+      known = usb.values.size;
+      if (rows.some((r) => r.from === 'usb') && !list.contains(document.activeElement)) render();
+    }
+    follow();
+    paint();
   }
   function describe() {
     const { info, available, lead } = bridge.status();
@@ -268,8 +307,8 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
       return wanted();
     },
     receive(msg) {
-      desk = readDeskEvent(msg);
-      if (learning >= 0) {
+      desk = { ...readDeskEvent(msg), inputs: usb.values };
+      if (rows[learning]?.from === 'dmx') {
         // The channel that moved furthest since Learn was pressed.
         let best = null;
         for (const [u, d] of desk.universes) d.forEach((v, c) => {
