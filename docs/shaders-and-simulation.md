@@ -19,6 +19,28 @@ The source editor accepts a JSON metadata comment followed by the fragment body.
 
 Press **Take live**, then tick **Edits go live at once**: each edit that compiles changes the scene on the program without a restart, and one that does not is left out. Add a **Live code** overlay on the Live stage to draw the code over the picture, following the caret.
 
+### Live code in short chains
+
+The source box of the **ISF shader** layer also takes chained code: a picture, then steps that change it, one after the other.
+
+```
+osc(12, 0.1, 0.15)
+  .rotate(0.1)
+  .modulate(noise(3), 0.2 + bass * 0.3)
+  .kaleid([3, 4, 6, 8])
+  .out()
+```
+
+Pick one of the **Chained code** starters, tick **Apply while typing** and change a number. **Live code in short chains** above the source lists every step with its values. A chain begins with `osc`, `noise`, `voronoi`, `shape`, `gradient`, `solid`, `spectrum`, `src(last)` (the picture one frame ago, for feedback) or `src(below)` (the layer under this one). Give a picture a name with `let`, and use it inside `add`, `blend`, `mask` or `modulate`. The last line is what you see.
+
+- A value can be a sum with `time`, `bass`, `mid`, `high`, `level`, `beat`, `bar`, `bpm` or `hit` in it.
+- A list such as `[2, 4, 8]` steps on every beat.
+- `knob("Glow", 0.5, 0, 1)` makes a control of the layer: a name, where it starts, its lowest and its highest value. Keyframes, MIDI and sound can move it.
+
+A mistake names its line and leaves the last good picture running. The code becomes a normal shader, so it can go live, be exported, and be saved with **Download .fs** for other programs.
+
+The names follow the habits of [Hydra](https://hydra.ojack.xyz), but the language is Eidolarium's own and smaller: there is one output, and code is read as numbers and steps, not run as JavaScript. To play a real Hydra or Strudel session in the show, add a **Web page** layer with its address. Both are separate free programs under their own licence and are not part of Eidolarium.
+
 ### Shaders from elsewhere
 
 Paste or import code from Shadertoy, GLSL Sandbox, The Book of Shaders or Bonzomatic, or any ISF 2 file, and it is turned into ISF. Mouse input becomes a point control, Bonzomatic's spectrum follows the stage's audio, and its texture images are black. Keep the author's credit and follow their licence.

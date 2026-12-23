@@ -1,3 +1,5 @@
+import { stageContext } from './fine-colour.js';
+import { dropHdr, presentHdr } from './hdr-output.js';
 import {
   extras,
   meshActive,
@@ -245,7 +247,7 @@ function calibrationGrid(width, height) {
 function surface(canvas) {
   return {
     canvas,
-    ctx: canvas.getContext('2d', { alpha: false }),
+    ctx: stageContext(canvas),
     geometry: '',
     maskKey: '',
     mask: null,
@@ -436,8 +438,10 @@ export function createMappedOutput(canvas) {
   return {
     render(frame, config, { width, height, dpr = 1, grid = false, blackout = false, beat, pictureOf }) {
       paint(target, frame, config, width, height, dpr, blackout, grid, true, { beat, pictureOf });
+      presentHdr(canvas);
     },
     dispose() {
+      dropHdr(canvas);
       releaseSurface(target);
       target.mask = null;
       target.maskKey = '';
@@ -906,6 +910,7 @@ export function createProjection({
     for (const [index, entry] of windows)
       if (index >= count) {
         entry.win.close();
+        dropHdr(entry.target?.canvas);
         windows.delete(index);
       }
   }
@@ -1165,6 +1170,7 @@ export function createProjection({
       const w = entry.win.innerWidth,
         h = entry.win.innerHeight;
       if (overrides.has(index)) {
+        dropHdr(canvas); // calibration patterns are read by a camera: shown as they are
         paintRaw(entry.target, overrides.get(index), w, h, entry.win.devicePixelRatio || 1);
         continue;
       }
@@ -1179,6 +1185,7 @@ export function createProjection({
         true,
         scene,
       );
+      presentHdr(canvas);
       tools.markProjector(entry.win, index === conf.selected ? (surfaces.shapes() ?? advanced.shapes()) : null);
       if (index === conf.selected && w && h) stage.style.aspectRatio = w + ' / ' + h;
     }

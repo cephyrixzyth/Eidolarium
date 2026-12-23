@@ -4,7 +4,7 @@
 // overlays; scripts read both. Saved with the show. Fetching happens here,
 // MQTT and OSC in the launcher (live_data.py).
 
-import { SEES, SIGNS, THINGS, createCameraWatch, createListener } from './camera-watch.js';
+import { SEES, SIGNS, THINGS, createCameraWatch, createListener, usesZone } from './camera-watch.js';
 import { enableCamera } from './media-camera.js';
 
 export const MAX_DATA = 24;
@@ -78,13 +78,13 @@ export function validateSources(raw) {
     if (s.kind === 'camera') {
       out.see = SEES.some(([v]) => v === s.see) ? s.see : SEES[0][0];
       if (s.mirror === true) out.mirror = true;
-      if (out.see === 'movement' || out.see === 'cover') {
+      if (usesZone(out.see)) {
         const z = Array.isArray(s.zone) && s.zone.length === 4 ? s.zone.map((v) => num(v, 0, 1, 0)) : [0, 0, 1, 1];
         out.zone = [z[0], z[1], Math.max(0.02, Math.min(z[2], 1 - z[0])), Math.max(0.02, Math.min(z[3], 1 - z[1]))];
       }
       if (out.see === 'sign') out.want = SIGNS.some(([v]) => v === s.want) ? s.want : '';
       if (out.see === 'things') out.want = THINGS.includes(s.want) ? s.want : THINGS[0];
-      if (out.see === 'qr') out.want = typeof s.want === 'string' ? s.want.slice(0, 400) : '';
+      if (out.see === 'qr' || out.see === 'text') out.want = typeof s.want === 'string' ? s.want.slice(0, 400) : '';
     }
     if (s.kind === 'speech') out.lang = typeof s.lang === 'string' && /^([a-z]{2,3}(-[A-Za-z0-9]{2,8})?)?$/.test(s.lang.trim()) ? s.lang.trim() : '';
     if (s.kind === 'osc') out.address = typeof s.address === 'string' && /^\/[\x21-\x7e]{1,119}$/.test(s.address) ? s.address : '';
@@ -357,6 +357,7 @@ export function mountLiveData({ host, live, getSources, change, notify = () => {
       if (s.see === 'sign') box.append(choice('Which sign', SIGNS, s.want, (want) => set(s.name, { want })));
       if (s.see === 'things') box.append(choice('Which things', THINGS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), s.want, (want) => set(s.name, { want })));
       if (s.see === 'qr') box.append(text('want', 'Only this text (blank for any)', { maxLength: 400 }));
+      if (s.see === 'text') box.append(text('want', 'Only on when it says (blank for the text)', { maxLength: 400 }));
       if (s.zone)
         ['Zone left, %', 'Zone top, %', 'Zone width, %', 'Zone height, %'].forEach((label, k) => {
           const i = el('input', { type: 'number', min: 0, max: 100, step: 1, value: Math.round(s.zone[k] * 100) });

@@ -833,7 +833,7 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     e.dataTransfer.dropEffect = 'copy';
   });
   stage.addEventListener('drop', async (e) => {
-    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || isVideo(f));
+    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(hdr|exr)$/i.test(f.name) || isVideo(f));
     if (!files.length) return;
     e.preventDefault();
     const p = at(e),

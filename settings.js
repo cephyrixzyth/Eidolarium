@@ -89,7 +89,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -127,6 +127,18 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'hdr',
+    title: 'HDR screens',
+    description: 'For projectors, TVs and LED walls that show HDR: the brightest parts of the show shine brighter than white, in projector windows and when presenting on this computer. Needs Chrome or Edge, and HDR switched on in the display settings of the computer.',
+    items: [
+      { key: 'output.hdr', label: 'Brighter highlights on HDR screens', type: 'bool', default: false,
+        help: 'Screens without HDR keep showing the ordinary picture. A receiver on another computer has its own switch.' },
+      { key: 'output.hdrBoost', label: 'Brightest parts, times white', type: 'range', unit: '×', min: 1.5, max: 8, step: 0.1, default: 3 },
+      { key: 'output.hdrFrom', label: 'Starts at brightness', type: 'range', min: 0.3, max: 0.95, step: 0.01, default: 0.7,
+        help: 'Anything darker stays exactly as it is.' },
+    ],
+  },
+  {
     id: 'playback',
     title: 'Playback',
     description: 'How the program animates. Speed and dimmer are also on the Live stage.',
@@ -149,6 +161,8 @@ export const SECTIONS = [
       { key: 'quality.milkMesh', label: 'MilkDrop detail', type: 'select', default: '32',
         options: [['32', 'Normal (32 × 24)'], ['48', 'Fine (48 × 36)'], ['64', 'Finer (64 × 48)'], ['96', 'Finest (96 × 72)']],
         help: 'How finely MilkDrop presets bend the picture. Finer looks smoother and needs more processor time. Used from the next preset that opens.' },
+      { key: 'quality.fine', label: 'Finer colour (16 bits)', type: 'bool', default: false,
+        help: 'Layers, cues and outputs are put together in half floats, for smooth slow fades and dark gradients on HDR and 10-bit screens. Needs about twice the graphics memory. Takes effect after a reload.' },
       { key: 'quality.adaptive', label: 'Lower the scale when frames run long', type: 'bool', default: false,
         help: 'Steps down by 10% (to 50% at most) and back up when there is headroom. Applies from the next scene change.' },
       { key: 'quality.batterySaver', label: 'Battery saver (30 fps while unplugged)', type: 'bool', default: false },
@@ -603,6 +617,27 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'ai-video',
+    title: 'AI video',
+    description:
+      'The video model behind AI video on the Live stage. Your words are sent to it, with the pictures or the clip you choose. Nothing is sent until you press Make a clip.',
+    items: [
+      { key: 'aiVideo.kind', label: 'Made by', type: 'select', default: 'comfyui',
+        options: [['comfyui', 'ComfyUI (your own computer)'], ['fal', 'fal (paid, with your key)'], ['replicate', 'Replicate (paid, with your key)']] },
+      { key: 'aiVideo.url', label: 'ComfyUI address', type: 'text', default: '', max: 300, pattern: /^(https?:\/\/[^\s?#]+)?$/,
+        placeholder: 'http://127.0.0.1:8188', invalid: 'Enter an address starting with http:// or https://.' },
+      { key: 'aiVideo.key', label: 'Key', type: 'text', default: '', max: 300, placeholder: 'Only for fal and Replicate',
+        help: 'Kept in this browser as plain text, and included when you export settings.' },
+      { key: 'aiVideo.words', label: 'Model for words', type: 'text', default: '', max: 200, placeholder: 'owner/model',
+        help: 'A text-to-video model, as the service writes its name.' },
+      { key: 'aiVideo.pictures', label: 'Model for pictures', type: 'text', default: '', max: 200, placeholder: 'owner/model', help: 'An image-to-video model. Not every one takes an end picture.' },
+      { key: 'aiVideo.clip', label: 'Model for clips', type: 'text', default: '', max: 200, placeholder: 'owner/model', help: 'A model that enlarges or restyles a video.' },
+      { key: 'aiVideo.lines', label: 'Size', type: 'select', default: '720', options: [['480', '480 lines'], ['720', '720 lines'], ['1080', '1080 lines']],
+        help: 'Models that choose their own size ignore this.' },
+      { key: 'aiVideo.price', label: 'Price of one clip', type: 'number', min: 0, max: 1000, step: 0.01, default: 0, help: 'What the service charges, to see the running total on the panel.' },
+    ],
+  },
+  {
     id: 'timecode',
     title: 'Timecode',
     description:
@@ -641,6 +676,11 @@ export const SECTIONS = [
       { key: 'video.syphon', label: 'Share over Syphon (macOS)', type: 'bool', default: false },
       { key: 'video.webcam', label: 'Virtual camera', type: 'bool', default: false,
         help: 'Zoom, Teams, OBS and browsers can choose the program as a camera. Needs the pyvirtualcam module and OBS Studio’s virtual camera (v4l2loopback on Linux).' },
+      { key: 'video.overlay', label: 'Over the desktop (Windows)', type: 'bool', default: false,
+        help: 'Lays the show over everything on a screen of this computer, for streams and parties. Black is see-through and clicks reach the windows below. Other shared pictures become see-through as well while this is on.' },
+      { key: 'video.overlayScreen', label: 'Overlay: screen', type: 'select', default: 'primary',
+        options: [['primary', 'Main screen'], ['2', 'Second screen'], ['3', 'Third screen'], ['4', 'Fourth screen'], ['all', 'All screens as one']] },
+      { key: 'video.overlayOpacity', label: 'Overlay: strength', type: 'range', min: 0.05, max: 1, step: 0.01, default: 1, unit: '%' },
       { key: 'video.name', label: 'Source name', type: 'text', default: 'Eidolarium', max: 63,
         help: 'The name other apps list for this picture.' },
       { key: 'video.size', label: 'Picture size', type: 'select', default: '1280',
@@ -754,7 +794,9 @@ export const SECTIONS = [
     description: 'The broker of a home automation or sensor network. Its topics can drive controls and overlays, and cues and scripts can send to it. Choose topics in Live data on the Live stage. Needs launch.py.',
     items: [
       { key: 'mqtt.host', label: 'Broker address', type: 'text', default: '', max: 120, pattern: /^([A-Za-z0-9.-]+)?$/, placeholder: 'Blank for off', invalid: 'Enter an IP address or host name.' },
-      { key: 'mqtt.port', label: 'Port', type: 'number', default: 1883, min: 1, max: 65535, step: 1, help: 'Usually 1883. Encrypted connections (8883) are not supported.' },
+      { key: 'mqtt.port', label: 'Port', type: 'number', default: 1883, min: 1, max: 65535, step: 1, help: 'Usually 1883, or 8883 with encryption.' },
+      { key: 'mqtt.tls', label: 'Encryption', type: 'select', default: 'off', options: [['off', 'Off'], ['on', 'Encrypted'], ['unchecked', 'Encrypted, certificate not checked']],
+        help: 'Encrypted checks that the broker is the one it says it is, as a browser does. The last choice is for a broker of your own with a home-made certificate: nobody can listen in, but a stranger on the network could pose as the broker.' },
       { key: 'mqtt.user', label: 'User name', type: 'text', default: '', max: 120, placeholder: 'Blank for none' },
       { key: 'mqtt.password', label: 'Password', type: 'text', default: '', max: 120, placeholder: 'Blank for none',
         help: 'Kept in this browser as plain text, and included when you export settings.' },

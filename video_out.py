@@ -23,6 +23,7 @@ import threading
 import time
 
 import legacy
+from desktop_overlay import OverlayOutput
 
 MAX_WIDTH = 3840
 MAX_HEIGHT = 2160
@@ -433,7 +434,7 @@ class VideoOut:
     """Keeps the newest frame and hands it to every enabled output on one thread."""
 
     def __init__(self, outputs=None):
-        self.outputs = outputs or {"ndi": NdiOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput(), "webcam": WebcamOutput()}
+        self.outputs = outputs or {"ndi": NdiOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput(), "webcam": WebcamOutput(), "overlay": OverlayOutput()}
         self.enabled = {k: False for k in self.outputs}
         self.name = "Eidolarium"
         self.cond = threading.Condition()
@@ -457,6 +458,8 @@ class VideoOut:
             for key in self.outputs:
                 if key in cfg:
                     self.enabled[key] = bool(cfg.get(key))
+                    if hasattr(self.outputs[key], "options"):
+                        self.outputs[key].options(cfg)
             self.version += 1
             self.cond.notify_all()
         if any(self.enabled.values()) and not self.thread:
@@ -484,6 +487,8 @@ class VideoOut:
                     self.cond.wait(0.5)
                     if self.version != opened.get("_version"):
                         break
+                    if self.frame is None and self.outputs.get("overlay") and self.enabled["overlay"]:
+                        break  # An overlay without a studio goes away.
                 frame, self.frame = self.frame, None
                 width, height = self.size
                 fps = self.fps
@@ -491,12 +496,14 @@ class VideoOut:
                 version = self.version
             if opened.get("_version") != version or opened.get("_name") != self.name:
                 for key, output in self.outputs.items():
-                    if enabled[key]:
-                        output.open(self.name)
-                    else:
-                        output.close()
+                    try:
+                        output.open(self.name) if enabled[key] else output.close()
+                    except Exception as exc:
+                        output.error = "%s: %s" % (output.label, exc)
                 opened = {"_version": version, "_name": self.name}
             if frame is None:
+                if enabled.get("overlay"):
+                    self.outputs["overlay"].idle()
                 continue
             for key, output in self.outputs.items():
                 if not enabled[key]:
