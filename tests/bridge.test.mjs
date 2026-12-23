@@ -460,6 +460,14 @@ test('studio waits for leadership, retries unchanged failed state, and previews 
   assert.equal(configPosts()[3].headers['X-Eidolarium-Config-Revision'], '1');
 });
 
+test('mapping edits from a headset reach the studio', () => {
+  const seen = [];
+  const cmd = { type: 'mapping', op: 'move', shape: 0, index: 2, x: 0.9, y: 0.8, done: true };
+  assert.equal(routeCommand(cmd, { mapping: (c) => (seen.push(c), '') }), '');
+  assert.deepEqual(seen, [cmd]);
+  assert.match(routeCommand(cmd, {}), /Unknown/);
+});
+
 test('phone sensors and corner nudges reach the studio', () => {
   const seen = [];
   const api = { sensor: (v) => seen.push(['sensor', v]), nudge: (...a) => (seen.push(['nudge', a]), '') };

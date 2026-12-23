@@ -288,7 +288,7 @@ In the Workshop, select a layer and open **Animation**. Choose a parameter, then
 
 On a supported WebXR device, Stage offers **Enter VR**, **Enter AR**, or both. The program appears on a floating panel. In AR the rest of the view uses the device's real-world view when its runtime supports it. Aim a tracked controller at the panel and hold the primary trigger to move the same two macros. On handheld AR devices, tap the panel. The headset or browser's exit control returns you to Stage. WebXR requires a secure origin and a compatible browser and headset.
 
-The XR panel toolbar has **Back**, **Go**, **Size**, **Center**, and **Exit**. Select the program above the toolbar to operate the macro pad. **Center** places the panel in front of your current position and heading. **Size** cycles three viewing sizes.
+The XR panel toolbar has **Back**, **Go**, **Size**, **Center**, **Map**, and **Exit**, and in AR also **Place**. Select the program above the toolbar to operate the macro pad. **Center** places the panel in front of your current position and heading. **Size** cycles three viewing sizes.
 
 Each hand gets its own cursor on the panel: cyan for the left controller, amber for the right (and for touch). The cursor grows while that hand is holding the pad or the panel, and the toolbar button under a cursor lights up. Only one hand drives the macro pad at a time; the other hand's trigger is ignored until the first lets go.
 
@@ -296,13 +296,40 @@ Each hand gets its own cursor on the panel: cyan for the left controller, amber 
 - **Undo a pad move:** while holding the trigger on the pad, press the grip on the same controller. Both macros return to where they were before you pressed, and the pad stays released until you let go of the trigger.
 - **Losing tracking** never moves anything. The macros and panel hold their last position and continue when the controller is seen again. A controller that disconnects lets go of whatever it held.
 
-Handheld AR has no grip button, so moving the panel and undoing a pad move need a tracked controller.
+Handheld AR has no grip button, so carrying the panel and undoing a pad move need a tracked controller or hand. **Place** works on a phone.
+
+VR and AR have been run in an emulated Quest 3, not yet on a real headset or phone.
+
+**Hands.** Put the controllers down and use your hands, on a headset that tracks them:
+
+- **Pinch** thumb and index finger where you would pull the trigger.
+- **Pinch thumb and middle finger**, index finger out of the way, where you would hold the grip: to carry a panel, or during a drag to undo it. For the undo, first open the middle finger well away from the thumb.
+- **Resize** a panel by gripping it with both hands and moving them apart or together. This works with two controllers too. **Size** goes back to the three standard sizes.
+
+**Place the stage in your room (AR).** Select **Place**, aim at a wall, table or floor, and select again. The panel hangs flat on a wall or stands on a table or floor, with the side panel beside it. On a phone, aim with the middle of the screen and tap. Where the device finds no surface, the panel floats about 2 m ahead along your aim. The grip cancels.
+
+Headsets that can remember a spot put the stage back there next time, in the same browser. Carrying or resizing it afterwards updates the spot; **Center** brings the stage in front of you and forgets it.
 
 A second panel to the right of the program holds the cue strip and the live look sliders. It turns to face you, and you can carry it with the grip like the program panel; **Center** puts both back.
 
 - **Cue strip:** select a cue row to arm it (it turns blue), then select **Take cue N** at the top to fire it. The live cue has a red edge. **▲** and **▼** scroll a long cue list.
 - **Reorder:** hold the trigger on a cue row and point at the row where it should go, then let go. The move is a normal cue list edit, so **Undo** in the Cue list steps it back. Press the grip before letting go to leave the order as it was.
 - **Live look sliders:** hold the trigger on Intensity, Scale, Motion or Hue shift and point along the track. Press the grip while still holding the trigger to put the slider back where it was.
+
+### Projection mapping from a headset
+
+**Map** on the XR toolbar swaps the program for a mapping panel. Choose the output at the top, then **Output corners** or one of its surfaces, and drag the orange points. Points move as far as your hand does and never jump to it. **Fine** makes them move a fifth as far, **Grid** shows the test grid, and **Undo** is the same undo as on the Projection page. The grip during a drag puts the point back. **Done** returns to the program.
+
+In AR you can drag the points on the real wall:
+
+1. Turn the projector on with its output window full screen, and stand where you can see all of its light.
+2. Select **Mark wall**. The projector shows the plain test grid over everything it can light.
+3. Aim at the top left corner of the light and select, then top right, bottom right and bottom left. The panel says which is next.
+4. The mapping appears as lines on the wall. Drag its points there.
+
+The wall has to be flat. Stay near the spot where you marked it: from elsewhere, small errors in the headset's idea of the wall show. Mark again if the projector moves. On a device that finds no surfaces, first carry the program panel flat against the wall; the marks use its plane. Each output has its own marks, and headsets that can remember a spot keep up to six of them.
+
+**With the studio on another computer.** Usually the computer runs the projector and the headset does not. Turn on the phone remote and **Secure remote (HTTPS)** in *Settings › Remote control and OSC*, open its address in the headset's browser and sign in. Under **VR and AR** the remote then has the same workspace, for that computer's show. Its program picture is a small preview, and cues cannot be reordered from there. See [the control bridge](control-bridge.md).
 
 ### Show preflight
 

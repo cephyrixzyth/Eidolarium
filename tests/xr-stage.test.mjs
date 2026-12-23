@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { grabbedPanel, homePanel, panelHit, panelTarget, stageCoordinates } from '../xr-stage.js';
+import { grabbedPanel, homePanel, panelHit, panelTarget, ribbons, stageCoordinates, toolsFor } from '../xr-stage.js';
 
 const ray = (x, y, z, backward = 1) => [
   1, 0, 0, 0, 0, 1, 0, 0, 0, 0, backward, 0, x, y, z, 1,
@@ -49,4 +49,18 @@ test('a grabbed panel keeps the grabbed point under the ray and faces the viewer
   assert.ok(Math.abs(moved.yaw - Math.PI / 2) < 1e-9);
   const back = panelHit(turned(0, 0, 0, Math.PI / 2), moved, 1, 0.5);
   close(back.local, [0.3, 0.1], 'the same point is still under the ray');
+});
+
+test('the toolbar offers Place in AR and Map with projection mapping', () => {
+  assert.deepEqual(toolsFor(false, null), ['Back', 'Go', 'Size', 'Center', 'Exit']);
+  const all = toolsFor(true, {});
+  assert.deepEqual(all, ['Back', 'Go', 'Size', 'Center', 'Place', 'Map', 'Exit']);
+  assert.deepEqual(panelTarget([5.5 / 7, 0.03], all), { tool: 'Map' });
+});
+
+test('lines in the room are strips as wide as asked, turned to the viewer', () => {
+  const strip = ribbons([[0, 0, -2], [1, 0, -2]], false, 0.01, [0, 0, 0]);
+  assert.equal(strip.length, 6);
+  assert.ok(strip.every(([, y, z]) => Math.abs(Math.abs(y) - 0.005) < 1e-9 && Math.abs(z + 2) < 1e-9));
+  assert.equal(ribbons([[0, 0, -2], [1, 0, -2], [1, 1, -2]], true, 0.01, [0, 0, 0]).length, 18);
 });
