@@ -41,7 +41,7 @@ class MaxDeviceTests(unittest.TestCase):
         self.assertEqual(len(sent), 14)
         for text in sent:
             address, *args = text.split()
-            self.assertIsNotNone(bridge.osc_to_command(address, [float(a) for a in args] or [1]), address)
+            self.assertIsNotNone(bridge.osc_to_command(address, [float(a) for a in args] or [120 if address.endswith("bpm") else 1]), address)
 
 
 if __name__ == "__main__":
