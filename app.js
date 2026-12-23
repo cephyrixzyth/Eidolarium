@@ -121,6 +121,7 @@ import { mountDeskControl } from './desk-control.js';
 import { mountMonitor } from './lights-extras-ui.js';
 import { createSoundSender } from './sound-send.js';
 import { mountPtz, recallByName } from './ptz-ui.js';
+import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
 import { mountOverlays } from './overlays-ui.js';
 import { createActionLog } from './action-log.js';
@@ -133,7 +134,7 @@ import { REMOTE_BLOCKED, createBridge, routeCommand } from './bridge-client.js';
 import { PRIORITY_ORDERS, SOURCE_LABELS, controlKey, createArbiter, mountOwnerBadge } from './control-priority.js';
 import { createVideoShare } from './video-share.js';
 import { createBodyControl } from './body-control.js';
-import { mountBridgeStatus, mountLights, mountProjectors, savedProjectors } from './connections-ui.js';
+import { askProjector, mountBridgeStatus, mountLights, mountProjectors, runProjectors, savedProjectors } from './connections-ui.js';
 import { TARGET as PERF_TARGET } from './performance-model.js';
 import { createPerformance } from './performance.js';
 import { createTabPresence } from './tab-presence.js';
@@ -1967,9 +1968,9 @@ const scheduleArmed = localSwitch('eidolarium.schedule-armed.v1'),
 const playLog = createPlayLog({ onError: (e) => notify('Play log: ' + (e?.message || 'the browser could not store it')) });
 const projectorRun = createProjectorRun({
   projectors: savedProjectors,
-  async ask({ host, port, password }, command) {
+  async ask(projector, command) {
     try {
-      return await (await bridge.post('/api/pjlink', JSON.stringify({ host, port, password, command }))).json();
+      return await askProjector(bridge, projector, command);
     } catch (e) {
       return { ok: false, message: 'the launcher did not answer' };
     }
@@ -2025,7 +2026,7 @@ const showSeconds = () => (cueIndex < 0 ? 0 : cueStarts(state.cues).starts[cueIn
 const timecodeOut = createTimecodeOut({
   options: () => ({
     midi: settings.get('timecode.outMidi'), midiPort: settings.get('timecode.midiPort'), ltc: settings.get('timecode.outLtc'), device: settings.get('timecode.device'),
-    rate: settings.get('timecode.outRate'), offset: settings.get('timecode.outOffset'), level: settings.get('timecode.outLevel'),
+    artnet: settings.get('timecode.outArtnet'), rate: settings.get('timecode.outRate'), offset: settings.get('timecode.outOffset'), level: settings.get('timecode.outLevel'),
   }),
   position() {
     if (settings.get('timecode.outSource') === 'clock') {
@@ -2037,6 +2038,7 @@ const timecodeOut = createTimecodeOut({
   },
   origin: () => (settings.get('timecode.outSource') === 'clock' ? '00:00:00:00' : state.clockOrigin),
   midiOutputs: async () => [...(await midiAccess()).outputs.values()],
+  sendArtnet: (body) => bridge?.sendTimecode(body),
   notify,
   onState(message, clock) {
     const text = message || (clock ? 'Sending ' + clockLabel(clock) : '');
@@ -2093,14 +2095,15 @@ function mountTimecodeOut() {
     return [label, box];
   };
   const [midiLabel, midiOn] = toggle('timecode-midi', 'timecode.outMidi', 'Send MIDI timecode to'),
-    [ltcLabel, ltcOn] = toggle('timecode-ltc', 'timecode.outLtc', 'Send LTC audio to');
+    [ltcLabel, ltcOn] = toggle('timecode-ltc', 'timecode.outLtc', 'Send LTC audio to'),
+    [artnetLabel, artnetOn] = toggle('timecode-artnet', 'timecode.outArtnet', 'Send Art-Net timecode');
   const port = choose('timecode-midi-port', 'timecode.midiPort', 'Every MIDI output'),
     device = choose('timecode-device', 'timecode.device', 'Default audio output');
   port.setAttribute('aria-label', 'MIDI output for timecode');
   device.setAttribute('aria-label', 'Audio output for LTC');
   const status = node('span');
   status.id = 'timecode-state';
-  host.append(midiLabel, port, ltcLabel, device, status);
+  host.append(midiLabel, port, ltcLabel, device, artnetLabel, status);
   const fill = (pick, key, list) => {
     const chosen = settings.get(key);
     pick.replaceChildren(pick.options[0], ...list.map(([id, name]) => new Option(name, id)));
@@ -2115,6 +2118,7 @@ function mountTimecodeOut() {
   const sync = () => {
     midiOn.checked = settings.get('timecode.outMidi');
     ltcOn.checked = settings.get('timecode.outLtc');
+    artnetOn.checked = settings.get('timecode.outArtnet');
     ports();
     timecodeOut.apply();
   };
@@ -2255,6 +2259,12 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     } else if (send.kind === 'camera') {
       const r = await recallByName(bridge, send.name, send.preset);
       if (!r.ok) notify(where + r.message);
+    } else if (send.kind === 'device') {
+      const r = await runDevice(bridge, send.name, send.command);
+      if (!r.ok) notify(where + r.message);
+    } else if (send.kind === 'projector') {
+      const problem = bridge?.available ? await runProjectors(bridge, send.name, send.command) : 'projectors need the launcher.';
+      if (problem) notify(where + problem);
     } else if (send.kind === 'http') {
       // Fire and forget: the answer is not read, so other sites need no CORS setup.
       await fetch(send.url, { method: send.method, mode: 'no-cors', cache: 'no-store' });
@@ -5075,7 +5085,7 @@ function mountConnections() {
   soundSender = createSoundSender({ settings, bridge });
   const pj = addSettingsPanel(host, {
     id: 'projectors',
-    title: 'Projectors (PJ-Link)',
+    title: 'Projectors',
     description:
       'Turn network projectors on and off and close their shutters from here. Passwords are kept on this computer and are included when you export a rig file.',
     before: 'fixtures',
@@ -5088,6 +5098,13 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountPtz(ptzPanel.content, { bridge, notify });
+  const devicesPanel = addSettingsPanel(host, {
+    id: 'other-devices',
+    title: 'Other devices',
+    description: 'Switchers, screens, relays and anything else that takes text commands over the network. A cue sends one when you type device, its name and the command.',
+    before: 'fixtures',
+  });
+  mountDevices(devicesPanel.content, { bridge, notify });
   body = createBodyControl({
     settings,
     targets: PERF_TARGET,

@@ -5988,6 +5988,22 @@
    "help": "A loud buzz. Send it to an output that feeds the other device, never to the speakers."
   },
   {
+   "key": "timecode.outArtnet",
+   "section": "Timecode",
+   "label": "Send Art-Net timecode",
+   "type": "bool",
+   "default": false,
+   "help": "To lighting desks and media servers on the network. Needs launch.py. It uses the network adapter chosen under Lights."
+  },
+  {
+   "key": "timecode.outHost",
+   "section": "Timecode",
+   "label": "Send Art-Net timecode to",
+   "type": "text",
+   "max": 120,
+   "default": ""
+  },
+  {
    "key": "timecode.outRate",
    "section": "Timecode",
    "label": "Frame rate to send",
@@ -6857,6 +6873,10 @@
     [
      "hue",
      "Philips Hue bulbs"
+    ],
+    [
+     "hue-area",
+     "Philips Hue entertainment area (fast)"
     ]
    ],
    "default": "artnet",
@@ -6964,7 +6984,23 @@
    "type": "text",
    "max": 128,
    "default": "",
-   "help": "The bridge passes on about ten colours a second for all bulbs together, so bulbs suit slow colours, not strobes."
+   "help": "As ordinary bulbs, the bridge passes on about ten colours a second for all of them together. An entertainment area, made in the Hue app, follows without that limit, with up to 20 lights."
+  },
+  {
+   "key": "dmx.hueClientKey",
+   "section": "Lights (DMX)",
+   "label": "Hue entertainment key",
+   "type": "hidden",
+   "max": 32,
+   "default": ""
+  },
+  {
+   "key": "dmx.hueArea",
+   "section": "Lights (DMX)",
+   "label": "Hue entertainment area",
+   "type": "hidden",
+   "max": 36,
+   "default": ""
   },
   {
    "key": "dmx.wledSound",

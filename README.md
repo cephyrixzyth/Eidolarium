@@ -15,7 +15,7 @@ Eidolarium is a browser studio for audio-reactive visuals, live cue lists and pr
 - **Projection.** Output windows with projection mapping, a calibration grid and undo.
 - **Inputs.** Microphone, Windows computer audio, browser-tab audio, an Audiotheca feed, NDI video and audio, Spout (Windows) and Syphon (macOS) video, cameras with person segmentation, chroma key and body control.
 - **Sync and control.** Ableton Link (follow a session with nothing extra installed), Pioneer Pro DJ Link, LTC and MTC timecode, MIDI, gamepads, OSC in and out, and an MCP server so AI assistants can run a show.
-- **Outputs.** NDI, Spout and Syphon video out, DMX pixel strips over Art-Net or sACN, PJ-Link projector control, and A/V recording.
+- **Outputs.** NDI, Spout and Syphon video out, DMX pixel strips over Art-Net or sACN, PJ-Link and maker-specific projector control, Philips Hue, and A/V recording.
 - **VR and AR.** Control the program from a WebXR panel (early: not yet tried on a headset).
 
 ## Getting started
