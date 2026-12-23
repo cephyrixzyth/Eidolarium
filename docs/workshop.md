@@ -95,7 +95,7 @@ A saved show keeps the page's address and settings, not your sign-in. A page is 
 
 ## Wall illusions
 
-The **ISF shader** layer has starters that make a flat wall look deep: **blocks push out of the wall**, **the wall opens** and **a turning room**. Put one on a mapped surface and move **Where the viewer stands** to the spot most of the audience sees it from. **Marbling to stir** and **Beams in haze** are there too.
+The **ISF shader** layer has starters that make a flat wall look deep: **blocks push out of the wall**, **the wall opens**, **a turning room** and **a row of hollow boxes**, where each of up to four boxes has its own vanishing point. Put one on a mapped surface and move **Where the viewer stands** to the spot most of the audience sees it from. **Marbling to stir** and **Beams in haze** are there too.
 
 ## Patches: a look from blocks and wires
 
