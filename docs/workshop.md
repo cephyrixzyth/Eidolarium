@@ -53,13 +53,49 @@ Two layer types turn drawings, words and models into moving pictures.
 
 **Line art** draws text, an SVG, or the outlines traced from a picture. Lines can appear all at once, draw themselves in and out (over time or with the beat), or run round as a light. **Outlines of the layers below** traces whatever is underneath as it moves, video and camera included, for a laser-like look; **Contour steps** and **Outline detail** set how much is traced. The drawing's own colours or two of your own can be used, with glow, echoes and wobble. An SVG is stored as plain outlines: text and linked images in it are left out, so turn text into paths first, and gradients become one colour.
 
-**3D objects and text** pushes text or a drawing out into a solid, or shows a simple shape or your own **GLB, OBJ, STL or PLY** model (up to 40,000 triangles; the shape only, without its materials or animation). Choose matte, metal, glowing edges, glass, points, or the layers below as its surface. Turn it, swing it, twist it, burst it apart, and repeat it as a ring, row, grid or tunnel.
+**3D objects and text** pushes text or a drawing out into a solid, or shows a simple shape or your own **GLB, OBJ, STL or PLY** model (up to 40,000 triangles; the shape only. For its own materials and animation use **Animated 3D model**, below). Choose matte, metal, glowing edges, glass, points, or the layers below as its surface. Turn it, swing it, twist it, burst it apart, and repeat it as a ring, row, grid or tunnel.
 
 To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask** and load the file there.
 
+## Animated 3D models
+
+**Animated 3D model** shows a **GLB, glTF or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG or WebP textures.
+
+**Surrounding that lights it** takes an **.hdr or .exr** picture of a whole place, twice as wide as it is high (Poly Haven has free ones under CC0). The model is lit and mirrored by that place; **Light from** turns it round, and **Show the surrounding behind the model** makes it the backdrop too.
+
+- **Movement:** choose one of the file's animations and run it at any speed, or let one pass take a number of beats so that it stays with the music. It can play there and back, stay on the spot while it walks, and change to the next animation every few beats with a blend.
+- **Shapes:** a model with morph targets, such as a face, can move one of them with the loudness, bass, middle or treble.
+- **Look:** the model's own materials, matte, metal, glowing wires, or the layers below as its surface. Turn the light and its direction as you like.
+- **Place:** one figure or up to 24 in a ring, row, grid or tunnel, each a little behind the one before. **The camera in the file** uses the one saved in the model.
+
+## Gaussian splats
+
+**Gaussian splats** shows a scanned place or object as millions of soft dots. Open a **PLY, SPLAT, KSPLAT or SPZ** file from Polycam, Scaniverse, Luma, Postshot and other scanning apps. A plain coloured point cloud in PLY and a laser scan in **E57** (Leica, Faro, Matterport) work too; all scans of an E57 file are put in their places and thinned evenly. The scan is repacked when it opens, to 32 bytes for each dot, and the 2 million dots that show most are kept. Colours that change with the viewing angle are left out.
+
+Fly into the scan, turn it, light it with a lamp, tint it, wipe it in from the middle, blow it apart or let it wave. **Fine points** and **Hard dots** give it a different look. All of these can be keyframed or follow the sound. Large scans need a real graphics card: if the picture stutters, use a smaller scan.
+
+## Web pages
+
+**Web page** shows any site as a layer: a sponsor's page, a chat box, a scoreboard, a dashboard, or a page you made for the show. Type its address and it appears in the small picture, where you can click, scroll and type to sign in, close a cookie notice or open a menu.
+
+- **See-through** leaves out the page's paper, so overlays made for streaming (chat boxes, alerts, lower thirds) lie over the picture.
+- **Close-up** fills the layer with a part of the page. **Scroll the page from here** hands scrolling to a slider that can be keyframed.
+- **Extra page style (CSS)** hides or changes parts of the page. **Load again every** keeps a dashboard fresh.
+- **Tell the page about the music** sends your own page an `eidolarium` event many times a second:
+
+```js
+addEventListener('eidolarium', (e) => {
+  const { level, bass, mid, treble, hit, beat } = e.detail; // 0 to 1; beat counts up
+});
+```
+
+The computer that runs `launch.py` opens the page in Chrome, Edge or Chromium, without a window and with a profile of its own, so you sign in there once. Set `EIDOLARIUM_BROWSER` to use another browser. Pages play without sound. Some sites, mostly paid video services, refuse to be shown this way. For Docker see [Web pages in Docker](docker-unraid.md#web-pages-in-docker).
+
+A saved show keeps the page's address and settings, not your sign-in. A page is drawn live, so an offline render uses whatever the page shows at that moment.
+
 ## Wall illusions
 
-The **ISF shader** layer has starters that make a flat wall look deep: **blocks push out of the wall**, **the wall opens** and **a turning room**. Put one on a mapped surface and move **Where the viewer stands** to the spot most of the audience sees it from. **Marbling to stir** and **Beams in haze** are there too.
+The **ISF shader** layer has starters that make a flat wall look deep: **blocks push out of the wall**, **the wall opens**, **a turning room** and **a row of hollow boxes**, where each of up to four boxes has its own vanishing point. Put one on a mapped surface and move **Where the viewer stands** to the spot most of the audience sees it from. **Marbling to stir** and **Beams in haze** are there too.
 
 ## Patches: a look from blocks and wires
 

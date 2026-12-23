@@ -110,6 +110,10 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     assert.ok(Math.abs(+(await p.locator('#venue-plate-w').inputValue()) - 24.48) < 0.01);
     await shot('venue-top');
 
+    // A PDF plan keeps its words.
+    await p.locator('#venue-plate-file').setInputFiles(path.join(__dirname, 'fixtures', 'plan-text.pdf'));
+    await p.waitForFunction(() => Math.abs(+document.querySelector('#venue-plate-w').value - 24.48) > 0.5);
+
     // Lists, pictures and the study.
     const file = async (click) => {
       const [d] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), click()]);
@@ -125,6 +129,12 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     assert.equal(pdf.data.subarray(0, 5).toString(), '%PDF-');
     assert.match(pdf.data.toString('latin1'), /\/Count 7 /, 'cover, overview, two projectors, LED wall, person, light');
     if (shots) fs.writeFileSync(path.join(shots, 'venue-study.pdf'), pdf.data);
+    await p.getByRole('checkbox', { name: 'Your own text' }).check();
+    await p.locator('#venue-study-notes').fill('Load in at 8');
+    await p.locator('#venue-study-notes').press('Tab');
+    const more = await file(() => p.locator('#venue-pdf').click());
+    assert.match(more.data.toString('latin1'), /\/Count 8/);
+    assert.ok(more.data.toString('latin1').includes('(Load in at 8) Tj'));
 
     // A flythrough.
     await fold('venue-fly');

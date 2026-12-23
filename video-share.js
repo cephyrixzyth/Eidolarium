@@ -39,7 +39,7 @@ function canUseWorker(fetchImpl) {
   );
 }
 
-export const SHARE_KEYS = ['video.ndi', 'video.spout', 'video.syphon', 'video.webcam'];
+export const SHARE_KEYS = ['video.ndi', 'video.spout', 'video.syphon', 'video.webcam', 'video.overlay'];
 
 export function shareSize(width, height, wanted) {
   const w = Math.max(16, Math.min(Number(wanted) || 1280, 3840)) & ~1;
@@ -60,6 +60,8 @@ export function createVideoShare({ settings, bridge, program, region = () => nul
     worker = null,
     workerUrl = '',
     useWorker = canUseWorker(fetchImpl);
+  // Over the desktop, black is always see-through.
+  const seeThrough = () => !!(settings.get('video.alpha') || settings.get('video.overlay'));
   const enabled = () => bridge.available && bridge.lead === true && SHARE_KEYS.some((k) => settings.get(k));
 
   function frame(now = performance.now()) {
@@ -81,7 +83,7 @@ export function createVideoShare({ settings, bridge, program, region = () => nul
     }
     ctx.drawImage(program, ...part, 0, 0, width, height);
     const pixels = ctx.getImageData(0, 0, width, height).data;
-    if (settings.get('video.alpha')) brightnessAlpha(pixels);
+    if (seeThrough()) brightnessAlpha(pixels);
     busy = true;
     fetchImpl('/api/frame', {
       method: 'POST',
@@ -152,7 +154,7 @@ export function createVideoShare({ settings, bridge, program, region = () => nul
           busy = false;
           return;
         }
-        worker.postMessage({ bitmap, width, height, fps, alpha: !!settings.get('video.alpha'), url: new URL('/api/frame', location.href).href }, [bitmap]);
+        worker.postMessage({ bitmap, width, height, fps, alpha: seeThrough(), url: new URL('/api/frame', location.href).href }, [bitmap]);
       })
       .catch((e) => {
         failed++;

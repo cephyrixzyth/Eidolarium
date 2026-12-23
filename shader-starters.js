@@ -1,6 +1,7 @@
 // Starting shaders beside the ones in shader-lab.js: illusions that make a flat
 // wall look deep (aim them at a mapped surface), marbling to stir, and light
-// beams in haze. Written for Eidolarium.
+// beams in haze. Written for Eidolarium, except hash(), which follows "Hash without
+// Sine", Copyright (c) 2014 David Hoskins, MIT: vendor/adapted-code.LICENSE.
 const ROOM = `float hash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.1130, 0.0973));
   q += dot(q, q.yzx + 33.33);
@@ -100,6 +101,42 @@ void main() {
   }
   gl_FragColor = vec4(color, 1.0);
 }`,
+  },
+  boxes: {
+    name: 'Illusion: a row of hollow boxes',
+    source: `/*{"ISFVSN":"2","DESCRIPTION":"Up to four boxes side by side, each hollow and seen from its own point. Give each box its own part of the picture, then move its vanishing point until the depth looks right from where the audience stands",
+"INPUTS":[
+{"NAME":"boxes","LABEL":"How many boxes","TYPE":"long","VALUES":[1,2,3,4],"LABELS":["1","2","3","4"],"DEFAULT":3},
+{"NAME":"depth","LABEL":"How deep","TYPE":"float","MIN":0.2,"MAX":6,"DEFAULT":2},
+{"NAME":"vanish1","LABEL":"Vanishing point, box 1","TYPE":"point2D","DEFAULT":[0.8,0.5]},
+{"NAME":"vanish2","LABEL":"Vanishing point, box 2","TYPE":"point2D","DEFAULT":[0.5,0.5]},
+{"NAME":"vanish3","LABEL":"Vanishing point, box 3","TYPE":"point2D","DEFAULT":[0.2,0.5]},
+{"NAME":"vanish4","LABEL":"Vanishing point, box 4","TYPE":"point2D","DEFAULT":[0.5,0.5]},
+{"NAME":"tiles","TYPE":"float","MIN":1,"MAX":12,"DEFAULT":4},
+{"NAME":"speed","LABEL":"Light running inwards","TYPE":"float","MIN":-3,"MAX":3,"DEFAULT":0.6},
+{"NAME":"wall","LABEL":"Wall colour","TYPE":"color","DEFAULT":[0.12,0.16,0.3,1]},
+{"NAME":"light","LABEL":"Line colour","TYPE":"color","DEFAULT":[0.4,0.95,1,1]}]}*/
+void main() {
+  float across = isf_FragNormCoord.x * float(boxes);
+  int box = min(int(across), int(boxes) - 1);
+  vec2 p = vec2(across - float(box), isf_FragNormCoord.y);
+  vec2 eye = box == 0 ? vanish1 : box == 1 ? vanish2 : box == 2 ? vanish3 : vanish4;
+  // The eye is one box away from the opening; follow its line to the first wall or the back.
+  vec2 d = p - eye, walls = (step(0.0, d) - p) / (d + mix(vec2(-1e-5), vec2(1e-5), step(0.0, d)));
+  float z = min(depth, min(walls.x, walls.y));
+  vec2 at = p + d * z;
+  bool back = z >= depth, side = walls.x < walls.y;
+  vec2 grid = back ? at : vec2(side ? at.y : at.x, z);
+  vec2 g = grid * tiles, soft = max(fwidth(g), vec2(0.002));
+  soft = min(soft, vec2(0.5));
+  vec2 edge = abs(fract(g - 0.5) - 0.5);
+  float line = max(1.0 - smoothstep(0.02, 0.02 + soft.x * 1.5, edge.x), 1.0 - smoothstep(0.02, 0.02 + soft.y * 1.5, edge.y));
+  float run = pow(0.5 + 0.5 * cos(6.2832 * (z - TIME * speed + float(box) * 0.25)), 8.0);
+  float shade = (back ? 0.55 : side ? 0.8 : 1.0) * exp(-0.35 * z);
+  vec3 color = wall.rgb * shade * (0.6 + eidolariumAudio.x) + light.rgb * exp(-0.3 * z) * (line * 0.7 + run * (0.35 + eidolariumBeat.w * 0.5));
+  gl_FragColor = vec4(color, 1.0);
+}
+`,
   },
   room: {
     name: 'Illusion: a turning room',
