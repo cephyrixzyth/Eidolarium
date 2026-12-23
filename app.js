@@ -101,6 +101,9 @@ import { createClipboard, applyCueTiming } from './clipboard.js';
 import { labelTarget, applyLabelColor } from './labels.js';
 import { mountNotes, noteText } from './notes.js';
 import { announce } from './announce.js';
+import { createDeskLibrary } from './desk-library.js';
+import { mountDepthSensors } from './depth-sensor-ui.js';
+import { mountLaser } from './laser-ui.js';
 import { mountScopes } from './scopes.js';
 import { mountMultiview } from './multiview.js';
 import { askToAdd, isLookLink, readLook } from './look-link.js';
@@ -122,6 +125,7 @@ import { mountDeskControl } from './desk-control.js';
 import { mountMonitor } from './lights-extras-ui.js';
 import { createSoundSender } from './sound-send.js';
 import { mountPtz, recallByName } from './ptz-ui.js';
+import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
 import { mountOverlays } from './overlays-ui.js';
 import { createActionLog } from './action-log.js';
@@ -134,7 +138,7 @@ import { REMOTE_BLOCKED, createBridge, routeCommand } from './bridge-client.js';
 import { PRIORITY_ORDERS, SOURCE_LABELS, controlKey, createArbiter, mountOwnerBadge } from './control-priority.js';
 import { createVideoShare } from './video-share.js';
 import { createBodyControl } from './body-control.js';
-import { mountBridgeStatus, mountLights, mountProjectors, savedProjectors } from './connections-ui.js';
+import { askProjector, mountBridgeStatus, mountLights, mountProjectors, runProjectors, savedProjectors } from './connections-ui.js';
 import { TARGET as PERF_TARGET } from './performance-model.js';
 import { createPerformance } from './performance.js';
 import { createTabPresence } from './tab-presence.js';
@@ -142,6 +146,8 @@ import { createFrameClock } from './frame-clock.js';
 import { createTempoDetector, detectRange, tempoSummary } from './tempo-detect.js';
 import { mountAudioControls } from './audio-controls.js';
 import { audioTempoActive, createMidiClock } from './tempo-clock.js';
+import { createOutputCues } from './output-cues.js';
+import { cueScenes } from './cue-outputs.js';
 import { cueFade, createTakeScheduler, quantizeDelay, shouldAdvance } from './cue-timing.js';
 import { cueOptionsEditor } from './cue-options.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
@@ -767,7 +773,7 @@ const sceneById = (id) => factoryScenes.get(id) || catalog().find((item) => item
 // back a removed cue that used one.
 const retiredScenes = new Map();
 function keepUsedFactoryScenes() {
-  const used = new Set([state.scene, ...state.cues.map((c) => c.scene)]);
+  const used = new Set([state.scene, ...cueScenes(state.cues)]);
   for (const [key, scene] of factoryScenes)
     if (!used.has(key)) {
       factoryScenes.delete(key);
@@ -785,8 +791,7 @@ function stepCueHistory(direction) {
   if (showLocked) return notify('The show is locked. Unlock it to change the cue list.');
   const cues = direction < 0 ? cueHistory.undo() : cueHistory.redo();
   if (!cues) return;
-  for (const c of cues)
-    if (!sceneById(c.scene) && retiredScenes.has(c.scene)) factoryScenes.set(c.scene, retiredScenes.get(c.scene));
+  for (const id of cueScenes(cues)) if (!sceneById(id) && retiredScenes.has(id)) factoryScenes.set(id, retiredScenes.get(id));
   stopSequence();
   state.cues = cues.filter((c) => sceneById(c.scene));
   keepUsedFactoryScenes();
@@ -826,7 +831,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -1446,9 +1451,27 @@ const mappingBeat = () => {
   const b = local?.beatInfo();
   return b ? b.beats : (performance.now() / 1000) * 2;
 };
+const outputCues = createOutputCues({
+  getMaster: () => preview,
+  getCrop: (n) => projection?.sourceRegion(n),
+  create: (scene, [w, h]) => {
+    const deck = makeDeck(scene, [w, h], DEFAULTS, () => perf?.macros().map((macro) => macro.value));
+    try {
+      deck.render(time, signal.sample(time));
+      return deck;
+    } catch (e) {
+      deck.dispose();
+      throw e;
+    }
+  },
+  sceneById,
+  dim: () => (settings.get('look.dimmer') ?? 1) * (local?.fadeLevel?.() ?? 1),
+  onError: (n, e) => notify('Output ' + (n + 1) + ' could not change: ' + e.message + '.'),
+});
 projection = createProjection({
   container: mappingControls,
   getFrame: () => preview,
+  ownFrame: (n) => outputCues.frame(n),
   isBlackout: () => state.blackout,
   onStatus: notify,
   windowFeatures: () => local?.windowFeatures() || 'popup,width=960,height=540',
@@ -1474,6 +1497,7 @@ import('./remote.js')
         changed();
       },
       getFrame: () => preview,
+      ownFrame: (n) => outputCues.frame(n),
       getMapping: () => projection.sending(),
       isBlackout: () => state.blackout,
       getBeat: () => ({ beat: mappingBeat(), bpm: settings.get('tempo.bpm') }),
@@ -1706,6 +1730,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   try {
     // A trigger-only cue keeps the look on screen and only sends its messages.
     if (!cue.keepLook) selectScene(scene, cue.controls, fade, cue);
+    outputCues.take(cue, state.playing ? fade : null, cue);
   } catch (e) {
     // Outside a running sequence the caller reports it, as before.
     if (cueIndex < 0 || !state.playing) throw e;
@@ -2013,22 +2038,51 @@ const scheduleArmed = localSwitch('eidolarium.schedule-armed.v1'),
 const playLog = createPlayLog({ onError: (e) => notify('Play log: ' + (e?.message || 'the browser could not store it')) });
 const projectorRun = createProjectorRun({
   projectors: savedProjectors,
-  async ask({ host, port, password }, command) {
+  async ask(projector, command) {
     try {
-      return await (await bridge.post('/api/pjlink', JSON.stringify({ host, port, password, command }))).json();
+      return await askProjector(bridge, projector, command);
     } catch (e) {
       return { ok: false, message: 'the launcher did not answer' };
     }
   },
   log: (message) => notify('Projector: ' + message),
 });
+// Asks the launcher, which waits a minute and only listens when it was started for this.
+async function shutDown() {
+  const post = async (cancel) => (await bridge.post('/api/power', JSON.stringify({ cancel }), 'application/json', { 'X-Eidolarium-Studio': bridge.token })).json();
+  let answer;
+  try {
+    answer = await post(false);
+  } catch {
+    answer = { ok: false, error: 'The launcher did not answer.' };
+  }
+  if (!answer.ok) return notify('Schedule: this computer stays on. ' + answer.error);
+  const dialog = document.createElement('dialog'),
+    text = document.createElement('p'),
+    keep = document.createElement('button');
+  dialog.id = 'shutdown-dialog';
+  dialog.className = 'laser-dialog';
+  text.textContent = 'The schedule shuts this computer down in ' + answer.seconds + ' seconds.';
+  keep.type = 'button';
+  keep.className = 'primary';
+  keep.textContent = 'Keep it on';
+  keep.onclick = () => dialog.close();
+  dialog.onclose = () => {
+    dialog.remove();
+    post(true).then(() => notify('This computer stays on.'), () => notify('The launcher did not answer, so this computer may still shut down.'));
+  };
+  dialog.append(text, keep);
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function runScheduled({ action, target, name, late }) {
   const title = name || target;
   if (action === 'warm') {
     notify('Schedule: projectors are warming up for ' + (title || 'the show') + '.');
     return projectorRun.warm();
   }
-  if (action === 'stop') {
+  if (action === 'shutdown') shutDown();
+  if (action === 'stop' || action === 'shutdown') {
     // Already dark? Then only the projectors are left to do.
     if (!local.fadedOut) local.toggleFadeBlack();
     setTimeout(() => {
@@ -2071,7 +2125,7 @@ const showSeconds = () => (cueIndex < 0 ? 0 : cueStarts(state.cues).starts[cueIn
 const timecodeOut = createTimecodeOut({
   options: () => ({
     midi: settings.get('timecode.outMidi'), midiPort: settings.get('timecode.midiPort'), ltc: settings.get('timecode.outLtc'), device: settings.get('timecode.device'),
-    rate: settings.get('timecode.outRate'), offset: settings.get('timecode.outOffset'), level: settings.get('timecode.outLevel'),
+    artnet: settings.get('timecode.outArtnet'), rate: settings.get('timecode.outRate'), offset: settings.get('timecode.outOffset'), level: settings.get('timecode.outLevel'),
   }),
   position() {
     if (settings.get('timecode.outSource') === 'clock') {
@@ -2083,6 +2137,7 @@ const timecodeOut = createTimecodeOut({
   },
   origin: () => (settings.get('timecode.outSource') === 'clock' ? '00:00:00:00' : state.clockOrigin),
   midiOutputs: async () => [...(await midiAccess()).outputs.values()],
+  sendArtnet: (body) => bridge?.sendTimecode(body),
   notify,
   onState(message, clock) {
     const text = message || (clock ? 'Sending ' + clockLabel(clock) : '');
@@ -2139,14 +2194,15 @@ function mountTimecodeOut() {
     return [label, box];
   };
   const [midiLabel, midiOn] = toggle('timecode-midi', 'timecode.outMidi', 'Send MIDI timecode to'),
-    [ltcLabel, ltcOn] = toggle('timecode-ltc', 'timecode.outLtc', 'Send LTC audio to');
+    [ltcLabel, ltcOn] = toggle('timecode-ltc', 'timecode.outLtc', 'Send LTC audio to'),
+    [artnetLabel, artnetOn] = toggle('timecode-artnet', 'timecode.outArtnet', 'Send Art-Net timecode');
   const port = choose('timecode-midi-port', 'timecode.midiPort', 'Every MIDI output'),
     device = choose('timecode-device', 'timecode.device', 'Default audio output');
   port.setAttribute('aria-label', 'MIDI output for timecode');
   device.setAttribute('aria-label', 'Audio output for LTC');
   const status = node('span');
   status.id = 'timecode-state';
-  host.append(midiLabel, port, ltcLabel, device, status);
+  host.append(midiLabel, port, ltcLabel, device, artnetLabel, status);
   const fill = (pick, key, list) => {
     const chosen = settings.get(key);
     pick.replaceChildren(pick.options[0], ...list.map(([id, name]) => new Option(name, id)));
@@ -2161,6 +2217,7 @@ function mountTimecodeOut() {
   const sync = () => {
     midiOn.checked = settings.get('timecode.outMidi');
     ltcOn.checked = settings.get('timecode.outLtc');
+    artnetOn.checked = settings.get('timecode.outArtnet');
     ports();
     timecodeOut.apply();
   };
@@ -2301,6 +2358,12 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     } else if (send.kind === 'camera') {
       const r = await recallByName(bridge, send.name, send.preset);
       if (!r.ok) notify(where + r.message);
+    } else if (send.kind === 'device') {
+      const r = await runDevice(bridge, send.name, send.command);
+      if (!r.ok) notify(where + r.message);
+    } else if (send.kind === 'projector') {
+      const problem = bridge?.available ? await runProjectors(bridge, send.name, send.command) : 'projectors need the launcher.';
+      if (problem) notify(where + problem);
     } else if (send.kind === 'http') {
       // Fire and forget: the answer is not read, so other sites need no CORS setup.
       await fetch(send.url, { method: send.method, mode: 'no-cors', cache: 'no-store' });
@@ -2448,6 +2511,7 @@ function renderCues() {
   timeline?.render();
   flowUi?.render();
   nowPlayingUi?.render();
+  outputCues.use(state.cues);
   $('cue-badge').textContent = state.cues.length;
   $('cue-empty').hidden = state.cues.length > 0;
   const rows = state.cues.map((c, i) => {
@@ -2560,7 +2624,9 @@ function renderCues() {
       count: () => state.cues.length,
       onSendTest: (send) => send && sendCueMessage(send, i),
       showFade: () => state.fade,
+      scenes: () => catalog().map((s) => [s.id, s.name]),
       onChange: () => {
+        outputCues.use(state.cues);
         changed();
         updateCountdown();
       },
@@ -3052,6 +3118,7 @@ function applyShow(show) {
   syncMappingUndo();
   factoryScenes = show.factoryScenes;
   mixer.take(deck, 0);
+  outputCues.reset();
   thumbCache.clear();
   editor?.reset();
   workshop?.reconcile(show.assets);
@@ -3693,6 +3760,7 @@ function bind() {
     saveLive(true);
     if (!e.persisted) {
       lights?.dispose();
+      laser?.stop();
       persist();
       ltcInput?.stop();
       timecodeOut.dispose();
@@ -3790,17 +3858,23 @@ function resumeAfterCrash() {
 // these (a projector window, the lights, a controller, the recorder) is reported
 // once and that part is retried after a pause, while the program and the other
 // parts keep running: only a fault in the program itself pauses the show.
-let frameWork = 0;
+let frameWork = 0,
+  owed = 0; // Seconds of transition the single outputs have not drawn yet.
 const sideParts = [
   ['The performance display', (stamp) => hud?.frame(stamp, frameWork)],
   ['The gamepad', () => gamepad?.poll()],
   ['Local outputs', (stamp) => local.renderOutputs(stamp)],
+  ['Cues for single outputs', () => {
+    if (!local.frozen) outputCues.render(time, owed, lastAudio);
+    owed = 0;
+  }],
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
   ['Recording', () => recording?.render()],
   ['Live streaming', (stamp) => streamOut?.frame(stamp)],
   ['Video sharing', (stamp) => videoShare?.frame(stamp)],
   // A backup in waiting leaves the lights to the lead.
+  ['The laser', (stamp) => laser?.frame(stamp)],
   ['Lights', () => linked?.dark || lights?.frame(performance.now())],
   ['Body tracking', (stamp) => body?.tick(stamp)],
 ].map(([name, run]) => ({ name, run, wait: 0, retryAt: 0 }));
@@ -3881,6 +3955,7 @@ function animate(stamp) {
       const dark = state.blackout || Boolean(linked?.dark);
       if (local.frozen) mixer.display(dark);
       else mixer.render(time, dt, a, dark);
+      owed += dt;
       perf.composite(time, a, dark, local.frozen, stamp);
       clipPlayer.setFrozen(local.frozen);
       clipPlayer.draw(preview, state.clipGrid, { black: dark, now: stamp });
@@ -4085,7 +4160,7 @@ async function start() {
     },
     currentScene: () => state.scene,
     targets() {
-      const scenes = [...new Set([state.scene, ...state.cues.map((c) => c.scene)])];
+      const scenes = [...new Set([state.scene, ...cueScenes(state.cues)])].filter(sceneById);
       const outputs = projection?.serialize().outputs?.length || 1;
       return [
         ...scenes.map((id) => ['scene:' + id, 'Scene: ' + sceneById(id).name]),
@@ -4349,6 +4424,7 @@ async function start() {
         notify('Master effects off.');
       },
       hud: () => settings.set('ui.hud', !settings.get('ui.hud')),
+      laserStop: () => laser?.stop(),
     },
     program: preview,
     notify,
@@ -5027,6 +5103,24 @@ function mountConnections() {
     controlMoves.hear(cmd);
     return routeCommand(cmd, api);
   }
+  const assistant = createAssistant({ gate: aiGate, log: (text) => noticeLog.add(text), studio: assistantStudio(runBridgeCommand) });
+  const deskLibrary = createDeskLibrary({
+    list: () => ({
+      cues: state.cues.map(cueName),
+      layers: state.clipGrid.layers.map((l) => l.slots.map((a) => a?.name || '')),
+      rows: deskControl?.rows || [],
+      protocol: settings.get('desk.protocol'),
+    }),
+    async find(library, n) {
+      if (library === 0) return preview;
+      if (library === 1) {
+        const scene = sceneById(state.cues[n - 1]?.scene);
+        return scene ? sceneThumb(scene) : null;
+      }
+      const asset = state.clipGrid.layers[library - 2]?.slots[n - 1];
+      return asset ? (await prepareClip(asset))?.poster : null;
+    },
+  });
   bridge = createBridge({
     settings,
     program: preview,
@@ -5036,7 +5130,10 @@ function mountConnections() {
     onData: (values) => liveData.receive(values),
     watch: () => watchList(state.dataSources),
     onDesk: (msg) => deskControl?.receive(msg),
-    onAsk: createAssistant({ gate: aiGate, log: (text) => noticeLog.add(text), studio: assistantStudio(runBridgeCommand) }),
+    onAsk(question) {
+      if (question.kind === 'library' || question.kind === 'picture') return deskLibrary(question);
+      return assistant(question);
+    },
     // With merging on, the desk's levels for the lights' own universes are needed too.
     deskUniverses: () => [...new Set([...(deskControl?.universes || []), ...(settings.get('dmx.merge') !== 'off' ? lights?.universes || [] : [])])],
     onTempo: receiveExternalTempo,
@@ -5133,7 +5230,7 @@ function mountConnections() {
   const deskPanel = addSettingsPanel(host, {
     id: 'desk-control',
     title: 'Desk control',
-    description: 'What each channel of the lighting desk, or each tracker, moves in the studio. Moving it by hand here still works: the last change wins, unless Control priority says otherwise.',
+    description: 'What each channel of the lighting desk, each tracker, or each USB knob and button moves in the studio. Moving it by hand here still works: the last change wins, unless Control priority says otherwise.',
     before: 'desk',
   });
   deskControl = mountDeskControl(deskPanel.content, {
@@ -5151,7 +5248,7 @@ function mountConnections() {
   soundSender = createSoundSender({ settings, bridge });
   const pj = addSettingsPanel(host, {
     id: 'projectors',
-    title: 'Projectors (PJ-Link)',
+    title: 'Projectors',
     description:
       'Turn network projectors on and off and close their shutters from here. Passwords are kept on this computer and are included when you export a rig file.',
     before: 'fixtures',
@@ -5164,6 +5261,36 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountPtz(ptzPanel.content, { bridge, notify });
+  const devicesPanel = addSettingsPanel(host, {
+    id: 'other-devices',
+    title: 'Other devices',
+    description: 'Switchers, screens, relays and anything else that takes text commands over the network. A cue sends one when you type device, its name and the command.',
+    before: 'fixtures',
+  });
+  mountDevices(devicesPanel.content, { bridge, notify });
+  const depthPanel = addSettingsPanel(host, {
+    id: 'depth-sensors',
+    title: 'Depth sensors',
+    description: 'A Kinect, RealSense, ZED or OpenNI sensor as live video: near is bright, far is dark. Choose it as the live video source of a camera layer. How its picture is made is set here.',
+    before: 'other-devices',
+  });
+  mountDepthSensors(depthPanel.content, { bridge, notify });
+  const laserPanel = addSettingsPanel(host, {
+    id: 'laser',
+    title: 'Laser',
+    description: 'Draws lines with a laser projector: outlines of the picture, text, shapes or an ILDA file. No light leaves the projector until you arm it here, and it is never armed by itself, by a cue or from a remote.',
+    before: 'other-devices',
+  });
+  laser = mountLaser(laserPanel.content, {
+    bridge,
+    program: preview,
+    getLevel: () => lastAudio?.level || 0,
+    getDimmer: () => settings.get('look.dimmer'),
+    isDark: () => state.blackout || !!local?.fadedOut || !!linked?.dark,
+    notify,
+    announce,
+    download,
+  });
   body = createBodyControl({
     settings,
     targets: PERF_TARGET,

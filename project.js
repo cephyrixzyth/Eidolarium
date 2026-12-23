@@ -150,6 +150,8 @@ export async function readShow(text) {
       throw new Error('Invalid cue or duration.');
     if (c.label !== undefined && (typeof c.label !== 'string' || c.label.length > 72))
       throw new Error('Invalid cue look name.');
+    // A scene for one output that is gone does not stop the show from opening.
+    for (const o of Array.isArray(c.outputs) ? c.outputs : []) if (o?.scene) known(o.scene);
     const cue = { scene: c.scene, controls: controlsOf(c.controls), seconds: c.seconds };
     if (c.label?.trim()) cue.label = c.label.trim();
     return Object.assign(cue, readCueOptions(c));

@@ -125,6 +125,10 @@ def use_discovery_server(address, folder, env=os.environ, home=None):
     return path
 
 
+class NdiTally(ctypes.Structure):
+    _fields_ = [("on_program", ctypes.c_bool), ("on_preview", ctypes.c_bool)]
+
+
 def load_ndi():
     """Return the NDI library with argument types set, or (None, reason)."""
     for name in ndi_library_candidates():
@@ -140,6 +144,10 @@ def load_ndi():
             lib.NDIlib_send_send_video_v2.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiVideoFrame)]
             lib.NDIlib_send_get_no_connections.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
             lib.NDIlib_send_get_no_connections.restype = ctypes.c_int
+            get_tally = getattr(lib, "NDIlib_send_get_tally", None)
+            if get_tally is not None:
+                get_tally.argtypes = [ctypes.c_void_p, ctypes.POINTER(NdiTally), ctypes.c_uint32]
+                get_tally.restype = ctypes.c_bool
         except AttributeError:
             continue
         return lib, ""
@@ -157,6 +165,7 @@ class NdiOutput:
         self.error = ""
         self.receivers = 0
         self.checked = 0.0
+        self.tally = ""
 
     def available(self):
         if self.lib is None:
@@ -193,12 +202,18 @@ class NdiOutput:
         if now - self.checked > 1:
             self.checked = now
             self.receivers = max(0, self.lib.NDIlib_send_get_no_connections(self.sender, 0))
+            get_tally, tally = getattr(self.lib, "NDIlib_send_get_tally", None), NdiTally()
+            if get_tally is not None:
+                get_tally(self.sender, ctypes.byref(tally), 0)
+            # What the switcher at the other end does with this picture.
+            self.tally = "program" if tally.on_program else "preview" if tally.on_preview else ""
 
     def close(self):
         if self.sender:
             self.lib.NDIlib_send_destroy(self.sender)
         self.sender = None
         self.receivers = 0
+        self.tally = ""
 
 
 class SpoutOutput:
@@ -514,6 +529,8 @@ class VideoOut:
                 # Not opened yet: check the library so the panel can say what is missing.
                 output.available()
             out[key] = {"enabled": on, "error": output.error if on else "", "receivers": output.receivers if on else 0}
+            if on and getattr(output, "tally", ""):
+                out[key]["tally"] = output.tally
         return out
 
     def close(self):
