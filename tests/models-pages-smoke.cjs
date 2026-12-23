@@ -70,8 +70,8 @@ function splats() {
       for (let i = 0; i < d.length; i += 4) n += is(d[i], d[i + 1], d[i + 2], ((i / 4) % 160) / 160) ? 1 : 0;
       return n / 14400;
     }, test);
-    const until = async (test, ok, what) => {
-      const end = Date.now() + 10000;
+    const until = async (test, ok, what, limit = 10000) => {
+      const end = Date.now() + limit;
       let v;
       while (!ok((v = await share(test)))) {
         if (Date.now() > end) {
@@ -116,7 +116,8 @@ function splats() {
     await body.getByText('Use an address that starts with').waitFor();
     await param('url').fill(page);
     await param('url').press('Enter');
-    await until('g > 198 && g < 210 && r < 12 && b < 12 && x < 0.5', (v) => v > 0.45, 'the green page in its own green');
+    // The launcher starts its browser here, and allows it far longer than a picture takes.
+    await until('g > 198 && g < 210 && r < 12 && b < 12 && x < 0.5', (v) => v > 0.45, 'the green page in its own green', 40000);
     const pad = body.locator('.web-page-pad');
     const { width, height } = await pad.boundingBox();
     await pad.click({ position: { x: width * 0.8, y: height * 0.2 } });
