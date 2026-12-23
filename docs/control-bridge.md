@@ -70,7 +70,14 @@ When the studio starts, faders set their controls at once, but a channel that is
 - **Merge with the lighting desk** (*Settings › Lights*) combines the desk's levels with the studio's own lights: highest level first, or the desk alone with the studio as a backup when it goes silent. Send the desk here, and only the studio to the lights.
 - **Find Art-Net devices** lists the nodes on the network and their universes.
 
-CITP/MSEX thumbnails on desks are not supported.
+### Arduino boards and USB controllers
+
+Knobs, buttons and sensors you built yourself can move the same controls. This works in Chrome and Edge, without the launcher.
+
+- **Arduino board:** load *File › Examples › Firmata › StandardFirmata* from the Arduino program onto the board, close that program, then press **Connect an Arduino board** in *Desk control* and choose its port. Knobs and sensors on A0 to A5 give 0 to 1. A button between D2 to D13 and ground gives 1 while pressed; no resistor is needed. With a sketch of your own, choose *Own sketch* and print one line per change at 115200 baud: a name and a value from 0 to 1, such as `knob 0.5`.
+- **USB controller:** press **Connect a USB controller** for joysticks, pedals, button boxes and knobs that are not a standard gamepad. Every axis and button the device describes gets a name. Keyboards and mice are kept back by the browser. A MakeyMakey is a keyboard, so use *Settings › Shortcuts*; for Xbox and PlayStation controllers use *Settings › Gamepad*.
+
+Then press **Add a USB control**, press **Learn**, move the control, and choose what it moves. A device that was allowed once connects by itself at the next start. This was tested with stand-in devices, not with a real board or controller.
 
 ## Control recorder
 
@@ -243,7 +250,7 @@ Eidolarium sends colour taken from the program picture to DMX lights through an 
 
 ### USB interfaces and controllers
 
-**USB output** sends lights down a cable from Chrome or Edge, without the launcher or a network: USB DMX interfaces (Enttec Pro and DMXKing), Open DMX cables, and LED controllers that read Adalight or TPM2 (WLED, Arduino sketches). A DMX interface carries one universe; an LED controller gets all pixels from the first universe on. The panel says when the cable is too slow for the strip.
+**USB output** sends lights down a cable from Chrome or Edge, without the launcher or a network: USB DMX interfaces (Enttec Pro and DMXKing), Open DMX cables, and LED controllers that read Adalight or TPM2 (WLED, Arduino sketches). A DMX interface carries one universe; an LED controller gets all pixels from the first universe on. The panel says when the cable is too slow for the strip. *Arduino pins* sends channels 2 to 13 to the pins with the same numbers on a board with StandardFirmata: dimmed on 3, 5, 6, 9, 10 and 11, on or off on the others, for relays and single-colour LEDs behind a driver.
 
 ### Lights from files
 

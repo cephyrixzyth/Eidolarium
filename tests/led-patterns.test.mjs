@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildUniverses, pixelPlaces, powerScale, sanitizeFixtures, stripParts, testColours } from '../dmx.js';
 import { applyPatterns, defaultLayer, patternAt, safeBeats, sanitizeLayers } from '../led-patterns.js';
 import { parseOfl, patchCsv, patchFromCsv, placeRig } from '../fixture-files.js';
-import { adalightFrame, createSerialLights, enttecFrame, pixelRun, tpm2Frame } from '../serial-lights.js';
+import { adalightFrame, createSerialLights, enttecFrame, firmataFrame, pixelRun, tpm2Frame } from '../serial-lights.js';
 
 const strip = (more = {}) => sanitizeFixtures([{ type: 'strip', name: 'S', count: 4, x: 0, y: 0, x2: 1, y2: 0, ...more }])[0];
 const layer = (more) => sanitizeLayers([{ ...defaultLayer(), on: true, color: '#ff0000', ...more }])[0];
@@ -131,4 +131,17 @@ test('USB frames', async () => {
   assert.equal(await usb.send(u, [long]), false);
   assert.equal(usb.connected, false);
   assert.match(said.at(-1), /stopped answering: gone/);
+});
+
+test('Arduino pins follow the channels with their numbers', () => {
+  const levels = new Uint8Array(512);
+  levels[2] = 200;
+  levels[3] = 200;
+  const all = firmataFrame(levels, null, true);
+  assert.equal(all.length, 12 * 6);
+  assert.deepEqual([...all.slice(6, 18)], [0xf4, 3, 3, 0xe3, 72, 1, 0xf4, 4, 1, 0xf5, 4, 1]);
+  const next = levels.slice();
+  next[3] = 90;
+  assert.deepEqual([...firmataFrame(next, levels)], [0xf5, 4, 0]);
+  assert.equal(firmataFrame(next, next).length, 0);
 });
