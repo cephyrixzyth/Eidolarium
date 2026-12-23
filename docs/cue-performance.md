@@ -84,10 +84,26 @@ The timeline above the cue rows draws each cue as a block as wide as its hold. T
 
 - Click inside a cue to jump to that moment. The sequence starts if it was stopped.
 - Double-click a cue to take it from the beginning. With the timeline focused, the left and right arrow keys take the previous or next cue.
-- Drag a cue's right edge to change its hold in whole seconds.
+- Drag a cue's right edge to change its hold in whole seconds, or in tenths once you have zoomed in to 30 pixels a second or more. The **Hold** box takes hundredths, such as 2.48.
+- **Cut here** cuts a cue in two at the red line, or where you last clicked. The second half goes on from the same moment of the video or composition, with its automation.
 - **Line up with a song** draws an audio file's waveform under the cues so you can match holds to the music. The song is only drawn: choose it as the stage's audio input to hear it. **Zoom** sets the pixels per second.
 
 **Whole show** fits every cue into view, however long the list is.
+
+### Put cues inside a cue
+
+A nested timeline is a set of cues that plays inside one cue. Use it for a part that comes back, such as a chorus, or to keep a long show easy to read.
+
+Open **Nested timelines**, set the first and last cue, give it a name and press **Put them in a timeline**. Those cues become one cue, as long as they were together. While it runs, the looks, messages, sounds and automation inside it follow its clock, and the show still counts it as one cue: **Go** moves on to the next cue in the list. Markers and waits inside a nested timeline are passed over.
+
+- **Open** shows the timeline as a cue list of its own, to edit or to run by itself. **Back to the cue list** closes it. A cue that played it once through is given its new length.
+- **Add to the list** plays the same timeline from another cue. A change to it changes both. **Copy** makes one to change on its own.
+- Under a cue's gear button, **Shows** picks a timeline for a cue. If the hold is longer than the timeline, it starts again or stays on its last look, as you choose under **After its last cue**. **Unpack into the list** puts its cues back.
+- A timeline can hold others, up to four deep.
+
+### Cut videos together
+
+Under **Nested timelines**, **Make a montage from videos…** puts one piece per video on a new timeline, one after the other without fades. Open it and use **Cut here**, the hold times, the arrows and the bin to trim and rearrange. **Look starts at**, under a piece's gear button, sets the moment of the video it starts from. The video files stay as they are, and each piece can have its own fade or transition. A piece shows at most the first ten minutes of a video.
 
 ### Automate a control
 
