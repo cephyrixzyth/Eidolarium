@@ -280,7 +280,7 @@ class LiveData:
                 sock = self._reach(broker)
             except ssl.SSLCertVerificationError as exc:
                 problem = "The MQTT broker's certificate is not trusted (%s). For a broker of your own, choose Encrypted, certificate not checked." % (exc.verify_message or "unknown")
-            except (ssl.SSLError, ConnectionResetError):
+            except (ssl.SSLError, ConnectionResetError, ConnectionAbortedError):  # Aborted: how Windows says it
                 problem = "The MQTT broker does not answer with encryption on this port." if broker[4] else "The MQTT broker closed the connection."
             except OSError as exc:
                 problem = "Cannot reach the MQTT broker (%s)." % (exc.strerror or exc)

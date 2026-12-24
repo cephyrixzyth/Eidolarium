@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { BANKS, PACKED_BANKS, PRESETS, SECTIONS, findPreset } from '../preset-catalog.js';
 import { bankSize, buildPresetModel, MOTIONS, presetId, variantOf } from '../preset-recipe.js';
 import { layoutConfig } from '../projection.js';
@@ -85,4 +86,9 @@ test('factory cue references restore alongside older shows and reject absent IDs
     readShow(JSON.stringify({ ...base, cues: [{ ...cue, scene: 'factory-v1-retired-000' }] })),
     /unknown factory preset/,
   );
+});
+
+test('every collection has its sheet of small pictures', () => {
+  for (const bank of BANKS)
+    assert.ok(existsSync(new URL('../preset-thumbs/' + bank.slug + '.webp', import.meta.url)), bank.slug + ': run tools/render-preset-thumbnails.cjs');
 });

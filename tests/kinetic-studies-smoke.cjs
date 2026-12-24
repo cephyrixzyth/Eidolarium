@@ -138,7 +138,8 @@ async function main() {
     await w('take').click();
     await waitText('#scene-name', 'Two mirrored clocks');
     await page.locator('[data-page="cues"]').click();
-    await page.getByLabel('Open an example show').selectOption('kinetic-score');
+    await page.locator('#cue-example').click();
+    await page.locator('[data-example="kinetic-score"]').click();
     await page.waitForFunction(() => document.querySelector('#show-name').value === 'Kinetic Score');
     assert.equal(await page.locator('#cue-list .cue-row').count(), 6);
     await waitText('#scene-name', 'Breakwater Choir');

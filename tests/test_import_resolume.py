@@ -174,7 +174,7 @@ class EffectTests(unittest.TestCase):
 
 class ParseTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.tmp)
         self.avc = self.tmp / "Test Pack.avc"
         self.avc.write_text(SAMPLE, encoding="utf-8")
@@ -242,7 +242,7 @@ class ParseTests(unittest.TestCase):
 @unittest.skipUnless(HAVE_FFMPEG, "needs ffmpeg and ffprobe")
 class ImportTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.tmp)
         pack = self.tmp / "Moved Pack"
         media = pack / "Media" / "loops"
