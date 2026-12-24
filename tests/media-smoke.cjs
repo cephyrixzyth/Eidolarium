@@ -82,6 +82,17 @@ async function test() {
           samples.push(sample(32, 32));
         }
         const contained = sample(32, 3);
+        // Of many jumps, none may show the picture of the one before.
+        const { video: jumping, ready, dispose } = assets.openClip(file);
+        await ready;
+        const dot = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }).getContext('2d', { willReadFrequently: true });
+        let stale = 0;
+        for (let i = 0; i < 400; i++) {
+          await assets.seekVideo(jumping, 0.2 + (i % 3) * 0.85);
+          dot.drawImage(jumping, 0, 0, 8, 8);
+          if (dot.getImageData(4, 4, 1, 1).data[i % 3] < 200) stale++;
+        }
+        dispose();
         player.setSettings({ ...video, fit: 'cover', trimIn: 0.8, trimOut: 1.7, speed: 2, loop: true });
         await player.renderOffline(0.42);
         const trimmed = sample(32, 3);
@@ -111,6 +122,7 @@ async function test() {
           clip,
           video,
           samples,
+          stale,
           contained,
           trimmed,
           wrapped,
@@ -132,6 +144,7 @@ async function test() {
     const channel = (rgb, i) =>
       assert.ok(rgb[i] > 210 && rgb[(i + 1) % 3] < 55 && rgb[(i + 2) % 3] < 55, JSON.stringify(rgb));
     for (const [i, color] of [0, 1, 2, 0].entries()) channel(result.samples[i], color);
+    assert.equal(result.stale, 0, 'pictures of the seek before');
     assert.equal(result.contained[3], 0);
     channel(result.trimmed, 2);
     channel(result.wrapped, 1);
