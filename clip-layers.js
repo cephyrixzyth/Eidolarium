@@ -6,6 +6,7 @@
 // part of the show; which clips are playing is not.
 
 import { validLabelColor } from './labels.js';
+import { activeFx, cleanClipFx, createClipFx } from './clip-fx.js';
 
 export const CLIP_LAYERS = 3; // a new grid's layers
 export const CLIP_SLOTS = 8; // a new grid's columns
@@ -31,6 +32,12 @@ export const CLIP_BLENDS = [
   ['color', 'Colour'],
   ['luminosity', 'Luminosity'],
 ];
+// A layer can be a mask instead of a picture: its brightness decides how much shows below it.
+export const CLIP_MASKS = [
+  ['mask-one', 'Mask for the layer below'],
+  ['mask-all', 'Mask for everything below'],
+];
+export const isMaskBlend = (blend) => CLIP_MASKS.some(([id]) => id === blend);
 export const CLIP_LAUNCH = [
   ['now', 'At once'],
   ['beat', 'Next beat'],
@@ -101,6 +108,8 @@ export function cleanClipOptions(o = {}) {
     place: one(CLIP_PLACES, o.place, 'center'),
   };
   if (out.out && out.out <= out.in) out.out = 0;
+  const fx = cleanClipFx(o.fx);
+  if (fx.length) out.fx = fx;
   return out;
 }
 // Only what differs from the defaults is saved with the show.
@@ -179,11 +188,15 @@ export function validateClipGrid(data) {
   const columns = Number.isInteger(data.columns) ? Math.min(MAX_CLIP_SLOTS, Math.max(1, data.columns)) : CLIP_SLOTS;
   const grid = defaultClipGrid(layers.length || CLIP_LAYERS, columns);
   if (CLIP_LAUNCH.some(([id]) => id === data.launch)) grid.launch = data.launch;
+  // An imported composition's size: clips are placed in a frame of that shape.
+  if (Array.isArray(data.frame) && data.frame.length === 2 && data.frame.every((v) => Number.isInteger(v) && v >= 16 && v <= 16384)) grid.frame = [...data.frame];
   grid.layers.forEach((layer, i) => {
     const saved = layers[i];
     if (!saved || typeof saved !== 'object') return;
     if (Number.isFinite(saved.opacity)) layer.opacity = Math.min(1, Math.max(0, saved.opacity));
-    if (CLIP_BLENDS.some(([id]) => id === saved.blend)) layer.blend = saved.blend;
+    if (CLIP_BLENDS.some(([id]) => id === saved.blend) || isMaskBlend(saved.blend)) layer.blend = saved.blend;
+    const fx = cleanClipFx(saved.fx);
+    if (fx.length) layer.fx = fx;
     if (typeof saved.name === 'string' && saved.name.trim()) layer.name = saved.name.trim().slice(0, 48);
     if (validLabelColor(saved.color)) layer.color = saved.color;
     const slots = Array.isArray(saved.slots) ? saved.slots : [];
@@ -218,6 +231,13 @@ export function fitRect(fit, w, h, W, H) {
     dh = h * scale;
   return [(W - dw) / 2, (H - dh) / 2, dw, dh];
 }
+// The part of a W x H canvas clips are placed in, and canvas pixels per clip pixel:
+// the whole canvas, or the largest box of an imported composition's shape.
+export function gridFrame(grid, W, H) {
+  if (!grid.frame) return { x: 0, y: 0, w: W, h: H, scale: 1 };
+  const [x, y, w, h] = fitRect('fit', ...grid.frame, W, H);
+  return { x, y, w, h, scale: w / grid.frame[0] };
+}
 // What a playing clip should do at time t (seconds into the video) given its
 // window [start, end) and end action. Returns { time, action } where action is
 // 'play', 'hold', 'stop', 'next' or 'reverse'/'forward' for ping-pong turns.
@@ -234,7 +254,7 @@ export function clipStep(t, { start, end, mode, backward = false }) {
 
 // The playing side. `load(asset)` resolves to { video, ready, dispose } (see
 // media-assets.js); `delay(mode)` gives milliseconds to the next beat or bar.
-export function createClipPlayer({ load, delay = () => 0, onError = () => {}, onChange = () => {}, onStart = () => {} }) {
+export function createClipPlayer({ load, delay = () => 0, onError = () => {}, onChange = () => {}, onStart = () => {}, effects = createClipFx({ onImage: onChange }) }) {
   // Per layer: { slot, asset, clip, startAt, started }
   // Grows with the grid; an empty entry means the layer is not playing.
   const playing = [];
@@ -243,6 +263,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   function release(i) {
     const p = playing[i];
     playing[i] = null;
+    if (p) effects.release(i);
     p?.clip?.dispose();
   }
 
@@ -329,8 +350,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
 
   // Draws every playing layer over the program, bottom layer first.
   function draw(canvas, grid, { black = false, now = performance.now() } = {}) {
-    let drew = false;
-    const ctx = canvas.getContext('2d');
+    const shown = [];
     for (let i = 0; i < playing.length; i++) {
       const p = playing[i];
       if (!p?.clip) continue;
@@ -378,22 +398,85 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
       }
       const layer = grid.layers[i];
       if (!layer) continue;
-      const alpha = layer.opacity * o.opacity;
-      if (black || !alpha || video.readyState < 2) continue;
+      if (!frozen) p.fxTime = (p.fxTime || 0) + dt;
+      if (black || video.readyState < 2) continue;
+      shown[i] = { p, layer, video, o, alpha: layer.opacity * o.opacity, dt: frozen ? 0 : dt };
+    }
+    return compose(canvas, grid, shown);
+  }
+
+  // Puts the playing clips on the canvas, bottom layer first. A clip with no effects
+  // and no mask is drawn straight from its video.
+  function compose(canvas, grid, shown) {
+    let drew = false;
+    const ctx = canvas.getContext('2d');
+    const frame = gridFrame(grid, canvas.width, canvas.height);
+    const boxOf = ({ o }) => {
+      const [x, y, w, h] = pipBox(o.size, o.place, frame.w, frame.h);
+      return [frame.x + x, frame.y + y, w, h];
+    };
+    const rectOf = ({ video, o }, w, h) => {
+      const k = o.fit === 'original' ? frame.scale : 1;
+      return fitRect(o.fit, video.videoWidth * k, video.videoHeight * k, w, h);
+    };
+    const picture = (i) => {
+      const s = shown[i];
+      const [, , w, h] = boxOf(s);
+      return effects.picture({
+        key: i,
+        source: s.video,
+        w: s.video.videoWidth,
+        h: s.video.videoHeight,
+        W: w,
+        H: h,
+        rect: rectOf(s, w, h),
+        fx: s.o.fx,
+        layerFx: s.layer.fx,
+        t: s.p.fxTime,
+        dt: s.dt,
+      });
+    };
+    for (let i = 0; i < shown.length; i++) {
+      const s = shown[i];
+      if (!s) continue;
+      const { layer, video, o, alpha } = s;
+      const box = boxOf(s);
+      const [bx, by, bw, bh] = box;
+      // A mask for the layer below is used while that layer is drawn.
+      if (layer.blend === 'mask-one' || !alpha) continue;
+      const above = shown[i + 1]?.layer.blend === 'mask-one' && shown[i + 1].alpha ? shown[i + 1] : null;
+      const all = layer.blend === 'mask-all';
+      let done = null;
+      if (above || all || activeFx(o.fx).length || activeFx(layer.fx).length) {
+        done = picture(i);
+        const mask = done && above ? picture(i + 1) : null;
+        if (mask) {
+          const [mx, my, mw, mh] = boxOf(above);
+          done = effects.masked(done, mask, above.alpha, [(bx - mx) / mw, (by - my) / mh, bw / mw, bh / mh]);
+          effects.drop(mask);
+        }
+      }
+      // Without WebGL a mask layer is left out, not shown as a picture.
+      if (all && !done) continue;
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.globalCompositeOperation = o.blend === 'layer' ? layer.blend : o.blend;
-      if (o.size < 1) {
-        const [bx, by, bw, bh] = pipBox(o.size, o.place, canvas.width, canvas.height);
-        ctx.beginPath();
-        ctx.rect(bx, by, bw, bh);
-        ctx.clip();
-        const [fx, fy, fw, fh] = fitRect(o.fit, video.videoWidth, video.videoHeight, bw, bh);
+      ctx.globalCompositeOperation = all ? 'multiply' : o.blend === 'layer' ? layer.blend : o.blend;
+      if (done) {
+        ctx.drawImage(effects.show(done, { grey: all }), bx, by, bw, bh);
+        effects.drop(done);
+      } else {
+        const [fx, fy, fw, fh] = rectOf(s, bw, bh);
+        if (o.size < 1 || grid.frame) {
+          ctx.beginPath();
+          ctx.rect(bx, by, bw, bh);
+          ctx.clip();
+        }
         ctx.drawImage(video, bx + fx, by + fy, fw, fh);
-      } else ctx.drawImage(video, ...fitRect(o.fit, video.videoWidth, video.videoHeight, canvas.width, canvas.height));
+      }
       ctx.restore();
       drew = true;
     }
+    effects.tidy();
     return drew;
   }
 
