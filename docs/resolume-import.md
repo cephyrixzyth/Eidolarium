@@ -3,7 +3,7 @@
 `tools/import_resolume.py` turns a Resolume Arena or Avenue composition (`.avc`)
 into an Eidolarium show package. The clips land in the **Clip layers** panel
 on the Live stage, in the same layers and columns, with the layer names,
-opacity and blend modes.
+opacity, blend modes, sizes, positions and effects.
 
 It runs on your own computer, from your own copy of the composition. Nothing is
 uploaded, and commercial packs stay yours: don't commit their clips to this
@@ -45,7 +45,7 @@ to point it at another folder.
 | `--keep-empty-layers` | Keep layers with nothing to import, so layer numbers match Resolume |
 | `--max-width 1920` | Scale clips down (default 3840) to save space and decoding power |
 | `--crf 23` / `--alpha-crf 34` | Smaller files at lower quality |
-| `--fit fill` | Crop clips to cover the output instead of showing them whole |
+| `--fit fill` | Crop clips to cover the output (the default, `auto`, sizes them as each Resolume layer does) |
 | `--resolution dual` | The show's output format (default: closest to the composition) |
 | `--deck 2` | Import another deck |
 | `--jobs 4` | Clips converted at once |
@@ -57,16 +57,37 @@ A show package holds up to 4 GB. If a big pack goes over, use a smaller
 
 Carried over: layers (bottom to top), layer names, opacity and blend modes
 (Add, Screen, Alpha as Normal, Multiply, Overlay, Difference, Lighten), each
-clip's column, a clip's own blend mode, timeline speed (0.1x to 4x), Bounce as
-ping-pong, and Play once as stop or hold.
+layer's Auto Size, layers that mask what is below them, each clip's column, its
+own opacity and blend mode, its R, G, B and A buttons, timeline speed (0.1x to
+4x), Bounce as ping-pong, and Play once as stop or hold. BPM-synced clips get
+the speed that fits their beats at the composition's tempo; they do not follow
+the tempo afterwards.
 
-The report (printed, and saved as `<package>.report.txt`) lists the rest:
+These Resolume effects carry over on clips and layers, in the same order, with
+their opacity, their Add, Screen or Lighten mixing, and settings that move along
+a timeline. Effects that were bypassed arrive switched off:
 
-- Resolume effects on clips, layers and the composition (Eidolarium's clip layers
-  have no per-clip effects; use Master FX instead)
+| Resolume | Eidolarium |
+|---|---|
+| Transform | Position |
+| Levels, Hue Rotate, Colorize | Levels, Hue, Colorize |
+| Mirror (left and right), Slide | Mirror, Slide |
+| Auto Mask, Round Mask, Mask | Dark to clear, Round mask, Picture mask |
+| Edge Detection, Polkadot, Triangulate, Blur | Edges, Dots, Triangles, Blur |
+| Trails, Frame Blend | Trails, Frame blend |
+
+Resolume does not publish how its effects are calculated, so these are close
+matches, not copies. Change them in the clip's settings (the ⋯ on its slot),
+under **Effects on this clip** and **Effects on layer**.
+
+The report (printed, and saved as `<package>.report.txt`) lists what was carried
+over and the rest:
+
+- other Resolume effects, and every effect on the whole composition (Master FX
+  works on the whole picture in Eidolarium)
+- 3D tilts and anchor points of a Transform
 - generators, composition feedback sources and effect-only clips
-- BPM-synced playback (clips play at their own speed; use the grid's
-  Start: next beat or bar to launch in time)
+- following the tempo (use the grid's Start: next beat or bar to launch in time)
 - reverse and paused playback, Random play mode, clip audio
 - blend modes Eidolarium doesn't have, such as Luma Key or Subtract
 - missing media

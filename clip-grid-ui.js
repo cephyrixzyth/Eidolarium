@@ -6,9 +6,11 @@ import { announce } from './announce.js';
 import { SAMPLE_LENGTHS, firstEmptySlot } from './live-sampler.js';
 import { mountLoopMaker } from './loop-maker-ui.js';
 import { mountSpatialMix } from './spatial-mix.js';
+import { fxList } from './clip-fx-ui.js';
 import { labelTarget, applyLabelColor, openLabelMenu } from './labels.js';
 import {
   CLIP_BLENDS,
+  CLIP_MASKS,
   CLIP_PLACES,
   CLIP_LAUNCH,
   CLIP_TRIGGERS,
@@ -380,7 +382,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         const blend = el('select');
         blend.id = 'clip-blend-' + (layer + 1);
         blend.setAttribute('aria-label', 'Layer ' + (layer + 1) + ' blend');
-        blend.append(...CLIP_BLENDS.map(([id, label]) => new Option(label, id)));
+        blend.append(...[...CLIP_BLENDS, ...CLIP_MASKS].map(([id, label]) => new Option(label, id)));
         blend.value = settings.blend;
         blend.onchange = () => edit((g) => (g.layers[layer].blend = blend.value));
         const stop = el('button', 'secondary clip-stop', 'Stop');
@@ -548,7 +550,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
     Object.assign(column, { type: 'checkbox', id: 'clip-opt-column', checked: o.column });
     column.onchange = () => set({ column: column.checked });
     const reset = el('button', 'text-button', 'Reset clip settings');
-    reset.onclick = () => set({ ...cleanClipOptions({}) });
+    reset.onclick = () => set({ ...cleanClipOptions({}), fx: [] });
     const grid2 = el('div', 'clip-inspector-grid');
     grid2.append(
       field('Trigger', trig),
@@ -600,7 +602,19 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       };
       marks.append(copy, paste, pasteLayer);
     }
-    inspector.replaceChildren(head, grid2, marks);
+    const clipFx = fxList({ id: 'clip-fx', title: 'Effects on this clip', list: o.fx, notify, onChange: (fx) => set({ fx }) });
+    const layerFx = fxList({
+      id: 'layer-fx',
+      title: 'Effects on layer ' + (layer + 1),
+      list: grid.layers[layer].fx,
+      notify,
+      onChange: (fx) =>
+        edit((g) => {
+          if (fx.length) g.layers[layer].fx = fx;
+          else delete g.layers[layer].fx;
+        }),
+    });
+    inspector.replaceChildren(head, grid2, clipFx, layerFx, marks);
     inspector.hidden = false;
     tick();
   }
