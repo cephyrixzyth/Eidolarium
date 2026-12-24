@@ -43,15 +43,20 @@ async function main() {
       const [file] = await Promise.all([page.waitForEvent('download'), action()]);
       return { name: file.suggestedFilename(), contents: await fs.readFile(await file.path()) };
     }
+    // The browser's own list of loaded files stops at 250, fewer than the studio has.
+    const requested = [];
+    page.on('request', (r) => requested.push(r.url()));
     await page.goto(new URL('#presets', base).href);
     await ready();
     const original = await scene();
     assert(!(await b('refine').isVisible()));
     assert(!(await b('expand').isVisible()));
-    assert.equal(await b('count').innerText(), '3,096 presets');
+    // The number of presets grows with every new bank, so ask the catalogue.
+    const total = await page.evaluate(async () => (await import('./preset-catalog.js')).PRESETS.length);
+    assert.equal(await b('count').innerText(), total.toLocaleString('en') + ' presets');
     assert.equal(await page.locator('.pb-card').count(), 24);
     await b('next').click();
-    assert.equal(await b('page').innerText(), 'Page 2 of 129');
+    assert.equal(await b('page').innerText(), 'Page 2 of ' + Math.ceil(total / 24));
     await b('prev').click();
     await b('random').click();
     await ready();
@@ -99,13 +104,7 @@ async function main() {
     await b('bank').selectOption('echo-forge');
     await ready();
     assert.match(await b('family').innerText(), /Echo Forge/);
-    assert(
-      await page.evaluate(() =>
-        performance
-          .getEntriesByType('resource')
-          .some((r) => r.name.endsWith('/factory-milk-decks.json')),
-      ),
-    );
+    assert(requested.some((url) => url.endsWith('/factory-milk-decks.json')));
     await b('bank').selectOption('harmonic-loom');
     await ready();
     const audioName = await b('title').innerText();
@@ -209,6 +208,11 @@ async function main() {
       );
       assert.deepEqual(example, { layout, cues: count, scenes: count });
     }
+    // A Git copy on Windows serves the chapters with Windows line endings.
+    await page.route('**/docs/projection-app-review.md', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replaceAll('\n', '\r\n') });
+    });
     await page.goto(new URL('manual.html#projection-app-review', base).href);
     await page
       .getByRole('heading', { name: 'Choosing a projection and visual-performance workflow' })

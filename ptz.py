@@ -4,6 +4,7 @@ import itertools
 import socket
 import struct
 import threading
+import time
 
 PORTS = {"udp": 52381, "tcp": 5678}
 ERRORS = {0x01: "The camera did not understand.", 0x02: "The camera did not understand.", 0x03: "The camera is busy.",
@@ -78,6 +79,8 @@ def send(host, command, data, transport="udp", port=None, timeout=1.5):
                 if first:
                     # Starts the camera's own count of our messages again.
                     s.send(struct.pack(">HHI", 0x0200, 1, 0) + b"\x01")
+                    # Some firewalls lose the second of two packets sent back to back.
+                    time.sleep(0.05)
                 s.send(struct.pack(">HHI", 0x0100, len(message), number) + message)
                 while True:
                     reply = s.recv(64)

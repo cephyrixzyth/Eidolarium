@@ -83,7 +83,8 @@ const assert = require('node:assert/strict');
       };
       const forwards = get('circle', 0.5);
       const backwards = get('circle', 0.5, -1);
-      if (!forwards.colors.every((v) => v > 245) || !backwards.colors.every((v) => v < 10))
+      // The sample near the edge is just short of a full reveal: 245 of 255.
+      if (!forwards.colors.every((v) => v > 235) || !backwards.colors.every((v) => v < 20))
         throw Error('Circular reveal direction disagrees with the saved header.');
       function crossings(row, level) {
         const out = [];

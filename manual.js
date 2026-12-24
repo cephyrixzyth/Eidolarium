@@ -73,7 +73,7 @@ async function read() {
   try {
     const res = await fetch('docs/' + id + '.md');
     if (!res.ok) throw Error('The selected chapter could not be read.');
-    const raw = await res.text();
+    const raw = (await res.text()).replaceAll('\r\n', '\n'); // A Git copy on Windows has CRLF
     if (rev !== token) return;
     const body = new DocumentFragment();
     let list;

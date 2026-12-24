@@ -90,7 +90,13 @@ const python = process.env.EIDOLARIUM_PYTHON || 'python3';
     await backup.locator('#standby-banner').waitFor({ state: 'hidden' });
     for (let i = 0; i < 60 && (await light(backup)) < 20; i++) await backup.waitForTimeout(250);
     assert.ok((await light(backup)) >= 20, 'the backup is lit');
-    const state = await (await fetch('http://127.0.0.1:' + (first + 1) + '/api/state')).json();
+    // The browser tells its launcher five times a second at most, so the news can come after the light.
+    let state;
+    for (let i = 0; i < 60; i++) {
+      state = await (await fetch('http://127.0.0.1:' + (first + 1) + '/api/state')).json();
+      if (state.standby === false && state.cueIndex === 2) break;
+      await backup.waitForTimeout(250);
+    }
     assert.equal(state.cueIndex, 2);
     assert.equal(state.standby, false);
     await backup.getByRole('button', { name: 'Stand by again' }).click();

@@ -174,4 +174,4 @@ Shortcuts are ignored while you type in a field.
 
 ## Quick find
 
-Press **Ctrl+K** (**Cmd+K** on a Mac) or **Quick find** in the side rail and type a few letters. One list searches the pages, every keyboard action, every setting, the cues in this show and the scene library; each word you type must match. Use the arrow keys and **Enter**, or click. A page opens, an action runs as if you pressed its key, a cue is taken, a scene goes live with the current fade, and a setting opens Settings filtered to it with the cursor in its field. **Esc** closes the box without doing anything.
+Press **Ctrl+K** (**Cmd+K** on a Mac) or **Quick find** in the side rail and type a few letters. One list searches the pages, their panels, every keyboard action, every setting, the cues in this show and the scene library; each word you type must match. Use the arrow keys and **Enter**, or click. A page or a panel opens, an action runs as if you pressed its key, a cue is taken, a scene goes live with the current fade, and a setting opens Settings filtered to it with the cursor in its field. **Esc** closes the box without doing anything.

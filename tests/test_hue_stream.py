@@ -5,6 +5,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -62,10 +63,28 @@ class StreamTests(unittest.TestCase):
         server = subprocess.Popen([openssl_with_dtls(), "s_server", "-4", "-dtls1_2", "-accept", str(port), "-psk", KEY, "-psk_identity", "app-id", "-nocert",
                                    "-cipher", "PSK-AES128-GCM-SHA256", "-quiet", *options], stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL)
 
+        def type_on():
+            # On Windows s_server answers nothing while its input is a silent pipe.
+            try:
+                while server.poll() is None:
+                    server.stdin.write(b"\n")
+                    server.stdin.flush()
+                    time.sleep(0.01)  # It reads once for each line typed
+            except (OSError, ValueError):
+                pass
+        typing = threading.Thread(target=type_on, daemon=True) if sys.platform == "win32" else None
+        if typing:
+            typing.start()
+
         def stop():
             server.kill()
             server.wait()
-            server.stdin.close()
+            if typing:
+                typing.join()
+            try:
+                server.stdin.close()
+            except OSError:  # Windows, with a line still on its way
+                pass
             out.close()
         self.addCleanup(stop)
         time.sleep(0.4)
