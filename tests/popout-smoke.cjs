@@ -2,6 +2,7 @@
 // stay live, and come back when the window closes. Start
 // `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
@@ -47,6 +48,18 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.click('#clip-panel .popout-toggle');
     const win2 = await popup2;
     await win2.locator('#clip-panel').waitFor();
+    // A Piano clip plays for as long as its slot is held there.
+    const chooser = win2.waitForEvent('filechooser');
+    await win2.locator('#clip-1-1').click();
+    await (await chooser).setFiles(path.join(__dirname, 'fixtures', 'clip-magenta.webm'));
+    await win2.locator('#clip-1-1:not(.empty)').waitFor();
+    await win2.locator('#clip-edit-1-1').click();
+    await win2.locator('#clip-opt-trigger').selectOption('piano');
+    await win2.locator('#clip-1-1').hover();
+    await win2.mouse.down();
+    await win2.locator('#clip-1-1.playing').waitFor();
+    await win2.mouse.up();
+    await win2.locator('#clip-1-1:not(.playing):not(.waiting)').waitFor({ timeout: 5000 });
     await p.click('.popout-placeholder button:has-text("Bring back")');
     await p.locator('#stage-page #clip-panel').waitFor();
     assert.equal(win2.isClosed(), true);

@@ -225,20 +225,53 @@ function waitMedia(video, event, run, errorMessage, signal) {
     }
   });
 }
-export function seekVideo(video, time, signal) {
-  if (signal?.aborted) return Promise.reject(signal.reason);
-  if (!video.seeking && video.readyState >= 2 && Math.abs(video.currentTime - time) < 0.001)
-    return Promise.resolve();
-  return waitMedia(
-    video,
-    'seeked',
-    () => {
-      video.currentTime = time;
-    },
-    'The selected video frame could not be decoded.',
-    signal,
-  );
+export async function seekVideo(video, time, signal) {
+  if (signal?.aborted) throw signal.reason;
+  if (!video.seeking && video.readyState >= 2 && Math.abs(video.currentTime - time) < 0.001) return;
+  const before = frameTime(video);
+  let shown = false;
+  const asked = video.requestVideoFrameCallback?.(() => (shown = true));
+  try {
+    await waitMedia(
+      video,
+      'seeked',
+      () => {
+        video.currentTime = time;
+      },
+      'The selected video frame could not be decoded.',
+      signal,
+    );
+    // Now and then a browser says so a few milliseconds before the new picture can be
+    // drawn, and gives the one before it. The same picture again is no reason to wait long.
+    const since = performance.now();
+    while (frameTime(video) === before && performance.now() - since < (shown ? SHOWN_MS : SAME_PICTURE_MS)) await nextTurn();
+  } finally {
+    if (asked !== undefined) video.cancelVideoFrameCallback(asked);
+  }
 }
+const SAME_PICTURE_MS = 40;
+const SHOWN_MS = 10; // The browser reports a new picture; it can still be the one of the seek before.
+// Which picture of the video would be drawn now, or null where the browser cannot tell.
+function frameTime(video) {
+  try {
+    const frame = new VideoFrame(video);
+    const { timestamp } = frame;
+    frame.close();
+    return timestamp;
+  } catch {
+    return null;
+  }
+}
+// Unlike a timer, this is not slowed down in a hidden page.
+const nextTurn = () =>
+  new Promise((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      done();
+    };
+    port2.postMessage(0);
+  });
 export function openClip(blob) {
   const video = document.createElement('video'),
     url = URL.createObjectURL(blob);
