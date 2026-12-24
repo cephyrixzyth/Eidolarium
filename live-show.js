@@ -47,9 +47,11 @@ export function newClientId(random = globalThis.crypto) {
  * take(show, cueNow, before): puts a combined version in place, or answers false when
  * the show here is no longer the one it was combined with, busy(): true during a drag,
  * uploading(text): whether a clip named in the text is still being copied to the server }.
+ * keepWhenLost: somebody else taking over the editing ends the session here when
+ * changes are unsent, instead of undoing them (machine-edit.js).
  * on: { people(state), status(text), say(message), ended(reason), notice(text), code() }.
  */
-export function createLiveShow({ request, studio, on, wait = (ms) => new Promise((r) => setTimeout(r, ms)), client = newClientId() }) {
+export function createLiveShow({ request, studio, on, keepWhenLost = false, watching = 'This show was shared with you to look at. Your change was undone.', wait = (ms) => new Promise((r) => setTimeout(r, ms)), client = newClientId() }) {
   let show = 0, // the id of the saved show, 0 while not in one
     room = '',
     version = 0,
@@ -127,7 +129,7 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
       timer = setTimeout(() => sendSoon(mark), 500);
       return;
     }
-    if (!people.edit) return undo('This show was shared with you to look at. Your change was undone.');
+    if (!people.edit) return undo(watching);
     try {
       const answer = await request('live/change', { show, client, room, version, ops });
       if (mark !== run) return;
@@ -140,6 +142,7 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
     } catch (e) {
       if (mark !== run) return;
       if (e.status === 409) return; // Somebody was first; their change is on its way and the rest is sent after it.
+      if (keepWhenLost && e.status === 423) return end(e.message);
       if (e.status === 423 || e.status === 403) return undo(e.message + ' Your change was undone.');
       if (e.status === 413 || e.status === 422) return undo(e.message);
       if (e.status === 410 || e.status === 404 || e.status === 401) return; // The listening side deals with it.
@@ -162,6 +165,7 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
 
   function takePeople(answer) {
     if (!answer.members) return;
+    if (keepWhenLost && people.edit && !answer.edit && base && unsent()) return end('Somebody else is editing this show now.');
     seen.people = answer.people;
     people = { ...people, members: answer.members, locks: answer.locks, edit: answer.edit, own: answer.own, trouble: answer.trouble };
     on.people(people);
@@ -229,6 +233,21 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
     takePeople(answer);
     if (unsent()) changed();
   }
+  /** The show here in place of the shared one, as one change. */
+  async function sendAll(mark) {
+    const { show: now } = mine();
+    const ops = Object.keys(now)
+      .filter((k) => k !== 'format' && k !== 'version' && !same(now[k], base.show[k]))
+      .map((k) => ({ p: ['show', k], v: now[k] }));
+    for (const k of Object.keys(base.show)) if (!(k in now)) ops.push({ p: ['show', k], x: 1 });
+    if (!ops.length) return true;
+    while (mark === run && studio.uploading?.(JSON.stringify(ops))) await wait(500);
+    if (mark !== run) return false;
+    const answer = await request('live/change', { show, client, room, version, ops });
+    base = settled = { show: now, code };
+    version = answer.version;
+    return true;
+  }
   function end(reason) {
     if (!show) return;
     show = 0;
@@ -254,8 +273,11 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
     get people() {
       return people;
     },
-    /** Joins the live show that was just opened here from its saved copy. `text` is that copy. */
-    async start(id) {
+    /**
+     * Joins a live show. Its version is opened here, or with `push` the show here
+     * takes its place for everybody, once all its files are there.
+     */
+    async start(id, { push = null } = {}) {
       if (show) await this.leave();
       const mark = ++run;
       show = id;
@@ -268,7 +290,7 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
         seen = { people: 0, said: answer.said };
         people = { members: [], locks: {}, name: answer.name, owner: answer.owner };
         // The version of the room replaces what was open here.
-        if (!(await studio.open(answer.doc.show))) {
+        if (!(await (push ? push(answer) : studio.open(answer.doc.show, answer)))) {
           show = 0;
           run++;
           request('live/leave', { show: id, client }).catch(() => {});
@@ -277,9 +299,13 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
         if (mark !== run) return false;
         base = answer.doc;
         code = { ...base.code };
-        settled = mine();
+        settled = push ? null : mine();
         takePeople(answer);
         on.code();
+        if (push) {
+          void listen(mark); // Files can take longer than the room waits for a silent studio.
+          return await inTurn(() => sendAll(mark));
+        }
       } catch (e) {
         if (mark === run) {
           show = 0;
