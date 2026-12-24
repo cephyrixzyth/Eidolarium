@@ -1,4 +1,5 @@
-// The first-run checklist and the guided tour. Steps tick themselves off when
+// The first-run checklist, and the notes that point at one thing at a time
+// (the walkthrough's stops are in walkthrough.js). Steps tick themselves off when
 // the studio sees them done; progress is kept on this computer.
 import { icon } from './icons.js';
 
@@ -18,18 +19,6 @@ export const STEPS = [
     say: 'Connect a MIDI controller, press Learn beside a control and move a knob. No controller? Any fader here can follow the music instead.' },
 ];
 
-export const TOUR = [
-  { page: 'stage', target: '.monitor', title: 'The program', say: 'This is the picture your audience sees. Everything you do lands here first.' },
-  { page: 'stage', target: '.library', title: 'Looks', say: 'Click a look to put it on the stage. It crossfades from the one before.' },
-  { page: 'stage', target: '#parameters', title: 'Shape it', say: 'These sliders change the look while it plays. Right-click one to animate it or to tie it to the music.' },
-  { page: 'stage', target: '.audio-block', title: 'Sound', say: 'Looks move with the sound you choose here. The internal pulse stands in until you do.' },
-  { page: 'presets', target: '#presets-page', title: 'Preset library', say: 'More than four thousand looks to browse. The preview here is private until you send one to the stage.' },
-  { page: 'cues', target: '#cues-page', title: 'Cue list', say: 'Put looks in order. Press Go to step through them, or let them run on their own times.' },
-  { page: 'mapping', target: '.mp-stage', title: 'Projection', say: 'Drag the corners to fit the picture to a wall, a screen or a box. One output for each projector.' },
-  { page: 'settings', target: '#settings-search', title: 'Settings', say: 'Everything about this computer is here. Type a word to find a setting.' },
-  { page: 'stage', target: '#start-open', title: 'Start here again', say: 'Starter shows, venue layouts, this tour and your checklist are always under Start.' },
-];
-
 /** Which steps are done now, given what the studio reports. */
 export function stepsDone({ audio, outputs = 0, projection, cues = 0, mappings = 0 } = {}) {
   const straight = (o) => o.corners.flat().every((v, i) => Math.abs(v - [0, 0, 1, 0, 1, 1, 0, 1][i]) < 1e-6);
@@ -42,13 +31,16 @@ export function stepsDone({ audio, outputs = 0, projection, cues = 0, mappings =
   };
 }
 
-export function readProgress(storage) {
+export function readProgress(storage, key = FIRST_RUN_KEY) {
   let d = null;
   try {
-    d = JSON.parse(storage.getItem(FIRST_RUN_KEY) || 'null');
+    d = JSON.parse(storage.getItem(key) || 'null');
   } catch {}
   if (!d || typeof d !== 'object') return null;
-  return { open: d.open === true, done: (Array.isArray(d.done) ? d.done : []).filter((id) => STEPS.some((s) => s.id === id)) };
+  const out = { open: d.open === true, done: (Array.isArray(d.done) ? d.done : []).filter((id) => STEPS.some((s) => s.id === id)) };
+  // walk is there once the walkthrough was offered: where it stopped, or nothing.
+  if (d.walk && typeof d.walk === 'object') out.walk = typeof d.walk.tour === 'string' && typeof d.walk.at === 'string' ? { tour: d.walk.tour, at: d.walk.at } : {};
+  return out;
 }
 
 const el = (tag, props = {}, ...kids) => {
@@ -61,14 +53,16 @@ const el = (tag, props = {}, ...kids) => {
 const shown = (node) => !!node && node.getClientRects().length > 0;
 
 // Points at one thing on the page at a time. It does not block the page, so
-// the person can try the control while the note is open.
-export function createGuide({ go }) {
+// the person can try the control while the note is open. scenes opens a window a
+// step happens in: { name: { open(), close(), dialog() } }.
+export function createGuide({ go, scenes = {} }) {
   const ring = el('div', { className: 'guide-ring', hidden: true });
   const note = el('div', { className: 'guide-note', id: 'guide-note', hidden: true, tabIndex: -1 });
   note.setAttribute('role', 'dialog');
   note.setAttribute('aria-labelledby', 'guide-title');
+  note.setAttribute('aria-describedby', 'guide-say');
   document.body.append(ring, note);
-  let steps = [], at = 0, timer = 0, back = null, run = 0;
+  let steps = [], at = 0, timer = 0, back = null, run = 0, scene = '', onStep = null, onEnd = null;
 
   function place() {
     const step = steps[at];
@@ -102,20 +96,36 @@ export function createGuide({ go }) {
     note.style.left = x / zoom + 'px';
     note.style.top = y / zoom + 'px';
   }
+  // Opens the window a step needs and closes the one before it.
+  function setScene(name) {
+    if (name === scene) return;
+    const old = scene;
+    scene = name;
+    // A modal window hides everything outside it, so the note moves inside.
+    if (!name) document.body.append(ring, note);
+    if (old && scenes[old]?.dialog() !== scenes[name]?.dialog()) scenes[old]?.close();
+    if (!name) return;
+    scenes[name].open();
+    scenes[name].dialog().append(ring, note);
+  }
+  const nextPart = () => steps.findIndex((s, i) => i > at && s.part !== steps[at].part);
   function draw() {
     const step = steps[at], many = steps.length > 1;
     const title = el('strong', { id: 'guide-title', textContent: step.title });
-    const next = el('button', { type: 'button', className: 'primary', textContent: at < steps.length - 1 ? 'Next' : 'Done', onclick: () => (at < steps.length - 1 ? move(1) : stop()) });
+    const next = el('button', { type: 'button', className: 'primary', textContent: at < steps.length - 1 ? 'Next' : 'Done', onclick: () => move(1) });
+    const skip = step.part ? nextPart() : -1;
     const target = document.querySelector(step.target);
     const hiddenNow = !shown(target);
     note.replaceChildren(
+      ...(step.part ? [el('small', { className: 'guide-part', textContent: step.part })] : []),
       title,
-      el('p', { textContent: step.say }),
+      el('p', { id: 'guide-say', textContent: step.say }),
       ...(hiddenNow ? [el('p', { className: 'guide-hidden', textContent: 'It is hidden right now. Switch to the Full view, or show it from the Layout menu.' })] : []),
       el('div', { className: 'guide-foot' },
         el('small', { textContent: many ? at + 1 + ' of ' + steps.length : '' }),
+        ...(many && at < steps.length - 1 ? [el('button', { type: 'button', className: 'text-button', textContent: 'End tour', onclick: () => stop() })] : []),
+        ...(skip > 0 ? [el('button', { type: 'button', className: 'text-button', textContent: 'Skip part', title: 'Go on to ' + steps[skip].part, onclick: () => move(skip - at) })] : []),
         ...(many && at ? [el('button', { type: 'button', className: 'secondary', textContent: 'Back', onclick: () => move(-1) })] : []),
-        ...(many && at < steps.length - 1 ? [el('button', { type: 'button', className: 'text-button', textContent: 'End tour', onclick: stop })] : []),
         next),
     );
     note.hidden = false;
@@ -123,47 +133,85 @@ export function createGuide({ go }) {
     place();
     next.focus({ preventScroll: true });
   }
+  // Goes d stops on. A stop of a tour that is not on show (the Simple view, a
+  // panel put away) is passed over; a step asked for by itself says it is hidden.
   async function move(d) {
-    at += d;
-    const mine = ++run;
-    await go(steps[at].page);
-    if (mine === run && steps.length) draw();
+    const mine = ++run, was = at, way = d < 0 ? -1 : 1;
+    let to = at + d;
+    for (;;) {
+      if (to >= steps.length) return stop(true);
+      if (to < 0) {
+        to = was;
+        break;
+      }
+      await visit(steps[to]);
+      if (mine !== run) return;
+      if (steps.length === 1 || shown(document.querySelector(steps[to].target))) break;
+      to += way;
+    }
+    if (to === was && d) {
+      await visit(steps[to]);
+      if (mine !== run) return;
+    }
+    at = to;
+    onStep?.(steps[at]);
+    draw();
   }
-  function start(list) {
-    if (!steps.length) back = document.activeElement;
+  async function visit(step) {
+    if (!step.scene) setScene('');
+    await go(step.page);
+    if (step.scene && steps.includes(step)) setScene(step.scene);
+  }
+  function start(list, { from = 0, onStep: each = null, onEnd: end = null } = {}) {
+    if (steps.length) stop();
+    back = document.activeElement;
     steps = list;
-    at = 0;
+    at = from;
+    onStep = each;
+    onEnd = end;
     clearInterval(timer);
     // Panels above the target open and close while the note is up.
-    timer = setInterval(place, 250);
+    timer = setInterval(() => {
+      // Its window was closed by hand: that ends the tour.
+      if (scene && !scenes[scene].dialog().open) stop();
+      else if (!note.hidden) place();
+    }, 250);
     return move(0);
   }
-  function stop() {
+  function stop(finished = false) {
+    const ended = onEnd;
     run++;
     steps = [];
+    onStep = onEnd = null;
     clearInterval(timer);
     ring.hidden = note.hidden = true;
+    setScene('');
     if (back?.isConnected && shown(back)) back.focus({ preventScroll: true });
     back = null;
+    ended?.(finished);
   }
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !steps.length || document.querySelector('dialog[open]')) return;
+    if (e.key !== 'Escape' || !steps.length) return;
+    // Another window is open over the note: Escape is for that one.
+    const open = document.querySelector('dialog[open]');
+    if (open && !open.contains(note)) return;
     e.preventDefault();
     e.stopPropagation();
     stop();
   }, true);
-  addEventListener('scroll', () => steps.length && place(), { capture: true, passive: true });
-  addEventListener('resize', () => steps.length && place());
+  addEventListener('scroll', () => !note.hidden && place(), { capture: true, passive: true });
+  addEventListener('resize', () => !note.hidden && place());
   return { start, stop, get running() { return steps.length > 0; } };
 }
 
 // host: where the strip sits on the Live stage. status() reports for stepsDone.
-export function mountFirstRun({ host, storage = localStorage, fresh, status, guide, openStart, notify }) {
-  let progress = readProgress(storage) || { open: !!fresh, done: [] };
+// key is where progress is kept: one for each person when the server has sign-in.
+export function mountFirstRun({ host, storage = localStorage, key = FIRST_RUN_KEY, fresh, status, guide, openStart, openTour, notify }) {
+  let progress = readProgress(storage, key) || { open: !!fresh, done: [] };
   const lists = new Set();
   const save = () => {
     try {
-      storage.setItem(FIRST_RUN_KEY, JSON.stringify(progress));
+      storage.setItem(key, JSON.stringify(progress));
     } catch {}
   };
   function sync() {
@@ -194,7 +242,7 @@ export function mountFirstRun({ host, storage = localStorage, fresh, status, gui
           el('strong', { textContent: 'Getting started' }),
           el('small', { id: 'first-progress', textContent: progress.done.length + ' of ' + STEPS.length + ' done' }),
           el('button', { type: 'button', className: 'secondary', textContent: 'Open a starter show…', onclick: openStart }),
-          el('button', { type: 'button', className: 'text-button', textContent: 'Take the tour', onclick: () => guide.start(TOUR) }),
+          el('button', { type: 'button', className: 'text-button', textContent: 'Take the tour', onclick: openTour }),
           el('button', { type: 'button', className: 'text-button', id: 'first-hide', textContent: 'Hide', title: 'Hide this checklist. It stays available under Start.', onclick: () => setOpen(false) })),
         list());
     } else host.replaceChildren();
@@ -214,6 +262,13 @@ export function mountFirstRun({ host, storage = localStorage, fresh, status, gui
   return {
     list, setOpen, sync,
     get open() { return progress.open; },
+    // How far the walkthrough got; walkSeen once it was offered or taken.
+    get walk() { return progress.walk || {}; },
+    get walkSeen() { return !!progress.walk; },
+    setWalk(walk) {
+      progress = { ...progress, walk };
+      save();
+    },
     count: () => progress.done.length,
     watch(fn) {
       lists.add(fn);

@@ -75,7 +75,8 @@ import { mountVenue } from './venue-page.js';
 import { defaultVenue, usesVenue } from './venue-model.js';
 import { enhanceControls } from './param-controls.js';
 import { createControlHistory, labelOf } from './control-history.js';
-import { createGuide, mountFirstRun } from './first-run.js';
+import { FIRST_RUN_KEY, createGuide, mountFirstRun } from './first-run.js';
+import { mountWalkthrough } from './walkthrough.js';
 import { mountHelpLine } from './help-line.js';
 import { mountStartWindow } from './start-window.js';
 import { STARTERS, blankShow, starterShow } from './starter-shows.js';
@@ -247,6 +248,7 @@ const state = {
 };
 let account = null; // My shows (account.js), once somebody is signed in
 let accountReady = Promise.resolve(null);
+const joining = /^#join=/.test(location.hash); // Following somebody's link to a show
 let planUi = null,
   venueUi = null;
 let notesUi = null;
@@ -1211,6 +1213,11 @@ async function openShow(raw, rev, recovery = null) {
     if (!confirm(message + ' Replace it anyway? Choose Cancel, then Export show, to keep it.'))
       return false;
   }
+  // Another show opened here is not a change to the show that is edited together.
+  if (account?.live.active && !account.live.joining) {
+    await account.live.leave();
+    if (rev !== showRevision) return false;
+  }
   applyShow(show);
   autosave.touch();
   const result = persist(
@@ -1632,11 +1639,11 @@ function filename() {
       .slice(0, 72) || 'Studio session'
   );
 }
-function create(scene, size, c) {
+function create(scene, size, c, pixels = scaledSize(FORMATS[size], hud ? hud.scale : 1)) {
   const owner = {};
   buildingDeck = owner;
   try {
-    const deck = makeDeck(scene, scaledSize(FORMATS[size], hud ? hud.scale : 1), c,
+    const deck = makeDeck(scene, pixels, c,
       () => perf?.macros().map((macro) => macro.value), () => liveParams.forScene(scene));
     deck.glOwner = owner;
     try {
@@ -3395,7 +3402,7 @@ async function openItemLink() {
   }
 }
 // The Start window, the first-run checklist and the tour.
-let startWindow = null, firstRun = null, freshStudio = false;
+let startWindow = null, firstRun = null, walkthrough = null, freshStudio = false;
 function mountStart(revisions, revisionsUi, restoreRevision) {
   const guide = createGuide({
     go(page) {
@@ -3405,6 +3412,18 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
         location.hash = '#' + page;
       });
     },
+    // My shows, and the people in it for an administrator.
+    scenes: Object.fromEntries(['shows', 'people'].map((name) => [name, {
+      dialog: () => account.dialog,
+      open() {
+        account.open();
+        account.showPeople(name === 'people');
+      },
+      close() {
+        account.showPeople(false);
+        account.dialog.close();
+      },
+    }])),
   });
   // The three cues a new studio comes with are not the person's own.
   const givenCues = freshStudio ? JSON.stringify(state.cues) : '';
@@ -3412,10 +3431,12 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
   perf?.onBindings((list) => (boundControls = list.length));
   firstRun = mountFirstRun({
     host: $('first-run-host'),
+    key: personalKey(FIRST_RUN_KEY),
     fresh: freshStudio,
     guide,
     notify,
     openStart: () => startWindow.open('starters'),
+    openTour: () => walkthrough.open(),
     status: () => ({
       audio: $('audio-source').value,
       outputs: projection.getSummary().open + (remote?.getConnectedCount() || 0) + (local?.presenting ? 1 : 0),
@@ -3423,6 +3444,13 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
       cues: JSON.stringify(state.cues) === givenCues ? 0 : state.cues.length,
       mappings: boundControls + (midi?.mappingCount || 0),
     }),
+  });
+  walkthrough = mountWalkthrough({
+    guide,
+    progress: firstRun,
+    notify,
+    name: () => account?.user.name || '',
+    who: () => ({ signedIn: !!account, admin: !!account?.user.admin, owner: !signedInName(), bridge: bridge.available, simple: settings.get('ui.depth') === 'simple' }),
   });
   // The show that makes way is also kept as a checkpoint, so it is under Recent shows.
   const keepCurrent = async () => {
@@ -3439,7 +3467,7 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
     settings,
     revisions,
     notify,
-    guide,
+    openTour: () => walkthrough.open(),
     firstRun,
     showName: () => $('show-name').value.trim() || 'Studio session',
     hasPrevious: () => !$('recover').hidden,
@@ -3485,6 +3513,13 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
   venues.title = 'Start from a mapping for a festival, club, arena, immersive room, stacked cubes or a building front';
   venues.onclick = () => startWindow.open('venues');
   $('mapping-page').querySelector('.mp-layout-fields')?.append(venues);
+}
+// Waits for the account: the welcome differs for an administrator, and somebody
+// whose show just came over from another browser is not new here.
+async function welcome(accountShow) {
+  const before = showRevision;
+  await accountShow;
+  if (showRevision === before && !document.getElementById('work-sync-bar') && !document.querySelector('dialog[open]') && cueIndex < 0) walkthrough.open({ welcome: true });
 }
 // What the help line knows beyond a control's own label.
 const HELP_KEYS = { '#blackout': 'blackout', '#play': 'togglePlay', '#still': 'still', '#cue-next': 'nextCue', '#cue-cut': 'cutCue', '#cue-back': 'prevCue', '#open-output': 'openOutput' };
@@ -4934,12 +4969,13 @@ async function start() {
       dirty = true;
     },
     catalog,
-    makeDeck: (id, controls) => create(sceneById(id), state.resolution, controls || DEFAULTS),
+    // As large as the program is now, which can differ from the scale that the next scene gets.
+    makeDeck: (id, controls) => create(sceneById(id), state.resolution, controls || DEFAULTS, [preview.width, preview.height]),
     // Deck B goes live as it is: the running deck is handed over, not rebuilt.
     takeScene(id, deck = null, controls = DEFAULTS) {
       const scene = sceneById(id);
       if (!scene) throw new Error('That scene is no longer in this show.');
-      const fits = deck && deck.canvas.width === FORMATS[state.resolution][0] && deck.canvas.height === FORMATS[state.resolution][1];
+      const fits = deck && deck.canvas.width === preview.width && deck.canvas.height === preview.height;
       if (deck && !fits) deck.dispose();
       selectScene(scene, controls, 0, undefined, fits ? deck : null);
       stopSequence();
@@ -4987,6 +5023,7 @@ async function start() {
       dirty = true;
     },
     getMapping: () => projection.serialize(),
+    getStage: () => projection.stage(),
     showFade: () => state.fade,
     getInfo: () => ({
       scene: sceneById(state.scene)?.name || '',
@@ -5305,13 +5342,16 @@ async function start() {
     cuePanel.querySelector('.panel-title').append(pop);
   }
   // A show opened by a link is not this person's work, so it is not copied either.
-  if (!link && !boot.safe) void accountReady.then(() => account?.sync.start({ mayOpen: !resumed && cueIndex < 0 && !presence.others() }));
+  const accountShow = link || boot.safe ? accountReady : accountReady.then(() => account?.sync.start({ mayOpen: !resumed && cueIndex < 0 && !presence.others() }));
   if (link) await followLink(link).catch((e) => notify('The link could not be followed. ' + e.message));
   if (isLookLink(location.hash)) openLookLink();
   else if (isItemLink(location.hash)) openItemLink();
   // Never over a running show: a crash recovery, a link, a start-up cue or a second tab.
-  if (settings.get('startup.window') === 'always' && !resumed && !link && !boot.safe && cueIndex < 0 && !isLookLink(location.hash) && !isItemLink(location.hash) && !presence.others())
-    startWindow.open();
+  const quietStart = !resumed && !link && !boot.safe && cueIndex < 0 && !isLookLink(location.hash) && !isItemLink(location.hash) && !joining && !presence.others();
+  // The first time somebody is here they are offered the walkthrough. A browser
+  // run by a script has nobody to welcome.
+  if (quietStart && freshStudio && !walkthrough.seen && !navigator.webdriver) void welcome(accountShow);
+  else if (quietStart && settings.get('startup.window') === 'always') startWindow.open();
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
 }
@@ -5393,6 +5433,7 @@ function quickFindEntries() {
   const actions = KEY_ACTIONS.map(([id, label]) => ({ kind: 'action', label, weight: 1, run: () => local.run(id) }));
   actions.push({ kind: 'action', label: 'Shared library', search: 'community looks shows templates server share download', weight: 1, run: () => setTimeout(() => libraryWindow?.open()) });
   actions.push({ kind: 'action', label: 'Start window', search: 'starter example recent blank show venue layout tour checklist', weight: 1, run: () => setTimeout(() => startWindow?.open()) });
+  actions.push({ kind: 'action', label: 'Walkthrough', search: 'tour tutorial guide help welcome administrator', weight: 1, run: () => setTimeout(() => walkthrough?.open()) });
   const settingsRows = SETTING_SECTIONS.flatMap((section) =>
     section.items
       .filter((item) => item.type !== 'hidden')

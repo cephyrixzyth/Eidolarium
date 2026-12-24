@@ -52,8 +52,12 @@ function fakeServer(show = start()) {
       if (body.version !== s.version) throw fail(409);
       if (s.locks.cues && s.locks.cues !== body.client && body.ops.some((o) => o.p[1] === 'cues')) throw fail(423, 'Held.');
       s.doc = applyOps(s.doc, structuredClone(body.ops));
-      s.log.push({ version: ++s.version, ops: structuredClone(body.ops) });
+      s.log.push({ version: ++s.version, from: body.client, ops: structuredClone(body.ops) });
       bump();
+      if (s.loseAnswer) {
+        s.loseAnswer = false;
+        throw new Error('The connection was lost.');
+      }
       return { version: s.version };
     }
     if (path === 'live/leave') s.members.delete(body.client);
@@ -67,8 +71,13 @@ function person(server, name, { edit = true, refuse = false } = {}) {
     request: server.request(name, edit),
     studio: {
       show: () => p.show,
-      open: async (show) => ((p.show = structuredClone(show)), true),
+      open: async (show) => {
+        await later(p.slow || 0);
+        p.show = structuredClone(show);
+        return true;
+      },
       async take(show, cueNow) {
+        await p.while?.();
         if (refuse) throw new Error('too new');
         p.cueAt = cueNow(p.cueAt);
         p.show = structuredClone(show);
@@ -190,4 +199,71 @@ test('the caret stays with its word', () => {
   assert.equal(codeShare.freeName('ana'), 'ana 2');
   codeShare.attach(null);
   assert.equal(codeShare.active, false);
+});
+
+test('a change whose answer was lost is not taken in twice', async () => {
+  const server = fakeServer(),
+    ana = person(server, 'ana');
+  await ana.live.start(1);
+  ana.live.writeText('t', 'abc');
+  await until(() => server.doc.code.t === 'abc');
+  server.loseAnswer = true;
+  ana.live.writeText('t', 'abXc');
+  ana.edit((s) => s.cues.push(cue('new')));
+  await until(() => server.doc.show.cues.length === 3, 'the change');
+  await later(100);
+  ana.edit((s) => (s.fade = 7));
+  await until(() => server.doc.show.fade === 7, 'the next change');
+  assert.equal(server.doc.show.cues.length, 3);
+  assert.equal(server.doc.code.t, 'abXc');
+  assert.equal(ana.ended, null);
+  await ana.live.leave();
+});
+
+test('a look that was refused leaves the screen, not the session', () => {
+  const shared = { ...start(), assets: [{ id: 'user-1' }] };
+  assert.equal(toOwn(shared, { scene: 'user-1', controls: {} }).scene, 'user-1');
+  assert.equal(toOwn(shared, { scene: 'user-2', controls: {} }).scene, 'a');
+});
+
+test('moving something while the show opens does not end the session', async () => {
+  const server = fakeServer(),
+    ana = person(server, 'ana');
+  ana.slow = 400;
+  const joined = ana.live.start(1);
+  await later(30);
+  assert.equal(ana.live.joining, true);
+  ana.live.changed();
+  assert.equal(await joined, true);
+  assert.equal(ana.live.joining, false);
+  ana.edit((s) => (s.fade = 5));
+  await until(() => server.doc.show.fade === 5);
+  assert.equal(ana.ended, null);
+  await ana.live.leave();
+});
+
+test('typing while the changes of the others are read is kept, and texts survive a restart of the server', async () => {
+  const server = fakeServer(),
+    ana = person(server, 'ana'),
+    ben = person(server, 'ben');
+  await ana.live.start(1);
+  ana.live.writeText('t', 'hello');
+  await until(() => server.doc.code.t === 'hello');
+  await ben.live.start(1);
+  ana.while = async () => {
+    ana.while = null;
+    ana.live.writeText('t', 'hello world');
+    await later(20);
+  };
+  ben.edit((s) => (s.fade = 8));
+  await until(() => server.doc.code.t === 'hello world', 'the typed words');
+  assert.equal(ana.live.texts().t, 'hello world');
+  await until(() => ben.live.texts().t === 'hello world');
+  server.restart();
+  await until(() => server.doc.code.t === 'hello world', 'the text in the new room');
+  await later(100);
+  assert.equal(server.doc.code.t, 'hello world');
+  assert.equal(ben.live.texts().t, 'hello world');
+  await ana.live.leave();
+  await ben.live.leave();
 });
