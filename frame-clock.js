@@ -3,7 +3,9 @@
 // another window, or covered by a full-screen projector window on the same
 // display), animation frames stop, so a worker timer takes over: projector
 // windows, recording and network outputs keep receiving frames.
-const WORKER = `let timer=0;onmessage=(e)=>{clearInterval(timer);if(e.data>0)timer=setInterval(()=>postMessage(0),1000/e.data)}`;
+// The timer waits until a frame is done before it asks for the next one. Otherwise a
+// slow computer falls ever further behind, and clicks and commands wait in that queue.
+const WORKER = `let timer=0,busy=false;onmessage=(e)=>{busy=false;if(e.data==='done')return;clearInterval(timer);if(e.data>0)timer=setInterval(()=>{if(busy)return;busy=true;postMessage(0)},1000/e.data)}`;
 
 export function createFrameClock(tick, { hiddenFps = 60, doc = globalThis.document, enabled = () => true } = {}) {
   let running = false,
@@ -28,10 +30,14 @@ export function createFrameClock(tick, { hiddenFps = 60, doc = globalThis.docume
         url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
         worker = new Worker(url);
         worker.onmessage = () => {
-          if (!running || !doc.hidden || !enabled()) return;
-          hiddenTicks++;
-          last = performance.now();
-          tick(performance.now());
+          try {
+            if (!running || !doc.hidden || !enabled()) return;
+            hiddenTicks++;
+            last = performance.now();
+            tick(last);
+          } finally {
+            worker?.postMessage('done');
+          }
         };
       }
       worker.postMessage(hiddenFps);
