@@ -225,13 +225,15 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
         b.onpointerdown = (e) => {
           if (e.button !== 0) return;
           // Starting the clip draws the grid anew, so the release is not heard on this button.
+          // In a window of its own the panel gets the release there.
           const id = e.pointerId,
+            view = b.ownerDocument.defaultView,
             up = (u) => {
               if (u.pointerId !== id) return;
-              for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, up, true);
+              for (const type of ['pointerup', 'pointercancel']) view.removeEventListener(type, up, true);
               player.release(layer, slot);
             };
-          for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, up, true);
+          for (const type of ['pointerup', 'pointercancel']) view.addEventListener(type, up, true);
           player.trigger(getGrid(), layer, slot);
         };
       }
