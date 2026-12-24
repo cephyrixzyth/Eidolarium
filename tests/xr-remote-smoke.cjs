@@ -103,6 +103,14 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     await r.evaluate(() => window.xr.tap(window.xr.onBoard([0.88, 1 - 8.5 / 11])));
     await cornerAt([0, 0]);
     assert.deepEqual((await corner()).map(Math.round), [0, 0]);
+    // A new surface, its corners tapped on the panel's own picture.
+    await r.evaluate(async () => {
+      const { tap, onBoard, boardUv } = window.xr;
+      await tap(onBoard([0.3, 1 - 8.5 / 11]));
+      for (const at of [[0.3, 0.3], [0.7, 0.3], [0.8, 0.6], [0.5, 0.8], [0.2, 0.6], [0.3, 0.3]]) await tap(onBoard(boardUv(at)));
+    });
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).projection.outputs[0].surfaces?.[0]?.path?.length === 5, null, { polling: 100 });
+    if (shots) await r.screenshot({ path: path.join(shots, 'remote-traced.png') });
     await leave(r, 'AR');
     assert.deepEqual(errors, []);
     console.log('Remote headset: took a cue, marked the wall without hit tests, moved a corner of the studio on the other page and undid it.');

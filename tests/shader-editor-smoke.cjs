@@ -100,6 +100,13 @@ void main(void) {
     await s('source').fill(counting('0.0'));
     await s('apply').click();
     await settled();
+    // The preview starts over every 12 seconds, and a trail with it. Begin again now,
+    // so that it does not happen while the trail is being looked at.
+    await w('scrub').evaluate((n) => {
+      n.value = 0;
+      n.dispatchEvent(new Event('input'));
+    });
+    await w('play').click();
     await p.waitForFunction(() => {
       const c = document.querySelector('[data-w="canvas"]');
       const one = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');

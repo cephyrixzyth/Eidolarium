@@ -77,6 +77,29 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     assert.match(await p.locator('#venue-inspector').innerText(), /holds the whole beam/);
     await p.locator('#venue-undo').click();
 
+    // Copies follow the one they came from, and can be made separate.
+    const all = async () => (await savedShow(p)).venue.objects;
+    await pick('LED wall 1');
+    const alone = (await all()).length;
+    await p.locator('details:has(#venue-effector-add)').evaluate((d) => void (d.open = true));
+    await p.locator('#venue-effector-add').selectOption('mirror-x');
+    assert.equal((await all()).length, alone, 'a copy is no object of its own');
+    await shot('venue-copies');
+    await p.locator('#venue-bake').click();
+    assert.equal((await all()).length, alone + 1);
+    await p.locator('#venue-undo').click();
+    await p.locator('#venue-undo').click();
+
+    // A real projector from the catalogue, with where its figures come from.
+    await pick('Projector 1');
+    await p.locator('.venue-catalogue').evaluate((d) => void (d.open = true));
+    await p.getByLabel('Search the catalogue').fill('PT-RQ25K');
+    const model = p.locator('.venue-model-row').first();
+    assert.match(await model.locator('a').getAttribute('href'), /^https:\/\/[^/]*panasonic/);
+    await model.locator('button').click();
+    assert.ok((await all()).find((o) => o.name === 'Projector 1').lumens >= 18000);
+    await p.locator('#venue-undo').click();
+
     // Drag in the top view.
     await p.locator('#venue-look-top').click();
     await pick('LED wall 1');
@@ -135,6 +158,49 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     const more = await file(() => p.locator('#venue-pdf').click());
     assert.match(more.data.toString('latin1'), /\/Count 8/);
     assert.ok(more.data.toString('latin1').includes('(Load in at 8) Tj'));
+    assert.ok(more.data.toString('latin1').includes('(LED wall 1) Tj'), 'names in the pictures are text');
+
+    // The page editor: the pages become the user's own, to move, fill and undo.
+    await p.locator('#venue-study-edit').click();
+    const sheet = p.locator('#study-sheet'), item = (n) => sheet.locator('[data-item="' + n + '"]');
+    await item(0).locator('image').waitFor();
+    assert.equal(await p.locator('.paper-list li').count(), 8);
+    const own = async () => (await savedShow(p)).venue.study.custom;
+    const page = await sheet.boundingBox(), mm = page.width / 297;
+    await p.mouse.move(page.x + 100 * mm, page.y + 80 * mm);
+    await p.mouse.down();
+    await p.mouse.move(page.x + 130 * mm, page.y + 90 * mm, { steps: 4 });
+    await p.mouse.up();
+    let first = (await own())[0].items[0];
+    assert.ok(Math.abs(first.x - 45) <= 1.6 && Math.abs(first.y - 38) <= 1.6, 'dragged: ' + JSON.stringify(first));
+    await p.keyboard.press('ArrowRight');
+    assert.ok(Math.abs((await own())[0].items[0].x - first.x - 1) < 0.01, 'an arrow key moves it');
+    await p.keyboard.press('Control+z');
+    await p.keyboard.press('Control+z');
+    first = (await own())[0].items[0];
+    assert.deepEqual([first.x, first.y], [15, 28]);
+    await p.locator('#study-add-text').click();
+    await p.locator('#study-text').fill('For {project}: Зал и сцена, 舞台');
+    await p.locator('#study-text').press('Tab');
+    await p.locator('#study-add-page').selectOption('empty');
+    await p.locator('#study-add-image').waitFor();
+    const dot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await p.locator('#study-image-file').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: dot });
+    await item(0).waitFor();
+    assert.equal((await own())[1].items[0].kind, 'image');
+    await p.locator('.paper-list button').first().click();
+    await item(0).locator('image').waitFor();
+    await shot('venue-study-editor');
+    const mine = await file(() => p.locator('#study-make').click());
+    const words = mine.data.toString('latin1');
+    assert.match(words, /\/Count 9 /);
+    assert.match(words, /<0417>/, 'Cyrillic keeps its meaning');
+    assert.ok(words.includes('(For Winter hall: ) Tj'));
+    if (shots) fs.writeFileSync(path.join(shots, 'venue-study-own.pdf'), mine.data);
+    await p.locator('#study-automatic').click();
+    assert.equal(await own(), null);
+    await p.locator('#venue-undo').click();
+    assert.equal((await own()).length, 9);
 
     // A flythrough.
     await fold('venue-fly');

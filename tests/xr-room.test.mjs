@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { layoutConfig, unitQuad } from '../projection.js';
-import { mappingTargets, movedPoint } from '../mapping-points.js';
+import { mappingTargets, movedPoint, tracedSurface } from '../mapping-points.js';
 import { newSurface } from '../surfaces.js';
 import { createGripPinch } from '../xr-hands.js';
-import { boardPoint, boardUv, draggedPoint, mapStatus, mapTarget, stepShape } from '../xr-map-board.js';
+import { boardPoint, boardUv, draggedPoint, mapStatus, mapTarget, stepShape, tracePoint } from '../xr-map-board.js';
 import { createLatest, remoteWorkspace } from '../xr-remote.js';
 import {
   apply, besidePanel, cleanRoom, clockwise, litWall, nearestHandle, panelFromAnchor, panelOnSurface, panelToAnchor,
@@ -112,12 +112,31 @@ test('the mapping panel finds its buttons and the point under a ray', () => {
   assert.deepEqual(mapTarget(boardUv([0.5, 0.5]), points), {});
   assert.deepEqual(mapTarget([0.1, 0.99], points), { tool: 'Previous output' });
   assert.deepEqual(mapTarget([0.9, 1 - 1.5 / 11], points), { tool: 'Next shape' });
-  assert.deepEqual([0.1, 0.4, 0.6, 0.9].map((u) => mapTarget([u, 1 - 8.5 / 11]).tool), ['Mark', 'Grid', 'Fine', 'Undo']);
+  assert.deepEqual([0.1, 0.3, 0.5, 0.7, 0.9].map((u) => mapTarget([u, 1 - 8.5 / 11]).tool), ['Mark', 'Trace', 'Grid', 'Fine', 'Undo']);
   assert.deepEqual(mapTarget([0.5, 0.01]), { tool: 'Done' });
   assert.equal(stepShape(3, 0, -1), 2);
   close(draggedPoint([0.5, 0.5], [0.52, 0.5], [0.62, 0.4], false), [0.6, 0.4]);
   close(draggedPoint([0.5, 0.5], [0.52, 0.5], [0.62, 0.4], true), [0.52, 0.48], 'fine');
   assert.match(mapStatus({ marks: 1 }), /top right.*2 of 4/);
+});
+
+test('tracing: corners on the picture, closing on the first, and a surface of them', () => {
+  close(mapTarget(boardUv([0.4, 0.6]), null).trace, [0.4, 0.6]);
+  const all = [[0.2, 0.2], [0.6, 0.2], [0.6, 0.5]].reduce((points, p) => tracePoint(points, p).points, []);
+  assert.equal(all.length, 3);
+  assert.equal(tracePoint(all, [0.21, 0.19]).closed, true);
+  assert.equal(tracePoint(all, [1.4, 0.5]).points, all, 'off the output is no corner');
+  assert.deepEqual(tracePoint([], [1.02, 0.5]).points, [[1, 0.5]]);
+  const output = layoutConfig().outputs[0];
+  output.corners = [[0.1, 0.1], [0.9, 0], [1, 1], [0, 0.8]];
+  // Four corners in any order round, from any corner.
+  const quad = [[0.6, 0.6], [0.6, 0.3], [0.3, 0.3], [0.3, 0.6]], next = { ...output, ...tracedSurface(output, quad) };
+  assert.equal(next.surfaces[0].shape, 'quad');
+  mappingTargets(next)[1].points.forEach((p, i) => close(p, [[0.3, 0.3], [0.6, 0.3], [0.6, 0.6], [0.3, 0.6]][i]));
+  const five = tracedSurface(next, [[0.3, 0.3], [0.5, 0.2], [0.6, 0.4], [0.5, 0.35], [0.4, 0.6]]).surfaces;
+  assert.deepEqual([five.length, five[1].shape, five[1].path.length], [2, 'path', 5]);
+  assert.equal(tracedSurface(output, [[0.3, 0.3], [0.4, 0.4], [0.5, 0.5]]), null, 'a line is no surface');
+  assert.equal(tracedSurface({ ...output, model: {} }, quad), null);
 });
 
 test('output corners and surface points move by number, in output positions', () => {

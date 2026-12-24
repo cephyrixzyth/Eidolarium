@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultPlan, projectorImage } from '../plan-model.js';
 import * as M from '../venue-model.js';
+import { asModel, MODELS } from '../projector-models.js';
+import { bakeCopies } from '../venue-array.js';
 import { buildList, legendOf, cellColour, standardView } from '../venue-scene.js';
 import { viewPoint, viewRay, orbitCamera, viewMatrix, packList, unpackList } from '../venue-view.js';
 import fs from 'node:fs';
-import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines, wrapText } from '../venue-files.js';
+import { breakText, packRuns, runsOf, textWidth, winText } from '../pdf-text.js';
+import { automaticPages, cleanStudyPages, layPage, newItem, snapBox, splitText, STUDY_LIMITS } from '../venue-study.js';
+import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines } from '../venue-files.js';
 import { CATALOGUE, readOwn, searchCatalogue, figuresOf } from '../projector-catalogue.js';
 import { sealRoom, snapshotPage } from '../venue-snapshot.js';
 
@@ -339,6 +343,20 @@ test('the catalogue: every row is usable, filters work, bad own rows are dropped
   assert.deepEqual(readOwn('{'), []);
 });
 
+test('real projectors: complete, sourced and fitted with a lens that suits', () => {
+  for (const r of MODELS) {
+    assert.match(r.source, /^https:\/\//, r.name);
+    for (const [low, high] of r.lenses) assert.ok(low <= high && low >= 0.1);
+    for (const key of ['lumens', 'pxW', 'pxH', 'bodyW', 'bodyH', 'bodyD', 'weight', 'power', 'shiftUp']) assert.ok(Number.isFinite(r.figures[key]), r.name + ' ' + key);
+    r.lenses.forEach((_, i) => M.validateVenue({ ...M.defaultVenue(), objects: [asModel(M.newThing('projector'), r, i)] }));
+  }
+  assert.equal(new Set(MODELS.map((r) => r.brand + r.name)).size, MODELS.length);
+  const epson = MODELS.find((r) => r.name === 'EB-PU2220B'), o = asModel({ ...M.newThing('projector'), throw: 3, shiftV: 0.9 }, epson);
+  assert.deepEqual([o.throwMin, o.throwMax, o.throw, o.shiftV], [2.42, 3.71, 3, 0.6]);
+  assert.equal(asModel({ ...M.newThing('projector'), throw: 12 }, epson).throw, 7.41);
+  assert.equal(searchCatalogue(CATALOGUE, { words: 'epson pu2220' }).length, 1);
+});
+
 test('the client page holds the room, and a password hides it', async () => {
   const room = { title: { project: 'Gala' }, modes: [] };
   const open = snapshotPage(await sealRoom(room), 'export const a = "</script>";', '<Gala>');
@@ -365,23 +383,67 @@ test('PDF: words are read with their place, also with the fonts a browser packs'
   assert.ok(Math.abs(door.at[0]) < 1e-6 && door.at[1] < 0, 'turned to read upwards');
 });
 
-test('several of one thing: row, ring, fan and stack', () => {
-  const o = M.newThing('projector', [], { name: 'Dome 1', pos: [0, 2, 5], turn: [0, -10, 0] }), at = (l) => l.map((x) => x.pos.map((n) => Math.round(n * 100) / 100));
-  assert.deepEqual(at(M.repeatThing(o, [o], 'row', 3, 1.5)), [[1.5, 2, 5], [3, 2, 5]]);
-  assert.deepEqual(at(M.repeatThing(o, [o], 'stack', 2, 0.5)), [[0, 2.5, 5]]);
-  const ring = M.repeatThing(o, [o], 'ring', 4, 0);
-  assert.deepEqual(ring.map((x) => x.name), ['Dome 2', 'Dome 3', 'Dome 4']);
-  assert.equal(new Set([o, ...ring].map((x) => x.id)).size, 4);
+const roomOf = (...objects) => M.resolveVenue(M.validateVenue({ ...M.defaultVenue(), objects }));
+const spots = (room, kind) => room.objects.filter((o) => o.kind === kind).map((o) => o.pos.map((n) => Math.round(n * 100) / 100 + 0));
+
+test('live copies: line, circle, fan and mirror', () => {
+  const o = M.newThing('projector', [], { name: 'Dome 1', pos: [0, 2, 5], turn: [0, -10, 0] }), several = (...array) => roomOf({ ...o, array });
+  assert.deepEqual(spots(several({ way: 'row', count: 3, x: 1.5 }), 'projector'), [[0, 2, 5], [1.5, 2, 5], [3, 2, 5]]);
+  const ring = several({ way: 'ring', count: 4 });
+  assert.deepEqual(ring.objects.map((x) => x.name), ['Dome 1', 'Dome 2', 'Dome 3', 'Dome 4']);
+  assert.equal(new Set(ring.objects.map((x) => x.id)).size, 4);
   // Each looks at the middle as the first one does.
-  for (const x of [o, ...ring]) {
-    const f = M.frameOf(x), m = M.toLocal(f, [0, x.pos[1], 0]);
+  for (const x of ring.objects) {
+    const m = M.toLocal(M.frameOf(x), [0, x.pos[1], 0]);
     near(m[0], 0, 1e-9);
     assert.ok(m[2] < 0);
     near(Math.hypot(x.pos[0], x.pos[2]), 5, 1e-9);
   }
-  assert.deepEqual(M.repeatThing(o, [o], 'fan', 3, 20).map((x) => x.turn[0]), [20, 40]);
-  const share = M.sharedSettings({ ...o, lumens: 9000 });
-  assert.ok(share.lumens === 9000 && !('pos' in share) && !('name' in share));
+  assert.deepEqual(spots(several({ way: 'ring', count: 3, sweep: 180 }), 'projector'), [[0, 2, 5], [-5, 2, 0], [0, 2, -5]]);
+  assert.deepEqual(several({ way: 'fan', count: 3, angle: 20 }).objects.map((x) => x.turn[0]), [0, 20, 40]);
+  // Effectors after each other: a line, and the line seen in a mirror.
+  assert.deepEqual(spots(several({ way: 'row', count: 2, x: 1 }, { way: 'mirror-x', at: -1 }), 'projector'), [[0, 2, 5], [-2, 2, 5], [1, 2, 5], [-3, 2, 5]]);
+  const share = M.sharedSettings({ ...o, lumens: 9000, array: [{ way: 'fan' }] });
+  assert.ok(share.lumens === 9000 && !('pos' in share) && !('name' in share) && !('array' in share));
+});
+
+test('a mirrored projector lights the mirrored spot, lens shift included', () => {
+  const o = M.newThing('projector', [], { pos: [3, 2, 6], turn: [-20, 5, 3], shiftH: 0.1, shiftV: 0.2 });
+  for (const [way, axis] of [['mirror-x', 0], ['mirror-z', 2]]) {
+    const room = roomOf({ ...o, array: [{ way, at: 1 }] }), [a, b] = room.objects.map((x) => M.lensOfThing(x, room));
+    const d = M.rayOf(a, 0.2, 0.7), p = a.pos.map((v, k) => v + d[k] * 4), q = p.map((v, k) => (k === axis ? 2 - v : v));
+    const seen = M.seeFrom(b, q);
+    near(seen[0], 0.8, 1e-9);
+    near(seen[1], 0.7, 1e-9);
+  }
+});
+
+test('copies follow, bring their fold mirror and their load, and can be made separate', () => {
+  const truss = M.newThing('truss', [], { pos: [0, 0, 2], w: 8, h: 5 }), light = M.newThing('light', [truss], { mount: { to: truss.id, along: 0.1, drop: 0.3 }, array: [{ way: 'truss', count: 3, to: 0.9 }] });
+  const room = roomOf({ ...truss, array: [{ way: 'row', count: 2, x: 0, z: 3 }] }, light);
+  assert.deepEqual(spots(room, 'light').map((p) => [p[0], p[2]]), [[-3.2, 2], [0, 2], [3.2, 2], [-3.2, 5], [0, 5], [3.2, 5]]);
+  assert.equal(M.loadFigures(room).trusses.size, 2, 'each truss carries its own three lights');
+  // Made separate, everything stands where it stood.
+  const venue = M.validateVenue({ ...M.defaultVenue(), objects: [{ ...truss, array: [{ way: 'row', count: 2, x: 0, z: 3 }] }, light] });
+  const first = M.validateVenue({ ...venue, objects: bakeCopies(venue.objects, M.resolveVenue(venue), light.id) });
+  assert.equal(first.objects.length, 4);
+  assert.deepEqual(spots(M.resolveVenue(first), 'light').sort(), spots(room, 'light').sort());
+  const both = M.validateVenue({ ...first, objects: bakeCopies(first.objects, M.resolveVenue(first), truss.id) });
+  assert.equal(both.objects.length, 8);
+  assert.ok(both.objects.every((o) => !o.array && !o.of && !o.by));
+  assert.deepEqual(spots(M.resolveVenue(both), 'light').sort(), spots(room, 'light').sort());
+
+  const fold = M.newThing('mirror', []), p = M.newThing('projector', [fold], { mirror: fold.id, array: [{ way: 'ring', count: 2 }] }), folded = roomOf(fold, p);
+  assert.equal(folded.objects.filter((o) => o.kind === 'mirror').length, 2);
+  const [a, b] = folded.objects.filter((o) => o.kind === 'projector').map((o) => M.lensOfThing(o, folded));
+  a.pos.forEach((v, k) => near(b.pos[k], k === 1 ? v : -v, 1e-9));
+});
+
+test('too many copies are refused', () => {
+  const o = M.newThing('projector', []);
+  assert.throws(() => roomOf({ ...o, array: [{ way: 'ring', count: 17 }] }), /16 projectors/);
+  assert.throws(() => roomOf({ ...M.newThing('box', []), array: [{ way: 'row', count: 30 }, { way: 'row', count: 3 }] }), /60 copies/);
+  assert.throws(() => roomOf({ ...o, array: [{ way: 'constructor' }] }), /copies/);
 });
 
 test('the study keeps the order of its pages and your own text', () => {
@@ -389,6 +451,51 @@ test('the study keeps the order of its pages and your own text', () => {
   v.study = { ...v.study, pages: ['light', 'notes', 'cover', 'light', 'x'], notes: 'Load in at 8' };
   const s = M.validateVenue(v).study;
   assert.deepEqual([s.pages, s.heading, s.notes], [['light', 'notes', 'cover'], 'Notes', 'Load in at 8']);
-  assert.deepEqual(wrapText('one two three\n\nabcdefghij', 7), ['one two', 'three', '', 'abcdefg', 'hij']);
-  assert.deepEqual(wrapText('', 7), []);
+  assert.deepEqual(breakText('one two three\n\nabcdefghij', 15, 11), [{ text: 'one two', join: '\n' }, { text: 'three', join: ' ' }, { text: '', join: '\n' }, { text: 'abcdefg', join: '\n' }, { text: 'hij', join: '' }]);
+  assert.deepEqual(breakText('', 13, 11), []);
+});
+
+test('PDF text: Helvetica widths, other letters as drawn pieces that keep their meaning', () => {
+  near(textWidth('Hello', 72 / 25.4, false), 2.278, 1e-6);
+  assert.equal(winText('5 € (x) Ž'), '5 \x80 \\(x\\) \x8e');
+  assert.deepEqual(runsOf('Hall Зал'), [{ plain: true, text: 'Hall ' }, { plain: false, text: 'З' }, { plain: false, text: 'а' }, { plain: false, text: 'л' }]);
+  assert.equal(runsOf('قاعة 12').length, 1, 'right to left is drawn as one line');
+  assert.deepEqual([...packRuns(Uint8Array.of(0, 0, 0, 5, 6, 6))], [254, 0, 1, 5, 6, 0, 6, 128]);
+  const letters = (text) => ({ wide: 0.5 * [...text].length, left: 0, down: 0.25, w: 8, h: 10, px: 8, bits: new Uint8Array(10).fill(170) });
+  const file = Buffer.from(writePdf([{ title: 'Зал', pictures: [{ jpeg: new Uint8Array([255, 216, 255, 217]), w: 2, h: 1, x: 10, y: 10, width: 100, labels: [{ x: 0.5, y: 0.5, text: 'Screen (1)', colour: '#ff8000' }] }], text: [] }], { title: 'Зал', letters })).toString('latin1');
+  assert.match(file, /\/Subtype \/Type3/);
+  assert.match(file, /<01> <0417>/);
+  assert.match(file, /\/Title <FEFF04170430043B>/);
+  assert.ok(file.includes('(Screen \\(1\\)) Tj') && file.includes('1 0.5 0 rg'), 'names in pictures are text');
+  const at = +/startxref\n(\d+)/.exec(file)[1];
+  for (const [, place] of file.slice(at).matchAll(/^(\d{10}) 00000 n/gm)) assert.match(file.slice(+place, +place + 12), /^\d+ 0 obj/);
+});
+
+test('study pages: automatic pages, laying out, editing and checking', () => {
+  const v = M.validateVenue({ ...M.defaultVenue(), objects: [{ ...M.newThing('screen', []), id: 's' }, { ...M.newThing('projector', []), id: 'p', name: 'Left' }], title: { project: 'Hall', client: '', author: '', revision: '', date: '' } });
+  const seen = { objects: v.objects, lit: true, modeName: (m) => m };
+  const pages = automaticPages({ ...v.study, pages: ['cover', 'projectors', 'led', 'notes'], notes: 'word '.repeat(1200) }, seen);
+  assert.deepEqual(pages.slice(0, 2).map((p) => p.title), ['{project}', '{name}']);
+  assert.ok(pages.length > 3, 'long text runs over pages');
+  assert.equal(splitText('a\nb', { x: 15, y: 28, w: 267, size: 11 })[0].text, 'a\nb');
+  // The automatic pages are allowed as the user's own.
+  const own = M.validateVenue({ ...v, study: { ...v.study, custom: pages } });
+  assert.deepEqual(own.study.custom, JSON.parse(JSON.stringify(pages)));
+  assert.equal(v.study.custom, null);
+  const facts = { title: v.title, objects: v.objects, rowsOf: () => [['Key', 'value '.repeat(30)], ['', 'plain']], aspectOf: () => 2 };
+  const laid = layPage(pages[1], facts, 2, 4);
+  assert.equal(laid.title, 'Left');
+  near(laid.boxes[0].h, 55, 1e-9);
+  assert.ok(laid.boxes[2].h > 12, 'a long figure takes more lines');
+  assert.equal(layPage({ title: '{page} of {pages} {x}', items: [] }, facts, 2, 4).title, '2 of 4 {x}');
+  // What is gone from the plan is said, and not printed.
+  const gone = layPage(pages[1], { ...facts, objects: [] });
+  assert.deepEqual(gone.boxes.map((b) => b.lost), [true, false, true]);
+  assert.equal(gone.pictures.length, 1);
+  const snapped = snapBox({ x: 15.9, y: 60, w: 50, h: 20 }, [{ x: 100, y: 61, w: 30, h: 10 }]);
+  assert.deepEqual([snapped.x, snapped.y], [15, 61]);
+  const item = newItem('text', { items: [] }, [{ x: 0, y: 40, w: 10, h: 20 }]);
+  assert.equal(item.y, 66);
+  for (const wrong of [{ ...item, x: -1 }, { ...item, size: 500 }, { ...item, kind: 'script' }, { kind: 'image', x: 1, y: 1, w: 9, aspect: 1, src: 'data:image/svg+xml;base64,AAAA' }, { kind: 'picture', x: 1, y: 1, w: 9, view: '$room', mode: 'no', caption: '' }]) assert.throws(() => cleanStudyPages([{ title: '', items: [wrong] }], ['picture']), /study page/);
+  assert.throws(() => cleanStudyPages(Array(STUDY_LIMITS.pages + 1).fill({ title: '', items: [] }), []), /too many/);
 });
