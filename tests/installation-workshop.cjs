@@ -10,7 +10,8 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
   });
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 850 } });
-    page.setDefaultTimeout(45000);
+    // A software renderer builds some of these shaders for many seconds, twice for each example.
+    page.setDefaultTimeout(120000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(new URL('#workshop', url).href);
@@ -19,6 +20,17 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
         () => document.querySelector('[data-w=state]')?.textContent === 'Preview ready',
       );
     }
+    // Says what the workshop said, when an example does not open.
+    async function opened(name) {
+      const outcome = await page
+        .waitForFunction((n) => {
+          const said = document.querySelector('[data-w=state]').textContent;
+          return document.querySelector('[data-w=name]').value === n ? 'open' : !['Preview ready', 'Updating preview…'].includes(said) && said;
+        }, name)
+        .then((h) => h.jsonValue())
+        .catch(async (e) => e.message + ' ' + (await page.textContent('[data-w=state]')));
+      assert.equal(outcome, 'open', name);
+    }
     await ready();
     for (const [id, name] of [
       ['gilded-current', 'Gilded Current'],
@@ -26,7 +38,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       ['afterimage-relay', 'Afterimage Relay'],
     ]) {
       await page.selectOption('[data-w=example]', id);
-      await page.waitForFunction((n) => document.querySelector('[data-w=name]').value === n, name);
+      await opened(name);
       await ready();
       assert.equal(await page.locator('.ws-layer-name').count(), 2);
     }
@@ -37,7 +49,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       ['copper-weave', 'Copper weave'],
     ]) {
       await page.selectOption('[data-w=example]', id);
-      await page.waitForFunction((n) => document.querySelector('[data-w=name]').value === n, name);
+      await opened(name);
       await ready();
       assert.equal(await page.locator('.ws-layer-name').count(), 1);
     }
