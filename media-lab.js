@@ -365,33 +365,36 @@ function mountEditor(host, settings, onEdit) {
   const backupLabel = document.createElement('label');
   backupLabel.className = 'live-backup';
   backupLabel.append('If it drops, switch to ', backupPick);
+  let filling = 0;
   async function fillPick() {
+    const mine = ++filling;
     let cams = [];
     try {
       cams = await listCameras();
     } catch {
       /* optional */
     }
-    const choice = liveVideoChoice();
-    pick.replaceChildren(new Option('Default camera', ''));
-    for (const c of cams) pick.append(new Option(c.label, c.id));
-    pick.append(new Option('Screen, window or tab…', 'screen'));
+    const choice = liveVideoChoice(),
+      options = [new Option('Default camera', ''), ...cams.map((c) => new Option(c.label, c.id)), new Option('Screen, window or tab…', 'screen')];
     // NDI sources on the network, received by the launcher.
     const ndi = await listNdiSources();
     const remembered = isNdiChoice(choice) ? choice.slice(NDI_PREFIX.length) : '';
     if (remembered && !ndi.includes(remembered)) ndi.push(remembered);
-    for (const name of ndi) pick.append(new Option('NDI: ' + name, ndiChoice(name)));
+    for (const name of ndi) options.push(new Option('NDI: ' + name, ndiChoice(name)));
     // Spout and Syphon senders on this machine, received by the launcher.
     const shared = await listShareSources();
     if (isShareChoice(choice) && !shared.includes(choice)) shared.push(choice);
-    for (const value of shared) pick.append(new Option(shareLabel(value), value));
+    for (const value of shared) options.push(new Option(shareLabel(value), value));
     const depth = (await listDepthSensors()).sources;
     if (isDepthChoice(choice) && !depth.some((d) => d.choice === choice)) depth.push({ choice, name: depthLabel(choice) });
-    for (const d of depth) pick.append(new Option(d.name, d.choice));
+    for (const d of depth) options.push(new Option(d.name, d.choice));
     // Phones that send their camera through the phone remote.
     const phones = [PHONE, ...phoneChoices()];
     if (isPhoneChoice(choice) && !phones.includes(choice)) phones.push(choice);
-    for (const value of phones) pick.append(new Option(phoneLabel(value), value));
+    for (const value of phones) options.push(new Option(phoneLabel(value), value));
+    // All at once: a list that is still filling would start another source than the one chosen.
+    if (mine !== filling) return;
+    pick.replaceChildren(...options);
     pick.value = [...pick.options].some((o) => o.value === choice) ? choice : '';
     // Backup: every source except screen capture, which needs a click to start.
     const backup = liveVideoBackup();

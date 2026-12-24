@@ -208,10 +208,16 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
         // Held with the pointer: play on press, stop on release.
         b.onpointerdown = (e) => {
           if (e.button !== 0) return;
-          b.setPointerCapture?.(e.pointerId);
+          // Starting the clip draws the grid anew, so the release is not heard on this button.
+          const id = e.pointerId,
+            up = (u) => {
+              if (u.pointerId !== id) return;
+              for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, up, true);
+              player.release(layer, slot);
+            };
+          for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, up, true);
           player.trigger(getGrid(), layer, slot);
         };
-        b.onpointerup = b.onpointercancel = () => player.release(layer, slot);
       }
       // A learned MIDI pad or key arrives as a click; a Piano pad then toggles.
       b.onclick = (e) => {
