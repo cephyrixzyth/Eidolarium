@@ -1893,6 +1893,42 @@ button.secondary {
   display: none;
 }
 
+/* Points of a shader on a small picture of the surface (points-pad.js) */
+.points-pad {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-width: 340px;
+  margin: 14px;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(var(--line) 0 0) center / 100% 1px no-repeat,
+    linear-gradient(var(--line) 0 0) center / 1px 100% no-repeat,
+    var(--input);
+}
+.points-pad button {
+  position: absolute;
+  width: 28px;
+  min-width: 0;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+}
+.points-pad button:hover,
+.points-pad button:focus-visible {
+  z-index: 1;
+  background: var(--accent);
+  color: var(--bg);
+}
+
 /* Live data and scripts (live-data.js, user-scripts.js) */
 .data-row {
   display: flex;

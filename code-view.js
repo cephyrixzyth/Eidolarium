@@ -1,6 +1,14 @@
 // The shader text being edited, for the "Live code" overlay: what is in the
 // editor, where the caret is, and when it last changed.
-export const codeView = { text: '', caret: 0, at: -1e9 };
+export const codeView = { text: '', caret: 0, at: -1e9, owner: null };
+const HOLD = 3000; // ms one writer keeps the view after its last change
+
+/** Shows a replayed text. Someone typing, or another replay that is showing, goes first. */
+export function showReplay(owner, text, caret, now) {
+  if (codeView.owner !== owner && now - codeView.at < HOLD) return false;
+  Object.assign(codeView, { text, caret, at: now, owner });
+  return true;
+}
 
 /** The `rows` lines around the caret: { first, lines, caretLine, caretColumn }. */
 export function codeWindow(view, rows) {

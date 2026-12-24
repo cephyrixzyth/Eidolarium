@@ -94,6 +94,11 @@ function splats() {
     await until('r > 120 && r > g * 1.5', (v) => v > 0.01, 'the red post');
     const names = await param('move').locator('option').allTextContents();
     for (const n of ['left', 'right', 'walk']) assert.ok(names.includes(n), 'animation ' + n + ' in ' + names);
+    // Its two cards have KTX2 textures: one of each kind, the second one also packed with Zstandard.
+    await body.locator('input[accept*=".glb"]').setInputFiles(path.join(__dirname, 'fixtures', 'ktx2-cards.glb'));
+    await until('g > 120 && r < 60 && b < 60 && x < 0.55', (v) => v > 0.02, 'the green KTX2 texture');
+    await until('b > 120 && r < 60 && g < 60 && x > 0.45', (v) => v > 0.02, 'the blue KTX2 texture');
+    await body.locator('input[accept*=".glb"]').setInputFiles(path.join(__dirname, 'fixtures', 'bending-post.glb'));
     await body.locator('input[accept*=".glb"]').setInputFiles({ name: 'broken.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from('nothing here') });
     await body.getByText('That file is not a readable GLB or glTF model.').waitFor();
     await shot('figure');

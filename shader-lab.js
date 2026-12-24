@@ -7,6 +7,9 @@ import { mountShaderEditor } from './shader-editor.js';
 import { shaderPage } from './shader-page.js';
 import { shadertoyReport } from './import-report.js';
 import { MAX_TRIES, askModel, modelReady, writeShader } from './ai-shader.js';
+import { createTypingPlayer, validateTyping } from './typing-replay.js';
+import { showReplay } from './code-view.js';
+import { pointsPad } from './points-pad.js';
 import { LOG_BANDS, HISTORY_ROWS } from './audio-analysis.js';
 
 // ISF 2 generator/filter subset. Each offscreen pass owns two textures so it can
@@ -201,7 +204,8 @@ function validate(s) {
   const values = {};
   for (const i of inputs)
     if (types[i.TYPE] !== 'sampler2D') values[i.NAME] = inputValue(i, s.values?.[i.NAME]);
-  return { source: s.source, values };
+  const typing = validateTyping(s.typing);
+  return { source: s.source, values, ...(typing ? { typing } : {}) };
 }
 function player(canvas, s, prepared, options = {}) {
   const surface = document.createElement('canvas');
@@ -338,6 +342,27 @@ function player(canvas, s, prepared, options = {}) {
     if (!locations.has(n)) locations.set(n, gl.getUniformLocation(program, n));
     return locations.get(n);
   };
+  // Recorded typing: the shader on screen is the one last applied at this point of
+  // the scene. A text that does not compile leaves the picture as it is.
+  let replay = s.typing?.play ? createTypingPlayer(s.typing) : null,
+    shown = s.source,
+    refused = null,
+    values = null;
+  function follow(time) {
+    const view = replay?.at(time);
+    if (view && !options.offline) showReplay(replay, view.text, view.caret, performance.now());
+    const wanted = view ? view.applied : s.source;
+    if (wanted !== shown && wanted !== refused) {
+      try {
+        use(build(wanted));
+        shown = wanted;
+        refused = values = null;
+      } catch {
+        refused = wanted;
+      }
+    }
+    values ??= shown === s.source ? s.values : validate({ source: shown, values: keptValues(shown, s) }).values;
+  }
   function clearTarget(t) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
@@ -366,13 +391,19 @@ function player(canvas, s, prepared, options = {}) {
       return true;
     },
     setSettings(next) {
-      if (fresh?.source === next.source) {
+      const replaying = next.typing?.play;
+      if (fresh?.source === next.source && !replaying) {
         use(fresh);
+        shown = next.source;
         fresh = null;
       }
+      const same = JSON.stringify(next.typing) === JSON.stringify(s.typing);
       s = next;
+      if (!same) replay = replaying ? createTypingPlayer(next.typing) : null;
+      refused = values = null;
     },
     render(time, c, a, anim = {}, environment = {}) {
+      follow(time);
       const dt = lastTime === null ? 0 : Math.max(0, time - lastTime),
         rewind = lastTime !== null && time < lastTime;
       lastTime = time;
@@ -399,7 +430,7 @@ function player(canvas, s, prepared, options = {}) {
       let unit = 0;
       for (const i of inputs) {
         const loc = u(i.NAME),
-          v = anim[i.NAME] ?? s.values[i.NAME];
+          v = anim[i.NAME] ?? values[i.NAME];
         if (sources.has(i.NAME)) {
           gl.activeTexture(gl.TEXTURE0 + unit);
           gl.bindTexture(gl.TEXTURE_2D, sources.get(i.NAME));
@@ -521,7 +552,7 @@ function mount(host, initial, edit, context = {}) {
   let s = structuredClone(initial);
   let editor = null;
   host.innerHTML =
-    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option>' + Object.entries({ ...STARTERS, ...CHAIN_STARTERS }).map(([id, r]) => '<option value="' + id + '">' + r.name + '</option>').join('') + '</select></label><label>Import a shader file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><details data-s="ai"><summary>Write it with AI</summary><label>Describe the picture<textarea data-s="wish" rows="2" maxlength="2000" placeholder="Slow ink clouds that bloom on the beat, deep blue to orange"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="write">Write a new shader</button><button class="secondary" data-s="revise">Change this shader</button><button class="secondary" data-s="stop" hidden>Stop</button><span data-s="ai-status" role="status"></span></div></details><p class="ws-hint">Paste ISF source, a GLSL Sandbox or Bonzomatic shader, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><details data-s="chain"><summary>Live code in short chains</summary><p class="ws-hint">Write <code>osc(10).rotate(0.2).kaleid(5).out()</code> in the source box instead of a shader. A value can be a number, a sum, <code>bass</code>, <code>mid</code>, <code>high</code>, <code>level</code>, <code>beat</code>, <code>hit</code> or <code>time</code>, a list such as <code>[2, 4, 8]</code> that steps on the beat, or <code>knob("Name", 0.5, 0, 1)</code>, which becomes a control of the layer.</p><ul class="ws-hint">' + chainHelp().map((h) => '<li><code>' + h.text + '</code></li>').join('') + '<li><code>src(last)</code>: the picture one frame ago</li><li><code>src(below)</code>: the layer below</li></ul></details><label>ISF fragment source, or chained code<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="page" title="One HTML file that plays this shader in any browser">Save as web page</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
+    '<div class="ws-fields"><label>Starting shader<select data-s="recipe"><option value="">Choose a shader…</option><option value="feedback">Feedback ink</option><option value="filter">Kaleidoscope filter</option><option value="lantern">Feedback Lantern · lower layers</option>' + Object.entries({ ...STARTERS, ...CHAIN_STARTERS }).map(([id, r]) => '<option value="' + id + '">' + r.name + '</option>').join('') + '</select></label><label>Import a shader file<input data-s="file" type="file" accept=".fs,.frag,.glsl,.txt,.json"></label></div><details data-s="ai"><summary>Write it with AI</summary><label>Describe the picture<textarea data-s="wish" rows="2" maxlength="2000" placeholder="Slow ink clouds that bloom on the beat, deep blue to orange"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="write">Write a new shader</button><button class="secondary" data-s="revise">Change this shader</button><button class="secondary" data-s="stop" hidden>Stop</button><span data-s="ai-status" role="status"></span></div></details><p class="ws-hint">Paste ISF source, a GLSL Sandbox or Bonzomatic shader, or Shadertoy code with a mainImage function: it is wrapped automatically with iTime, iResolution, iChannel0 (audio spectrum), iChannel1 (waveform) and iChannel2 (layer below). A Shadertoy JSON export with Buffers A to D and Common runs as a multipass shader. eidolariumBeat holds beat phase, bar phase, BPM and hit. eidolariumSpectrum is a 64-band log-frequency spectrum (30 Hz to 16 kHz) and eidolariumSpectrumHistory its last 64 frames, newest at the bottom.</p><div class="ws-fields" data-s="inputs"></div><details data-s="points" open hidden><summary>Drag the points</summary><p class="ws-hint">Each dot is one of the points above, in their order. Drag it, or select it and use the arrow keys (with Shift, ten times as far). In a row of boxes, the pad stands for the opening of each box.</p></details><details data-s="chain"><summary>Live code in short chains</summary><p class="ws-hint">Write <code>osc(10).rotate(0.2).kaleid(5).out()</code> in the source box instead of a shader. A value can be a number, a sum, <code>bass</code>, <code>mid</code>, <code>high</code>, <code>level</code>, <code>beat</code>, <code>hit</code> or <code>time</code>, a list such as <code>[2, 4, 8]</code> that steps on the beat, or <code>knob("Name", 0.5, 0, 1)</code>, which becomes a control of the layer.</p><ul class="ws-hint">' + chainHelp().map((h) => '<li><code>' + h.text + '</code></li>').join('') + '<li><code>src(last)</code>: the picture one frame ago</li><li><code>src(below)</code>: the layer below</li></ul></details><label>ISF fragment source, or chained code<textarea data-s="source" rows="12" spellcheck="false"></textarea></label><div class="ws-buttons"><button class="secondary" data-s="apply">Apply source</button><button class="secondary" data-s="download">Download .fs</button><button class="secondary" data-s="page" title="One HTML file that plays this shader in any browser">Save as web page</button><button class="secondary" data-s="clear" hidden>Clear feedback history</button><span data-s="status" role="status"></span></div>';
   const q = (k) => host.querySelector('[data-s="' + k + '"]');
   function refresh() {
     if (q('source').value !== s.source) q('source').value = s.source;
@@ -529,6 +560,7 @@ function mount(host, initial, edit, context = {}) {
     q('clear').hidden = !passes.some((p) => p.PERSISTENT);
     q('clear').disabled = typeof context.clearHistory !== 'function';
     q('inputs').replaceChildren();
+    const points = [];
     for (const i of inputs) {
       if (types[i.TYPE] === 'sampler2D') continue;
       const l = document.createElement('label');
@@ -547,6 +579,8 @@ function mount(host, initial, edit, context = {}) {
         el.max = i.MAX ?? (i.TYPE === 'long' ? 10 : 1);
         el.value = s.values[i.NAME];
       } else el.value = s.values[i.NAME].join(', ');
+      if (i.TYPE === 'point2D')
+        points.push({ name: i.NAME, label: i.LABEL || i.NAME, min: [0, 1].map((k) => i.MIN?.[k] ?? 0), max: [0, 1].map((k) => i.MAX?.[k] ?? 1), value: [...s.values[i.NAME]], field: el });
       el.onchange = () => {
         try {
           const v =
@@ -557,6 +591,7 @@ function mount(host, initial, edit, context = {}) {
                 : Number(el.value);
           s.values[i.NAME] = inputValue(i, v);
           edit(structuredClone(s));
+          if (i.TYPE === 'point2D') placePoints();
           q('status').textContent = '';
         } catch (e) {
           q('status').textContent = e.message;
@@ -565,6 +600,28 @@ function mount(host, initial, edit, context = {}) {
       l.append(el);
       q('inputs').append(l);
     }
+    function placePoints() {
+      for (const p of points) p.value = [...s.values[p.name]];
+      q('points').hidden = !points.length;
+      q('points').querySelector('.points-pad')?.remove();
+      if (!points.length) return;
+      const pad = pointsPad(document, points, (name, value, done) => {
+        s.values[name] = value;
+        points.find((p) => p.name === name).field.value = value.join(', ');
+        if (done) sendPoints();
+        else pointsTimer ||= setTimeout(sendPoints, 60);
+      });
+      const view = context.previewCanvas;
+      if (view?.width) pad.style.aspectRatio = view.width + ' / ' + view.height;
+      q('points').append(pad);
+    }
+    placePoints();
+  }
+  let pointsTimer = 0;
+  function sendPoints() {
+    clearTimeout(pointsTimer);
+    pointsTimer = 0;
+    edit(structuredClone(s));
   }
   function apply(src, quiet = false) {
     let converted = false;
@@ -575,7 +632,7 @@ function mount(host, initial, edit, context = {}) {
       converted = !!from;
       // The compiler's message, before the preview has to deal with it.
       testCompile(src);
-      const checked = validate({ source: src, values: keptValues(src, s) });
+      const checked = validate({ source: src, values: keptValues(src, s), typing: s.typing });
       s = checked;
       edit(structuredClone(s));
       refresh();
@@ -585,6 +642,7 @@ function mount(host, initial, edit, context = {}) {
           ? from + ' shader turned into ISF.'
           : '';
       editor.problem('');
+      editor.applied();
     } catch (e) {
       if (!quiet) q('status').textContent = '';
       // An imported shader shows as converted, so the line numbers fit.
@@ -662,9 +720,21 @@ function mount(host, initial, edit, context = {}) {
   };
   q('download').onclick = () => save(isfOf(s.source), 'text/plain', 'eidolarium-shader.fs');
   q('page').onclick = () => save(webPage(s, 'Eidolarium shader'), 'text/html', 'eidolarium-shader.html');
-  editor = mountShaderEditor(q('source'), { apply: (src) => apply(src, true), canvas: context.previewCanvas });
+  editor = mountShaderEditor(q('source'), {
+    apply: (src) => apply(src, true),
+    canvas: context.previewCanvas,
+    typing: () => s.typing,
+    setTyping(typing) {
+      const { typing: _, ...rest } = s;
+      s = typing ? { ...rest, typing: validateTyping(typing) } : rest;
+      edit(structuredClone(s));
+    },
+  });
   refresh();
-  return () => editor.release();
+  return () => {
+    if (pointsTimer) sendPoints();
+    editor.release();
+  };
 }
 export const shaderLab = {
   id: 'shader',

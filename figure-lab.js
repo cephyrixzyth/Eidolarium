@@ -24,7 +24,23 @@ function gltfText(bytes) {
 export function checkGltf(doc) {
   const outside = (list) => (list || []).some((b) => b.uri && !b.uri.startsWith('data:'));
   if (outside(doc.buffers) || outside(doc.images)) throw new Error('That model needs other files beside it. Export it as one .glb file.');
-  if (doc.extensionsRequired?.includes('KHR_texture_basisu')) throw new Error('That model has KTX2 textures. Export it with PNG, JPEG or WebP textures.');
+}
+// The texture formats this graphics card reads, asked once: KTX2 textures are
+// unpacked to one of them and stay small in graphics memory.
+let formats = null;
+function textureFormats() {
+  if (!formats) {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const names = new Set(gl?.getSupportedExtensions() || []);
+    formats = { extensions: { has: (name) => names.has(name), get: () => null } };
+    // The names are all that is kept, but one format is asked for its profiles.
+    if (names.has('WEBGL_compressed_texture_astc')) {
+      const profiles = gl.getExtension('WEBGL_compressed_texture_astc').getSupportedProfiles();
+      formats.extensions.get = () => ({ getSupportedProfiles: () => profiles });
+    }
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return formats;
 }
 export async function readFigure(blob) {
   const T = await three(),
@@ -32,7 +48,7 @@ export async function readFigure(blob) {
     bytes = new Uint8Array(data);
   const manager = new T.LoadingManager();
   // Nothing outside the file is ever fetched; a texture that is missing is white.
-  manager.setURLModifier((url) => (/^(data|blob):/.test(url) || url.includes('vendor/draco/') ? url : WHITE));
+  manager.setURLModifier((url) => (/^(data|blob):/.test(url) || /vendor\/(draco|basis)\//.test(url) ? url : WHITE));
   let root, clips;
   if (new TextDecoder('latin1').decode(bytes.subarray(0, 20)).match(/^(Kaydara FBX Binary|; FBX)/)) {
     root = new T.FBXLoader(manager).parse(data, '');
@@ -46,12 +62,14 @@ export async function readFigure(blob) {
     }
     checkGltf(doc);
     const draco = new T.DRACOLoader(manager).setDecoderPath('vendor/draco/').setWorkerLimit(1);
+    const ktx = doc.extensionsUsed?.includes('KHR_texture_basisu') ? new T.KTX2Loader(manager).setTranscoderPath('vendor/basis/').setWorkerLimit(2).detectSupport(textureFormats()) : null;
     try {
-      const gltf = await new T.GLTFLoader(manager).setDRACOLoader(draco).setMeshoptDecoder(T.MeshoptDecoder).parseAsync(data, '');
+      const gltf = await new T.GLTFLoader(manager).setDRACOLoader(draco).setMeshoptDecoder(T.MeshoptDecoder).setKTX2Loader(ktx).parseAsync(data, '');
       root = gltf.scene;
       clips = gltf.animations;
     } finally {
       draco.dispose();
+      ktx?.dispose();
     }
   }
   // The layer brings its own light.
