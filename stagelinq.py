@@ -112,6 +112,10 @@ class Player:
     def close(self):
         self.closed = True
         for sock in self.socks:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)  # wakes a thread that is reading from it
+            except OSError:
+                pass
             sock.close()
 
     def _connect(self, port):

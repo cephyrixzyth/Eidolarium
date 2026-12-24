@@ -27,7 +27,7 @@ def digest(path):
 def files_in(folder, caches=False):
     """Every file but the lists themselves. Python's own caches count only when asked for."""
     return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*")
-                  if p.is_file() and (caches or "__pycache__" not in p.parts) and p.name not in IGNORED)
+                  if (p.is_file() or p.is_symlink()) and (caches or "__pycache__" not in p.parts) and p.name not in IGNORED)
 
 
 def signed_text(sums):

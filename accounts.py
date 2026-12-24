@@ -80,12 +80,19 @@ FAIL_WINDOW = 15 * 60
 ADDRESS_FAIL_LIMIT = 5 * FAIL_LIMIT
 FAIL_WARN = 3           # say how many tries are left from here on
 MAX_FAIL_KEYS = 10000
+# Self sign-up (EIDOLARIUM_SIGNUP): off, on, or approve, where an administrator
+# lets each new person in. New accounts are limited per address and for the server.
+SIGNUP_MODES = ("off", "approve", "on")
+SIGNUP_WINDOW = 3600
+SIGNUP_LIMIT = 10
+SIGNUP_LIMIT_ALL = 60
+MAX_WAITING = 100
 SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1}
 
 # Reachable without signing in: the sign-in page and what it needs.
 PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/eidolarium-ca.crt", legacy.OLD_CA_URL))
 PUBLIC_PREFIXES = ("/fonts/",)
-PUBLIC_API = frozenset(("/account/status", "/account/login", "/account/setup", "/account/logout"))
+PUBLIC_API = frozenset(("/account/status", "/account/login", "/account/setup", "/account/signup", "/account/logout"))
 
 
 def describe_wait(seconds):
@@ -98,6 +105,18 @@ def describe_wait(seconds):
 def paused(seconds):
     seconds = max(1, math.ceil(seconds))
     return AccountError("Too many failed sign-ins. Try again in %s." % describe_wait(seconds), 429, seconds)
+
+
+def signup_mode(value):
+    """The setting as one of SIGNUP_MODES. Anything it does not know keeps sign-up closed."""
+    value = (value or "").strip().lower()
+    if value in ("", "off", "0", "false", "no", "none"):
+        return "off"
+    if value in ("on", "1", "true", "yes"):
+        return "on"
+    if value == "approve":
+        return value
+    raise ValueError("Sign-up is off, approve or on.")
 
 
 def device_name(agent):
@@ -236,15 +255,26 @@ class AccountStore:
                 created REAL NOT NULL,
                 PRIMARY KEY (user_id, hash)
             );
+            CREATE TABLE IF NOT EXISTS drafts (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                body TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                digest TEXT NOT NULL,
+                device TEXT NOT NULL,
+                updated REAL NOT NULL
+            );
         """)
         self._add_session_columns()
+        self._add_waiting_column()
         self.clip_root = (pathlib.Path(tempfile.mkdtemp(prefix="eidolarium-clips-")) if self.path == ":memory:"
                           else pathlib.Path(self.path).parent / "clips")
         self.shares = shared_shows.SharedShows(self)
         self.library = shared_library.SharedLibrary(self)
         self.failures = {}
+        self.signups = {}  # when accounts were made, by address
         self.fail_lock = threading.Lock()
         self.setup_code = None
+        self.signup = "off"
         self.log = lambda message: None
         self.proxy_hint = False  # said once
 
@@ -265,6 +295,11 @@ class AccountStore:
             self.db.execute("ROLLBACK")
             raise
 
+    def _add_waiting_column(self):
+        """1 for somebody who signed up and is not let in yet."""
+        if "waiting" not in {row[1] for row in self.db.execute("PRAGMA table_info(users)")}:
+            self.db.execute("ALTER TABLE users ADD COLUMN waiting INTEGER NOT NULL DEFAULT 0")
+
     def close(self):
         self.shares.live.stop()
         with self.lock:
@@ -279,27 +314,36 @@ class AccountStore:
     def count(self):
         return self._q("SELECT COUNT(*) FROM users")[0][0]
 
-    def create_user(self, name, password, admin=False):
+    def create_user(self, name, password, admin=False, waiting=False):
         valid_name(name)
         digest = hash_password(valid_password(password))
         try:
-            self._q("INSERT INTO users (name, hash, admin, created) VALUES (?, ?, ?, ?)",
-                    (name, digest, 1 if admin else 0, self.now()))
+            self._q("INSERT INTO users (name, hash, admin, created, waiting) VALUES (?, ?, ?, ?, ?)",
+                    (name, digest, 1 if admin else 0, self.now(), 1 if waiting else 0))
         except sqlite3.IntegrityError:
             raise AccountError("That name is taken.", 409)
         return self.user(name)
 
     def user(self, name):
-        rows = self._q("SELECT id, name, admin, created FROM users WHERE name = ?", (name,)) if isinstance(name, str) else []
+        rows = self._q("SELECT id, name, admin, created, waiting FROM users WHERE name = ?", (name,)) if isinstance(name, str) else []
         if not rows:
             return None
-        uid, name, admin, created = rows[0]
-        return {"id": uid, "name": name, "admin": bool(admin), "created": created}
+        uid, name, admin, created, waiting = rows[0]
+        return {"id": uid, "name": name, "admin": bool(admin), "created": created, "waiting": bool(waiting)}
 
     def users(self):
-        rows = self._q("""SELECT u.name, u.admin, u.created, COUNT(s.id), COALESCE(SUM(LENGTH(s.body)), 0)
-                          FROM users u LEFT JOIN shows s ON s.user_id = u.id GROUP BY u.id ORDER BY u.name""")
-        return [{"name": n, "admin": bool(a), "created": c, "shows": k, "bytes": b} for n, a, c, k, b in rows]
+        rows = self._q("""SELECT u.name, u.admin, u.created, COUNT(s.id), COALESCE(SUM(LENGTH(s.body)), 0), u.waiting
+                          FROM users u LEFT JOIN shows s ON s.user_id = u.id GROUP BY u.id ORDER BY u.waiting DESC, u.name""")
+        return [{"name": n, "admin": bool(a), "created": c, "shows": k, "bytes": b, "waiting": bool(w)} for n, a, c, k, b, w in rows]
+
+    def waiting(self):
+        return self._q("SELECT COUNT(*) FROM users WHERE waiting = 1")[0][0]
+
+    def approve(self, name):
+        user = self.user(name)
+        if not user:
+            raise AccountError("No such person.", 404)
+        self._q("UPDATE users SET waiting = 0 WHERE id = ?", (user["id"],))
 
     def set_password(self, name, password):
         user = self.user(name)
@@ -355,6 +399,38 @@ class AccountStore:
             raise AccountError("The setup code is wrong. It is printed in the server log.", 403)
         user = self.create_user(name, password, admin=True)
         self.setup_code = None
+        return user
+
+    # Self sign-up
+
+    def sign_up(self, name, password, client=""):
+        """Somebody makes their own account. They are never an administrator."""
+        if self.signup not in ("approve", "on"):
+            raise AccountError("Ask the administrator of this server for an account.", 403)
+        if self.needs_setup():
+            raise AccountError("This server is not set up yet.", 409)
+        valid_name(name)
+        valid_password(password)
+        if self.signup == "approve" and self.waiting() >= MAX_WAITING:
+            raise AccountError("Too many people are waiting to be let in. Ask the administrator.", 429)
+        # Every try counts, before the slow password hash and before saying whether a name
+        # is taken, so nobody can make accounts or go through names at speed.
+        with self.fail_lock:
+            now, wait = self.now(), 0
+            for key, limit in (("signup:" + client, SIGNUP_LIMIT), ("signups", SIGNUP_LIMIT_ALL)):
+                stamps = [t for t in self.signups.get(key, ()) if t > now - SIGNUP_WINDOW]
+                if len(stamps) >= limit:
+                    wait = max(wait, stamps[-limit] + SIGNUP_WINDOW - now)
+                self.signups[key] = stamps
+            self.signups = {k: v for k, v in self.signups.items() if v and v[-1] > now - SIGNUP_WINDOW}
+            if wait:
+                seconds = max(1, math.ceil(wait))
+                raise AccountError("Too many new accounts at once. Try again in %s." % describe_wait(seconds), 429, seconds)
+            for key in ("signup:" + client, "signups"):
+                self.signups.setdefault(key, []).append(now)
+        user = self.create_user(name, password, waiting=self.signup == "approve")
+        self.log("%r signed up from %s%s." % (user["name"], client or "an unknown address",
+                                              " and waits to be let in" if user["waiting"] else ""))
         return user
 
     # Sign-in
@@ -414,8 +490,11 @@ class AccountStore:
             stamps = self.failures.get(client_key)
             if stamps and stamp in stamps:
                 stamps.remove(stamp)
+        user = self.user(name)
+        if user and user["waiting"]:
+            raise AccountError("An administrator still has to let you in. Try again later.", 403)
         self.log("Signed in: " + shown + ".")
-        return self.user(name)
+        return user
 
     def start_session(self, user, device=""):
         token = secrets.token_urlsafe(32)
@@ -437,7 +516,7 @@ class AccountStore:
             return None
         now, key = self.now(), self._token_key(token)
         rows = self._q("""SELECT u.id, u.name, u.admin, u.created, s.seen FROM sessions s JOIN users u ON u.id = s.user_id
-                          WHERE s.token = ? AND s.expires > ? AND s.seen > ?""", (key, now, now - SESSION_IDLE))
+                          WHERE s.token = ? AND s.expires > ? AND s.seen > ? AND u.waiting = 0""", (key, now, now - SESSION_IDLE))
         if not rows:
             return None
         uid, name, admin, created, seen = rows[0]
@@ -485,10 +564,9 @@ class AccountStore:
             raise AccountError("That show is not saved in your account.", 404)
         return rows[0][0]
 
-    def save_show(self, user, name, text, overwrite=False, live=False):
-        """`live` is set when the people editing a show together save it."""
+    def save_show(self, user, name, text, overwrite=False):
         name = valid_show(name, text)
-        if overwrite and not live:
+        if overwrite:
             for (show_id,) in self._q("SELECT id FROM shows WHERE user_id = ? AND name = ?", (user["id"], name)):
                 self.shares.refuse_live(show_id)
         with self.lock:
@@ -500,14 +578,38 @@ class AccountStore:
                                            (user["id"],)).fetchone()
             if not existing and count >= MAX_SHOWS:
                 raise AccountError("Your account holds %d shows already. Delete some first." % MAX_SHOWS, 413)
-            if total - (existing[1] if existing else 0) + len(text) > MAX_USER_BYTES:
-                raise AccountError("Your account is full. Delete some shows first.", 413)
+            self._room_for(total - (existing[1] if existing else 0) + len(text))
             now = self.now()
             if existing:
                 self.db.execute("UPDATE shows SET body = ?, updated = ?, name = ? WHERE id = ?", (text, now, name, existing[0]))
             else:
                 self.db.execute("INSERT INTO shows (user_id, name, body, updated) VALUES (?, ?, ?, ?)",
                                 (user["id"], name, text, now))
+        return {"name": name, "updated": now, "bytes": len(text)}
+
+    @staticmethod
+    def _room_for(total):
+        if total > MAX_USER_BYTES:
+            raise AccountError("Your account is full. Delete some shows first.", 413)
+
+    def replace_show(self, show_id, text, base=None):
+        """Saves over a show that is there, for the people it is shared with. Unlike save_show it never
+        brings a deleted show back. With `base`, only when nobody saved it since that time."""
+        rows = self._q("SELECT name FROM shows WHERE id = ?", (show_id,))
+        if rows:
+            valid_show(rows[0][0], text)
+        with self.lock:
+            row = self.db.execute("SELECT user_id, name, LENGTH(body), updated FROM shows WHERE id = ?", (show_id,)).fetchone()
+            if not row:
+                raise AccountError("That show was deleted.", 404)
+            owner, name, size, updated = row
+            if base is not None and (isinstance(base, bool) or not isinstance(base, (int, float)) or not abs(base - updated) <= 1e-3):
+                raise AccountError("“%s” was saved by somebody else after you opened it. Open it again, or save yours under another name."
+                                   % name, 409)
+            total = self.db.execute("SELECT SUM(LENGTH(body)) FROM shows WHERE user_id = ?", (owner,)).fetchone()[0]
+            self._room_for(total - size + len(text))
+            now = max(self.now(), updated + 0.002)  # so every save has a time of its own
+            self.db.execute("UPDATE shows SET body = ?, updated = ? WHERE id = ?", (text, now, show_id))
         return {"name": name, "updated": now, "bytes": len(text)}
 
     def delete_show(self, user, name):
@@ -518,6 +620,33 @@ class AccountStore:
         if not gone:
             raise AccountError("That show is not saved in your account.", 404)
 
+    # The show each person is working on (work-sync.js): one copy that follows them
+    # from browser to browser, besides the shows they saved by name.
+
+    def draft(self, user, text=False):
+        rows = self._q("SELECT version, digest, device, updated, body FROM drafts WHERE user_id = ?", (user["id"],))
+        if not rows:
+            return {"version": 0}
+        version, digest, device, updated, body = rows[0]
+        out = {"version": version, "digest": digest, "device": device, "updated": updated,
+               "name": str(json.loads(body).get("name") or "")[:MAX_SHOW_NAME]}
+        return {**out, "show": body} if text else out
+
+    def save_draft(self, user, text, base, digest="", device=""):
+        """Replaces the copy, unless another browser did so after `base`."""
+        valid_show("draft", text)
+        digest = digest if isinstance(digest, str) else ""
+        with self.lock:
+            row = self.db.execute("SELECT version FROM drafts WHERE user_id = ?", (user["id"],)).fetchone()
+            have = row[0] if row else 0
+            if isinstance(base, bool) or not isinstance(base, int) or base != have:
+                raise AccountError("You changed the show in another browser too.", 409)
+            now = self.now()
+            # From the clock, so a number is not used again after the accounts file was replaced.
+            version = max(have + 1, int(now * 1000))
+            self.db.execute("INSERT OR REPLACE INTO drafts (user_id, body, version, digest, device, updated) VALUES (?, ?, ?, ?, ?, ?)",
+                            (user["id"], text, version, digest[:64], device[:80], now))
+        return {"version": version, "updated": now}
 
     # Video clips
 
@@ -585,7 +714,8 @@ class AccountStore:
     def prune_clips(self, user, keep=()):
         """Remove this person's clips that none of their saved shows, nor `keep`, mention."""
         used = {h for h in keep if isinstance(h, str) and CLIP_HASH_RE.match(h)}
-        for body in (*self.shares.bodies(user), *self.library.bodies(user)):
+        drafts = [body for (body,) in self._q("SELECT body FROM drafts WHERE user_id = ?", (user["id"],))]
+        for body in (*drafts, *self.shares.bodies(user), *self.library.bodies(user)):
             used.update(HASH_RUN_RE.findall(body))
         removed, freed = [], 0
         for clip in self.clips(user):
@@ -732,12 +862,15 @@ class AccountApi:
         store = self.accounts
         if method in ("GET", "HEAD"):
             if path == "/account/status":
-                return self._send({"enabled": True, "setup": store.needs_setup(),
-                                   "user": {"name": user["name"], "admin": user["admin"]} if user else None})
+                return self._send({"enabled": True, "setup": store.needs_setup(), "signup": store.signup,
+                                   "user": {"name": user["name"], "admin": user["admin"]} if user else None,
+                                   **({"waiting": store.waiting()} if user and user["admin"] else {})})
             if not user:
                 raise AccountError("Sign in first.", 401)
             if path == "/account/shows":
                 return self._send({"shows": store.shares.decorate(store.shows(user)), "shared": store.shares.shared_with(user)})
+            if path == "/account/draft":
+                return self._send(store.draft(user, self._query("text") == "1"))
             if path == "/account/shows/open":
                 show_id = self._query("id")
                 text = (store.shares.text(user, int(show_id) if show_id.isdecimal() else 0) if show_id
@@ -780,12 +913,20 @@ class AccountApi:
             data = self._body()
             person = store.setup(data.get("code"), data.get("username"), data.get("password"))
             return self._signed_in(person)
+        if path == "/account/signup":
+            data = self._body()
+            person = store.sign_up(data.get("username"), data.get("password"), self._client())
+            return self._send({"waiting": True}) if person["waiting"] else self._signed_in(person)
         if not user:
             raise AccountError("Sign in first.", 401)
         if path == "/account/shows/save":
             data = self._body(MAX_SHOW_BODY)
             saved = store.save_show(user, data.get("name"), data.get("show"), bool(data.get("overwrite")))
             return self._send(saved)
+        if path == "/account/draft":
+            data = self._body(MAX_SHOW_BODY)
+            return self._send(store.save_draft(user, data.get("show"), data.get("base"), data.get("digest"),
+                                               device_name(self.headers.get("User-Agent"))))
         if path == "/account/clips/upload":
             try:
                 size = int(self.headers.get("Content-Length", ""))
@@ -828,6 +969,12 @@ class AccountApi:
             person = store.create_user(data.get("username"), data.get("password"), bool(data.get("admin")))
             store.log("%r added %r%s." % (user["name"], person["name"], " as an administrator" if person["admin"] else ""))
             return self._send({"name": person["name"], "admin": person["admin"]})
+        if path == "/account/users/approve":
+            self._admin(user)
+            name = self._body().get("username")
+            store.approve(name)
+            store.log("%r let %r in." % (user["name"], name))
+            return self._send({"ok": True})
         if path == "/account/users/password":
             self._admin(user)
             data = self._body()
@@ -873,10 +1020,14 @@ class AccountApi:
                    cookies=self._cookies(token, person["name"], SESSION_DAYS * 86400))
 
 
-def open_store(path, admin_name="", admin_password="", log=print):
+def open_store(path, admin_name="", admin_password="", log=print, signup="off"):
     """Open the store for the server, creating the first administrator or a setup code."""
     store = AccountStore(path)
     store.log = log
+    store.signup = signup_mode(signup)
+    if store.signup != "off":
+        log("Self sign-up is on: %s." % ("an administrator lets each new person in" if store.signup == "approve"
+                                         else "anybody who can open this server can make an account"))
     if store.ensure_admin(admin_name, admin_password):
         log("Created the administrator account %r." % admin_name)
     elif store.needs_setup():
@@ -902,7 +1053,7 @@ def main(argv=None):
     try:
         if args.command == "list":
             for u in store.users():
-                print("%-32s %-6s %d shows" % (u["name"], "admin" if u["admin"] else "", u["shows"]))
+                print("%-32s %-6s %d shows" % (u["name"], "waits" if u["waiting"] else "admin" if u["admin"] else "", u["shows"]))
             return 0
         password = getpass.getpass("Password for %s: " % args.name)
         if password != getpass.getpass("Again: "):

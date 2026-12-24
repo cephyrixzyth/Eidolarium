@@ -297,7 +297,7 @@ def send_raw(host, port, text, transport="tcp", timeout=2.0):
                 reply = s.recv(2048)
             except socket.timeout:
                 reply = b""
-    except OSError as exc:
-        return {"ok": False, "message": "No answer from %s:%d (%s)." % (host, port, exc.strerror or exc)}
+    except (OSError, ValueError) as exc:  # ValueError: a name like 192.168..5
+        return {"ok": False, "message": "No answer from %s:%d (%s)." % (host, port, getattr(exc, "strerror", None) or exc)}
     shown = "".join(c if c.isprintable() else " " for c in reply.decode("utf-8", "replace")).strip()
     return {"ok": True, "message": "Sent. It answered: " + shown[:200] if shown else "Sent."}
