@@ -11,6 +11,7 @@ import {
   macroValue,
   modulation,
   sanitizePerformance,
+  createPhase,
   strobeLit,
   strobeRate,
   isAudioShape,
@@ -207,4 +208,23 @@ test('crossfader curves and dead zone', async () => {
   assert.equal(crossfadeLevel(0.51, 'cut'), 1);
   assert.equal(crossfadeLevel(NaN), 0);
   assert.ok(SYNCS.some(([v]) => v === '0.3333'), 'triplet divisions');
+});
+
+test('a wave goes on from where it is when its rate changes', () => {
+  const lfo = { on: true, target: 'look.hue', shape: 'sine', sync: '4', rate: 1, depth: 1 },
+    phases = [];
+  const at = (seconds, bpm) => [...modulation([lfo], seconds, bpm, null, phases).values()][0];
+  const before = at(3600.1, 120);
+  assert.ok(Math.abs(at(3600.1, 120.5) - before) < 1e-6);
+  // A strobe whose rate moves all the time still flashes at about that rate.
+  const phase = createPhase();
+  let flashes = 0,
+    was = false;
+  for (let f = 0; f < 600; f++) {
+    const t = 3600 + f / 60,
+      on = strobeLit(phase(t, 2 + 0.5 * Math.sin(t * 3)), 1, 0.3);
+    if (on && !was) flashes++;
+    was = on;
+  }
+  assert.ok(flashes >= 18 && flashes <= 22, String(flashes));
 });

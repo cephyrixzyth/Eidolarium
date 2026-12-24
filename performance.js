@@ -21,6 +21,7 @@ import {
   applyOffset,
   macroValue,
   strobeRate,
+  createPhase,
   strobeLit,
   createFlashGuard,
   createFlashMeter,
@@ -170,6 +171,7 @@ export function createPerformance({
   }
 
   // ── Per-frame modulation ──────────────────────────────────────────────
+  const lfoPhases = [];
   let mods = new Map(),
     merged = settings.values(),
     controlMods = false,
@@ -179,7 +181,7 @@ export function createPerformance({
   let heard = null,
     contAge = 0;
   function tick(now) {
-    mods = modulation(store.lfos, now / 1000, bpm(), heard);
+    mods = modulation(store.lfos, now / 1000, bpm(), heard, lfoPhases);
     // Other modulation sources (the step sequencer) add their offsets.
     const more = extraMods?.(now);
     if (more) for (const [id, offset] of more) mods.set(id, (mods.get(id) || 0) + offset);
@@ -789,6 +791,7 @@ export function createPerformance({
     if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) hold(true);
   });
   on(holdBtn, 'keyup', () => hold(false));
+  on(holdBtn, 'blur', () => holding && hold(false));
   on(strobeRateInput, 'input', () => settings.set('strobe.rate', strobeRateInput.valueAsNumber));
   on(style, 'change', () => settings.set('strobe.mode', style.value));
   function setStrobe(value) {
@@ -810,10 +813,12 @@ export function createPerformance({
       : 'Flash limiter is off. Fast strobes can trigger seizures in people with photosensitive epilepsy.';
     limiter.classList.toggle('warn', !v['safety.limiter']);
   }
+  const strobePhase = createPhase();
   function strobe(now) {
+    const v = values(),
+      phase = strobePhase(now / 1000, strobeRate(v, v['tempo.bpm']));
     if (!strobeOn && !holding) return;
-    const v = values();
-    if (!strobeLit(now / 1000, strobeRate(v, v['tempo.bpm']), v['strobe.duty'])) return;
+    if (!strobeLit(phase, 1, v['strobe.duty'])) return;
     const ctx = program.getContext('2d');
     ctx.save();
     const mode = v['strobe.mode'];
@@ -1548,7 +1553,8 @@ export function createPerformance({
   function onMidi(event) {
     if (event.currentTarget?.name) talking.add(event.currentTarget.name);
     const m = decodeMidi(event.data && [...event.data]);
-    if (!m || m.kind === 'reset') return;
+    if (m?.kind === 'reset') return letGo((b) => !b.source.startsWith('key:'));
+    if (!m) return;
     const source = m.kind + ':' + m.channel + ':' + m.address;
     if (learning && pending) {
       if (m.kind === 'note' && !m.pressed) return;
@@ -1561,8 +1567,10 @@ export function createPerformance({
     }
     dispatch(source, m);
   }
+  let asking = false;
   async function connectMidi(prompt) {
-    if (midi || typeof navigator.requestMIDIAccess !== 'function') return;
+    if (midi || asking || typeof navigator.requestMIDIAccess !== 'function') return;
+    asking = true;
     try {
       if (!prompt) {
         const state = await navigator.permissions?.query({ name: 'midi' });
@@ -1573,12 +1581,27 @@ export function createPerformance({
         for (const input of midi.inputs.values()) input.addEventListener('midimessage', onMidi);
       };
       attach();
-      midi.addEventListener('statechange', attach);
+      midi.addEventListener('statechange', (e) => {
+        attach();
+        // Unplugged while a pad was held: its release never comes.
+        if (e.port?.type === 'input' && e.port.state === 'disconnected') letGo((b) => !b.source.startsWith('key:'));
+      });
     } catch {
       if (prompt) notify('MIDI is unavailable, so Learn will use keys only.');
+    } finally {
+      asking = false;
     }
   }
   const keysDown = new Set();
+  // Ends what is held through these mappings.
+  function letGo(which) {
+    for (const b of store.bindings) if (which(b)) momentary.get(b.target)?.(false);
+  }
+  // The key-up goes to whatever window comes to the front.
+  on(window, 'blur', () => {
+    if (keysDown.size) letGo((b) => b.source.startsWith('key:'));
+    keysDown.clear();
+  });
   on(
     window,
     'keydown',
@@ -1690,6 +1713,7 @@ export function createPerformance({
       return true;
     },
     unbind(binding) {
+      momentary.get(binding.target)?.(false);
       store.bindings = store.bindings.filter((b) => b !== binding);
       save();
       renderMappings();
