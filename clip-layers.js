@@ -240,22 +240,38 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   const playing = [];
   let frozen = false;
 
+  // The clip a layer goes on showing until the one that was chosen after it starts.
+  const leaving = [];
+
+  function letGo(i) {
+    leaving[i]?.clip.dispose();
+    leaving[i] = null;
+  }
   function release(i) {
     const p = playing[i];
     playing[i] = null;
     p?.clip?.dispose();
+    letGo(i);
+  }
+  // Takes back a clip that has not started: the one before it stays.
+  function giveUp(i) {
+    playing[i]?.clip?.dispose();
+    playing[i] = leaving[i] || null;
+    leaving[i] = null;
   }
 
   // Starts a clip on a layer. Tapping the playing clip again stops it (Toggle)
   // or starts it over (Normal); a Piano clip stops when released (see release).
-  async function trigger(grid, layer, slot, now = performance.now()) {
+  async function trigger(grid, layer, slot, now = performance.now(), { follows = false } = {}) {
     const asset = grid.layers[layer]?.slots[slot];
     if (!asset) return false;
     const opts = cleanClipOptions(asset.opts);
     const current = playing[layer];
     if (current && current.slot === slot) {
       if (opts.trigger !== 'normal' || !current.clip) {
-        stop(layer);
+        if (current.started) release(layer);
+        else giveUp(layer);
+        onChange();
         return false;
       }
       current.started = false;
@@ -273,7 +289,10 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
       started: false,
       backward: false,
     };
-    release(layer);
+    if (current?.started) {
+      letGo(layer);
+      leaving[layer] = current;
+    } else current?.clip?.dispose();
     playing[layer] = entry;
     onChange();
     try {
@@ -290,7 +309,9 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
       return true;
     } catch (e) {
       if (playing[layer] === entry) {
-        playing[layer] = null;
+        // After a clip that has ended there is nothing to go back to.
+        if (follows) release(layer);
+        else giveUp(layer);
         onChange();
       }
       onError(e);
@@ -303,9 +324,13 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     onChange();
   }
   // Releasing a Piano clip's pad stops it.
-  function release_(layer, slot) {
+  function release_(layer, slot, now = performance.now()) {
     const p = playing[layer];
-    if (p && p.slot === slot && p.opts.trigger === 'piano') stop(layer);
+    if (!p || p.slot !== slot || p.opts.trigger !== 'piano') return;
+    // Let go before its beat came: it never took over.
+    if (p.started || now >= p.startAt) return stop(layer);
+    giveUp(layer);
+    onChange();
   }
   function nextSlot(grid, layer, slot) {
     const n = grid.layers[layer].slots.length;
@@ -323,8 +348,58 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   function setFrozen(on) {
     if (frozen === on) return;
     frozen = on;
-    for (const p of playing)
-      if (p?.started) on ? p.clip.video.pause() : p.clip.video.play().catch(() => {});
+    for (const p of [...playing, ...leaving])
+      if (p?.started) on || p.held || p.backward ? p.clip.video.pause() : p.clip.video.play().catch(() => {});
+  }
+
+  // Moves a started clip on by its trims and its end. Answers 'stop' or 'next' at the end.
+  function advance(p, now) {
+    const { opts: o, clip } = p,
+      video = clip.video;
+    const dt = Math.min(0.25, Math.max(0, (now - (p.last ?? now)) / 1000));
+    p.last = now;
+    if (video.loop || frozen) return '';
+    const play = () => video.play().catch(() => {});
+    // An end past the file's own would never come.
+    const end = Math.min(o.out || Infinity, video.duration || Infinity);
+    // Ping-pong backwards: browsers only play forwards, so step by seeking.
+    if (p.backward) video.currentTime = Math.max(o.in, video.currentTime - dt * o.speed);
+    const step = clipStep(video.currentTime, { start: o.in, end, mode: o.end, backward: p.backward });
+    p.held = step.action === 'hold';
+    if (step.action === 'loop') {
+      video.currentTime = step.time;
+      // At the end of the file the browser has paused it.
+      if (video.paused) play();
+    } else if (step.action === 'reverse') {
+      p.backward = true;
+      video.pause();
+    } else if (step.action === 'forward') {
+      p.backward = false;
+      video.currentTime = o.in;
+      play();
+    } else if (step.action === 'hold') {
+      if (!video.paused) video.pause();
+    } else if (step.action === 'stop' || step.action === 'next') return step.action;
+    return '';
+  }
+  function paint(ctx, canvas, p, layer) {
+    const { opts: o, clip } = p,
+      video = clip.video,
+      alpha = layer.opacity * o.opacity;
+    if (!alpha || video.readyState < 2) return false;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = o.blend === 'layer' ? layer.blend : o.blend;
+    if (o.size < 1) {
+      const [bx, by, bw, bh] = pipBox(o.size, o.place, canvas.width, canvas.height);
+      ctx.beginPath();
+      ctx.rect(bx, by, bw, bh);
+      ctx.clip();
+      const [fx, fy, fw, fh] = fitRect(o.fit, video.videoWidth, video.videoHeight, bw, bh);
+      ctx.drawImage(video, bx + fx, by + fy, fw, fh);
+    } else ctx.drawImage(video, ...fitRect(o.fit, video.videoWidth, video.videoHeight, canvas.width, canvas.height));
+    ctx.restore();
+    return true;
   }
 
   // Draws every playing layer over the program, bottom layer first.
@@ -332,67 +407,38 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     let drew = false;
     const ctx = canvas.getContext('2d');
     for (let i = 0; i < playing.length; i++) {
-      const p = playing[i];
-      if (!p?.clip) continue;
-      const video = p.clip.video;
-      const o = p.opts;
-      if (!p.started) {
-        if (now < p.startAt) continue;
+      let p = playing[i];
+      if (!p) continue;
+      if (p.clip && !p.started && now >= p.startAt) {
         p.started = true;
+        p.held = false;
         p.last = now;
-        video.currentTime = o.in;
-        if (!frozen) video.play().catch(() => {});
+        p.clip.video.currentTime = p.opts.in;
+        if (!frozen) p.clip.video.play().catch(() => {});
         onStart(i, p.slot);
         onChange();
       }
-      const dt = Math.min(0.25, Math.max(0, (now - (p.last ?? now)) / 1000));
-      p.last = now;
-      if (!video.loop && !frozen) {
-        const end = o.out || video.duration || Infinity;
-        if (p.backward) {
-          // Ping-pong backwards: browsers only play forwards, so step by seeking.
-          video.currentTime = Math.max(o.in, video.currentTime - dt * o.speed);
-        }
-        const step = clipStep(video.currentTime, { start: o.in, end, mode: o.end, backward: p.backward });
-        if (step.action === 'loop') video.currentTime = step.time;
-        else if (step.action === 'reverse') {
-          p.backward = true;
-          video.pause();
-        } else if (step.action === 'forward') {
-          p.backward = false;
-          video.currentTime = o.in;
-          video.play().catch(() => {});
-        } else if (step.action === 'hold') {
-          if (!video.paused) video.pause();
-        } else if (step.action === 'stop') {
+      if (p.started && p.clip.video.readyState >= 2) letGo(i);
+      else if (leaving[i]) p = leaving[i];
+      if (!p.started) continue;
+      const end = advance(p, now);
+      if (end && p === playing[i]) {
+        const next = end === 'next' ? nextSlot(grid, i, p.slot) : -1;
+        if (next === p.slot) {
+          p.started = false;
+          p.startAt = now;
+        } else if (next >= 0) trigger(grid, i, next, now, { follows: true });
+        else {
           release(i);
           onChange();
           continue;
-        } else if (step.action === 'next') {
-          const next = nextSlot(grid, i, p.slot);
-          release(i);
-          if (next >= 0) trigger(grid, i, next, now);
-          else onChange();
-          continue;
         }
+      } else if (end === 'stop') {
+        letGo(i);
+        continue;
       }
       const layer = grid.layers[i];
-      if (!layer) continue;
-      const alpha = layer.opacity * o.opacity;
-      if (black || !alpha || video.readyState < 2) continue;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.globalCompositeOperation = o.blend === 'layer' ? layer.blend : o.blend;
-      if (o.size < 1) {
-        const [bx, by, bw, bh] = pipBox(o.size, o.place, canvas.width, canvas.height);
-        ctx.beginPath();
-        ctx.rect(bx, by, bw, bh);
-        ctx.clip();
-        const [fx, fy, fw, fh] = fitRect(o.fit, video.videoWidth, video.videoHeight, bw, bh);
-        ctx.drawImage(video, bx + fx, by + fy, fw, fh);
-      } else ctx.drawImage(video, ...fitRect(o.fit, video.videoWidth, video.videoHeight, canvas.width, canvas.height));
-      ctx.restore();
-      drew = true;
+      if (layer && !black && paint(ctx, canvas, p, layer)) drew = true;
     }
     return drew;
   }
@@ -402,7 +448,9 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   function sync(grid) {
     for (let i = 0; i < playing.length; i++) {
       const p = playing[i];
-      if (p && grid.layers[i]?.slots[p.slot]?.hash !== p.asset.hash) release(i);
+      const old = leaving[i];
+      if (old && grid.layers[i]?.slots[old.slot]?.hash !== old.asset.hash) letGo(i);
+      if (p && grid.layers[i]?.slots[p.slot]?.hash !== p.asset.hash) giveUp(i);
     }
     onChange();
   }
@@ -431,7 +479,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
     sync,
     setFrozen,
     // The video element a layer is showing, for monitors (null when idle).
-    layerVideo: (layer) => (playing[layer]?.started ? playing[layer].clip.video : null),
+    layerVideo: (layer) => (playing[layer]?.started ? playing[layer].clip.video : leaving[layer]?.clip.video || null),
     // { slot, waiting } per layer, or null when the layer is empty.
     state: () =>
       Array.from(playing, (p) =>

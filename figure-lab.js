@@ -302,6 +302,13 @@ function player(canvas, initial, prepared) {
   build(prepared);
   return {
     setSettings(next, now) {
+      // The shape that was chosen before goes back to how the file has it.
+      if (kit && s.morph && s.morph !== next.morph)
+        for (const c of kit.copies)
+          for (const p of c.parts) {
+            const at = p.o.morphTargetDictionary?.[s.morph];
+            if (at !== undefined && p.shapes) p.o.morphTargetInfluences[at] = p.shapes[at];
+          }
       s = next;
       if (now !== prepared) build((prepared = now));
     },
@@ -333,7 +340,9 @@ function player(canvas, initial, prepared) {
         if (s.morph)
           for (const p of c.parts) {
             const at = p.o.morphTargetDictionary?.[s.morph];
-            if (at !== undefined) p.o.morphTargetInfluences[at] = band * v.morphAmount;
+            if (at === undefined) continue;
+            p.shapes ??= [...p.o.morphTargetInfluences];
+            p.o.morphTargetInfluences[at] = band * v.morphAmount;
           }
         const scale = own ? 1 : kit.scale * size * spot.size;
         c.turn.scale.setScalar(scale);

@@ -299,6 +299,9 @@ export function mountLive({ request, studio, user, notify, announce = () => {}, 
   }
 
   return {
+    get joining() {
+      return live.joining;
+    },
     get active() {
       return live.active;
     },
