@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { EXAMPLES, STARTERS, blankShow, lookId, recentShows, starterShow } from '../starter-shows.js';
 import { VENUE_TEMPLATES, templateSketch, venueTemplate } from '../venue-templates.js';
-import { STEPS, TOUR, readProgress, stepsDone } from '../first-run.js';
+import { STEPS, readProgress, stepsDone } from '../first-run.js';
+import { SERVER_TOUR, STUDIO_TOUR, partsOf, tourFor, toursFor } from '../walkthrough.js';
 import { TOPICS, helpText, slug } from '../help-topics.js';
 import { findPreset } from '../preset-catalog.js';
 import { layoutConfig, validateProjection } from '../projection.js';
@@ -84,13 +85,36 @@ test('stored progress is read safely', () => {
   assert.equal(from(null), null);
   assert.equal(from('{'), null);
   assert.deepEqual(from('{"open":true,"done":["audio","nonsense"]}'), { open: true, done: ['audio'] });
+  assert.deepEqual(from('{"walk":{"tour":"studio","at":"go"}}').walk, { tour: 'studio', at: 'go' });
+  assert.deepEqual(from('{"walk":{"tour":4}}').walk, {});
+});
+test('each kind of person gets the walkthrough that fits', () => {
+  const ids = (tour, who) => tourFor(tour, who).map((s) => s.id);
+  const owner = { owner: true, bridge: true }, user = { signedIn: true }, admin = { signedIn: true, admin: true };
+  assert.deepEqual([owner, user, admin, {}].map(toursFor), [['studio', 'server'], ['studio'], ['studio', 'server'], ['studio']]);
+  assert.ok(!ids('studio', owner).includes('my-shows') && ids('studio', user).includes('my-shows'));
+  assert.ok(ids('server', admin).includes('people') && !ids('server', admin).includes('open-door'));
+  assert.ok(ids('server', owner).includes('open-door') && !ids('server', owner).includes('people'));
+  assert.ok(ids('studio', user).includes('workshop') && !ids('studio', { ...user, simple: true }).includes('workshop'));
+  // Without the bridge it does not offer what only the launcher can do.
+  assert.ok(!ids('server', admin).includes('updates'));
+  for (const id of ['studio', 'server'])
+    for (const who of [owner, user, admin]) {
+      const steps = tourFor(id, who), parts = partsOf(steps).map((p) => p.part);
+      assert.ok(steps.every((s) => s.say && s.title && s.part));
+      assert.equal(new Set(parts).size, parts.length, 'a part is in one piece');
+    }
+  const all = [...STUDIO_TOUR, ...SERVER_TOUR].map((s) => s.id);
+  assert.equal(new Set(all).size, all.length);
 });
 test('steps and the tour point at pages that exist', () => {
   const html = file('index.html');
-  for (const s of [...STEPS, ...TOUR]) {
+  // Made by a script, not in the page itself.
+  const made = /^(settings-|account-|venue-layouts$|present-here$|help-line$)/;
+  for (const s of [...STEPS, ...STUDIO_TOUR, ...SERVER_TOUR]) {
     assert.ok(html.includes('id="' + s.page + '-page"'), s.page);
     const id = /^#([\w-]+)$/.exec(s.target)?.[1];
-    if (id && id !== 'settings-search') assert.ok(html.includes('id="' + id + '"'), s.target);
+    if (id && !made.test(id)) assert.ok(html.includes('id="' + id + '"'), s.target);
   }
 });
 test('every help topic leads to a chapter and a heading in the manual', () => {

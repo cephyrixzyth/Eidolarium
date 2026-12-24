@@ -29,7 +29,10 @@ export function toShared(show, base) {
 /** The other way: a shared version with this studio's own picture kept, as long as its scene is still there. */
 export function toOwn(shared, mine) {
   const out = { ...shared };
-  for (const key of OWN_KEYS) if (mine[key] !== undefined) out[key] = mine[key];
+  // A look that the shared show no longer has (or never took) cannot stay on screen.
+  const id = mine.scene,
+    gone = typeof id === 'string' && id.startsWith('user-') && !shared.assets?.some((a) => a.id === id);
+  for (const key of OWN_KEYS) if (mine[key] !== undefined && !(gone && key === 'scene')) out[key] = mine[key];
   const { selected } = mine.projection || {};
   if (out.projection?.outputs && selected !== undefined) out.projection = { ...out.projection, selected: Math.min(selected, out.projection.outputs.length - 1) };
   return out;
@@ -67,7 +70,8 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
   // Opening a show fills in and rounds some of it. That alone is not a change to send.
   const unsent = () => !settled || !same(mine(), settled);
 
-  async function settle(theirs, at) {
+  // `fresh`: a room that just opened, which does not have the texts yet that were written before.
+  async function settle(theirs, at, fresh = false) {
     let before, waiting, next;
     // Somebody may change something here while the combined show is being read.
     for (let i = 0; ; i++) {
@@ -81,10 +85,13 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
       await wait(100);
     }
     const nextCode = { ...theirs.code };
-    for (const [name, text] of Object.entries(before.code)) {
+    // From the text as it is by now: somebody may have typed on while the show was read.
+    for (const [name, text] of Object.entries(code)) {
       const was = base.code[name];
-      if (text !== was) nextCode[name] = nextCode[name] === undefined ? text : mergeText(was || '', text, nextCode[name]);
+      if (nextCode[name] === undefined ? fresh || text !== was : text !== was)
+        nextCode[name] = nextCode[name] === undefined ? text : mergeText(was || '', text, nextCode[name]);
     }
+    waiting ||= !same(nextCode, theirs.code);
     base = theirs;
     version = at;
     code = nextCode;
@@ -104,7 +111,7 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
   }
 
   function changed() {
-    if (!show) return;
+    if (!show || !base) return;
     clearTimeout(timer);
     const mark = run;
     timer = setTimeout(() => sendSoon(mark), SEND_MS);
@@ -176,7 +183,16 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
             await quiet(mark);
             if (mark !== run || answer.version <= version) return;
             let theirs = answer.doc || base;
-            for (const c of answer.changes || []) if (c.version > version) theirs = applyOps(theirs, c.ops);
+            for (const c of answer.changes || []) {
+              if (c.version <= version) continue;
+              theirs = applyOps(theirs, c.ops);
+              // A change from here whose answer was lost: taken in already, not somebody else's.
+              if (!answer.doc && c.from === client && c.version === version + 1) {
+                base = theirs;
+                version = c.version;
+                settled = null;
+              }
+            }
             await settle(theirs, answer.version);
             if (unsent()) changed();
           });
@@ -205,10 +221,11 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
   async function enter(mark) {
     const answer = await request('live/join', { show, client });
     if (mark !== run) return;
+    const fresh = answer.room !== room && people.edit;
     room = answer.room;
     seen = { people: 0, said: answer.said };
     people = { ...people, name: answer.name, owner: answer.owner };
-    await settle(answer.doc, answer.version);
+    await settle(answer.doc, answer.version, fresh);
     takePeople(answer);
     if (unsent()) changed();
   }
@@ -226,6 +243,10 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
     client,
     get active() {
       return show > 0;
+    },
+    /** While the show of the others is being opened here. */
+    get joining() {
+      return show > 0 && !base;
     },
     get show() {
       return show;
@@ -253,6 +274,7 @@ export function createLiveShow({ request, studio, on, wait = (ms) => new Promise
           request('live/leave', { show: id, client }).catch(() => {});
           return false;
         }
+        if (mark !== run) return false;
         base = answer.doc;
         code = { ...base.code };
         settled = mine();

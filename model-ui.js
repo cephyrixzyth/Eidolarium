@@ -125,16 +125,19 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
         scale = Number(get('units').value),
         up = get('up').value;
       const packed = packModel(raw, { name: file.name, scale, up });
+      let points = null;
       if (!raw.faces.length) {
         const all = raw.points.map((p) => (up === 'z' ? [p[0], p[2], -p[1]] : p).map((v) => v * scale)),
           low = extent(all).low;
-        scans.set(packed, all.map((p) => p.map((v, k) => v - low[k] + packed.low[k])));
+        points = all.map((p) => p.map((v, k) => v - low[k] + packed.low[k]));
       }
       if (output() !== o) return;
       const reach = Math.hypot(...packed.size);
       chosen = -1;
       if (!raw.faces.length) get('wrap').open = true;
       set({ ...newModel('file'), file: packed, map: raw.uvs ? 'uv' : 'front', width: round(reach * 0.02, 4) || 0.0001, slice: undefined });
+      // Under the file as the model keeps it, which is a copy of `packed`.
+      if (points && model()?.file) scans.set(model().file, points);
       activate();
       const [w, h] = packed.size;
       onStatus('Opened ' + file.name + ': ' + round(w, 2) + ' × ' + round(h, 2) + ' m. A person is about 1.8 m tall; choose other units and open it again if that looks wrong.');
@@ -392,9 +395,9 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
         points = scans.get(m.file) || (g.faces.length ? scatter(g) : g.points);
       const mesh = shrinkWrap(points, { way: get('wrap-way').value, detail: v('detail'), holes: v('holes'), smooth: v('smooth') });
       const file = packModel(mesh, { name: m.file.name.replace(/( \(sheet\))?$/, ' (sheet)'), still: true });
-      // The next try starts from the scan again, not from this sheet.
-      scans.set(file, points);
       set({ file, map: 'uv' });
+      // The next try starts from the scan again, not from this sheet.
+      if (model()?.file) scans.set(model().file, points);
       onStatus('The sheet has ' + mesh.faces.length.toLocaleString() + ' triangles. Undo brings the scan back.');
     } catch (error) {
       onStatus(error.message);

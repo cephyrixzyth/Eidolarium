@@ -1182,7 +1182,7 @@ export function createProjection({
       const own = ownFrame(index);
       return own ? [own, { ...conf.outputs[index], crop: FULL_CROP }] : [frame, conf.outputs[index]];
     };
-    const scene = { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked, viewer: surfaces.viewer };
+    const scene = stageNow();
     media?.setFrozen(!!isFrozen());
     for (const [index, entry] of windows) {
       if (entry.win.closed) {
@@ -1268,5 +1268,9 @@ export function createProjection({
   window.addEventListener('pagehide', onPageHide);
   syncLayoutForm();
   syncForm();
-  return { renderFrame, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, commitPoints: changed, selectOutput, setRaster, sending, dispose };
+  // What an output needs besides the picture: surface media, the beat and tracking.
+  function stageNow() {
+    return { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked, viewer: surfaces.viewer };
+  }
+  return { renderFrame, stage: stageNow, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, commitPoints: changed, selectOutput, setRaster, sending, dispose };
 }

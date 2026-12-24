@@ -204,6 +204,17 @@ async function test() {
     await ana.waitForSelector('#live-people', { state: 'hidden' });
     const saved = await ana.evaluate(async () => (await fetch('/account/shows/open?name=Two%20hands')).json());
     assert.deepEqual(saved.cues.map((c) => c.label || '').slice(0, 2), ['Written while away', 'Doors']);
+
+    // Ben opens a show of his own: he leaves, and the shared show stays as it was.
+    await ben.evaluate(() => (location.hash = '#cues'));
+    await ben.click('#live-people');
+    await ben.click('#cue-example');
+    await ben.locator('#start-window [data-example="twin-arch"]').click();
+    await ben.waitForFunction(() => document.getElementById('show-name').value === 'Twin Arch');
+    await ben.waitForSelector('#live-people', { state: 'hidden' });
+    await ben.waitForTimeout(600);
+    const kept = await ana.evaluate(async () => (await fetch('/account/shows/open?name=Two%20hands')).json());
+    assert.deepEqual([kept.name, kept.cues.length], [saved.name, saved.cues.length]);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
