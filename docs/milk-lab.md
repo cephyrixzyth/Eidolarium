@@ -4,7 +4,7 @@ Both decks run continuously. Start with Copper Helix and Glacier Loop, then use 
 
 ## Author a deck
 
-Select A or B. Choose a starter or import a local classic MilkDrop preset. Change the feedback zoom and decay to alter how previous frames accumulate. Set the basic waveform’s color, scale, opacity and position. Each of four custom wave slots accepts waveform or FFT input, point count, gain, smoothing, and init, frame and point equations. Each of four custom shape slots accepts a polygon, instances, radius, coordinates, center and rim colors, opacity, and init and frame equations.
+Select A or B. Choose a starter or import a local classic MilkDrop preset. Change the feedback zoom and decay to alter how previous frames accumulate. Set the basic waveform’s color, scale, opacity and position. Each of sixteen custom wave slots accepts waveform or FFT input, point count, gain, smoothing, and init, frame and point equations. Each of sixteen custom shape slots accepts a polygon, instances, radius, coordinates, center and rim colors, opacity, and init and frame equations.
 
 Preset equations expose per-frame and per-pixel EEL. The latter runs on the renderer’s warp mesh. For fragment-level work, edit the warp or composition shader. The source view retains imported lines outside the controls. Choose **Apply source** after editing it there, then render the preview in the studio. **Download deck .milk** writes the current deck as a classic preset. Save the show or authored scene to keep both decks and mixer settings together.
 
@@ -70,7 +70,7 @@ Flowercraft and Charmed Spun Sugar use counted fragment-shader `while` loops. Th
 
 Preset, custom-wave, shape and mesh equations support counted `loop(count, body)` and the converter’s post-test `while(body)`. The latter runs its body once and repeats while the magnitude of its result reaches 0.00001. Counts are evaluated once and round to the nearest even integer at a tie. A statement-level conditional whose final action is a counted loop can execute its side effects. A loop used for its return value in that particular converter form produces a diagnostic. [MilkDrop’s x86 EEL loops](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/ns-eel2/asm-nseel-x86-msvc.c#L1342-L1444)
 
-A single frame loop can run 4,096 iterations. All callbacks in one deck share 16,384 iteration entries per frame and 65,536 at initialization, including nested loops. A separate clock covers execution inside guarded equations, with 25 ms per frame and 150 ms for initialization. Checkpoints run during iteration, during bulk array clears and when the callback returns. A runtime overrun stops the affected player and identifies the equation stage.
+A single frame loop can run 4,096 iterations. All callbacks in one deck share 16,384 iteration entries per frame and 65,536 at initialization, including nested loops. A separate clock covers execution inside guarded equations, with 25 ms per frame and 150 ms for initialization. Checkpoints run during iteration, during bulk array clears and when the callback returns. A runtime overrun stops the affected player and identifies the equation stage. The projectM player has limits of its own: 262,144 loop steps per frame and 4,194,304 while a preset opens.
 
 A contiguous zero-fill from index zero in initialization can run in chunks, preserving both the array and final index. Eidolarium accepts that exact source idiom for literal requests from 8,192 through 2,097,152, applies MilkDrop’s native ceiling of 1,048,576 iterations per loop and permits 2,097,152 cleared cells total per deck initialization. The released Simple Wave 6c and 6e each clear two arrays of 100,000 cells. Ninety-frame profiles at 160 × 90 measured 3,932–7,319 iterations per frame for 6c and 3,844–7,271 for 6e. Both reached 1.1 ms at the 95th percentile for guarded equation execution on the test Mac. [Native loop ceiling](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/ns-eel2/ns-eel.h#L135-L137)
 
@@ -94,4 +94,10 @@ Run `node --test tests/milk-eel-budget.test.mjs` for rounding, post-test thresho
 
 **Settings › MilkDrop detail** sets how finely presets bend the picture, from 32 × 24 to 96 × 72 points. Finer looks smoother and costs processor time. It applies from the next preset that opens.
 
-The player has four custom waves and four custom shapes. Presets made for MilkDrop 3 with sixteen of each show the first four.
+Presets made for MilkDrop 3 can have sixteen custom waves, sixteen custom shapes and the variables `q1` to `q64`. Both players draw them all.
+
+## Two players
+
+A deck plays in one of two players. **Standard** turns the preset into web code first (Butterchurn). **projectM** runs MilkDrop's own equations and shaders with the open-source projectM library. Most presets look much the same in both; small differences in motion and brightness are normal.
+
+A preset the standard player cannot open is given to projectM by itself, so most need no choice. To choose, set **Player** in the deck editor. Try projectM when a deck stays dark or looks wrong. The choice is saved with the show. A preset sprite that draws inside deck B needs the standard player on that deck.

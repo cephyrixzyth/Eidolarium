@@ -937,7 +937,10 @@ html.learning .learn-pending {
   font: inherit;
 }
 .loop-maker {
-  margin: 10px 15px 0;
+  margin: 10px 15px 14px;
+}
+.loop-maker .clip-hint {
+  margin: 8px 0;
 }
 .loop-row {
   display: flex;

@@ -10,13 +10,13 @@ const el = (tag, props = {}, ...kids) => {
 
 /** seconds(bars): how long that many bars last; place(file): stores the clip. */
 export function mountLoopMaker(host, { seconds, hasRoom, place, notify }) {
-  const look = el('select', { id: 'loop-look' }, ...LOOPS.map((l) => new Option(l.name, l.id))),
-    light = el('input', { type: 'color', value: '#58e6ff', id: 'loop-light' }),
-    dark = el('input', { type: 'color', value: '#05060f', id: 'loop-dark' }),
-    detail = el('input', { type: 'range', min: 2, max: 14, step: 1, value: 6, id: 'loop-detail' }),
-    bars = el('select', { id: 'loop-bars' }, ...[1, 2, 4, 8].map((n) => new Option(n === 1 ? '1 bar' : n + ' bars', n, n === 4, n === 4))),
-    size = el('select', { id: 'loop-size' }, ...Object.keys(LOOP_SIZES).map((s) => new Option(s.replace('x', ' × '), s))),
-    make = el('button', { type: 'button', className: 'secondary', id: 'loop-make', textContent: 'Make the loop' }),
+  const look = el('select', { id: 'make-loop-look' }, ...LOOPS.map((l) => new Option(l.name, l.id))),
+    light = el('input', { type: 'color', value: '#58e6ff', id: 'make-loop-light' }),
+    dark = el('input', { type: 'color', value: '#05060f', id: 'make-loop-dark' }),
+    detail = el('input', { type: 'range', min: 2, max: 14, step: 1, value: 6, id: 'make-loop-detail' }),
+    bars = el('select', { id: 'make-loop-bars' }, ...[1, 2, 4, 8].map((n) => new Option(n === 1 ? '1 bar' : n + ' bars', n, n === 4, n === 4))),
+    size = el('select', { id: 'make-loop-size' }, ...Object.keys(LOOP_SIZES).map((s) => new Option(s.replace('x', ' × '), s))),
+    make = el('button', { type: 'button', className: 'secondary', id: 'make-loop', textContent: 'Make the loop' }),
     view = el('canvas', { width: 256, height: 144, className: 'loop-view' });
   view.setAttribute('role', 'img');
   view.setAttribute('aria-label', 'The loop as it will play');
