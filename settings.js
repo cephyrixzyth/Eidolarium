@@ -926,13 +926,28 @@ export function createSettings(storage = globalThis.localStorage) {
     /* Unreadable preferences fall back to defaults. */
   }
   const listeners = new Set();
-  let timer = 0,
-    pending = false;
+  let timer = 0;
+  // The settings changed here since the last save. Only these are written over what
+  // is stored, so that two studio tabs never undo each other's changes.
+  const unsaved = new Set();
   function save() {
     clearTimeout(timer);
-    pending = false;
+    const mine = [...unsaved];
+    unsaved.clear();
     try {
       if (!storage) return false;
+      let stored = null;
+      try {
+        stored = JSON.parse(storage.getItem(SETTINGS_KEY));
+      } catch {
+        /* Nothing readable is stored: write everything. */
+      }
+      if (stored && mine.length) {
+        const old = values;
+        values = sanitize({ ...stored, ...Object.fromEntries(mine.map((k) => [k, old[k]])) });
+        const changed = Object.keys(values).filter((k) => old[k] !== values[k]);
+        if (changed.length) emit(changed);
+      }
       storage.setItem(SETTINGS_KEY, JSON.stringify(values));
       return true;
     } catch {
@@ -947,7 +962,7 @@ export function createSettings(storage = globalThis.localStorage) {
     const v = coerce(key, value);
     if (v === undefined || values[key] === v) return values[key];
     values = { ...values, [key]: v };
-    pending = true;
+    unsaved.add(key);
     clearTimeout(timer);
     timer = setTimeout(save, 200);
     emit([key]);
@@ -956,6 +971,7 @@ export function createSettings(storage = globalThis.localStorage) {
   function replace(next) {
     const old = values;
     values = sanitize(next);
+    unsaved.clear(); // All of it counts, whatever is stored.
     const saved = save();
     emit(Object.keys(values).filter((k) => old[k] !== values[k]));
     return saved;
@@ -975,7 +991,7 @@ export function createSettings(storage = globalThis.localStorage) {
     },
     // Writes a pending change now; never overwrites storage with unchanged values.
     flush() {
-      if (pending) save();
+      if (unsaved.size) save();
     },
     subscribe(fn) {
       listeners.add(fn);
@@ -985,7 +1001,9 @@ export function createSettings(storage = globalThis.localStorage) {
     adopt(text) {
       try {
         const old = values;
-        values = sanitize(JSON.parse(text));
+        const next = sanitize(JSON.parse(text));
+        for (const key of unsaved) next[key] = old[key];
+        values = next;
         emit(Object.keys(values).filter((k) => old[k] !== values[k]));
       } catch {
         /* Ignore a partial or foreign write. */

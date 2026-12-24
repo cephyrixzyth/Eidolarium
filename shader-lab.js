@@ -420,7 +420,9 @@ function player(canvas, s, prepared, options = {}) {
             for (let k = 0; k < 512; k++) {
               const val =
                 data?.[Math.floor((k * (data?.length || 512)) / 512)] ?? (i.TYPE === 'audio' ? 128 : 0);
-              bytes.set([val, val, val, 255], k * 4);
+              const at = k * 4;
+              bytes[at] = bytes[at + 1] = bytes[at + 2] = val;
+              bytes[at + 3] = 255;
             }
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
           }

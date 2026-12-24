@@ -1,6 +1,7 @@
 import { withMotion } from './lab-form.js';
 import { mediaTargets, validateMedia, videoTime } from './media-model.js';
 import { prepareImage, prepareClip, onClipStored, openClip, seekVideo } from './media-assets.js';
+import { createClipFollower } from './clip-follow.js';
 import { keepCamera } from './media-camera.js';
 import { createLetterbox } from './letterbox.js';
 import { sphereView } from './sphere-view.js';
@@ -125,6 +126,8 @@ function nextShownFrame(video, target, redraw) {
     waiting = setTimeout(redraw, 250);
   };
 }
+// What liveSource gives when the canvas should stay as it is.
+const KEEP = Symbol('keep');
 export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}) {
   const ctx = canvas.getContext('2d', { alpha: true });
   const scratch = document.createElement('canvas'),
@@ -138,7 +141,9 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     releaseCamera = null,
     error = '',
     liveSeeking = false,
-    settledTarget = NaN;
+    settledTarget = NaN,
+    follower = null,
+    shownClip = false;
   let loading = Promise.resolve(),
     lastTime = 0,
     person = null,
@@ -167,6 +172,9 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     offlineDepth = null;
     offlineFace?.dispose();
     offlineFace = null;
+    follower?.stop();
+    follower = null;
+    shownClip = false;
     clip?.dispose();
     clip = null;
     liveSeeking = false;
@@ -207,6 +215,8 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       if (result.clip) {
         clip = openClip(result.clip.blob);
         await clip.ready;
+        // Left alone, the clip stops on the picture that is asked for.
+        if (!offline && rev === generation) follower = createClipFollower(clip.video, { onLeft: requestFrame });
       }
       if (s.source === 'video' && s.clip && !result.clip)
         error = result.error || 'Relink ' + s.clip.name + ' in the media editor on this computer.';
@@ -230,10 +240,15 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     let source = null;
     if (p.source === 'image') source = prepared.image;
     if (p.source === 'video') {
-      source = clip?.video.readyState >= 2 ? clip.video : prepared.clip?.poster;
-      if (clip?.video.readyState >= 2 && !liveSeeking && !clip.video.seeking) {
-        const target = videoTime(p, time),
-          video = clip.video;
+      const target = videoTime(p, time),
+        ready = clip?.video.readyState >= 2;
+      const away = follower ? follower.follow(target) : true;
+      if (!away) settledTarget = NaN; // It moved on from the last seek.
+      // While a seek has no picture yet, the one before stays: the poster would flash up.
+      source = ready ? clip.video : shownClip ? KEEP : prepared.clip?.poster;
+      shownClip ||= ready;
+      if (ready && away && !liveSeeking && !clip.video.seeking) {
+        const video = clip.video;
         // A browser may land a seek a few milliseconds off, or fail it; settledTarget stops
         // the redraw that follows from seeking the same target again in a loop.
         if (
@@ -259,6 +274,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       }
     }
     if (p.source === 'camera' && live?.srcObject && live.readyState >= 2) source = live;
+    if (source === KEEP) return KEEP;
     const raw = source instanceof HTMLVideoElement ? source : null;
     findBars(p, raw, performance.now());
     if (p.effect !== 'none' && (p.source === 'camera' || p.source === 'video')) {
@@ -310,6 +326,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
       throw new Error('The media layer changed during offline rendering.');
     let p = preparedFrame?.motion ?? withMotion(s, mediaTargets, animated);
     let source = preparedFrame ? preparedFrame.source : liveSource(p, time);
+    if (source === KEEP) return;
     if (preparedFrame) findBars(p, preparedFrame.source, (preparedFrame.elapsed ?? time) * 1000);
     if (preparedFrame?.mask)
       source = personEffect(personOut, source, preparedFrame.mask, p, offlinePersonState);
@@ -367,6 +384,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
         if (!clip || clip.video.readyState < 2)
           throw new Error(error || 'Choose or relink the video clip before exporting offline frames.');
         source = clip.video;
+        follower?.stop();
         await seekVideo(source, videoTime(motion, time), signal);
         checkCurrent();
         if (motion.effect !== 'none') {

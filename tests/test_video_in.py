@@ -118,6 +118,43 @@ class VideoInTests(unittest.TestCase):
         out = video_in.copy_rows(ctypes.cast(buf, ctypes.POINTER(ctypes.c_uint8)), 2, 2, 12)
         self.assertEqual(bytes(out), b"ABCDEFGHIJKLMNOP")
 
+    def test_yuv_planes_drop_padding(self):
+        data = bytearray(b"UYVYuyvy" + b"xx" + b"1234abcd" + b"zz")
+        buf = (ctypes.c_uint8 * len(data)).from_buffer(data)
+        out = video_in.copy_planes(ctypes.cast(buf, ctypes.POINTER(ctypes.c_uint8)), 4, 2, 10)
+        self.assertEqual(bytes(out), b"YYyy" + b"24bd" + b"Uu" + b"1a" + b"Vv" + b"3c")
+
+    def test_yuv_only_while_every_page_can_show_it(self):
+        class Yuv(FakeNdiReceive):
+            def NDIlib_recv_capture_v2(self, recv, video, audio, meta, timeout):
+                if self.created[-1][1] != video_in.NDI_COLOR_UYVY_RGBA:
+                    return super().NDIlib_recv_capture_v2(recv, video, audio, meta, timeout)
+                time.sleep(0.01)
+                data = bytearray(b"UYVY" * 2)
+                buf = (ctypes.c_uint8 * len(data)).from_buffer(data)
+                self.buffers.append((data, buf))
+                v = video._obj
+                v.xres, v.yres, v.line_stride_in_bytes, v.FourCC = 2, 2, 4, video_in.NDI_FOURCC_UYVY
+                v.p_data = ctypes.cast(buf, ctypes.POINTER(ctypes.c_uint8))
+                return video_in.NDI_FRAME_VIDEO
+
+        fake = Yuv()
+        ndi = video_in.NdiInput(loader=lambda: (fake, ""), idle=0.5)
+        seq, width, height, frame = ndi.latest("STUDIO (Cam 1)", wait=2, yuv=True)
+        self.assertEqual((width, height, bytes(frame)), (2, 2, b"YYYYUUVV"))
+        # A page that needs RGBA gets RGBA, and so does everyone while it watches.
+        seq, width, height, frame = ndi.latest("STUDIO (Cam 1)", after=seq, wait=2)
+        self.assertEqual(len(frame), width * height * 4)
+        seq, width, height, frame = ndi.latest("STUDIO (Cam 1)", after=seq, wait=2, yuv=True)
+        self.assertEqual(len(frame), width * height * 4)
+        deadline = time.monotonic() + 3
+        while len(frame) != width * height * 2 and time.monotonic() < deadline:
+            seq, width, height, frame = ndi.latest("STUDIO (Cam 1)", after=seq, wait=2, yuv=True)
+        self.assertEqual(len(frame), width * height * 2)
+        self.assertEqual(len(fake.created), 3)
+        ndi.close()
+        self.assertEqual(fake.freed, len(fake.buffers))
+
     def test_lists_sources_sorted(self):
         ndi = video_in.NdiInput(loader=lambda: (FakeNdiReceive(), ""))
         self.assertEqual(ndi.sources(), ["LAPTOP (Resolume)", "STUDIO (Cam 1)"])
