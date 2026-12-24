@@ -38,7 +38,7 @@ export function rankEntries(entries, text, limit = 12) {
   return scored.slice(0, limit).map(([, entry]) => entry);
 }
 
-const KIND_LABELS = { page: 'Page', action: 'Action', setting: 'Setting', cue: 'Cue', scene: 'Scene' };
+const KIND_LABELS = { page: 'Page', action: 'Action', panel: 'Panel', setting: 'Setting', cue: 'Cue', scene: 'Scene' };
 
 // sources() returns the entries when the dialog opens, so it always reflects
 // the current cue list and scene library.
@@ -47,7 +47,7 @@ export function mountQuickFind({ sources, notify, openButton }) {
   dialog.className = 'quick-find';
   dialog.setAttribute('aria-label', 'Quick find');
   const input = document.createElement('input');
-  Object.assign(input, { type: 'search', id: 'quick-find-input', placeholder: 'Find a page, action, setting, cue or scene', autocomplete: 'off', spellcheck: false });
+  Object.assign(input, { type: 'search', id: 'quick-find-input', placeholder: 'Find a page, panel, action, setting, cue or scene', autocomplete: 'off', spellcheck: false });
   input.setAttribute('aria-label', 'Quick find');
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-expanded', 'true');

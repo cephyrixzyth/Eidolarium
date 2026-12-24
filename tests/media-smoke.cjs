@@ -29,7 +29,7 @@ async function test() {
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.EIDOLARIUM_CHROME || undefined,
-    args: ['--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
   });
   const fixture = await fs.readFile(path.join(__dirname, 'fixtures', 'media-rgb.webm'));
   try {
@@ -228,19 +228,11 @@ async function test() {
         () => {},
       );
       window.calls = 0;
-      const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-      navigator.mediaDevices.getUserMedia = async (options) => {
+      // Chrome without a window has no permission question to answer, so say no here.
+      navigator.mediaDevices.getUserMedia = async () => {
         calls++;
-        return g(options);
+        throw new DOMException('Permission denied', 'NotAllowedError');
       };
-    });
-    const cdp = await fresh.newCDPSession(q),
-      { targetInfo } = await cdp.send('Target.getTargetInfo');
-    await cdp.send('Browser.setPermission', {
-      permission: { name: 'camera' },
-      setting: 'denied',
-      origin: new URL(origin).origin,
-      browserContextId: targetInfo.browserContextId,
     });
     await q.getByRole('button', { name: 'Enable camera', exact: true }).click();
     await q.getByText('Camera access was denied.', { exact: false }).waitFor();

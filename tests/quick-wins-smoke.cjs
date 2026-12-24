@@ -35,6 +35,12 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.getElementById('blackout').getAttribute('aria-pressed') === 'true');
     await page.keyboard.press('Control+k');
+    // A panel: its page opens, and the panel with it.
+    await box.fill('preflight');
+    assert.match(await page.locator('#quick-find-results li').first().innerText(), /Panel\s+Show preflight\s+Live stage/);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.hash === '#stage' && document.getElementById('show-preflight-check').checkVisibility());
+    await page.keyboard.press('Control+k');
     await box.fill('zzzz');
     assert.match(await page.locator('#quick-find-results').innerText(), /Nothing matches/);
     await page.keyboard.press('Escape');

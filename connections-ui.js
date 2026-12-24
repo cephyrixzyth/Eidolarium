@@ -74,7 +74,7 @@ const write = (key, value) => {
 };
 
 const NOT_RUNNING =
-  'The control bridge is not running. Start Eidolarium with launch.py (or the Launch Eidolarium shortcut) on this computer, then reload.';
+  'The control bridge is not running. Start Eidolarium with launch.py (or the Launch Eidolarium shortcut) on this computer, then reload. On a server it needs EIDOLARIUM_BRIDGE=lan and sign-in.';
 
 // The phone remote's address with the PIN in the hash, so scanning pairs it.
 export function pairingUrl(address, pin) {
