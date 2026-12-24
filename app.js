@@ -1211,6 +1211,11 @@ async function openShow(raw, rev, recovery = null) {
     if (!confirm(message + ' Replace it anyway? Choose Cancel, then Export show, to keep it.'))
       return false;
   }
+  // Another show opened here is not a change to the show that is edited together.
+  if (account?.live.active && !account.live.joining) {
+    await account.live.leave();
+    if (rev !== showRevision) return false;
+  }
   applyShow(show);
   autosave.touch();
   const result = persist(
@@ -1630,11 +1635,11 @@ function filename() {
       .slice(0, 72) || 'Studio session'
   );
 }
-function create(scene, size, c) {
+function create(scene, size, c, pixels = scaledSize(FORMATS[size], hud ? hud.scale : 1)) {
   const owner = {};
   buildingDeck = owner;
   try {
-    const deck = makeDeck(scene, scaledSize(FORMATS[size], hud ? hud.scale : 1), c,
+    const deck = makeDeck(scene, pixels, c,
       () => perf?.macros().map((macro) => macro.value), () => liveParams.forScene(scene));
     deck.glOwner = owner;
     try {
@@ -4932,12 +4937,13 @@ async function start() {
       dirty = true;
     },
     catalog,
-    makeDeck: (id, controls) => create(sceneById(id), state.resolution, controls || DEFAULTS),
+    // As large as the program is now, which can differ from the scale that the next scene gets.
+    makeDeck: (id, controls) => create(sceneById(id), state.resolution, controls || DEFAULTS, [preview.width, preview.height]),
     // Deck B goes live as it is: the running deck is handed over, not rebuilt.
     takeScene(id, deck = null, controls = DEFAULTS) {
       const scene = sceneById(id);
       if (!scene) throw new Error('That scene is no longer in this show.');
-      const fits = deck && deck.canvas.width === FORMATS[state.resolution][0] && deck.canvas.height === FORMATS[state.resolution][1];
+      const fits = deck && deck.canvas.width === preview.width && deck.canvas.height === preview.height;
       if (deck && !fits) deck.dispose();
       selectScene(scene, controls, 0, undefined, fits ? deck : null);
       stopSequence();
@@ -4985,6 +4991,7 @@ async function start() {
       dirty = true;
     },
     getMapping: () => projection.serialize(),
+    getStage: () => projection.stage(),
     showFade: () => state.fade,
     getInfo: () => ({
       scene: sceneById(state.scene)?.name || '',

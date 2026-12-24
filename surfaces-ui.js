@@ -296,10 +296,13 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     const files = [...get('file').files];
     get('file').value = '';
     const o = output(),
-      targets = picked().map((i) => list()[i]);
+      targets = picked(),
+      kept = list().length;
     const items = await assets(files);
-    if (!items.length || output() !== o) return;
-    commit(list().map((s) => (targets.includes(s) ? { ...s, source: { type: 'media', seconds: 10, ...(s.source.type === 'media' ? s.source : {}), items: [...(s.source.items ?? []), ...items] } } : s)));
+    if (!items.length) return;
+    // An edit in the meantime makes new objects, but leaves them in their places.
+    if (output() !== o || list().length !== kept) return onStatus('The surfaces changed while the file was read, so it was not used. Choose it again.');
+    commit(list().map((s, i) => (targets.includes(i) ? { ...s, source: { type: 'media', seconds: 10, ...(s.source.type === 'media' ? s.source : {}), items: [...(s.source.items ?? []), ...items] } } : s)));
     sync();
   };
   get('outline').onchange = () =>

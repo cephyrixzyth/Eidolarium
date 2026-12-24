@@ -40,6 +40,7 @@ export function createLocalStage({
   actions,
   getInfo,
   getMapping,
+  getStage = () => ({}),
   invalidate,
   notify,
   showFade = () => 1.5,
@@ -308,6 +309,15 @@ export function createLocalStage({
       if (v()['tempo.detect']) settings.set('tempo.detect', false);
     }
   }
+  // Another tempo goes on from the beat it is at. Counted from the anchor alone, the
+  // beat would jump by more the longer the studio runs.
+  let anchorBpm = v()['tempo.bpm'];
+  function followTempo(now = performance.now()) {
+    const bpm = v()['tempo.bpm'];
+    if (bpm === anchorBpm) return;
+    anchor = now - ((now - anchor) * anchorBpm) / bpm;
+    anchorBpm = bpm;
+  }
   // Automatic tempo: line the beat light and autopilot up with a detected beat.
   function alignBeat(beatAtMs) {
     if (!Number.isFinite(beatAtMs)) return;
@@ -326,6 +336,7 @@ export function createLocalStage({
   function tickTempo(now) {
     const values = v();
     const beatMs = 60000 / values['tempo.bpm'];
+    followTempo(now);
     if (nudging) {
       anchor = nudgeAnchor(anchor, nudging, now - nudgeAt);
       nudgeAt = now;
@@ -520,7 +531,7 @@ export function createLocalStage({
       const out = conf?.outputs?.[conf.selected];
       if (!out) return;
       mapped ||= createMappedOutput(mappedCanvas);
-      mapped.render(program, out, { width, height, dpr, grid: conf.grid, blackout: getInfo().blackout });
+      mapped.render(program, out, { width, height, dpr, grid: conf.grid, blackout: getInfo().blackout, ...getStage() });
       return;
     }
     const pw = Math.round(width * dpr),
@@ -694,11 +705,11 @@ export function createLocalStage({
     nextScene: () => actions.stepScene(1),
     prevScene: () => actions.stepScene(-1),
     randomScene: actions.randomScene,
-    speedUp: () => settings.set('playback.speed', Math.round((v()['playback.speed'] + v()['playback.speedStep']) * 100) / 100),
-    speedDown: () => settings.set('playback.speed', Math.round((v()['playback.speed'] - v()['playback.speedStep']) * 100) / 100),
+    speedUp: () => settings.set('playback.speed', Math.round((settings.get('playback.speed') + v()['playback.speedStep']) * 100) / 100),
+    speedDown: () => settings.set('playback.speed', Math.round((settings.get('playback.speed') - v()['playback.speedStep']) * 100) / 100),
     speedReset: () => settings.set('playback.speed', 1),
-    dimUp: () => settings.set('look.dimmer', Math.round(v()['look.dimmer'] * 100 + v()['playback.dimStep']) / 100),
-    dimDown: () => settings.set('look.dimmer', Math.round(v()['look.dimmer'] * 100 - v()['playback.dimStep']) / 100),
+    dimUp: () => settings.set('look.dimmer', Math.round(settings.get('look.dimmer') * 100 + v()['playback.dimStep']) / 100),
+    dimDown: () => settings.set('look.dimmer', Math.round(settings.get('look.dimmer') * 100 - v()['playback.dimStep']) / 100),
     tap,
     autopilot: () => {
       const next = !v()['tempo.autopilot'];
@@ -815,7 +826,8 @@ export function createLocalStage({
   }
   function sync() {
     const values = v();
-    const s = values['playback.speed'];
+    // The sliders show what is set, not where an LFO has it at the moment.
+    const s = settings.get('playback.speed');
     const speedText = (Math.round(s * 100) / 100).toFixed(2).replace(/0$/, '') + '×';
     speed.value = s;
     speed.style.setProperty('--value', ((s - 0.1) / 3.9) * 100 + '%');
@@ -828,7 +840,7 @@ export function createLocalStage({
     detectBtn.setAttribute('aria-pressed', String(audioTempoActive(values['tempo.source'], values['tempo.detect'])));
     tapBtn.title = 'Tap tempo' + shortcutFor('tap');
     autoBtn.title = 'Change scenes on the beat' + shortcutFor('autopilot');
-    const d = Math.round(values['look.dimmer'] * 100);
+    const d = Math.round(settings.get('look.dimmer') * 100);
     dim.value = d;
     dim.style.setProperty('--value', d + '%');
     dimOut.textContent = d + '%';
@@ -858,6 +870,7 @@ export function createLocalStage({
   }
   disposers.push(
     settings.subscribe((keys) => {
+      if (keys.includes('tempo.bpm')) followTempo();
       if (keys.some((k) => k.startsWith('look.') || k.startsWith('present.'))) invalidate();
       sync();
       if (presenting && keys.includes('present.hudSeconds')) wake();
