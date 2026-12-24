@@ -215,3 +215,27 @@ test('flush writes only pending changes and adopt takes another tab’s values',
   s.adopt('{broken');
   assert.equal(s.get('look.invert'), true);
 });
+
+test('two studio tabs keep each other’s changes', () => {
+  const storage = memoryStorage({ [SETTINGS_KEY]: JSON.stringify({ 'look.invert': false }) });
+  const a = createSettings(storage),
+    b = createSettings(storage);
+  a.set('look.flipH', true);
+  b.set('ui.hud', true);
+  a.flush();
+  b.flush(); // It has not heard of the change in the first tab yet.
+  const saved = JSON.parse(storage.getItem(SETTINGS_KEY));
+  assert.equal(saved['look.flipH'], true);
+  assert.equal(saved['ui.hud'], true);
+  assert.equal(b.get('look.flipH'), true);
+  // A change not yet saved here outlives what the other tab saved in the meantime.
+  a.set('look.dimmer', 0.5);
+  a.adopt(JSON.stringify({ ...saved, 'look.dimmer': 1, 'look.invert': true }));
+  assert.equal(a.get('look.dimmer'), 0.5);
+  assert.equal(a.get('look.invert'), true);
+  a.flush();
+  assert.equal(JSON.parse(storage.getItem(SETTINGS_KEY))['look.dimmer'], 0.5);
+  // An import replaces everything.
+  b.replace({});
+  assert.equal(JSON.parse(storage.getItem(SETTINGS_KEY))['look.flipH'], false);
+});

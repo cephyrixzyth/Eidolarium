@@ -13,7 +13,7 @@ const { emulator, enter, helpers, leave } = require('./xr-emulator.cjs');
 
 const root = path.resolve(__dirname, '..');
 const python = ['python3', 'python', 'py'].find((cmd) => spawnSync(cmd, ['--version'], { timeout: 3000 }).status === 0);
-const port = 21000 + Math.floor(Math.random() * 20000);
+const port = 21000 + Math.floor(Math.random() * 11000); // Below the ports Linux hands out by itself.
 const shots = process.env.EIDOLARIUM_SHOTS;
 
 (async () => {

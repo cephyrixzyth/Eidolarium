@@ -313,7 +313,11 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   }
   local.onDisplaysChanged(fillDisplays);
 
+  // Only while the page can be seen: a slider on the stage changes a setting many times a second.
+  let stale = false;
   function markChanged() {
+    stale = Boolean(body.closest('[hidden]'));
+    if (stale) return;
     const values = settings.values();
     const changed = new Set(changedKeys(values));
     for (const [key, { row, mark }] of controls) {
@@ -506,6 +510,8 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
 
   return {
     visit() {
+      // The page is shown right after this.
+      queueMicrotask(() => stale && markChanged());
       fillDisplays();
       refreshStorage();
     },
