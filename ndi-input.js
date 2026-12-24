@@ -1,5 +1,5 @@
 // NDI input through the launcher (video_in.py). The launcher receives the NDI
-// source and this module pulls its newest frame as raw RGBA, draws it on a
+// source and this module pulls its newest frame as raw RGBA or YUV, draws it on a
 // canvas and hands out the canvas as a live video stream, so camera layers and
 // person effects treat it like any other live video.
 
@@ -26,8 +26,38 @@ export async function listNdiSources(fetcher = globalThis.fetch) {
   }
 }
 
-export function frameUrl(name, after = 0) {
-  return '/api/video-in/frame?source=' + encodeURIComponent(name) + '&after=' + Math.max(0, after | 0);
+export function frameUrl(name, after = 0, yuv = false) {
+  return '/api/video-in/frame?source=' + encodeURIComponent(name) + '&after=' + Math.max(0, after | 0) + (yuv ? '&yuv=1' : '');
+}
+
+// NDI carries HD colours (BT.709) at every picture size.
+function yuvFrame(pixels, width, height) {
+  return new VideoFrame(pixels, {
+    format: 'I422',
+    codedWidth: width,
+    codedHeight: height,
+    timestamp: 0,
+    colorSpace: { matrix: 'bt709', primaries: 'bt709', transfer: 'bt709', fullRange: false },
+  });
+}
+
+// Whether this browser draws YUV 4:2:2 pictures, which are half the size of RGBA.
+// Browsers offer them on this computer or over HTTPS only.
+let yuvWorks;
+export function drawsYuv(doc = document) {
+  if (yuvWorks !== undefined) return yuvWorks;
+  yuvWorks = false;
+  try {
+    const ctx = doc.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const red = yuvFrame(new Uint8Array([...Array(16).fill(63), ...Array(8).fill(102), ...Array(8).fill(240)]), 4, 4);
+    ctx.drawImage(red, 0, 0);
+    red.close();
+    const [r, g, b] = ctx.getImageData(1, 1, 1, 1).data;
+    yuvWorks = r > 230 && g < 25 && b < 25;
+  } catch {
+    /* RGBA it is. */
+  }
+  return yuvWorks;
 }
 
 // True when the launcher's newest frame number is below the one this page holds:
@@ -38,7 +68,7 @@ export function launcherRestarted(res, seq) {
   return newest !== null && newest !== '' && Number(newest) < seq;
 }
 
-// Reads one frame response: {seq, width, height, pixels} or null when the
+// Reads one frame response: {seq, width, height, pixels, yuv} or null when the
 // launcher had nothing newer. Throws on a malformed frame.
 export async function readFrame(res) {
   if (res.status === 204) return null;
@@ -46,13 +76,15 @@ export async function readFrame(res) {
   const width = Number(res.headers.get('X-Frame-Width')),
     height = Number(res.headers.get('X-Frame-Height')),
     seq = Number(res.headers.get('X-Frame-Seq'));
+  const yuv = res.headers.get('X-Frame-Format') === 'I422';
   const pixels = new Uint8ClampedArray(await res.arrayBuffer());
-  if (!(width > 0 && height > 0) || pixels.length !== width * height * 4) throw new Error('NDI frame size did not match.');
-  return { seq, width, height, pixels };
+  if (!(width > 0 && height > 0) || pixels.length !== width * height * (yuv ? 2 : 4)) throw new Error('NDI frame size did not match.');
+  return { seq, width, height, pixels, yuv };
 }
 
 export function openNdiStream(name, options) {
-  return openFrameStream((after) => frameUrl(name, after), 'the NDI source ' + name, options);
+  const yuv = drawsYuv(options?.doc);
+  return openFrameStream((after) => frameUrl(name, after, yuv), 'the NDI source ' + name, options);
 }
 
 // Pulls raw frames from a launcher endpoint into a canvas and returns its
@@ -80,7 +112,11 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
       canvas.width = frame.width;
       canvas.height = frame.height;
     }
-    ctx.putImageData(new ImageData(frame.pixels, frame.width, frame.height), 0, 0);
+    if (frame.yuv) {
+      const picture = yuvFrame(frame.pixels, frame.width, frame.height);
+      ctx.drawImage(picture, 0, 0);
+      picture.close();
+    } else ctx.putImageData(new ImageData(frame.pixels, frame.width, frame.height), 0, 0);
     seq = frame.seq;
     return true;
   }
