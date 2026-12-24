@@ -19,12 +19,13 @@ typedef struct { const char* name; const char* url; } src_t;
 typedef struct { int xres,yres,fourcc,frn,frd; float ar; int fft; int64_t tc; uint8_t* p; int stride; const char* meta; int64_t ts; } vf_t;
 typedef struct { int rate,channels,samples; int64_t tc; float* p; int stride; const char* meta; int64_t ts; } af_t;
 static src_t srcs[1] = {{"FAKE (Bars)", 0}};
-static int n = 0;
+static int n = 0, format = 2;
 API bool NDIlib_initialize(void){return true;}
 API void* NDIlib_find_create_v2(void* c){return (void*)1;}
 API void NDIlib_find_destroy(void* f){}
 API const src_t* NDIlib_find_get_current_sources(void* f, uint32_t* c){*c=1;return srcs;}
-API void* NDIlib_recv_create_v3(void* c){return (void*)2;}
+typedef struct { src_t source; int color; int bandwidth; } rc_t;
+API void* NDIlib_recv_create_v3(const rc_t* c){format=c->color;return (void*)2;}
 API void NDIlib_recv_destroy(void* r){}
 API int NDIlib_recv_capture_v2(void* r, vf_t* v, af_t* a, void* m, uint32_t t){
   if (a) {
@@ -42,7 +43,13 @@ API int NDIlib_recv_capture_v2(void* r, vf_t* v, af_t* a, void* m, uint32_t t){
   pause_ms(33); n++;
   int w=320,h=180,s=w*4+64; uint8_t* p=calloc(s*h,1);
   for(int y=0;y<h;y++)for(int x=0;x<w;x++){uint8_t* q=p+y*s+x*4; q[0]=x<w/2?255:0; q[1]=y<h/2?255:0; q[2]=(n*4)&255; q[3]=255;}
-  memset(v,0,sizeof *v); v->xres=w; v->yres=h; v->p=p; v->stride=s; return 1;}
+  int cc='R'|'G'<<8|'B'<<16|'A'<<24;
+  if (format==3) { /* UYVY in BT.709, two pixels at a time */
+    cc='U'|'Y'<<8|'V'<<16|'Y'<<24;
+    for(int y=0;y<h;y++)for(int x=0;x<w;x+=2){uint8_t* q=p+y*s+x*4; float r=q[0],g=q[1],b=q[2],l=.2126f*r+.7152f*g+.0722f*b;
+      uint8_t* o=p+y*s+x*2; uint8_t Y=16.5f+l*219/255; o[0]=128.5f+(b-l)/1.8556f*224/255; o[2]=128.5f+(r-l)/1.5748f*224/255; o[1]=o[3]=Y;}
+  }
+  memset(v,0,sizeof *v); v->fourcc=cc; v->xres=w; v->yres=h; v->p=p; v->stride=s; return 1;}
 API void NDIlib_recv_free_video_v2(void* r, vf_t* v){free(v->p);}
 API void NDIlib_recv_free_audio_v2(void* r, af_t* a){free(a->p);}
 typedef struct { bool program, preview; } tally_t;
