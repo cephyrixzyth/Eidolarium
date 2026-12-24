@@ -4,6 +4,7 @@
 import { accountRequest } from './account-client.js';
 import { icon } from './icons.js';
 import { mountLive } from './live-ui.js';
+import { createWorkSync } from './work-sync.js';
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -25,9 +26,10 @@ const size = (bytes) =>
  * showText(): the current show as JSON text. showName(): its name.
  * openText(text): opens a show (resolves true when opened). notify(message).
  * legacyText(): the show this browser kept before sign-in was turned on, or null.
+ * working: { key, savedText, open } for the show being worked on (work-sync.js).
  * live: { show, take, playMidi, announce } for editing a show together (live-ui.js).
  */
-export async function mountAccount({ showText, showName, openText, notify, legacyText = () => null, live: studio, request = accountRequest }) {
+export async function mountAccount({ showText, showName, openText, notify, legacyText = () => null, live: studio, working, request = accountRequest }) {
   let status;
   try {
     status = await request('status');
@@ -53,6 +55,45 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     notify,
     studio: { show: studio.show, take: studio.take, uploading: studio.uploading, open: (show) => openText(JSON.stringify(show)) },
   });
+  // The show being worked on, copied to the account as it changes.
+  const syncBox = el('input', { type: 'checkbox', id: 'account-sync' });
+  const syncLine = el('span', { className: 'account-meta' });
+  const syncSection = el('p', { className: 'account-sync' }, el('label', {}, syncBox, ' Keep the show I am working on in my account'), ' ', syncLine);
+  let syncBar = null;
+  function askSync(theirs, choose) {
+    syncBar?.remove();
+    syncBar = null;
+    if (!theirs) return;
+    const theirsButton = el('button', { type: 'button', className: 'secondary' }, 'Open that one');
+    const mineButton = el('button', { type: 'button', className: 'secondary' }, 'Keep the one here');
+    theirsButton.onclick = () => choose('theirs');
+    mineButton.onclick = () => choose('mine');
+    syncBar = el(
+      'div',
+      { id: 'work-sync-bar', className: 'safe-mode-bar' },
+      el('span', {}, 'You also worked on “' + (theirs.name || 'a show') + '” ' + (theirs.device ? 'in ' + theirs.device : 'in another browser') + ', ' + when(theirs.updated) + '. Which one do you want to go on with?'),
+      ' ',
+      theirsButton,
+      ' ',
+      mineButton,
+    );
+    syncBar.setAttribute('role', 'alert');
+    document.body.prepend(syncBar);
+  }
+  const sync = createWorkSync({
+    ...working,
+    request,
+    notify,
+    ask: askSync,
+    busy: () => live.active, // The server saves that show by itself.
+    onStatus({ on, at, waiting, error }) {
+      syncBox.checked = on;
+      syncLine.textContent = !on ? '' : waiting ? 'Waiting for your choice above.' : error ? 'Not copied: ' + error : at ? 'Last copied ' + when(at) : '';
+    },
+  });
+  syncBox.checked = sync.enabled;
+  syncBox.onchange = () => sync.turn(syncBox.checked);
+  addEventListener('pagehide', () => sync.goodbye());
   // The show of somebody else that was last opened here, for saving it back.
   let borrowed = null;
   const list = el('ul', { className: 'account-list' });
@@ -189,8 +230,21 @@ export async function mountAccount({ showText, showName, openText, notify, legac
   async function refreshPeople() {
     try {
       const { users } = await request('users');
+      const waiting = users.filter((u) => u.waiting).length;
+      peopleToggle.textContent = 'Manage people' + (waiting ? ' (' + waiting + ' waiting)' : '');
       people.replaceChildren(
         ...users.map((u) => {
+          const letIn = u.waiting ? el('button', { type: 'button', className: 'account-primary' }, 'Let in') : null;
+          if (letIn)
+            letIn.onclick = async () => {
+              try {
+                await request('users/approve', { username: u.name });
+                say(u.name + ' can sign in now.');
+              } catch (e) {
+                say(e.message, true);
+              }
+              refreshPeople();
+            };
           const reset = el('button', { type: 'button' }, 'New password');
           reset.onclick = async () => {
             const password = prompt('New password for ' + u.name + ' (at least 8 characters):');
@@ -217,9 +271,9 @@ export async function mountAccount({ showText, showName, openText, notify, legac
           return el(
             'li',
             {},
-            el('span', { className: 'account-name' }, u.name, u.admin ? el('small', {}, ' administrator') : null),
+            el('span', { className: 'account-name' }, u.name, u.admin ? el('small', {}, ' administrator') : u.waiting ? el('small', {}, ' waiting to be let in') : null),
             el('span', { className: 'account-meta' }, u.shows + (u.shows === 1 ? ' show' : ' shows') + ' · ' + size(u.bytes)),
-            el('span', { className: 'account-actions' }, reset, remove),
+            el('span', { className: 'account-actions' }, letIn, reset, remove),
           );
         }),
       );
@@ -238,7 +292,7 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     devicesSection.hidden = !devicesSection.hidden;
     if (!devicesSection.hidden) refreshDevices();
   };
-  const peopleToggle = user.admin ? el('button', { type: 'button' }, 'Manage people') : null;
+  const peopleToggle = user.admin ? el('button', { type: 'button' }, 'Manage people' + (status.waiting ? ' (' + status.waiting + ' waiting)' : '')) : null;
   if (peopleToggle)
     peopleToggle.onclick = () => {
       peopleSection.hidden = !peopleSection.hidden;
@@ -261,6 +315,7 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     message,
     list,
     sharedSection,
+    syncSection,
     clipsSection,
     el('footer', {}, passwordToggle, devicesToggle, peopleToggle, signOut),
     passwordForm,
@@ -508,5 +563,5 @@ export async function mountAccount({ showText, showName, openText, notify, legac
   }
   addEventListener('hashchange', () => followJoinLink().catch((e) => say(e.message, true)));
   followJoinLink().catch((e) => say(e.message, true));
-  return { dialog, refresh, save, user, live };
+  return { dialog, refresh, save, user, live, sync };
 }
