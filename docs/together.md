@@ -25,7 +25,7 @@ Press **Edit together** beside a saved show. Anyone who may edit it then sees wh
 - The server saves the show as you go. **Stop editing together** leaves you with a copy; the others carry on.
 - If the connection drops, keep working. Your changes are combined with the others' when it is back.
 
-These stay your own: the picture on your screen, the live sliders, play and blackout, network video settings, and which cue is running. Running the cue list on one computer does not start it on the others. To run several computers as one show, use [linked studios](installs.md).
+These stay your own: the picture on your screen, the live sliders, play and blackout, network video settings, and which cue is running. Running the cue list on one computer does not start it on the others. To run several computers as one show, use [linked studios](installs.md#several-studios-as-one). To edit what another computer is showing, without sign-in, see [Edit the show from another computer](installs.md#edit-the-show-from-another-computer).
 
 A script that somebody else adds never starts by itself on your computer.
 

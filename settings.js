@@ -498,6 +498,20 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'machine',
+    title: 'Edit from another computer',
+    description:
+      'One computer shows the picture, and you edit its show from another one, such as a laptop at the desk. Each change arrives a moment later, with its videos. On the show machine, turn on the phone remote too: the other computer uses its address and PIN.',
+    items: [
+      { key: 'machine.role', label: 'This computer', type: 'select', default: 'off',
+        options: [['off', 'Works alone'], ['machine', 'Is the show machine: others may edit its show'], ['editor', 'Edits a show machine']] },
+      { key: 'machine.address', label: 'Show machine', type: 'text', default: '', max: 200, placeholder: '192.168.1.21:4864',
+        help: 'For the computer that edits: the remote address of the show machine.' },
+      { key: 'machine.pin', label: 'Its PIN', type: 'text', default: '', max: 12, pattern: /^(\d{4,12})?$/, placeholder: '4 to 12 digits', invalid: 'A PIN has 4 to 12 digits.',
+        help: 'For the computer that edits. Set a Remote PIN on the show machine, or it changes each time that starts.' },
+    ],
+  },
+  {
     id: 'studios',
     title: 'Linked studios',
     description:
