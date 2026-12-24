@@ -164,6 +164,9 @@ class Machine:
     def write(self, show, text):
         """The studio page on the machine saves the show, not the launcher."""
 
+    def brought(self, show, user, hashes):
+        """Clips come over as files here (ClipFolder), so nobody has to pass them on."""
+
     # Who edits
 
     def _editor(self):
