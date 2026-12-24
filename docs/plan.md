@@ -28,7 +28,13 @@ A projector has a lens with a zoom range, shift limits for each direction and, f
 - **Units stacked** adds the light of up to 20 units and says whether the outer ones can still shift onto the picture.
 - **New fold mirror** puts a mirror in the beam. **Fit the mirror** makes it just large enough.
 - **Focus** is set for the middle of the picture unless you type a distance.
-- **Catalogue** holds typical equipment by class, not one maker's data. For a real projector or LED tile, type the figures of its data sheet and choose **Keep these figures**. They stay in this browser.
+- **Catalogue** holds typical equipment by class, and 23 real projectors from Barco, BenQ, Christie, Digital Projection, Epson, Optoma, Panasonic and Sony. Their figures were read from the makers' own pages on 24 December 2026; **Source** opens the page. Choose the lens beside the name. Where a maker does not publish a figure, the studio says so when you pick the model: check those, above all the shift, before you order. For another projector or an LED tile, type the figures of its data sheet and choose **Keep these figures**. They stay in this browser.
+
+## Several of the same
+
+**Several of it**, under an object's name, repeats it in a row, in a ring, in a fan on the spot, mirrored to the other side, or along a truss, for example eight projectors round a dome. The copies follow: change or move the first one and all of them change. Put up to three of these on top of each other, such as a row that is also mirrored. A copy cannot be moved by itself; clicking it selects the first one. **Make them separate** turns the copies into objects of their own.
+
+**Give its settings to all of this kind** keeps lens, resolution and the rest the same on objects that are already separate.
 
 ## Ways to look
 
@@ -41,7 +47,18 @@ A screen or LED wall can show what a camera in the room sees. A moving light can
 ## Hand it over
 
 - **Flythrough**: save places to look from, play them, and make a WebM video. Chrome or Edge is needed for the video.
-- **Several of it**, under an object's name, repeats it in a row, one above the other, in a fan on the spot or in a ring round the room's middle, for example eight projectors round a dome. **Give its settings to all of this kind** then keeps lens, resolution and the rest the same on all of them.
-- **Lists and study**: CSV lists of projectors and LED walls, which also come back in; pictures of every view; and a PDF with a title block, the pages you choose in the order you choose, and a page of your own text.
 - **To the show**: gives each projector its own output, with its part of the screen, its corners and its blends. It replaces the outputs on the Projection page, and Undo there brings them back. It works for flat screens.
+- **Lists and study**: CSV lists of projectors and LED walls, which also come back in; pictures of every view; and a PDF study with a title block, the pages you choose and a page of your own text. The text in the PDF can be searched and copied, the names in the pictures too.
 - **Client page**: one read-only web page file with the layers that show now. A password encrypts it. Anyone with the file and the password can open it, so send a new file when the plan changes; an old file cannot be called back.
+- **Links for a client**: on a server where people [sign in](docker-unraid.md), **Make a link** keeps that same page on the server. Whoever has the link can look without an account, for as long as you chose. **Send the plan as it is now** puts a newer plan behind the same link, and **Switch off** ends it at once. The list says how often each link was opened. The client can only look: nothing else on the server opens with the link. Make links from the address your client can reach, not from `localhost`.
+
+## Lay out the study yourself
+
+**Edit the pages…** turns the automatic pages into your own and opens them on an A4 sheet.
+
+- Drag things to move them and drag the corner to size them. They catch on the margins and on each other; hold Alt to stop that. The arrow keys move by 1 mm, with Shift by a tenth.
+- Add a **Picture** of any view, projector, person or camera in any way of looking, a **Text**, a **Table** of figures, or an **Image** such as a logo.
+- Add, copy, remove and reorder pages on the left. An added page can start from one of the automatic ones.
+- `{project}`, `{client}`, `{date}` and the other words of the title block are filled in, and `{name}` is the thing the page is about.
+
+Pictures and figures follow the plan, so the study stays right when the room changes. Something you removed from the plan is marked and left out of the PDF. **Back to the automatic pages** drops your layout; Undo brings it back.

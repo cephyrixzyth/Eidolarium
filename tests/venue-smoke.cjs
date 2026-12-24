@@ -77,6 +77,29 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     assert.match(await p.locator('#venue-inspector').innerText(), /holds the whole beam/);
     await p.locator('#venue-undo').click();
 
+    // Copies follow the one they came from, and can be made separate.
+    const all = async () => (await savedShow(p)).venue.objects;
+    await pick('LED wall 1');
+    const alone = (await all()).length;
+    await p.locator('details:has(#venue-effector-add)').evaluate((d) => void (d.open = true));
+    await p.locator('#venue-effector-add').selectOption('mirror-x');
+    assert.equal((await all()).length, alone, 'a copy is no object of its own');
+    await shot('venue-copies');
+    await p.locator('#venue-bake').click();
+    assert.equal((await all()).length, alone + 1);
+    await p.locator('#venue-undo').click();
+    await p.locator('#venue-undo').click();
+
+    // A real projector from the catalogue, with where its figures come from.
+    await pick('Projector 1');
+    await p.locator('.venue-catalogue').evaluate((d) => void (d.open = true));
+    await p.getByLabel('Search the catalogue').fill('PT-RQ25K');
+    const model = p.locator('.venue-model-row').first();
+    assert.match(await model.locator('a').getAttribute('href'), /^https:\/\/[^/]*panasonic/);
+    await model.locator('button').click();
+    assert.ok((await all()).find((o) => o.name === 'Projector 1').lumens >= 18000);
+    await p.locator('#venue-undo').click();
+
     // Drag in the top view.
     await p.locator('#venue-look-top').click();
     await pick('LED wall 1');
