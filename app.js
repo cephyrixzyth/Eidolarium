@@ -1477,6 +1477,7 @@ const xrMapping = {
   view: () => ({ ...projection.mappingView(), canUndo: mappingHistory.canUndo }),
   move: (shape, index, point) => projection.movePoint(shape, index, point),
   commit: () => projection.commitPoints(),
+  add: (points) => projection.addTraced(points),
   output(by) {
     const { output, outputs } = projection.mappingView();
     projection.selectOutput((output + by + outputs) % outputs);
@@ -1497,6 +1498,7 @@ function mappingCommand(cmd) {
     if (cmd.done) xrMapping.commit();
     return ok ? '' : 'That point cannot go there.';
   }
+  if (cmd.op === 'add') return xrMapping.add(cmd.points) ? '' : 'That shape cannot be a surface on this output.';
   if (cmd.op === 'output') xrMapping.output(cmd.by);
   else if (cmd.op === 'raster') xrMapping.raster(cmd.on);
   else if (cmd.op === 'grid' || cmd.op === 'undo') xrMapping[cmd.op]();

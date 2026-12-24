@@ -203,7 +203,7 @@ def clean_command(cmd):
         return None
     if kind == "mapping":
         # Projection mapping from a headset: move one point of one shape (0 is the
-        # output's own corners, then its surfaces), or change what is worked on.
+        # output's own corners, then its surfaces), or add a surface, or change what is worked on.
         op = cmd.get("op")
         if op in ("grid", "undo"):
             return {"type": "mapping", "op": op}
@@ -211,6 +211,13 @@ def clean_command(cmd):
             return {"type": "mapping", "op": op, "on": cmd["on"]}
         if op == "output" and cmd.get("by") in (-1, 1) and not isinstance(cmd["by"], bool):
             return {"type": "mapping", "op": op, "by": int(cmd["by"])}
+        points = cmd.get("points")
+        if op == "add":
+            # A new surface through traced corners.
+            if isinstance(points, list) and 3 <= len(points) <= MAX_TRACED \
+                    and all(isinstance(p, list) and len(p) == 2 and all(number(v) and -0.5 <= v <= 1.5 for v in p) for p in points):
+                return {"type": "mapping", "op": op, "points": [[float(v) for v in p] for p in points]}
+            return None
         shape, index, x, y = cmd.get("shape"), cmd.get("index"), cmd.get("x"), cmd.get("y")
         if op == "move" and all(isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 64 for n in (shape, index)) \
                 and number(x) and number(y) and -2 <= x <= 3 and -2 <= y <= 3:
@@ -444,6 +451,7 @@ def state_messages(state, previous):
 
 # The largest clip grid (clip-layers.js MAX_CLIP_LAYERS / MAX_CLIP_SLOTS).
 MAX_CLIP_LAYERS = 32
+MAX_TRACED = 64  # corners of a surface traced from a headset, as in xr-map-board.js
 MAX_CLIP_SLOTS = 32
 AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
                   "percussive", "harmonic", "drums", "bassline", "voice", "build", "drop", "section")
