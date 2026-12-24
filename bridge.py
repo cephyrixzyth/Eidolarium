@@ -62,6 +62,7 @@ import tally
 import watch
 from ai_bridge import Budget, chat
 import stream_out
+import machine
 import studios
 import tls_cert
 from tls_server import TlsServer
@@ -732,6 +733,7 @@ class Hub:
         self.video = VideoOut()
         self.stream_out = stream_out.StreamOut()
         self.studios = studios.Studios(self.remote, self.push_internal)
+        self.machine = machine.Machine(legacy.data_folder() / "machine-files", self.push_internal, lambda: bool(self.studio_streams))
         # Phones that offer their camera, and the studio's answers.
         self.camera_answers = {}
         self.video_in = NdiInput()
@@ -1030,6 +1032,7 @@ class Hub:
         self.watch.configure(cfg.get("alerts"))
         self.tally.configure(cfg.get("tally"), valid_host)
         self.studios.configure(cfg.get("studios"))
+        self.machine.configure(cfg.get("machine"))
         if isinstance(cfg.get("data"), dict):
             self.live_data.configure(cfg["data"])
         timecode = cfg.get("timecode")
@@ -1346,9 +1349,9 @@ class Hub:
         return self.send_dmx([(universe, bytes(512)) for universe in lit])
 
     def preview_wanted(self):
-        """Whether anybody looks at the small program picture: a phone, or a desk that takes it as JPEG."""
+        """Whether anybody looks at the small program picture: a phone, a computer that edits this show, or a desk that takes it as JPEG."""
         stream = self.citp.stream
-        return self.remote_streams > 0 or bool(stream and stream["form"] == b"JPEG")
+        return self.remote_streams > 0 or self.machine.wants_preview() or bool(stream and stream["form"] == b"JPEG")
 
     def info(self):
         return {
@@ -1400,6 +1403,7 @@ class Hub:
         self.video.close()
         self.stream_out.close()
         self.studios.close()
+        self.machine.close()
         self.video_in.close()
         self.depth_in.close()
         for receiver in self.share_in.values():
@@ -1637,7 +1641,11 @@ class StudioApi:
         if not self.local_studio(write=method == "POST"):
             self.send_error(403, "Forbidden")
             return True
-        if method == "GET" and path == "/api/info":
+        if path.startswith("/api/machine/"):
+            machine.serve(self, hub.machine, method, path[13:], send_json, read_json, here=True)
+        elif path.startswith("/api/machine-link/"):
+            machine.relay(self, hub.machine, method, path[18:], send_json)
+        elif method == "GET" and path == "/api/info":
             send_json(self, hub.info())
         elif method == "GET" and path == "/api/state":
             send_json(self, hub.state)
@@ -2255,6 +2263,8 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return send_json(self, {"signIn": "account" if hub.accounts is not None else "pin"})
         if not self.pin_ok():
             return self.refused()
+        if path.startswith("/api/machine/"):
+            return self.edited("GET", path[13:])
         if path == "/api/state":
             return send_json(self, hub.state)
         if path == "/api/surfaces":
@@ -2285,6 +2295,14 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return self.wfile.write(data)
         return self.send_error(404, "Not found")
+
+    def edited(self, method, op):
+        """Another computer edits the show here (machine.py)."""
+        hub = self.server.hub
+        if op == "preview" and method == "GET":
+            hub.machine.preview_wanted = time.monotonic()
+            return machine.send_bytes(self, hub.preview, "image/jpeg")
+        return machine.serve(self, hub.machine, method, op, send_json, read_json, here=False)
 
     def receive_media(self):
         """A photo or video from the phone, into the next free clip slot."""
@@ -2341,6 +2359,12 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             if not self.pin_ok():
                 return self.refused()
             return self.receive_lead(path)
+        if path.startswith("/api/machine/"):
+            if self.server.hub.accounts is not None:
+                return send_json(self, {"error": "Sign-in is on at that computer. Save the show in My shows there and edit it together instead."}, 409)
+            if not self.pin_ok():
+                return self.refused()
+            return self.edited("POST", path[13:])
         if path == "/api/camera":
             if not self.pin_ok():
                 return self.refused()

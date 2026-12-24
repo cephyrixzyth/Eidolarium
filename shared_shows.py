@@ -247,7 +247,10 @@ class SharedShows:
     def text(self, user, show_id):
         show = self.access(user, show_id)
         self.live.flush(show["id"])
-        return self.store._q("SELECT body FROM shows WHERE id = ?", (show["id"],))[0][0]
+        return self.body(show["id"])
+
+    def body(self, show_id):
+        return self.store._q("SELECT body FROM shows WHERE id = ?", (show_id,))[0][0]
 
     def save(self, user, show_id, text, base):
         """Saves over a show shared for editing. `base` is when the copy being saved was last read,
@@ -461,7 +464,7 @@ class LiveRooms:
         with self.lock:
             room = self.rooms.get(show["id"])
             if room is None:
-                room = Room(show, self.shares.store._q("SELECT body FROM shows WHERE id = ?", (show["id"],))[0][0])
+                room = Room(show, self.shares.body(show["id"]))
                 self.rooms[show["id"]] = room
             if self.saver is None:
                 self.saver = threading.Thread(target=self._tick, name="live-shows", daemon=True)
