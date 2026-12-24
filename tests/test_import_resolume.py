@@ -132,10 +132,26 @@ class EffectTests(unittest.TestCase):
         self.assertEqual(fx[1]["x"], 0.1)
         self.assertEqual(fx[1]["anim"]["rotate"], {"from": -180, "to": 180, "seconds": 5.333, "mode": "loop"}, "8 beats at 90 BPM")
         self.assertEqual(fx[2], {"type": "edges", "amount": 0.3, "color": "#ff0000", "off": True, "mix": 0.25})
-        self.assertEqual(len(lost), 2)
-        self.assertIn("gone.png", lost[0])
-        self.assertEqual(lost[1], "Here: Vignette")
+        self.assertEqual(len(lost), 3)
+        self.assertIn("separate width and height", lost[0], "400% wide while it turns")
+        self.assertIn("gone.png", lost[1])
+        self.assertEqual(lost[2], "Here: Vignette")
         self.assertEqual(ir.convert_effects(chain, 3200, 1080, "Here", [], lambda name: "data:image/jpeg;base64,AA==")[3]["type"], "mask")
+
+    def test_quarter_turn_and_frame_blend(self):
+        def effect(name, **values):
+            return {"name": name, "values": values, "moves": {}, "off": False, "mix": 1.0, "blend": "Alpha"}
+
+        turned = effect("Transform", **{"Scale": 50, "Scale W": 400, "Rotation Z": 90})
+        lost = []
+        fx = ir.convert_effects([turned, effect("FrameBlend", Type=0.1, Mix=0.9), effect("FrameBlend", Mix=0.4)], 3200, 1080, "Here", lost)
+        self.assertEqual(fx, [{"type": "transform", "scaleX": 0.5, "scaleY": 2.0, "rotate": 90},
+                              {"type": "trails", "feedback": 0.9}, {"type": "frameblend", "amount": 0.4}])
+        self.assertEqual(len(lost), 1)
+        self.assertIn("Type", lost[0])
+        turned["values"]["Rotation Z"] = 30
+        ir.convert_effects([turned], 3200, 1080, "Here", lost)
+        self.assertIn("separate width and height", lost[1])
 
     def test_colour_buttons_and_size(self):
         clip = {"chain": [], "effects": [], "channels": [False, True, True, False]}
