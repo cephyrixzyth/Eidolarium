@@ -122,6 +122,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     info = null,
     events = null,
     remoteClients = 0,
+    previewWanted = false,
     infoRead = null,
     infoVersion = 0,
     // The launcher elects the oldest open studio tab.
@@ -141,6 +142,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
     info = next;
     available = info?.bridge === 1;
     remoteClients = available ? Number(info.remoteClients) || 0 : 0;
+    previewWanted = available && !!(info.previewWanted ?? remoteClients);
   }
   function refreshInfo() {
     if (disposed) return Promise.resolve(false);
@@ -306,7 +308,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
   function sendPreview(current) {
     const fps = Number(settings.get('bridge.previewFps'));
     const now = performance.now();
-    if (!remoteClients || !fps || current.previewBusy || now - current.previewAt < 1000 / fps || !program?.width) return;
+    if (!previewWanted || !fps || current.previewBusy || now - current.previewAt < 1000 / fps || !program?.width) return;
     current.previewAt = now;
     current.previewBusy = true;
     const c = document.createElement('canvas');

@@ -3,7 +3,9 @@ import socket
 import struct
 import sys
 import time
+import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -123,6 +125,31 @@ class CitpTests(unittest.TestCase):
         self.assertEqual(self.desk().read(b"PNam"), b"Eidolarium\0")
         self.unit.configure(False)
         self.assertEqual(self.unit.info()["desks"], [])
+
+    def test_off_hangs_up(self):
+        desk = self.desk()
+        desk.read(b"PNam")
+        port = self.unit.server.getsockname()[1]
+        self.unit.configure(False)
+        desk.sock.settimeout(2)
+        while desk.file.read(1):
+            pass
+        with self.assertRaises(OSError):
+            socket.create_connection(("127.0.0.1", port), timeout=1).makefile("rb").read(1) or self.fail("answered")
+            raise OSError("closed without a word")
+
+    def test_a_cue_past_one_byte_and_a_desk_that_stops_reading(self):
+        self.unit.update({"cueIndex": 255, "clipsOn": [300]})
+        self.assertEqual(self.unit.playing(), [0, 0])
+        with mock.patch.object(citp, "SEND_MS", 200):
+            stuck = self.desk()
+            stuck.read(b"SInf")
+        peer = self.unit.peers[0]
+        done = threading.Thread(target=lambda: [peer.send(bytes(1 << 20)) for _ in range(20)])
+        done.start()
+        done.join(5)
+        self.assertFalse(done.is_alive())
+        self.assertNotIn(peer, self.unit.peers)
 
 
 if __name__ == "__main__":

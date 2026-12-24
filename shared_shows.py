@@ -9,6 +9,7 @@ the show back to the accounts file a moment after each change.
 """
 import collections
 import json
+import re
 import secrets
 import threading
 import time
@@ -28,6 +29,8 @@ WAIT_SECONDS = 25.0
 MEMBER_SECONDS = 45.0       # silent for this long counts as gone
 SAYS = 256
 COLORS = ("#e8a15c", "#6fb7d6", "#b58be0", "#7fc98a", "#e07f9a", "#d6c65f", "#5fd1c0", "#c9a08a")
+
+CLIP = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 
 # Parts of a show one person can hold for themselves, by the top-level key.
 AREAS = {
@@ -54,7 +57,8 @@ def parse(text):
 
 
 def dump(value):
-    return json.dumps(value, separators=(",", ":"))
+    # Without allow_nan=False a number that is none would be written as text no browser can read.
+    return json.dumps(value, separators=(",", ":"), allow_nan=False)
 
 
 # ── Changes ──
@@ -62,6 +66,11 @@ def dump(value):
 # {"p": path, "x": 1}                            remove
 # {"p": path, "at": n, "del": n, "add": [...]}   replace part of a list
 # {"p": path, "at": n, "del": n, "ins": "..."}   replace part of a text (UTF-16 units, as in the browser)
+
+def clips_in(text):
+    """The hashes of the video clips that a show, or a part of one, names."""
+    return set(CLIP.findall(text))
+
 
 def _bad():
     return AccountError("That change does not fit this show.", 422)
@@ -129,6 +138,10 @@ def check_ops(ops):
             raise _bad()
         if not any(k in op for k in ("v", "x", "add", "ins")):
             raise _bad()
+    try:
+        dump(ops)
+    except ValueError:
+        raise _bad() from None
     return ops
 
 
@@ -144,6 +157,12 @@ class SharedShows:
                 can_edit INTEGER NOT NULL DEFAULT 0
             );
             CREATE UNIQUE INDEX IF NOT EXISTS shares_once ON shares (show_id, COALESCE(user_id, 0));
+            CREATE TABLE IF NOT EXISTS shared_clips (
+                show_id INTEGER NOT NULL REFERENCES shows(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                hash TEXT NOT NULL,
+                PRIMARY KEY (show_id, user_id, hash)
+            );
         """)
         self.live = LiveRooms(self)
 
@@ -169,7 +188,7 @@ class SharedShows:
         raise AccountError("That show is not here, or it is no longer shared with you.", 404)
 
     def people(self, user):
-        return [n for (n,) in self.store._q("SELECT name FROM users WHERE id != ? ORDER BY name", (user["id"],))]
+        return [n for (n,) in self.store._q("SELECT name FROM users WHERE id != ? AND waiting = 0 ORDER BY name", (user["id"],))]
 
     def shares(self, show_id):
         rows = self.store._q("""SELECT u.name, h.can_edit FROM shares h LEFT JOIN users u ON u.id = h.user_id
@@ -235,17 +254,26 @@ class SharedShows:
         so a save never silently replaces what somebody else saved in between."""
         show = self.access(user, show_id, edit=True)
         self.refuse_live(show["id"])
-        if not isinstance(base, (int, float)) or abs(base - show["updated"]) > 1e-3:
-            raise AccountError("“%s” was saved by somebody else after you opened it. Open it again, or save yours under another name."
-                               % show["name"], 409)
-        return {**self.write(show, text), "id": show["id"]}
+        before = self.store._q("SELECT body FROM shows WHERE id = ?", (show["id"],))
+        saved = self.store.replace_show(show["id"], text, base if base is not None else 0)
+        self.brought(show, user, clips_in(text) - clips_in(before[0][0] if before else ""))
+        return {**saved, "id": show["id"]}
 
     def write(self, show, text):
-        owner = {"id": show["ownerId"]}
-        return self.store.save_show(owner, show["name"], text, overwrite=True, live=True)
+        return self.store.replace_show(show["id"], text)
+
+    def brought(self, show, user, hashes):
+        """Remembers whose clips came into a show with somebody's own change. Only those are passed on:
+        a clip that the owner merely names, and an editor happens to have, stays with that editor."""
+        if hashes and user["id"] != show["ownerId"]:
+            with self.store.lock:
+                self.store.db.executemany("INSERT OR IGNORE INTO shared_clips (show_id, user_id, hash) VALUES (?, ?, ?)",
+                                          [(show["id"], user["id"], h) for h in hashes])
 
     def refuse_live(self, show_id):
         names = self.live.names(show_id)
+        if not names:
+            self.live.retire(show_id)  # what the last people changed goes in first
         if names:
             raise AccountError("This show is being edited together (%s) and saves itself. Join in, or save yours under another name."
                                % ", ".join(names), 409)
@@ -256,12 +284,13 @@ class SharedShows:
 
     def clip_holders(self, user, digest):
         """People whose copy of a clip this person may read: the clip is in a show they can open,
-        and it comes from the show's owner or somebody who may edit it."""
+        and it comes from the show's owner, or from somebody who may edit it and put it there."""
         self.live.flush_all()
         rows = self.store._q("""SELECT DISTINCT c.user_id FROM clips c, shows s
                                 WHERE c.hash = ? AND s.id IN (%s) AND instr(s.body, ?) > 0
-                                AND (c.user_id = s.user_id OR EXISTS (SELECT 1 FROM shares h WHERE h.show_id = s.id AND h.can_edit = 1
-                                     AND (h.user_id = c.user_id OR h.user_id IS NULL)))""" % self._visible(user), (digest, digest))
+                                AND (c.user_id = s.user_id OR (EXISTS (SELECT 1 FROM shared_clips b WHERE b.show_id = s.id AND b.user_id = c.user_id AND b.hash = c.hash)
+                                     AND EXISTS (SELECT 1 FROM shares h WHERE h.show_id = s.id AND h.can_edit = 1
+                                     AND (h.user_id = c.user_id OR h.user_id IS NULL))))""" % self._visible(user), (digest, digest))
         return [uid for (uid,) in rows]
 
     def bodies(self, user):
@@ -282,7 +311,8 @@ class Room:
         self.id = secrets.token_hex(8)
         self.show = show
         self.doc = {"show": parse(text), "code": {}}
-        self.size = len(text)
+        self.size = len(dump(self.doc["show"]))  # as it will be written, which may be longer than it came
+        self.clips = clips_in(text)
         self.version = 0
         self.log = collections.deque(maxlen=LOG_CHANGES)
         self.members = {}
@@ -364,14 +394,10 @@ class LiveRooms:
                     self._drop_silent(room)
                     due = room.dirty_since is not None and self.now() - room.dirty_since >= SAVE_AFTER
                     empty = not room.members
-                if due or empty:
-                    self._save(room)
                 if empty:
-                    with self.lock:
-                        # Somebody may have joined while it was being saved.
-                        if not room.members and room.dirty_since is None:
-                            self.rooms.pop(show_id, None)
-                            room.closed = True
+                    self.retire(show_id)
+                elif due:
+                    self._save(room)
 
     def _save(self, room):
         with room.saving:
@@ -394,6 +420,21 @@ class LiveRooms:
                     room.trouble = trouble
                     room.people += 1
                     room.changed.notify_all()
+
+    def retire(self, show_id):
+        """Saves and closes a room that nobody is in, so the next person starts from what is saved by then."""
+        room = self._room(show_id)
+        if not room:
+            return
+        with room.changed:
+            if room.members:
+                return
+        self._save(room)
+        with self.lock, room.changed:
+            # Somebody may have joined while it was being saved.
+            if self.rooms.get(show_id) is room and not room.members and room.dirty_since is None:
+                del self.rooms[show_id]
+                room.closed = True
 
     def flush(self, show_id):
         room = self._room(show_id)
@@ -497,11 +538,15 @@ class LiveRooms:
             self._check_doc(room, doc, size)
             room.doc = doc
             room.version += 1
+            new = clips_in(dump(ops)) - room.clips
+            room.clips |= new
             room.log.append({"version": room.version, "from": client, "ops": ops})
             if any(op["p"][0] == "show" for op in ops) and room.dirty_since is None:
                 room.dirty_since = self.now()
             room.changed.notify_all()
-            return {"version": room.version}
+            answer = {"version": room.version}
+        self.shares.brought(show, user, new)
+        return answer
 
     @staticmethod
     def _check_doc(room, doc, size):
@@ -562,6 +607,7 @@ class LiveRooms:
                 if member and member.user["id"] == user["id"]:
                     self._drop(room, client)
             self._save(room)
+            self.retire(show_id)
 
 
 # ── Requests ──

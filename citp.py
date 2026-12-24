@@ -9,6 +9,7 @@ import base64
 import binascii
 import socket
 import struct
+import sys
 import threading
 import time
 import uuid
@@ -18,6 +19,7 @@ MAX_MESSAGE = 1 << 20
 VERSIONS = ((1, 0), (1, 1), (1, 2))
 MEDIA = 1
 FORMATS = (b"RGB8", b"JPEG")
+SEND_MS = 2000
 MAX_BUFFER = 60000  # It has to fit into one datagram, and its size into 16 bits.
 
 
@@ -100,6 +102,7 @@ class Citp:
                 self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                 self.sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
                 self.server = socket.create_server(("", 0))
+                self.server.settimeout(0.5)  # closing it does not wake accept() everywhere
                 self.error = ""
             except OSError as exc:
                 self.error = "CITP: %s" % (exc.strerror or exc)
@@ -151,7 +154,12 @@ class Citp:
         while self.server is server:
             try:
                 sock, (host, _) = server.accept()
+            except socket.timeout:
+                continue
             except OSError:
+                return
+            if self.server is not server:
+                sock.close()
                 return
             self.peers.append(Peer(self, sock, host))
 
@@ -188,7 +196,8 @@ class Citp:
     def playing(self):
         """The number that plays in each library, 0 for none."""
         cue, clips = self.state.get("cueIndex"), self.state.get("clipsOn")
-        return [cue + 1 if type(cue) is int and cue >= 0 else 0] + [s + 1 if type(s) is int else 0 for s in (clips if isinstance(clips, list) else [])]
+        number = lambda i: i + 1 if type(i) is int and 0 <= i < 255 else 0  # one byte in the protocol
+        return [number(cue)] + [number(s) for s in (clips if isinstance(clips, list) else [])]
 
     def _frame(self, stream):
         if stream["form"] == b"JPEG":
@@ -232,11 +241,17 @@ class Peer:
         self.since = time.monotonic()
         self.writing = threading.Lock()
         sock.settimeout(None)
+        # A desk that stops reading must not hold up the others. Reading may still wait.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDTIMEO, struct.pack("=L", SEND_MS) if sys.platform == "win32" else struct.pack("@ll", SEND_MS // 1000, SEND_MS % 1000 * 1000))
         threading.Thread(target=self._read, daemon=True).start()
 
     def close(self):
         if self in self.owner.peers:
             self.owner.peers.remove(self)
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)  # makefile() keeps the connection open past close()
+        except OSError:
+            pass
         self.sock.close()
 
     def send(self, data):

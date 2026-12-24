@@ -134,12 +134,24 @@ class WebPageTests(unittest.TestCase):
         self.assertEqual(page, {"url": "https://example.com/a?b=c#d", "width": 3840, "height": 1080, "zoom": 1, "clear": False, "css": "", "refresh": 0})
 
     def test_people_on_other_computers_cannot_open_the_server_itself(self):
-        for host in ("127.0.0.1", "localhost", "169.254.169.254", "0.0.0.0", "::1"):
+        for host in ("127.0.0.1", "localhost", "169.254.169.254", "0.0.0.0", "::1", "a.localhost", "LOCALHOST.", "no-such-name.invalid", None):
             self.assertTrue(web_page.private_to_server(host), host)
         self.assertFalse(web_page.private_to_server("192.168.1.20"))
         with self.assertRaises(web_page.PageError):
             self.pages.latest({"url": "http://127.0.0.1:9222/"}, owner="dana")
         self.assertEqual(self.started, [])
+
+    def test_links_and_redirects_to_the_server_itself_are_refused(self):
+        page = {"url": "http://192.168.1.20/"}
+        self.picture(page, owner="dana")
+        self.assertEqual(self.browser.params("Fetch.enable"), [{"patterns": [{"urlPattern": "*", "resourceType": "Document"}]}])
+        for number, url in (("1", "http://127.0.0.1:9222/"), ("2", "http://192.168.1.20/next")):
+            self.browser.send({"method": "Fetch.requestPaused", "sessionId": "S1", "params": {"requestId": number, "request": {"url": url}}})
+        end = time.monotonic() + 5
+        while time.monotonic() < end and not (self.browser.params("Fetch.failRequest") and self.browser.params("Fetch.continueRequest")):
+            time.sleep(0.02)
+        self.assertEqual(self.browser.params("Fetch.failRequest"), [{"requestId": "1", "errorReason": "AccessDenied"}])
+        self.assertEqual(self.browser.params("Fetch.continueRequest"), [{"requestId": "2"}])
 
     def test_opens_a_page_shares_it_and_closes_it_when_unused(self):
         page = {"url": "https://example.com/", "width": 1280, "height": 720, "zoom": 2, "css": "p{}"}

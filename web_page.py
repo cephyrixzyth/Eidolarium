@@ -299,10 +299,13 @@ def clean_page(data):
 
 def private_to_server(host):
     """True for addresses that mean the server itself, which its guests should not reach."""
+    # Browsers take every name under localhost as this computer, without asking anybody.
+    if not host or host.rstrip(".").lower().rpartition(".")[2] == "localhost":
+        return True
     try:
         found = {ipaddress.ip_address(info[4][0].split("%")[0]) for info in socket.getaddrinfo(host, None)}
     except (OSError, ValueError):
-        return False
+        return True  # the browser may know a name that this program does not
     return any(ip.is_loopback or ip.is_link_local or ip.is_unspecified for ip in found)
 
 
@@ -435,6 +438,9 @@ class WebPages:
                                                         "deviceScaleFactor": spec["zoom"], "mobile": False})
             if spec["clear"]:
                 call("Emulation.setDefaultBackgroundColorOverride", {"color": {"r": 0, "g": 0, "b": 0, "a": 0}})
+            if page.owner is not None:
+                # Links and redirects are checked like the typed address was.
+                call("Fetch.enable", {"patterns": [{"urlPattern": "*", "resourceType": "Document"}]})
             call("Page.addScriptToEvaluateOnNewDocument", {"source": ONE_WINDOW})
             if spec["css"].strip():
                 call("Page.addScriptToEvaluateOnNewDocument", {"source": style_script(spec["css"])})
@@ -485,10 +491,21 @@ class WebPages:
                 with self.cond:
                     page.frame, page.seq, page.error = data, next(self.numbers), ""
                     self.cond.notify_all()
+        elif method == "Fetch.requestPaused":
+            # Looking up a name can take a while, and this thread reads for every page.
+            threading.Thread(target=self._allow, args=(browser, session, params), daemon=True).start()
         elif method == "Page.javascriptDialogOpening":
             browser.tell("Page.handleJavaScriptDialog", {"accept": params.get("type") == "beforeunload"}, session)
         elif method == "Inspector.targetCrashed" and page:
             self._fail(page, "That page crashed. It opens again in a moment.")
+
+    @staticmethod
+    def _allow(browser, session, params):
+        parts, number = urllib.parse.urlsplit((params.get("request") or {}).get("url") or ""), params.get("requestId")
+        if parts.scheme in ("http", "https") and private_to_server(parts.hostname):
+            browser.tell("Fetch.failRequest", {"requestId": number, "errorReason": "AccessDenied"}, session)
+        else:
+            browser.tell("Fetch.continueRequest", {"requestId": number}, session)
 
     def _drop(self, key):
         page = self.pages.pop(key)

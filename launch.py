@@ -214,6 +214,9 @@ def main():
         help="Where the self-signed files are kept. Default: $EIDOLARIUM_DATA/tls or ~/.eidolarium/tls.")
     parser.add_argument("--accounts", action="store_true", default=env("ACCOUNTS", "").strip().lower() in ("1", "on", "true", "yes"),
         help="Ask everyone to sign in, and keep each person's shows on this server. Env EIDOLARIUM_ACCOUNTS=on.")
+    parser.add_argument("--signup", default=env("SIGNUP", "off"), metavar="MODE",
+        help="With --accounts, whether people can make their own account on the sign-in page: off (default), "
+             "approve (an administrator lets each one in) or on. Env EIDOLARIUM_SIGNUP.")
     parser.add_argument("--accounts-db", default="", metavar="FILE",
         help="Where accounts and saved shows are kept. Default: $EIDOLARIUM_DATA/accounts.db or ~/.eidolarium/accounts.db.")
     parser.add_argument("--bridge-lan", action="store_true",
@@ -303,7 +306,7 @@ def main():
         try:
             accounts = open_store(args.accounts_db or default_accounts_path(),
                                   env("ADMIN_USER", "").strip(), env("ADMIN_PASSWORD", ""),
-                                  log=lambda m: print(m, flush=True))
+                                  log=lambda m: print(m, flush=True), signup=args.signup)
         except Exception as exc:  # A bad admin name or password, or an unwritable folder.
             parser.exit(1, "Cannot start sign-in (%s).\n" % exc)
     base = WebHandler if args.web_only else StudioHandler
@@ -336,7 +339,6 @@ def main():
         return 1
     updates = updater.Updates()
     updates.hold()
-    updates.started()
     again = threading.Event()
     def stop(restart=False):
         if restart:
@@ -372,6 +374,7 @@ def main():
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
+        updates.started()  # Everything is up, so a new version has proved itself.
         with server: server.serve_forever()
     except KeyboardInterrupt:
         pass
