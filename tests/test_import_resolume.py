@@ -96,6 +96,66 @@ SAMPLE = composition(
 )
 
 
+EFFECT_CHAIN = """
+<VideoTrack name="VideoTrack"><RenderPass name="RenderPassChain" type="RenderPassChain">
+ <RenderPass name="Slide" type="DryWetEffect"><RenderPass name="Slide" type="Slide"><Params name="Params">
+   <ParamRange name="Y" default="0" value="0.87"><DurationSource name="DurationSource" userDuration="80"/>
+    <PhaseSourceTimeline name="PhaseSourceTimeline"><Params name="Params">
+     <ParamRange name="Speed" default="1" value="1"/><ParamChoice name="PlayDirection" default="2" value="0"/></Params>
+     <Beats_double numManualBeats="4"/></PhaseSourceTimeline></ParamRange></Params></RenderPass>
+  <ChoosableMixer name="Mixer"><RenderPass name="Add" type="Add"/></ChoosableMixer></RenderPass>
+ <RenderPass name="Transform" type="TransformEffect"><Params name="Params">
+   <ParamRange name="Scale" default="100" value="50"/><ParamRange name="Scale W" default="100" value="400"/>
+   <ParamRange name="Rotation Y" default="0" value="-180"/><ParamRange name="Position X" default="0" value="320"/>
+   <ParamRange name="Rotation Z" default="0" value="-180"><DurationSource defaultDuration="4b" userDuration="8"/>
+    <PhaseSourceTimeline name="PhaseSourceTimeline" defaultBeatsDuration="8"><Beats_double numManualBeats="8"/></PhaseSourceTimeline>
+   </ParamRange></Params></RenderPass>
+ <RenderPass name="EdgeDetection" type="DryWetEffect"><Params name="Params"><Param name="Bypassed" default="0" value="1"/>
+   <ParamRange name="Opacity" default="1" value="0.25"/></Params>
+  <RenderPass name="EdgeDetection" type="EdgeDetection"><Params name="Params"><ParamRange name="Multiplier" default="0.2" value="0.3"/>
+   <ParamColor name="Color" default="4294967295" value="4278190335"/></Params></RenderPass></RenderPass>
+ <RenderPass name="Mask" type="Mask"><Params name="Params"><ParamPixels name="Image" fileName="C:\\gone.png"/></Params></RenderPass>
+ <RenderPass name="Vignette" type="DryWetEffect"><RenderPass name="Vignette" type="Vignette"/></RenderPass>
+</RenderPass></VideoTrack>"""
+
+
+class EffectTests(unittest.TestCase):
+    def test_effects(self):
+        chain = ir._chain(ir.ET.fromstring(EFFECT_CHAIN), 90)
+        lost = []
+        fx = ir.convert_effects(chain, 3200, 1080, "Here", lost)
+        self.assertEqual([f["type"] for f in fx], ["slide", "transform", "edges"], "in Resolume's order")
+        self.assertEqual(fx[0], {"type": "slide", "y": 0.87, "blend": "add",
+                                 "anim": {"y": {"from": 0, "to": 1, "seconds": 80.0, "mode": "loop", "back": True}}})
+        self.assertEqual(fx[1]["scaleX"], -2.0, "400% of 50%, seen from behind")
+        self.assertEqual(fx[1]["scaleY"], 0.5)
+        self.assertEqual(fx[1]["x"], 0.1)
+        self.assertEqual(fx[1]["anim"]["rotate"], {"from": -180, "to": 180, "seconds": 5.333, "mode": "loop"}, "8 beats at 90 BPM")
+        self.assertEqual(fx[2], {"type": "edges", "amount": 0.3, "color": "#ff0000", "off": True, "mix": 0.25})
+        self.assertEqual(len(lost), 2)
+        self.assertIn("gone.png", lost[0])
+        self.assertEqual(lost[1], "Here: Vignette")
+        self.assertEqual(ir.convert_effects(chain, 3200, 1080, "Here", [], lambda name: "data:image/jpeg;base64,AA==")[3]["type"], "mask")
+
+    def test_colour_buttons_and_size(self):
+        clip = {"chain": [], "effects": [], "channels": [False, True, True, False]}
+        comp = {"width": 3200, "height": 1080}
+        report = {"effects": [], "carried": []}
+        fx = ir.clip_effects(clip, {"width": 7680, "alpha": True}, {"width": 3840}, "original", comp, "Here", report)
+        self.assertEqual(fx, [{"type": "channels", "red": False, "alpha": False}, {"type": "transform", "scaleX": 2.0, "scaleY": 2.0}])
+        self.assertEqual(ir.clip_effects(dict(clip, channels=[True, True, True, False]), {"width": 64, "alpha": False}, {"width": 64},
+                                         "original", comp, "Here", report), [], "no transparency to switch off")
+
+    def test_mask_layer(self):
+        comp = {"width": 3200, "height": 1080, "clips": [], "layers": [
+            {"index": i, "name": "", "opacity": 1.0, "blend": "Add", "chain": [], "effects": [], "mask": m, "fit": "original"}
+            for i, m in enumerate([None, None, "mask-one"])]}
+        report = {"skipped": [], "effects": [], "carried": [], "notes": [], "moved": []}
+        grid = ir.build_grid(comp, {(0, 0): {"hash": "a"}, (2, 0): {"hash": "b"}}, ir.parser().parse_args(["x.avc"]), report)
+        self.assertEqual([l["blend"] for l in grid["layers"]], ["lighter", "lighter", "mask-one"],
+                         "the empty layer stays, so the mask does not reach the layer under it")
+
+
 class ParseTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -109,7 +169,7 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(comp["program"], "Resolume Arena 7.20.1")
         self.assertEqual([l["name"] for l in comp["layers"]], ["BACKGROUND", "", "Masks", "Odd"])
         self.assertEqual(comp["layers"][0]["opacity"], 0.5)
-        self.assertEqual(comp["layers"][1]["opacity"], 1.0, "a layer with no saved opacity is fully up")
+        self.assertEqual(comp["layers"][1]["opacity"], 0.5, "a layer with no saved opacity is at Resolume's default, half")
         self.assertEqual(comp["layers"][2]["blend"], "Multiply")
         self.assertEqual(comp["layers"][2]["effects"], ["Mirror"], "Transform is left out")
         kinds = {(c["layer"], c["column"]): c["kind"] for c in comp["clips"]}
@@ -212,17 +272,17 @@ class ImportTests(unittest.TestCase):
         self.assertEqual([l["blend"] for l in grid["layers"]], ["lighter", "multiply", "lighter"])
         self.assertEqual(grid["layers"][0]["opacity"], 0.5)
         first = grid["layers"][0]["slots"][0]
-        self.assertEqual(first["opts"], {"fit": "fit", "speed": 2.0})
+        self.assertEqual(first["opts"], {"fit": "original", "speed": 2.0, "fx": [{"type": "hue"}, {"type": "levels"}]})
         self.assertTrue(first["name"].endswith(".mp4"), "no alpha: H.264")
         self.assertEqual(grid["layers"][0]["slots"][1], None)
-        self.assertEqual(grid["layers"][0]["slots"][2]["opts"], {"fit": "fit"}, "BPM sync plays at 1x")
+        self.assertEqual(grid["layers"][0]["slots"][2]["opts"], {"fit": "original", "speed": 0.3}, "BPM sync: 16 beats at 120 BPM take 8 s")
         mask = grid["layers"][1]["slots"][0]
         self.assertTrue(mask["name"].endswith(".webm"), "alpha: VP9 WebM")
         self.assertEqual(mask["opts"]["blend"], "screen")
         self.assertAlmostEqual(mask["duration"], ir.STILL_SECONDS, delta=0.2)
         again = grid["layers"][1]["slots"][1]
         self.assertEqual(again["hash"], first["hash"])
-        self.assertEqual(again["opts"], {"fit": "fit", "speed": 4.0, "end": "pingpong"})
+        self.assertEqual(again["opts"], {"fit": "original", "speed": 4.0, "end": "pingpong"})
         self.assertTrue(grid["layers"][2]["slots"][0]["name"].endswith(".webm"))
         self.assertIsNone(grid["layers"][2]["slots"][1])
 
@@ -235,8 +295,9 @@ class ImportTests(unittest.TestCase):
         self.assertTrue(any("BPM-synced" in n for n in report["notes"]))
         self.assertTrue(any("backwards" in n for n in report["notes"]))
         self.assertTrue(any("10.00x" in n for n in report["notes"]))
-        self.assertTrue(any("HueRotate, Levels" in e for e in report["effects"]))
-        self.assertTrue(any("Mirror" in e for e in report["effects"]))
+        self.assertTrue(any("HueRotate, Levels" in e for e in report["carried"]))
+        self.assertTrue(any("Mirror" in e for e in report["effects"]), "a Mirror with no line set does nothing")
+        self.assertEqual(grid["frame"], [3200, 1080])
         self.assertIn("Resolume layer 3 (Masks) is Eidolarium layer 2.", report["moved"])
         self.assertIn("Missing media", text)
 
@@ -274,7 +335,7 @@ console.log(JSON.stringify({ clips, layers: show.clipGrid.layers.length, columns
         self.assertEqual(out.returncode, 0, out.stderr)
         seen = json.loads(out.stdout.strip().splitlines()[-1])
         self.assertEqual(seen, {"clips": 4, "layers": 3, "columns": 3, "names": ["BACKGROUND", "Masks", "Odd"],
-                                "first": {"fit": "fit", "speed": 2}})
+                                "first": {"fit": "original", "speed": 2, "fx": [{"type": "hue"}, {"type": "levels"}]}})
 
     def test_keep_empty_layers_and_filter(self):
         self.run_import("--keep-empty-layers", "--layers", "1-2", "--fit", "fill", "--max-width", "32")
