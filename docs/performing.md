@@ -335,6 +335,8 @@ In AR you can drag the points on the real wall:
 3. Aim at the top left corner of the light and select, then top right, bottom right and bottom left. The panel says which is next.
 4. The mapping appears as lines on the wall. Drag its points there.
 
+**Trace** makes a new surface. Select its corners one after another, on the panel's picture or on the marked wall; on a phone, tap them on the screen. Select the first corner again, or **Finish**, to close it. Four corners become a flat picture area, any other number a drawn shape. **Undo** or the grip takes back the last corner. The new surface is then chosen, so you can drag its points at once. Give it its own picture on the Projection page.
+
 The wall has to be flat. Stay near the spot where you marked it: from elsewhere, small errors in the headset's idea of the wall show. Mark again if the projector moves. On a device that finds no surfaces, first carry the program panel flat against the wall; the marks use its plane. Each output has its own marks, and headsets that can remember a spot keep up to six of them.
 
 **With the studio on another computer.** Usually the computer runs the projector and the headset does not. Turn on the phone remote and **Secure remote (HTTPS)** in *Settings › Remote control and OSC*, open its address in the headset's browser and sign in. Under **VR and AR** the remote then has the same workspace, for that computer's show. Its program picture is a small preview, and cues cannot be reordered from there. See [the control bridge](control-bridge.md).

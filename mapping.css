@@ -1205,7 +1205,7 @@ html:has(.eidolarium-output),
     overflow: visible;
   }
 }
-.venue-tools .venue-link input {
+.venue-tools .venue-link input:not([type='checkbox']) {
   width: 20rem;
 }
 .venue-link small {
