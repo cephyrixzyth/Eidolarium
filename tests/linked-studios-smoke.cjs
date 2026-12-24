@@ -27,6 +27,9 @@ const python = process.env.EIDOLARIUM_PYTHON || 'python3';
     }
     const p = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
     p.setDefaultTimeout(30000);
+    // Two studios share this computer, which may have no graphics card: a 4K show drawn at every
+    // frame leaves them hardly any time to answer each other.
+    await p.addInitScript(() => localStorage.getItem('eidolarium.settings.v1') || localStorage.setItem('eidolarium.settings.v1', JSON.stringify({ 'quality.renderScale': 0.25, 'playback.fpsCap': '15' })));
     p.on('pageerror', (e) => errors.push(i + ': ' + e.message));
     await p.goto(url + (i ? '' : '?show=boot') + '#stage');
     await waitForStudio(p);
