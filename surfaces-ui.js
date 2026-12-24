@@ -9,7 +9,7 @@ import { cameraStatus, enableCamera, keepCamera } from './media-camera.js';
 import { embedImage, storeClip } from './media-assets.js';
 import {
   ARRAYS, EFFECTS, FITS, MAX_PATH, MAX_SURFACES, ORDERS, OUTLINES, SHAPES,
-  alignSurfaces, arrayCopies, boundsOf, cleanSurface, isPath, moveSurface, newSurface, outlineOf, snapBox, splitSurface, surfaceBounds, transformSurface,
+  alignSurfaces, arrayCopies, boundsOf, cleanSurface, followArrays, freeOfArray, isPath, linkedArray, moveSurface, newSurface, outlineOf, snapBox, splitSurface, surfaceBounds, transformSurface,
 } from './surfaces.js';
 
 const options = (list) => list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
@@ -78,7 +78,8 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
       <label class="mp-check" data-follow="on" title="Also turn, tilt and grow with it"><input type="checkbox" data-sf="follow-whole">Turn and scale too</label><button type="button" data-follow="on" data-sf="attach">Attach here</button><button type="button" data-follow="on" data-sf="camera-on">Turn the camera on</button><span data-sf="follow-state"></span></div></details>
       <details><summary>Arrange</summary><div class="mp-options-row"><label>Align<select data-sf="align"><option value="left">Left edges</option><option value="centre">Centres across</option><option value="right">Right edges</option><option value="top">Top edges</option><option value="middle">Centres down</option><option value="bottom">Bottom edges</option><option value="space-x">Equal gaps across</option><option value="space-y">Equal gaps down</option></select></label><button type="button" data-sf="do-align">Align</button></div>
       <div class="mp-options-row"><label>Columns<input type="number" data-sf="split-c" min="1" max="16" value="2"></label><label>Rows<input type="number" data-sf="split-r" min="1" max="16" value="1"></label><label>Gap %<input type="number" data-sf="split-g" min="0" max="50" value="0"></label><button type="button" data-sf="split">Split</button></div>
-      <div class="mp-options-row"><label>Copies<select data-sf="array">${options(ARRAYS)}</select></label><label>Total<input type="number" data-sf="array-n" min="2" max="64" value="4"></label><label title="Distance for a row or column, degrees for a fan">Step<input type="number" data-sf="array-d" min="-100" max="100" value="12"></label><button type="button" data-sf="do-array">Make copies</button></div>
+      <div class="mp-options-row"><label>Copies<select data-sf="array">${options(ARRAYS)}</select></label><label>Total<input type="number" data-sf="array-n" min="2" max="64" value="4"></label><label title="Distance for a row or column, degrees for a fan">Step<input type="number" data-sf="array-d" min="-100" max="100" value="12"></label><label class="mp-check" title="Change one and the others change with it"><input type="checkbox" data-sf="array-follow" checked>They follow each other</label><button type="button" data-sf="do-array">Make copies</button></div>
+      <div class="mp-options-row" data-sf="array-set" hidden><span data-sf="array-state"></span><button type="button" data-sf="array-select">Select them all</button><button type="button" data-sf="array-change" title="Use the kind, total and step above for this set">Change the set</button><button type="button" data-sf="array-bake" title="They stay where they are and stop following each other">Make them separate</button></div>
       <div class="mp-options-row"><label>Turn °<input type="number" data-sf="tr-turn" min="-360" max="360" value="0"></label><label>Scale %<input type="number" data-sf="tr-scale" min="1" max="1000" value="100"></label><button type="button" data-sf="transform">Apply</button></div></details>
       <div class="mp-options-row"><button type="button" data-sf="up">Bring forward</button><button type="button" data-sf="down">Send back</button><button type="button" data-sf="duplicate">Duplicate</button><button type="button" data-sf="copy">Copy settings</button><button type="button" data-sf="paste">Paste settings</button><button type="button" data-sf="delete">Delete</button></div>
     </div><input type="file" data-sf="file" accept="image/*,video/*" multiple hidden>`;
@@ -97,6 +98,7 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     drag = null,
     pen = null, // points being drawn
     settings = null, // copied settings
+    shownSet = '', // the set of copies whose figures the fields hold
     seen = null;
   const list = () => output().surfaces ?? [];
   const picked = () => [...chosen].filter((i) => i < list().length).sort((a, b) => a - b);
@@ -111,7 +113,7 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     const o = output();
     let clean;
     try {
-      clean = next.map((s) => (list().includes(s) ? s : cleanSurface(s)));
+      clean = followArrays(list(), next).map((s) => (list().includes(s) ? s : cleanSurface(s)));
     } catch (error) {
       onStatus(error.message.replace('Invalid surface corners.', 'That would fold the surface or move it too far off the output.'));
       return false;
@@ -227,6 +229,19 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
       for (const k of ['group-effect', 'group-beats', 'group-order']) get(k).disabled = !first.group;
       section.querySelector('datalist').replaceChildren(...[...new Set(all.map((s) => s.group).filter(Boolean))].map((name) => new Option(name)));
       get('paste').disabled = !settings;
+      const set = first.array;
+      get('array-set').hidden = !set;
+      if (set) {
+        const there = all.filter((s) => s.array?.id === set.id).length;
+        if (set.id !== shownSet) {
+          get('array').value = set.kind;
+          get('array-n').value = set.count;
+          get('array-d').value = +(set.step * 100).toFixed(3);
+        }
+        get('array-state').textContent = ARRAYS.find(([k]) => k === set.kind)[1] + ': ' + there + ' follow each other.';
+        get('do-array').textContent = 'Copy these copies';
+      } else get('do-array').textContent = 'Make copies';
+      shownSet = set?.id;
       const { track } = first;
       get('follow').value = track ? (track.to.startsWith('marker') ? 'marker' : track.to) : '';
       if (track?.to.startsWith('marker')) get('marker').value = track.to.slice(7);
@@ -357,7 +372,7 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     commit(keep);
     sync();
   };
-  get('duplicate').onclick = () => add(picked().map((i) => ({ ...structuredClone(moveSurface(list()[i], 0.03, 0.03)), name: list()[i].name + ' copy' })));
+  get('duplicate').onclick = () => add(picked().map((i) => ({ ...structuredClone(freeOfArray(moveSurface(list()[i], 0.03, 0.03))), name: list()[i].name + ' copy' })));
   function restack(step) {
     const all = [...list()],
       marks = all.map((_, i) => chosen.has(i));
@@ -375,12 +390,12 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
   get('up').onclick = () => restack(1);
   get('down').onclick = () => restack(-1);
   get('copy').onclick = () => {
-    const { name: _name, corners: _corners, path: _path, shape: _shape, ...rest } = list()[picked()[0]];
+    const { name: _name, corners: _corners, path: _path, shape: _shape, array: _array, ...rest } = list()[picked()[0]];
     settings = structuredClone(rest);
     sync();
   };
   get('paste').onclick = () =>
-    edit((s) => ({ name: s.name, corners: s.corners, shape: s.shape, ...(s.path ? { path: s.path } : {}), ...structuredClone(settings) }));
+    edit((s) => ({ name: s.name, corners: s.corners, shape: s.shape, ...(s.path ? { path: s.path } : {}), ...(s.array ? { array: s.array } : {}), ...structuredClone(settings) }));
   const swap = (indexes, next) => {
     const all = [...list()];
     indexes.forEach((i, k) => (all[i] = next[k]));
@@ -403,10 +418,38 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
       onStatus(error.message);
     }
   };
+  const wanted = () => ({ kind: get('array').value, count: whole('array-n', 2, MAX_SURFACES), step: (Number(get('array-d').value) || 0) / 100, aspect: aspect() });
+  const freshSet = () => 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   get('do-array').onclick = () => {
-    const kind = get('array').value,
-      d = Number(get('array-d').value) || 0;
-    add(arrayCopies(picked().map((i) => list()[i]), kind, whole('array-n', 2, 64), d / 100, aspect()));
+    const from = picked(), { kind, count, step } = wanted();
+    if (!get('array-follow').checked || from.some((i) => list()[i].array)) return add(arrayCopies(from.map((i) => list()[i]), kind, count, step, aspect()));
+    const sets = new Map(from.map((i) => [i, freshSet()]));
+    if (commit(list().flatMap((s, i) => (sets.has(i) ? linkedArray(s, wanted(), sets.get(i)) : [s])))) pickFirst([...sets.values()]);
+    sync();
+  };
+  const pickFirst = (ids) => (chosen = new Set(list().flatMap((s, i) => (s.array?.k === 0 && ids.includes(s.array.id) ? [i] : []))));
+  const chosenSets = () => new Set(picked().map((i) => list()[i].array?.id).filter(Boolean));
+  get('array-select').onclick = () => {
+    const ids = chosenSets();
+    chosen = new Set(list().flatMap((s, i) => (ids.has(s.array?.id) ? [i] : [])));
+    sync();
+  };
+  get('array-bake').onclick = () => {
+    const ids = chosenSets();
+    commit(list().map((s) => (ids.has(s.array?.id) ? freeOfArray(s) : s)));
+    sync();
+  };
+  get('array-change').onclick = () => {
+    const ids = chosenSets(), made = new Map();
+    // The first one that is left leads the new set.
+    const next = list().flatMap((s) => {
+      if (!ids.has(s.array?.id)) return [s];
+      if (made.has(s.array.id)) return [];
+      made.set(s.array.id, freshSet());
+      return linkedArray(s, wanted(), made.get(s.array.id));
+    });
+    if (commit(next)) pickFirst([...made.values()]);
+    sync();
   };
   get('transform').onclick = () => {
     const at = free(),
@@ -744,7 +787,8 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     }
     let next;
     try {
-      next = start.map((s, i) => (moved.has(i) ? cleanSurface(fn(s)) : s));
+      const kept = new Set(start);
+      next = followArrays(start, start.map((s, i) => (moved.has(i) ? fn(s) : s))).map((s) => (kept.has(s) ? s : cleanSurface(s)));
     } catch {
       return; // Past what a surface can be: stay at the last good place.
     }

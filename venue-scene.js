@@ -132,7 +132,7 @@ export function buildList(room, lit, { selected = '', labels = true, beams = tru
   };
   const lensIndex = new Map(lit.lenses.map((l, i) => [l.id, i]));
   for (const o of room.objects) {
-    const f = frameOf(o), chosen = o.id === selected, tag = (at, text, colour) => labels && tags.push({ at, text, colour });
+    const f = frameOf(o), chosen = !!selected && (o.id === selected || o.of === selected), tag = (at, text, colour) => labels && tags.push({ at, text, colour });
     if (o.kind === 'led') {
       if (plain) mesh(meshOf(o), [1, 1, 1], 2, picture(o.source), o.nits * o.brightness);
       else mesh(meshOf(o), room.view.mode === 'acuity' && lit.viewer ? ledAcuity(o, lit.viewer) : NONE, 3);

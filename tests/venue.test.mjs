@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultPlan, projectorImage } from '../plan-model.js';
 import * as M from '../venue-model.js';
+import { bakeCopies } from '../venue-array.js';
 import { buildList, legendOf, cellColour, standardView } from '../venue-scene.js';
 import { viewPoint, viewRay, orbitCamera, viewMatrix, packList, unpackList } from '../venue-view.js';
 import fs from 'node:fs';
@@ -365,23 +366,67 @@ test('PDF: words are read with their place, also with the fonts a browser packs'
   assert.ok(Math.abs(door.at[0]) < 1e-6 && door.at[1] < 0, 'turned to read upwards');
 });
 
-test('several of one thing: row, ring, fan and stack', () => {
-  const o = M.newThing('projector', [], { name: 'Dome 1', pos: [0, 2, 5], turn: [0, -10, 0] }), at = (l) => l.map((x) => x.pos.map((n) => Math.round(n * 100) / 100));
-  assert.deepEqual(at(M.repeatThing(o, [o], 'row', 3, 1.5)), [[1.5, 2, 5], [3, 2, 5]]);
-  assert.deepEqual(at(M.repeatThing(o, [o], 'stack', 2, 0.5)), [[0, 2.5, 5]]);
-  const ring = M.repeatThing(o, [o], 'ring', 4, 0);
-  assert.deepEqual(ring.map((x) => x.name), ['Dome 2', 'Dome 3', 'Dome 4']);
-  assert.equal(new Set([o, ...ring].map((x) => x.id)).size, 4);
+const roomOf = (...objects) => M.resolveVenue(M.validateVenue({ ...M.defaultVenue(), objects }));
+const spots = (room, kind) => room.objects.filter((o) => o.kind === kind).map((o) => o.pos.map((n) => Math.round(n * 100) / 100 + 0));
+
+test('live copies: line, circle, fan and mirror', () => {
+  const o = M.newThing('projector', [], { name: 'Dome 1', pos: [0, 2, 5], turn: [0, -10, 0] }), several = (...array) => roomOf({ ...o, array });
+  assert.deepEqual(spots(several({ way: 'row', count: 3, x: 1.5 }), 'projector'), [[0, 2, 5], [1.5, 2, 5], [3, 2, 5]]);
+  const ring = several({ way: 'ring', count: 4 });
+  assert.deepEqual(ring.objects.map((x) => x.name), ['Dome 1', 'Dome 2', 'Dome 3', 'Dome 4']);
+  assert.equal(new Set(ring.objects.map((x) => x.id)).size, 4);
   // Each looks at the middle as the first one does.
-  for (const x of [o, ...ring]) {
-    const f = M.frameOf(x), m = M.toLocal(f, [0, x.pos[1], 0]);
+  for (const x of ring.objects) {
+    const m = M.toLocal(M.frameOf(x), [0, x.pos[1], 0]);
     near(m[0], 0, 1e-9);
     assert.ok(m[2] < 0);
     near(Math.hypot(x.pos[0], x.pos[2]), 5, 1e-9);
   }
-  assert.deepEqual(M.repeatThing(o, [o], 'fan', 3, 20).map((x) => x.turn[0]), [20, 40]);
-  const share = M.sharedSettings({ ...o, lumens: 9000 });
-  assert.ok(share.lumens === 9000 && !('pos' in share) && !('name' in share));
+  assert.deepEqual(spots(several({ way: 'ring', count: 3, sweep: 180 }), 'projector'), [[0, 2, 5], [-5, 2, 0], [0, 2, -5]]);
+  assert.deepEqual(several({ way: 'fan', count: 3, angle: 20 }).objects.map((x) => x.turn[0]), [0, 20, 40]);
+  // Effectors after each other: a line, and the line seen in a mirror.
+  assert.deepEqual(spots(several({ way: 'row', count: 2, x: 1 }, { way: 'mirror-x', at: -1 }), 'projector'), [[0, 2, 5], [-2, 2, 5], [1, 2, 5], [-3, 2, 5]]);
+  const share = M.sharedSettings({ ...o, lumens: 9000, array: [{ way: 'fan' }] });
+  assert.ok(share.lumens === 9000 && !('pos' in share) && !('name' in share) && !('array' in share));
+});
+
+test('a mirrored projector lights the mirrored spot, lens shift included', () => {
+  const o = M.newThing('projector', [], { pos: [3, 2, 6], turn: [-20, 5, 3], shiftH: 0.1, shiftV: 0.2 });
+  for (const [way, axis] of [['mirror-x', 0], ['mirror-z', 2]]) {
+    const room = roomOf({ ...o, array: [{ way, at: 1 }] }), [a, b] = room.objects.map((x) => M.lensOfThing(x, room));
+    const d = M.rayOf(a, 0.2, 0.7), p = a.pos.map((v, k) => v + d[k] * 4), q = p.map((v, k) => (k === axis ? 2 - v : v));
+    const seen = M.seeFrom(b, q);
+    near(seen[0], 0.8, 1e-9);
+    near(seen[1], 0.7, 1e-9);
+  }
+});
+
+test('copies follow, bring their fold mirror and their load, and can be made separate', () => {
+  const truss = M.newThing('truss', [], { pos: [0, 0, 2], w: 8, h: 5 }), light = M.newThing('light', [truss], { mount: { to: truss.id, along: 0.1, drop: 0.3 }, array: [{ way: 'truss', count: 3, to: 0.9 }] });
+  const room = roomOf({ ...truss, array: [{ way: 'row', count: 2, x: 0, z: 3 }] }, light);
+  assert.deepEqual(spots(room, 'light').map((p) => [p[0], p[2]]), [[-3.2, 2], [0, 2], [3.2, 2], [-3.2, 5], [0, 5], [3.2, 5]]);
+  assert.equal(M.loadFigures(room).trusses.size, 2, 'each truss carries its own three lights');
+  // Made separate, everything stands where it stood.
+  const venue = M.validateVenue({ ...M.defaultVenue(), objects: [{ ...truss, array: [{ way: 'row', count: 2, x: 0, z: 3 }] }, light] });
+  const first = M.validateVenue({ ...venue, objects: bakeCopies(venue.objects, M.resolveVenue(venue), light.id) });
+  assert.equal(first.objects.length, 4);
+  assert.deepEqual(spots(M.resolveVenue(first), 'light').sort(), spots(room, 'light').sort());
+  const both = M.validateVenue({ ...first, objects: bakeCopies(first.objects, M.resolveVenue(first), truss.id) });
+  assert.equal(both.objects.length, 8);
+  assert.ok(both.objects.every((o) => !o.array && !o.of && !o.by));
+  assert.deepEqual(spots(M.resolveVenue(both), 'light').sort(), spots(room, 'light').sort());
+
+  const fold = M.newThing('mirror', []), p = M.newThing('projector', [fold], { mirror: fold.id, array: [{ way: 'ring', count: 2 }] }), folded = roomOf(fold, p);
+  assert.equal(folded.objects.filter((o) => o.kind === 'mirror').length, 2);
+  const [a, b] = folded.objects.filter((o) => o.kind === 'projector').map((o) => M.lensOfThing(o, folded));
+  a.pos.forEach((v, k) => near(b.pos[k], k === 1 ? v : -v, 1e-9));
+});
+
+test('too many copies are refused', () => {
+  const o = M.newThing('projector', []);
+  assert.throws(() => roomOf({ ...o, array: [{ way: 'ring', count: 17 }] }), /16 projectors/);
+  assert.throws(() => roomOf({ ...M.newThing('box', []), array: [{ way: 'row', count: 30 }, { way: 'row', count: 3 }] }), /60 copies/);
+  assert.throws(() => roomOf({ ...o, array: [{ way: 'constructor' }] }), /copies/);
 });
 
 test('the study keeps the order of its pages and your own text', () => {
