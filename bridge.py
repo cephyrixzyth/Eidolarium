@@ -2029,7 +2029,9 @@ class StudioApi:
         except ValueError:
             after = 0
         preview = not receiver.audio and (query.get("preview") or [""])[0] == "1"
-        got = receiver.latest(source, after, preview, wait=0.25)
+        # A page that can show YUV 4:2:2 gets NDI pictures at half the size.
+        yuv = {"yuv": True} if receiver is self.hub.video_in and (query.get("yuv") or [""])[0] == "1" else {}
+        got = receiver.latest(source, after, preview, wait=0.25, **yuv)
         if got is None:
             self.send_response(204)
             self.send_header("Cache-Control", "no-store")
@@ -2051,6 +2053,8 @@ class StudioApi:
         else:
             self.send_header("X-Frame-Width", str(first))
             self.send_header("X-Frame-Height", str(second))
+            if yuv and len(frame) == first * second * 2:
+                self.send_header("X-Frame-Format", "I422")
             if isinstance(receiver, DepthInput):
                 self.send_header("X-Depth-Scale", str(receiver.scale))
         self.send_header("X-Frame-Seq", str(seq))

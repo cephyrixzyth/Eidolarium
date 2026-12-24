@@ -1,5 +1,6 @@
 // The Start window, starter shows, venue layouts, the first-run checklist, the
-// tour and the help line, in a browser with nothing saved.
+// walkthrough and the help line, in a browser with nothing saved. The welcome of
+// a first visit is in walkthrough-smoke.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { savedShow, waitForStudio } = require('./readiness.cjs');
@@ -41,12 +42,15 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     await go('stage');
     await page.waitForFunction(() => document.getElementById('first-progress')?.textContent === '1 of 5 done');
 
-    // The tour walks through the pages and can go back.
+    // The walkthrough goes through the pages.
     await strip.getByRole('button', { name: 'Take the tour' }).click();
+    await page.locator('#walk-studio').click();
+    await page.locator('#guide-note').waitFor();
     const note = page.locator('#guide-note');
-    const pages = [];
+    const pages = [], titles = [];
     for (;;) {
-      await page.waitForTimeout(120);
+      await page.waitForFunction((n) => document.getElementById('guide-title').textContent !== n, titles.at(-1));
+      titles.push(await page.locator('#guide-title').textContent());
       pages.push(await page.evaluate(() => location.hash));
       const box = await note.boundingBox();
       assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 1280 && box.y + box.height <= 860, 'note off screen: ' + JSON.stringify(box));
@@ -56,8 +60,9 @@ const shots = process.env.EIDOLARIUM_SHOTS;
       if (!(await next.count())) break;
       await next.click();
     }
-    assert.equal(pages.length, 9);
-    assert.ok(pages.includes('#presets') && pages.includes('#cues') && pages.includes('#settings'));
+    // Nothing is passed over in the Full view. Three stops are for people who sign in.
+    assert.equal(pages.length, 31);
+    assert.ok(pages.includes('#presets') && pages.includes('#venue') && pages.includes('#cues') && pages.includes('#settings'));
     await note.getByRole('button', { name: 'Done' }).click();
     assert.equal(await note.isVisible(), false);
 
@@ -138,7 +143,7 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     assert.equal(await page.locator('#start-window').isVisible(), true);
     assert.equal(await strip.isVisible(), false);
     assert.deepEqual(errors, []);
-    console.log('start-smoke: starters, recents, venue layouts, checklist, tour and help line passed');
+    console.log('start-smoke: starters, recents, venue layouts, checklist, walkthrough and help line passed');
   } finally {
     await browser.close();
   }

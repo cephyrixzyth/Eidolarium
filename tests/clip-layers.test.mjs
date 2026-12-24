@@ -120,9 +120,9 @@ test('a layer plays one clip at a time, starts on the beat and stops on a second
   // Another clip on the same layer replaces it; blackout draws nothing.
   wait = 0;
   await player.trigger(grid, 0, 1, 2000);
-  assert.equal(clips[0].disposed, true);
   const black = fakeCanvas();
   player.draw(black, grid, { now: 2000, black: true });
+  assert.equal(clips[0].disposed, true);
   assert.equal(black.calls.length, 0);
 
   // Freeze pauses the clip; a second tap stops the layer.
@@ -192,7 +192,7 @@ test('normal clips restart, piano clips stop on release, once-then-next moves on
   assert.equal(player.state()[0].slot, 0);
   await player.trigger(grid, 0, 3, 40);
   assert.equal(clips[1].video.playbackRate, 2);
-  player.release(0, 3);
+  player.release(0, 3, 45);
   assert.equal(player.state()[0], null);
   // Play once then next: at the end of slot 3 the layer moves to slot 0.
   await player.trigger(grid, 0, 3, 50);
@@ -300,4 +300,67 @@ test('picture-in-picture boxes sit at their place with a margin', () => {
   assert.equal(o.size, 0.1);
   assert.equal(o.place, 'center');
   assert.deepEqual(compactClipOptions({ size: 0.3, place: 'br' }), { size: 0.3, place: 'br' });
+});
+
+test('a clip that waits for the beat, or cannot be loaded, leaves the one before it on', async () => {
+  const clips = [],
+    errors = [];
+  let wait = 0;
+  const player = createClipPlayer({ load: async (a) => (a.hash === hash('c') ? null : (clips.push(fakeClip()), clips.at(-1))), delay: () => wait, onError: (e) => errors.push(e) });
+  const grid = defaultClipGrid();
+  grid.layers[0].slots = [asset('a'), asset('b'), asset('c'), ...grid.layers[0].slots.slice(3)];
+  await player.trigger(grid, 0, 0, 0);
+  player.draw(fakeCanvas(), grid, { now: 0 });
+  wait = 500;
+  await player.trigger(grid, 0, 1, 100);
+  const canvas = fakeCanvas();
+  player.draw(canvas, grid, { now: 300 });
+  assert.equal(canvas.calls[0].args[0], clips[0].video);
+  assert.equal(player.layerVideo(0), clips[0].video);
+  // Tapped again before the beat: the wait is called off.
+  await player.trigger(grid, 0, 1, 320);
+  assert.equal(clips[1].disposed, true);
+  assert.equal(player.state()[0].slot, 0);
+  await player.trigger(grid, 0, 2, 330);
+  assert.equal(errors.length, 1);
+  assert.equal(player.state()[0].slot, 0);
+  await player.trigger(grid, 0, 1, 400);
+  player.draw(canvas, grid, { now: 900 });
+  assert.equal(clips[0].disposed, true);
+  assert.equal(canvas.calls.at(-1).args[0], clips[2].video);
+  player.stopAll();
+  assert.ok(clips.every((c) => c.disposed));
+});
+
+test('a trimmed loop goes round at the end of the file, also with an end past it', async () => {
+  for (const opts of [{ in: 0.5 }, { out: 5 }]) {
+    const clip = fakeClip();
+    clip.video.duration = 2;
+    const player = createClipPlayer({ load: async () => clip });
+    const grid = defaultClipGrid();
+    grid.layers[0].slots[0] = { ...asset('a'), opts };
+    await player.trigger(grid, 0, 0, 0);
+    player.draw(fakeCanvas(), grid, { now: 0 });
+    // What a browser does at the end of the file.
+    clip.video.currentTime = 2;
+    clip.video.paused = true;
+    player.draw(fakeCanvas(), grid, { now: 16 });
+    assert.equal(clip.video.currentTime, opts.in || 0);
+    assert.equal(clip.video.paused, false);
+  }
+});
+
+test('a clip held at its end stays there after a freeze', async () => {
+  const clip = fakeClip();
+  clip.video.duration = 2;
+  const player = createClipPlayer({ load: async () => clip });
+  const grid = defaultClipGrid();
+  grid.layers[0].slots[0] = { ...asset('a'), opts: { end: 'hold' } };
+  await player.trigger(grid, 0, 0, 0);
+  player.draw(fakeCanvas(), grid, { now: 0 });
+  clip.video.currentTime = 2;
+  player.draw(fakeCanvas(), grid, { now: 16 });
+  player.setFrozen(true);
+  player.setFrozen(false);
+  assert.equal(clip.video.paused, true);
 });

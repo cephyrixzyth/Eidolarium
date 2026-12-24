@@ -11,7 +11,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const python = ['python3', 'python', 'py'].find((cmd) => spawnSync(cmd, ['--version'], { timeout: 3000 }).status === 0);
-const port = 21000 + Math.floor(Math.random() * 20000);
+const port = 21000 + Math.floor(Math.random() * 11000); // Below the ports Linux hands out by itself.
 const remotePort = port + 1;
 const url = `http://127.0.0.1:${port}/`;
 
@@ -24,7 +24,9 @@ async function test() {
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('server did not start')), 15000);
     server.stdout.on('data', (d) => String(d).includes('ready') && (clearTimeout(timer), resolve()));
-    server.on('exit', (code) => reject(new Error('server exited ' + code)));
+    let said = '';
+    server.stderr.on('data', (d) => (said += d));
+    server.on('exit', (code) => reject(new Error('server exited ' + code + '\n' + said)));
   });
   const browser = await chromium.launch({
     executablePath: process.env.EIDOLARIUM_CHROME || undefined,

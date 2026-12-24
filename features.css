@@ -2371,7 +2371,7 @@ button.secondary {
 .guide-note {
   position: fixed;
   z-index: 31;
-  width: 320px;
+  width: 350px;
   max-width: calc(100vw - 16px);
   padding: 13px 16px;
   border: 1px solid var(--accent);
@@ -2399,7 +2399,62 @@ button.secondary {
 }
 .guide-foot small {
   color: var(--muted);
+  white-space: nowrap;
   margin-right: auto;
+}
+
+/* Also inside a window with button styles of its own. */
+#guide-note .primary {
+  background: var(--accent);
+  color: #211d15;
+}
+#guide-note .text-button {
+  padding: 5px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+}
+.guide-part {
+  display: block;
+  color: var(--accent);
+}
+
+/* Walkthrough window (walkthrough.js) */
+.start-window.walkthrough {
+  width: min(600px, calc(100vw - 32px));
+}
+.walkthrough section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.start-window.walkthrough section > p {
+  margin: 9px 0 10px;
+}
+.walkthrough svg {
+  width: 15px;
+  height: 15px;
+}
+.walk-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.walk-parts button {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.walk-skip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.walk-skip small {
+  color: var(--muted);
 }
 
 /* Start window (start-window.js) */
