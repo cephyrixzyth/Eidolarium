@@ -1337,11 +1337,17 @@ class Hub:
             return None
         return self.send_dmx([(universe, bytes(512)) for universe in lit])
 
+    def preview_wanted(self):
+        """Whether anybody looks at the small program picture: a phone, or a desk that takes it as JPEG."""
+        stream = self.citp.stream
+        return self.remote_streams > 0 or bool(stream and stream["form"] == b"JPEG")
+
     def info(self):
         return {
             "bridge": 1,
             "studioConnected": self.studio_streams > 0,
             "remoteClients": self.remote_streams,
+            "previewWanted": self.preview_wanted(),
             "pin": None if self.accounts else self.pin,
             "remoteSignIn": "account" if self.accounts else "pin",
             "osc": {k: self.osc[k] for k in ("enabled", "port", "outHost", "outPort", "error")}
@@ -1403,8 +1409,8 @@ class Hub:
         self.live_data.close()
         self.remote["enabled"] = False
         self.restart_remote()
+        self.release_dmx()  # goes out on out_sock when no adapter is chosen
         self.out_sock.close()
-        self.release_dmx()
         self.open_rgb.close()
         self.hue.close()
         self.hue_stream.close()
@@ -1714,7 +1720,7 @@ class StudioApi:
             if not isinstance(data, dict):
                 return send_json(self, {"error": "Expected a JSON object."}, 400) or True
             hub.set_state(data)
-            send_json(self, {"ok": True, "remoteClients": hub.remote_streams})
+            send_json(self, {"ok": True, "remoteClients": hub.remote_streams, "previewWanted": hub.preview_wanted()})
         elif method == "POST" and path == "/api/command":
             data = read_json(self)
             if self.headers.get("X-Eidolarium-Client") == "mcp" and hub.leader:

@@ -6,7 +6,7 @@ Eidolarium runs on your own computer. It has no account with us, no adverts and 
 
 Shows, clips, settings and the keys you enter are kept in the browser profile the studio runs in, and in the `.eidolarium` folder in your user folder. Sound, camera and screen input is used for the picture while the studio runs. It is kept only when you record or save it yourself. To remove everything, delete that folder and clear the site data of the studio's address in your browser.
 
-If you turn on sign-in, names, passwords (stored only as salted hashes) and saved shows are kept on the computer that runs the launcher, and its owner can manage them.
+If you turn on sign-in, names, passwords (stored only as salted hashes), saved shows and the show each person is working on are kept on the computer that runs the launcher, and its owner can manage them.
 
 ## What goes over the internet
 

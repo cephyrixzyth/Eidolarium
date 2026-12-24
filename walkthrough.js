@@ -43,7 +43,7 @@ export const STUDIO_TOUR = [
 
   { id: 'export', part: 'Keeping your work', page: 'stage', target: '#save', title: 'Export the show', say: 'Saves the show as a file, to keep for good or to open on another computer.' },
   { id: 'revisions', part: 'Keeping your work', page: 'stage', target: '#revisions-open', title: 'Revisions', say: 'Earlier versions of your show. Go back to one if something went wrong.' },
-  { id: 'my-shows', part: 'Keeping your work', page: 'stage', target: '#account-shows', when: signedIn, title: 'My shows', say: 'Shows you save here are kept on the server, so you can open them from any browser you sign in to.' },
+  { id: 'my-shows', part: 'Keeping your work', page: 'stage', target: '#account-shows', when: signedIn, title: 'My shows', say: 'The show you are working on follows you to any browser you sign in to. Save a show here to keep it on the server as well.' },
   { id: 'save-account', part: 'Keeping your work', page: 'stage', scene: 'shows', target: '.account-save', when: signedIn, title: 'Save, share, edit together', say: 'Save the open show with this button. Each saved show then has Share, and Edit together for working on it with others at the same time.' },
   { id: 'own-account', part: 'Keeping your work', page: 'stage', scene: 'shows', target: '#account-dialog footer', when: signedIn, title: 'Your account', say: 'Change your password, see which devices are signed in as you, and sign out.' },
   { id: 'library', part: 'Keeping your work', page: 'stage', target: '#library-open', title: 'Shared library', say: 'Keep looks and shows to use again, and take ones that other people offer.' },
@@ -59,7 +59,7 @@ const alone = (who) => who.owner;
 // For an administrator, or for anybody where the studio runs without sign-in.
 export const SERVER_TOUR = [
   { id: 'people', part: 'People', page: 'stage', scene: 'people', target: '.account-people form', when: admin, title: 'Add people', say: 'Type a name and a first password, then give them both. Tick Administrator only for someone who may add and remove people too.' },
-  { id: 'people-list', part: 'People', page: 'stage', scene: 'people', target: '.account-people .account-list', when: admin, title: 'Who can sign in', say: 'Give someone a new password here, which also signs them out everywhere. Remove deletes a person together with their saved shows.' },
+  { id: 'people-list', part: 'People', page: 'stage', scene: 'people', target: '.account-people .account-list', when: admin, title: 'Who can sign in', say: 'If people may sign up themselves, let them in here. Give someone a new password, which also signs them out everywhere. Remove deletes a person together with their saved shows.' },
   { id: 'open-door', part: 'People', page: 'stage', target: '.workspace-status', when: alone, title: 'There is no sign-in here', say: 'Anyone who can open this address can use the studio, and shows stay in each browser. To give everyone their own name and saved shows, start it with --accounts, or EIDOLARIUM_ACCOUNTS=on in Docker.' },
   { id: 'server-library', part: 'People', page: 'stage', target: '#library-open', when: admin, title: 'The library of this server', say: 'People can offer looks and shows to everybody here. As administrator you can remove any of them.' },
 
