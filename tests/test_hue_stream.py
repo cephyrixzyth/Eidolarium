@@ -69,7 +69,7 @@ class StreamTests(unittest.TestCase):
                 while server.poll() is None:
                     server.stdin.write(b"\n")
                     server.stdin.flush()
-                    time.sleep(0.05)
+                    time.sleep(0.01)  # It reads once for each line typed
             except (OSError, ValueError):
                 pass
         typing = threading.Thread(target=type_on, daemon=True) if sys.platform == "win32" else None
@@ -81,7 +81,10 @@ class StreamTests(unittest.TestCase):
             server.wait()
             if typing:
                 typing.join()
-            server.stdin.close()
+            try:
+                server.stdin.close()
+            except OSError:  # Windows, with a line still on its way
+                pass
             out.close()
         self.addCleanup(stop)
         time.sleep(0.4)
