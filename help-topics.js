@@ -8,6 +8,7 @@ export const slug = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-'
 // a control wins; the order only matters for two matches on one element.
 export const TOPICS = [
   ['#start-window', 'start', ''],
+  ['#walkthrough', 'start', 'Walkthrough'],
   ['#first-run-host', 'start', 'Getting started checklist'],
   ['.audio-block', 'performing', 'Audio input'],
   ['.inspector', 'performing', 'Sliders'],
