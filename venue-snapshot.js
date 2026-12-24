@@ -23,9 +23,9 @@ export async function sealRoom(room, password = '') {
   return { data: toText(locked), salt: toText(salt), iv: toText(iv), rounds: ROUNDS };
 }
 
-// Runs inside the page, after the text of venue-view.js.
-/* global createRoomView, unpackList, orbitCamera, steerRoom, drawLabels */
-async function boot(sealed) {
+// Runs inside the page. tools are the drawing functions of venue-view.js, which the
+// file carries as text and a page on a server loads (plan-view.js).
+export async function boot(sealed, { createRoomView, unpackList, orbitCamera, steerRoom, drawLabels }) {
   const $ = (id) => document.getElementById(id), from = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
   const open = async (bytes) => JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   const show = async (room) => {
@@ -105,18 +105,19 @@ async function boot(sealed) {
   };
 }
 
-const STYLE = `*{box-sizing:border-box}body{margin:0;background:#101216;color:#e8eaf0;font:14px/1.4 system-ui,sans-serif;height:100vh}[hidden]{display:none!important}
+export const STYLE = `*{box-sizing:border-box}body{margin:0;background:#101216;color:#e8eaf0;font:14px/1.4 system-ui,sans-serif;height:100vh}[hidden]{display:none!important}
 #room{display:flex;flex-direction:column;height:100vh}header,footer{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:baseline;padding:.6rem 1rem}h1{font-size:1.15rem;margin:0}#title{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;align-items:baseline;flex:1;color:#aab0bc}#title h1{color:#fff}
 .stage{position:relative;flex:1;min-height:0}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#labels{pointer-events:none}button,select,input{font:inherit;color:inherit;background:#23272f;border:1px solid #454b57;border-radius:6px;padding:.3rem .6rem}
 #legend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;flex:1}#legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:3px;margin-right:.35rem;vertical-align:-1px}#legend .ramp{width:9rem;margin:0 .5rem}#lock{max-width:22rem;margin:20vh auto;display:grid;gap:.7rem;padding:1rem}footer{color:#aab0bc}`;
+export const BODY = `<form id="lock" hidden><h1>This plan has a password</h1><input id="password" type="password" aria-label="Password" autocomplete="off" autofocus><button>Open</button><p id="wrong" role="alert"></p></form>
+<div id="room" hidden><header><div id="title"></div><label>Show <select id="mode"></select></label><label><input type="checkbox" id="names" checked> Names</label><button type="button" id="walk">Walk in the room</button></header>
+<div class="stage"><canvas id="view" tabindex="0" aria-label="The room. Drag to turn, scroll to come closer, W A S D to walk."></canvas><canvas id="labels" aria-hidden="true"></canvas></div>
+<footer><div id="legend"></div><span>Drag to turn, right-drag to slide, scroll to come closer, W A S D to walk. Read only.</span></footer></div>`;
 export function snapshotPage(sealed, viewSource, name = 'Plan') {
   const safe = String(name).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';'), inside = (s) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>${safe}</title><style>${STYLE}</style></head><body>
-<form id="lock" hidden><h1>This plan has a password</h1><input id="password" type="password" aria-label="Password" autocomplete="off" autofocus><button>Open</button><p id="wrong" role="alert"></p></form>
-<div id="room" hidden><header><div id="title"></div><label>Show <select id="mode"></select></label><label><input type="checkbox" id="names" checked> Names</label><button type="button" id="walk">Walk in the room</button></header>
-<div class="stage"><canvas id="view" tabindex="0" aria-label="The room. Drag to turn, scroll to come closer, W A S D to walk."></canvas><canvas id="labels" aria-hidden="true"></canvas></div>
-<footer><div id="legend"></div><span>Drag to turn, right-drag to slide, scroll to come closer, W A S D to walk. Read only.</span></footer></div>
+${BODY}
 <script type="module">${inside(viewSource.replace(/^export /gm, ''))}
-(${inside(boot.toString())})(${JSON.stringify(sealed)});</script></body></html>`;
+(${inside(boot.toString())})(${JSON.stringify(sealed)}, { createRoomView, unpackList, orbitCamera, steerRoom, drawLabels });</script></body></html>`;
 }

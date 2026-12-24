@@ -27,6 +27,9 @@ const python = process.env.EIDOLARIUM_PYTHON || 'python3';
     }
     const p = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
     p.setDefaultTimeout(30000);
+    // Two studios share this computer, which may have no graphics card: a 4K show drawn at every
+    // frame leaves them hardly any time to answer each other.
+    await p.addInitScript(() => localStorage.getItem('eidolarium.settings.v1') || localStorage.setItem('eidolarium.settings.v1', JSON.stringify({ 'quality.renderScale': 0.25, 'playback.fpsCap': '15' })));
     p.on('pageerror', (e) => errors.push(i + ': ' + e.message));
     await p.goto(url + (i ? '' : '?show=boot') + '#stage');
     await waitForStudio(p);
@@ -58,7 +61,7 @@ const python = process.env.EIDOLARIUM_PYTHON || 'python3';
   try {
     const lead = await open(0);
     const backup = await open(1);
-    const remotePort = 20000 + Math.floor(Math.random() * 20000);
+    const remotePort = 20000 + Math.floor(Math.random() * 11000);
     await set(backup, { 'bridge.remotePort': remotePort, 'bridge.pin': '24680', 'bridge.remoteEnabled': true, 'studios.takeover': 3 });
     await set(lead, { 'studios.role': 'lead', 'studios.addresses': '127.0.0.1:' + remotePort, 'studios.pin': '24680' });
     // Last, because a backup that hears no lead takes over after a minute.

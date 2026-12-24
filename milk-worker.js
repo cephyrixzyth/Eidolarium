@@ -264,7 +264,7 @@ function simpleShader(source, pass, textureShader) {
   // MilkDrop permits a temporary write to a q register inside the current
   // fragment. GLSL uniforms are read-only, so use a local copy for that pass.
   const writes = new Set(
-    [...main.matchAll(/\b(q(?:[1-9]|[12]\d|3[0-2]))\s*(?:[+*\/-]?=)(?!=)/g)].map((m) => m[1]),
+    [...main.matchAll(/\b(q(?:[1-9]|[1-5]\d|6[0-4]))\s*(?:[+*\/-]?=)(?!=)/g)].map((m) => m[1]),
   );
   for (const q of writes) {
     const local = 'stageLocal' + q.toUpperCase();
@@ -318,12 +318,25 @@ self.onmessage = async ({ data }) => {
   try {
     const { textureShader, namedTextureRefs } = await import('./milk-texture-source.js');
     const { normalizeEelSource } = await import('./milk-eel-source.js');
-    const preset = await self.milkdropPresetConverter.convertPreset(normalizeEelSource(data));
+    const { extraSlotSources, addSlots, manyQUse, declareManyQ, withManyQ } = await import('./milk-more.js');
+    const convert = self.milkdropPresetConverter.convertPreset;
+    const manyQ = manyQUse(data);
+    const preset = await convert(normalizeEelSource(manyQ.any ? declareManyQ(data, manyQ) : data));
     delete preset.presetParts;
+    const more = [];
+    for (const { first, source } of extraSlotSources(data))
+      more.push({ first, preset: await convert(normalizeEelSource(source)) });
+    addSlots(preset, more);
     preset.inlineShaders = {
       warp: simpleShader(data, 'warp', textureShader),
       comp: simpleShader(data, 'comp', textureShader),
     };
+    if (manyQ.any) preset.manyQ = true;
+    for (const pass of ['warp', 'comp'])
+      if (manyQ[pass]) {
+        preset[pass] = withManyQ(preset[pass]);
+        preset.inlineShaders[pass] = withManyQ(preset.inlineShaders[pass]);
+      }
     const refs = namedTextureRefs(data);
     if (refs.length) preset.shaderTextureRefs = refs;
     self.postMessage({ preset });

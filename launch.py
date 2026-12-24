@@ -71,6 +71,12 @@ RUNTIME_FILES = frozenset((
     # Compressed 3D models (three.js loads this decoder by itself).
     "vendor/draco/draco_wasm_wrapper.js",
     "vendor/draco/draco_decoder.wasm",
+    # The second MilkDrop player: projectM (tools/projectm/build.sh).
+    "vendor/projectm/projectm.js",
+    "vendor/projectm/projectm.wasm",
+    # KTX2 textures of 3D models (three.js loads this by itself too).
+    "vendor/basis/basis_transcoder.js",
+    "vendor/basis/basis_transcoder.wasm",
     # Depth effects: ONNX Runtime Web and Depth Anything V2 Small (tools/fetch-depth.py).
     "vendor/onnxruntime/ort.webgpu.bundle.min.mjs",
     "vendor/onnxruntime/ort-wasm-simd-threaded.asyncify.mjs",

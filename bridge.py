@@ -62,6 +62,7 @@ import tally
 import watch
 from ai_bridge import Budget, chat
 import stream_out
+import machine
 import studios
 import tls_cert
 from tls_server import TlsServer
@@ -203,7 +204,7 @@ def clean_command(cmd):
         return None
     if kind == "mapping":
         # Projection mapping from a headset: move one point of one shape (0 is the
-        # output's own corners, then its surfaces), or change what is worked on.
+        # output's own corners, then its surfaces), or add a surface, or change what is worked on.
         op = cmd.get("op")
         if op in ("grid", "undo"):
             return {"type": "mapping", "op": op}
@@ -211,6 +212,13 @@ def clean_command(cmd):
             return {"type": "mapping", "op": op, "on": cmd["on"]}
         if op == "output" and cmd.get("by") in (-1, 1) and not isinstance(cmd["by"], bool):
             return {"type": "mapping", "op": op, "by": int(cmd["by"])}
+        points = cmd.get("points")
+        if op == "add":
+            # A new surface through traced corners.
+            if isinstance(points, list) and 3 <= len(points) <= MAX_TRACED \
+                    and all(isinstance(p, list) and len(p) == 2 and all(number(v) and -0.5 <= v <= 1.5 for v in p) for p in points):
+                return {"type": "mapping", "op": op, "points": [[float(v) for v in p] for p in points]}
+            return None
         shape, index, x, y = cmd.get("shape"), cmd.get("index"), cmd.get("x"), cmd.get("y")
         if op == "move" and all(isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 64 for n in (shape, index)) \
                 and number(x) and number(y) and -2 <= x <= 3 and -2 <= y <= 3:
@@ -444,6 +452,7 @@ def state_messages(state, previous):
 
 # The largest clip grid (clip-layers.js MAX_CLIP_LAYERS / MAX_CLIP_SLOTS).
 MAX_CLIP_LAYERS = 32
+MAX_TRACED = 64  # corners of a surface traced from a headset, as in xr-map-board.js
 MAX_CLIP_SLOTS = 32
 AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
                   "percussive", "harmonic", "drums", "bassline", "voice", "build", "drop", "section")
@@ -724,6 +733,7 @@ class Hub:
         self.video = VideoOut()
         self.stream_out = stream_out.StreamOut()
         self.studios = studios.Studios(self.remote, self.push_internal)
+        self.machine = machine.Machine(legacy.data_folder() / "machine-files", self.push_internal, lambda: bool(self.studio_streams))
         # Phones that offer their camera, and the studio's answers.
         self.camera_answers = {}
         self.video_in = NdiInput()
@@ -1022,6 +1032,7 @@ class Hub:
         self.watch.configure(cfg.get("alerts"))
         self.tally.configure(cfg.get("tally"), valid_host)
         self.studios.configure(cfg.get("studios"))
+        self.machine.configure(cfg.get("machine"))
         if isinstance(cfg.get("data"), dict):
             self.live_data.configure(cfg["data"])
         timecode = cfg.get("timecode")
@@ -1338,9 +1349,9 @@ class Hub:
         return self.send_dmx([(universe, bytes(512)) for universe in lit])
 
     def preview_wanted(self):
-        """Whether anybody looks at the small program picture: a phone, or a desk that takes it as JPEG."""
+        """Whether anybody looks at the small program picture: a phone, a computer that edits this show, or a desk that takes it as JPEG."""
         stream = self.citp.stream
-        return self.remote_streams > 0 or bool(stream and stream["form"] == b"JPEG")
+        return self.remote_streams > 0 or self.machine.wants_preview() or bool(stream and stream["form"] == b"JPEG")
 
     def info(self):
         return {
@@ -1392,6 +1403,7 @@ class Hub:
         self.video.close()
         self.stream_out.close()
         self.studios.close()
+        self.machine.close()
         self.video_in.close()
         self.depth_in.close()
         for receiver in self.share_in.values():
@@ -1629,7 +1641,11 @@ class StudioApi:
         if not self.local_studio(write=method == "POST"):
             self.send_error(403, "Forbidden")
             return True
-        if method == "GET" and path == "/api/info":
+        if path.startswith("/api/machine/"):
+            machine.serve(self, hub.machine, method, path[13:], send_json, read_json, here=True)
+        elif path.startswith("/api/machine-link/"):
+            machine.relay(self, hub.machine, method, path[18:], send_json)
+        elif method == "GET" and path == "/api/info":
             send_json(self, hub.info())
         elif method == "GET" and path == "/api/state":
             send_json(self, hub.state)
@@ -2029,7 +2045,9 @@ class StudioApi:
         except ValueError:
             after = 0
         preview = not receiver.audio and (query.get("preview") or [""])[0] == "1"
-        got = receiver.latest(source, after, preview, wait=0.25)
+        # A page that can show YUV 4:2:2 gets NDI pictures at half the size.
+        yuv = {"yuv": True} if receiver is self.hub.video_in and (query.get("yuv") or [""])[0] == "1" else {}
+        got = receiver.latest(source, after, preview, wait=0.25, **yuv)
         if got is None:
             self.send_response(204)
             self.send_header("Cache-Control", "no-store")
@@ -2051,6 +2069,8 @@ class StudioApi:
         else:
             self.send_header("X-Frame-Width", str(first))
             self.send_header("X-Frame-Height", str(second))
+            if yuv and len(frame) == first * second * 2:
+                self.send_header("X-Frame-Format", "I422")
             if isinstance(receiver, DepthInput):
                 self.send_header("X-Depth-Scale", str(receiver.scale))
         self.send_header("X-Frame-Seq", str(seq))
@@ -2243,6 +2263,8 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return send_json(self, {"signIn": "account" if hub.accounts is not None else "pin"})
         if not self.pin_ok():
             return self.refused()
+        if path.startswith("/api/machine/"):
+            return self.edited("GET", path[13:])
         if path == "/api/state":
             return send_json(self, hub.state)
         if path == "/api/surfaces":
@@ -2273,6 +2295,14 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return self.wfile.write(data)
         return self.send_error(404, "Not found")
+
+    def edited(self, method, op):
+        """Another computer edits the show here (machine.py)."""
+        hub = self.server.hub
+        if op == "preview" and method == "GET":
+            hub.machine.preview_wanted = time.monotonic()
+            return machine.send_bytes(self, hub.preview, "image/jpeg")
+        return machine.serve(self, hub.machine, method, op, send_json, read_json, here=False)
 
     def receive_media(self):
         """A photo or video from the phone, into the next free clip slot."""
@@ -2329,6 +2359,12 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             if not self.pin_ok():
                 return self.refused()
             return self.receive_lead(path)
+        if path.startswith("/api/machine/"):
+            if self.server.hub.accounts is not None:
+                return send_json(self, {"error": "Sign-in is on at that computer. Save the show in My shows there and edit it together instead."}, 409)
+            if not self.pin_ok():
+                return self.refused()
+            return self.edited("POST", path[13:])
         if path == "/api/camera":
             if not self.pin_ok():
                 return self.refused()

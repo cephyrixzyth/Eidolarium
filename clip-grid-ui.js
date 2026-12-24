@@ -4,6 +4,7 @@
 import { verdict as flashVerdict } from './flash-scan.js';
 import { announce } from './announce.js';
 import { SAMPLE_LENGTHS, firstEmptySlot } from './live-sampler.js';
+import { mountLoopMaker } from './loop-maker-ui.js';
 import { mountSpatialMix } from './spatial-mix.js';
 import { fxList } from './clip-fx-ui.js';
 import { labelTarget, applyLabelColor, openLabelMenu } from './labels.js';
@@ -33,7 +34,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, onStored = null, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, onStored = null, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null, loopSeconds = null }) {
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -90,6 +91,13 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
   inspector.id = 'clip-inspector';
   inspector.hidden = true;
   panel.append(title, hint, rows, inspector, file);
+  if (loopSeconds)
+    mountLoopMaker(panel, {
+      seconds: loopSeconds,
+      notify,
+      hasRoom: () => Boolean(firstEmptySlot(getGrid())),
+      place: (f) => fill(...firstEmptySlot(getGrid()), f),
+    });
   const spatialHost = el('div', 'clip-spatial-host');
   panel.insertBefore(spatialHost, inspector);
   const spatial = mountSpatialMix(spatialHost, {

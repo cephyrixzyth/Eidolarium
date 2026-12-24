@@ -25,6 +25,7 @@ three-0.188.0.min.js also holds these parts of three/examples/jsm/libs, each
 under the MIT License, whose text is the same as above:
 
 fflate 0.8.4, Copyright (c) 2023 Arjun Barrett
+ktx-parse, Copyright (c) 2021 Don McCurdy
 meshoptimizer decoder, Copyright (c) 2016-2026 Arseny Kapoulkine
 zstddec, Copyright (c) 2020 Don McCurdy. It carries the Zstandard decoder,
 under the BSD 3-Clause License:

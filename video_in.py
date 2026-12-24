@@ -2,8 +2,8 @@
 
 The launcher finds NDI sources and receives one of them through the NDI runtime
 library that NDI Tools installs (loaded with ctypes, like video_out.py). The
-studio page pulls raw RGBA from /api/video-in/frame for camera layers or planar
-PCM from /api/audio-in/frame for the audio analyser.
+studio page pulls raw pictures from /api/video-in/frame for camera layers (RGBA,
+or YUV 4:2:2 at half the size when the page can show it) or planar PCM from /api/audio-in/frame for the audio analyser.
 
 The receiver starts when the studio asks for a source's frames and stops by
 itself a few seconds after the studio stops asking.
@@ -13,12 +13,14 @@ import threading
 import time
 from collections import deque
 
-from video_out import NdiTally, NdiVideoFrame, ndi_library_candidates
+from video_out import NdiTally, NdiVideoFrame, fourcc, ndi_library_candidates
 
 NDI_FRAME_NONE = 0
 NDI_FRAME_VIDEO = 1
 NDI_FRAME_AUDIO = 2
 NDI_COLOR_RGBX_RGBA = 2
+NDI_COLOR_UYVY_RGBA = 3  # UYVY, or RGBA for a source with transparency.
+NDI_FOURCC_UYVY = fourcc(b"UYVY")
 NDI_BANDWIDTH_LOWEST = 0
 NDI_BANDWIDTH_AUDIO_ONLY = 10
 NDI_BANDWIDTH_HIGHEST = 100
@@ -99,9 +101,9 @@ def load_ndi_receive():
     return None, "NDI runtime not found. Install NDI Tools (ndi.video/tools) and restart Eidolarium."
 
 
-def copy_rows(data, width, height, stride):
-    """Copy an RGBA picture whose rows may be padded into a tight bytearray."""
-    row = width * 4
+def copy_rows(data, width, height, stride, pixel=4):
+    """Copy a picture whose rows may be padded into a tight bytearray."""
+    row = width * pixel
     if stride == row:
         return bytearray(ctypes.string_at(data, row * height))
     out = bytearray(row * height)
@@ -109,6 +111,12 @@ def copy_rows(data, width, height, stride):
     for y in range(height):
         out[y * row:(y + 1) * row] = ctypes.string_at(base + y * stride, row)
     return out
+
+
+def copy_planes(data, width, height, stride):
+    """Copy a UYVY picture of even width as I422: all Y, then all U, then all V."""
+    packed = copy_rows(data, width, height, stride, 2)
+    return b"".join((packed[1::2], packed[0::4], packed[2::4]))
 
 
 def copy_audio(audio):
@@ -141,6 +149,7 @@ class NdiInput:
         self.frames = deque(maxlen=16 if audio else 1)
         self.seq = 0
         self.wanted = 0.0
+        self.plain_wanted = -idle  # When a page that needs RGBA last asked.
         self.thread = None
         self.closed = False
         # Whether the audience can see this source now, for the red light on the camera.
@@ -182,8 +191,14 @@ class NdiInput:
         return {"available": self.available(), "error": self.error, "sources": self.sources(),
                 "watching": self.source if self.thread else ""}
 
-    def latest(self, source, after=0, preview=False, wait=0.0):
-        """Return (seq, width, height, RGBA) or (seq, sample rate, channels, PCM)."""
+    def compact(self):
+        """Whether every page watching can show YUV 4:2:2."""
+        return not self.audio and time.monotonic() - self.plain_wanted > self.idle
+
+    def latest(self, source, after=0, preview=False, wait=0.0, yuv=False):
+        """Return (seq, width, height, picture) or (seq, sample rate, channels, PCM).
+
+        The picture is RGBA. With yuv, it may also be I422, which is half the size."""
         if not source or not self.available():
             return None
         with self.lock:
@@ -191,6 +206,8 @@ class NdiInput:
                 return None
             requested = (source, preview)
             self.wanted = time.monotonic()
+            if not yuv:
+                self.plain_wanted = self.wanted
             if source != self.source or preview != self.preview or not self.thread:
                 self.source, self.preview = source, preview
                 self.frames.clear()
@@ -198,13 +215,18 @@ class NdiInput:
                 if not self.thread:
                     self.thread = threading.Thread(target=self._loop, daemon=True)
                     self.thread.start()
+            def usable():
+                if not self.frames or self.seq <= after:
+                    return False
+                _, width, height, data = self.frames[-1]
+                return self.audio or yuv or len(data) == width * height * 4
+
             def ready():
-                return (self.closed or requested != (self.source, self.preview)
-                        or (self.frames and self.seq > after))
+                return self.closed or requested != (self.source, self.preview) or usable()
 
             if wait > 0:
                 self.lock.wait_for(ready, wait)
-            if self.closed or requested != (self.source, self.preview) or not self.frames or self.seq <= after:
+            if self.closed or requested != (self.source, self.preview) or not usable():
                 return None
             if self.audio and after > 0:
                 return self._audio_since(after)
@@ -241,6 +263,10 @@ class NdiInput:
             return None
         try:
             width, height = video.xres, video.yres
+            if width > 1 and height > 0 and video.p_data and video.FourCC == NDI_FOURCC_UYVY:
+                stride = video.line_stride_in_bytes or width * 2
+                width -= width % 2
+                return width, height, copy_planes(video.p_data, width, height, stride)
             if width > 0 and height > 0 and video.p_data:
                 stride = video.line_stride_in_bytes or width * 4
                 return width, height, copy_rows(video.p_data, width, height, stride)
@@ -256,21 +282,22 @@ class NdiInput:
                 with self.lock:
                     if time.monotonic() - self.wanted > self.idle:
                         break
-                    want = (self.source, self.preview)
+                    want = (self.source, self.preview, self.compact())
                 if want != watching:
                     if recv:
                         lib.NDIlib_recv_destroy(recv)
                     bandwidth = NDI_BANDWIDTH_LOWEST if want[1] else NDI_BANDWIDTH_HIGHEST
                     if self.audio:
                         bandwidth = NDI_BANDWIDTH_AUDIO_ONLY
-                    create = NdiRecvCreate(NdiSource(want[0].encode("utf-8"), None), NDI_COLOR_RGBX_RGBA,
+                    create = NdiRecvCreate(NdiSource(want[0].encode("utf-8"), None),
+                                           NDI_COLOR_UYVY_RGBA if want[2] else NDI_COLOR_RGBX_RGBA,
                                            bandwidth, False, b"Eidolarium")
                     recv = lib.NDIlib_recv_create_v3(ctypes.byref(create))
                     watching, told = want, None
                     if not recv:
                         self.error = "NDI could not receive " + want[0] + "."
                         with self.lock:
-                            self.lock.wait_for(lambda: self.closed or want != (self.source, self.preview), 1)
+                            self.lock.wait_for(lambda: self.closed or want[:2] != (self.source, self.preview), 1)
                         watching = None
                         continue
                     self.error = ""
@@ -282,7 +309,7 @@ class NdiInput:
                 if frame is None:
                     continue
                 with self.lock:
-                    if not self.closed and (self.source, self.preview) == watching:
+                    if not self.closed and (self.source, self.preview) == watching[:2]:
                         self.seq += 1
                         self.frames.append((self.seq, *frame))
                         self.lock.notify_all()

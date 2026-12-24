@@ -41,7 +41,6 @@ test('animations change by themselves with a blend', () => {
 });
 test('a glTF that needs other files is refused with a reason', () => {
   assert.throws(() => checkGltf({ buffers: [{ uri: 'scene.bin' }] }), /one \.glb file/);
-  assert.throws(() => checkGltf({ extensionsRequired: ['KHR_texture_basisu'] }), /KTX2/);
   checkGltf({ buffers: [{}], images: [{ uri: 'data:image/png;base64,' }] });
 });
 test('model files are known by their first bytes', () => {

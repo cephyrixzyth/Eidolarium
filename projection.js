@@ -21,7 +21,7 @@ import { mountSurfaces } from './surfaces-ui.js';
 import { mountOutputTools, mountSourceView } from './output-tools.js';
 import { mountAutoCalibration } from './auto-calibrate.js';
 import { createClipboard, pickWarp, validWarp } from './clipboard.js';
-import { mappingTargets, movedPoint } from './mapping-points.js';
+import { mappingTargets, movedPoint, tracedSurface } from './mapping-points.js';
 const clipboard = createClipboard();
 const LAYOUTS = [
   ['solo', 'Single projector', 1, 1],
@@ -930,6 +930,15 @@ export function createProjection({
     previewDirty = true;
     return true;
   }
+  function addTraced(points) {
+    const next = tracedSurface(output(), points);
+    if (!next) return false;
+    Object.assign(output(), next);
+    syncCorners();
+    previewDirty = true;
+    changed();
+    return true;
+  }
   function selectOutput(index) {
     if (!conf.outputs[index] || index === conf.selected) return;
     conf.selected = index;
@@ -1272,5 +1281,5 @@ export function createProjection({
   function stageNow() {
     return { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked, viewer: surfaces.viewer };
   }
-  return { renderFrame, stage: stageNow, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, commitPoints: changed, selectOutput, setRaster, sending, dispose };
+  return { renderFrame, stage: stageNow, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, addTraced, commitPoints: changed, selectOutput, setRaster, sending, dispose };
 }

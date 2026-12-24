@@ -19,6 +19,16 @@ The source editor accepts a JSON metadata comment followed by the fragment body.
 
 Press **Take live**, then tick **Edits go live at once**: each edit that compiles changes the scene on the program without a restart, and one that does not is left out. Add a **Live code** overlay on the Live stage to draw the code over the picture, following the caret.
 
+### Record the typing and play it back
+
+Press **Record typing**, write and apply as usual, then press **Stop recording**. The layer keeps every keystroke with its timing, and **Replay with the scene** plays it from the start of the scene: the picture changes at each point where you applied the code, and the **Live code** overlay shows the letters appear. **Repeat** starts it over, **Shorten pauses** leaves no pause longer than a second and a half, and **Speed** runs from a quarter to eight times. It follows the scene's own clock, so give the scene at least the length shown. Offline renders play it too.
+
+Applying an edit by hand turns the replay off, so you see your change. **Remove recording** keeps the code as it is.
+
+### Drag a shader's points
+
+A shader with point inputs, such as vanishing points or where the viewer stands, shows **Drag the points**: a small pad with a numbered dot for each. Drag a dot, or select it and use the arrow keys (with Shift, ten times as far).
+
 ### Live code in short chains
 
 The source box of the **ISF shader** layer also takes chained code: a picture, then steps that change it, one after the other.

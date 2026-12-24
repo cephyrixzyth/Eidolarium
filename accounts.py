@@ -32,6 +32,7 @@ import time
 import urllib.parse
 
 import legacy
+import plan_links
 import shared_library
 import shared_shows
 from account_error import AccountError
@@ -90,9 +91,11 @@ MAX_WAITING = 100
 SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1}
 
 # Reachable without signing in: the sign-in page and what it needs.
-PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/eidolarium-ca.crt", legacy.OLD_CA_URL))
+PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/eidolarium-ca.crt", legacy.OLD_CA_URL,
+                          # The page a client opens from a link to a plan (plan_links.py).
+                          "/plan-view.html", "/plan-view.js", "/venue-view.js", "/venue-snapshot.js"))
 PUBLIC_PREFIXES = ("/fonts/",)
-PUBLIC_API = frozenset(("/account/status", "/account/login", "/account/setup", "/account/signup", "/account/logout"))
+PUBLIC_API = frozenset(("/account/status", "/account/login", "/account/setup", "/account/signup", "/account/logout", "/account/plan-view"))
 
 
 def describe_wait(seconds):
@@ -270,6 +273,7 @@ class AccountStore:
                           else pathlib.Path(self.path).parent / "clips")
         self.shares = shared_shows.SharedShows(self)
         self.library = shared_library.SharedLibrary(self)
+        self.plans = plan_links.PlanLinks(self)
         self.failures = {}
         self.signups = {}  # when accounts were made, by address
         self.fail_lock = threading.Lock()
@@ -865,6 +869,8 @@ class AccountApi:
                 return self._send({"enabled": True, "setup": store.needs_setup(), "signup": store.signup,
                                    "user": {"name": user["name"], "admin": user["admin"]} if user else None,
                                    **({"waiting": store.waiting()} if user and user["admin"] else {})})
+            if path == "/account/plan-view":
+                return plan_links.show(self, method)
             if not user:
                 raise AccountError("Sign in first.", 401)
             if path == "/account/shows":
@@ -895,7 +901,7 @@ class AccountApi:
                 return self._send({"exists": store.has_clip(user, self._query("hash"))})
             if path == "/account/clips/get":
                 return self._send_clip(method, store.readable_clip(user, self._query("hash")))
-            if shared_shows.handle(self, method, path, user) or shared_library.handle(self, method, path, user):
+            if any(part.handle(self, method, path, user) for part in (shared_shows, shared_library, plan_links)):
                 return
             raise AccountError("Not found.", 404)
         if method != "POST":
@@ -989,7 +995,7 @@ class AccountApi:
             if isinstance(name, str) and name.lower() == user["name"].lower():
                 return self._send({"ok": True}, cookies=self._cookies("", "", 0))
             return self._send({"ok": True})
-        if shared_shows.handle(self, method, path, user) or shared_library.handle(self, method, path, user):
+        if any(part.handle(self, method, path, user) for part in (shared_shows, shared_library, plan_links)):
             return
         raise AccountError("Not found.", 404)
 
