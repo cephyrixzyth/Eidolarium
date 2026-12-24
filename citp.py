@@ -161,7 +161,9 @@ class Citp:
             if self.server is not server:
                 sock.close()
                 return
-            self.peers.append(Peer(self, sock, host))
+            peer = Peer(self, sock, host)
+            self.peers.append(peer)
+            peer.start()  # once it is listed, so that a desk which leaves at once does not stay there
 
     # -- What the studio has --------------------------------------------------------
     def shelf(self, fresh=False):
@@ -243,6 +245,8 @@ class Peer:
         sock.settimeout(None)
         # A desk that stops reading must not hold up the others. Reading may still wait.
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDTIMEO, struct.pack("=L", SEND_MS) if sys.platform == "win32" else struct.pack("@ll", SEND_MS // 1000, SEND_MS % 1000 * 1000))
+
+    def start(self):
         threading.Thread(target=self._read, daemon=True).start()
 
     def close(self):
