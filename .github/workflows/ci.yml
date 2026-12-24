@@ -104,7 +104,7 @@ jobs:
             start-smoke nested-timelines-smoke live-show-smoke library-smoke
             hardware-smoke laser-smoke depth-sensor-smoke usb-inputs-smoke output-cues-smoke
             models-pages-smoke ai-video-smoke hdr-smoke xr-room-smoke xr-remote-smoke updates-smoke
-            network-smoke network-profiles
+            network-smoke network-profiles clip-playback-smoke
           )
           # Dealt out in turn, so slow neighbours land in different parts.
           # Every check runs, so one failure does not hide the next.

@@ -251,21 +251,19 @@ export function createLocalStage({
   clickOut.setAttribute('aria-label', 'Metronome output');
   const OUTPUT_KEY = 'eidolarium.metronome-output.v1';
   let metronome = null;
-  const savedOutput = () => {
-    try {
-      return localStorage.getItem(OUTPUT_KEY) || '';
-    } catch {
-      return '';
-    }
-  };
+  let clickSink = '';
+  try {
+    clickSink = localStorage.getItem(OUTPUT_KEY) || '';
+  } catch {}
   async function fillOutputs() {
     const outs = await audioOutputs();
-    const keep = savedOutput();
+    const keep = clickSink;
     clickOut.replaceChildren(new Option('Default output', ''), ...outs.filter((o) => o.id !== 'default').map((o) => new Option(o.label, o.id)));
     clickOut.value = outs.some((o) => o.id === keep) ? keep : '';
     clickOut.hidden = !outs.length;
   }
   clickOut.addEventListener('change', () => {
+    clickSink = clickOut.value;
     try {
       localStorage.setItem(OUTPUT_KEY, clickOut.value);
     } catch {}
@@ -343,7 +341,7 @@ export function createLocalStage({
     }
     if (values['tempo.click']) {
       metronome ??= createMetronome();
-      metronome.configure({ sink: savedOutput(), pan: values['tempo.clickPan'], level: values['tempo.clickLevel'] });
+      metronome.configure({ sink: clickSink, pan: values['tempo.clickPan'], level: values['tempo.clickLevel'] });
       metronome.tick(now, anchor, beatMs, values['tempo.beatsPerBar'] || 4);
     } else if (metronome?.running) metronome.stop();
     const beat = Math.floor((now - anchor) / beatMs);
