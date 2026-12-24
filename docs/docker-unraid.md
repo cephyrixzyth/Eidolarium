@@ -70,6 +70,8 @@ docker exec -it eidolarium python accounts.py reset-password NAME
 
 `python accounts.py create-user NAME --admin` and `python accounts.py list` work the same way.
 
+An administrator who opens the studio for the first time is offered a [walkthrough](start.md#walkthrough) of running the server. It stays under **Start**.
+
 **My shows > Signed-in devices** lists the browsers and phone remotes signed in as you, with when each was last used. Sign out one of them, or all the others at once, for example after using a borrowed laptop. A signed-out tab loses the lights and other bridge outputs within a few seconds.
 
 The server log records sign-ins, failed and paused sign-ins with the address they came from, password changes, and people added or removed.

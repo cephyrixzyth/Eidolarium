@@ -166,6 +166,8 @@ const withoutJump = ({ jump: _, ...cue }) => cue;
 const named = (cues, keys) => cues.map((c) => (c.jump === undefined ? c : { ...c, jump: keys[c.jump] ?? null }));
 export function mergeCues(base = [], mine = [], theirs = []) {
   const keys = keysOf(base, mine, theirs, withoutJump);
+  // The same list twice: what is new in it is one cue, not one from each side.
+  if (same(mine, theirs)) keys[2] = keys[1];
   const { list, order } = mergeKeyed(named(base, keys[0]), named(mine, keys[1]), named(theirs, keys[2]), keys);
   const place = new Map(order.map((k, i) => [k, i]));
   const cues = list.map((c) => {
@@ -182,6 +184,7 @@ export function mergeCues(base = [], mine = [], theirs = []) {
 // ── Text ──
 /** Two edits of one text. Both are kept when they are in different places. */
 export function mergeText(base, mine, theirs) {
+  if (mine === theirs) return mine;
   const [mh, mt] = ends(base, mine, unit),
     [th, tt] = ends(base, theirs, unit);
   const m = { from: mh, to: base.length - mt, text: mine.slice(mh, mine.length - mt) },

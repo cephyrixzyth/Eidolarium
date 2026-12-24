@@ -7,6 +7,7 @@ import {
   receiverReport,
   configureSender,
   sourcePool,
+  MAX_ROUTE,
   splitMessage,
   PROFILES,
 } from './network-stream.js';
@@ -337,7 +338,11 @@ export function createRemote({
       index: record.index,
     });
     try {
-      if (route !== record.previousRoute) {
+      if (route.length > MAX_ROUTE) {
+        if (!record.tooLarge) onStatus(label(record.index) + ' has more surface pictures than fit over the network. Its receiver keeps the mapping from before. Use smaller or fewer pictures.');
+        record.tooLarge = true;
+      } else if (route !== record.previousRoute) {
+        record.tooLarge = false;
         for (const part of splitMessage(route, (record.routeId = (record.routeId || 0) + 1))) record.channel.send(part);
         record.previousRoute = route;
       }

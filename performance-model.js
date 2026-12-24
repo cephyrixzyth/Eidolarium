@@ -392,18 +392,33 @@ export function lfoHz(lfo, bpm) {
 
 // Sum of active LFO offsets per target, in target units. audio is the current
 // analysis frame ({ level, bass, mid, treble, hit } in 0..1) for the audio shapes.
-export function modulation(lfos, seconds, bpm, audio = null) {
+// `phases` (an array the caller keeps) lets a wave go on from where it is when its rate changes.
+export function modulation(lfos, seconds, bpm, audio = null, phases = null) {
   const out = new Map();
-  for (const lfo of lfos) {
+  for (const [i, lfo] of lfos.entries()) {
     if (!lfo.on || !lfo.depth) continue;
     const t = TARGET.get(lfo.target);
     if (!t) continue;
     const offset = isAudioShape(lfo.shape)
       ? band(audio, lfo.shape) * lfo.depth * (t.max - t.min)
-      : (lfoValue(lfo.shape, seconds * lfoHz(lfo, bpm)) * lfo.depth * (t.max - t.min)) / 2;
+      : (lfoValue(lfo.shape, phases ? (phases[i] ??= createPhase())(seconds, lfoHz(lfo, bpm)) : seconds * lfoHz(lfo, bpm)) * lfo.depth * (t.max - t.min)) / 2;
     out.set(t.id, (out.get(t.id) || 0) + offset);
   }
   return out;
+}
+
+// Cycles since the start at a rate that may change on the way. Time times rate alone
+// jumps with every change of rate, the further the longer the studio has been running.
+export function createPhase() {
+  let last = 0,
+    rate = null,
+    offset = 0;
+  return (seconds, hz) => {
+    if (rate !== null && hz !== rate) offset += last * (rate - hz);
+    last = seconds;
+    rate = hz;
+    return seconds * hz + offset;
+  };
 }
 
 export function applyOffset(id, base, offset) {

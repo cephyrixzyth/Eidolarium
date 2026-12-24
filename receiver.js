@@ -352,6 +352,8 @@ async function begin() {
 
 function draw() {
   if (!rendering) return;
+  // First, so that one frame that fails does not end the picture.
+  frameId = requestAnimationFrame(draw);
   const s = session;
   const now = performance.now();
   const alive =
@@ -391,7 +393,6 @@ function draw() {
     if (s && s.channel?.readyState === 'open' && now - s.lastPulse > 3500)
       status.textContent = holding(s) ? 'Stage heartbeat lost. Holding the last picture.' : 'Stage heartbeat lost. Output is black.';
   }
-  frameId = requestAnimationFrame(draw);
 }
 async function returnToPairing() {
   nudge.stop();
