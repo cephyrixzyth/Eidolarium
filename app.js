@@ -3441,7 +3441,7 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
     progress: firstRun,
     notify,
     name: () => account?.user.name || '',
-    who: () => ({ signedIn: !!account, admin: !!account?.user.admin, owner: !signedInName(), bridge: bridge.available }),
+    who: () => ({ signedIn: !!account, admin: !!account?.user.admin, owner: !signedInName(), bridge: bridge.available, simple: settings.get('ui.depth') === 'simple' }),
   });
   // The show that makes way is also kept as a checkpoint, so it is under Recent shows.
   const keepCurrent = async () => {

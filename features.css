@@ -2363,16 +2363,28 @@ button.secondary {
 }
 .guide-foot small {
   color: var(--muted);
+  white-space: nowrap;
   margin-right: auto;
 }
 
+/* Also inside a window with button styles of its own. */
+#guide-note .primary {
+  background: var(--accent);
+  color: #211d15;
+}
+#guide-note .text-button {
+  padding: 5px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+}
 .guide-part {
   display: block;
   color: var(--accent);
 }
 
 /* Walkthrough window (walkthrough.js) */
-.walkthrough {
+.start-window.walkthrough {
   width: min(600px, calc(100vw - 32px));
 }
 .walkthrough section {
@@ -2380,8 +2392,8 @@ button.secondary {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-.walkthrough section > p {
-  margin: 6px 0 8px;
+.start-window.walkthrough section > p {
+  margin: 9px 0 10px;
 }
 .walkthrough svg {
   width: 15px;
