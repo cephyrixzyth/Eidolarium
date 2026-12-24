@@ -17,7 +17,7 @@ If you turn on sign-in, names, passwords (stored only as salted hashes), saved s
 | You add live weather or air quality | Open-Meteo | The place you chose |
 | You use AI pictures, AI video or the assistant | The service whose address or key you entered | Your prompt, and the pictures or show details it needs |
 | You put a web page in the picture | That page | What a browser sends to any page |
-| You set up alerts, a stream, MQTT or a linked studio | The address you entered | The message, picture or values you chose to send |
+| You set up alerts, a stream, MQTT, a linked studio or a show machine | The address you entered | The message, picture, show or values you chose to send |
 
 Those services have their own privacy terms. None of them is used until you turn it on or start it.
 
