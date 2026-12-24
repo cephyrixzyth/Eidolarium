@@ -54,6 +54,7 @@ One projector often lights several things: windows, a screen, a row of boxes. Un
 | Outline | A line round the shape: steady, draw on, a runner, marching dashes or a pulse, timed in beats |
 | Group | Surfaces with the same group name can span one picture, or chase, ripple, build up, pulse or light at random on the beat |
 | Arrange | Align, equal gaps, split into columns and rows, copy in a row, ring or fan, mirror, turn and scale |
+| Copies | With **They follow each other** ticked, changing or moving one copy changes them all. **Change the set** makes another number or spacing of them, and **Make them separate** ends it. Each copy can keep its own part of the picture |
 
 **Preview without effects** shows every surface steadily while you line things up. The projectors keep playing the effects. To reveal video with a brush, use **Paint a mask**, **Invert** it, then paint with **Show again**.
 

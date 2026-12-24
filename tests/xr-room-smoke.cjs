@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const { waitForStudio } = require('./readiness.cjs');
+const { savedShow, waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const shots = process.env.EIDOLARIUM_SHOTS;
 const { emulator, enter, helpers, leave } = require('./xr-emulator.cjs');
@@ -15,7 +15,7 @@ const { emulator, enter, helpers, leave } = require('./xr-emulator.cjs');
 const near = (a, b, by, label) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < by, label + ': ' + a + ' instead of ' + b));
 const pins = (p) => p.evaluate(() => [...document.querySelectorAll('[data-pin]')].map((pin) => [parseFloat(pin.style.left) / 100, parseFloat(pin.style.top) / 100]));
 const shot = async (p, name) => shots && fs.writeFileSync(path.join(shots, name + '.png'), await p.screenshot());
-const MARK_WALL = [0.12, 1 - 8.5 / 11], UNDO = [0.88, 1 - 8.5 / 11], DONE = [0.5, 0.04];
+const MARK_WALL = [0.12, 1 - 8.5 / 11], UNDO = [0.88, 1 - 8.5 / 11], TRACE = [0.3, 1 - 8.5 / 11], DONE = [0.5, 0.04];
 const LIGHT = [[-1.2, 0.7, -3], [0.2, 0.8, -3], [0.3, -0.3, -3], [-1.1, -0.2, -3]];
 
 (async () => {
@@ -75,6 +75,31 @@ const LIGHT = [[-1.2, 0.7, -3], [0.2, 0.8, -3], [0.3, -0.3, -3], [-1.1, -0.2, -3
     // Undo on the panel is the studio's own mapping undo.
     await p.evaluate((uv) => window.xr.tap(window.xr.onBoard(uv, window.xr.board)), UNDO);
     near((await pins(p))[0], [0, 0], 0.001, 'one undo step');
+
+    // A new surface traced on the wall, closed on its first corner; undo takes it away.
+    const surfaces = () => p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).projection.outputs[0].surfaces ?? []);
+    const corners = [[0.3, 0.3], [0.6, 0.25], [0.65, 0.6], [0.3, 0.55]];
+    await p.evaluate(async ({ LIGHT, corners, TRACE }) => {
+      const { litWall } = await import('./xr-room.js');
+      const { tap, onBoard, board } = window.xr, wall = litWall(LIGHT);
+      await tap(onBoard(TRACE, board));
+      for (const c of corners) await tap(wall.worldOf(c));
+    }, { LIGHT, corners, TRACE });
+    await shot(p, 'tracing');
+    await p.evaluate(async ({ LIGHT, corners }) => {
+      const { litWall } = await import('./xr-room.js');
+      await window.xr.tap(litWall(LIGHT).worldOf(corners[0]));
+    }, { LIGHT, corners });
+    await shot(p, 'traced');
+    await savedShow(p);
+    const [made, ...none] = await surfaces();
+    assert.equal(none.length, 0);
+    assert.equal(made.shape, 'quad');
+    made.corners.forEach((c, i) => near(c, corners[i], 0.01, 'a traced corner'));
+    await p.evaluate((uv) => window.xr.tap(window.xr.onBoard(uv, window.xr.board)), UNDO);
+    await savedShow(p);
+    assert.equal((await surfaces()).length, 0, 'one undo step');
+    near((await pins(p))[0], [0, 0], 0.001, 'nothing else changed');
 
     // Grip cancels a drag that is under way.
     await p.evaluate(async ({ LIGHT, target }) => {
