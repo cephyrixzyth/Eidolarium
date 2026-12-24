@@ -7,7 +7,9 @@ import { bakeCopies } from '../venue-array.js';
 import { buildList, legendOf, cellColour, standardView } from '../venue-scene.js';
 import { viewPoint, viewRay, orbitCamera, viewMatrix, packList, unpackList } from '../venue-view.js';
 import fs from 'node:fs';
-import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines, wrapText } from '../venue-files.js';
+import { breakText, packRuns, runsOf, textWidth, winText } from '../pdf-text.js';
+import { automaticPages, cleanStudyPages, layPage, newItem, snapBox, splitText, STUDY_LIMITS } from '../venue-study.js';
+import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines } from '../venue-files.js';
 import { CATALOGUE, readOwn, searchCatalogue, figuresOf } from '../projector-catalogue.js';
 import { sealRoom, snapshotPage } from '../venue-snapshot.js';
 
@@ -449,6 +451,51 @@ test('the study keeps the order of its pages and your own text', () => {
   v.study = { ...v.study, pages: ['light', 'notes', 'cover', 'light', 'x'], notes: 'Load in at 8' };
   const s = M.validateVenue(v).study;
   assert.deepEqual([s.pages, s.heading, s.notes], [['light', 'notes', 'cover'], 'Notes', 'Load in at 8']);
-  assert.deepEqual(wrapText('one two three\n\nabcdefghij', 7), ['one two', 'three', '', 'abcdefg', 'hij']);
-  assert.deepEqual(wrapText('', 7), []);
+  assert.deepEqual(breakText('one two three\n\nabcdefghij', 15, 11), [{ text: 'one two', join: '\n' }, { text: 'three', join: ' ' }, { text: '', join: '\n' }, { text: 'abcdefg', join: '\n' }, { text: 'hij', join: '' }]);
+  assert.deepEqual(breakText('', 13, 11), []);
+});
+
+test('PDF text: Helvetica widths, other letters as drawn pieces that keep their meaning', () => {
+  near(textWidth('Hello', 72 / 25.4, false), 2.278, 1e-6);
+  assert.equal(winText('5 € (x) Ž'), '5 \x80 \\(x\\) \x8e');
+  assert.deepEqual(runsOf('Hall Зал'), [{ plain: true, text: 'Hall ' }, { plain: false, text: 'З' }, { plain: false, text: 'а' }, { plain: false, text: 'л' }]);
+  assert.equal(runsOf('قاعة 12').length, 1, 'right to left is drawn as one line');
+  assert.deepEqual([...packRuns(Uint8Array.of(0, 0, 0, 5, 6, 6))], [254, 0, 1, 5, 6, 0, 6, 128]);
+  const letters = (text) => ({ wide: 0.5 * [...text].length, left: 0, down: 0.25, w: 8, h: 10, px: 8, bits: new Uint8Array(10).fill(170) });
+  const file = Buffer.from(writePdf([{ title: 'Зал', pictures: [{ jpeg: new Uint8Array([255, 216, 255, 217]), w: 2, h: 1, x: 10, y: 10, width: 100, labels: [{ x: 0.5, y: 0.5, text: 'Screen (1)', colour: '#ff8000' }] }], text: [] }], { title: 'Зал', letters })).toString('latin1');
+  assert.match(file, /\/Subtype \/Type3/);
+  assert.match(file, /<01> <0417>/);
+  assert.match(file, /\/Title <FEFF04170430043B>/);
+  assert.ok(file.includes('(Screen \\(1\\)) Tj') && file.includes('1 0.5 0 rg'), 'names in pictures are text');
+  const at = +/startxref\n(\d+)/.exec(file)[1];
+  for (const [, place] of file.slice(at).matchAll(/^(\d{10}) 00000 n/gm)) assert.match(file.slice(+place, +place + 12), /^\d+ 0 obj/);
+});
+
+test('study pages: automatic pages, laying out, editing and checking', () => {
+  const v = M.validateVenue({ ...M.defaultVenue(), objects: [{ ...M.newThing('screen', []), id: 's' }, { ...M.newThing('projector', []), id: 'p', name: 'Left' }], title: { project: 'Hall', client: '', author: '', revision: '', date: '' } });
+  const seen = { objects: v.objects, lit: true, modeName: (m) => m };
+  const pages = automaticPages({ ...v.study, pages: ['cover', 'projectors', 'led', 'notes'], notes: 'word '.repeat(1200) }, seen);
+  assert.deepEqual(pages.slice(0, 2).map((p) => p.title), ['{project}', '{name}']);
+  assert.ok(pages.length > 3, 'long text runs over pages');
+  assert.equal(splitText('a\nb', { x: 15, y: 28, w: 267, size: 11 })[0].text, 'a\nb');
+  // The automatic pages are allowed as the user's own.
+  const own = M.validateVenue({ ...v, study: { ...v.study, custom: pages } });
+  assert.deepEqual(own.study.custom, JSON.parse(JSON.stringify(pages)));
+  assert.equal(v.study.custom, null);
+  const facts = { title: v.title, objects: v.objects, rowsOf: () => [['Key', 'value '.repeat(30)], ['', 'plain']], aspectOf: () => 2 };
+  const laid = layPage(pages[1], facts, 2, 4);
+  assert.equal(laid.title, 'Left');
+  near(laid.boxes[0].h, 55, 1e-9);
+  assert.ok(laid.boxes[2].h > 12, 'a long figure takes more lines');
+  assert.equal(layPage({ title: '{page} of {pages} {x}', items: [] }, facts, 2, 4).title, '2 of 4 {x}');
+  // What is gone from the plan is said, and not printed.
+  const gone = layPage(pages[1], { ...facts, objects: [] });
+  assert.deepEqual(gone.boxes.map((b) => b.lost), [true, false, true]);
+  assert.equal(gone.pictures.length, 1);
+  const snapped = snapBox({ x: 15.9, y: 60, w: 50, h: 20 }, [{ x: 100, y: 61, w: 30, h: 10 }]);
+  assert.deepEqual([snapped.x, snapped.y], [15, 61]);
+  const item = newItem('text', { items: [] }, [{ x: 0, y: 40, w: 10, h: 20 }]);
+  assert.equal(item.y, 66);
+  for (const wrong of [{ ...item, x: -1 }, { ...item, size: 500 }, { ...item, kind: 'script' }, { kind: 'image', x: 1, y: 1, w: 9, aspect: 1, src: 'data:image/svg+xml;base64,AAAA' }, { kind: 'picture', x: 1, y: 1, w: 9, view: '$room', mode: 'no', caption: '' }]) assert.throws(() => cleanStudyPages([{ title: '', items: [wrong] }], ['picture']), /study page/);
+  assert.throws(() => cleanStudyPages(Array(STUDY_LIMITS.pages + 1).fill({ title: '', items: [] }), []), /too many/);
 });
