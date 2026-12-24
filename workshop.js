@@ -301,9 +301,10 @@ export function createWorkshop({
     }, delay);
   }
   function resetEditor() {
-    mountGeneration++;
+    // An editor may hand over a last change here, such as a recording that still runs.
     if (typeof releaseEditor === 'function') releaseEditor();
     releaseEditor = null;
+    mountGeneration++;
     q('engine-body').replaceChildren();
   }
   async function mount() {
@@ -328,7 +329,7 @@ export function createWorkshop({
       if (tok !== mountGeneration) return;
       if (pane === 'engine') {
         const incoming = (next) => {
-          if (tok !== mountGeneration) return;
+          if (tok !== mountGeneration || !draft.model.layers.includes(layer)) return;
           change(() => {
             layer.settings = clone(next);
           }, 'engine-' + layer.id);

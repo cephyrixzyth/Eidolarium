@@ -8,6 +8,7 @@ export {
 } from 'three';
 export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 export { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+export { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 export { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 export { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
 export { GaussianSplatPLYLoader } from 'three/examples/jsm/loaders/GaussianSplatPLYLoader.js';

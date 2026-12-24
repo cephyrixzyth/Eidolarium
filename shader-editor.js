@@ -5,6 +5,7 @@ import { SNIPPETS, helperPlace, snippetText } from './shader-snippets.js';
 import { codeView } from './code-view.js';
 import { codeShare, takeText } from './code-share.js';
 import { signedInName } from './account-client.js';
+import { SPEED, createTypingRecorder, typingLength } from './typing-replay.js';
 import { CHAIN_WORDS, isChain } from './chain-code.js';
 
 const WORDS = (
@@ -74,7 +75,8 @@ export function completions(source, at, limit = 8) {
   return { start, list: list.sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, limit) };
 }
 
-export function mountShaderEditor(area, { apply, canvas }) {
+// typing, setTyping: the recorded typing kept with the layer (typing-replay.js).
+export function mountShaderEditor(area, { apply, canvas, typing: recorded, setTyping }) {
   const doc = area.ownerDocument;
   const node = (tag, props = {}, ...kids) => {
     const el = Object.assign(doc.createElement(tag), props);
@@ -111,6 +113,70 @@ export function mountShaderEditor(area, { apply, canvas }) {
     togetherLabel = node('label', { hidden: true }, 'Write together ', together);
   together.dataset.s = 'together';
   row.append(togetherLabel);
+
+  // Recording the typing, to play it back with the scene.
+  const record = button('Record typing', 'Keeps every change with its timing, to play back with the scene'),
+    replay = node('input', { type: 'checkbox' }),
+    loops = node('input', { type: 'checkbox' }),
+    brisk = node('input', { type: 'checkbox' }),
+    speed = node('input', { type: 'number', min: SPEED[0], max: SPEED[1], step: 0.25 }),
+    forget = button('Remove recording'),
+    length = node('output'),
+    replayTools = node('span', { className: 'sh-tools' }, node('label', {}, replay, ' Replay with the scene'), node('label', {}, loops, ' Repeat'), node('label', { title: 'No pause lasts longer than a second and a half' }, brisk, ' Shorten pauses'), node('label', {}, 'Speed ', speed), forget);
+  for (const [name, el] of Object.entries({ record, replay, 'replay-loop': loops, 'replay-brisk': brisk, 'replay-speed': speed, forget, 'replay-length': length })) el.dataset.s = name;
+  length.setAttribute('role', 'status');
+  const typingRow = node('div', { className: 'sh-tools' }, record, replayTools, length);
+  if (setTyping) row.after(typingRow);
+  let recorder = null;
+  function showTyping(note = '') {
+    const kept = recorded?.();
+    record.textContent = recorder ? 'Stop recording' : 'Record typing';
+    record.setAttribute('aria-pressed', String(!!recorder));
+    replayTools.hidden = !kept || !!recorder;
+    if (kept) {
+      replay.checked = kept.play;
+      loops.checked = kept.loop;
+      brisk.checked = kept.brisk;
+      speed.value = kept.speed;
+    }
+    length.textContent = note || (recorder ? 'Recording. Type, and apply as you go.' : kept ? 'Lasts ' + typingLength(kept).toFixed(1) + ' s on the scene’s clock.' : '');
+  }
+  function stopRecording() {
+    const made = recorder.finish();
+    recorder = null;
+    if (!made.steps.length) return showTyping('Nothing was typed.');
+    setTyping({ ...made, play: true });
+    showTyping();
+  }
+  record.addEventListener('click', () => {
+    if (recorder) return stopRecording();
+    if (recorded()?.play) setTyping({ ...recorded(), play: false });
+    recorder = createTypingRecorder(area.value, () => performance.now());
+    showTyping();
+    area.focus();
+  });
+  for (const el of [replay, loops, brisk, speed])
+    el.addEventListener('change', () => {
+      const pace = Math.min(SPEED[1], Math.max(SPEED[0], Number(speed.value) || 1));
+      setTyping({ ...recorded(), play: replay.checked, loop: loops.checked, brisk: brisk.checked, speed: pace });
+      showTyping();
+    });
+  forget.addEventListener('click', () => {
+    setTyping(null);
+    showTyping();
+  });
+  // Called after a text was applied. An edit by hand is there to be seen, so it
+  // turns a running replay off.
+  function applied() {
+    if (recorder) {
+      recorder.note(area.value, area.selectionStart);
+      recorder.applied();
+      if (recorder.full) stopRecording();
+    } else if (recorded?.()?.play) {
+      setTyping({ ...recorded(), play: false });
+      showTyping('Replay is off, so you can see your edit.');
+    }
+  }
   let text = '', // the name of the shared text, or '' for this studio's own
     agreed = '';
   function fillTogether() {
@@ -155,6 +221,8 @@ export function mountShaderEditor(area, { apply, canvas }) {
     codeView.text = area.value;
     codeView.caret = area.selectionStart;
     codeView.at = performance.now();
+    codeView.owner = area;
+    recorder?.note(area.value, area.selectionStart);
   };
   // Through the browser's own editing, so Ctrl+Z in the text still works.
   function replace(start, end, text, { select = false } = {}) {
@@ -313,9 +381,12 @@ export function mountShaderEditor(area, { apply, canvas }) {
   canvas?.addEventListener('pointerleave', onLeave);
   look();
   fillTogether();
+  showTyping();
   return {
     problem,
+    applied,
     release() {
+      if (recorder) stopRecording();
       released = true;
       unshare();
       clearTimeout(timer);
