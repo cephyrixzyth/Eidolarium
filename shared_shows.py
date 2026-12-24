@@ -188,7 +188,7 @@ class SharedShows:
         raise AccountError("That show is not here, or it is no longer shared with you.", 404)
 
     def people(self, user):
-        return [n for (n,) in self.store._q("SELECT name FROM users WHERE id != ? ORDER BY name", (user["id"],))]
+        return [n for (n,) in self.store._q("SELECT name FROM users WHERE id != ? AND waiting = 0 ORDER BY name", (user["id"],))]
 
     def shares(self, show_id):
         rows = self.store._q("""SELECT u.name, h.can_edit FROM shares h LEFT JOIN users u ON u.id = h.user_id
