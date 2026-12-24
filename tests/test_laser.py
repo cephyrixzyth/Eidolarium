@@ -237,6 +237,17 @@ class LaserTests(unittest.TestCase):
         shown = lit(guard.frame(line + spot * 300))
         self.assertEqual(len(shown), 90)
 
+    def test_a_stall_is_not_made_up_for_with_queued_light(self):
+        fake, _ = self.arm("idn")
+        self.out.stop()
+        link = laser.Idn("127.0.0.1", 20000)
+        self.addCleanup(link.close)
+        link.next -= 0.3
+        self.assertLessEqual(link.room(), 20000 * link.AHEAD + 1)
+
+    def test_a_mistyped_address_is_answered(self):
+        self.assertIn("The laser DAC at", self.out.arm({"device": "idn", "host": "192.168..5", "pps": 20000, "level": 0.5}, "tab")["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

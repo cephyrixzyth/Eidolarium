@@ -97,7 +97,12 @@ class SharingTests(Base):
         self.assertFalse(self.store.has_clip(self.ben, digest))  # so the studio still makes Ben's own copy
         # A clip an editor adds to the show reaches the owner, and is not swept while the show uses it.
         added = self.clip(self.ben, b"film two")
-        self.store.save_show(self.ana, "Night one", show(clip=digest, more=added), overwrite=True)
+        # The owner naming it is not enough: then anybody could ask for a clip by sharing a show with its owner.
+        self.shares.share(self.ana, self.id, "ben", "edit")
+        self.store.save_show(self.ana, "Night one", show(more=added), overwrite=True)
+        self.assertFalse(self.store.readable_clip(self.ana, added).exists())
+        self.store.save_show(self.ana, "Night one", show(clip=digest), overwrite=True)
+        self.shares.save(self.ben, self.id, show(clip=digest, more=added), self.shares.shared_with(self.ben)[0]["updated"])
         self.assertEqual(self.store.readable_clip(self.ana, added).read_bytes(), b"film two")
         self.assertEqual(self.store.prune_clips(self.ben)["removed"], 0)
 
@@ -208,6 +213,47 @@ class LiveTests(Base):
         self.live.join(self.ben, self.id, B)
         self.refused(410, self.change, self.ben, A, 0, {"p": ["show", "fade"], "v": 1})
         self.refused(410, self.change, self.ana, A, 0, {"p": ["show", "fade"], "v": 1}, room="an older room")
+
+    def test_a_clip_brought_in_live_reaches_the_owner(self):
+        data = b"film three"
+        digest = accounts.clip_digest(io.BytesIO(data).read, len(data))
+        self.store.add_clip(self.ben, digest, io.BytesIO(data).read, len(data))
+        self.live.join(self.ben, self.id, B)
+        self.change(self.ben, B, 0, {"p": ["show", "clip"], "v": digest})
+        self.assertEqual(self.store.readable_clip(self.ana, digest).read_bytes(), data)
+
+    def test_an_empty_room_is_not_used_again(self):
+        self.change(self.ana, A, 0, {"p": ["show", "fade"], "v": 1})
+        self.live.leave(self.ana, self.id, A)
+        base = self.shares.shared_with(self.ben)[0]["updated"]
+        self.shares.save(self.ben, self.id, show(fade=99), base)
+        self.assertEqual(self.live.join(self.ana, self.id, A)["doc"]["show"]["fade"], 99)
+
+    def test_a_deleted_show_stays_deleted(self):
+        self.store.delete_show(self.ana, "Night one")
+        self.refused(404, self.shares.write, {"id": self.id}, show())
+        self.assertEqual(self.store.shows(self.ana), [])
+
+    def test_two_saves_at_once_do_not_both_pass(self):
+        self.live.leave(self.ana, self.id, A)
+        base, passed = self.shares.shared_with(self.ben)[0]["updated"], []
+        body = show(filler="x" * 2_000_000)
+
+        def save():
+            try:
+                passed.append(self.shares.save(self.ben, self.id, body, base))
+            except AccountError:
+                pass
+        both = [threading.Thread(target=save) for _ in range(2)]
+        for one in both:
+            one.start()
+        for one in both:
+            one.join()
+        self.assertEqual(len(passed), 1)
+
+    def test_numbers_that_no_browser_can_read_are_refused(self):
+        for bad in (float("inf"), float("nan")):
+            self.refused(422, self.change, self.ana, A, 0, {"p": ["show", "tempo"], "v": bad})
 
     def test_words_between_studios_are_not_kept(self):
         joined = self.live.join(self.ben, self.id, B)

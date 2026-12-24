@@ -165,8 +165,15 @@ export function buildFrame(paths, settings) {
   if (!map) return { points: [], dropped: 0 };
   const limit = Math.floor(s.pps / MIN_RATE);
   let kept = paths.filter((p) => p.points.length > 1);
-  let points = draw(kept);
   const total = kept.length;
+  // A line takes at least this many points, so more lines than that never fit. Ordering
+  // thousands of them first would hold up the whole picture.
+  const most = Math.max(1, Math.floor(limit / (SETTLE * 2 + 1)));
+  if (total > most) {
+    const long = new Map(kept.map((p) => [p, length(p.points)]));
+    kept = [...kept].sort((a, b) => long.get(b) - long.get(a)).slice(0, most);
+  }
+  let points = draw(kept);
   while (points.length > limit && kept.length > 1) {
     const share = limit / points.length;
     kept = [...kept].sort((a, b) => length(b.points) - length(a.points)).slice(0, Math.max(1, Math.min(kept.length - 1, Math.ceil(kept.length * share))));

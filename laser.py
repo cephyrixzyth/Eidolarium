@@ -172,7 +172,9 @@ class Idn:
         self.sock.send(struct.pack(">BBH", command, 0, self.sequence) + head + config + body)
 
     def room(self):
-        return int((time.monotonic() + self.AHEAD - self.next) * self.rate)
+        now = time.monotonic()
+        # What a stall missed is not made up for: it would all be queued as light.
+        return int((now + self.AHEAD - max(self.next, now)) * self.rate)
 
     def send(self, points):
         now = time.monotonic()
@@ -335,7 +337,7 @@ class LaserOut:
                     waiting += guard.frame(shown or [CENTRE] * 40)
                 link.send(waiting[:room])
                 waiting = waiting[room:]
-        except (OSError, struct.error) as exc:
+        except (OSError, ValueError, struct.error) as exc:
             error = "The laser DAC at %s: %s." % (host, "no answer" if isinstance(exc, socket.timeout) else getattr(exc, "strerror", None) or exc)
         finally:
             if link:
