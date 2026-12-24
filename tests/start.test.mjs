@@ -95,6 +95,7 @@ test('each kind of person gets the walkthrough that fits', () => {
   assert.ok(!ids('studio', owner).includes('my-shows') && ids('studio', user).includes('my-shows'));
   assert.ok(ids('server', admin).includes('people') && !ids('server', admin).includes('open-door'));
   assert.ok(ids('server', owner).includes('open-door') && !ids('server', owner).includes('people'));
+  assert.ok(ids('studio', user).includes('workshop') && !ids('studio', { ...user, simple: true }).includes('workshop'));
   // Without the bridge it does not offer what only the launcher can do.
   assert.ok(!ids('server', admin).includes('updates'));
   for (const id of ['studio', 'server'])

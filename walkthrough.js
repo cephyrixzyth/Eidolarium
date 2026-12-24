@@ -7,6 +7,8 @@ import { icon } from './icons.js';
 // scene opens a window for the stop, when says who gets it, and text(who) gives
 // other words for some people. Stops whose target is not on show are passed over.
 const signedIn = (who) => who.signedIn;
+// The Simple view takes these pages out of the rail, though their address still works.
+const full = (who) => !who.simple;
 
 export const STUDIO_TOUR = [
   { id: 'rail', part: 'Finding your way', page: 'stage', target: '.rail nav', title: 'The pages', say: 'Every page is here. Changing page never touches the picture your audience sees.' },
@@ -25,8 +27,8 @@ export const STUDIO_TOUR = [
   { id: 'record', part: 'Live stage', page: 'stage', target: '.capture-settings:has(#record-program)', title: 'Record and go live', say: 'Open this to record the program to a video file, or to stream it.' },
 
   { id: 'presets', part: 'Making looks', page: 'presets', target: '#presets-page', title: 'Preset library', say: 'More than four thousand looks to browse. The preview here is private until you send one to the stage.' },
-  { id: 'workshop', part: 'Making looks', page: 'workshop', target: '#workshop-page', title: 'Scene workshop', say: 'Make looks of your own from pictures, video, 3D models, shaders, text and more.' },
-  { id: 'editor', part: 'Making looks', page: 'editor', target: '#editor-page', title: 'Preset editor', say: 'Take a flame look apart and change how it is built.' },
+  { id: 'workshop', part: 'Making looks', page: 'workshop', target: '#workshop-page', when: full, title: 'Scene workshop', say: 'Make looks of your own from pictures, video, 3D models, shaders, text and more.' },
+  { id: 'editor', part: 'Making looks', page: 'editor', target: '#editor-page', when: full, title: 'Preset editor', say: 'Take a flame look apart and change how it is built.' },
 
   { id: 'add-cue', part: 'Building a show', page: 'cues', target: '#add-cue', title: 'Add cues', say: 'Set up a look on the Live stage, then add it here. A show is a list of these cues.' },
   { id: 'go', part: 'Building a show', page: 'cues', target: '#cue-next', title: 'Go', say: 'Takes the next cue with a crossfade. Run sequence beside it plays the list on its own times.' },
@@ -35,7 +37,7 @@ export const STUDIO_TOUR = [
 
   { id: 'mapping', part: 'On the screens', page: 'mapping', target: '.mp-stage', title: 'Projection', say: 'Drag the corners to fit the picture to a wall, a screen or a box. Use one output for each projector.' },
   { id: 'venues', part: 'On the screens', page: 'mapping', target: '#venue-layouts', title: 'Venue layouts', say: 'Start from a festival stage, a club, an arena or a building front instead of an empty map.' },
-  { id: 'plan', part: 'On the screens', page: 'venue', target: '#venue-page', title: 'Plan', say: 'Draw the room in 3D and work out where projectors, screens and lights go before you are there.' },
+  { id: 'plan', part: 'On the screens', page: 'venue', target: '#venue-page', when: full, title: 'Plan', say: 'Draw the room in 3D and work out where projectors, screens and lights go before you are there.' },
   { id: 'output', part: 'On the screens', page: 'stage', target: '#open-output', title: 'Open an output', say: 'Opens the picture in its own window. Drag it to the projector screen and double-click it for full screen.' },
   { id: 'present', part: 'On the screens', page: 'stage', target: '#present-here', title: 'Only one screen?', say: 'Present here fills this screen with the show. Escape brings the studio back.' },
 
@@ -71,7 +73,7 @@ export const SERVER_TOUR = [
     text: (who) => who.bridge
       ? 'The control bridge talks to lights, controllers and other software. The address for a phone remote is here too.'
       : 'Lights, OSC, NDI and the phone remote need the control bridge, which is off here. It runs with launch.py on a computer, or in Docker with EIDOLARIUM_BRIDGE=lan and sign-in on.' },
-  { id: 'remote', part: 'Connections', page: 'settings', target: '#settings-connections', title: 'Remote control and OSC', say: 'Choose what may control the studio from outside. Leave off what you do not use.' },
+  { id: 'remote', part: 'Connections', page: 'settings', target: '#settings-connections', when: (who) => who.bridge, title: 'Remote control and OSC', say: 'Choose what may control the studio from outside. Leave off what you do not use.' },
   { id: 'alerts', part: 'Connections', page: 'settings', target: '#settings-alerts', when: (who) => who.bridge, title: 'Alerts', say: 'For a show that runs by itself: get a message on your phone if the studio stops or the sound goes.' },
 
   { id: 'storage', part: 'Backups', page: 'settings', target: '#settings-storage', title: 'Storage and backup',
@@ -82,7 +84,7 @@ export const SERVER_TOUR = [
 
 export const TOURS = { studio: STUDIO_TOUR, server: SERVER_TOUR };
 
-/** The stops of a tour for one person. who: { signedIn, admin, owner, bridge }. */
+/** The stops of a tour for one person. who: { signedIn, admin, owner, bridge, simple }. */
 export const tourFor = (id, who) => TOURS[id].filter((s) => !s.when || s.when(who)).map((s) => (s.text ? { ...s, say: s.text(who) } : s));
 
 /** The tours a person is offered. */
