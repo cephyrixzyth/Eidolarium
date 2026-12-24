@@ -43,7 +43,7 @@ export function milkInputs(source, prefix = '', labelPrefix = '') {
   });
   const init = [...text.matchAll(/^\s*per_frame_init_\d+\s*=(.*)$/gim)].map((m) => m[1]).join('\n');
   const q = new Map();
-  for (const m of init.matchAll(new RegExp('(?:^|[;\\n\\s])q([1-9]|[12]\\d|3[0-2])\\s*=\\s*' + NUMBER + '\\s*(?=;|$)', 'gim')))
+  for (const m of init.matchAll(new RegExp('(?:^|[;\\n\\s])q([1-9]|[1-5]\\d|6[0-4])\\s*=\\s*' + NUMBER + '\\s*(?=;|$)', 'gim')))
     q.set(Number(m[1]), Number(m[2]));
   for (const [n, v] of [...q].sort((a, b) => a[0] - b[0])) {
     const reach = Math.max(1, Math.abs(v) * 2);

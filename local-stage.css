@@ -936,6 +936,34 @@ html.learning .learn-pending {
   padding: 3px 6px;
   font: inherit;
 }
+.loop-maker {
+  margin: 10px 15px 14px;
+}
+.loop-maker .clip-hint {
+  margin: 8px 0;
+}
+.loop-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+}
+.loop-view {
+  max-width: 100%;
+  background: #000;
+}
+.loop-fields {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.loop-fields label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
 .clip-hint {
   margin: 10px 15px 0;
   font-size: 12px;

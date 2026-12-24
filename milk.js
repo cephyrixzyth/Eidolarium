@@ -13,6 +13,8 @@ import { attachSpriteFeedback } from './milk-sprite-feedback.js';
 import { hasClassicBody } from './milk-lab-format.js';
 import { createShaderSpectrum } from './milk-spectrum.js';
 import { createMilkLive } from './milk-inputs.js';
+import { createProjectMPlayer, loadProjectM, projectMReady, readForProjectM } from './milk-projectm.js';
+import { makeRoom, sendManyQ } from './milk-more.js';
 let library;
 // How finely the picture is bent: points across. More makes smoother swirls and
 // costs processor time for every point's equation. Presets opened later use it.
@@ -76,7 +78,84 @@ export async function parseMilk(raw) {
     );
   });
 }
+// The picture on the scene's canvas, with the stage's size, brightness and hue.
+function present(context, gpu, canvas, controls) {
+  context.fillStyle = 'black';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const z = 0.65 + 0.7 * controls.scale;
+  context.filter =
+    'brightness(' + controls.intensity / 0.65 + ') hue-rotate(' + controls.hue * 360 + 'deg)';
+  context.drawImage(
+    gpu,
+    ((1 - z) * canvas.width) / 2,
+    ((1 - z) * canvas.height) / 2,
+    z * canvas.width,
+    z * canvas.height,
+  );
+  context.filter = 'none';
+}
+const silence = new Uint8Array(1024).fill(128);
+// The preset's own clock follows the Motion control.
+const frameTime = (time, previous) =>
+  previous === null ? 1 / 30 : Math.min(0.15, Math.max(0.001, time - previous));
+const pace = (controls) => 0.25 + 1.875 * controls.motion;
+function createSecondPlayer(canvas, descriptor, sprite, shaderTextures) {
+  if (sprite)
+    throw new Error('A preset sprite needs the standard player. Choose it for deck B or remove the sprite.');
+  const gpu = document.createElement('canvas');
+  gpu.width = canvas.width;
+  gpu.height = canvas.height;
+  const player = createProjectMPlayer(gpu, descriptor, shaderTextures, mesh);
+  const context = canvas.getContext('2d', { alpha: false });
+  let previous = null;
+  return {
+    engine: 'projectm',
+    spritePose() {},
+    render(time, controls, audio, mix = 1, live = null) {
+      player.render(frameTime(time, previous) * pace(controls), audio.waveform || silence, live);
+      previous = time;
+      present(context, gpu, canvas, controls);
+    },
+    dispose() {
+      player.dispose();
+      gpu.width = 1;
+    },
+  };
+}
+// descriptor.source lets the second player take over when a preset's shader
+// turns out not to work in the first one.
+/**
+ * Reads a preset for the player that can show it: the standard one, or projectM
+ * when the converter cannot read it. `engine` 'projectm' asks for projectM.
+ */
+export async function openMilk(source, engine = '') {
+  if (engine === 'projectm') return readForProjectM(source);
+  const spare = loadProjectM().catch(() => null);
+  try {
+    const preset = await parseMilk(source);
+    await spare;
+    return { ...preset, source };
+  } catch (error) {
+    await spare;
+    if (!projectMReady() || !hasClassicBody(String(source))) throw error;
+    return readForProjectM(source);
+  }
+}
 export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextures = null) {
+  if (descriptor.engine === 'projectm')
+    return createSecondPlayer(canvas, descriptor, sprite, shaderTextures);
+  try {
+    return createFirstPlayer(canvas, descriptor, sprite, shaderTextures);
+  } catch (error) {
+    if (!descriptor.source || sprite || !projectMReady() || error.code) throw error;
+    try {
+      return createSecondPlayer(canvas, descriptor, null, shaderTextures);
+    } catch {
+      throw error;
+    }
+  }
+}
+function createFirstPlayer(canvas, descriptor, sprite, shaderTextures) {
   const refs = descriptor.shaderTextureRefs || [];
   const missing = refs.filter((r) => !shaderTextures?.has(r.name.toLowerCase()));
   if (missing.length) throw missingTexturesError(missing.map((r) => r.name));
@@ -115,6 +194,7 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
     extraTextures = registerShaderTextures(gl, visualizer.renderer, refs, shaderTextures);
     const preset = structuredClone(descriptor);
     delete preset.shaderTextureRefs;
+    delete preset.source;
     const inline = preset.inlineShaders || {};
     delete preset.inlineShaders;
     const passes = ['warp', 'comp'];
@@ -124,6 +204,7 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
         throw Error('Unsupported ' + pass + ' shader syntax for named textures.');
       if (inline[pass]) preset[pass] = inline[pass];
     }
+    makeRoom(gl, visualizer.renderer, preset);
     withLoopBudget(descriptor.budgetedLoops, initLoopLimit, 'initialization', () =>
       visualizer.loadPreset(preset, 0),
     );
@@ -152,6 +233,7 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
     if (failures.length)
       throw new Error('Unsupported MilkDrop ' + failures.join(' and ') + ' shader on this renderer.');
     setShaderTextureSizes(gl, visualizer.renderer, refs, shaderTextures);
+    sendManyQ(gl, visualizer.renderer, descriptor);
     if (sprite) spriteRuntime = attachSpriteFeedback(gl, visualizer.renderer, sprite);
   } catch (e) {
     dispose();
@@ -169,7 +251,6 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
     })
     .filter((item) => item.bins !== null);
   const spectrum = fftPrograms.length ? createShaderSpectrum() : null;
-  const flat = new Uint8Array(1024).fill(128);
   let previous = null,
     loopFailure = null;
   const applyLive = createMilkLive();
@@ -181,7 +262,7 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
     render(time, controls, audio, mix = 1, live = null) {
       if (loopFailure) throw loopFailure;
       applyLive(visualizer.renderer.presetEquationRunner, live);
-      const samples = audio.waveform || flat;
+      const samples = audio.waveform || silence;
       if (spectrum) {
         const bins = spectrum(samples);
         for (const item of fftPrograms) {
@@ -190,13 +271,13 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
           gl.uniform1f(item.rate, (audio.sampleRate || 44100) / 2);
         }
       }
-      const elapsed = previous === null ? 1 / 30 : Math.min(0.15, Math.max(0.001, time - previous));
+      const elapsed = frameTime(time, previous);
       previous = time;
       spriteRuntime?.begin(time, mix);
       try {
         withLoopBudget(descriptor.budgetedLoops, frameLoopLimit, 'frame', () =>
           visualizer.render({
-            elapsedTime: elapsed * (0.25 + 1.875 * controls.motion),
+            elapsedTime: elapsed * pace(controls),
             audioLevels: {
               timeByteArray: samples,
               timeByteArrayL: samples,
@@ -211,19 +292,7 @@ export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextur
       } finally {
         spriteRuntime?.end();
       }
-      context.fillStyle = 'black';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      const z = 0.65 + 0.7 * controls.scale;
-      context.filter =
-        'brightness(' + controls.intensity / 0.65 + ') hue-rotate(' + controls.hue * 360 + 'deg)';
-      context.drawImage(
-        gpu,
-        ((1 - z) * canvas.width) / 2,
-        ((1 - z) * canvas.height) / 2,
-        z * canvas.width,
-        z * canvas.height,
-      );
-      context.filter = 'none';
+      present(context, gpu, canvas, controls);
     },
     dispose,
   };
