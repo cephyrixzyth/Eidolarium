@@ -11,7 +11,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const python = ['python3', 'python', 'py'].find((cmd) => spawnSync(cmd, ['--version'], { timeout: 3000 }).status === 0);
-const port = 21000 + Math.floor(Math.random() * 20000);
+const port = 21000 + Math.floor(Math.random() * 11000); // Below the ports Linux hands out by itself.
 const url = `http://127.0.0.1:${port}/`;
 
 async function test() {
