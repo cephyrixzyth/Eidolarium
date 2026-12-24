@@ -43,11 +43,11 @@ STUDIO_POLICY = _policy(
     media_src="'self' data: blob: http: https:",
     connect_src="'self' data: blob: http: https: ws: wss:",
 )
-# The sign-in page and the phone remote need none of that, and nothing may frame them.
+# The sign-in page, the phone remote and a client's plan need none of that, and nothing may frame them.
 PLAIN_POLICY = _policy(frame_ancestors="'none'")
 # Where the scripts of a show run (script-sandbox.js): nothing but their own code.
 SCRIPT_POLICY = "default-src 'none'; script-src 'self' 'unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
-PLAIN_PAGES = frozenset(("/login.html", "/control.html", "/stage.html"))
+PLAIN_PAGES = frozenset(("/login.html", "/control.html", "/stage.html", "/plan-view.html"))
 
 
 def page_policy(url_path):

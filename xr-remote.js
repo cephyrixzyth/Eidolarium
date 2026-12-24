@@ -70,6 +70,11 @@ export function remoteWorkspace({ getState, send }) {
         if (point) map('point', { ...point, done: true });
         point = null;
       },
+      // Checked by the studio; what it made shows up in its next state.
+      add(points) {
+        void send({ type: 'mapping', op: 'add', points });
+        return true;
+      },
       output: (by) => map('output', { op: 'output', by }),
       grid: () => map('grid', { op: 'grid' }),
       undo: () => map('undo', { op: 'undo' }),

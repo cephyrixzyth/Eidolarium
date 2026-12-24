@@ -134,6 +134,18 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await sf('group-effect').selectOption('chase');
     await num('opacity').fill('50');
     await num('opacity').press('Enter');
+    // Copies that follow each other: one undo step to make, and one to change all.
+    await sf('array-n').fill('3');
+    await sf('do-array').click();
+    const three = await count();
+    assert.ok(three > 4);
+    assert.ok(await sf('array-set').isVisible());
+    await sf('array-bake').click();
+    assert.ok(!(await sf('array-set').isVisible()));
+    assert.equal(await count(), three);
+    await p.locator('#mapping-undo').click();
+    await p.locator('#mapping-undo').click();
+    assert.equal(await count(), 4);
     // Draw a shape with the pen.
     await sf('draw').click();
     b = await stage();
