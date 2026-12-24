@@ -2335,7 +2335,7 @@ button.secondary {
 .guide-note {
   position: fixed;
   z-index: 31;
-  width: 320px;
+  width: 350px;
   max-width: calc(100vw - 16px);
   padding: 13px 16px;
   border: 1px solid var(--accent);
@@ -2364,6 +2364,49 @@ button.secondary {
 .guide-foot small {
   color: var(--muted);
   margin-right: auto;
+}
+
+.guide-part {
+  display: block;
+  color: var(--accent);
+}
+
+/* Walkthrough window (walkthrough.js) */
+.walkthrough {
+  width: min(600px, calc(100vw - 32px));
+}
+.walkthrough section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.walkthrough section > p {
+  margin: 6px 0 8px;
+}
+.walkthrough svg {
+  width: 15px;
+  height: 15px;
+}
+.walk-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.walk-parts button {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.walk-skip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.walk-skip small {
+  color: var(--muted);
 }
 
 /* Start window (start-window.js) */

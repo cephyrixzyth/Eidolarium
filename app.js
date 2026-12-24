@@ -75,7 +75,8 @@ import { mountVenue } from './venue-page.js';
 import { defaultVenue, usesVenue } from './venue-model.js';
 import { enhanceControls } from './param-controls.js';
 import { createControlHistory, labelOf } from './control-history.js';
-import { createGuide, mountFirstRun } from './first-run.js';
+import { FIRST_RUN_KEY, createGuide, mountFirstRun } from './first-run.js';
+import { mountWalkthrough } from './walkthrough.js';
 import { mountHelpLine } from './help-line.js';
 import { mountStartWindow } from './start-window.js';
 import { STARTERS, blankShow, starterShow } from './starter-shows.js';
@@ -246,6 +247,8 @@ const state = {
   playing: true,
 };
 let account = null; // My shows (account.js), once somebody is signed in
+let accountReady = null;
+const joining = /^#join=/.test(location.hash); // Following somebody's link to a show
 let planUi = null,
   venueUi = null;
 let notesUi = null;
@@ -3390,7 +3393,7 @@ async function openItemLink() {
   }
 }
 // The Start window, the first-run checklist and the tour.
-let startWindow = null, firstRun = null, freshStudio = false;
+let startWindow = null, firstRun = null, walkthrough = null, freshStudio = false;
 function mountStart(revisions, revisionsUi, restoreRevision) {
   const guide = createGuide({
     go(page) {
@@ -3400,6 +3403,18 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
         location.hash = '#' + page;
       });
     },
+    // My shows, and the people in it for an administrator.
+    scenes: Object.fromEntries(['shows', 'people'].map((name) => [name, {
+      dialog: () => account.dialog,
+      open() {
+        account.open();
+        account.showPeople(name === 'people');
+      },
+      close() {
+        account.showPeople(false);
+        account.dialog.close();
+      },
+    }])),
   });
   // The three cues a new studio comes with are not the person's own.
   const givenCues = freshStudio ? JSON.stringify(state.cues) : '';
@@ -3407,10 +3422,12 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
   perf?.onBindings((list) => (boundControls = list.length));
   firstRun = mountFirstRun({
     host: $('first-run-host'),
+    key: personalKey(FIRST_RUN_KEY),
     fresh: freshStudio,
     guide,
     notify,
     openStart: () => startWindow.open('starters'),
+    openTour: () => walkthrough.open(),
     status: () => ({
       audio: $('audio-source').value,
       outputs: projection.getSummary().open + (remote?.getConnectedCount() || 0) + (local?.presenting ? 1 : 0),
@@ -3418,6 +3435,13 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
       cues: JSON.stringify(state.cues) === givenCues ? 0 : state.cues.length,
       mappings: boundControls + (midi?.mappingCount || 0),
     }),
+  });
+  walkthrough = mountWalkthrough({
+    guide,
+    progress: firstRun,
+    notify,
+    name: () => account?.user.name || '',
+    who: () => ({ signedIn: !!account, admin: !!account?.user.admin, owner: !signedInName(), bridge: bridge.available }),
   });
   // The show that makes way is also kept as a checkpoint, so it is under Recent shows.
   const keepCurrent = async () => {
@@ -3434,7 +3458,7 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
     settings,
     revisions,
     notify,
-    guide,
+    openTour: () => walkthrough.open(),
     firstRun,
     showName: () => $('show-name').value.trim() || 'Studio session',
     hasPrevious: () => !$('recover').hidden,
@@ -3480,6 +3504,10 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
   venues.title = 'Start from a mapping for a festival, club, arena, immersive room, stacked cubes or a building front';
   venues.onclick = () => startWindow.open('venues');
   $('mapping-page').querySelector('.mp-layout-fields')?.append(venues);
+}
+async function welcome() {
+  await accountReady; // It differs for an administrator.
+  if (!document.querySelector('dialog[open]') && cueIndex < 0) walkthrough.open({ welcome: true });
 }
 // What the help line knows beyond a control's own label.
 const HELP_KEYS = { '#blackout': 'blackout', '#play': 'togglePlay', '#still': 'still', '#cue-next': 'nextCue', '#cue-cut': 'cutCue', '#cue-back': 'prevCue', '#open-output': 'openOutput' };
@@ -4058,7 +4086,7 @@ function bind() {
     if (file.size > MAX_SHOW) throw new Error('Maximum show file size is 8 MiB.');
     await openShow(await file.text(), rev);
   });
-  void mountAccount({
+  accountReady = mountAccount({
     showText: () => JSON.stringify(showObject()),
     showName: () => $('show-name').value.trim() || 'Studio session',
     async openText(text) {
@@ -5290,8 +5318,11 @@ async function start() {
   if (isLookLink(location.hash)) openLookLink();
   else if (isItemLink(location.hash)) openItemLink();
   // Never over a running show: a crash recovery, a link, a start-up cue or a second tab.
-  if (settings.get('startup.window') === 'always' && !resumed && !link && !boot.safe && cueIndex < 0 && !isLookLink(location.hash) && !isItemLink(location.hash) && !presence.others())
-    startWindow.open();
+  const quietStart = !resumed && !link && !boot.safe && cueIndex < 0 && !isLookLink(location.hash) && !isItemLink(location.hash) && !joining && !presence.others();
+  // The first time somebody is here they are offered the walkthrough. A browser
+  // run by a script has nobody to welcome.
+  if (quietStart && freshStudio && !walkthrough.seen && !navigator.webdriver) void welcome();
+  else if (quietStart && settings.get('startup.window') === 'always') startWindow.open();
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
 }
@@ -5373,6 +5404,7 @@ function quickFindEntries() {
   const actions = KEY_ACTIONS.map(([id, label]) => ({ kind: 'action', label, weight: 1, run: () => local.run(id) }));
   actions.push({ kind: 'action', label: 'Shared library', search: 'community looks shows templates server share download', weight: 1, run: () => setTimeout(() => libraryWindow?.open()) });
   actions.push({ kind: 'action', label: 'Start window', search: 'starter example recent blank show venue layout tour checklist', weight: 1, run: () => setTimeout(() => startWindow?.open()) });
+  actions.push({ kind: 'action', label: 'Walkthrough', search: 'tour tutorial guide help welcome administrator', weight: 1, run: () => setTimeout(() => walkthrough?.open()) });
   const settingsRows = SETTING_SECTIONS.flatMap((section) =>
     section.items
       .filter((item) => item.type !== 'hidden')
