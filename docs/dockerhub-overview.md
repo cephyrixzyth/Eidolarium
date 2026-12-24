@@ -9,7 +9,7 @@ Eidolarium is a browser studio for audio-reactive visuals, live cue lists and pr
 ## Quick start
 
 ```sh
-docker run -d --name eidolarium --restart unless-stopped -p 4863:4863 cephyrixzyth/eidolarium:0.5.0
+docker run -d --name eidolarium --restart unless-stopped -p 4863:4863 cephyrixzyth/eidolarium:0.6.0
 ```
 
 Open `http://SERVER:4863/` from your workstation. In Unraid, use bridge networking and map host TCP port 4863 to container TCP port 4863. Export shows with their media for backups. Browser storage is scoped to the address, port, and protocol you use to open the studio.
@@ -31,6 +31,6 @@ Run the workstation launcher from the portable download for hardware bridge feat
 
 ## Tags
 
-`latest` is the newest release. Pin a version such as `0.5.0` for repeatable installs. The same images are on `ghcr.io/cephyrixzyth/eidolarium`.
+`latest` is the newest release. Pin a version such as `0.6.0` for repeatable installs. The same images are on `ghcr.io/cephyrixzyth/eidolarium`.
 
 [Docker and Unraid guide](https://github.com/cephyrixzyth/Eidolarium/blob/main/docs/docker-unraid.md) · [Release notes and portable download](https://github.com/cephyrixzyth/Eidolarium/releases/latest) · [Source](https://github.com/cephyrixzyth/Eidolarium) · [MIT license](https://github.com/cephyrixzyth/Eidolarium/blob/main/LICENSE) · [Report an issue](https://github.com/cephyrixzyth/Eidolarium/issues)
