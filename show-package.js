@@ -136,13 +136,19 @@ export async function readZip(file, { inflate = false } = {}) {
     const name = dec.decode(new Uint8Array(dir.buffer, p + 46, nameLen));
     p += 46 + nameLen + extraLen + commentLen;
     if (method !== 0 && !(inflate && method === 8)) throw new Error('This package was re-compressed. Export it again from Eidolarium.');
+    out.push({ name, method, size, local });
+  }
+  const read = async ({ name, method, size, local }) => {
     const head = new DataView(await file.slice(local, local + 30).arrayBuffer());
     if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) throw new Error('The show package is damaged.');
     const start = local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
     const stored = file.slice(start, start + size);
-    out.push({ name, blob: method === 8 ? await new Response(stored.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : stored });
-  }
-  return out;
+    return { name, blob: method === 8 ? await new Response(stored.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : stored };
+  };
+  // Each small read waits for the disk and the browser, so they go in batches.
+  const entries = [];
+  for (let i = 0; i < out.length; i += 64) entries.push(...(await Promise.all(out.slice(i, i + 64).map(read))));
+  return entries;
 }
 
 /**
@@ -172,8 +178,12 @@ export async function packShow(showText, hashes, getRecord) {
 /**
  * Unpack a show package. Each clip is handed to `storeClip(file, hash)`, which
  * verifies its content against the hash. Returns { showText, clips, failed }.
+ *
+ * Several clips are stored at once, since most of the time goes on waiting. When the
+ * show is accepted, `onArriving(first, count)` gets a function that stores one clip
+ * ahead of the others: it resolves to true once the clip is there, false if it never is.
  */
-export async function unpackShow(file, storeClip, { acceptShow, isCurrent = () => true } = {}) {
+export async function unpackShow(file, storeClip, { acceptShow, onArriving, isCurrent = () => true, atOnce = 6 } = {}) {
   const entries = await readZip(file);
   const show = entries.find((e) => e.name === PACKAGE_SHOW) || entries.find((e) => e.name === OLD_PACKAGE_SHOW);
   if (!show) throw new Error('This package has no show file in it.');
@@ -182,28 +192,48 @@ export async function unpackShow(file, storeClip, { acceptShow, isCurrent = () =
   const showText = await show.blob.text();
   if (!isCurrent() || (acceptShow && !(await acceptShow(showText)))) return null;
   const meta = new Map();
-  for (const e of entries) {
-    const m = /^clips\/([0-9a-f]{64})\.json$/.exec(e.name);
-    if (m) {
+  await Promise.all(
+    entries.map(async (e) => {
+      const m = /^clips\/([0-9a-f]{64})\.json$/.exec(e.name);
+      if (!m) return;
       try {
         meta.set(m[1], JSON.parse(await e.blob.text()));
       } catch {}
-    }
-  }
+    }),
+  );
   let clips = 0;
   const failed = [];
-  for (const e of entries) {
-    if (!isCurrent()) break;
-    const m = /^clips\/([0-9a-f]{64})\.(?!json$)\w+$/.exec(e.name);
+  const jobs = new Map();
+  for (const { name, blob } of entries) {
+    const m = /^clips\/([0-9a-f]{64})\.(?!json$)\w+$/.exec(name);
     if (!m) continue;
-    const info = meta.get(m[1]) || {};
-    const clip = new File([e.blob], String(info.name || 'Video').slice(0, 128), { type: info.type || '' });
-    try {
-      await storeClip(clip, m[1]);
-      clips++;
-    } catch (err) {
-      failed.push((info.name || m[1].slice(0, 8)) + ': ' + err.message);
-    }
+    const job = { hash: m[1], blob };
+    job.done = new Promise((resolve) => (job.finish = resolve));
+    jobs.set(m[1], job);
   }
+  const queue = [...jobs.values()];
+  onArriving?.((hash) => {
+    const job = jobs.get(hash),
+      at = queue.indexOf(job);
+    if (at > 0) queue.unshift(...queue.splice(at, 1));
+    return job ? job.done : Promise.resolve(false);
+  }, queue.length);
+  const work = async () => {
+    for (let job; isCurrent() && (job = queue.shift()); ) {
+      const info = meta.get(job.hash) || {};
+      try {
+        const clip = new File([job.blob], String(info.name || 'Video').slice(0, 128), { type: info.type || '' });
+        await storeClip(clip, job.hash);
+        clips++;
+        job.finish(true);
+      } catch (err) {
+        failed.push((info.name || job.hash.slice(0, 8)) + ': ' + err.message);
+        job.finish(false);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(atOnce, queue.length) }, work));
+  // Left over when another show was opened meanwhile.
+  for (const job of queue) job.finish(false);
   return { showText, clips, failed };
 }

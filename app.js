@@ -48,9 +48,11 @@ import { cleanSend, createRehearsal, followTarget, midiBytes, oscArgs, parseSend
 import { defaultNetworkSettings } from './network-stream.js';
 import {
   addClipReferences,
+  clipsArriving,
   collectHashes,
   getClipRecord,
   onClipServerError,
+  onClipStored,
   scheduleClipGarbageCollection,
   openClip,
   prepareClip,
@@ -1306,10 +1308,15 @@ async function followLink(link) {
 async function openPackage(file, rev) {
   notify('Opening the show package…');
   const isCurrent = () => rev === showRevision;
+  let arrived = null;
   const result = await unpackShow(file, (clip, hash) => storeMedia(clip, hash, { isCurrent }), {
     acceptShow: (text) => openShow(text, rev),
     isCurrent,
-  });
+    onArriving(first, count) {
+      arrived = clipsArriving(first);
+      if (count > 1) notify('Opened ' + $('show-name').value + '. Storing its ' + count + ' clips; you can already use them.');
+    },
+  }).finally(() => arrived?.());
   if (result && isCurrent()) {
     const { clips, failed } = result;
     notify(
@@ -4925,6 +4932,7 @@ async function start() {
       fit: settings.get('defaults.clipFit'),
       end: settings.get('defaults.clipEnd'),
     }),
+    onStored: onClipStored,
     async poster(asset) {
       const source = await prepareClip(asset);
       return source?.poster ? source.poster.toDataURL('image/jpeg', 0.7) : '';
