@@ -836,8 +836,10 @@ export function createPerformance({
   const probe = document.createElement('canvas');
   probe.width = 32;
   probe.height = 18;
-  // GPU canvas: the browser scales on the GPU and reads back only 32 × 18 pixels.
-  const probeCtx = probe.getContext('2d');
+  // The browser scales on the graphics card and reads back only 32 × 18 pixels. Left
+  // unset, willReadFrequently lets Chrome take this canvas off the card after a few
+  // reads, and each one then fetches the whole program: 50 ms instead of 5 at 3840 × 1080.
+  const probeCtx = probe.getContext('2d', { willReadFrequently: false });
   const held = document.createElement('canvas');
   const heldCtx = held.getContext('2d', { alpha: false });
   let limited = 0;

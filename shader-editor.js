@@ -14,6 +14,7 @@ const WORDS = (
   'eidolariumAudio eidolariumBeat eidolariumControls eidolariumSpectrum eidolariumSpectrumHistory'
 ).split(' ');
 export const TYPE_DELAY = 350;
+const TYPE_MS = 28; // Between two letters of code that types itself.
 
 /** [{ line, text }] from a WebGL compiler log; line is 0 when it names none. */
 export function problems(log) {
@@ -266,19 +267,25 @@ export function mountShaderEditor(area, { apply, canvas }) {
       return;
     }
     // A few letters at a time; each step is short enough to follow on a screen.
-    let n = 0;
+    let n = 0,
+      steps = 0;
+    const began = performance.now();
     insert.textContent = 'Stop';
     typing = setInterval(() => {
-      const step = text[n] === ' ' ? /^ +/.exec(text.slice(n))[0].length : 1;
-      replace(at + n, at + n, text.slice(n, n + step));
-      n += step;
+      // Kept to the clock: where drawing holds the page up, several letters come at once.
+      const from = n;
+      do {
+        n += text[n] === ' ' ? /^ +/.exec(text.slice(n))[0].length : 1;
+        steps++;
+      } while (n < text.length && steps < (performance.now() - began) / TYPE_MS);
+      replace(at + from, at + from, text.slice(from, n));
       area.setSelectionRange(at + n, at + n);
       show();
       if (n >= text.length) {
         stopTyping();
         applyNow();
       }
-    }, 28);
+    }, TYPE_MS);
   });
   function problem(message) {
     if (released) return;
