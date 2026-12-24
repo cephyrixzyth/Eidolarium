@@ -1,47 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import { createFrameClock } from '../frame-clock.js';
 
-test('a hidden studio gets its next frame only after the last one is done', async (t) => {
-  let source, timer, made;
-  const saved = { Worker: globalThis.Worker, create: URL.createObjectURL };
-  t.after(() => {
-    globalThis.Worker = saved.Worker;
-    URL.createObjectURL = saved.create;
-  });
-  URL.createObjectURL = (blob) => ((source = blob.text()), 'blob:test');
-  const asked = [];
+test('a hidden studio asks for the next frame only when the last one is drawn', async () => {
+  let made = null;
+  const real = globalThis.Worker;
+  let source;
+  const createObjectURL = URL.createObjectURL;
+  URL.createObjectURL = (blob) => ((source = blob.text()), 'blob:clock');
   globalThis.Worker = class {
     constructor() {
       made = this;
-      this.queue = [];
+      this.sent = [];
     }
-    postMessage(data) {
-      this.scope ? this.scope.onmessage({ data }) : this.queue.push(data);
+    postMessage(m) {
+      this.sent.push(m);
     }
-    async run() {
-      this.scope = vm.createContext({ postMessage: (m) => asked.push(m), setInterval: (f) => ((timer = f), 1), clearInterval: () => (timer = null) });
-      vm.runInContext(await source, this.scope);
-      this.queue.forEach((data) => this.scope.onmessage({ data }));
-    }
+    terminate() {}
   };
-  let ticks = 0, broken = false;
-  const doc = { hidden: true, addEventListener() {}, removeEventListener() {} };
-  const clock = createFrameClock(() => {
-    ticks++;
-    if (broken) throw new Error('broken frame');
-  }, { doc });
-  clock.start();
-  await made.run();
-  for (let i = 0; i < 5; i++) timer();
-  assert.equal(asked.length, 1, 'a slow frame does not make a queue');
-  made.onmessage();
-  assert.equal(ticks, 1);
-  timer();
-  assert.equal(asked.length, 2);
-  broken = true;
-  assert.throws(() => made.onmessage(), /broken frame/);
-  timer();
-  assert.equal(asked.length, 3, 'a frame that failed does not stop the clock');
+  try {
+    const doc = Object.assign(new EventTarget(), { hidden: true });
+    let ticks = 0;
+    const clock = createFrameClock(() => {
+      ticks++;
+      if (ticks === 2) throw new Error('a bad frame');
+    }, { doc });
+    globalThis.cancelAnimationFrame ??= () => {};
+    clock.start();
+    const before = made.sent.length;
+    made.onmessage();
+    assert.equal(made.sent.length, before + 1, 'says that it was drawn');
+    assert.throws(() => made.onmessage());
+    assert.equal(made.sent.length, before + 2, 'also after a frame that failed');
+
+    // The worker's own side, with a timer that is run by hand.
+    let due = null, asked = 0;
+    const self = new Function('postMessage', 'setInterval', 'clearInterval', 'let onmessage;' + (await source) + ';return onmessage')(() => asked++, (fn) => ((due = fn), 1), () => {});
+    self({ data: 60 });
+    for (let i = 0; i < 5; i++) due();
+    assert.equal(asked, 1, 'a slow page is not asked again');
+    self({ data: made.sent.at(-1) });
+    due();
+    assert.equal(asked, 2);
+  } finally {
+    globalThis.Worker = real;
+    URL.createObjectURL = createObjectURL;
+  }
 });

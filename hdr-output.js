@@ -49,6 +49,7 @@ export function setHdr(next, onNote) {
   if (options.on) return;
   told = '';
   losses = 0;
+  flat = false;
   if (gpu === 'none') gpu = null;
   for (const canvas of [...layers.keys()]) dropHdr(canvas);
 }
@@ -86,9 +87,11 @@ async function start() {
   }
 }
 
+let flat = false;
 function layerFor(canvas) {
   const existing = layers.get(canvas);
   if (existing) return existing;
+  if (flat) return null;
   const over = canvas.ownerDocument.createElement('canvas');
   over.className = 'hdr-layer';
   over.setAttribute('aria-hidden', 'true');
@@ -96,7 +99,10 @@ function layerFor(canvas) {
   if (!context) return null;
   context.configure({ device: gpu.device, format: 'rgba16float', alphaMode: 'opaque', toneMapping: { mode: 'extended' } });
   // Older browsers take the setting without a word and show plain white.
-  if (context.getConfiguration && context.getConfiguration()?.toneMapping?.mode !== 'extended') return null;
+  if (context.getConfiguration && context.getConfiguration()?.toneMapping?.mode !== 'extended') {
+    flat = true; // Not asked again for every frame.
+    return null;
+  }
   const uniform = gpu.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const layer = { canvas: over, context, uniform, picture: null, group: null, how: '' };
   canvas.after(over);

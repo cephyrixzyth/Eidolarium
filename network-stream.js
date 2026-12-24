@@ -204,7 +204,7 @@ export function describeReport(d) {
 
 // A route with a dense mesh, a LUT and a mask picture is too large for one
 // data channel message, so it travels in numbered parts.
-export const MAX_ROUTE = 2000000;
+export const MAX_ROUTE = 8000000;
 const PART = 15000;
 export function splitMessage(text, id) {
   if (text.length <= PART) return [text];

@@ -292,7 +292,7 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     devicesSection.hidden = !devicesSection.hidden;
     if (!devicesSection.hidden) refreshDevices();
   };
-  const peopleToggle = user.admin ? el('button', { type: 'button' }, 'Manage people' + (status.waiting ? ' (' + status.waiting + ' waiting)' : '')) : null;
+  const peopleToggle = user.admin ? el('button', { id: 'account-people-toggle', type: 'button' }, 'Manage people' + (status.waiting ? ' (' + status.waiting + ' waiting)' : '')) : null;
   if (peopleToggle)
     peopleToggle.onclick = () => {
       peopleSection.hidden = !peopleSection.hidden;
@@ -544,11 +544,17 @@ export async function mountAccount({ showText, showName, openText, notify, legac
     if (text && (await openText(text))) dialog.close();
   };
 
-  openButton.onclick = () => {
+  const open = () => {
+    if (dialog.open) return;
     say('');
     refresh();
     dialog.showModal();
   };
+  openButton.onclick = open;
+  // For the walkthrough: shows or puts away the people, for an administrator.
+  function showPeople(on) {
+    if (peopleToggle && peopleSection.hidden === on) peopleToggle.onclick();
+  }
   // A link somebody sent to a show they share.
   async function followJoinLink() {
     const id = Number(/^#join=(\d{1,15})$/.exec(location.hash)?.[1] || 0);
@@ -563,5 +569,5 @@ export async function mountAccount({ showText, showName, openText, notify, legac
   }
   addEventListener('hashchange', () => followJoinLink().catch((e) => say(e.message, true)));
   followJoinLink().catch((e) => say(e.message, true));
-  return { dialog, refresh, save, user, live, sync };
+  return { dialog, open, showPeople, refresh, save, user, live, sync };
 }
