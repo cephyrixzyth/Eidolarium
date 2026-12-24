@@ -3,7 +3,11 @@
 // another window, or covered by a full-screen projector window on the same
 // display), animation frames stop, so a worker timer takes over: projector
 // windows, recording and network outputs keep receiving frames.
-const WORKER = `let timer=0;onmessage=(e)=>{clearInterval(timer);if(e.data>0)timer=setInterval(()=>postMessage(0),1000/e.data)}`;
+// The worker waits for each frame to be drawn before it asks for the next. Frames
+// that take longer than their turn would otherwise pile up, and the page would
+// answer nothing else while it is hidden.
+const DRAWN = -1;
+const WORKER = `let timer=0,waiting=false;onmessage=(e)=>{waiting=false;if(e.data===${DRAWN})return;clearInterval(timer);if(e.data>0)timer=setInterval(()=>{if(!waiting){waiting=true;postMessage(0)}},1000/e.data)}`;
 
 export function createFrameClock(tick, { hiddenFps = 60, doc = globalThis.document, enabled = () => true } = {}) {
   let running = false,
@@ -28,10 +32,14 @@ export function createFrameClock(tick, { hiddenFps = 60, doc = globalThis.docume
         url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
         worker = new Worker(url);
         worker.onmessage = () => {
-          if (!running || !doc.hidden || !enabled()) return;
-          hiddenTicks++;
-          last = performance.now();
-          tick(performance.now());
+          try {
+            if (!running || !doc.hidden || !enabled()) return;
+            hiddenTicks++;
+            last = performance.now();
+            tick(performance.now());
+          } finally {
+            worker?.postMessage(DRAWN);
+          }
         };
       }
       worker.postMessage(hiddenFps);
