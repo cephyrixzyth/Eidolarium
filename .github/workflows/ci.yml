@@ -101,7 +101,7 @@ jobs:
             timeline-smoke lights-smoke desk-smoke overlays-smoke ai-smoke shader-editor-smoke shapes-smoke
             scripts-smoke patch-smoke camera-data-smoke media-search-smoke milk-mashup-smoke
             ai-pictures-smoke installs-smoke streaming-smoke linked-studios-smoke exports-smoke venue-smoke
-            start-smoke nested-timelines-smoke live-show-smoke library-smoke
+            start-smoke walkthrough-smoke nested-timelines-smoke live-show-smoke library-smoke
             hardware-smoke laser-smoke depth-sensor-smoke usb-inputs-smoke output-cues-smoke
             models-pages-smoke ai-video-smoke hdr-smoke xr-room-smoke xr-remote-smoke updates-smoke machine-edit-smoke
           )
