@@ -187,6 +187,18 @@ async function serve(...args) {
     titles = await walk(page, 'user');
     assert.ok(titles.includes('My shows') && titles.includes('Your account'));
     assert.equal(titles.length, 34);
+
+    // In another browser their show follows them, and nobody welcomes them again.
+    const copied = page.waitForResponse((r) => r.url().endsWith('/account/draft') && r.request().method() === 'POST' && r.ok(), { timeout: 30000 });
+    await page.locator('#show-name').fill('Guest night');
+    await page.locator('#show-name').press('Tab');
+    await copied;
+    await page.context().close();
+    page = await visitor();
+    await signIn(page, secured, 'guest', 'guest password');
+    await page.waitForFunction(() => document.getElementById('show-name').value === 'Guest night');
+    await page.waitForTimeout(800);
+    assert.equal(await welcome(page).isVisible(), false);
     await page.context().close();
 
     assert.deepEqual(errors, []);

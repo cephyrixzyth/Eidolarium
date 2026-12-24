@@ -247,7 +247,7 @@ const state = {
   playing: true,
 };
 let account = null; // My shows (account.js), once somebody is signed in
-let accountReady = null;
+let accountReady = Promise.resolve(null);
 const joining = /^#join=/.test(location.hash); // Following somebody's link to a show
 let planUi = null,
   venueUi = null;
@@ -1112,6 +1112,7 @@ function persist(options, { quiet = false } = {}) {
   if (!projection) return 'failed';
   const failed = () => {
     titleStatus.set('failed');
+    account?.sync.changed();
     if (!quiet && !storageWarning) {
       notify('Local storage is full or unavailable. Export the show to keep these changes.');
       storageWarning = true;
@@ -1130,6 +1131,7 @@ function persist(options, { quiet = false } = {}) {
     if (result !== 'clean') {
       savedElsewhereNoted = false;
       syncRecovery();
+      account?.sync.changed();
     }
     return result;
   };
@@ -3505,9 +3507,12 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
   venues.onclick = () => startWindow.open('venues');
   $('mapping-page').querySelector('.mp-layout-fields')?.append(venues);
 }
-async function welcome() {
-  await accountReady; // It differs for an administrator.
-  if (!document.querySelector('dialog[open]') && cueIndex < 0) walkthrough.open({ welcome: true });
+// Waits for the account: the welcome differs for an administrator, and somebody
+// whose show just came over from another browser is not new here.
+async function welcome(accountShow) {
+  const before = showRevision;
+  await accountShow;
+  if (showRevision === before && !document.getElementById('work-sync-bar') && !document.querySelector('dialog[open]') && cueIndex < 0) walkthrough.open({ welcome: true });
 }
 // What the help line knows beyond a control's own label.
 const HELP_KEYS = { '#blackout': 'blackout', '#play': 'togglePlay', '#still': 'still', '#cue-next': 'nextCue', '#cue-cut': 'cutCue', '#cue-back': 'prevCue', '#open-output': 'openOutput' };
@@ -4106,6 +4111,19 @@ function bind() {
       } catch {
         return null;
       }
+    },
+    working: {
+      key: storageKey,
+      // When browser storage is full, the account still gets the show.
+      savedText: () => (titleStatus.status === 'failed' ? JSON.stringify(showObject()) : autosave.saved),
+      async open(text) {
+        try {
+          return await openShow(text, ++showRevision);
+        } catch (e) {
+          notify('The show from your account could not be opened. ' + e.message);
+          return false;
+        }
+      },
     },
     live: { show: showObject, take: takeShared, uploading, announce, playMidi: (bytes) => midi?.replay(bytes) },
   }).then((mounted) => (account = mounted));
@@ -5314,6 +5332,8 @@ async function start() {
     pop.id = 'cue-popout';
     cuePanel.querySelector('.panel-title').append(pop);
   }
+  // A show opened by a link is not this person's work, so it is not copied either.
+  const accountShow = link || boot.safe ? accountReady : accountReady.then(() => account?.sync.start({ mayOpen: !resumed && cueIndex < 0 && !presence.others() }));
   if (link) await followLink(link).catch((e) => notify('The link could not be followed. ' + e.message));
   if (isLookLink(location.hash)) openLookLink();
   else if (isItemLink(location.hash)) openItemLink();
@@ -5321,7 +5341,7 @@ async function start() {
   const quietStart = !resumed && !link && !boot.safe && cueIndex < 0 && !isLookLink(location.hash) && !isItemLink(location.hash) && !joining && !presence.others();
   // The first time somebody is here they are offered the walkthrough. A browser
   // run by a script has nobody to welcome.
-  if (quietStart && freshStudio && !walkthrough.seen && !navigator.webdriver) void welcome();
+  if (quietStart && freshStudio && !walkthrough.seen && !navigator.webdriver) void welcome(accountShow);
   else if (quietStart && settings.get('startup.window') === 'always') startWindow.open();
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';

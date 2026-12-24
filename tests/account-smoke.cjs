@@ -18,7 +18,7 @@ async function test() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'eidolarium-accounts-'));
   const server = spawn(python, ['launch.py', '--web-only', '--no-browser', '--accounts', '--port', String(port)], {
     cwd: root,
-    env: { ...process.env, EIDOLARIUM_DATA: data, EIDOLARIUM_ADMIN_USER: 'admin', EIDOLARIUM_ADMIN_PASSWORD: 'admin password' },
+    env: { ...process.env, EIDOLARIUM_DATA: data, EIDOLARIUM_ADMIN_USER: 'admin', EIDOLARIUM_ADMIN_PASSWORD: 'admin password', EIDOLARIUM_SIGNUP: 'approve' },
   });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('server did not start')), 15000);
@@ -63,6 +63,38 @@ async function test() {
     await page.waitForFunction(() => document.getElementById('show-name').value === 'Account night');
     assert.equal(await page.locator('#account-dialog').evaluate((d) => d.open), false);
 
+    // The show being worked on follows to another browser. When both change it, the
+    // person chooses.
+    const version = () => page.evaluate(() => fetch('/account/draft').then((r) => r.json()));
+    const until = async (name) => {
+      for (let i = 0; i < 100 && (await version()).name !== name; i++) await page.waitForTimeout(200);
+      assert.equal((await version()).name, name);
+    };
+    await page.locator('#show-name').fill('Work in progress');
+    await page.locator('#show-name').blur();
+    await until('Work in progress');
+    const laptop = await browser.newContext({ viewport: { width: 1200, height: 840 } });
+    const second = await laptop.newPage();
+    second.on('pageerror', (e) => errors.push('second: ' + e.message));
+    await second.goto(url + '#stage');
+    await second.fill('#username', 'admin');
+    await second.fill('#password', 'admin password');
+    await second.click('#submit');
+    await waitForStudio(second);
+    await second.waitForFunction(() => document.getElementById('show-name').value === 'Work in progress');
+    await second.locator('#show-name').fill('From the laptop');
+    await second.locator('#show-name').blur();
+    await until('From the laptop');
+    await page.locator('#show-name').fill('From the desk');
+    await page.locator('#show-name').blur();
+    await page.waitForSelector('#work-sync-bar');
+    if (process.env.EIDOLARIUM_SHOTS) await page.screenshot({ path: process.env.EIDOLARIUM_SHOTS + '/work-sync.png' });
+    await page.getByRole('button', { name: 'Open that one' }).click();
+    await page.waitForFunction(() => document.getElementById('show-name').value === 'From the laptop');
+    await page.waitForSelector('#work-sync-bar', { state: 'detached' });
+    await second.evaluate(() => fetch('/account/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Eidolarium-Account': '1' }, body: '{}' }));
+    await laptop.close();
+
     // The in-browser copy is kept under this person's own key.
     const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('eidolarium.show.v1')));
     assert.ok(keys.includes('eidolarium.show.v1@admin'), keys.join(', '));
@@ -106,6 +138,35 @@ async function test() {
     await page.click('#account-shows');
     await page.waitForSelector('.account-empty');
     assert.equal(await page.getByRole('button', { name: 'Manage people' }).count(), 0);
+
+    // Somebody makes their own account, waits, and gets in once the administrator says so.
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.waitForURL(/login\.html/);
+    await page.click('#join');
+    if (process.env.EIDOLARIUM_SHOTS) await page.screenshot({ path: process.env.EIDOLARIUM_SHOTS + '/signup.png' });
+    await page.fill('#username', 'walkin');
+    await page.fill('#password', 'walkin password');
+    await page.fill('#confirm', 'walkin password');
+    await page.click('#submit');
+    await page.waitForFunction(() => document.getElementById('done').textContent.includes('administrator'));
+    const enter = async (name, password) => {
+      await page.fill('#username', name);
+      await page.fill('#password', password);
+      await page.click('#submit');
+    };
+    await enter('walkin', 'walkin password');
+    await page.waitForFunction(() => document.getElementById('error').textContent.includes('let you in'));
+    await enter('admin', 'admin password');
+    await waitForStudio(page);
+    await page.click('#account-shows');
+    await page.getByRole('button', { name: 'Manage people (1 waiting)' }).click();
+    await page.getByRole('button', { name: 'Let in' }).click();
+    await page.getByRole('button', { name: 'Manage people', exact: true }).waitFor();
+    if (process.env.EIDOLARIUM_SHOTS) await page.screenshot({ path: process.env.EIDOLARIUM_SHOTS + '/people.png' });
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.waitForURL(/login\.html/);
+    await enter('walkin', 'walkin password');
+    await waitForStudio(page);
 
     assert.deepEqual(errors, []);
     console.log('account-smoke: ok');

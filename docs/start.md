@@ -6,7 +6,7 @@
 
 ## Walkthrough
 
-The first time you open the studio it offers to show you round. Press **Skip the walkthrough** if you would rather look for yourself; it does not ask again in that browser. With sign-in on, each person is asked once.
+The first time you open the studio it offers to show you round. Press **Skip the walkthrough** if you would rather look for yourself; it does not ask again in that browser. With sign-in on, each person is asked for themselves, and not again in another browser once their show follows them there.
 
 - **Show me the studio** goes through every page: finding your way, the Live stage, making looks, building a show, getting it on the screens, keeping your work, and settings and help. People who are signed in also see **My shows**, sharing and their account.
 - **Show me how to run the server** is for administrators: adding people, versions and updates, connections, and backups. Without sign-in it is called **Show me how to look after this computer** and is there for everybody.
