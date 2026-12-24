@@ -198,10 +198,10 @@ class Editing(unittest.TestCase):
         self.assertEqual(self.ask(1, "machine-link/clip?hash=%s&at=49000&n=5000" % digest_of(data))[1], data[49000:])
         self.stage.set_state({"scene": "Prism", "cueIndex": 1})
         self.assertEqual(self.ask(1, "machine-link/state")[1]["scene"], "Prism")
-        self.assertEqual(self.stage.info()["remoteClients"], 0)
+        self.assertEqual(self.stage.info()["previewWanted"], False)
         self.stage.set_preview(b"\xff\xd8jpeg")
         self.assertEqual(self.ask(1, "machine-link/preview")[1], b"\xff\xd8jpeg")
-        self.assertEqual(self.stage.info()["remoteClients"], 1)
+        self.assertEqual(self.stage.info()["previewWanted"], True)
         self.assertEqual(self.ask(1, "machine-link/command", {"type": "cue", "index": 1})[0], 200)
 
 

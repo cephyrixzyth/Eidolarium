@@ -64,18 +64,27 @@ export function createHelios({ usb = globalThis.navigator?.usb, onStop = () => {
     async arm(options) {
       if (!usb) throw new Error('This browser cannot use USB devices. Open the studio in Chrome or Edge on a computer.');
       await stop();
+      // A stop from here on, even before there is a device to stop, ends this arming.
+      const mine = turn;
       const known = (await usb.getDevices()).find((d) => d.vendorId === FILTER.vendorId && d.productId === FILTER.productId);
       const next = known || (await usb.requestDevice({ filters: [FILTER] }));
+      const wanted = () => {
+        if (mine !== turn) throw Object.assign(new Error('Stopped before the laser was armed.'), { name: 'AbortError' });
+      };
+      wanted();
       await next.open();
       try {
         if (!next.configuration) await next.selectConfiguration(1);
         await next.claimInterface(0);
         await next.selectAlternateInterface(0, 1);
+        wanted();
         device = next;
         await command(SDK, 6);
+        wanted();
         await command(SHUTTER, 1);
+        wanted();
       } catch (e) {
-        device = null;
+        if (device === next) device = null;
         await next.close().catch(() => {});
         throw e;
       }

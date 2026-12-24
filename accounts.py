@@ -564,10 +564,9 @@ class AccountStore:
             raise AccountError("That show is not saved in your account.", 404)
         return rows[0][0]
 
-    def save_show(self, user, name, text, overwrite=False, live=False):
-        """`live` is set when the people editing a show together save it."""
+    def save_show(self, user, name, text, overwrite=False):
         name = valid_show(name, text)
-        if overwrite and not live:
+        if overwrite:
             for (show_id,) in self._q("SELECT id FROM shows WHERE user_id = ? AND name = ?", (user["id"], name)):
                 self.shares.refuse_live(show_id)
         with self.lock:
@@ -579,14 +578,38 @@ class AccountStore:
                                            (user["id"],)).fetchone()
             if not existing and count >= MAX_SHOWS:
                 raise AccountError("Your account holds %d shows already. Delete some first." % MAX_SHOWS, 413)
-            if total - (existing[1] if existing else 0) + len(text) > MAX_USER_BYTES:
-                raise AccountError("Your account is full. Delete some shows first.", 413)
+            self._room_for(total - (existing[1] if existing else 0) + len(text))
             now = self.now()
             if existing:
                 self.db.execute("UPDATE shows SET body = ?, updated = ?, name = ? WHERE id = ?", (text, now, name, existing[0]))
             else:
                 self.db.execute("INSERT INTO shows (user_id, name, body, updated) VALUES (?, ?, ?, ?)",
                                 (user["id"], name, text, now))
+        return {"name": name, "updated": now, "bytes": len(text)}
+
+    @staticmethod
+    def _room_for(total):
+        if total > MAX_USER_BYTES:
+            raise AccountError("Your account is full. Delete some shows first.", 413)
+
+    def replace_show(self, show_id, text, base=None):
+        """Saves over a show that is there, for the people it is shared with. Unlike save_show it never
+        brings a deleted show back. With `base`, only when nobody saved it since that time."""
+        rows = self._q("SELECT name FROM shows WHERE id = ?", (show_id,))
+        if rows:
+            valid_show(rows[0][0], text)
+        with self.lock:
+            row = self.db.execute("SELECT user_id, name, LENGTH(body), updated FROM shows WHERE id = ?", (show_id,)).fetchone()
+            if not row:
+                raise AccountError("That show was deleted.", 404)
+            owner, name, size, updated = row
+            if base is not None and (isinstance(base, bool) or not isinstance(base, (int, float)) or not abs(base - updated) <= 1e-3):
+                raise AccountError("“%s” was saved by somebody else after you opened it. Open it again, or save yours under another name."
+                                   % name, 409)
+            total = self.db.execute("SELECT SUM(LENGTH(body)) FROM shows WHERE user_id = ?", (owner,)).fetchone()[0]
+            self._room_for(total - size + len(text))
+            now = max(self.now(), updated + 0.002)  # so every save has a time of its own
+            self.db.execute("UPDATE shows SET body = ?, updated = ? WHERE id = ?", (text, now, show_id))
         return {"name": name, "updated": now, "bytes": len(text)}
 
     def delete_show(self, user, name):
