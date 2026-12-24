@@ -1,8 +1,19 @@
 # Start here
 
-**Start** in the sidebar opens a window with everything you need to begin: starter shows, example shows, recent shows, venue layouts, a tour and a checklist. Tick *Show this window when the studio opens* to see it every time (*Settings → Startup → Show the Start window*). It stays away after a crash, from a link, in a second tab, or when the show starts by itself.
+**Start** in the sidebar opens a window with everything you need to begin: starter shows, example shows, recent shows, venue layouts, a walkthrough and a checklist. Tick *Show this window when the studio opens* to see it every time (*Settings → Startup → Show the Start window*). It stays away after a crash, from a link, in a second tab, or when the show starts by itself.
 
 ![The Start window with starter shows, example shows and venue layouts](start-window.webp)
+
+## Walkthrough
+
+The first time you open the studio it offers to show you round. Press **Skip the walkthrough** if you would rather look for yourself; it does not ask again in that browser. With sign-in on, each person is asked for themselves, and not again in another browser once their show follows them there.
+
+- **Show me the studio** goes through every page: finding your way, the Live stage, making looks, building a show, getting it on the screens, keeping your work, and settings and help. People who are signed in also see **My shows**, sharing and their account.
+- **Show me how to run the server** is for administrators: adding people, versions and updates, connections, and backups. Without sign-in it is called **Show me how to look after this computer** and is there for everybody.
+
+Notes point at one thing at a time. You can use the studio while a note is open, and the walkthrough itself changes nothing in your show. **Skip part** goes on to the next part, and **End tour** or Esc stops. In the Simple view, stops that are hidden there are left out.
+
+Open it again with **Start > Walkthrough…** or from Quick find. There you can carry on where you stopped, or begin at any one part. It is not offered after a crash, from a link, in a second tab, when the show starts by itself, or in a browser that already has a show.
 
 ## Starter shows
 
@@ -44,7 +55,7 @@ They are starting points, not measurements. A layout replaces the current mappin
 
 A new studio shows five steps above the Live stage: pick what it listens to, open an output, align a projector, add three cues and map a controller. Click a step to be taken to it. A step ticks itself when the studio sees it done. *Hide* puts the list away; it stays under **Start**.
 
-**Start the tour** walks through the pages in nine short notes. You can use the studio while a note is open. Esc ends it.
+**Take the tour** opens the [walkthrough](#walkthrough).
 
 ## Help while you work
 

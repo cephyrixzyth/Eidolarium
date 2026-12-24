@@ -1,7 +1,7 @@
 // The Start window: carry on with a recent show, or begin from a starter, an
 // example, a blank show or a venue layout.
 import { icon } from './icons.js';
-import { STEPS, TOUR } from './first-run.js';
+import { STEPS } from './first-run.js';
 import { EXAMPLES, STARTERS, recentShows } from './starter-shows.js';
 import { VENUE_TEMPLATES, templateSketch } from './venue-templates.js';
 
@@ -35,7 +35,7 @@ function sketch(id) {
 
 // actions: { library, blank, starter(id), example(id), recent(id), venue(id), openFile, restorePrevious }
 // Each returns true (or a promise of it) when the window can close.
-export function mountStartWindow({ settings, revisions, showName, hasPrevious, actions, firstRun, guide, notify }) {
+export function mountStartWindow({ settings, revisions, showName, hasPrevious, actions, firstRun, openTour, notify }) {
   const dialog = el('dialog', { id: 'start-window', className: 'start-window' });
   dialog.setAttribute('aria-labelledby', 'start-title');
   document.body.append(dialog);
@@ -94,7 +94,7 @@ export function mountStartWindow({ settings, revisions, showName, hasPrevious, a
     action('Shared library…', 'import', actions.library, 'start-library');
     action('Open a show file…', 'folder', actions.openFile, 'start-file');
     if (hasPrevious()) action('Restore previous', 'reset', actions.restorePrevious, 'start-previous');
-    action('Start the tour', 'play', () => void queueMicrotask(() => guide.start(TOUR)), 'start-tour');
+    action('Walkthrough…', 'play', () => void setTimeout(openTour), 'start-tour');
 
     const recents = recentShows(revisions.list(), showName());
     const recent = el('ul', { className: 'start-recent' });
