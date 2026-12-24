@@ -2,7 +2,7 @@
 // 1, y down): its four corners, then every surface. The XR workspace and the
 // phone remote move them by number. Pure functions; projection.js applies them.
 import { placedCorners, project, squareToQuad } from './output-depth.js';
-import { cleanSurface, isPath } from './surfaces.js';
+import { cleanSurface, followArrays, isPath } from './surfaces.js';
 
 const CORNERS = 'Output corners';
 const matrixOf = (output) => squareToQuad(placedCorners(output.corners, output.rotate));
@@ -45,7 +45,7 @@ export function movedPoint(output, target, index, [x, y], validQuad) {
   } else next = { ...s, corners: s.corners.map((q, i) => (i === index ? p : q)) };
   try {
     const clean = cleanSurface(next);
-    return { surfaces: output.surfaces.map((q, i) => (i === target - 1 ? clean : q)) };
+    return { surfaces: followArrays(output.surfaces, output.surfaces.map((q, i) => (i === target - 1 ? clean : q))).map((q) => (q === clean || output.surfaces.includes(q) ? q : cleanSurface(q))) };
   } catch {
     return null;
   }

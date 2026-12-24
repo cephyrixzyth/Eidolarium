@@ -5,6 +5,7 @@
 // lens looks along -z; a screen turned [0, 0, 0] faces +z.
 import { LENSES, RESOLUTIONS, PLAN_LIMITS, ACUITY_FINE, ACUITY_COARSE, CONTRAST_MIN, CONTRAST_IDEAL, arcminutes } from './plan-model.js';
 import { axes, makeShape, cleanModel, geometryOf } from './model3d.js';
+import { canRepeat, cleanEffectors, expandCopies } from './venue-array.js';
 
 export const VENUE_LIMITS = { objects: 200, projectors: 16, layers: 16, marks: 40, plate: 1200000, cells: 24000, ink: 4000 };
 const RAD = Math.PI / 180;
@@ -237,6 +238,13 @@ function cleanThing(o) {
     if (!ident(o.mount.to) || !num(o.mount.along, 0, 1) || !num(o.mount.drop, -20, 50)) bad(what + ', mounting');
     out.mount = { to: o.mount.to, along: o.mount.along, drop: o.mount.drop, ...(o.mount.chord === 1 && { chord: 1 }) };
   }
+  if (o.array && canRepeat(o.kind)) {
+    try {
+      out.array = cleanEffectors(o.array);
+    } catch (e) {
+      bad(what + ', ' + e.message);
+    }
+  }
   if (o.kind === 'measure') {
     if (!Array.isArray(o.points) || o.points.length < 2 || o.points.length > 3) bad(what);
     out.points = o.points.map((p) => {
@@ -265,8 +273,11 @@ export function validateVenue(data) {
   if (!Array.isArray(data.objects) || data.objects.length > VENUE_LIMITS.objects) bad('too many objects');
   const objects = data.objects.map(cleanThing);
   if (new Set(objects.map((o) => o.id)).size !== objects.length || new Set(layers.map((l) => l.id)).size !== layers.length) bad('two objects share an id');
-  if (objects.filter((o) => o.kind === 'projector').length > VENUE_LIMITS.projectors) bad('more than ' + VENUE_LIMITS.projectors + ' projectors');
   for (const o of objects) if (!layers.some((l) => l.id === o.layer)) o.layer = layers[0].id;
+  // Copies count too.
+  const standing = expandCopies(placeMounted(objects));
+  if (standing.length > VENUE_LIMITS.objects) bad('more than ' + VENUE_LIMITS.objects + ' objects with their copies');
+  if (standing.filter((o) => o.kind === 'projector').length > VENUE_LIMITS.projectors) bad('more than ' + VENUE_LIMITS.projectors + ' projectors');
   let plate = null;
   if (data.plate) {
     const p = data.plate;
@@ -352,22 +363,23 @@ export function trussPieces(o) {
   }
   return [[[-x, h, 0], [x, h, 0]]];
 }
-// The room with mounted things moved to where their truss holds them and only
+// Mounted things moved to where their truss holds them.
+function placeMounted(objects) {
+  const byId = new Map(objects.map((o) => [o.id, o]));
+  return objects.map((o) => {
+    const truss = o.mount && byId.get(o.mount.to);
+    if (truss?.kind !== 'truss') return o;
+    const p = toWorld(frameOf(truss), trussPoint(truss, o.mount.along, o.mount.chord));
+    // Screens and LED walls hang by their top edge.
+    const own = o.kind === 'screen' ? o.h : o.kind === 'led' ? o.rows * o.tileH : 0;
+    return { ...o, pos: [p[0], p[1] - o.mount.drop - own, p[2]] };
+  });
+}
+// The room as it stands: mounted things in place, live copies made, and only
 // the layers that show (all: every layer).
 export function resolveVenue(venue, { all = false } = {}) {
   const hidden = new Set(all ? [] : venue.layers.filter((l) => l.hidden).map((l) => l.id));
-  const byId = new Map(venue.objects.map((o) => [o.id, o]));
-  const objects = venue.objects
-    .filter((o) => !hidden.has(o.layer))
-    .map((o) => {
-      const truss = o.mount && byId.get(o.mount.to);
-      if (truss?.kind !== 'truss') return o;
-      const p = toWorld(frameOf(truss), trussPoint(truss, o.mount.along, o.mount.chord));
-      // Screens and LED walls hang by their top edge.
-      const own = o.kind === 'screen' ? o.h : o.kind === 'led' ? o.rows * o.tileH : 0;
-      return { ...o, pos: [p[0], p[1] - o.mount.drop - own, p[2]] };
-    });
-  return { ...venue, objects };
+  return { ...venue, objects: expandCopies(placeMounted(venue.objects)).filter((o) => !hidden.has(o.layer)) };
 }
 
 // ---- Shapes ----
@@ -927,6 +939,7 @@ export function copyThing(o, objects, move = [0.5, 0, 0]) {
   out.id = freshId(objects);
   out.name = (o.name.replace(/ copy( \d+)?$/, '') + ' copy').slice(0, 60);
   out.pos = add(o.pos, move);
+  delete out.array;
   return out;
 }
 // The same object on the other side of the room's middle line.
@@ -940,32 +953,10 @@ export function mirrorCopy(o, objects) {
   return out;
 }
 
-export const COPY_WAYS = [['row', 'In a row'], ['ring', 'In a ring round the room’s middle'], ['fan', 'In a fan on the spot'], ['stack', 'One above the other']];
-/** `count` in all, with the first one staying: a step in metres for a row or stack, in degrees for a fan. */
-export function repeatThing(o, objects, way, count, step) {
-  const out = [];
-  const turned = ([x, y, z], a) => {
-    const c = Math.cos(a * RAD), s = Math.sin(a * RAD);
-    return [x * c - z * s, y, x * s + z * c];
-  };
-  for (let k = 1; k < count; k++) {
-    const next = copyThing(o, [...objects, ...out], [0, 0, 0]), angle = way === 'ring' ? (360 / count) * k : step * k;
-    next.name = (o.name.replace(/ \d+$/, '') + ' ' + (k + 1)).slice(0, 60);
-    delete next.mount; // each stands on its own, where the first one hangs
-    if (way === 'row') {
-      const [right] = axes([o.turn[0], 0, 0]);
-      next.pos = o.pos.map((p, i) => p + right[i] * step * k);
-    } else if (way === 'stack') next.pos[1] += step * k;
-    else next.turn[0] = ((o.turn[0] + angle + 540) % 360) - 180;
-    if (way === 'ring') next.pos = turned(o.pos, angle);
-    out.push(next);
-  }
-  return out;
-}
 /** What copies share: everything but the name and the place. */
 export function sharedSettings(o) {
   const out = structuredClone(o);
-  for (const key of ['id', 'name', 'layer', 'pos', 'turn', 'mount', 'locked']) delete out[key];
+  for (const key of ['id', 'name', 'layer', 'pos', 'turn', 'mount', 'locked', 'array']) delete out[key];
   return out;
 }
 

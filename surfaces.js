@@ -169,6 +169,12 @@ export function cleanSurface(s) {
     const from = Array.isArray(t.from) && t.from.length === 4 && t.from.every((p) => Array.isArray(p) && p.length === 2 && p.every((n) => num(n, -20, 20))) ? t.from.map((p) => [...p]) : null;
     out.track = { to: t.to, smooth: num(t.smooth, 0, 0.98) ? t.smooth : 0.6, ...(t.whole ? { whole: true } : {}), ...(from ? { from } : {}) };
   }
+  if (v.array) {
+    // One of several that follow each other: see followArrays.
+    const { id, kind, count, step, k, aspect } = v.array;
+    if (typeof id !== 'string' || !/^[\w-]{1,24}$/.test(id) || !has(ARRAYS, kind) || !num(step, -400, 400) || !num(aspect, 0.05, 20) || ![count, k].every(Number.isInteger) || !num(count, 2, MAX_SURFACES) || !num(k, 0, count - 1)) fail('copies');
+    out.array = { id, kind, count, step, k, aspect };
+  }
   return out;
 }
 export function cleanSurfaces(list) {
@@ -508,7 +514,7 @@ export function splitSurface(s, columns, rows, gap = 0) {
         y0 = r / rows + gap / 2,
         y1 = (r + 1) / rows - gap / 2;
       const [cx, cy, cw, ch] = s.crop;
-      const { bows, ...rest } = s;
+      const { bows: _bows, array: _array, ...rest } = s;
       out.push({
         ...structuredClone(rest),
         name: s.name + ' ' + (r * columns + c + 1),
@@ -526,28 +532,56 @@ export const ARRAYS = [
   ['mirror-x', 'Mirror left to right'],
   ['mirror-y', 'Mirror top to bottom'],
 ];
+// Seen in a mirror. The corners swap ends too, so the picture is not mirrored.
+function mirrored(s, axis) {
+  const m = mapSurface(s, (p) => p.map((v, i) => (i === axis ? 1 - v : v)));
+  const [a, b, c, d] = m.corners;
+  m.corners = axis ? [d, c, b, a] : [b, a, d, c];
+  if (m.path) m.path = m.path.reverse().map((n) => ({ p: n.p, ...(n.out ? { in: n.out } : {}), ...(n.in ? { out: n.in } : {}) }));
+  if (m.bows) {
+    const [top, right, bottom, left] = m.bows;
+    m.bows = axis ? [bottom, right, top, left] : [top, left, bottom, right];
+  }
+  return m;
+}
+// The k-th of several from the first one, or with back the first one from the k-th.
+function placeCopy(s, { kind, count, step, aspect }, k, back = false) {
+  const n = back ? -k : k;
+  if (!k) return s;
+  if (kind === 'mirror-x' || kind === 'mirror-y') return mirrored(s, kind === 'mirror-x' ? 0 : 1);
+  if (kind === 'row') return moveSurface(s, step * n, 0);
+  if (kind === 'column') return moveSurface(s, 0, step * n);
+  if (kind === 'ring') return transformSurface(s, { cx: 0.5, cy: 0.5, turn: (360 / count) * n, aspect });
+  return transformSurface(s, { cx: 0.5, cy: 1, turn: step * 100 * n, aspect });
+}
+const copyName = (name, k, count) => (name + ' copy' + (count > 2 ? ' ' + k : '')).slice(0, 60);
+export const freeOfArray = ({ array: _array, ...s }) => s;
 // Copies of the chosen surfaces (the originals stay as they are).
 export function arrayCopies(list, kind, count, amount, aspect = 16 / 9) {
-  const out = [];
-  const add = (fn, k) => list.forEach((s) => out.push({ ...structuredClone(fn(s)), name: s.name + ' copy' + (count > 2 ? ' ' + k : '') }));
-  if (kind === 'mirror-x' || kind === 'mirror-y') {
-    const axis = kind === 'mirror-x' ? 0 : 1;
-    const flip = (p) => p.map((v, i) => (i === axis ? 1 - v : v));
-    // The corners swap ends too, so the picture itself is not mirrored.
-    add((s) => {
-      const m = mapSurface(s, flip);
-      const [a, b, c, d] = m.corners;
-      return { ...m, corners: axis ? [d, c, b, a] : [b, a, d, c], ...(m.path ? { path: m.path.reverse().map((n) => ({ p: n.p, ...(n.out ? { in: n.out } : {}), ...(n.in ? { out: n.in } : {}) })) } : {}) };
-    }, 1);
-    return out;
-  }
-  for (let k = 1; k < count; k++) {
-    if (kind === 'row') add((s) => moveSurface(s, amount * k, 0), k);
-    if (kind === 'column') add((s) => moveSurface(s, 0, amount * k), k);
-    if (kind === 'ring') add((s) => transformSurface(s, { cx: 0.5, cy: 0.5, turn: (360 / count) * k, aspect }), k);
-    if (kind === 'fan') add((s) => transformSurface(s, { cx: 0.5, cy: 1, turn: amount * 100 * k, aspect }), k);
-  }
-  return out;
+  const all = kind.startsWith('mirror') ? 2 : count;
+  return Array.from({ length: all - 1 }, (_, i) => i + 1).flatMap((k) => list.map((s) => ({ ...structuredClone(freeOfArray(placeCopy(s, { kind, count: all, step: amount, aspect }, k))), name: copyName(s.name, k, all) })));
+}
+// One surface as the first of several that follow each other. The one that is
+// given can be any of an earlier set; `id` tells this set from others.
+export function linkedArray(s, { kind, count, step, aspect = 16 / 9 }, id) {
+  const array = { id, kind, count: kind.startsWith('mirror') ? 2 : count, step, aspect };
+  const first = freeOfArray(s);
+  return Array.from({ length: array.count }, (_, k) => ({ ...structuredClone(placeCopy(first, array, k)), name: k ? copyName(first.name, k, array.count) : first.name, array: { ...array, k } }));
+}
+// After an edit: when one of a set changed, the others take its settings and
+// their own place beside it. Each may show its own part of the picture. `before`
+// holds the surfaces as they were; those that did not change are the same objects.
+export function followArrays(before, next) {
+  const was = new Set(before), lead = new Map(), old = (a) => before.find((s) => s.array?.id === a.id && s.array.k === a.k);
+  for (const s of next) if (s.array && !was.has(s) && old(s.array) && !(lead.get(s.array.id)?.array.k < s.array.k)) lead.set(s.array.id, s);
+  if (!lead.size) return next;
+  return next.map((s) => {
+    const from = s.array && lead.get(s.array.id);
+    if (!from || s === from) return s;
+    const first = placeCopy(from, from.array, from.array.k, true);
+    const own = !was.has(s) || String(s.crop) !== String(old(from.array).crop);
+    return { ...structuredClone(placeCopy(first, s.array, s.array.k)), name: s.name, array: s.array, ...(own && { crop: [...s.crop] }) };
+  });
 }
 // Snaps a moving box to the output's edges and middle and to other boxes.
 export function snapBox(box, others, tol = 0.012) {

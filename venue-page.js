@@ -8,6 +8,7 @@ import { writeZip } from './show-package.js';
 import { createWebmMuxer } from './webm-mux.js';
 import { pickVideoCodec } from './music-video.js';
 import * as M from './venue-model.js';
+import { bakeCopies, canRepeat, copiesOf, EFFECTORS, MAX_EFFECTORS, newEffector } from './venue-array.js';
 import { buildList, legendOf, modeName, standardView } from './venue-scene.js';
 import { createRoomView, orbitCamera, steerRoom, viewRay, viewPoint, drawLabels, packList } from './venue-view.js';
 import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines, wrapText } from './venue-files.js';
@@ -80,6 +81,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
   function edit(change, remember = true) {
     const next = { ...venue(), floor: { ...venue().floor }, view: { ...venue().view }, title: { ...venue().title }, study: { ...venue().study, pages: [...venue().study.pages] }, layers: structuredClone(venue().layers), objects: venue().objects.map((o) => ({ ...o })), flight: structuredClone(venue().flight), plate: venue().plate && { ...venue().plate } };
     if (change(next) === false) return;
+    keepMeasures(next);
     if (remember) keep();
     try {
       set(M.validateVenue(next));
@@ -88,6 +90,13 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       notify(e.message);
     }
     refresh();
+  }
+  // A measurement on something that is gone stays where it was.
+  function keepMeasures(next) {
+    if (!next.objects.some((o) => o.kind === 'measure')) return;
+    const before = M.resolveVenue(venue(), { all: true }), there = new Set(before.objects.map((o) => o.id));
+    for (const o of M.resolveVenue(next, { all: true }).objects) there.delete(o.id);
+    for (const o of next.objects) if (o.kind === 'measure' && o.points.some((p) => there.has(p.on))) o.points = M.measureOf(before, o).points.map((at, i) => (there.has(o.points[i].on) ? { at } : o.points[i]));
   }
   function step(from, to) {
     if (!from.length) return;
@@ -123,7 +132,6 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
           delete o.mount;
         }
         if (o.mirror === id) o.mirror = '';
-        if (o.kind === 'measure') o.points = M.measureOf(room, o).points.map((at, i) => (o.points[i].on === id ? { at } : o.points[i]));
       }
     });
     selected = '';
@@ -193,7 +201,25 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       el('p', { className: 'plan-legend', textContent: 'Select an object in the room or in the list to change it.' }),
     ];
   }
-  const repeat = { way: 'row', count: 3, step: 2, open: false };
+  // Live copies: a list of effectors, each working on what the one before made.
+  let copiesOpen = false;
+  function copyFields(o) {
+    const { id } = o, list = o.array || [], held = thing(o.mount?.to)?.kind === 'truss', ways = Object.entries(EFFECTORS).filter(([, e]) => !e.mounted || held);
+    const put = (next) => change(id, { array: next.length ? next : undefined });
+    const adder = choose([['', list.length ? 'And then…' : 'Repeat it…'], ...ways.map(([way, e]) => [way, e.label])], '', (way) => way && put([...list, newEffector(way)]), { id: 'venue-effector-add', disabled: list.length >= MAX_EFFECTORS });
+    adder.setAttribute('aria-label', 'Add a way to repeat it');
+    return el('details', { open: copiesOpen || list.length > 0, ontoggle: (e) => (copiesOpen = e.target.open) }, el('summary', { textContent: list.length ? 'Several of it: ' + copiesOf(list) + ' in all' : 'Several of it' }),
+      ...list.flatMap((e, i) => [
+        el('div', { className: 'plan-row' }, el('b', { textContent: EFFECTORS[e.way].label }), button('Remove', () => put(list.filter((_, k) => k !== i)), { ariaLabel: 'Remove: ' + EFFECTORS[e.way].label })),
+        ...EFFECTORS[e.way].fields.map(([key, text, unit, low, high, by, , scale = 1]) => number({ text, unit, low, high, step: by, scale, id: 'venue-effector-' + i + '-' + key, get: () => thing(id).array[i][key], set: (v) => put(thing(id).array.map((x, k) => (k === i ? { ...x, [key]: key === 'count' ? Math.round(v) : v } : x))) })),
+      ]),
+      el('div', { className: 'plan-row' }, adder, ...(list.length ? [button('Make them separate', () => edit((r) => void (r.objects = bakeCopies(r.objects, M.resolveVenue(r, { all: true }), id))), { id: 'venue-bake', title: 'Each copy becomes an object of its own and stops following this one' })] : [])),
+      el('p', { className: 'plan-legend', textContent: list.length ? 'The copies follow this one: its lens, size and place. Click a copy to come back here.' : 'The copies follow this one until you make them separate.' }),
+      button('Give its settings to all of this kind', () => edit((r) => {
+        const from = r.objects.find((x) => x.id === id);
+        for (const x of r.objects) if (x.kind === from.kind && x.id !== id && !x.locked) Object.assign(x, M.sharedSettings(from));
+      }), { id: 'venue-share-settings', title: 'Every ' + M.THINGS[o.kind].label.toLowerCase() + ' that is not locked gets its settings; names and places stay' }));
+  }
   function thingFields(o) {
     const spec = M.THINGS[o.kind], out = [], name = el('input', { value: o.name, maxLength: 60, id: 'venue-name', onchange: () => change(o.id, { name: name.value.trim() || spec.label }) });
     const id = o.id, set1 = (key) => (v) => change(id, { [key]: v }), n = (def) => {
@@ -204,19 +230,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     out.push(el('h2', { textContent: spec.label }), field('Name', name), field('Layer', choose(venue().layers.map((l) => [l.id, l.name]), o.layer, (v) => change(id, { layer: v }))));
     const actions = el('div', { className: 'plan-row' }, button('Copy', () => addThing(M.copyThing(o, venue().objects)), { id: 'venue-copy' }), button('Mirror copy', () => addThing(M.mirrorCopy(o, venue().objects)), { id: 'venue-mirror-copy', title: 'A copy on the other side of the middle line' }), button('Remove', () => remove(), { id: 'venue-remove' }), tick('Lock', !!o.locked, (v) => change(id, { locked: v })));
     out.push(actions);
-    if (o.kind !== 'measure' && o.kind !== 'ink') {
-      const way = choose(M.COPY_WAYS, repeat.way, (v) => (repeat.way = v), { id: 'venue-repeat-way' }), count = el('input', { type: 'number', min: 2, max: 36, value: repeat.count, id: 'venue-repeat-count', onchange: () => (repeat.count = Math.min(36, Math.max(2, Math.round(+count.value) || 2))) }), step = el('input', { type: 'number', step: 0.5, value: repeat.step, id: 'venue-repeat-step', title: 'Metres for a row or a stack, degrees for a fan', onchange: () => (repeat.step = Math.min(360, Math.max(-360, +step.value || 0))) });
-      out.push(el('details', { open: repeat.open, ontoggle: (e) => (repeat.open = e.target.open) }, el('summary', { textContent: 'Several of it' }), field('Place them', way), field('How many in all', count), field('Step, m or °', step), el('div', { className: 'plan-row' },
-        button('Make them', () => {
-          const more = M.repeatThing(thing(id), venue().objects, repeat.way, repeat.count, repeat.step), all = [...venue().objects, ...more];
-          if (all.length > M.VENUE_LIMITS.objects || all.filter((x) => x.kind === 'projector').length > M.VENUE_LIMITS.projectors) return notify('A plan holds up to ' + M.VENUE_LIMITS.objects + ' objects and ' + M.VENUE_LIMITS.projectors + ' projectors.');
-          edit((r) => void r.objects.push(...more));
-        }, { id: 'venue-repeat' }),
-        button('Give its settings to all of this kind', () => edit((r) => {
-          const from = r.objects.find((x) => x.id === id);
-          for (const x of r.objects) if (x.kind === from.kind && x.id !== id && !x.locked) Object.assign(x, M.sharedSettings(from));
-        }), { id: 'venue-share-settings', title: 'Every ' + spec.label.toLowerCase() + ' that is not locked gets its settings; names and places stay' }))));
-    }
+    if (canRepeat(o.kind)) out.push(copyFields(o));
     if (o.kind !== 'measure' && o.kind !== 'ink') {
       const held = o.mount && thing(o.mount.to);
       if (!held) ['Left or right', 'Height', 'Towards the audience'].forEach((text, k) => out.push(number({ text, unit: 'm', low: -5000, high: 5000, step: 0.1, id: 'venue-pos-' + 'xyz'[k], get: () => thing(id).pos[k], set: (v) => change(id, (x) => ({ pos: x.pos.map((p, i) => (i === k ? v : p)) })) })));
@@ -382,7 +396,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       ...r.objects.map((o) => {
         const b = button(o.name, () => pickThing(o.id), { className: 'venue-item' + (o.id === selected ? ' active' : '') });
         b.dataset.id = o.id;
-        if (o.name !== M.THINGS[o.kind].label) b.append(el('small', { textContent: M.THINGS[o.kind].label }));
+        if (o.array || o.name !== M.THINGS[o.kind].label) b.append(el('small', { textContent: (o.array ? copiesOf(o.array) + ' × ' : '') + M.THINGS[o.kind].label }));
         if (hidden.has(o.layer)) b.classList.add('off');
         if (o.id === selected) b.setAttribute('aria-current', 'true');
         return b;
@@ -396,7 +410,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     const loads = M.loadFigures(room), found = M.venueNotes(room, lit);
     notes.replaceChildren(
       ...(lit.each.length && lit.lenses.length ? figures(surfaceRows(lit.total)).children : []),
-      ...(loads.weight || loads.power ? figures([['Weight', show(loads.weight, 0) + ' kg' + [...loads.trusses].map(([id, w]) => ', ' + show(w, 0) + ' kg on ' + (thing(id)?.name || 'a truss')).join('')], ['Power', show(loads.power / 1000, 1) + ' kW at most']]).children : []),
+      ...(loads.weight || loads.power ? figures([['Weight', show(loads.weight, 0) + ' kg' + [...loads.trusses].map(([id, w]) => ', ' + show(w, 0) + ' kg on ' + (room.objects.find((t) => t.id === id)?.name || 'a truss')).join('')], ['Power', show(loads.power / 1000, 1) + ' kW at most']]).children : []),
       ...found.map((n) => {
         const li = el('li', { className: 'plan-note' }, button(n.text, () => pickThing(n.id), { className: 'venue-note' }));
         li.dataset.state = n.level;
@@ -428,8 +442,10 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     if (v.mode === 'acuity') out.push(field('Seen by', choose([['', 'The first person'], ...venue().objects.filter((o) => ['person', 'camera'].includes(o.kind)).map((o) => [o.id, o.name])], v.who, (id) => edit((r) => void (r.view.who = id), false), { id: 'venue-who' })));
     modeOptions.replaceChildren(...out);
   }
+  // A live copy leads to the object it follows.
+  const sourceOf = (id) => room?.objects.find((o) => o.id === id)?.of || id;
   function pickThing(id) {
-    selected = id;
+    selected = sourceOf(id);
     drawLists();
     drawInspector();
     redrawList();
@@ -574,12 +590,13 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     }
     const ray = rayAt(e), hit = M.pickThing(room, ray.from, ray.dir);
     if (!hit) return false;
-    if (hit.id !== selected) {
+    if (sourceOf(hit.id) !== selected) {
       pickThing(hit.id);
       return false;
     }
     const o = thing();
-    if (!o || o.locked || o.mount || o.kind === 'measure' || o.kind === 'ink') return false;
+    if (hit.id !== selected) say('This is a copy. Drag ' + o.name + ' itself, or make the copies separate first.');
+    if (!o || hit.id !== selected || o.locked || o.mount || o.kind === 'measure' || o.kind === 'ink') return false;
     // Move it level with the floor; with Shift, up and down.
     const start = [...o.pos], from = onLevel(ray, hit.at[1]), y0 = e.clientY, scale = Math.hypot(...hit.at.map((v, k) => v - ray.from[k])) / canvas.clientHeight / 1.2;
     const front = state.flat && Math.abs(state.turn[1]) < 45, planeHit = (r) => {
