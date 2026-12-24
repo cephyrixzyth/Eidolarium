@@ -64,7 +64,7 @@ async function pair(stage, receiver) {
   await stage.locator('.lan-address summary').click();
   await stage.locator('[data-lan=address]').fill(ip);
   await receiver.goto(new URL('receiver.html', base).href);
-  await receiver.locator('.lan-address summary').click();
+  await receiver.getByText('Local network address', { exact: true }).click();
   await receiver.locator('#address').fill(ip);
   await stage.locator('[data-lan=pair]').click();
   await stage.waitForFunction(() => !!document.querySelector('[data-lan=offer]')?.value);

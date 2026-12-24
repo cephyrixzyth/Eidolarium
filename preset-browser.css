@@ -255,6 +255,7 @@
 }
 .pb-file-action {
   background: none;
+  margin-right: 14px;
   padding: 10px 0 2px;
 }
 .pb-file-action:disabled {

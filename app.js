@@ -5487,7 +5487,36 @@ function quickFindEntries() {
       stopSequence();
     },
   }));
-  return [...pages, ...actions, ...cues, ...settingsRows, ...scenes];
+  return [...pages, ...actions, ...panelEntries(), ...cues, ...settingsRows, ...scenes];
+}
+// The panels of each page by their headings, such as Show preflight or Schedule.
+function panelEntries() {
+  const simple = settings.get('ui.depth') === 'simple';
+  return [...document.querySelectorAll('.rail nav a[data-page]')].flatMap((link) => {
+    const page = link.dataset.page, home = $(page + '-page');
+    if (!home || page === 'settings' || (simple && link.matches('[data-advanced]'))) return [];
+    return [...home.querySelectorAll('h2, details > summary')]
+      .filter((head) => {
+        const hidden = head.closest('[hidden]');
+        if ((hidden && hidden !== home) || (simple && head.closest('[data-advanced]'))) return false;
+        return !(head.tagName === 'SUMMARY' ? head.parentElement.parentElement : head).closest('details');
+      })
+      .map((head) => ({ kind: 'panel', label: [...head.childNodes].find((n) => n.textContent.trim())?.textContent.trim() || '', detail: link.getAttribute('aria-label'), run: () => openPanel(page, head) }))
+      .filter((entry) => entry.label);
+  });
+}
+// Goes to a panel, and opens it where it folds away.
+function openPanel(page, head) {
+  if ((location.hash.slice(1) || 'stage') !== page) {
+    window.addEventListener('hashchange', () => openPanel(page, head), { once: true });
+    location.hash = '#' + page;
+    return;
+  }
+  if (head.tagName === 'SUMMARY') head.parentElement.open = true;
+  requestAnimationFrame(() => {
+    head.scrollIntoView({ block: 'center' });
+    if (head.tagName === 'SUMMARY') head.focus({ preventScroll: true });
+  });
 }
 // Opens Settings filtered to one setting and puts the cursor on it.
 function openSetting(item) {

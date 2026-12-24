@@ -64,7 +64,7 @@ export function mountUpdates(host, { bridge, settings, notify, quiet, beforeRelo
   async function refresh() {
     if (!bridge.available) {
       show({ version: '', kind: '', off: true });
-      text.replaceChildren(el('p', { className: 'hint', textContent: 'Version and updates need the studio to run from launch.py on this computer.' }));
+      text.replaceChildren(el('p', { className: 'hint', textContent: 'This page can only update a studio that runs from launch.py on this computer. In Docker, pull the newest image.' }));
       return null;
     }
     try {
