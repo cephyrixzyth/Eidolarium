@@ -2610,6 +2610,45 @@
    "default": "0"
   },
   {
+   "key": "machine.role",
+   "section": "Edit from another computer",
+   "label": "This computer",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Works alone"
+    ],
+    [
+     "machine",
+     "Is the show machine: others may edit its show"
+    ],
+    [
+     "editor",
+     "Edits a show machine"
+    ]
+   ],
+   "default": "off"
+  },
+  {
+   "key": "machine.address",
+   "section": "Edit from another computer",
+   "label": "Show machine",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "For the computer that edits: the remote address of the show machine."
+  },
+  {
+   "key": "machine.pin",
+   "section": "Edit from another computer",
+   "label": "Its PIN",
+   "type": "text",
+   "max": 12,
+   "default": "",
+   "help": "For the computer that edits. Set a Remote PIN on the show machine, or it changes each time that starts."
+  },
+  {
    "key": "studios.role",
    "section": "Linked studios",
    "label": "This studio",

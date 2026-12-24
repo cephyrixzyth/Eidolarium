@@ -48,7 +48,9 @@ async function test() {
     // The other tab is told that a newer copy exists.
     const other = await open();
     await rename(first, 'Newer work 2');
-    await other.waitForFunction(() => document.getElementById('notice').textContent.includes('another tab'));
+    // Read from the list of messages: a later notice may already have replaced the one on screen.
+    await other.locator('#notice-log-button').click();
+    await other.locator('#notice-log-list li', { hasText: 'another tab' }).first().waitFor();
     await other.close({ runBeforeUnload: true });
     await first.waitForTimeout(150);
     assert.equal((await stored(first)).name, 'Newer work 2');

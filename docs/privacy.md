@@ -17,13 +17,17 @@ If you turn on sign-in, names, passwords (stored only as salted hashes), saved s
 | You add live weather or air quality | Open-Meteo | The place you chose |
 | You use AI pictures, AI video or the assistant | The service whose address or key you entered | Your prompt, and the pictures or show details it needs |
 | You put a web page in the picture | That page | What a browser sends to any page |
-| You set up alerts, a stream, MQTT or a linked studio | The address you entered | The message, picture or values you chose to send |
+| You set up alerts, a stream, MQTT, a linked studio or a show machine | The address you entered | The message, picture, show or values you chose to send |
 
 Those services have their own privacy terms. None of them is used until you turn it on or start it.
 
 ## On your local network
 
 Phone remotes, projector computers, lights, OSC and NDI use your local network when you turn them on. The phone remote asks for a PIN.
+
+## Links to a plan
+
+If you make a link to a plan for a client, the plan is stored on your own server and anyone with the link can see it until the link ends or you switch it off. The server counts how often it was opened and when last, and keeps no address of who looked.
 
 ## Questions
 

@@ -1,6 +1,7 @@
 // Projectors and LED tiles to start from on the Plan page. The built-in rows
-// are typical of a class, not one maker's data sheet; rows the user keeps carry
-// the real figures of their own equipment and stay in this browser.
+// are typical of a class; projector-models.js adds real projectors, and rows the
+// user keeps carry the figures of their own equipment and stay in this browser.
+import { MODELS } from './projector-models.js';
 import { THINGS } from './venue-model.js';
 
 const row = (kind, name, light, figures) => ({ kind, name, brand: 'Typical', light, figures });
@@ -20,6 +21,7 @@ export const CATALOGUE = [
   row('led', 'Touring tile, 3.9 mm', 'LED', { tileW: 0.5, tileH: 0.5, pxW: 128, pxH: 128, nits: 1500, weight: 8, power: 180 }),
   row('led', 'Outdoor tile, 3.9 mm', 'LED', { tileW: 0.5, tileH: 1, pxW: 128, pxH: 256, nits: 4500, weight: 14, power: 400 }),
   row('led', 'Outdoor tile, 5.9 mm', 'LED', { tileW: 0.5, tileH: 1, pxW: 84, pxH: 168, nits: 5000, weight: 13, power: 380 }),
+  ...MODELS,
 ];
 const KEEP = { projector: ['throw', 'throwMin', 'throwMax', 'shiftUp', 'shiftDown', 'shiftLeft', 'shiftRight', 'offset', 'pxW', 'pxH', 'lumens', 'chip', 'fstop', 'bodyW', 'bodyH', 'bodyD', 'weight', 'power'], led: ['tileW', 'tileH', 'pxW', 'pxH', 'nits', 'weight', 'power'] };
 export const figuresOf = (o) => Object.fromEntries(KEEP[o.kind].map((k) => [k, o[k]]));

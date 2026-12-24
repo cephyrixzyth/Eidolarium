@@ -40,6 +40,10 @@ async function test() {
     }
     const source = 'ndi:' + info.sources[0];
     await p.waitForFunction((v) => [...document.querySelectorAll('select option')].some((o) => o.value === v), source);
+    // The browser draws YUV pictures, so NDI comes at half the size.
+    assert.ok(await p.evaluate(async () => (await import('./ndi-input.js')).drawsYuv()), 'YUV pictures work here');
+    const formats = new Set();
+    p.on('response', (r) => r.url().includes('/video-in/frame') && r.status() === 200 && formats.add(r.headers()['x-frame-format']));
     await pick.selectOption(source);
     await p.getByRole('button', { name: 'Start NDI input', exact: true }).click();
     const sample = () =>
@@ -61,6 +65,7 @@ async function test() {
     await p.waitForTimeout(500);
     const b = await sample();
     assert.notEqual(a.br[2], b.br[2], 'the picture is live');
+    assert.deepEqual([...formats], ['I422']);
     await p.getByRole('button', { name: 'Stop camera', exact: true }).click();
     await p.waitForFunction(async () => (await (await fetch('/api/video-in/sources')).json()).watching === '', null, {
       timeout: 15000,

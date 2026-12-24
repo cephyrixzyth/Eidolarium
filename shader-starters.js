@@ -103,24 +103,34 @@ void main() {
 }`,
   },
   boxes: {
-    name: 'Illusion: a row of hollow boxes',
-    source: `/*{"ISFVSN":"2","DESCRIPTION":"Up to four boxes side by side, each hollow and seen from its own point. Give each box its own part of the picture, then move its vanishing point until the depth looks right from where the audience stands",
+    name: 'Illusion: hollow boxes, up to eight',
+    source: `/*{"ISFVSN":"2","DESCRIPTION":"Up to eight boxes in one to three rows, each hollow and seen from its own point. Match the boxes to the parts of the building or stage, then drag each vanishing point until the depth looks right from where the audience stands",
 "INPUTS":[
-{"NAME":"boxes","LABEL":"How many boxes","TYPE":"long","VALUES":[1,2,3,4],"LABELS":["1","2","3","4"],"DEFAULT":3},
+{"NAME":"boxes","LABEL":"How many boxes","TYPE":"long","VALUES":[1,2,3,4,5,6,7,8],"LABELS":["1","2","3","4","5","6","7","8"],"DEFAULT":3},
+{"NAME":"rows","LABEL":"Rows","TYPE":"long","VALUES":[1,2,3],"LABELS":["1","2","3"],"DEFAULT":1},
 {"NAME":"depth","LABEL":"How deep","TYPE":"float","MIN":0.2,"MAX":6,"DEFAULT":2},
 {"NAME":"vanish1","LABEL":"Vanishing point, box 1","TYPE":"point2D","DEFAULT":[0.8,0.5]},
 {"NAME":"vanish2","LABEL":"Vanishing point, box 2","TYPE":"point2D","DEFAULT":[0.5,0.5]},
 {"NAME":"vanish3","LABEL":"Vanishing point, box 3","TYPE":"point2D","DEFAULT":[0.2,0.5]},
-{"NAME":"vanish4","LABEL":"Vanishing point, box 4","TYPE":"point2D","DEFAULT":[0.5,0.5]},
+{"NAME":"vanish4","LABEL":"Vanishing point, box 4","TYPE":"point2D","DEFAULT":[0.5,0.4]},
+{"NAME":"vanish5","LABEL":"Vanishing point, box 5","TYPE":"point2D","DEFAULT":[0.5,0.6]},
+{"NAME":"vanish6","LABEL":"Vanishing point, box 6","TYPE":"point2D","DEFAULT":[0.4,0.5]},
+{"NAME":"vanish7","LABEL":"Vanishing point, box 7","TYPE":"point2D","DEFAULT":[0.6,0.5]},
+{"NAME":"vanish8","LABEL":"Vanishing point, box 8","TYPE":"point2D","DEFAULT":[0.5,0.3]},
 {"NAME":"tiles","TYPE":"float","MIN":1,"MAX":12,"DEFAULT":4},
 {"NAME":"speed","LABEL":"Light running inwards","TYPE":"float","MIN":-3,"MAX":3,"DEFAULT":0.6},
 {"NAME":"wall","LABEL":"Wall colour","TYPE":"color","DEFAULT":[0.12,0.16,0.3,1]},
 {"NAME":"light","LABEL":"Line colour","TYPE":"color","DEFAULT":[0.4,0.95,1,1]}]}*/
 void main() {
-  float across = isf_FragNormCoord.x * float(boxes);
-  int box = min(int(across), int(boxes) - 1);
-  vec2 p = vec2(across - float(box), isf_FragNormCoord.y);
-  vec2 eye = box == 0 ? vanish1 : box == 1 ? vanish2 : box == 2 ? vanish3 : vanish4;
+  // Boxes fill the rows from the top left; a shorter last row spreads over the full width.
+  int wide = (int(boxes) + int(rows) - 1) / int(rows), high = (int(boxes) + wide - 1) / wide;
+  float down = (1.0 - isf_FragNormCoord.y) * float(high);
+  int row = min(int(down), high - 1), inRow = min(wide, int(boxes) - row * wide);
+  float across = isf_FragNormCoord.x * float(inRow);
+  int column = min(int(across), inRow - 1), box = row * wide + column;
+  vec2 p = vec2(across - float(column), 1.0 - down + float(row));
+  vec2 eyes[8] = vec2[8](vanish1, vanish2, vanish3, vanish4, vanish5, vanish6, vanish7, vanish8);
+  vec2 eye = eyes[box];
   // The eye is one box away from the opening; follow its line to the first wall or the back.
   vec2 d = p - eye, walls = (step(0.0, d) - p) / (d + mix(vec2(-1e-5), vec2(1e-5), step(0.0, d)));
   float z = min(depth, min(walls.x, walls.y));

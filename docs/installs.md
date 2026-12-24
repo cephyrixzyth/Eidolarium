@@ -82,6 +82,26 @@ The portable studio updates itself. About once a day it looks at the project's r
 - Each download is checked against the checksum GitHub publishes for it, and against the project's own signature once it has one.
 - Players never update. The Microsoft Store, Docker and Git copies are updated there. Copies of v0.5.0 and older have no updater: download the next version once by hand.
 
+## Edit the show from another computer
+
+The computer at the projectors shows the picture, and you edit its show from a laptop at the desk. Both run `launch.py`.
+
+1. On the show machine, turn on **Phone and tablet remote** and set a **Remote PIN**. Under *Settings › Edit from another computer*, set **This computer** to *Is the show machine*.
+2. On the laptop, choose *Edits a show machine* there and enter the address and the PIN.
+3. Press **Open its show here**. The show that was open on the laptop is kept under **Restore previous**.
+
+Each change arrives on the show machine a moment later, without stopping the picture. The label at the top of the laptop opens a small panel with the machine's picture, its cue, and buttons for **Back**, **Go**, **Pause** and **Blackout**. **Take my cue there** puts the cue you are looking at on the machine. Running cues on the laptop alone does not change what the machine shows. The output size, the live sliders and the network video settings stay each computer's own.
+
+**Put the show open here on it** replaces the show on the machine with yours in one go, once all its videos have arrived. The projector set-up of the machine stays, unless you untick that. The show that was there is kept under **Revisions** on the machine.
+
+- **Videos, sounds and models** go over by themselves. A cue that needs a new video appears on the machine only when the whole file is there and its checksum is right. After a lost connection, or a restart, the transfer goes on where it stopped.
+- **When the connection drops**, go on editing. Your changes are sent when it is back. The machine keeps playing.
+- **One computer edits at a time.** A second laptop that connects can watch. **Take over editing** hands the show to it, and **Edit here** does so on the machine itself. The other one is told. If it had changes that were not sent yet, it is disconnected and keeps its own version with them; otherwise it goes on watching. Changes made where nobody is editing are undone.
+- A laptop that has been silent for 45 seconds no longer counts as the editor, so the machine can be changed on site again.
+- If the machine opened its show with `--show` or a view link, changes last only until it is closed. The laptop says so. Export the show there to keep them.
+
+Anyone with the PIN can edit the show, so give the PIN only to people who may change it, and use a network you trust. With sign-in on at the show machine, use [Edit together](together.md) instead.
+
 ## Several studios as one
 
 Under *Settings › Linked studios*, one computer **leads** and the others **follow** it: they copy its cue, scene, play, freeze, blackout, sliders, macros and tempo. Use it for a wall that needs more than one computer, or rooms that run the same show.

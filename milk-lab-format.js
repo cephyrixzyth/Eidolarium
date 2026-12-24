@@ -244,7 +244,8 @@ export function validate(settings) {
         'Deck ' + (i ? 'B' : 'A') + ' needs one named classic MilkDrop preset up to 1 MiB.',
       );
     if (/^\s*\[preset0[1-9]\]/im.test(d.source)) throw new Error('Use one preset per deck.');
-    return { name: d.name.trim(), source: d.source.replace(/\r/g, '') };
+    if (d.engine !== undefined && d.engine !== 'projectm') throw new Error('Unknown MilkDrop player.');
+    return { name: d.name.trim(), source: d.source.replace(/\r/g, ''), ...(d.engine && { engine: d.engine }) };
   });
   const result = {
     version: 1,

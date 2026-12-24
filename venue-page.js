@@ -3,15 +3,20 @@
 import { RESOLUTIONS } from './plan-model.js';
 import { packModel, parseModel, UNITS } from './model3d.js';
 import { evaluateNumber, wheelStep } from './number-math.js';
-import { personalKey } from './account-client.js';
+import { accountRequest, personalKey, signedInName } from './account-client.js';
 import { writeZip } from './show-package.js';
 import { createWebmMuxer } from './webm-mux.js';
 import { pickVideoCodec } from './music-video.js';
 import * as M from './venue-model.js';
+import { bakeCopies, canRepeat, copiesOf, EFFECTORS, MAX_EFFECTORS, newEffector } from './venue-array.js';
 import { buildList, legendOf, modeName, standardView } from './venue-scene.js';
 import { createRoomView, orbitCamera, steerRoom, viewRay, viewPoint, drawLabels, packList } from './venue-view.js';
-import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines, wrapText } from './venue-files.js';
+import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines } from './venue-files.js';
+import { drawnLetters } from './pdf-text.js';
+import { automaticPages, layPage } from './venue-study.js';
+import { mountStudyEditor } from './venue-study-ui.js';
 import { CATALOGUE, readOwn, searchCatalogue, figuresOf } from './projector-catalogue.js';
+import { asModel, lensFor, MODELS_READ } from './projector-models.js';
 import { sealRoom, snapshotPage } from './venue-snapshot.js';
 
 const OWN_KEY = 'eidolarium.plan-catalogue.v1';
@@ -38,10 +43,15 @@ const fig = (v, n = 1) => (Number.isFinite(v) ? show(v, Math.abs(v) < 10 ? 2 : n
 const ADD = ['screen', 'projector', 'led', 'truss', 'light', 'mirror', 'person', 'camera', 'box', 'steps', 'cylinder', 'sphere', 'dome', 'note'];
 const jpegBytes = (canvas) => new Promise((done) => canvas.toBlob(async (b) => done(new Uint8Array(await b.arrayBuffer())), 'image/jpeg', 0.88));
 
-export function mountVenue(host, { get, set, getPlan, program, getProjection, setProjection, liveLight = () => null, download, notify, visible = () => !host.hidden }) {
+export function mountVenue(host, { get, set, getPlan, program, getProjection, setProjection, liveLight = () => null, download, notify: announce, visible = () => !host.hidden }) {
   let room = null, lit = null, view = null, selected = '', tool = '', picks = [], drag = null, playing = 0, busy = false, started = false, queued = 0, dirtyLight = true, past = [], ahead = [], viewSource = '';
   const state = { target: [0, 1.5, 3], turn: [-32, -22, 0], far: 18, flat: false, walk: null, focal: 28 };
   const venue = () => get();
+  // The page editor covers the page's own messages, so it repeats them.
+  const notify = (text) => {
+    announce(text);
+    editor.say(text);
+  };
 
   // ---- The page ----
   const canvas = el('canvas', { className: 'venue-view', id: 'venue-view', tabIndex: 0 });
@@ -80,6 +90,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
   function edit(change, remember = true) {
     const next = { ...venue(), floor: { ...venue().floor }, view: { ...venue().view }, title: { ...venue().title }, study: { ...venue().study, pages: [...venue().study.pages] }, layers: structuredClone(venue().layers), objects: venue().objects.map((o) => ({ ...o })), flight: structuredClone(venue().flight), plate: venue().plate && { ...venue().plate } };
     if (change(next) === false) return;
+    keepMeasures(next);
     if (remember) keep();
     try {
       set(M.validateVenue(next));
@@ -88,6 +99,13 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       notify(e.message);
     }
     refresh();
+  }
+  // A measurement on something that is gone stays where it was.
+  function keepMeasures(next) {
+    if (!next.objects.some((o) => o.kind === 'measure')) return;
+    const before = M.resolveVenue(venue(), { all: true }), there = new Set(before.objects.map((o) => o.id));
+    for (const o of M.resolveVenue(next, { all: true }).objects) there.delete(o.id);
+    for (const o of next.objects) if (o.kind === 'measure' && o.points.some((p) => there.has(p.on))) o.points = M.measureOf(before, o).points.map((at, i) => (there.has(o.points[i].on) ? { at } : o.points[i]));
   }
   function step(from, to) {
     if (!from.length) return;
@@ -123,7 +141,6 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
           delete o.mount;
         }
         if (o.mirror === id) o.mirror = '';
-        if (o.kind === 'measure') o.points = M.measureOf(room, o).points.map((at, i) => (o.points[i].on === id ? { at } : o.points[i]));
       }
     });
     selected = '';
@@ -193,7 +210,25 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       el('p', { className: 'plan-legend', textContent: 'Select an object in the room or in the list to change it.' }),
     ];
   }
-  const repeat = { way: 'row', count: 3, step: 2, open: false };
+  // Live copies: a list of effectors, each working on what the one before made.
+  let copiesOpen = false;
+  function copyFields(o) {
+    const { id } = o, list = o.array || [], held = thing(o.mount?.to)?.kind === 'truss', ways = Object.entries(EFFECTORS).filter(([, e]) => !e.mounted || held);
+    const put = (next) => change(id, { array: next.length ? next : undefined });
+    const adder = choose([['', list.length ? 'And then…' : 'Repeat it…'], ...ways.map(([way, e]) => [way, e.label])], '', (way) => way && put([...list, newEffector(way)]), { id: 'venue-effector-add', disabled: list.length >= MAX_EFFECTORS });
+    adder.setAttribute('aria-label', 'Add a way to repeat it');
+    return el('details', { open: copiesOpen || list.length > 0, ontoggle: (e) => (copiesOpen = e.target.open) }, el('summary', { textContent: list.length ? 'Several of it: ' + copiesOf(list) + ' in all' : 'Several of it' }),
+      ...list.flatMap((e, i) => [
+        el('div', { className: 'plan-row' }, el('b', { textContent: EFFECTORS[e.way].label }), button('Remove', () => put(list.filter((_, k) => k !== i)), { ariaLabel: 'Remove: ' + EFFECTORS[e.way].label })),
+        ...EFFECTORS[e.way].fields.map(([key, text, unit, low, high, by, , scale = 1]) => number({ text, unit, low, high, step: by, scale, id: 'venue-effector-' + i + '-' + key, get: () => thing(id).array[i][key], set: (v) => put(thing(id).array.map((x, k) => (k === i ? { ...x, [key]: key === 'count' ? Math.round(v) : v } : x))) })),
+      ]),
+      el('div', { className: 'plan-row' }, adder, ...(list.length ? [button('Make them separate', () => edit((r) => void (r.objects = bakeCopies(r.objects, M.resolveVenue(r, { all: true }), id))), { id: 'venue-bake', title: 'Each copy becomes an object of its own and stops following this one' })] : [])),
+      el('p', { className: 'plan-legend', textContent: list.length ? 'The copies follow this one: its lens, size and place. Click a copy to come back here.' : 'The copies follow this one until you make them separate.' }),
+      button('Give its settings to all of this kind', () => edit((r) => {
+        const from = r.objects.find((x) => x.id === id);
+        for (const x of r.objects) if (x.kind === from.kind && x.id !== id && !x.locked) Object.assign(x, M.sharedSettings(from));
+      }), { id: 'venue-share-settings', title: 'Every ' + M.THINGS[o.kind].label.toLowerCase() + ' that is not locked gets its settings; names and places stay' }));
+  }
   function thingFields(o) {
     const spec = M.THINGS[o.kind], out = [], name = el('input', { value: o.name, maxLength: 60, id: 'venue-name', onchange: () => change(o.id, { name: name.value.trim() || spec.label }) });
     const id = o.id, set1 = (key) => (v) => change(id, { [key]: v }), n = (def) => {
@@ -204,19 +239,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     out.push(el('h2', { textContent: spec.label }), field('Name', name), field('Layer', choose(venue().layers.map((l) => [l.id, l.name]), o.layer, (v) => change(id, { layer: v }))));
     const actions = el('div', { className: 'plan-row' }, button('Copy', () => addThing(M.copyThing(o, venue().objects)), { id: 'venue-copy' }), button('Mirror copy', () => addThing(M.mirrorCopy(o, venue().objects)), { id: 'venue-mirror-copy', title: 'A copy on the other side of the middle line' }), button('Remove', () => remove(), { id: 'venue-remove' }), tick('Lock', !!o.locked, (v) => change(id, { locked: v })));
     out.push(actions);
-    if (o.kind !== 'measure' && o.kind !== 'ink') {
-      const way = choose(M.COPY_WAYS, repeat.way, (v) => (repeat.way = v), { id: 'venue-repeat-way' }), count = el('input', { type: 'number', min: 2, max: 36, value: repeat.count, id: 'venue-repeat-count', onchange: () => (repeat.count = Math.min(36, Math.max(2, Math.round(+count.value) || 2))) }), step = el('input', { type: 'number', step: 0.5, value: repeat.step, id: 'venue-repeat-step', title: 'Metres for a row or a stack, degrees for a fan', onchange: () => (repeat.step = Math.min(360, Math.max(-360, +step.value || 0))) });
-      out.push(el('details', { open: repeat.open, ontoggle: (e) => (repeat.open = e.target.open) }, el('summary', { textContent: 'Several of it' }), field('Place them', way), field('How many in all', count), field('Step, m or °', step), el('div', { className: 'plan-row' },
-        button('Make them', () => {
-          const more = M.repeatThing(thing(id), venue().objects, repeat.way, repeat.count, repeat.step), all = [...venue().objects, ...more];
-          if (all.length > M.VENUE_LIMITS.objects || all.filter((x) => x.kind === 'projector').length > M.VENUE_LIMITS.projectors) return notify('A plan holds up to ' + M.VENUE_LIMITS.objects + ' objects and ' + M.VENUE_LIMITS.projectors + ' projectors.');
-          edit((r) => void r.objects.push(...more));
-        }, { id: 'venue-repeat' }),
-        button('Give its settings to all of this kind', () => edit((r) => {
-          const from = r.objects.find((x) => x.id === id);
-          for (const x of r.objects) if (x.kind === from.kind && x.id !== id && !x.locked) Object.assign(x, M.sharedSettings(from));
-        }), { id: 'venue-share-settings', title: 'Every ' + spec.label.toLowerCase() + ' that is not locked gets its settings; names and places stay' }))));
-    }
+    if (canRepeat(o.kind)) out.push(copyFields(o));
     if (o.kind !== 'measure' && o.kind !== 'ink') {
       const held = o.mount && thing(o.mount.to);
       if (!held) ['Left or right', 'Height', 'Towards the audience'].forEach((text, k) => out.push(number({ text, unit: 'm', low: -5000, high: 5000, step: 0.1, id: 'venue-pos-' + 'xyz'[k], get: () => thing(id).pos[k], set: (v) => change(id, (x) => ({ pos: x.pos.map((p, i) => (i === k ? v : p)) })) })));
@@ -348,10 +371,20 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     words.oninput = fill;
     function fill() {
       const mine = own(), rows = searchCatalogue([...mine, ...CATALOGUE], { kind: o.kind, words: words.value, lumens: +least.value, pixels: +pixels.value, light: light.value });
-      results.replaceChildren(...rows.slice(0, 60).map((r) => el('div', { className: 'plan-row' }, button(r.brand + ' · ' + r.name, () => change(o.id, (x) => {
+      results.replaceChildren(...rows.slice(0, 60).map((r) => r.lenses ? modelRow(r) : el('div', { className: 'plan-row' }, button(r.brand + ' · ' + r.name, () => change(o.id, (x) => {
         const { lens, ...rest } = r.figures, next = { ...x, ...rest };
         return lens ? M.useLens(next, lens) : { ...next, ...(o.kind === 'projector' && { lens: 'custom' }) };
       })), ...(mine.includes(r) ? [button('Forget', () => store(mine.filter((m) => m !== r)))] : []))), ...(rows.length ? [] : ['Nothing fits.']));
+    }
+    // A real projector: its lens, where the figures come from and what is missing.
+    function modelRow(r) {
+      const ratio = ([a, b]) => (a === b ? show(a) : show(a) + '–' + show(b)) + ':1', lens = choose(r.lenses.map((l, i) => [String(i), ratio(l)]), String(lensFor(r, o.throw)), () => {});
+      lens.setAttribute('aria-label', 'Lens for ' + r.name);
+      const told = 'Light: ' + (/^(ANSI|ISO)$/.test(r.measured) ? r.measured + ' lumens.' : r.measured + ' it was measured.') + (r.missing.length ? ' Not given: ' + r.missing.join('; ') + '.' : '');
+      return el('div', { className: 'plan-row venue-model-row' }, button(r.brand + ' · ' + r.name, () => {
+        change(o.id, (x) => asModel(x, r, +lens.value));
+        if (r.missing.length) notify(r.brand + ' ' + r.name + '. Not given by the maker: ' + r.missing.join('; ') + '.');
+      }, { title: told }), lens, el('a', { href: r.source, target: '_blank', rel: 'noreferrer', textContent: 'Source', title: 'Read on ' + MODELS_READ }));
     }
     const store = (rows) => {
       try {
@@ -365,7 +398,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     brand.setAttribute('aria-label', 'Brand');
     model.setAttribute('aria-label', 'Model');
     source.setAttribute('aria-label', 'Light source');
-    box.append(el('div', { className: 'plan-row' }, words, ...(o.kind === 'projector' ? [least, pixels, light] : [])), results, el('p', { className: 'plan-legend', textContent: 'The “Typical” rows stand for a class of equipment. For a real one, type the figures of its data sheet above and keep them here.' }), el('div', { className: 'plan-row' }, brand, model, source, button('Keep these figures', () => {
+    box.append(el('div', { className: 'plan-row' }, words, ...(o.kind === 'projector' ? [least, pixels, light] : [])), results, el('p', { className: 'plan-legend', textContent: 'The “Typical” rows stand for a class of equipment. Named projectors carry the figures their makers publish, with a link to them; the shift is the most any of its lenses allows. For another one, type the figures of its data sheet above and keep them here.' }), el('div', { className: 'plan-row' }, brand, model, source, button('Keep these figures', () => {
       if (!model.value.trim()) return notify('Type the model name first.');
       store([...own().filter((r) => r.name !== model.value.trim() || r.brand !== brand.value.trim()), { kind: o.kind, name: model.value.trim(), brand: brand.value.trim() || 'Own', light: source.value, figures: figuresOf(thing(o.id)) }]);
       model.value = '';
@@ -382,7 +415,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       ...r.objects.map((o) => {
         const b = button(o.name, () => pickThing(o.id), { className: 'venue-item' + (o.id === selected ? ' active' : '') });
         b.dataset.id = o.id;
-        if (o.name !== M.THINGS[o.kind].label) b.append(el('small', { textContent: M.THINGS[o.kind].label }));
+        if (o.array || o.name !== M.THINGS[o.kind].label) b.append(el('small', { textContent: (o.array ? copiesOf(o.array) + ' × ' : '') + M.THINGS[o.kind].label }));
         if (hidden.has(o.layer)) b.classList.add('off');
         if (o.id === selected) b.setAttribute('aria-current', 'true');
         return b;
@@ -396,7 +429,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     const loads = M.loadFigures(room), found = M.venueNotes(room, lit);
     notes.replaceChildren(
       ...(lit.each.length && lit.lenses.length ? figures(surfaceRows(lit.total)).children : []),
-      ...(loads.weight || loads.power ? figures([['Weight', show(loads.weight, 0) + ' kg' + [...loads.trusses].map(([id, w]) => ', ' + show(w, 0) + ' kg on ' + (thing(id)?.name || 'a truss')).join('')], ['Power', show(loads.power / 1000, 1) + ' kW at most']]).children : []),
+      ...(loads.weight || loads.power ? figures([['Weight', show(loads.weight, 0) + ' kg' + [...loads.trusses].map(([id, w]) => ', ' + show(w, 0) + ' kg on ' + (room.objects.find((t) => t.id === id)?.name || 'a truss')).join('')], ['Power', show(loads.power / 1000, 1) + ' kW at most']]).children : []),
       ...found.map((n) => {
         const li = el('li', { className: 'plan-note' }, button(n.text, () => pickThing(n.id), { className: 'venue-note' }));
         li.dataset.state = n.level;
@@ -428,8 +461,10 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     if (v.mode === 'acuity') out.push(field('Seen by', choose([['', 'The first person'], ...venue().objects.filter((o) => ['person', 'camera'].includes(o.kind)).map((o) => [o.id, o.name])], v.who, (id) => edit((r) => void (r.view.who = id), false), { id: 'venue-who' })));
     modeOptions.replaceChildren(...out);
   }
+  // A live copy leads to the object it follows.
+  const sourceOf = (id) => room?.objects.find((o) => o.id === id)?.of || id;
   function pickThing(id) {
-    selected = id;
+    selected = sourceOf(id);
     drawLists();
     drawInspector();
     redrawList();
@@ -457,6 +492,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     drawInspector();
     drawTools();
     redrawList();
+    editor.redraw();
     view?.setPlate(venue().plate?.src || null).then(draw, () => notify('The floor plan picture could not be drawn.'));
   }
   function draw() {
@@ -574,12 +610,13 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     }
     const ray = rayAt(e), hit = M.pickThing(room, ray.from, ray.dir);
     if (!hit) return false;
-    if (hit.id !== selected) {
+    if (sourceOf(hit.id) !== selected) {
       pickThing(hit.id);
       return false;
     }
     const o = thing();
-    if (!o || o.locked || o.mount || o.kind === 'measure' || o.kind === 'ink') return false;
+    if (hit.id !== selected) say('This is a copy. Drag ' + o.name + ' itself, or make the copies separate first.');
+    if (!o || hit.id !== selected || o.locked || o.mount || o.kind === 'measure' || o.kind === 'ink') return false;
     // Move it level with the floor; with Shift, up and down.
     const start = [...o.pos], from = onLevel(ray, hit.at[1]), y0 = e.clientY, scale = Math.hypot(...hit.at.map((v, k) => v - ray.from[k])) / canvas.clientHeight / 1.2;
     const front = state.flat && Math.abs(state.turn[1]) < 45, planeHit = (r) => {
@@ -868,6 +905,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     busy = false;
     cancel.hidden = true;
     redrawList();
+    editor.redraw();
   }
   const breathe = () => new Promise((r) => setTimeout(r));
   // One picture of the room from a camera, in a given way of looking.
@@ -883,6 +921,11 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     if (labels) drawLabels(ctx, camera, view.list.labels, w, h, w / 1000);
     return flat;
   }
+  // The names in the last still, from 0 to 1 across and down it.
+  const labelsIn = (camera, w, h) => view.list.labels.flatMap((l) => {
+    const p = viewPoint(camera, l.at, w, h);
+    return p && p[0] >= 0 && p[1] >= 0 && p[0] <= w && p[1] <= h ? [{ x: p[0] / w, y: p[1] / h, text: l.text, colour: l.colour }] : [];
+  });
   const cameraFor = (o) => {
     if (o.kind === 'projector') {
       const l = M.lensOfThing(o, room);
@@ -948,8 +991,8 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     studyBox.replaceChildren(
       el('div', { className: 'plan-row' }, button('Projector list (CSV)', () => list1('projector', 'projectors.csv'), { id: 'venue-csv-projectors' }), button('LED list (CSV)', () => list1('led', 'led-walls.csv'), { id: 'venue-csv-led' }), button('Add from a list (CSV)…', () => csvFile.click()), button('Pictures of every view (ZIP)', () => run('Pictures', makePictures), { id: 'venue-pictures' })),
       heading('Title block'), el('div', { className: 'venue-columns' }, t('project', 'Project'), t('client', 'Client'), t('author', 'Drawn by'), t('revision', 'Revision'), t('date', 'Date')),
-      heading('Study'), el('div', { className: 'venue-columns' }, ...M.STUDY_PAGES.map(([id, text]) => tick(text, r.study.pages.includes(id), (on) => edit((x) => void (x.study.pages = on ? [...x.study.pages, id] : x.study.pages.filter((p) => p !== id)))))), order, ownText, el('div', { className: 'venue-columns' }, way('mode', 'Main pictures show'), way('detail', 'Projector pages also show'), way('person', 'People see')),
-      button('Make the study (PDF)', () => run('Study', makeStudy), { id: 'venue-pdf' }),
+      heading('Study'), ...(r.study.custom ? [el('p', { className: 'plan-legend', textContent: 'The study has ' + r.study.custom.length + (r.study.custom.length === 1 ? ' page' : ' pages') + ' laid out by you. Pictures and figures follow the plan.' })] : [el('div', { className: 'venue-columns' }, ...M.STUDY_PAGES.map(([id, text]) => tick(text, r.study.pages.includes(id), (on) => edit((x) => void (x.study.pages = on ? [...x.study.pages, id] : x.study.pages.filter((p) => p !== id)))))), order, ownText, el('div', { className: 'venue-columns' }, way('mode', 'Main pictures show'), way('detail', 'Projector pages also show'), way('person', 'People see'))]),
+      el('div', { className: 'plan-row' }, button('Edit the pages…', () => editor.open(), { id: 'venue-study-edit' }), button('Make the study (PDF)', () => run('Study', makeStudy), { id: 'venue-pdf' })),
     );
   }
   function list1(kind, name) {
@@ -984,50 +1027,91 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     }
     download(await writeZip(out), fileName('views.zip'));
   }
+  // ---- The study ----
+  const letters = drawnLetters(), byName = (id) => room.objects.find((o) => o.id === id);
+  const cameraOf = (name) => (name[0] === '$' ? orbitCamera({ ...standardView(room, name.slice(1)), walk: null, focal: 28 }) : cameraFor(byName(name))), aspectOf = (name) => (name[0] === '$' ? 16 / 9 : shape(byName(name)));
+  const rowsOf = (name) => {
+    const t = venue().title;
+    if (name === '$title') return [['Client', t.client], ['Drawn by', t.author], ['Revision', t.revision], ['Date', t.date]].filter(([, v]) => v);
+    if (name === '$light') return lit.lenses.length ? surfaceRows(lit.total).map(([k, v]) => [k, v]) : [['Light', 'no projector is on']];
+    if (name === '$notes') return M.venueNotes(room, lit).slice(0, 8).map((n) => ['', '• ' + n.text]);
+    return studyLines(byName(name), room, lit).map(([k, v]) => [k, String(v)]);
+  };
+  const studyFacts = () => ({ title: venue().title, objects: room.objects, rowsOf, aspectOf, letters });
+  const studySeen = () => ({ objects: room.objects, lit: lit.lenses.length > 0, modeName, letters });
+  const editor = mountStudyEditor({
+    study: () => venue().study,
+    facts: studyFacts,
+    seen: studySeen,
+    modes: M.MODES,
+    kinds: M.STUDY_PAGES,
+    // The room itself stays as it is, so its light is not worked out again.
+    edit(change) {
+      const next = { ...venue(), study: structuredClone(venue().study) };
+      if (change(next.study) === false) return;
+      try {
+        const clean = M.validateVenue(next);
+        keep();
+        set(clean);
+      } catch (e) {
+        notify(e.message);
+      }
+      [undo.disabled, redo.disabled] = [!past.length, !ahead.length];
+      drawStudy();
+      editor.redraw();
+    },
+    step: (back) => (back ? step(past, ahead) : step(ahead, past)),
+    steps: () => [past.length > 0, ahead.length > 0],
+    stamp() {
+      const { study: _study, title: _title, flight: _flight, ...rest } = venue();
+      return JSON.stringify(rest);
+    },
+    picture(name, way, names) {
+      if (busy || !view) return '';
+      const camera = cameraOf(name), w = 720, url = still(camera, way, w, Math.round(w / aspectOf(name)), { labels: names }).toDataURL('image/jpeg', 0.82);
+      redrawList();
+      return url;
+    },
+    make: () => run('Study', async (tell, check) => {
+      await makeStudy((text) => {
+        tell(text);
+        editor.say('Making the study: ' + text);
+      }, check);
+      editor.say('The study is made.');
+    }),
+    closed: () => drawStudy(),
+    notify,
+  }, { el, button, choose, field, tick, number });
   async function makeStudy(tell, check) {
-    const r = venue(), pages = [], { mode: main, detail, person } = r.study, foot = [r.title.project, r.title.client, r.title.revision && 'Revision ' + r.title.revision, r.title.date, r.title.author].filter(Boolean).join('  |  ');
-    if (!r.study.pages.length) throw new Error('Choose at least one page.');
-    const picture = async (camera, way, aspect, x, y, width, caption) => {
-      check();
-      const w = 1600, h = Math.round(w / aspect);
-      const p = { jpeg: await jpegBytes(still(camera, way, w, h)), w, h, x, y, width, caption };
-      await breathe();
-      return p;
-    };
-    const eye = (id) => orbitCamera({ ...standardView(room, id), walk: null, focal: 28 }), rows = (all, x, y, gap = 6) => all.flatMap(([k, v], i) => [{ x, y: y + i * gap, text: k, shade: 0.4 }, { x: x + 34, y: y + i * gap, text: String(v).slice(0, 78) }]);
-    const add = (page) => {
-      pages.push({ foot, pictures: [], text: [], ...page });
-      tell('page ' + pages.length);
-    };
-    const each = async (kind, front) => {
-      for (const o of room.objects.filter((x) => x.kind === kind)) add({ title: o.name, pictures: await front(o), text: rows(studyLines(o, room, lit), 185, 32) });
-    };
-    const make = {
-      cover: async () => add({ big: true, title: r.title.project || 'Projection study', pictures: [await picture(eye('room'), main, 16 / 9, 15, 28, 210)], text: rows([['Client', r.title.client], ['Drawn by', r.title.author], ['Revision', r.title.revision], ['Date', r.title.date]].filter(([, v]) => v), 15, 160) }),
-      async overview() {
-        const p = [];
-        for (const [i, [id, name]] of fourViews.entries()) p.push(await picture(eye(id), main, 16 / 9, 15 + (i % 2) * 135, 30 + Math.floor(i / 2) * 82, 128, name));
-        add({ title: 'Overview', pictures: p });
-      },
-      projectors: () => each('projector', async (o) => [await picture(cameraFor(o), main, shape(o), 15, 30, 110, 'What it sees'), await picture(eye('front'), detail, 16 / 9, 15, 112, 135, modeName(detail))]),
-      led: () => each('led', async () => [await picture(eye('front'), main, 16 / 9, 15, 30, 150, 'Front')]),
-      async people() {
-        for (const kind of ['person', 'camera']) await each(kind, async (o) => [await picture(cameraFor(o), 'picture', 16 / 9, 15, 30, 125, 'What it sees'), await picture(cameraFor(o), person, 16 / 9, 15, 112, 125, modeName(person))]);
-      },
-      async light() {
-        if (!lit.lenses.length) return;
-        const p = [];
-        for (const [i, way] of ['lux', 'contrast', 'overlap', 'focus'].entries()) p.push(await picture(eye('front'), way, 16 / 9, 15 + (i % 2) * 88, 30 + Math.floor(i / 2) * 58, 82, modeName(way)));
-        add({ title: 'Light', pictures: p, text: [...rows(surfaceRows(lit.total).map(([k, v]) => [k, v]), 195, 32), ...M.venueNotes(room, lit).slice(0, 8).map((n, i) => ({ x: 15, y: 150 + i * 6, text: '• ' + n.text.slice(0, 150) }))] });
-      },
-      async notes() {
-        const lines = wrapText(r.study.notes, 118);
-        for (let i = 0; i < lines.length; i += 24) add({ title: r.study.heading, text: lines.slice(i, i + 24).map((text, k) => ({ x: 15, y: 32 + k * 6, size: 11, text })) });
-      },
-    };
-    for (const id of r.study.pages) await make[id]();
-    if (!pages.length) throw new Error('None of the chosen pages has anything to show.');
-    download(new Blob([writePdf(pages, { title: r.title.project || 'Projection study', author: r.title.author })], { type: 'application/pdf' }), fileName('study.pdf'));
+    const r = venue(), foot = [r.title.project, r.title.client, r.title.revision && 'Revision ' + r.title.revision, r.title.date, r.title.author].filter(Boolean).join('  |  '), laid = r.study.custom || automaticPages(r.study, studySeen()), pages = [], w = 1600;
+    if (!laid.length) throw new Error(r.study.custom ? 'The study has no pages. Add one in the page editor.' : r.study.pages.length ? 'None of the chosen pages has anything to show.' : 'Choose at least one page.');
+    for (const [i, one] of laid.entries()) {
+      const page = layPage(one, studyFacts(), i + 1, laid.length), pictures = [];
+      for (const p of page.pictures) {
+        check();
+        const at = { x: p.x, y: p.y, width: p.width, caption: p.caption };
+        if (p.kind === 'image') pictures.push({ ...at, ...(await onWhite(p.src)) });
+        else {
+          const camera = cameraOf(p.view), h = Math.round(w / aspectOf(p.view)), jpeg = await jpegBytes(still(camera, p.mode, w, h, { labels: false }));
+          pictures.push({ ...at, jpeg, w, h, labels: p.names ? labelsIn(camera, w, h) : [] });
+        }
+        await breathe();
+      }
+      pages.push({ ...page, pictures, foot });
+      tell('page ' + (i + 1) + ' of ' + laid.length);
+    }
+    download(new Blob([writePdf(pages, { title: r.title.project || 'Projection study', author: r.title.author, letters })], { type: 'application/pdf' }), fileName('study.pdf'));
+  }
+  // An image of the user's own, on the paper's white.
+  async function onWhite(src) {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const c = el('canvas', { width: image.naturalWidth, height: image.naturalHeight }), ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(image, 0, 0);
+    return { jpeg: await jpegBytes(c), w: c.width, h: c.height };
   }
 
   function drawShare() {
@@ -1037,6 +1121,8 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       el('div', { className: 'plan-row' }, ...(screens.length ? screens.map((s) => button('Set up the outputs for ' + s.name, () => toProjection(s.id), { className: 'secondary venue-to-projection' })) : ['Add a flat screen first.'])),
       heading('Read-only page for a client'), el('p', { className: 'plan-legend', textContent: 'One web page file with the layers that show now. The client can turn the room and walk through it but change nothing. Send it as a file or put it on your own site; a password encrypts it.' }),
       el('div', { className: 'plan-row' }, field('Password', password), button('Make the page', () => run('Client page', makeSnapshot), { id: 'venue-snapshot' })),
+      heading('Links for a client'), el('p', { className: 'plan-legend', textContent: signedInName() ? 'The same read-only page, kept on this server. Whoever has the link can look without signing in, until the link ends or you switch it off. The password above goes for links too.' : 'On a server where people sign in, a client can open the same page from a link. Here, send the page as a file.' }),
+      ...(signedInName() ? [linkBox] : []),
     );
   }
   function toProjection(id) {
@@ -1052,15 +1138,70 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       notify('The outputs could not be set up. ' + e.message);
     }
   }
+  // ---- Links that open the plan from this server ----
+  const linkBox = el('div', { id: 'venue-links' }), linkFor = el('input', { maxLength: 80, id: 'venue-link-name', placeholder: 'Who it is for' }), linkDays = choose([['7', 'a week'], ['30', 'a month'], ['90', 'three months'], ['0', 'until switched off']], '30', () => {}, { id: 'venue-link-days' });
+  const linkList = el('div'), localOnly = /^(localhost|127\.|\[::1\])/.test(location.host), addressOf = (key) => new URL('plan-view.html#' + key, location.href).href;
+  linkBox.append(
+    el('div', { className: 'plan-row' }, field('Name', linkFor), field('Open for', linkDays), button('Make a link', () => publish(), { id: 'venue-link-make' })),
+    ...(localOnly ? [el('p', { className: 'plan-legend', textContent: 'You opened the studio with an address that only works on this computer. Open it by the address your client can reach before you make a link.' })] : []), linkList,
+  );
+  document.getElementById('venue-share').addEventListener('toggle', (e) => e.target.open && listLinks());
+  function publish(old = null) {
+    // A locked link stays locked: a forgotten password must not open it to everybody.
+    if (old?.locked && !password.value) return notify('This link has a password. Type the one to use in Password first.');
+    run('Link', async (tell) => {
+      const plan = await sealedPlan(tell);
+      tell('sending the plan');
+      const { key } = await accountRequest('plans/publish', { plan, ...(old ? { id: old.id } : { name: linkFor.value.trim() || venue().title.client || venue().title.project || 'Plan', days: +linkDays.value }) });
+      if (!old) linkFor.value = '';
+      await listLinks();
+      if (old) notify('“' + old.name + '” shows the plan as it is now.');
+      else await copyLink(key);
+    });
+  }
+  async function copyLink(key) {
+    try {
+      await navigator.clipboard.writeText(addressOf(key));
+      notify('The link is copied.');
+    } catch {
+      notify('The browser did not allow copying. Select the link in the list.');
+    }
+  }
+  async function listLinks() {
+    if (!signedInName()) return;
+    const day = (t) => new Date(t * 1000).toLocaleDateString();
+    try {
+      const { links } = await accountRequest('plans');
+      linkList.replaceChildren(...links.map((l) => {
+        const address = el('input', { readOnly: true, value: addressOf(l.key), onfocus: () => address.select() });
+        address.setAttribute('aria-label', 'Link for ' + l.name);
+        const facts = [l.over ? 'ended ' + day(l.expires) : l.expires ? 'open until ' + day(l.expires) : 'open until switched off', 'plan of ' + day(l.updated), l.locked && 'with a password', l.views ? 'opened ' + l.views + (l.views === 1 ? ' time' : ' times') + ', last on ' + day(l.seen) : 'not opened yet'].filter(Boolean).join(', ');
+        return el('div', { className: 'plan-row venue-link' }, el('strong', { textContent: l.name }), address, button('Copy', () => copyLink(l.key)), button('Send the plan as it is now', () => publish(l)), button('Switch off', async () => {
+          try {
+            await accountRequest('plans/remove', { id: l.id });
+          } catch (e) {
+            notify(e.message);
+          }
+          listLinks();
+        }), el('small', { textContent: facts }));
+      }));
+    } catch (e) {
+      linkList.replaceChildren(el('p', { className: 'plan-legend', textContent: e.message }));
+    }
+  }
   async function makeSnapshot(tell) {
+    const sealed = await sealedPlan(tell);
+    viewSource ||= await (await fetch(new URL('venue-view.js', import.meta.url))).text();
+    download(new Blob([snapshotPage(sealed, viewSource, venue().title.project || 'Plan')], { type: 'text/html' }), fileName('for client.html'));
+  }
+  async function sealedPlan(tell) {
     tell('drawing the room');
     await breathe();
     const r = M.resolveVenue(venue()), l = M.lightRoom(r, { detail: 0.4 }), ways = ['picture', ...(l.lenses.length ? ['projection', 'lux', 'density'] : []), ...(l.viewer && l.lenses.length ? ['acuity'] : [])];
     const small = el('canvas', { width: 640, height: Math.max(1, Math.round((640 * program.height) / program.width)) });
     small.getContext('2d').drawImage(program, 0, 0, small.width, small.height);
-    viewSource ||= await (await fetch(new URL('venue-view.js', import.meta.url))).text();
     const person = viewpoints().find((o) => o.kind === 'person');
-    const sealed = await sealRoom({
+    return sealRoom({
       title: r.title,
       start: { walk: null, focal: 28, ...standardView(r, 'room') },
       eye: person ? [person.pos[0], person.pos[1] + person.eye, person.pos[2]] : [0, 1.65, 6],
@@ -1071,7 +1212,6 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
         return { id: way, name: modeName(way), legend: legendOf(v, l), list: packList(buildList(v, l, { sources: ['program'] })) };
       }),
     }, password.value);
-    download(new Blob([snapshotPage(sealed, viewSource, r.title.project || 'Plan')], { type: 'text/html' }), fileName('for client.html'));
   }
 
   // ---- Coming and going ----

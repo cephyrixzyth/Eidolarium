@@ -3,7 +3,7 @@ import test from 'node:test';
 import { layoutConfig, validateProjection } from '../projection.js';
 import { playlistStep } from '../surface-media.js';
 import {
-  alignSurfaces, arrayCopies, cleanGroups, cleanSurface, fillGeometry, flattenPath, groupLevel, newSurface, outlineOf, pictureMatrix,
+  alignSurfaces, arrayCopies, cleanGroups, cleanSurface, fillGeometry, flattenPath, followArrays, linkedArray, groupLevel, newSurface, outlineOf, pictureMatrix,
   ribbon, SHAPES, snapBox, spanCrops, splitSurface, surfaceBounds, transformSurface, triangulate,
 } from '../surfaces.js';
 
@@ -125,4 +125,27 @@ test('playlists step on time, and a shuffle shows everything once a round', () =
   assert.equal(playlistStep(3, 25, 10), 2);
   assert.equal(playlistStep(3, 25, 0), 0);
   for (const round of [0, 1, 2]) assert.deepEqual([0, 1, 2, 3].map((i) => playlistStep(4, (round * 4 + i) * 10, 10, true)).sort(), [0, 1, 2, 3]);
+});
+
+test('copies follow each other, whichever one is changed', () => {
+  const step = { row: 0.2, column: 0.1, ring: 0, fan: 0.1, 'mirror-x': 0, 'mirror-y': 0 };
+  for (const kind of Object.keys(step)) {
+    const first = box(0.12, 0.1, 0.1, 0.1, { bows: [0.1, 0.2, 0, 0] }), set = linkedArray(first, { kind, count: 3, step: step[kind] }, 'a1').map(cleanSurface);
+    assert.equal(set.length, kind.startsWith('mirror') ? 2 : 3);
+    // Pull a corner and dim it on the last copy, after a round trip through a file.
+    const before = [box(0, 0, 0.05, 0.05), ...JSON.parse(JSON.stringify(set)).map(cleanSurface)], last = before.at(-1);
+    const next = followArrays(before, before.map((s) => (s === last ? { ...s, opacity: 0.5, corners: s.corners.map(([x, y], i) => (i ? [x, y] : [x + 0.01, y + 0.02])) } : s)));
+    assert.equal(next[0], before[0]);
+    assert.ok(next.slice(1).every((s) => s.opacity === 0.5), kind);
+    assert.deepEqual(next.map((s) => s.name), before.map((s) => s.name));
+    const again = linkedArray(next[1], { kind, count: 3, step: step[kind] }, 'a1');
+    next.slice(1).forEach((s, k) => s.corners.flat().forEach((v, i) => near(v, again[k].corners.flat()[i], 1e-9)));
+    assert.deepEqual(next[1].bows.map((v) => Math.round(v * 10)), [1, 2, 0, 0]);
+  }
+  // Each keeps its own part of the picture, and one that is gone stays gone.
+  const [a, b, c] = linkedArray(box(0.1, 0.1, 0.1, 0.1), { kind: 'row', count: 3, step: 0.2 }, 'a2').map(cleanSurface);
+  const own = { ...c, crop: [0.5, 0, 0.5, 1] }, moved = followArrays([a, own], [{ ...a, crop: [0, 0, 0.5, 1], opacity: 0.2 }, own]);
+  assert.deepEqual([moved.length, moved[1].crop, moved[1].opacity], [2, [0.5, 0, 0.5, 1], 0.2]);
+  assert.deepEqual(followArrays([a, b], [{ ...a, crop: [0, 0, 0.5, 1] }, b])[1].crop, [0, 0, 0.5, 1]);
+  assert.throws(() => cleanSurface({ ...a, array: { ...a.array, k: 3 } }));
 });

@@ -335,18 +335,22 @@ function uploadInBackground(hash, blob) {
     events.dispatchEvent(new CustomEvent('server-error', { detail: { hash, message: error.message } }));
   });
 }
+// Another place that may have a file this browser lacks: the launcher, for shows
+// edited from another computer (machine-edit.js). Resolves to a Blob or null.
+let otherSource = null;
+export const setClipSource = (find) => (otherSource = find);
 // Fetch a clip this browser does not have from the person's account.
 async function downloadClip(asset) {
-  if (!serverOn()) return null;
-  let response;
-  try {
-    response = await fetch('/account/clips/get?hash=' + asset.hash, { credentials: 'same-origin' });
-  } catch {
-    return null;
+  let blob = null;
+  if (serverOn()) {
+    const response = await fetch('/account/clips/get?hash=' + asset.hash, { credentials: 'same-origin' }).catch(() => null);
+    if (response?.ok) {
+      blob = await response.blob();
+      synced.add(asset.hash);
+    }
   }
-  if (!response.ok) return null;
-  const blob = await response.blob();
-  synced.add(asset.hash);
+  blob ||= await otherSource?.(asset.hash);
+  if (!blob) return null;
   await storeMedia(new File([blob], asset.name || 'Video'), asset.hash, { fromServer: true });
   return cache.get(asset.hash) || (await getClipRecord(asset.hash));
 }

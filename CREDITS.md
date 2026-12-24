@@ -8,14 +8,17 @@ Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also 
 | --- | --- | --- |
 | [Butterchurn](https://github.com/jberg/butterchurn), the MilkDrop player | Jordan Berg | MIT, `vendor/butterchurn.LICENSE` |
 | [MilkDrop Preset Converter](https://github.com/jberg/milkdrop-preset-converter) | Jordan Berg | MIT, `vendor/converter.LICENSE` |
+| [projectM](https://github.com/projectM-visualizer/projectm), the second MilkDrop player, with small changes ([source and build](tools/projectm)) | The projectM Team | LGPL 2.1, `vendor/projectm/LICENSE` |
+| hlslparser, projectm-eval, GLM, SOIL2 and Emscripten's libraries, inside projectM | Unknown Worlds Entertainment; The projectM Team; G-Truc Creation; Jonathan Dummer, Martin Lucas Golini, Sean Barrett and Google; Emscripten, musl and LLVM authors | MIT, public domain and Apache 2.0, `vendor/projectm/NOTICE.txt` |
 | hlslparser, core-js and Lodash, inside that converter | Unknown Worlds Entertainment; Denis Pushkarev; JS Foundation and contributors | MIT, `vendor/adapted-code.LICENSE` |
 | MilkDrop blend patterns in `milk-blend-patterns.js`, adapted from [Lactea](https://github.com/M0Rf30/lactea) and the MilkDrop 2 source | The Lactea Authors; Nullsoft | MIT; BSD 3-Clause, `vendor/adapted-code.LICENSE` |
 | Simplex noise in the Cells & Grain presets, from [webgl-noise](https://github.com/ashima/webgl-noise) | Ashima Arts, Stefan Gustavson | MIT, `vendor/adapted-code.LICENSE` |
 | The random-number function in the Projection art presets, patches, shader snippets and starters, after [Hash without Sine](https://www.shadertoy.com/view/4djSRW) | David Hoskins | MIT, `vendor/adapted-code.LICENSE` |
 | [GL Transitions](https://gl-transitions.com) | Each transition names its author, in the menu and in `vendor/gl-transitions-3.7.0.js` | MIT, `vendor/gl-transitions.LICENSE` |
 | [three.js](https://threejs.org), which reads and draws 3D models | three.js authors | MIT, `vendor/three.LICENSE` |
-| [fflate](https://github.com/101arrowz/fflate), [meshoptimizer](https://github.com/zeux/meshoptimizer) and [zstddec](https://github.com/donmccurdy/zstddec) with [Zstandard](https://github.com/facebook/zstd), inside three.js | Arjun Barrett; Arseny Kapoulkine; Don McCurdy; Meta | MIT and BSD, `vendor/three.LICENSE` |
+| [fflate](https://github.com/101arrowz/fflate), [meshoptimizer](https://github.com/zeux/meshoptimizer), [ktx-parse](https://github.com/donmccurdy/KTX-Parse) and [zstddec](https://github.com/donmccurdy/zstddec) with [Zstandard](https://github.com/facebook/zstd), inside three.js | Arjun Barrett; Arseny Kapoulkine; Don McCurdy; Meta | MIT and BSD, `vendor/three.LICENSE` |
 | [Draco](https://github.com/google/draco), for compressed 3D models | Google | Apache 2.0, `vendor/draco/LICENSE` |
+| [Basis Universal](https://github.com/BinomialLLC/basis_universal), for KTX2 textures of 3D models | Binomial LLC | Apache 2.0, `vendor/basis/LICENSE` |
 | [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | MIT, `vendor/qrcode-generator.LICENSE` |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Tasks Vision and its models | Google | Apache 2.0, `vendor/mediapipe/LICENSE` |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) with [Tesseract.js](https://github.com/naptha/tesseract.js) and its English data, for reading text from the camera | The Tesseract authors; Balearica, jeromewu and others | Apache 2.0, `vendor/tesseract/LICENSE` |

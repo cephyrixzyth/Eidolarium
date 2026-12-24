@@ -27,7 +27,7 @@ import { DISTANCE_PRESET } from './distance-field.js';
 export const BUILTINS = [...PRESETS, DISTANCE_PRESET];
 import { validateProjection } from './projection.js';
 import { parseFlame } from './flame-import.js';
-import { parseMilk } from './milk.js';
+import { openMilk } from './milk.js';
 
 export const DEFAULTS = { intensity: 0.65, scale: 0.5, motion: 0.4, hue: 0 };
 export const FORMATS = {
@@ -75,7 +75,7 @@ export async function imported(asset) {
     };
   }
   if (kind !== 'milk' && kind !== 'flame') throw new Error('Unknown preset format.');
-  const descriptor = kind === 'milk' ? await parseMilk(source) : parseFlame(source);
+  const descriptor = kind === 'milk' ? await openMilk(source) : parseFlame(source);
   return {
     id,
     name,

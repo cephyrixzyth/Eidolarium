@@ -61,6 +61,7 @@ import {
   soundBlob,
   storeClip,
   storeMedia,
+  setClipSource,
   storeSound,
   uploading,
   storedBlob,
@@ -115,6 +116,7 @@ import { createLibrary } from './library-store.js';
 import { mountLibrary } from './library-window.js';
 import { forRoom, shareableShow } from './library-item.js';
 import { createLinkedStudios } from './linked-studios.js';
+import { createMachineEdit } from './machine-edit.js';
 import { answerPhone } from './phone-camera.js';
 import { createStreamOut, mountStreamButton } from './stream-out.js';
 import { receivePhoneMedia, stillToVideo } from './phone-media.js';
@@ -250,6 +252,8 @@ const state = {
 };
 let account = null; // My shows (account.js), once somebody is signed in
 let accountReady = Promise.resolve(null);
+let machineEdit = null; // editing the show of another computer, or this one from there (machine-edit.js)
+let revisions = null;
 const joining = /^#join=/.test(location.hash); // Following somebody's link to a show
 let planUi = null,
   venueUi = null;
@@ -1153,6 +1157,7 @@ function changed({ live = false } = {}) {
   if (cueHistory.track(cueDoc())) syncUndo();
   autosave.touch();
   account?.live.changed();
+  machineEdit?.changed();
   if (titleStatus.status !== 'failed') titleStatus.set('pending');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(
@@ -1176,9 +1181,14 @@ function syncRecovery() {
 }
 // Opens a show from an example, a file, or the recovery copy. The saved show is
 // only replaced after the new one parses, and the displaced one is kept for recovery.
-async function openShow(raw, rev, recovery = null) {
+async function openShow(raw, rev, recovery = null, fromMachine = false) {
   if (rev !== showRevision) return false;
   const show = await readShow(raw);
+  if (machineEdit?.connected && !fromMachine) {
+    // Otherwise a file opened here to have a look at would land on the screens there.
+    const there = machineEdit.editing && confirm('You are editing the show on ' + machineEdit.machineName + '. Open “' + (show.name || 'this show') + '” there too? Choose Cancel to open it only here and disconnect.');
+    if (!there) await machineEdit.disconnect();
+  }
   const recovering = recovery != null;
   let kept = 'stale', previous;
   while (rev === showRevision && kept === 'stale') {
@@ -1491,6 +1501,7 @@ const xrMapping = {
   view: () => ({ ...projection.mappingView(), canUndo: mappingHistory.canUndo }),
   move: (shape, index, point) => projection.movePoint(shape, index, point),
   commit: () => projection.commitPoints(),
+  add: (points) => projection.addTraced(points),
   output(by) {
     const { output, outputs } = projection.mappingView();
     projection.selectOutput((output + by + outputs) % outputs);
@@ -1511,6 +1522,7 @@ function mappingCommand(cmd) {
     if (cmd.done) xrMapping.commit();
     return ok ? '' : 'That point cannot go there.';
   }
+  if (cmd.op === 'add') return xrMapping.add(cmd.points) ? '' : 'That shape cannot be a surface on this output.';
   if (cmd.op === 'output') xrMapping.output(cmd.by);
   else if (cmd.op === 'raster') xrMapping.raster(cmd.on);
   else if (cmd.op === 'grid' || cmd.op === 'undo') xrMapping[cmd.op]();
@@ -4139,7 +4151,7 @@ function bind() {
     },
     live: { show: showObject, take: takeShared, uploading, announce, playMidi: (bytes) => midi?.replay(bytes) },
   }).then((mounted) => (account = mounted));
-  const revisions = createRevisions({ store: snapshotStore, key: personalKey('eidolarium.revisions.v1') });
+  revisions = createRevisions({ store: snapshotStore, key: personalKey('eidolarium.revisions.v1') });
   const restoreRevision = async (text) => {
     const rev = ++showRevision;
     try {
@@ -4879,6 +4891,7 @@ async function start() {
       notify('Sampling ' + bars + (bars === 1 ? ' bar' : ' bars') + ' of the program (' + seconds.toFixed(1) + ' s)…');
       return recordCanvas(preview, seconds, { name: 'Sample ' + stamp, onProgress });
     },
+    loopSeconds: (bars) => sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4),
     player: clipPlayer,
     getGrid: () => state.clipGrid,
     change(grid, options) {
@@ -5671,6 +5684,7 @@ function mountConnections() {
       linked?.receiveShow(cmd);
       return '';
     },
+    machineOpen: () => machineEdit?.opened() ?? 'Not ready.',
     phoneCamera(cmd) {
       answerPhone(cmd, { post: bridge.post, notify }).catch((e) => notify('A phone camera could not connect. ' + e.message));
       return '';
@@ -5802,6 +5816,35 @@ function mountConnections() {
     before: 'studios',
   });
   linked.mount(studiosPanel.content);
+  machineEdit = createMachineEdit({
+    settings,
+    bridge,
+    notify,
+    announce,
+    studio: {
+      show: showObject,
+      take: takeShared,
+      open: (show) => openShow(JSON.stringify(show), ++showRevision, null, true),
+      keep: async () => autosave.keep('replaced', { always: true, current: JSON.stringify(showObject()) }),
+      get saved() {
+        return !viewOnly;
+      },
+      hashes: (text) => collectHashes([text]),
+      record: getClipRecord,
+      store: (blob, hash) => storeMedia(new File([blob], 'Clip'), hash, { fromServer: true }),
+      cueIndex: () => cueIndex,
+      checkpoint: (name) => revisions.save(JSON.stringify(showObject()), { name, auto: true, show: $('show-name').value }).catch(() => {}),
+      mayConnect: () => (account?.live.active ? 'You are editing a show together. Stop that first.' : ''),
+    },
+  });
+  setClipSource(machineEdit.findFile);
+  const machinePanel = addSettingsPanel(host, {
+    id: 'machine-link',
+    title: 'Show machine right now',
+    description: 'Connect to the show machine, or see whether this one is ready.',
+    before: 'machine',
+  });
+  machineEdit.mount(machinePanel.content);
   let streamButton = null;
   streamOut = createStreamOut({ settings, bridge, getCanvas: () => preview, input: signal, notify, onChange: () => streamButton?.show() });
   streamButton = mountStreamButton({

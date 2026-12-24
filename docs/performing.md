@@ -240,6 +240,8 @@ Your words and pictures go to the service you chose, and its terms say what you 
 
 **Find online…** searches Wikimedia Commons (pictures and clips) or Openverse (pictures) and puts what you pick in the next empty slot. The launcher asks the library only when you press Search, so your browser never contacts it. Every result shows its licence, with a warning when paid shows or changes are not allowed. The maker and licence are saved with the show under **Media credits**, where you can copy them or save them as text. The same button is in the Media layer of the Workshop. Check the licence yourself before a public show; the libraries can be wrong.
 
+**Make a loop**, under the slots, draws a loop for you: rings, a tunnel, liquid, neon waves, falling light and more. Choose the colours, the detail and a length in bars at the present tempo, watch it, and press **Make the loop** to put it into the next empty slot. It ends exactly where it began. The studio draws these pictures itself, so you can use the clips anywhere, with no licence to look after.
+
 **Recent looks**, next to the scene marks, lists the looks that were on before, with their controls. Pick one to bring it back. The list lasts until you close the page.
 
 - Tap a clip to play it on its layer, and tap it again to stop. A layer plays one clip at a time, so tapping another clip on the same layer replaces it. **Stop all** clears every layer.
@@ -334,6 +336,8 @@ In AR you can drag the points on the real wall:
 2. Select **Mark wall**. The projector shows the plain test grid over everything it can light.
 3. Aim at the top left corner of the light and select, then top right, bottom right and bottom left. The panel says which is next.
 4. The mapping appears as lines on the wall. Drag its points there.
+
+**Trace** makes a new surface. Select its corners one after another, on the panel's picture or on the marked wall; on a phone, tap them on the screen. Select the first corner again, or **Finish**, to close it. Four corners become a flat picture area, any other number a drawn shape. **Undo** or the grip takes back the last corner. The new surface is then chosen, so you can drag its points at once. Give it its own picture on the Projection page.
 
 The wall has to be flat. Stay near the spot where you marked it: from elsewhere, small errors in the headset's idea of the wall show. Mark again if the projector moves. On a device that finds no surfaces, first carry the program panel flat against the wall; the marks use its plane. Each output has its own marks, and headsets that can remember a spot keep up to six of them.
 
@@ -439,7 +443,7 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero.
 - **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
-- **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret.
+- **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret, or [recorded typing](shaders-and-simulation.md#record-the-typing-and-play-it-back) played back with a scene.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
