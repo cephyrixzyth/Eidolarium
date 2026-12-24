@@ -36,7 +36,8 @@ checked here.
 - Blackout, a fade to black and the master dimmer also act on the laser.
 - When the studio sends nothing for a third of a second, the laser goes dark. After three
   seconds it is disarmed. A browser tab in the background sends nothing, so keep the
-  studio in front.
+  studio in front. A full-screen projector window over the studio on the same display
+  counts as in front of it: put it on another display.
 - Closing or reloading the studio, a lost connection, and a change of address or speed
   disarm it.
 - The light level starts at 20 percent. A network laser never goes above the level it was

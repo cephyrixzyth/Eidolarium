@@ -97,6 +97,15 @@
         opacity: 0.6;
         cursor: progress;
       }
+      button.quiet {
+        background: none;
+        color: var(--accent);
+        font-weight: 400;
+      }
+      #done {
+        margin: 0;
+        color: var(--ink);
+      }
       #error {
         min-height: 1.45em;
         margin: 12px 0 0;
@@ -121,7 +130,9 @@
           >Password again<input id="confirm" type="password" autocomplete="new-password"
         /></label>
         <button id="submit" type="submit">Sign in</button>
+        <button id="join" type="button" class="quiet" hidden>Create an account</button>
         <p id="error" role="alert"></p>
+        <p id="done" role="status"></p>
       </form>
     </main>
     <script type="module" src="login.js"></script>

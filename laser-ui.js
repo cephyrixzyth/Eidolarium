@@ -27,6 +27,7 @@ export function mountLaser(host, { bridge, program, getLevel = () => 0, getDimme
     armed = null, // { device, token } while light may leave the projector
     arming = false,
     sending = false,
+    seen = 0, // when the studio was last in front
     last = -1e9,
     frames = null, // of an ILDA file
     fileName = '',
@@ -75,6 +76,8 @@ export function mountLaser(host, { bridge, program, getLevel = () => 0, getDimme
     try {
       if (device === 'helios') {
         await helios.arm({ pps });
+        // Stopped while the DAC was still being reached.
+        if (!arming) return void helios.stop();
         armed = { device, pps };
       } else {
         const r = await bridge.armLaser({ device, host: address, pps, level });
@@ -85,7 +88,7 @@ export function mountLaser(host, { bridge, program, getLevel = () => 0, getDimme
       }
       announce('Laser armed.');
     } catch (e) {
-      if (e.name !== 'NotFoundError') notify('Laser: ' + e.message);
+      if (e.name !== 'NotFoundError' && e.name !== 'AbortError') notify('Laser: ' + e.message);
     }
     arming = false;
     sync();
@@ -122,7 +125,7 @@ export function mountLaser(host, { bridge, program, getLevel = () => 0, getDimme
       notify('Local storage is full, so the laser settings were not saved.');
     }
     // The launcher holds the device, speed and highest level it was armed with.
-    if (armed && (before.device !== s.device || before.host !== s.host || before.pps !== s.pps)) {
+    if ((armed || arming) && (before.device !== s.device || before.host !== s.host || before.pps !== s.pps)) {
       stop();
       notify('The laser was stopped because its connection or speed changed. Arm it again when you are ready.');
     }
@@ -374,7 +377,13 @@ export function mountLaser(host, { bridge, program, getLevel = () => 0, getDimme
       const visible = host.isConnected && host.offsetParent !== null;
       if (!armed && !visible && !recording) return;
       shown = isDark() ? { points: [], dropped: 0 } : buildFrame(paths(now / 1000), { ...s, level: s.level * getDimmer() });
-      if (armed) send(shown.points);
+      // A studio in the background sends nothing: the laser goes dark, and is then disarmed.
+      if (!document.hidden) seen = now;
+      else if (armed && now - seen > 3000) {
+        ended('The studio was in the background, so the laser was disarmed.');
+        stop();
+      }
+      if (armed && !document.hidden) send(shown.points);
       if (recording) {
         recording.push(shown.points);
         if (recording.length >= RECORD_SECONDS * FPS) {
