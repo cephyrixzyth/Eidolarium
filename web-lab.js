@@ -70,7 +70,7 @@ export function openPage(page, fetcher = fetch) {
   const key = JSON.stringify(page);
   let feed = feeds.get(key);
   if (!feed) {
-    feed = { users: 0, picture: null, error: '', changed: new Set() };
+    feed = { users: 0, picture: null, error: '', changed: new Set(), acts: [], sending: false };
     feeds.set(key, feed);
     run(feed, page, fetcher);
   }
@@ -78,8 +78,13 @@ export function openPage(page, fetcher = fetch) {
   let open = true;
   return {
     feed,
-    act: (event) =>
-      fetcher('/api/web-page/act', { method: 'POST', headers: HEADERS, body: JSON.stringify({ page, event }) }).catch(() => {}),
+    act(event) {
+      // Of these only the newest counts, so a slow launcher does not fall behind.
+      const last = feed.acts.at(-1);
+      if (['move', 'music', 'scroll'].includes(event.type) && last?.type === event.type) feed.acts.pop();
+      feed.acts.push(event);
+      if (!feed.sending) sendActs(feed, page, fetcher);
+    },
     release() {
       if (!open) return;
       open = false;
@@ -89,6 +94,15 @@ export function openPage(page, fetcher = fetch) {
       feed.picture = null;
     },
   };
+}
+// One at a time: sent together, the end of a click or the second letter can arrive first.
+async function sendActs(feed, page, fetcher) {
+  feed.sending = true;
+  while (feed.acts.length) {
+    const event = feed.acts.shift();
+    await fetcher('/api/web-page/act', { method: 'POST', headers: HEADERS, body: JSON.stringify({ page, event }) }).catch(() => {});
+  }
+  feed.sending = false;
 }
 async function run(feed, page, fetcher) {
   let after = 0;
