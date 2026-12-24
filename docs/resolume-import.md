@@ -74,7 +74,7 @@ a timeline. Effects that were bypassed arrive switched off:
 | Mirror (left and right), Slide | Mirror, Slide |
 | Auto Mask, Round Mask, Mask | Dark to clear, Round mask, Picture mask |
 | Edge Detection, Polkadot, Triangulate, Blur | Edges, Dots, Triangles, Blur |
-| Trails, Frame Blend | Trails, Frame blend |
+| Trails, Frame Blend | Trails, Frame blend (Trails for a Frame Blend whose Type was changed) |
 
 Resolume does not publish how its effects are calculated, so these are close
 matches, not copies. Change them in the clip's settings (the ⋯ on its slot),

@@ -236,6 +236,12 @@ def _transform(effect, width, height, lost, where):
     for name in ("Anchor X", "Anchor Y"):
         if abs(get(name, 0)) > 0.5:
             lost.append("%s: Transform's %s" % (where, name))
+    turn = get("Rotation Z", 0) % 180
+    if "Rotation Z" not in moves and abs(turn - 90) < 0.5:
+        # Width and height are the frame's, after the turn; Eidolarium's are the picture's own.
+        size = {"scaleX": size["scaleY"], "scaleY": size["scaleX"]}
+    elif abs(size["scaleX"]) != abs(size["scaleY"]) and ("Rotation Z" in moves or min(turn, 180 - turn) > 0.5):
+        lost.append("%s: Transform's separate width and height may be turned differently" % where)
     for key, factor in size.items():
         fx[key] = round(get("Scale", 100) / 100 * factor, 5)
     fx["x"] = round(get("Position X", 0) / width, 5)
@@ -277,6 +283,11 @@ def convert_effects(chain, width, height, where, lost, mask_image=lambda name: N
                 continue
         elif name in EFFECTS:
             kind, settings = EFFECTS[name]
+            if name == "FrameBlend" and effect["values"].get("Type"):
+                # Its default type mixes frames. The others are read as keeping the brightest of both,
+                # because a plain mix at the high settings used with them would hide the clip.
+                kind, settings = "trails", {"Mix": ("feedback", 1, 0, 1), "Type": None}
+                lost.append("%s: FrameBlend's Type is read as keeping the brightest, as Trails does%s" % (where, note))
             fx, anim = {"type": kind}, {}
             if name == "Mirror" and not effect["values"].get("X") and "X" not in effect["moves"]:
                 lost.append("%s: Mirror without a left and right line%s" % (where, note))
@@ -284,7 +295,10 @@ def convert_effects(chain, width, height, where, lost, mask_image=lambda name: N
             for extra in effect["values"]:
                 if extra not in settings and extra != "Image":
                     lost.append("%s: %s's %s setting%s" % (where, name, extra, note))
-            for theirs, (ours, *how) in settings.items():
+            for theirs, target in settings.items():
+                if target is None:
+                    continue
+                ours, *how = target
                 value = effect["values"].get(theirs)
                 if value is None:
                     continue
