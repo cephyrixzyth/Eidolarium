@@ -5,7 +5,7 @@ import {
 } from './xr-controls.js';
 import { createGripPinch, fingertips, jointPoints } from './xr-hands.js';
 import {
-  boardPoint, draggedPoint, drawMapBoard, MAP_HALF_HEIGHT, MAP_HALF_WIDTH, MAP_SIZE, mapKey, mapTarget, stepShape,
+  boardPoint, draggedPoint, drawMapBoard, MAP_HALF_HEIGHT, MAP_HALF_WIDTH, MAP_SIZE, mapKey, mapTarget, stepShape, tracePoint,
 } from './xr-map-board.js';
 import {
   aimOf, apply, besidePanel, clockwise, litWall, MAX_ROOM_WALLS, nearestHandle, originOf, panelFromAnchor, panelOnSurface,
@@ -380,7 +380,8 @@ async function renderSession(session, mode, options) {
   function mapView() {
     const now = mapping.view();
     if (!now?.targets?.length) return null;
-    if (map.output !== now.output) Object.assign(map, { output: now.output, shape: 0 });
+    if (map.output !== now.output) Object.assign(map, { output: now.output, shape: 0, trace: null, wanted: false });
+    if (map.wanted && now.targets.length > map.count) Object.assign(map, { shape: now.targets.length - 1, wanted: false });
     map.shape = Math.min(map.shape, now.targets.length - 1);
     if (!mapDrag) return now;
     const targets = now.targets.map((t, i) => (i !== mapDrag.shape ? t : { ...t, points: t.points.map((p, k) => (k === mapDrag.index ? mapDrag.at : p)) }));
@@ -592,18 +593,59 @@ async function renderSession(session, mode, options) {
     if (room?.kind === 'place') Object.assign(panels, room.before);
     endRoom();
   }
+  function finishTrace() {
+    const points = map.trace;
+    map.trace = null;
+    map.count = mapView()?.targets.length ?? 0;
+    // The new surface is taken in hand as soon as it is there.
+    if (mapping.add(points)) map.wanted = true;
+    else map.problem = 'That shape cannot be a surface here.';
+  }
+  // While tracing, a press on the picture or on the lit wall is a corner. True
+  // when the press was used.
+  function tracing(button, ray, hit) {
+    if (button === 'squeeze') {
+      map.trace = map.trace.length ? map.trace.slice(0, -1) : null;
+      return true;
+    }
+    let at = null;
+    if (hit?.panel === 'controls') {
+      const target = mapTarget(hit.uv, null);
+      if (!target.trace) {
+        // The arrows work on what is there; the corners so far belong to this output.
+        if (/output|shape/.test(target.tool ?? '')) map.trace = null;
+        return false;
+      }
+      at = target.trace;
+    } else {
+      const lit = litNow(), on = lit && ray && rayOnPlane(ray, lit.plane);
+      if (!on) return true;
+      at = lit.uvOf(on.point);
+    }
+    const next = tracePoint(map.trace, at);
+    map.trace = next.points;
+    if (next.closed) finishTrace();
+    return true;
+  }
   function mapTool(name) {
     if (name === 'Done') {
       if (room) cancelRoom();
       map = null;
       boardKey = '';
-    } else if (name === 'Grid') mapping.grid();
+    } else if (name === 'Trace') {
+      if (room) return;
+      if (map.trace?.length > 2) finishTrace();
+      else map.trace = map.trace ? null : [];
+      map.problem = '';
+    } else if (name === 'Undo' && map.trace) map.trace = map.trace.slice(0, -1);
+    else if (name === 'Grid') mapping.grid();
     else if (name === 'Fine') map.fine = !map.fine;
     else if (name === 'Undo') mapping.undo();
     else if (name === 'Mark') {
       if (room) cancelRoom();
       else if (ar) {
         map.problem = '';
+        map.trace = null;
         dropWall(map.output);
         room = { kind: 'mark', points: [], plane: null, anchor: null };
         mapping.raster(true);
@@ -621,7 +663,7 @@ async function renderSession(session, mode, options) {
     else if (name === 'Center') centerRequested = true;
     else if (name === 'Place') room = { kind: 'place', before: { ...panels } };
     else if (name === 'Map' && mapping.view()?.targets?.length) {
-      map = { output: mapping.view().output, shape: 0, fine: false, problem: '' };
+      map = { output: mapping.view().output, shape: 0, fine: false, problem: '', trace: null, count: 0 };
       mapBoardKey = '';
     } else if (name === 'Up' || name === 'Down') top = scrollTo(top + (name === 'Up' ? -5 : 5), null, cues.list().length);
     else if (name === 'Take' && Number.isInteger(armed)) cues.take(armed);
@@ -665,6 +707,7 @@ async function renderSession(session, mode, options) {
       else confirming = source;
       return;
     }
+    if (map?.trace && tracing(button, ray, hit)) return;
     act(intents.start(id, button, handOf(source), hit));
   }
   const nativeGrip = new WeakSet();
@@ -835,7 +878,7 @@ async function renderSession(session, mode, options) {
 
   // ---- Drawing ----
 
-  const ORANGE = [1, 0.71, 0.28], WHITE = [1, 1, 1], BLUE = [0.42, 0.66, 0.87];
+  const ORANGE = [1, 0.71, 0.28], WHITE = [1, 1, 1], BLUE = [0.42, 0.66, 0.87], GREEN = [0.48, 0.88, 0.63];
   function wallMarks(view, cursors) {
     const out = [];
     const line = (points, closed, color, width = 0.008) => {
@@ -851,6 +894,14 @@ async function renderSession(session, mode, options) {
     }
     const lit = litNow();
     if (!lit || !view) return out;
+    if (map.trace) {
+      const points = map.trace.map(lit.worldOf);
+      line(lit.corners, true, [0.3, 0.38, 0.47], 0.004);
+      view.targets.forEach((t) => line(t.points.map(lit.worldOf), t.closed, BLUE, 0.004));
+      if (points.length > 1) line(points, false, GREEN);
+      if (points.length) out.push({ points, color: GREEN, radius: 0.015 }, { points: [points[0]], color: WHITE, radius: 0.02 });
+      return out;
+    }
     line(lit.corners, true, [0.3, 0.38, 0.47], 0.004);
     view.targets.forEach((t, i) => line(t.points.map(lit.worldOf), t.closed, i === map.shape ? ORANGE : BLUE, i === map.shape ? 0.008 : 0.004));
     const points = shapePoints().map(lit.worldOf);
@@ -877,9 +928,9 @@ async function renderSession(session, mode, options) {
     const [width, height] = sideSize();
     const quad = { panel: panels.controls, width, height, cursors, grabbed };
     if (map && view) {
-      const hover = mapDrag?.index ?? cursors.map((c) => mapTarget(c.at, shapePoints()).drag?.index).find(Number.isInteger) ?? -1;
+      const hover = map.trace ? -1 : mapDrag?.index ?? cursors.map((c) => mapTarget(c.at, shapePoints()).drag?.index).find(Number.isInteger) ?? -1;
       const shown = { name: view.name, output: view.output, outputs: view.outputs, targets: view.targets, shape: map.shape, hover,
-        grid: view.grid, fine: map.fine, canUndo: view.canUndo, marks: room?.kind === 'mark' ? room.points.length : null,
+        grid: view.grid, fine: map.fine, canUndo: view.canUndo, marks: room?.kind === 'mark' ? room.points.length : null, trace: map.trace,
         wall: Boolean(litNow()), canMark: ar, problem: map.problem };
       const key = mapKey(shown);
       const fresh = key !== mapBoardKey;
@@ -949,7 +1000,7 @@ async function renderSession(session, mode, options) {
 // setParam(index, value) }. Without it only the program panel is shown.
 // mapping (optional) adds projection mapping: { view() → { name, output, outputs,
 // grid, canUndo, targets: [{ name, points, closed, locked }] }, move(shape, index,
-// point) → whether it went there, commit(), output(step), grid(), undo(),
+// point) → whether it went there, add(points) → whether it can be a surface, commit(), output(step), grid(), undo(),
 // raster(on) }. keepDrawing runs on every XR frame, for a page whose own
 // animation frames stop meanwhile.
 export async function mountXrStage(host, { getCanvas, setMacro, getMacro, takeCue = () => {}, notify, cues, mapping, keepDrawing }) {
