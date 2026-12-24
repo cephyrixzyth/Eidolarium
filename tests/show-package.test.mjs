@@ -50,6 +50,38 @@ test('a package writes clips only after the show is accepted and while it is cur
   assert.deepEqual(stored, [hash]);
 });
 
+test('a clip asked for goes ahead of the others, several are stored at once, and nobody waits forever', async () => {
+  const hashes = [...'abcdef'].map((c) => c.repeat(64));
+  const { blob } = await packShow('show', hashes, async () => ({ blob: new Blob(['video']) }));
+  const order = [];
+  let running = 0,
+    most = 0,
+    asked,
+    current = true,
+    first;
+  const store = async (_clip, h) => {
+    order.push(h[0]);
+    most = Math.max(most, ++running);
+    await new Promise((r) => setTimeout(r, 5));
+    running--;
+    if (h[0] === 'c') throw new Error('broken');
+  };
+  const options = { atOnce: 2, isCurrent: () => current };
+  const onArriving = (f, count) => {
+    assert.equal(count, 6);
+    first = f;
+    asked = Promise.all([f(hashes[5]), f(hashes[2]), f('0'.repeat(64))]);
+  };
+  const result = await unpackShow(blob, store, { ...options, onArriving });
+  assert.deepEqual(order, ['c', 'f', 'a', 'b', 'd', 'e']);
+  assert.equal(most, 2);
+  assert.deepEqual(await asked, [true, false, false]);
+  assert.deepEqual([result.clips, result.failed.length], [5, 1]);
+  const stop = async () => void (current = false);
+  await unpackShow(blob, stop, { ...options, onArriving: (f) => (first = f) });
+  assert.equal(await first(hashes[4]), false, 'another show was opened meanwhile');
+});
+
 test('a cut-off or oversized package is reported as such', async () => {
   const zip = await writeZip([{ name: 'show.eidolarium.json', data: '{}' }, { name: 'clips/a.bin', data: 'abc' }]);
   const bytes = new Uint8Array(await zip.arrayBuffer());

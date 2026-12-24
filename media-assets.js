@@ -516,7 +516,18 @@ export async function prepareClip(asset) {
   return source;
 }
 export async function getClipRecord(hash) {
-  return (await storage('readonly', (store) => store.get(hash))) || (await oldClip?.(hash)) || null;
+  const stored = () => storage('readonly', (store) => store.get(hash));
+  return (await stored()) || (arriving && (await arriving(hash)) && (await stored())) || (await oldClip?.(hash)) || null;
+}
+// While a show package is being stored: asks for one of its clips ahead of the others
+// (see unpackShow), so a clip can be started before the whole package is in.
+let arriving = null;
+/** Sets where clips on their way come from. Returns a function that takes it back. */
+export function clipsArriving(first) {
+  arriving = first;
+  return () => {
+    if (arriving === first) arriving = null;
+  };
 }
 // Large text snapshots (show recovery copies) that do not fit in localStorage.
 export const snapshotStore = {

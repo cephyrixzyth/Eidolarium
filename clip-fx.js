@@ -206,7 +206,10 @@ const BODIES = {
     vec2 middle = (floor(p / cell) + 0.5) * cell;
     float d = length((p - middle) / cell);
     float soft = 1.5 / max(2.0, a.x * size.x);
-    return texture(src, middle) * (1.0 - smoothstep(0.45 - soft, 0.45 + soft, d));
+    // Each dot is its cell's average, so a thin line passing through does not blink.
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 25; i++) sum += texture(src, middle + (vec2(i % 5, i / 5) - 2.0) * 0.2 * cell);
+    return sum / 25.0 * (1.0 - smoothstep(0.45 - soft, 0.45 + soft, d));
   }`,
   triangles: `vec4 fx(vec2 p) {
     vec2 cell = vec2(a.x, a.x * size.x / size.y);

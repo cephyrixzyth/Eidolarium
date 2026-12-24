@@ -34,7 +34,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null, loopSeconds = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, onStored = null, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null, loopSeconds = null }) {
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -115,6 +115,20 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
   host.append(panel);
 
   const posters = new Map();
+  function showPoster(asset) {
+    posters.set(asset.hash, '');
+    poster(asset)
+      .then((url) => {
+        if (!url) return;
+        posters.set(asset.hash, url);
+        render();
+      })
+      .catch(() => {});
+  }
+  // A clip that was missing when the grid was drawn, such as one from a package still being stored.
+  onStored?.(({ detail }) => {
+    if (posters.get(detail) === '') showPoster({ hash: detail });
+  });
   const busy = new Set();
   let selected = null; // [layer, slot] shown in the inspector
   let fillTarget = null;
@@ -190,13 +204,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, no
       const known = posters.get(asset.hash);
       if (known) img.src = known;
       else if (known === undefined) {
-        posters.set(asset.hash, '');
-        poster(asset)
-          .then((url) => {
-            posters.set(asset.hash, url || '');
-            if (url) render();
-          })
-          .catch(() => {});
+        showPoster(asset);
       }
       b.append(img, el('span', null, asset.name.replace(/\.[^.]+$/, '')));
       const flash = flashScans?.get('clip:' + asset.hash);
