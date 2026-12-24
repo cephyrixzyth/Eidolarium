@@ -1171,6 +1171,42 @@ html.learning .learn-pending {
   gap: 6px;
   align-items: center;
 }
+.clip-fx {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.clip-fx summary {
+  cursor: pointer;
+}
+.clip-fx-row {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.clip-fx-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.clip-fx-head label {
+  flex: 1;
+}
+.clip-fx-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.clip-fx-setting input[type='range'] {
+  flex: 1;
+  min-width: 4rem;
+}
+.clip-fx-setting input[type='number'] {
+  width: 4.5rem;
+}
 
 /* Settings: changed-from-default markers, Changed only filter and profiles. */
 .st-profiles {
