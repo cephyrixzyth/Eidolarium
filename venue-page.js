@@ -13,6 +13,7 @@ import { buildList, legendOf, modeName, standardView } from './venue-scene.js';
 import { createRoomView, orbitCamera, steerRoom, viewRay, viewPoint, drawLabels, packList } from './venue-view.js';
 import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines, wrapText } from './venue-files.js';
 import { CATALOGUE, readOwn, searchCatalogue, figuresOf } from './projector-catalogue.js';
+import { asModel, lensFor, MODELS_READ } from './projector-models.js';
 import { sealRoom, snapshotPage } from './venue-snapshot.js';
 
 const OWN_KEY = 'eidolarium.plan-catalogue.v1';
@@ -362,10 +363,20 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     words.oninput = fill;
     function fill() {
       const mine = own(), rows = searchCatalogue([...mine, ...CATALOGUE], { kind: o.kind, words: words.value, lumens: +least.value, pixels: +pixels.value, light: light.value });
-      results.replaceChildren(...rows.slice(0, 60).map((r) => el('div', { className: 'plan-row' }, button(r.brand + ' · ' + r.name, () => change(o.id, (x) => {
+      results.replaceChildren(...rows.slice(0, 60).map((r) => r.lenses ? modelRow(r) : el('div', { className: 'plan-row' }, button(r.brand + ' · ' + r.name, () => change(o.id, (x) => {
         const { lens, ...rest } = r.figures, next = { ...x, ...rest };
         return lens ? M.useLens(next, lens) : { ...next, ...(o.kind === 'projector' && { lens: 'custom' }) };
       })), ...(mine.includes(r) ? [button('Forget', () => store(mine.filter((m) => m !== r)))] : []))), ...(rows.length ? [] : ['Nothing fits.']));
+    }
+    // A real projector: its lens, where the figures come from and what is missing.
+    function modelRow(r) {
+      const ratio = ([a, b]) => (a === b ? show(a) : show(a) + '–' + show(b)) + ':1', lens = choose(r.lenses.map((l, i) => [String(i), ratio(l)]), String(lensFor(r, o.throw)), () => {});
+      lens.setAttribute('aria-label', 'Lens for ' + r.name);
+      const told = 'Light: ' + (/^(ANSI|ISO)$/.test(r.measured) ? r.measured + ' lumens.' : r.measured + ' it was measured.') + (r.missing.length ? ' Not given: ' + r.missing.join('; ') + '.' : '');
+      return el('div', { className: 'plan-row venue-model-row' }, button(r.brand + ' · ' + r.name, () => {
+        change(o.id, (x) => asModel(x, r, +lens.value));
+        if (r.missing.length) notify(r.brand + ' ' + r.name + '. Not given by the maker: ' + r.missing.join('; ') + '.');
+      }, { title: told }), lens, el('a', { href: r.source, target: '_blank', rel: 'noreferrer', textContent: 'Source', title: 'Read on ' + MODELS_READ }));
     }
     const store = (rows) => {
       try {
@@ -379,7 +390,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     brand.setAttribute('aria-label', 'Brand');
     model.setAttribute('aria-label', 'Model');
     source.setAttribute('aria-label', 'Light source');
-    box.append(el('div', { className: 'plan-row' }, words, ...(o.kind === 'projector' ? [least, pixels, light] : [])), results, el('p', { className: 'plan-legend', textContent: 'The “Typical” rows stand for a class of equipment. For a real one, type the figures of its data sheet above and keep them here.' }), el('div', { className: 'plan-row' }, brand, model, source, button('Keep these figures', () => {
+    box.append(el('div', { className: 'plan-row' }, words, ...(o.kind === 'projector' ? [least, pixels, light] : [])), results, el('p', { className: 'plan-legend', textContent: 'The “Typical” rows stand for a class of equipment. Named projectors carry the figures their makers publish, with a link to them; the shift is the most any of its lenses allows. For another one, type the figures of its data sheet above and keep them here.' }), el('div', { className: 'plan-row' }, brand, model, source, button('Keep these figures', () => {
       if (!model.value.trim()) return notify('Type the model name first.');
       store([...own().filter((r) => r.name !== model.value.trim() || r.brand !== brand.value.trim()), { kind: o.kind, name: model.value.trim(), brand: brand.value.trim() || 'Own', light: source.value, figures: figuresOf(thing(o.id)) }]);
       model.value = '';
