@@ -2,6 +2,7 @@
 // equipment lists as CSV, and the study document as PDF. No page elements here,
 // so all of it is tested in Node.
 import { csvRows } from './cue-csv.js';
+import { packRuns, runsOf, textWidth, utf16Hex, winText } from './pdf-text.js';
 import { THINGS, newThing, projectorFigures, ledSize, toWorld, frameOf, meshOf } from './venue-model.js';
 
 const fail = (text) => {
@@ -571,35 +572,14 @@ export function thingsFromCsv(text, objects = []) {
 }
 
 // ---- The study as a PDF ----
-// pages: [{ title, text: [lines], pictures: [{ jpeg: Uint8Array, w, h, x, y, width }], foot }]
-// with places in millimetres from the top left of an A4 page on its side.
+// pages: [{ title, big, bare, text: [{ x, y, text, size, bold, shade }], pictures:
+// [{ jpeg: Uint8Array, w, h, x, y, width, caption, labels }], foot }] with places in
+// millimetres from the top left of an A4 page on its side. labels are the names in a
+// picture as [{ x, y, text, colour }], from 0 to 1 across and down it. letters draws
+// what Helvetica does not have (pdf-text.js); without it such a letter becomes "?".
 const MM = 72 / 25.4;
 const PAGE = [297, 210];
-// Standard PDF fonts hold Western letters only.
-const PLAIN = { '–': '\x96', '—': '\x97', '‘': '\x91', '’': '\x92', '“': '\x93', '”': '\x94', '…': '\x85', '€': '\x80', '•': '\x95' };
-const winText = (s) => [...String(s)].map((c) => PLAIN[c] || (c.charCodeAt(0) < 256 && c.length === 1 && c >= ' ' ? c : '?')).join('').replace(/[\\()]/g, '\\$&');
-/** Text as lines of at most `width` letters, broken between words. */
-export function wrapText(text, width) {
-  const out = [];
-  for (const line of text.replace(/\s+$/, '').split(/\r?\n/)) {
-    let now = '';
-    for (let word of line.split(/ +/)) {
-      while (word.length > width) {
-        if (now) out.push(now);
-        now = '';
-        out.push(word.slice(0, width));
-        word = word.slice(width);
-      }
-      if (now && now.length + 1 + word.length > width) {
-        out.push(now);
-        now = word;
-      } else now += (now ? ' ' : '') + word;
-    }
-    out.push(now);
-  }
-  return out.length === 1 && !out[0] ? [] : out;
-}
-export function writePdf(pages, { title = 'Projection study', author = '' } = {}) {
+export function writePdf(pages, { title = 'Projection study', author = '', letters = null } = {}) {
   const parts = [], places = [];
   let size = 0;
   const put = (v) => {
@@ -613,36 +593,80 @@ export function writePdf(pages, { title = 'Projection study', author = '' } = {}
     for (const b of [body].flat()) put(b);
     put('\nendobj\n');
   };
+  const stream = (id, head, body) => object(id, ['<< ' + head + '/Length ' + body.length + ' >>\nstream\n', body, '\nendstream']);
   put('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
   let next = 5;
   const kids = [], f = (v) => (Math.round(v * 100) / 100).toString();
-  for (const page of pages) {
+  // Each drawn piece once, 255 to a font.
+  const drawn = new Map(), sets = [];
+  const codeFor = (text, bold) => {
+    const key = (bold ? 'b' : 'p') + text;
+    if (!drawn.has(key)) {
+      if (!sets.length || sets.at(-1).length === 255) sets.push([]);
+      sets.at(-1).push({ text, piece: letters(text, bold) });
+      drawn.set(key, { font: 'T' + (sets.length - 1), code: sets.at(-1).length });
+    }
+    return drawn.get(key);
+  };
+  const words = (text, points, bold) => (letters ? runsOf(text) : [{ plain: true, text }]).map((r) => {
+    if (r.plain) return '/' + (bold ? 'F2' : 'F1') + ' ' + f(points) + ' Tf (' + winText(r.text) + ') Tj';
+    const at = codeFor(r.text, bold);
+    return '/' + at.font + ' ' + f(points) + ' Tf <' + at.code.toString(16).padStart(2, '0') + '> Tj';
+  }).join(' ');
+  const say = (x, y, points, text, bold = false, colour = 0.1) => (text ? (Array.isArray(colour) ? colour.map((v) => f(v)).join(' ') + ' rg' : colour + ' g') + ' BT ' + f(x * MM) + ' ' + f((PAGE[1] - y) * MM) + ' Td ' + words(text, points, bold) + ' ET\n' : '');
+  const drawings = pages.map((page, number) => {
     const images = page.pictures.map((p) => {
       const id = next++;
-      object(id, ['<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.jpeg.length + ' >>\nstream\n', p.jpeg, '\nendstream']);
+      stream(id, '/Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode ', p.jpeg);
       return id;
     });
-    const say = (x, y, points, text, font = 'F1', shade = 0.1) => shade + ' g BT /' + font + ' ' + points + ' Tf ' + f(x * MM) + ' ' + f((PAGE[1] - y) * MM) + ' Td (' + winText(text) + ') Tj ET\n';
-    let draw = say(15, 18, page.big ? 26 : 16, page.title, 'F2');
+    let draw = say(15, 18, page.big ? 26 : 16, page.title, true);
     page.pictures.forEach((p, i) => {
-      const w = p.width * MM, h = (w * p.h) / p.w;
-      draw += 'q ' + f(w) + ' 0 0 ' + f(h) + ' ' + f(p.x * MM) + ' ' + f((PAGE[1] - p.y) * MM - h) + ' cm /P' + i + ' Do Q\n';
-      if (p.caption) draw += say(p.x, p.y - 1.5, 8, p.caption, 'F1', 0.35);
+      const high = (p.width * p.h) / p.w;
+      draw += 'q ' + f(p.width * MM) + ' 0 0 ' + f(high * MM) + ' ' + f(p.x * MM) + ' ' + f((PAGE[1] - p.y - high) * MM) + ' cm /P' + i + ' Do Q\n';
+      const points = Math.max(4, 0.012 * p.width * MM);
+      for (const l of p.labels || []) {
+        const wide = textWidth(l.text, points, false, letters) + (points * 0.8) / MM, tall = (points * 1.5) / MM, x = p.x + l.x * p.width - wide / 2, y = p.y + l.y * high;
+        draw += 'q /G1 gs 0.05 0.055 0.07 rg ' + [x * MM, (PAGE[1] - y - tall / 2) * MM, wide * MM, tall * MM].map(f).join(' ') + ' re f Q\n';
+        draw += say(x + (points * 0.4) / MM, y + (points * 0.35) / MM, points, l.text, false, [1, 3, 5].map((k) => parseInt((l.colour || '#e8eaf0').slice(k, k + 2), 16) / 255));
+      }
+      if (p.caption) draw += say(p.x, p.y - 1.5, 8, p.caption, false, 0.35);
     });
-    for (const t of page.text || []) draw += say(t.x, t.y, t.size || 9, t.text, t.bold ? 'F2' : 'F1', t.shade ?? 0.1);
-    draw += '0.75 G 0.5 w ' + f(15 * MM) + ' ' + f(13 * MM) + ' m ' + f((PAGE[0] - 15) * MM) + ' ' + f(13 * MM) + ' l S\n';
-    draw += say(15, PAGE[1] - 8, 8, page.foot || '', 'F1', 0.35) + say(PAGE[0] - 30, PAGE[1] - 8, 8, 'Page ' + (kids.length + 1) + ' of ' + pages.length, 'F1', 0.35);
+    for (const t of page.text || []) draw += say(t.x, t.y, t.size || 9, t.text, t.bold, t.shade ?? 0.1);
+    if (!page.bare) {
+      draw += '0.75 G 0.5 w ' + f(15 * MM) + ' ' + f(13 * MM) + ' m ' + f((PAGE[0] - 15) * MM) + ' ' + f(13 * MM) + ' l S\n';
+      draw += say(15, PAGE[1] - 8, 8, page.foot || '', false, 0.35) + say(PAGE[0] - 30, PAGE[1] - 8, 8, 'Page ' + (number + 1) + ' of ' + pages.length, false, 0.35);
+    }
+    return { draw, images };
+  });
+  const fonts = sets.map((set) => {
+    const glyphs = set.map(({ piece: g }) => {
+      const mask = next++, id = next++, k = (v) => f((v / g.px) * 1000);
+      stream(mask, '/Type /XObject /Subtype /Image /ImageMask true /Width ' + g.w + ' /Height ' + g.h + ' /BitsPerComponent 1 /Decode [1 0] /Filter /RunLengthDecode ', packRuns(g.bits));
+      stream(id, '/Resources << /XObject << /M' + mask + ' ' + mask + ' 0 R >> >> ', [f(g.wide * 1000), 0, f(-g.left * 1000), f(-g.down * 1000), k(g.w - g.left * g.px), k(g.h - g.down * g.px)].join(' ') + ' d1 q ' + k(g.w) + ' 0 0 ' + k(g.h) + ' ' + f(-g.left * 1000) + ' ' + f(-g.down * 1000) + ' cm /M' + mask + ' Do Q');
+      return { mask, id };
+    });
+    const meaning = next++, id = next++, hex = (i) => '<' + (i + 1).toString(16).padStart(2, '0') + '>', rows = set.map((g, i) => hex(i) + ' <' + utf16Hex(g.text) + '>');
+    let map = '/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Drawn def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange\n';
+    for (let i = 0; i < rows.length; i += 100) map += rows.slice(i, i + 100).length + ' beginbfchar\n' + rows.slice(i, i + 100).join('\n') + '\nendbfchar\n';
+    stream(meaning, '', map + 'endcmap CMapName currentdict /CMap defineresource pop end end');
+    const low = Math.min(...set.map((g) => -g.piece.down)), high = Math.max(...set.map((g) => g.piece.h / g.piece.px)), wide = Math.max(...set.map((g) => g.piece.w / g.piece.px));
+    object(id, '<< /Type /Font /Subtype /Type3 /FontBBox [-200 ' + f(low * 1000) + ' ' + f(wide * 1000) + ' ' + f(high * 1000) + '] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 1 /LastChar ' + set.length + ' /Widths [' + set.map((g) => f(g.piece.wide * 1000)).join(' ') + '] /Encoding << /Type /Encoding /Differences [1 ' + set.map((_, i) => '/g' + (i + 1)).join(' ') + '] >> /CharProcs << ' + glyphs.map((g, i) => '/g' + (i + 1) + ' ' + g.id + ' 0 R').join(' ') + ' >> /Resources << /XObject << ' + glyphs.map((g) => '/M' + g.mask + ' ' + g.mask + ' 0 R').join(' ') + ' >> >> /ToUnicode ' + meaning + ' 0 R >>');
+    return id;
+  });
+  const fontList = '/F1 3 0 R /F2 4 0 R' + fonts.map((id, i) => ' /T' + i + ' ' + id + ' 0 R').join('');
+  for (const { draw, images } of drawings) {
     const content = next++, id = next++;
-    object(content, '<< /Length ' + draw.length + ' >>\nstream\n' + draw + 'endstream');
-    object(id, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PAGE[0] * MM) + ' ' + f(PAGE[1] * MM) + '] /Contents ' + content + ' 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << ' + images.map((n, i) => '/P' + i + ' ' + n + ' 0 R').join(' ') + ' >> >> >>');
+    stream(content, '', draw);
+    object(id, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PAGE[0] * MM) + ' ' + f(PAGE[1] * MM) + '] /Contents ' + content + ' 0 R /Resources << /Font << ' + fontList + ' >> /ExtGState << /G1 << /ca 0.78 >> >> /XObject << ' + images.map((n, i) => '/P' + i + ' ' + n + ' 0 R').join(' ') + ' >> >> >>');
     kids.push(id);
   }
   object(1, '<< /Type /Catalog /Pages 2 0 R >>');
   object(2, '<< /Type /Pages /Count ' + kids.length + ' /Kids [' + kids.map((k) => k + ' 0 R').join(' ') + '] >>');
   object(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   object(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  const info = next++;
-  object(info, '<< /Title (' + winText(title) + ') /Author (' + winText(author) + ') /Producer (Eidolarium) >>');
+  const info = next++, fact = (s) => (/^[ -~]*$/.test(s) ? '(' + winText(s) + ')' : '<FEFF' + utf16Hex(s) + '>');
+  object(info, '<< /Title ' + fact(title) + ' /Author ' + fact(author) + ' /Producer (Eidolarium) >>');
   const table = size;
   put('xref\n0 ' + next + '\n0000000000 65535 f \n');
   for (let i = 1; i < next; i++) put(String(places[i]).padStart(10, '0') + ' 00000 n \n');

@@ -5,6 +5,7 @@
 // lens looks along -z; a screen turned [0, 0, 0] faces +z.
 import { LENSES, RESOLUTIONS, PLAN_LIMITS, ACUITY_FINE, ACUITY_COARSE, CONTRAST_MIN, CONTRAST_IDEAL, arcminutes } from './plan-model.js';
 import { axes, makeShape, cleanModel, geometryOf } from './model3d.js';
+import { cleanStudyPages } from './venue-study.js';
 import { canRepeat, cleanEffectors, expandCopies } from './venue-array.js';
 
 export const VENUE_LIMITS = { objects: 200, projectors: 16, layers: 16, marks: 40, plate: 1200000, cells: 24000, ink: 4000 };
@@ -187,7 +188,7 @@ export function defaultVenue() {
     view: { mode: 'picture', blend: true, log: false, low: null, high: null, who: '', shadows: true },
     flight: { loop: false, marks: [] },
     title: { project: '', client: '', author: '', revision: '', date: '' },
-    study: { pages: ['cover', 'overview', 'projectors', 'led', 'people', 'light'], mode: 'picture', detail: 'density', person: 'acuity' },
+    study: { pages: ['cover', 'overview', 'projectors', 'led', 'people', 'light'], mode: 'picture', detail: 'density', person: 'acuity', custom: null },
   };
 }
 export const usesVenue = (v) => !!v && (v.objects.length > 0 || !!v.plate);
@@ -316,6 +317,8 @@ export function validateVenue(data) {
       mode: mode(study.mode, 'picture'),
       detail: mode(study.detail, 'density'),
       person: mode(study.person, 'acuity'),
+      // The user's own pages; null makes them from the list above.
+      custom: cleanStudyPages(study.custom, MODES.map(([id]) => id)),
     },
   };
 }

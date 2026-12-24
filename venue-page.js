@@ -3,7 +3,7 @@
 import { RESOLUTIONS } from './plan-model.js';
 import { packModel, parseModel, UNITS } from './model3d.js';
 import { evaluateNumber, wheelStep } from './number-math.js';
-import { personalKey } from './account-client.js';
+import { accountRequest, personalKey, signedInName } from './account-client.js';
 import { writeZip } from './show-package.js';
 import { createWebmMuxer } from './webm-mux.js';
 import { pickVideoCodec } from './music-video.js';
@@ -11,7 +11,10 @@ import * as M from './venue-model.js';
 import { bakeCopies, canRepeat, copiesOf, EFFECTORS, MAX_EFFECTORS, newEffector } from './venue-array.js';
 import { buildList, legendOf, modeName, standardView } from './venue-scene.js';
 import { createRoomView, orbitCamera, steerRoom, viewRay, viewPoint, drawLabels, packList } from './venue-view.js';
-import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines, wrapText } from './venue-files.js';
+import { readDxf, readPdfPage, venueCsv, thingsFromCsv, writePdf, studyLines } from './venue-files.js';
+import { drawnLetters } from './pdf-text.js';
+import { automaticPages, layPage } from './venue-study.js';
+import { mountStudyEditor } from './venue-study-ui.js';
 import { CATALOGUE, readOwn, searchCatalogue, figuresOf } from './projector-catalogue.js';
 import { asModel, lensFor, MODELS_READ } from './projector-models.js';
 import { sealRoom, snapshotPage } from './venue-snapshot.js';
@@ -40,10 +43,15 @@ const fig = (v, n = 1) => (Number.isFinite(v) ? show(v, Math.abs(v) < 10 ? 2 : n
 const ADD = ['screen', 'projector', 'led', 'truss', 'light', 'mirror', 'person', 'camera', 'box', 'steps', 'cylinder', 'sphere', 'dome', 'note'];
 const jpegBytes = (canvas) => new Promise((done) => canvas.toBlob(async (b) => done(new Uint8Array(await b.arrayBuffer())), 'image/jpeg', 0.88));
 
-export function mountVenue(host, { get, set, getPlan, program, getProjection, setProjection, liveLight = () => null, download, notify, visible = () => !host.hidden }) {
+export function mountVenue(host, { get, set, getPlan, program, getProjection, setProjection, liveLight = () => null, download, notify: announce, visible = () => !host.hidden }) {
   let room = null, lit = null, view = null, selected = '', tool = '', picks = [], drag = null, playing = 0, busy = false, started = false, queued = 0, dirtyLight = true, past = [], ahead = [], viewSource = '';
   const state = { target: [0, 1.5, 3], turn: [-32, -22, 0], far: 18, flat: false, walk: null, focal: 28 };
   const venue = () => get();
+  // The page editor covers the page's own messages, so it repeats them.
+  const notify = (text) => {
+    announce(text);
+    editor.say(text);
+  };
 
   // ---- The page ----
   const canvas = el('canvas', { className: 'venue-view', id: 'venue-view', tabIndex: 0 });
@@ -484,6 +492,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     drawInspector();
     drawTools();
     redrawList();
+    editor.redraw();
     view?.setPlate(venue().plate?.src || null).then(draw, () => notify('The floor plan picture could not be drawn.'));
   }
   function draw() {
@@ -896,6 +905,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     busy = false;
     cancel.hidden = true;
     redrawList();
+    editor.redraw();
   }
   const breathe = () => new Promise((r) => setTimeout(r));
   // One picture of the room from a camera, in a given way of looking.
@@ -911,6 +921,11 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     if (labels) drawLabels(ctx, camera, view.list.labels, w, h, w / 1000);
     return flat;
   }
+  // The names in the last still, from 0 to 1 across and down it.
+  const labelsIn = (camera, w, h) => view.list.labels.flatMap((l) => {
+    const p = viewPoint(camera, l.at, w, h);
+    return p && p[0] >= 0 && p[1] >= 0 && p[0] <= w && p[1] <= h ? [{ x: p[0] / w, y: p[1] / h, text: l.text, colour: l.colour }] : [];
+  });
   const cameraFor = (o) => {
     if (o.kind === 'projector') {
       const l = M.lensOfThing(o, room);
@@ -976,8 +991,8 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     studyBox.replaceChildren(
       el('div', { className: 'plan-row' }, button('Projector list (CSV)', () => list1('projector', 'projectors.csv'), { id: 'venue-csv-projectors' }), button('LED list (CSV)', () => list1('led', 'led-walls.csv'), { id: 'venue-csv-led' }), button('Add from a list (CSV)…', () => csvFile.click()), button('Pictures of every view (ZIP)', () => run('Pictures', makePictures), { id: 'venue-pictures' })),
       heading('Title block'), el('div', { className: 'venue-columns' }, t('project', 'Project'), t('client', 'Client'), t('author', 'Drawn by'), t('revision', 'Revision'), t('date', 'Date')),
-      heading('Study'), el('div', { className: 'venue-columns' }, ...M.STUDY_PAGES.map(([id, text]) => tick(text, r.study.pages.includes(id), (on) => edit((x) => void (x.study.pages = on ? [...x.study.pages, id] : x.study.pages.filter((p) => p !== id)))))), order, ownText, el('div', { className: 'venue-columns' }, way('mode', 'Main pictures show'), way('detail', 'Projector pages also show'), way('person', 'People see')),
-      button('Make the study (PDF)', () => run('Study', makeStudy), { id: 'venue-pdf' }),
+      heading('Study'), ...(r.study.custom ? [el('p', { className: 'plan-legend', textContent: 'The study has ' + r.study.custom.length + (r.study.custom.length === 1 ? ' page' : ' pages') + ' laid out by you. Pictures and figures follow the plan.' })] : [el('div', { className: 'venue-columns' }, ...M.STUDY_PAGES.map(([id, text]) => tick(text, r.study.pages.includes(id), (on) => edit((x) => void (x.study.pages = on ? [...x.study.pages, id] : x.study.pages.filter((p) => p !== id)))))), order, ownText, el('div', { className: 'venue-columns' }, way('mode', 'Main pictures show'), way('detail', 'Projector pages also show'), way('person', 'People see'))]),
+      el('div', { className: 'plan-row' }, button('Edit the pages…', () => editor.open(), { id: 'venue-study-edit' }), button('Make the study (PDF)', () => run('Study', makeStudy), { id: 'venue-pdf' })),
     );
   }
   function list1(kind, name) {
@@ -1012,50 +1027,91 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     }
     download(await writeZip(out), fileName('views.zip'));
   }
+  // ---- The study ----
+  const letters = drawnLetters(), byName = (id) => room.objects.find((o) => o.id === id);
+  const cameraOf = (name) => (name[0] === '$' ? orbitCamera({ ...standardView(room, name.slice(1)), walk: null, focal: 28 }) : cameraFor(byName(name))), aspectOf = (name) => (name[0] === '$' ? 16 / 9 : shape(byName(name)));
+  const rowsOf = (name) => {
+    const t = venue().title;
+    if (name === '$title') return [['Client', t.client], ['Drawn by', t.author], ['Revision', t.revision], ['Date', t.date]].filter(([, v]) => v);
+    if (name === '$light') return lit.lenses.length ? surfaceRows(lit.total).map(([k, v]) => [k, v]) : [['Light', 'no projector is on']];
+    if (name === '$notes') return M.venueNotes(room, lit).slice(0, 8).map((n) => ['', '• ' + n.text]);
+    return studyLines(byName(name), room, lit).map(([k, v]) => [k, String(v)]);
+  };
+  const studyFacts = () => ({ title: venue().title, objects: room.objects, rowsOf, aspectOf, letters });
+  const studySeen = () => ({ objects: room.objects, lit: lit.lenses.length > 0, modeName, letters });
+  const editor = mountStudyEditor({
+    study: () => venue().study,
+    facts: studyFacts,
+    seen: studySeen,
+    modes: M.MODES,
+    kinds: M.STUDY_PAGES,
+    // The room itself stays as it is, so its light is not worked out again.
+    edit(change) {
+      const next = { ...venue(), study: structuredClone(venue().study) };
+      if (change(next.study) === false) return;
+      try {
+        const clean = M.validateVenue(next);
+        keep();
+        set(clean);
+      } catch (e) {
+        notify(e.message);
+      }
+      [undo.disabled, redo.disabled] = [!past.length, !ahead.length];
+      drawStudy();
+      editor.redraw();
+    },
+    step: (back) => (back ? step(past, ahead) : step(ahead, past)),
+    steps: () => [past.length > 0, ahead.length > 0],
+    stamp() {
+      const { study: _study, title: _title, flight: _flight, ...rest } = venue();
+      return JSON.stringify(rest);
+    },
+    picture(name, way, names) {
+      if (busy || !view) return '';
+      const camera = cameraOf(name), w = 720, url = still(camera, way, w, Math.round(w / aspectOf(name)), { labels: names }).toDataURL('image/jpeg', 0.82);
+      redrawList();
+      return url;
+    },
+    make: () => run('Study', async (tell, check) => {
+      await makeStudy((text) => {
+        tell(text);
+        editor.say('Making the study: ' + text);
+      }, check);
+      editor.say('The study is made.');
+    }),
+    closed: () => drawStudy(),
+    notify,
+  }, { el, button, choose, field, tick, number });
   async function makeStudy(tell, check) {
-    const r = venue(), pages = [], { mode: main, detail, person } = r.study, foot = [r.title.project, r.title.client, r.title.revision && 'Revision ' + r.title.revision, r.title.date, r.title.author].filter(Boolean).join('  |  ');
-    if (!r.study.pages.length) throw new Error('Choose at least one page.');
-    const picture = async (camera, way, aspect, x, y, width, caption) => {
-      check();
-      const w = 1600, h = Math.round(w / aspect);
-      const p = { jpeg: await jpegBytes(still(camera, way, w, h)), w, h, x, y, width, caption };
-      await breathe();
-      return p;
-    };
-    const eye = (id) => orbitCamera({ ...standardView(room, id), walk: null, focal: 28 }), rows = (all, x, y, gap = 6) => all.flatMap(([k, v], i) => [{ x, y: y + i * gap, text: k, shade: 0.4 }, { x: x + 34, y: y + i * gap, text: String(v).slice(0, 78) }]);
-    const add = (page) => {
-      pages.push({ foot, pictures: [], text: [], ...page });
-      tell('page ' + pages.length);
-    };
-    const each = async (kind, front) => {
-      for (const o of room.objects.filter((x) => x.kind === kind)) add({ title: o.name, pictures: await front(o), text: rows(studyLines(o, room, lit), 185, 32) });
-    };
-    const make = {
-      cover: async () => add({ big: true, title: r.title.project || 'Projection study', pictures: [await picture(eye('room'), main, 16 / 9, 15, 28, 210)], text: rows([['Client', r.title.client], ['Drawn by', r.title.author], ['Revision', r.title.revision], ['Date', r.title.date]].filter(([, v]) => v), 15, 160) }),
-      async overview() {
-        const p = [];
-        for (const [i, [id, name]] of fourViews.entries()) p.push(await picture(eye(id), main, 16 / 9, 15 + (i % 2) * 135, 30 + Math.floor(i / 2) * 82, 128, name));
-        add({ title: 'Overview', pictures: p });
-      },
-      projectors: () => each('projector', async (o) => [await picture(cameraFor(o), main, shape(o), 15, 30, 110, 'What it sees'), await picture(eye('front'), detail, 16 / 9, 15, 112, 135, modeName(detail))]),
-      led: () => each('led', async () => [await picture(eye('front'), main, 16 / 9, 15, 30, 150, 'Front')]),
-      async people() {
-        for (const kind of ['person', 'camera']) await each(kind, async (o) => [await picture(cameraFor(o), 'picture', 16 / 9, 15, 30, 125, 'What it sees'), await picture(cameraFor(o), person, 16 / 9, 15, 112, 125, modeName(person))]);
-      },
-      async light() {
-        if (!lit.lenses.length) return;
-        const p = [];
-        for (const [i, way] of ['lux', 'contrast', 'overlap', 'focus'].entries()) p.push(await picture(eye('front'), way, 16 / 9, 15 + (i % 2) * 88, 30 + Math.floor(i / 2) * 58, 82, modeName(way)));
-        add({ title: 'Light', pictures: p, text: [...rows(surfaceRows(lit.total).map(([k, v]) => [k, v]), 195, 32), ...M.venueNotes(room, lit).slice(0, 8).map((n, i) => ({ x: 15, y: 150 + i * 6, text: '• ' + n.text.slice(0, 150) }))] });
-      },
-      async notes() {
-        const lines = wrapText(r.study.notes, 118);
-        for (let i = 0; i < lines.length; i += 24) add({ title: r.study.heading, text: lines.slice(i, i + 24).map((text, k) => ({ x: 15, y: 32 + k * 6, size: 11, text })) });
-      },
-    };
-    for (const id of r.study.pages) await make[id]();
-    if (!pages.length) throw new Error('None of the chosen pages has anything to show.');
-    download(new Blob([writePdf(pages, { title: r.title.project || 'Projection study', author: r.title.author })], { type: 'application/pdf' }), fileName('study.pdf'));
+    const r = venue(), foot = [r.title.project, r.title.client, r.title.revision && 'Revision ' + r.title.revision, r.title.date, r.title.author].filter(Boolean).join('  |  '), laid = r.study.custom || automaticPages(r.study, studySeen()), pages = [], w = 1600;
+    if (!laid.length) throw new Error(r.study.custom ? 'The study has no pages. Add one in the page editor.' : r.study.pages.length ? 'None of the chosen pages has anything to show.' : 'Choose at least one page.');
+    for (const [i, one] of laid.entries()) {
+      const page = layPage(one, studyFacts(), i + 1, laid.length), pictures = [];
+      for (const p of page.pictures) {
+        check();
+        const at = { x: p.x, y: p.y, width: p.width, caption: p.caption };
+        if (p.kind === 'image') pictures.push({ ...at, ...(await onWhite(p.src)) });
+        else {
+          const camera = cameraOf(p.view), h = Math.round(w / aspectOf(p.view)), jpeg = await jpegBytes(still(camera, p.mode, w, h, { labels: false }));
+          pictures.push({ ...at, jpeg, w, h, labels: p.names ? labelsIn(camera, w, h) : [] });
+        }
+        await breathe();
+      }
+      pages.push({ ...page, pictures, foot });
+      tell('page ' + (i + 1) + ' of ' + laid.length);
+    }
+    download(new Blob([writePdf(pages, { title: r.title.project || 'Projection study', author: r.title.author, letters })], { type: 'application/pdf' }), fileName('study.pdf'));
+  }
+  // An image of the user's own, on the paper's white.
+  async function onWhite(src) {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const c = el('canvas', { width: image.naturalWidth, height: image.naturalHeight }), ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(image, 0, 0);
+    return { jpeg: await jpegBytes(c), w: c.width, h: c.height };
   }
 
   function drawShare() {
@@ -1065,6 +1121,8 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       el('div', { className: 'plan-row' }, ...(screens.length ? screens.map((s) => button('Set up the outputs for ' + s.name, () => toProjection(s.id), { className: 'secondary venue-to-projection' })) : ['Add a flat screen first.'])),
       heading('Read-only page for a client'), el('p', { className: 'plan-legend', textContent: 'One web page file with the layers that show now. The client can turn the room and walk through it but change nothing. Send it as a file or put it on your own site; a password encrypts it.' }),
       el('div', { className: 'plan-row' }, field('Password', password), button('Make the page', () => run('Client page', makeSnapshot), { id: 'venue-snapshot' })),
+      heading('Links for a client'), el('p', { className: 'plan-legend', textContent: signedInName() ? 'The same read-only page, kept on this server. Whoever has the link can look without signing in, until the link ends or you switch it off. The password above goes for links too.' : 'On a server where people sign in, a client can open the same page from a link. Here, send the page as a file.' }),
+      ...(signedInName() ? [linkBox] : []),
     );
   }
   function toProjection(id) {
@@ -1080,15 +1138,70 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       notify('The outputs could not be set up. ' + e.message);
     }
   }
+  // ---- Links that open the plan from this server ----
+  const linkBox = el('div', { id: 'venue-links' }), linkFor = el('input', { maxLength: 80, id: 'venue-link-name', placeholder: 'Who it is for' }), linkDays = choose([['7', 'a week'], ['30', 'a month'], ['90', 'three months'], ['0', 'until switched off']], '30', () => {}, { id: 'venue-link-days' });
+  const linkList = el('div'), localOnly = /^(localhost|127\.|\[::1\])/.test(location.host), addressOf = (key) => new URL('plan-view.html#' + key, location.href).href;
+  linkBox.append(
+    el('div', { className: 'plan-row' }, field('Name', linkFor), field('Open for', linkDays), button('Make a link', () => publish(), { id: 'venue-link-make' })),
+    ...(localOnly ? [el('p', { className: 'plan-legend', textContent: 'You opened the studio with an address that only works on this computer. Open it by the address your client can reach before you make a link.' })] : []), linkList,
+  );
+  document.getElementById('venue-share').addEventListener('toggle', (e) => e.target.open && listLinks());
+  function publish(old = null) {
+    // A locked link stays locked: a forgotten password must not open it to everybody.
+    if (old?.locked && !password.value) return notify('This link has a password. Type the one to use in Password first.');
+    run('Link', async (tell) => {
+      const plan = await sealedPlan(tell);
+      tell('sending the plan');
+      const { key } = await accountRequest('plans/publish', { plan, ...(old ? { id: old.id } : { name: linkFor.value.trim() || venue().title.client || venue().title.project || 'Plan', days: +linkDays.value }) });
+      if (!old) linkFor.value = '';
+      await listLinks();
+      if (old) notify('“' + old.name + '” shows the plan as it is now.');
+      else await copyLink(key);
+    });
+  }
+  async function copyLink(key) {
+    try {
+      await navigator.clipboard.writeText(addressOf(key));
+      notify('The link is copied.');
+    } catch {
+      notify('The browser did not allow copying. Select the link in the list.');
+    }
+  }
+  async function listLinks() {
+    if (!signedInName()) return;
+    const day = (t) => new Date(t * 1000).toLocaleDateString();
+    try {
+      const { links } = await accountRequest('plans');
+      linkList.replaceChildren(...links.map((l) => {
+        const address = el('input', { readOnly: true, value: addressOf(l.key), onfocus: () => address.select() });
+        address.setAttribute('aria-label', 'Link for ' + l.name);
+        const facts = [l.over ? 'ended ' + day(l.expires) : l.expires ? 'open until ' + day(l.expires) : 'open until switched off', 'plan of ' + day(l.updated), l.locked && 'with a password', l.views ? 'opened ' + l.views + (l.views === 1 ? ' time' : ' times') + ', last on ' + day(l.seen) : 'not opened yet'].filter(Boolean).join(', ');
+        return el('div', { className: 'plan-row venue-link' }, el('strong', { textContent: l.name }), address, button('Copy', () => copyLink(l.key)), button('Send the plan as it is now', () => publish(l)), button('Switch off', async () => {
+          try {
+            await accountRequest('plans/remove', { id: l.id });
+          } catch (e) {
+            notify(e.message);
+          }
+          listLinks();
+        }), el('small', { textContent: facts }));
+      }));
+    } catch (e) {
+      linkList.replaceChildren(el('p', { className: 'plan-legend', textContent: e.message }));
+    }
+  }
   async function makeSnapshot(tell) {
+    const sealed = await sealedPlan(tell);
+    viewSource ||= await (await fetch(new URL('venue-view.js', import.meta.url))).text();
+    download(new Blob([snapshotPage(sealed, viewSource, venue().title.project || 'Plan')], { type: 'text/html' }), fileName('for client.html'));
+  }
+  async function sealedPlan(tell) {
     tell('drawing the room');
     await breathe();
     const r = M.resolveVenue(venue()), l = M.lightRoom(r, { detail: 0.4 }), ways = ['picture', ...(l.lenses.length ? ['projection', 'lux', 'density'] : []), ...(l.viewer && l.lenses.length ? ['acuity'] : [])];
     const small = el('canvas', { width: 640, height: Math.max(1, Math.round((640 * program.height) / program.width)) });
     small.getContext('2d').drawImage(program, 0, 0, small.width, small.height);
-    viewSource ||= await (await fetch(new URL('venue-view.js', import.meta.url))).text();
     const person = viewpoints().find((o) => o.kind === 'person');
-    const sealed = await sealRoom({
+    return sealRoom({
       title: r.title,
       start: { walk: null, focal: 28, ...standardView(r, 'room') },
       eye: person ? [person.pos[0], person.pos[1] + person.eye, person.pos[2]] : [0, 1.65, 6],
@@ -1099,7 +1212,6 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
         return { id: way, name: modeName(way), legend: legendOf(v, l), list: packList(buildList(v, l, { sources: ['program'] })) };
       }),
     }, password.value);
-    download(new Blob([snapshotPage(sealed, viewSource, r.title.project || 'Plan')], { type: 'text/html' }), fileName('for client.html'));
   }
 
   // ---- Coming and going ----
