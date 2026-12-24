@@ -333,7 +333,6 @@ def main():
         return 1
     updates = updater.Updates()
     updates.hold()
-    updates.started()
     again = threading.Event()
     def stop(restart=False):
         if restart:
@@ -369,6 +368,7 @@ def main():
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
+        updates.started()  # Everything is up, so a new version has proved itself.
         with server: server.serve_forever()
     except KeyboardInterrupt:
         pass

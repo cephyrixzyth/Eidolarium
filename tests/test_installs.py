@@ -52,6 +52,11 @@ class Start(unittest.TestCase):
         got = autostart.rerun_command(["--kiosk", "--start-at-login", "--show", "x.zip", "--port", "5000"], "/app/launch.py")
         self.assertEqual(got[1:], ["/app/launch.py", "--kiosk", "--show", str(pathlib.Path("x.zip").resolve()), "--port", "5000"])
 
+    def test_every_path_is_whole_at_login(self):
+        got = autostart.rerun_command(["--accounts-db", "data/a.db", "--tls-cert=c.pem", "--log", "x.log", "--port=5000"], "/app/launch.py")
+        whole = lambda name: str(pathlib.Path(name).resolve())
+        self.assertEqual(got[2:], ["--accounts-db", whole("data/a.db"), "--tls-cert=" + whole("c.pem"), "--log", whole("x.log"), "--port=5000"])
+
     def test_the_kiosk_opens_again(self):
         runs, log = [], []
         again = threading.Event()
