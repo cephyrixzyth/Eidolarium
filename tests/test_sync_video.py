@@ -420,6 +420,10 @@ class OscTempoTests(unittest.TestCase):
         self.assertIs(clean_command(dict(move, done=True))["done"], True)
         for op in ({"op": "grid"}, {"op": "undo"}, {"op": "raster", "on": True}, {"op": "output", "by": -1}):
             self.assertEqual(clean_command(dict(op, type="mapping")), dict(op, type="mapping"))
+        corners = [[0, 0], [1, 0], [0.5, 1]]
+        self.assertEqual(clean_command({"type": "mapping", "op": "add", "points": corners})["points"], corners)
+        for points in (None, corners[:2], corners * 30, [[0, 0], [1, 0], [2, 1]], [[0, 0], [1, 0], [True, 1]], [[0, 0], [1, 0], 3]):
+            self.assertIsNone(clean_command({"type": "mapping", "op": "add", "points": points}), points)
         for bad in ({"op": "raster"}, {"op": "output", "by": 2}, {"op": "output", "by": True}, {"op": "erase"}, {},
                     dict(move, index=-1), dict(move, shape=65), dict(move, index=True), dict(move, x="0"), dict(move, y=9)):
             self.assertIsNone(clean_command(dict(bad, type="mapping")), bad)
