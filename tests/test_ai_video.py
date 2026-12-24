@@ -27,7 +27,7 @@ def document(properties, required=(), **more):
 
 class Service(http.server.BaseHTTPRequestHandler):
     """Stands in for ComfyUI, fal and Replicate."""
-    asked, looks, fail, busy = [], 0, "", 0
+    asked, looks, fail, busy, cut, lost = [], 0, "", 0, False, False
 
     def log_message(self, *args):
         pass
@@ -48,6 +48,13 @@ class Service(http.server.BaseHTTPRequestHandler):
         if kind.busy:
             kind.busy -= 1
             return self.answer({}, 503)
+        if path == "/view" and kind.cut:
+            self.send_response(200)
+            self.send_header("Content-Length", "5000000")
+            self.end_headers()
+            self.wfile.write(CLIP)
+            self.close_connection = True
+            return None
         if path.endswith("/clip.mp4") or path == "/view":
             return self.answer(CLIP)
         # ComfyUI
@@ -58,7 +65,7 @@ class Service(http.server.BaseHTTPRequestHandler):
                 return self.answer({"error": {"message": "Prompt outputs failed validation"}, "node_errors": {"1": {"class_type": "LoadImage", "errors": [{"details": "image - no such file"}]}}}, 400)
             return self.answer({"prompt_id": "P1", "number": 3})
         if path == "/queue":
-            return self.answer({"queue_running": [], "queue_pending": [[2, "P0"], [3, "P1"]]})
+            return self.answer({"queue_running": [], "queue_pending": [] if kind.lost else [[2, "P0"], [3, "P1"]]})
         if path == "/history/P1":
             kind.looks += 1
             return self.answer({"P1": {"status": {"status_str": "success"}, "outputs": {"7": {"images": [{"filename": "a.mp4", "subfolder": "video", "type": "output"}], "animated": [True]}}}} if kind.looks > 2 else {})
@@ -219,6 +226,20 @@ class JobTests(unittest.TestCase):
             return "clip"
 
         self.assertEqual(self.videos._wait(ai_video.Job({"label": "x"}, None), look), "clip")
+
+    def test_a_broken_answer_ends_the_job(self):
+        self.assertEqual(self.run_job(kind="comfyui", url=self.url + "/my comfy", workflow=FLOW, start=PNG)["state"], "failed")
+
+    def test_a_clip_that_is_cut_off_is_not_done(self):
+        self.kind.cut = True
+        job = self.run_job(kind="comfyui", key="", workflow=FLOW, start=PNG)
+        self.assertIn("did not arrive whole", job["error"])
+        self.assertEqual(list(self.videos.folder.iterdir()), [])
+
+    def test_comfyui_that_forgot_the_clip(self):
+        self.kind.looks = -1000
+        self.kind.lost = True
+        self.assertIn("restarted", self.run_job(kind="comfyui", workflow=FLOW, start=PNG)["error"])
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ of the studio are fitted to that, so new models work without a change here."""
 import base64
 import binascii
 import copy
+import http.client
 import json
 import pathlib
 import re
@@ -258,14 +259,14 @@ class Service:
             if e.code in (401, 403) and self.kind != "comfyui":
                 raise VideoError("The service refused the key%s" % (": " + why if why else ". Check it in Settings, AI video.")) from e
             raise VideoError("The video server answered %d%s" % (e.code, ": " + why if why else ".")) from e
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             raise VideoError("The video server did not answer (%s)." % getattr(e, "reason", e)) from e
 
     def json(self, url, *args, **kwargs):
         with self.open(url, *args, **kwargs) as res:
             try:
                 answer = json.loads(res.read(16 << 20))
-            except (ValueError, OSError) as e:
+            except (ValueError, OSError, http.client.HTTPException) as e:
                 raise VideoError("The video server's answer could not be read.") from e
         return answer if isinstance(answer, dict) else {}
 
@@ -422,11 +423,11 @@ class AiVideo:
             if job.cancel:
                 try:
                     job.cancel()
-                except VideoError:
-                    pass
+                except Exception:
+                    pass  # stopped here all the same
         except VideoError as e:
             job.state, job.error = "failed", str(e)
-        except (KeyError, TypeError, AttributeError, ValueError, OSError) as e:
+        except Exception as e:  # whatever it is, the job must end, or it holds its place for good
             job.state, job.error = "failed", "The video server's answer was not understood (%s)." % type(e).__name__
         job.note, job.ended = "", time.time()
 
@@ -459,6 +460,7 @@ class AiVideo:
             body, headers = multipart("image", "eidolarium-%s%s" % (secrets.token_hex(6), end), mime, data)
             told = service.json(service.base + "/upload/image", "POST", body, headers)
             words[name] = (told["subfolder"] + "/" if told.get("subfolder") else "") + told["name"]
+        lost = 0
         number = service.json(service.base + "/prompt", "POST", {"prompt": fill_workflow(wish["flow"], words)})["prompt_id"]
         job.state = "waiting"
 
@@ -471,12 +473,18 @@ class AiVideo:
         job.cancel = cancel
 
         def look():
+            nonlocal lost
             done = service.json(service.base + "/history/" + urllib.parse.quote(number)).get(number)
             if not done:
                 queue = service.json(service.base + "/queue")
                 ahead = sorted(item[0] for item in queue.get("queue_pending") or [])
                 mine = next((item[0] for item in queue.get("queue_pending") or [] if number in item), None)
                 job.state, job.note = ("making", "") if mine is None else ("waiting", "%d before it" % (ahead.index(mine) + 1))
+                # Between the queue and the history there is a moment without it; after a restart it stays away.
+                known = mine is not None or any(number in item for item in queue.get("queue_running") or [])
+                lost = 0 if known else lost + 1
+                if lost > 5:
+                    raise VideoError("ComfyUI no longer knows this clip. Was it restarted?")
                 return None
             status = done.get("status") or {}
             if status.get("status_str") == "error":
@@ -573,19 +581,27 @@ class AiVideo:
             host = urllib.parse.urlsplit(url).hostname or ""
             auth = host == "replicate.delivery" or host.endswith(".replicate.delivery") or bool(service.own(url))
         path, size = self.folder / job.id, 0
-        with service.open(url, auth=bool(auth), follow=True) as res, path.open("wb") as out:
-            while True:
-                part = res.read(1 << 20)
-                if job.stop.is_set():
-                    raise Stopped
-                if not part:
-                    break
-                size += len(part)
-                if size > MAX_CLIP:
-                    raise VideoError("The clip is larger than 512 MB.")
-                out.write(part)
-        with path.open("rb") as made:
-            mime = file_type(made.read(16))[0]
-        if not mime.startswith("video/"):
-            raise VideoError("The service sent a picture, not a clip.")
+        try:
+            with service.open(url, auth=bool(auth), follow=True) as res, path.open("wb") as out:
+                whole = res.headers.get("Content-Length")
+                while True:
+                    part = res.read(1 << 20)
+                    if job.stop.is_set():
+                        raise Stopped
+                    if not part:
+                        break
+                    size += len(part)
+                    if size > MAX_CLIP:
+                        raise VideoError("The clip is larger than 512 MB.")
+                    out.write(part)
+            # A connection that ends early looks like the end of the file.
+            if whole and whole.isdigit() and size != int(whole):
+                raise VideoError("The clip did not arrive whole.")
+            with path.open("rb") as made:
+                mime = file_type(made.read(16))[0]
+            if not mime.startswith("video/"):
+                raise VideoError("The service sent a picture, not a clip.")
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
         job.file, job.mime = path, mime
