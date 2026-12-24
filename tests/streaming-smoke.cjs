@@ -125,7 +125,7 @@ const real = !process.env.EIDOLARIUM_FAKE_FFMPEG && spawnSync('ffmpeg', ['-versi
     assert.deepEqual(seen, [['POST', '/room', 'Bearer smoke-key'], ['DELETE', '/room/1', 'Bearer smoke-key']]);
 
     // Phone camera: over HTTPS, because phones share a camera with nothing less.
-    const remotePort = 20000 + Math.floor(Math.random() * 20000);
+    const remotePort = 20000 + Math.floor(Math.random() * 11000);
     await set({ 'bridge.remotePort': remotePort, 'bridge.pin': '24680', 'bridge.remoteSecure': true, 'bridge.remoteEnabled': true });
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
     phone.on('pageerror', (e) => errors.push('phone: ' + e.message));

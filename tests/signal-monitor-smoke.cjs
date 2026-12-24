@@ -5,7 +5,7 @@ const dgram = require('node:dgram');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
-const oscPort = 20000 + Math.floor(Math.random() * 20000);
+const oscPort = 20000 + Math.floor(Math.random() * 11000); // Below the ports Linux hands out by itself.
 
 function osc(address, value) {
   const pad = (b) => Buffer.concat([b, Buffer.alloc(4 - (b.length % 4))]);
