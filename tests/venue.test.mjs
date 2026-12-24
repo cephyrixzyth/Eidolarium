@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultPlan, projectorImage } from '../plan-model.js';
 import * as M from '../venue-model.js';
+import { asModel, MODELS } from '../projector-models.js';
 import { bakeCopies } from '../venue-array.js';
 import { buildList, legendOf, cellColour, standardView } from '../venue-scene.js';
 import { viewPoint, viewRay, orbitCamera, viewMatrix, packList, unpackList } from '../venue-view.js';
@@ -338,6 +339,20 @@ test('the catalogue: every row is usable, filters work, bad own rows are dropped
   const own = { kind: 'led', name: 'X', brand: 'Y', light: 'LED', figures: figuresOf(M.newThing('led')) };
   assert.equal(readOwn(JSON.stringify([own, { ...own, figures: { ...own.figures, nits: 'much' } }, null])).length, 1);
   assert.deepEqual(readOwn('{'), []);
+});
+
+test('real projectors: complete, sourced and fitted with a lens that suits', () => {
+  for (const r of MODELS) {
+    assert.match(r.source, /^https:\/\//, r.name);
+    for (const [low, high] of r.lenses) assert.ok(low <= high && low >= 0.1);
+    for (const key of ['lumens', 'pxW', 'pxH', 'bodyW', 'bodyH', 'bodyD', 'weight', 'power', 'shiftUp']) assert.ok(Number.isFinite(r.figures[key]), r.name + ' ' + key);
+    r.lenses.forEach((_, i) => M.validateVenue({ ...M.defaultVenue(), objects: [asModel(M.newThing('projector'), r, i)] }));
+  }
+  assert.equal(new Set(MODELS.map((r) => r.brand + r.name)).size, MODELS.length);
+  const epson = MODELS.find((r) => r.name === 'EB-PU2220B'), o = asModel({ ...M.newThing('projector'), throw: 3, shiftV: 0.9 }, epson);
+  assert.deepEqual([o.throwMin, o.throwMax, o.throw, o.shiftV], [2.42, 3.71, 3, 0.6]);
+  assert.equal(asModel({ ...M.newThing('projector'), throw: 12 }, epson).throw, 7.41);
+  assert.equal(searchCatalogue(CATALOGUE, { words: 'epson pu2220' }).length, 1);
 });
 
 test('the client page holds the room, and a password hides it', async () => {
