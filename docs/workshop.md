@@ -59,7 +59,7 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 
 ## Animated 3D models
 
-**Animated 3D model** shows a **GLB, glTF or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG or WebP textures.
+**Animated 3D model** shows a **GLB, glTF or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG, WebP or KTX2 textures.
 
 **Surrounding that lights it** takes an **.hdr or .exr** picture of a whole place, twice as wide as it is high (Poly Haven has free ones under CC0). The model is lit and mirrored by that place; **Light from** turns it round, and **Show the surrounding behind the model** makes it the backdrop too.
 
@@ -95,7 +95,7 @@ A saved show keeps the page's address and settings, not your sign-in. A page is 
 
 ## Wall illusions
 
-The **ISF shader** layer has starters that make a flat wall look deep: **blocks push out of the wall**, **the wall opens**, **a turning room** and **a row of hollow boxes**, where each of up to four boxes has its own vanishing point. Put one on a mapped surface and move **Where the viewer stands** to the spot most of the audience sees it from. **Marbling to stir** and **Beams in haze** are there too.
+The **ISF shader** layer has starters that make a flat wall look deep: **blocks push out of the wall**, **the wall opens**, **a turning room** and **hollow boxes**, up to eight in one to three rows, where each box has its own vanishing point to drag. Put one on a mapped surface and move **Where the viewer stands** to the spot most of the audience sees it from. **Marbling to stir** and **Beams in haze** are there too.
 
 ## Patches: a look from blocks and wires
 

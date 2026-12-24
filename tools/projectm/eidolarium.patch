@@ -1,0 +1,198 @@
+diff --git a/src/libprojectM/MilkdropPreset/Constants.hpp b/src/libprojectM/MilkdropPreset/Constants.hpp
+index 7662e37..0c0b11f 100644
+--- a/src/libprojectM/MilkdropPreset/Constants.hpp
++++ b/src/libprojectM/MilkdropPreset/Constants.hpp
+@@ -7,11 +7,11 @@
+ namespace libprojectM {
+ namespace MilkdropPreset {
+ 
+-static constexpr int QVarCount = 32; //!< Number of Q variables available.
++static constexpr int QVarCount = 64; //!< Number of Q variables available.
+ static constexpr int TVarCount = 8; //!< Number of T variables available.
+ 
+-static constexpr int CustomWaveformCount = 4; //!< Number of custom waveforms (expression-driven) which can be used in a preset.
+-static constexpr int CustomShapeCount = 4; //!< Number of custom shapes (expression-driven) which can be used in a preset.
++static constexpr int CustomWaveformCount = 16; //!< Number of custom waveforms (expression-driven) which can be used in a preset.
++static constexpr int CustomShapeCount = 16; //!< Number of custom shapes (expression-driven) which can be used in a preset.
+ 
+ static constexpr int WaveformMaxPoints = 512; //!< Maximum number of waveform points.
+ 
+diff --git a/src/libprojectM/MilkdropPreset/PerFrameContext.cpp b/src/libprojectM/MilkdropPreset/PerFrameContext.cpp
+index a408e63..379bf46 100644
+--- a/src/libprojectM/MilkdropPreset/PerFrameContext.cpp
++++ b/src/libprojectM/MilkdropPreset/PerFrameContext.cpp
+@@ -12,6 +12,12 @@
+ namespace libprojectM {
+ namespace MilkdropPreset {
+ 
++std::map<std::string, double>& PerFrameContext::LiveValues()
++{
++    static std::map<std::string, double> values;
++    return values;
++}
++
+ PerFrameContext::PerFrameContext(projectm_eval_mem_buffer gmegabuf, PRJM_EVAL_F (*globalRegisters)[100])
+     : perFrameCodeContext(projectm_eval_context_create(gmegabuf, globalRegisters))
+ {
+@@ -229,6 +235,12 @@ void PerFrameContext::LoadStateVariables(PresetState& state)
+     *blur2_max = static_cast<PRJM_EVAL_F>(state.blur2Max);
+     *blur3_max = static_cast<PRJM_EVAL_F>(state.blur3Max);
+     *blur1_edge_darken = static_cast<PRJM_EVAL_F>(state.blur1EdgeDarken);
++
++    // Eidolarium: values moved on the stage replace the preset's own before its equations run.
++    for (auto const& live : LiveValues())
++    {
++        *projectm_eval_context_register_variable(perFrameCodeContext, live.first.c_str()) = static_cast<PRJM_EVAL_F>(live.second);
++    }
+ }
+ 
+ void PerFrameContext::CompilePerFrameCode(const std::string& perFrameCode)
+diff --git a/src/libprojectM/MilkdropPreset/PerFrameContext.hpp b/src/libprojectM/MilkdropPreset/PerFrameContext.hpp
+index aca786b..9e52614 100644
+--- a/src/libprojectM/MilkdropPreset/PerFrameContext.hpp
++++ b/src/libprojectM/MilkdropPreset/PerFrameContext.hpp
+@@ -1,5 +1,8 @@
+ #pragma once
+ 
++#include <map>
++#include <string>
++
+ #include "PresetState.hpp"
+ 
+ #include <projectm-eval.h>
+@@ -21,6 +24,9 @@ namespace MilkdropPreset {
+ class PerFrameContext
+ {
+ public:
++    /** Eidolarium: values set by the host for the next frame, by variable name. */
++    static std::map<std::string, double>& LiveValues();
++
+     /**
+      * @brief Constructor. Creates a new per-frame state object.
+      * @param gmegabuf The global memory buffer to use in the code context.
+diff --git a/src/libprojectM/MilkdropPreset/Shaders/PresetShaderHeaderGlsl330.inc b/src/libprojectM/MilkdropPreset/Shaders/PresetShaderHeaderGlsl330.inc
+index 2838291..6d621c1 100644
+--- a/src/libprojectM/MilkdropPreset/Shaders/PresetShaderHeaderGlsl330.inc
++++ b/src/libprojectM/MilkdropPreset/Shaders/PresetShaderHeaderGlsl330.inc
+@@ -34,6 +34,14 @@ uniform float4   _qe;           // q vars
+ uniform float4   _qf;           // q vars
+ uniform float4   _qg;           // q vars
+ uniform float4   _qh;           // q vars bank 8 [q29-q32]
++uniform float4   _qi;           // q vars [q33-q36], MilkDrop 3
++uniform float4   _qj;           // q vars [q37-q40], MilkDrop 3
++uniform float4   _qk;           // q vars [q41-q44], MilkDrop 3
++uniform float4   _ql;           // q vars [q45-q48], MilkDrop 3
++uniform float4   _qm;           // q vars [q49-q52], MilkDrop 3
++uniform float4   _qn;           // q vars [q53-q56], MilkDrop 3
++uniform float4   _qo;           // q vars [q57-q60], MilkDrop 3
++uniform float4   _qp;           // q vars [q61-q64], MilkDrop 3
+ 
+ // note: in general, don't use the current time w/the *dynamic* rotations!
+ 
+@@ -118,6 +126,38 @@ uniform float4x3 rot_rand4;
+ #define q30 _qh.y
+ #define q31 _qh.z
+ #define q32 _qh.w
++#define q33 _qi.x
++#define q34 _qi.y
++#define q35 _qi.z
++#define q36 _qi.w
++#define q37 _qj.x
++#define q38 _qj.y
++#define q39 _qj.z
++#define q40 _qj.w
++#define q41 _qk.x
++#define q42 _qk.y
++#define q43 _qk.z
++#define q44 _qk.w
++#define q45 _ql.x
++#define q46 _ql.y
++#define q47 _ql.z
++#define q48 _ql.w
++#define q49 _qm.x
++#define q50 _qm.y
++#define q51 _qm.z
++#define q52 _qm.w
++#define q53 _qn.x
++#define q54 _qn.y
++#define q55 _qn.z
++#define q56 _qn.w
++#define q57 _qo.x
++#define q58 _qo.y
++#define q59 _qo.z
++#define q60 _qo.w
++#define q61 _qp.x
++#define q62 _qp.y
++#define q63 _qp.z
++#define q64 _qp.w
+ 
+ #define aspect   _c0
+ 
+diff --git a/src/libprojectM/TimeKeeper.cpp b/src/libprojectM/TimeKeeper.cpp
+index 612b0ab..5702a1e 100644
+--- a/src/libprojectM/TimeKeeper.cpp
++++ b/src/libprojectM/TimeKeeper.cpp
+@@ -5,6 +5,8 @@
+ 
+ namespace libprojectM {
+ 
++double TimeKeeper::hostTime = 0.0;
++
+ TimeKeeper::TimeKeeper(double presetDuration, double smoothDuration, double hardcutDuration, double easterEgg)
+     : m_easterEgg(easterEgg)
+     , m_presetDuration(presetDuration)
+@@ -16,9 +18,8 @@ TimeKeeper::TimeKeeper(double presetDuration, double smoothDuration, double hard
+ 
+ void TimeKeeper::UpdateTimers()
+ {
+-    auto currentTime = std::chrono::high_resolution_clock::now();
+-
+-    double currentFrameTime = std::chrono::duration<double>(currentTime - m_startTime).count();
++    // Eidolarium: the host sets the time, so a frame can be drawn for any moment of a show.
++    double currentFrameTime = hostTime;
+     m_secondsSinceLastFrame = currentFrameTime - m_currentTime;
+     m_currentTime = currentFrameTime;
+     m_presetFrameA++;
+diff --git a/src/libprojectM/TimeKeeper.hpp b/src/libprojectM/TimeKeeper.hpp
+index 23d17df..cd86159 100644
+--- a/src/libprojectM/TimeKeeper.hpp
++++ b/src/libprojectM/TimeKeeper.hpp
+@@ -86,6 +86,8 @@ public:
+         return m_secondsSinceLastFrame;
+     }
+ 
++    static double hostTime; //!< Eidolarium: seconds, set by the host before each frame.
++
+ private:
+     /* The first ticks value of the application */
+     std::chrono::high_resolution_clock::time_point m_startTime{std::chrono::high_resolution_clock::now()};
+--- a/vendor/projectm-eval/projectm-eval/TreeFunctions.c
++++ b/vendor/projectm-eval/projectm-eval/TreeFunctions.c
+@@ -118,6 +118,9 @@
+ /* Maximum number of loop iterations */
+ #define MAX_LOOP_COUNT 1048576
+ 
++/* Eidolarium: iterations left for this frame, set by the host. A preset that runs out stops looping. */
++int eidolarium_loop_budget = MAX_LOOP_COUNT;
++
+ /**
+  * Invokes the expression function of the indexed argument
+  */
+@@ -267,7 +270,7 @@
+         loop_count_int = MAX_LOOP_COUNT;
+     }
+ 
+-    for (PRJM_EVAL_I i = 0; i < loop_count_int; i++)
++    for (PRJM_EVAL_I i = 0; i < loop_count_int && eidolarium_loop_budget-- > 0; i++)
+     {
+         ctx->value = .0;
+         value_ptr = &ctx->value;
+@@ -287,7 +290,7 @@
+     do
+     {
+         invoke_arg(0, &value_ptr);
+-    } while (fabs(*value_ptr) > COMPARE_CLOSEFACTOR && --loop_count_int);
++    } while (fabs(*value_ptr) > COMPARE_CLOSEFACTOR && --loop_count_int && eidolarium_loop_budget-- > 0);
+ 
+     assign_ret_ref(value_ptr);
+ }

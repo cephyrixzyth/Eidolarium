@@ -4874,6 +4874,7 @@ async function start() {
       notify('Sampling ' + bars + (bars === 1 ? ' bar' : ' bars') + ' of the program (' + seconds.toFixed(1) + ' s)…');
       return recordCanvas(preview, seconds, { name: 'Sample ' + stamp, onProgress });
     },
+    loopSeconds: (bars) => sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4),
     player: clipPlayer,
     getGrid: () => state.clipGrid,
     change(grid, options) {

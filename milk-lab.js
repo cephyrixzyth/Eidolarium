@@ -1,7 +1,7 @@
 import { prepareShaderTextures } from './milk-textures.js';
 import { prepareSprite, overlaySprite } from './milk-sprite.js';
 import { milkInputs } from './milk-inputs.js';
-import { parseMilk, createMilkPlayer, loadMilkLibrary } from './milk.js';
+import { openMilk, createMilkPlayer, loadMilkLibrary } from './milk.js';
 import { createBlendMesh, createBlendRaster } from './milk-blend-patterns.js';
 import { defaults, validate, patternForMode } from './milk-lab-format.js';
 import { mountMilkEditor } from './milk-lab-editor.js';
@@ -28,17 +28,19 @@ export function prepareFactoryDecks() {
   }
   return factoryReady;
 }
+const deckKey = (d) => (d.engine || '') + '\n' + d.source;
 const neutral = { intensity: 0.65, scale: 0.5, motion: 0.4, hue: 0 };
 const bound = (n) => Math.max(0, Math.min(1, n));
-function compile(source) {
-  if (factoryDecks.has(source)) return Promise.resolve(factoryDecks.get(source));
-  let work = cache.get(source);
+function compile(source, engine) {
+  if (!engine && factoryDecks.has(source)) return Promise.resolve(factoryDecks.get(source));
+  const key = (engine || '') + '\n' + source;
+  let work = cache.get(key);
   if (!work) {
-    work = parseMilk(source).catch((error) => {
-      cache.delete(source);
+    work = openMilk(source, engine).catch((error) => {
+      cache.delete(key);
       throw error;
     });
-    cache.set(source, work);
+    cache.set(key, work);
     if (cache.size > 6) cache.delete(cache.keys().next().value);
   }
   return work;
@@ -49,14 +51,14 @@ export async function prepareMilkMix(settings) {
   const presets = await Promise.all(
     config.decks.map(async (d, i) => {
       try {
-        return await compile(d.source);
+        return await compile(d.source, d.engine);
       } catch (error) {
         throw new Error('Deck ' + (i ? 'B' : 'A') + ' · ' + d.name + ' · ' + error.message);
       }
     }),
   );
   return {
-    sources: config.decks.map((d) => d.source),
+    sources: config.decks.map(deckKey),
     presets,
     textures,
     sprite: await prepareSprite(config),
@@ -169,7 +171,7 @@ export function createMilkMix(canvas, settings, prepared) {
   const conf = validate(settings);
   if (
     !prepared ||
-    conf.decks.some((d, i) => prepared.sources?.[i] !== d.source) ||
+    conf.decks.some((d, i) => prepared.sources?.[i] !== deckKey(d)) ||
     prepared.presets?.length !== 2 ||
     [...(prepared.textures ?? [])].some(
       ([key, { asset }]) =>

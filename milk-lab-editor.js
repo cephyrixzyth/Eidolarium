@@ -28,6 +28,7 @@ import {
   splitDouble,
   encodeDouble,
 } from './milk-lab-format.js';
+import { SLOTS } from './milk-more.js';
 
 function node(tag, text, cls) {
   const el = document.createElement(tag);
@@ -115,7 +116,7 @@ const modeList = Object.fromEntries(
     'Stereo line',
   ].map((v, i) => [i, i + ' · ' + v]),
 );
-const slots = Object.fromEntries([0, 1, 2, 3].map((i) => [i, 'Slot ' + (i + 1)]));
+const slots = Object.fromEntries(Array.from({ length: SLOTS }, (_, i) => [i, 'Slot ' + (i + 1)]));
 const versionedChecked = (source, key, fallback = 0) => Number(param(source, key) ?? fallback) !== 0;
 
 export function mountMilkEditor(host, initial, onEdit, context = {}) {
@@ -584,6 +585,15 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
       buildDeck();
     };
     field(setup, 'Deck name', name);
+    field(
+      setup,
+      'Player',
+      select({ '': 'Standard', projectm: 'projectM' }, deck().engine || '', (v) => {
+        if (v) deck().engine = v;
+        else delete deck().engine;
+        notify();
+      }),
+    );
     const starters = select(Object.fromEntries(starterNames.map((v, i) => [i, v])), index, () => {});
     field(setup, 'Starter', starters);
     const actions = node('div', undefined, 'milk-actions milk-wide');

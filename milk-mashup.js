@@ -2,6 +2,7 @@
 // and its waves from others, and a turn of all its colours. Works on the .milk
 // text, so the result opens, edits and exports like any preset. Pure.
 import { codeBlock, param, putCode, putParam } from './milk-lab-format.js';
+import { SLOTS } from './milk-more.js';
 
 export const PARTS = [
   ['motion', 'Motion'],
@@ -54,13 +55,14 @@ export function hueRows(turn) {
     k = (1 - c) / 3;
   return [[c + k, k - s, k + s], [k + s, c + k, k - s], [k - s, k + s, c + k]];
 }
+const SLOT_LIST = Array.from({ length: SLOTS }, (_, i) => i);
 const COLOURS = [
   ['wave_r', 'wave_g', 'wave_b'],
   ['ob_r', 'ob_g', 'ob_b'],
   ['ib_r', 'ib_g', 'ib_b'],
   ['mv_r', 'mv_g', 'mv_b'],
-  ...[0, 1, 2, 3].map((i) => ['r', 'g', 'b'].map((c) => 'wavecode_' + i + '_' + c)),
-  ...[0, 1, 2, 3].flatMap((i) => [['r', 'g', 'b'], ['r2', 'g2', 'b2'], ['border_r', 'border_g', 'border_b']].map((set) => set.map((c) => 'shapecode_' + i + '_' + c))),
+  ...SLOT_LIST.map((i) => ['r', 'g', 'b'].map((c) => 'wavecode_' + i + '_' + c)),
+  ...SLOT_LIST.flatMap((i) => [['r', 'g', 'b'], ['r2', 'g2', 'b2'], ['border_r', 'border_g', 'border_b']].map((set) => set.map((c) => 'shapecode_' + i + '_' + c))),
 ];
 const MARK = '// turned colours';
 
