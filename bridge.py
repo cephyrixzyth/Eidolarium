@@ -101,6 +101,7 @@ TARGET_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567
 # Phone sensors, each 0..1: tilt left-right and forward-back, compass heading
 # (0 = north, going round clockwise) and the touch pad position.
 SENSOR_KEYS = ("tiltX", "tiltY", "compass", "padX", "padY")
+MAX_PAINT_POINTS = 64       # in one command from a paint pad
 # Phone media drop: photos and videos sent from the phone remote wait here
 # until the studio collects them into a clip slot.
 PHONE_MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime")
@@ -194,6 +195,19 @@ def clean_command(cmd):
         values = {k: min(1.0, max(0.0, float(v))) for k, v in cmd["values"].items()
                   if k in SENSOR_KEYS and number(v)}
         return {"type": "sensor", "values": values} if values else None
+    if kind == "paint":
+        # Touch painting: points are [pointer, x, y, pressure, colour, down].
+        out = {"type": "paint"}
+        for key in ("on", "clear"):
+            if isinstance(cmd.get(key), bool):
+                out[key] = cmd[key]
+        points = cmd.get("points")
+        if isinstance(points, list) and points:
+            good = [p for p in points[:MAX_PAINT_POINTS] if isinstance(p, list) and len(p) == 6 and all(number(v) for v in p)
+                    and all(isinstance(p[i], int) and abs(p[i]) < 1 << 31 for i in (0, 4, 5))]
+            if good:
+                out["points"] = [[p[0], *(min(1.0, max(0.0, float(v))) for v in p[1:4]), p[4], p[5]] for p in good]
+        return out if len(out) > 1 else None
     if kind == "nudge":
         # Move a projection corner by whole steps of px output pixels; corner None
         # is the corner selected in the studio.

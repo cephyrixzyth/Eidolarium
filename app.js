@@ -139,6 +139,8 @@ import { mountPtz, recallByName } from './ptz-ui.js';
 import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
 import { mountOverlays } from './overlays-ui.js';
+import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
+import { mountLivePaint } from './live-paint-ui.js';
 import { createOutputLists, mountOutputLists, validateOutputLists } from './output-lists.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
@@ -240,6 +242,7 @@ const state = {
   moves: [],
   overlays: [],
   outputLists: [],
+  livePaint: validateLivePaint(null),
   mediaCredits: [],
   aiPictures: validateAiPictures(null),
   dataSources: [],
@@ -368,6 +371,24 @@ function followSources() {
   const next = JSON.stringify(watchList(state.dataSources));
   if (next !== watched) bridge?.refreshConfig();
   watched = next;
+}
+// ── Touch painting (live-paint.js) ──
+let livePaintUi = null;
+const livePaint = createLivePaint({ onError: (e) => notify('Touch painting stopped. ' + e.message) });
+function changePaint(values) {
+  state.livePaint = validateLivePaint({ ...state.livePaint, ...values });
+  livePaintUi?.sync();
+  dirty = true;
+  // Switching it on is not a change to the show.
+  if (Object.keys(values).some((k) => k !== 'armed')) changed();
+}
+function addPaint(points) {
+  livePaint.points(points);
+  dirty = true;
+}
+function clearPaint() {
+  livePaint.clear();
+  dirty = true;
 }
 // ── AI pictures ──
 const aiSpend = createSpend();
@@ -1102,6 +1123,7 @@ function showObject() {
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
+    ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
     ...(state.outputLists.length && { outputLists: state.outputLists }),
     ...(usesAiPictures(state.aiPictures) && { aiPictures: state.aiPictures }),
     ...(state.mediaCredits.length && { mediaCredits: state.mediaCredits }),
@@ -3642,6 +3664,7 @@ function applyShow(show) {
     moves: show.moves || [],
     overlays: show.overlays || [],
     outputLists: show.outputLists || [],
+    livePaint: show.livePaint || validateLivePaint(null),
     mediaCredits: show.mediaCredits || [],
     aiPictures: show.aiPictures || validateAiPictures(null),
     dataSources: show.dataSources || [],
@@ -3662,6 +3685,8 @@ function applyShow(show) {
   movesUi?.render();
   overlaysUi?.render();
   syncOutputLists();
+  livePaint.clear();
+  livePaintUi?.sync();
   creditsUi?.render();
   aiPictures.armed = false;
   aiPictures.clear();
@@ -3721,6 +3746,7 @@ const SHARED_PARTS = {
   moves: () => movesUi?.render(),
   overlays: () => overlaysUi?.render(),
   outputLists: () => syncOutputLists(),
+  livePaint: () => livePaintUi?.sync(),
   mediaCredits: () => creditsUi?.render(),
   aiPictures: () => aiPicturesUi?.render(),
   dataSources: () => (followSources(), dataUi?.render()),
@@ -4526,6 +4552,7 @@ const sideParts = [
     }
     owed = 0;
   }],
+  ['The paint pad', () => state.livePaint.armed && livePaintUi?.frame()],
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
   ['Recording', () => recording?.render()],
@@ -5138,11 +5165,20 @@ async function start() {
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
+      if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
       if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
     },
+  });
+  livePaintUi = mountLivePaint({
+    host: $('paint-host'),
+    get: () => state.livePaint,
+    change: changePaint,
+    points: addPaint,
+    clear: clearPaint,
+    getFrame: () => preview,
   });
   overlaysUi = mountOverlays({
     host: $('overlays-host'),
@@ -5484,6 +5520,7 @@ function bridgeState() {
       : null,
     track: nowPlayingUi?.track || null,
     surfaces: state.surfaces.pages.length ? state.surfaces : null,
+    paint: { on: state.livePaint.armed, colours: state.livePaint.colours },
     controls: Object.fromEntries([...PERF_TARGET.values()].map((t) => [t.id, level4((studioControl(t.id).value - t.min) / (t.max - t.min))])),
     colors: Object.fromEntries(Object.entries(SURFACE_COLORS).map(([k, key]) => [k, v[key]])),
     params: sceneParamList().slice(0, PARAMS_SENT).map((p) => {
@@ -5762,6 +5799,14 @@ function mountConnections() {
     },
     beat: markBeat,
     sensor: (values) => perf?.sense?.(values),
+    paint(cmd) {
+      if (typeof cmd.on === 'boolean') changePaint({ armed: cmd.on });
+      if (cmd.clear) clearPaint();
+      if (!cmd.points) return '';
+      if (!state.livePaint.armed) return 'Touch painting is off in the studio.';
+      addPaint(cmd.points);
+      return '';
+    },
     // A photo or video from the phone remote, into the next empty clip slot.
     media(cmd) {
       if (!clipUi?.place) return 'The clip grid is not ready.';

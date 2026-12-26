@@ -805,7 +805,7 @@ html.ls-presenting body {
   padding: 1px 6px;
   white-space: nowrap;
 }
-.perf-mappings .perf-row:not(.perf-link) {
+.perf-mappings .perf-row:not(.perf-link, .perf-pages) {
   justify-content: space-between;
 }
 .perf-panel [aria-pressed='true'] {

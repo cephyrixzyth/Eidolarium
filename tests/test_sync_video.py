@@ -407,6 +407,14 @@ class OscTempoTests(unittest.TestCase):
         self.assertIsNone(clean_command({"type": "sensor", "values": {"evil": 1}}))
         self.assertIsNone(clean_command({"type": "sensor", "values": {"tiltX": "up"}}))
         self.assertIsNone(clean_command({"type": "sensor", "values": [1]}))
+
+    def test_paint_command(self):
+        self.assertEqual(clean_command({"type": "paint", "points": [[1, 0.2, 2, 0.5, 0, 1], [1, "a", 0, 0, 0, 0], [1, 0]], "evil": 1}),
+                         {"type": "paint", "points": [[1, 0.2, 1.0, 0.5, 0, 1]]})
+        self.assertEqual(clean_command({"type": "paint", "on": False}), {"type": "paint", "on": False})
+        self.assertEqual(len(clean_command({"type": "paint", "points": [[1, 0, 0, 0, 0, 0]] * 500})["points"]), 64)
+        for bad in ({}, {"points": "x"}, {"points": [[1.5, 0, 0, 0, 0, 0]]}, {"clear": "yes"}):
+            self.assertIsNone(clean_command(dict(bad, type="paint")))
         self.assertEqual(clean_command({"type": "nudge", "dx": 1, "dy": 0, "px": 0.25}),
                          {"type": "nudge", "dx": 1, "dy": 0, "px": 0.25, "corner": None})
         self.assertEqual(clean_command({"type": "nudge", "dx": 0, "dy": -1, "corner": 3})["corner"], 3)
