@@ -16,6 +16,13 @@ import {
   CLIP_TRIGGERS,
   CLIP_FITS,
   CLIP_ENDS,
+  CLIP_FROM,
+  MAX_CLIP_BEATS,
+  FX_LAYER,
+  GROUP_BLENDS,
+  groupOf,
+  groupsNear,
+  setLayerGroup,
   cleanClipOptions,
   compactClipOptions,
   addClipLayer,
@@ -83,9 +90,9 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
   findBtn.onclick = () => (firstEmptySlot(getGrid()) ? findOnline() : notify('Every slot is full. Add a column or clear a slot first.'));
   tools.append(launchLabel, sizeMenu, sampleLen, sampleBtn, findBtn, stopAll);
   title.append(heading, tools);
-  const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it. Right-click a clip or layer name to rename it or give it a colour.');
+  const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it. Right-click a clip or layer name to rename it or give it a colour. ⋯ on a layer has its effects and its group.');
   const file = el('input');
-  Object.assign(file, { type: 'file', accept: 'video/*,.mp4,.webm,.ogv,.avi', hidden: true });
+  Object.assign(file, { type: 'file', accept: 'video/*,.mp4,.mov,.webm,.ogv,.avi', hidden: true });
   const rows = el('div', 'clip-rows');
   const inspector = el('div', 'clip-inspector');
   inspector.id = 'clip-inspector';
@@ -130,7 +137,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     if (posters.get(detail) === '') showPoster({ hash: detail });
   });
   const busy = new Set();
-  let selected = null; // [layer, slot] shown in the inspector
+  let selected = null; // what the inspector shows: [layer, slot], ['layer', index] or ['group', id]
   let fillTarget = null;
   const edit = (mutate) => {
     const grid = structuredClone(getGrid());
@@ -327,6 +334,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     launch.value = grid.launch;
     stopAll.disabled = !player.active();
     // Column launch: one button per column starts that slot on every layer.
+    // A group has a row of its own that does this for its layers only.
     const columnCount = grid.layers[0]?.slots.length || 0;
     const columnRow = el('div', 'clip-column-row');
     const columnHead = el('div', 'clip-layer');
@@ -349,8 +357,11 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     columnRow.append(columnHead, columnButtons);
     rows.replaceChildren(
       columnRow,
-      ...grid.layers.map((settings, layer) => {
+      ...grid.layers.flatMap((settings, layer) => {
+        const group = groupOf(grid, layer);
         const row = el('div', 'clip-row');
+        if (group) row.classList.add('in-group');
+        row.classList.toggle('group-off', Boolean(group?.off));
         const head = el('div', 'clip-layer');
         const label = el('strong', null, 'Layer ' + (layer + 1));
         // An imported layer keeps its name from the other program.
@@ -398,26 +409,130 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
         const blend = el('select');
         blend.id = 'clip-blend-' + (layer + 1);
         blend.setAttribute('aria-label', 'Layer ' + (layer + 1) + ' blend');
-        blend.append(...[...CLIP_BLENDS, ...CLIP_MASKS].map(([id, label]) => new Option(label, id)));
+        blend.append(...[...CLIP_BLENDS, ...CLIP_MASKS, [FX_LAYER, 'Effects on everything below']].map(([id, label]) => new Option(label, id)));
         blend.value = settings.blend;
-        blend.onchange = () => edit((g) => (g.layers[layer].blend = blend.value));
+        blend.onchange = () => {
+          // A layer of effects is nothing without them, so its settings open.
+          if (blend.value === FX_LAYER) selected = ['layer', layer];
+          edit((g) => (g.layers[layer].blend = blend.value));
+        };
         const stop = el('button', 'secondary clip-stop', 'Stop');
         stop.id = 'clip-stop-' + (layer + 1);
         stop.setAttribute('aria-label', 'Stop layer ' + (layer + 1));
         stop.disabled = !now[layer];
         stop.onclick = () => player.stop(layer);
-        head.append(opacity, blend, stop);
+        const buttons = el('div', 'clip-layer-buttons');
+        buttons.append(stop, moreButton('clip-layer-edit-' + (layer + 1), 'Effects and group of layer ' + (layer + 1), ['layer', layer]));
+        head.append(opacity, blend, buttons);
         const slots = el('div', 'clip-slots');
         slots.style.setProperty('--clip-columns', settings.slots.length);
         for (let slot = 0; slot < settings.slots.length; slot++) slots.append(slotButton(grid, layer, slot, now[layer]));
         row.append(head, slots);
-        return row;
+        return group && group !== groupOf(grid, layer - 1) ? [groupRow(grid, group, now), row] : [row];
       }),
     );
     renderSizeMenu(grid);
     renderInspector(grid, now);
     spatial.render();
   }
+  // Opens and closes the settings of a layer or a group.
+  function moreButton(id, title, target) {
+    const more = el('button', 'secondary clip-more', '⋯');
+    more.type = 'button';
+    more.id = id;
+    more.title = title;
+    more.setAttribute('aria-label', title);
+    const shown = selected?.[0] === target[0] && selected[1] === target[1];
+    more.setAttribute('aria-expanded', String(shown));
+    more.onclick = () => {
+      selected = shown ? null : target;
+      render();
+    };
+    return more;
+  }
+  // The row above a group's layers: its fader, Hide, Stop and column launch.
+  function groupRow(grid, group, now) {
+    const n = grid.groups.indexOf(group) + 1;
+    const members = grid.layers.flatMap((l, i) => (l.group === group.id ? [i] : []));
+    const row = el('div', 'clip-row clip-group-row');
+    row.classList.toggle('group-off', Boolean(group.off));
+    if (group.color) row.dataset.color = group.color;
+    const head = el('div', 'clip-layer');
+    const name = el('strong', 'clip-layer-name', group.name);
+    name.tabIndex = 0;
+    name.title = group.name + ' (double-click or right-click to rename and colour)';
+    const menu = () => ({
+      title: group.name,
+      name: group.name,
+      maxName: 48,
+      placeholder: 'Group ' + group.id.slice(1),
+      color: group.color,
+      onApply: (next) =>
+        editGroup(group.id, (g) => {
+          g.name = next.name || 'Group ' + g.id.slice(1);
+          applyLabelColor(g, next.color);
+        }),
+    });
+    labelTarget(head, menu);
+    name.ondblclick = () => {
+      const r = name.getBoundingClientRect();
+      openLabelMenu(r.left, r.bottom, menu(), name.ownerDocument);
+    };
+    name.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== 'F2') return;
+      e.preventDefault();
+      name.ondblclick();
+    };
+    const opacity = el('input');
+    Object.assign(opacity, { type: 'range', min: 0, max: 1, step: 0.01, value: group.opacity, id: 'clip-group-opacity-' + n });
+    opacity.setAttribute('aria-label', group.name + ' opacity');
+    opacity.oninput = () => {
+      const next = getGrid();
+      const g = next.groups?.find((x) => x.id === group.id);
+      if (!g) return;
+      g.opacity = Number(opacity.value);
+      change(next, { live: true });
+    };
+    const hide = el('button', 'secondary', group.off ? 'Show' : 'Hide');
+    hide.type = 'button';
+    hide.id = 'clip-group-hide-' + n;
+    hide.setAttribute('aria-label', (group.off ? 'Show ' : 'Hide ') + group.name);
+    hide.onclick = () =>
+      editGroup(group.id, (g) => {
+        if (g.off) delete g.off;
+        else g.off = true;
+      });
+    const stop = el('button', 'secondary', 'Stop');
+    stop.type = 'button';
+    stop.id = 'clip-group-stop-' + n;
+    stop.setAttribute('aria-label', 'Stop ' + group.name);
+    stop.disabled = !members.some((i) => now[i]);
+    stop.onclick = () => members.forEach((i) => player.stop(i));
+    const buttons = el('div', 'clip-layer-buttons');
+    buttons.append(hide, stop, moreButton('clip-group-edit-' + n, 'Effects and blend of ' + group.name, ['group', group.id]));
+    head.append(name, opacity, buttons);
+    const columns = el('div', 'clip-slots');
+    const count = grid.layers[0].slots.length;
+    columns.style.setProperty('--clip-columns', count);
+    for (let slot = 0; slot < count; slot++) {
+      const b = el('button', 'secondary clip-column', '▶ ' + (slot + 1));
+      b.type = 'button';
+      b.id = 'clip-group-' + n + '-column-' + (slot + 1);
+      b.setAttribute('aria-label', 'Launch column ' + (slot + 1) + ' of ' + group.name);
+      b.disabled = !members.some((i) => grid.layers[i].slots[slot]);
+      b.onclick = () => {
+        if (!player.triggerColumn(getGrid(), slot, { group: group.id })) notify('Nothing to start in column ' + (slot + 1) + ' of ' + group.name + '.');
+      };
+      columns.append(b);
+    }
+    row.append(head, columns);
+    return row;
+  }
+  const editGroup = (id, mutate) =>
+    edit((grid) => {
+      const group = grid.groups?.find((g) => g.id === id);
+      if (group) mutate(group);
+    });
   // One menu for the grid's size: the options that cannot apply are disabled.
   function renderSizeMenu(grid) {
     const emptyLayer = grid.layers.findLastIndex((l) => !l.slots.some(Boolean));
@@ -455,8 +570,13 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     if (!next) return render();
     // A layer that moves down stops: its clip now belongs to another row.
     if (action === 'remove-layer') player.stopAll();
-    edit((g) => Object.assign(g, next));
+    replaceGrid(next);
   };
+  const replaceGrid = (next) =>
+    edit((g) => {
+      for (const key of Object.keys(g)) delete g[key];
+      Object.assign(g, next);
+    });
   // ── Clip inspector ─────────────────────────────────────────────────
   const field = (label, input) => {
     const l = el('label', 'clip-field');
@@ -477,7 +597,81 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
   };
   const clock = (t) => (Number.isFinite(t) ? Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0') : '–');
   let timeText = null;
+  function inspectorHead(text) {
+    const head = el('div', 'clip-inspector-head');
+    timeText = el('span', 'clip-time');
+    timeText.id = 'clip-time';
+    const close = el('button', 'icon-button', '×');
+    close.title = close.ariaLabel = 'Close clip settings';
+    close.onclick = () => {
+      selected = null;
+      render();
+    };
+    head.append(el('strong', null, text), timeText, close);
+    return head;
+  }
+  const layerEffects = (grid, layer) =>
+    fxList({
+      id: 'layer-fx',
+      title: 'Effects on layer ' + (layer + 1),
+      list: grid.layers[layer].fx,
+      notify,
+      onChange: (fx) =>
+        edit((g) => {
+          if (fx.length) g.layers[layer].fx = fx;
+          else delete g.layers[layer].fx;
+        }),
+    });
+  function showInspector(...parts) {
+    inspector.replaceChildren(...parts);
+    inspector.hidden = false;
+  }
+  function layerSettings(grid, layer) {
+    const near = groupsNear(grid, layer).map((g) => [g.id, g.name]);
+    const pick = selectOf('clip-layer-group', [['', 'None'], ...near, ['new', 'A new group']], groupOf(grid, layer)?.id || '');
+    pick.onchange = () => replaceGrid(setLayerGroup(getGrid(), layer, pick.value));
+    const fields = el('div', 'clip-inspector-grid');
+    fields.append(field('Group', pick));
+    const effects = layerEffects(grid, layer);
+    effects.open = true;
+    const about = el('p', 'clip-field-note', 'A layer can join the group of the layer above or below it. The group gets its own fader, effects and column buttons.');
+    showInspector(inspectorHead('Layer ' + (layer + 1) + (grid.layers[layer].name ? ': ' + grid.layers[layer].name : '')), fields, about, effects);
+  }
+  function groupSettings(group) {
+    const blend = selectOf('clip-group-blend', GROUP_BLENDS, group.blend);
+    blend.onchange = () => editGroup(group.id, (g) => (g.blend = blend.value));
+    const fields = el('div', 'clip-inspector-grid');
+    fields.append(field('Blend', blend));
+    const effects = fxList({
+      id: 'group-fx',
+      title: 'Effects on ' + group.name,
+      list: group.fx,
+      notify,
+      onChange: (fx) =>
+        editGroup(group.id, (g) => {
+          if (fx.length) g.fx = fx;
+          else delete g.fx;
+        }),
+    });
+    effects.open = true;
+    const apart = el('button', 'text-button', 'Ungroup');
+    apart.id = 'clip-ungroup';
+    apart.onclick = () => {
+      selected = null;
+      const next = structuredClone(getGrid());
+      for (const l of next.layers) if (l.group === group.id) delete l.group;
+      next.groups = next.groups.filter((g) => g.id !== group.id);
+      if (!next.groups.length) delete next.groups;
+      replaceGrid(next);
+    };
+    const marks = el('div', 'clip-inspector-marks');
+    marks.append(apart);
+    showInspector(inspectorHead(group.name), fields, effects, marks);
+  }
   function renderInspector(grid, now) {
+    if (selected?.[0] === 'layer' && grid.layers[selected[1]]) return layerSettings(grid, selected[1]);
+    const group = selected?.[0] === 'group' && grid.groups?.find((g) => g.id === selected[1]);
+    if (group) return groupSettings(group);
     const asset = selected && grid.layers[selected[0]]?.slots[selected[1]];
     if (!asset) {
       selected = null;
@@ -495,23 +689,19 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
         if (opts) a.opts = opts;
         else delete a.opts;
       });
-    const head = el('div', 'clip-inspector-head');
-    head.append(el('strong', null, 'Layer ' + (layer + 1) + ', slot ' + (slot + 1) + ': ' + asset.name));
-    timeText = el('span', 'clip-time');
-    timeText.id = 'clip-time';
-    const close = el('button', 'icon-button', '×');
-    close.title = close.ariaLabel = 'Close clip settings';
-    close.onclick = () => {
-      selected = null;
-      render();
-    };
-    head.append(timeText, close);
+    const head = inspectorHead('Layer ' + (layer + 1) + ', slot ' + (slot + 1) + ': ' + asset.name);
     const trig = selectOf('clip-opt-trigger', CLIP_TRIGGERS, o.trigger);
     trig.onchange = () => set({ trigger: trig.value });
     const start = selectOf('clip-opt-launch', [['grid', 'As the grid'], ...CLIP_LAUNCH], o.launch);
     start.onchange = () => set({ launch: start.value });
     const speed = numberOf('clip-opt-speed', o.speed, 0.1, 4, 0.05);
     speed.onchange = () => set({ speed: Number(speed.value) });
+    speed.disabled = o.beats > 0;
+    const beats = numberOf('clip-opt-beats', o.beats, 0, MAX_CLIP_BEATS, 1);
+    beats.title = 'Stretches the clip to this many beats and follows the tempo; 0 plays it at its own speed';
+    beats.onchange = () => set({ beats: Number(beats.value) });
+    const from = selectOf('clip-opt-from', CLIP_FROM, o.from);
+    from.onchange = () => set({ from: from.value });
     const fit = selectOf('clip-opt-fit', CLIP_FITS, o.fit);
     fit.onchange = () => set({ fit: fit.value });
     const end = selectOf('clip-opt-end', CLIP_ENDS, o.end);
@@ -571,7 +761,9 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     grid2.append(
       field('Trigger', trig),
       field('Start', start),
+      field('Begins at', from),
       field('Speed ×', speed),
+      field('Length in beats', beats),
       field('Fit', fit),
       field('At the end', end),
       field('Opacity', opacity),
@@ -619,23 +811,11 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
       marks.append(copy, paste, pasteLayer);
     }
     const clipFx = fxList({ id: 'clip-fx', title: 'Effects on this clip', list: o.fx, notify, onChange: (fx) => set({ fx }) });
-    const layerFx = fxList({
-      id: 'layer-fx',
-      title: 'Effects on layer ' + (layer + 1),
-      list: grid.layers[layer].fx,
-      notify,
-      onChange: (fx) =>
-        edit((g) => {
-          if (fx.length) g.layers[layer].fx = fx;
-          else delete g.layers[layer].fx;
-        }),
-    });
-    inspector.replaceChildren(head, grid2, clipFx, layerFx, marks);
-    inspector.hidden = false;
+    showInspector(head, grid2, clipFx, layerEffects(grid, layer), marks);
     tick();
   }
   function tick() {
-    if (!timeText || !selected) return;
+    if (!timeText || typeof selected?.[0] !== 'number') return;
     const p = player.state()[selected[0]];
     timeText.textContent =
       p && p.slot === selected[1] ? (p.waiting ? 'Waiting to start' : clock(p.time) + ' / ' + clock(p.duration)) : 'Not playing';

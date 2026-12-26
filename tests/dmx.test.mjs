@@ -120,3 +120,22 @@ test('moving heads aim at their square, the brightest spot or a figure of eight'
   const pan16 = Math.round(65535 / 3);
   assert.deepEqual([...u.slice(6, 14)], [pan16 >> 8, pan16 & 255, 0, 0, 128, 40, 50, 60]);
 });
+
+test('heads in the same figure follow each other once spread, group by group', async () => {
+  const { fanHeads, moverAims, sanitizeFixtures } = await import('../dmx.js');
+  const full = { type: 'mover', move: 'circle', panMin: 0, panMax: 1, tiltMin: 0, tiltMax: 1 };
+  const heads = sanitizeFixtures([
+    { ...full, x: 0.9, moveBeats: 8 },
+    { ...full, x: 0.1, moveBeats: 8 },
+    { ...full, x: 0.5, group: 'Back' },
+    { ...full, x: 0.5, move: 'aim', moveBeats: 8 },
+  ]);
+  assert.equal('moveBeats' in heads[3], false, 'only figures have a length');
+  const spread = fanHeads(heads, 0);
+  assert.deepEqual(spread.map((f) => f.movePhase), [0.5, 0, 0, undefined]);
+  const at = (beats) => moverAims(spread, { beats }).map((a) => a.map((v) => Math.round(v * 100) / 100));
+  assert.deepEqual(at(0).slice(0, 2), [[0.5, 1], [0.5, 0]], 'opposite each other');
+  assert.deepEqual(at(2).slice(0, 2), [[0, 0.5], [1, 0.5]], 'a quarter round after two of eight beats');
+  const small = moverAims(sanitizeFixtures([{ ...full, move: 'pan', moveSize: 0.5 }]), { beats: 1 })[0];
+  assert.deepEqual(small, [0.75, 0.5]);
+});

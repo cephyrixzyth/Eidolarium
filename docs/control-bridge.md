@@ -95,7 +95,11 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 
 **OSCQuery:** while OSC is listening, the same port number also answers [OSCQuery](https://github.com/Vidvox/OSCQueryProposal) over TCP (for example `http://127.0.0.1:9000/`). TouchDesigner's OSCQuery components, Chataigne, Vezér, Open Stage Control and other OSCQuery clients can browse every `/eidolarium` address with its type, range, a description and the current value (scene, tempo, macros, cues by name, clip slots, audio levels, every action), instead of typing addresses. With the optional `zeroconf` Python package installed, the launcher also announces it on the network as `_oscjson._tcp` so those tools list Eidolarium on their own. **Connection status** shows the OSCQuery port when it is up.
 
-**Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /eidolarium address or a button value of 0.5 or less), or *not a /eidolarium address*. The same list is in `GET /api/info` as `osc.recent`.
+**Patterns:** one message can reach several addresses. `*` stands for any text, `?` for one character, `[1-3]` for one of a range, `[!1]` for anything else and `{look.hue,look.blur}` for one of a list, within one part of the address: `/eidolarium/clip/*/stop` stops every layer and `/eidolarium/macro/[1-4] 0` turns four macros down. Patterns work under `macro`, `param`, `set`, `raw` and `clip`. Buttons, cues and actions need their full address, so a stray star can't press them all.
+
+**Take OSC only from** limits who can send, by IP address: `192.168.1.20, 192.168.1.21`, or `192.168.1.0/24` for a whole network. This computer is always allowed. Leave it blank to take OSC from anybody on the network. OSC has no password and a sender's address can be faked, so this keeps out mistakes, not attackers.
+
+**Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /eidolarium address or a button value of 0.5 or less), *not a /eidolarium address*, or that the sender is not allowed. The same list is in `GET /api/info` as `osc.recent`.
 
 | Address | What it does |
 | --- | --- |
@@ -248,7 +252,7 @@ Eidolarium sends colour taken from the program picture to DMX lights through an 
 
 ### Patterns
 
-**Patterns** run chases, waves, sparkles, fire, a level meter and more over the colours from the picture, in time with the tempo. Choose which lights they run on (all, strips, single lights or a **Group** you typed on the fixtures), how they spread, and how they mix with the picture. **On** latches a pattern and **Hold** runs it while you press. With the flash limiter on, strobe and breathe patterns slow down by whole beats to stay within the allowed flashes per second.
+**Patterns** run chases, waves, sparkles, fire, a level meter and more over the colours from the picture, in time with the tempo. Choose which lights they run on (all, strips, single lights or a **Group** you typed on the fixtures), how they spread, and how they mix with the picture. Across the lights, a curve, ring or grid is lit by where its pixels lie on the picture. **On** latches a pattern and **Hold** runs it while you press. With the flash limiter on, strobe and breathe patterns slow down by whole beats to stay within the allowed flashes per second.
 
 ### USB interfaces and controllers
 
@@ -283,7 +287,9 @@ Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the contro
 
 - **Point at its square on the picture**: across the picture is pan, down the picture is tilt. Click the picture to move it.
 - **Follow the brightest part of the picture**: the head chases the brightest spot of the program, so a moving highlight sweeps the room.
-- **Figure of eight, one per bar**: a steady figure of eight that takes four beats of the current tempo.
+- **Figure of eight**, **Circle**, **Side to side** and **Up and down**: a steady movement in time with the tempo. **Beats per round** sets how long it takes (4 is one bar) and **Movement size** how much of the pan and tilt limits it uses.
+
+**Spread the heads** makes the heads of one group that do the same movement follow each other, from left to right on the picture, in place of all moving as one. **Starts later by** is what it sets on each head, as part of a round, and you can change it by hand: 50 % puts two heads opposite each other.
 
 **Pan from / to** and **Tilt from / to** limit the movement to part of the head's range (25–75 % pan and 20–60 % tilt to start), so it never points into the audience's eyes or at the ceiling; set them while the head is identified. Heads glide between positions even with colour smoothing off, and the dimmer channel carries the master level.
 
