@@ -285,6 +285,7 @@ Your words and pictures go to the service you chose, and its terms say what you 
 | Colour | Levels, Hue, Colour channels, Colorize, Two colours, Invert, Fewer colours, Dither, Colour split |
 | Cut out | Colour key (green or blue screen, or any strong colour), Brightness key, Dark to clear, Round mask, Picture mask |
 | Pattern and distortion | Edges, Raised lines, Dots, Triangles, Pixelate, Wave, Push by brightness |
+| Trip | Breathing, Flowing, Melting, Growing pattern, Brush strokes, Colour cycling |
 | Blur and time | Blur, Motion blur, Zoom blur, Trails, Frame blend, Only what moves, Slit scan, Time tiles |
 
 **Groups of layers.** Click **⋯** under a layer and choose *A new group*; the layers above and below can then join it. The group gets a row of its own above its layers:
@@ -295,6 +296,8 @@ Your words and pictures go to the service you chose, and its terms say what you 
 - Double-click or right-click the name to rename the group or give it a colour. **Ungroup** keeps the layers as they are.
 
 **Effects on everything below.** Set a layer's blend to *Effects on everything below* and add effects to it with **⋯**. The layer then needs no clip: its effects change the scene and all layers under it, and its fader mixes them in. In a group with effects or a blend of its own they change only the group. A mask layer right above it decides where they show. Clips on such a layer are not shown.
+
+The *Trip* effects keep a camera, photo or loop recognisable while its surface moves. *Breathing* swells and sinks parts of it, *Flowing* runs its texture along slow currents without ever carrying it away, *Melting* lets it drip, *Growing pattern* folds patches of the scene into mirrored tiles, *Brush strokes* repaints it with strokes that follow its edges, and *Colour cycling* sends hues through it while light and dark stay put. For a slow build, give **Amount** a movement over a minute or more.
 
 *Slit scan* shows one side of the picture later than the other, and *Time tiles* repeats the picture in a grid where each tile is later than the one before. Both keep 24 earlier pictures of the clip on the graphics card, about 50 MB for a 16:9 clip.
 
