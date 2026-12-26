@@ -195,12 +195,16 @@ def clean_command(cmd):
         values = {k: min(1.0, max(0.0, float(v))) for k, v in cmd["values"].items()
                   if k in SENSOR_KEYS and number(v)}
         return {"type": "sensor", "values": values} if values else None
-    if kind == "paint":
+    if kind in ("paint", "play"):
         # Touch painting: points are [pointer, x, y, pressure, colour, down].
-        out = {"type": "paint"}
-        for key in ("on", "clear"):
+        # Playing by hand: the same, with 1 where a touch begins and 2 where it ends.
+        out = {"type": kind}
+        for key in ("on", "clear") if kind == "paint" else ("on", "clear", "record", "hold"):
             if isinstance(cmd.get(key), bool):
                 out[key] = cmd[key]
+        instrument = cmd.get("instrument")
+        if kind == "play" and type(instrument) is int and 0 <= instrument < 100:
+            out["instrument"] = instrument
         points = cmd.get("points")
         if isinstance(points, list) and points:
             good = [p for p in points[:MAX_PAINT_POINTS] if isinstance(p, list) and len(p) == 6 and all(number(v) for v in p)

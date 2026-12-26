@@ -4,7 +4,8 @@ import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
 import { DEFAULT_THEME, THEMES } from './themes.js';
-import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
+import { TARGETS, XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
+import { playItems } from './play-model.js';
 import { WEIGHTINGS } from './audio-weighting.js';
 import { PRIORITY_OPTIONS } from './control-priority.js';
 import { CLICK_PANS } from './metronome.js';
@@ -93,7 +94,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -241,6 +242,12 @@ export const SECTIONS = [
       { key: 'fx.domeTurn', label: 'Dome turn', type: 'range', min: -180, max: 180, step: 1, default: 0, unit: '°',
         help: 'Turns the picture round the dome, to line it up with the seating.' },
     ],
+  },
+  {
+    id: 'play',
+    title: 'Play by hand',
+    description: 'The instrument on the Play by hand panel of the Live stage, where these same controls lie beside the pad. Switch it on there.',
+    items: playItems(TARGETS.filter(([id]) => !/^(play|perf|audio)\./.test(id)).map(([id, label]) => [id, label])),
   },
   {
     id: 'text',

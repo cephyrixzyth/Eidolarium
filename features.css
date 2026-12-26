@@ -2877,3 +2877,122 @@ textarea {
   height: 18px;
   padding: 0;
 }
+
+/* Play by hand (play-ui.js) */
+.play-panel > :is(.hint, .play-body) {
+  margin: 12px 14px;
+}
+.play-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+}
+.play-body[hidden] {
+  display: none;
+}
+.play-stage,
+.play-side {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.play-pad {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #000;
+  touch-action: none;
+  cursor: crosshair;
+}
+.play-stage.large {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  align-content: center;
+  justify-items: center;
+  padding: 10px;
+  background: var(--bg);
+}
+.play-stage.large .play-pad {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 150px);
+}
+.play-row,
+.play-loops,
+.play-instruments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.play-panel button.secondary {
+  padding: 6px 11px;
+  font-size: 12.5px;
+}
+.play-panel button[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.play-row input[type='text'] {
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 7px;
+  background: var(--input);
+  color: var(--ink);
+}
+.play-own {
+  display: inline-flex;
+  align-items: center;
+}
+.play-panel button.play-loop {
+  font-family: var(--mono);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--ink) 24%, transparent) var(--at, 0%), transparent var(--at, 0%));
+}
+.play-group summary {
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.play-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+  align-items: end;
+  padding: 6px 0 8px;
+}
+.play-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.play-field > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.play-field output {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.play-field :is(select, input) {
+  width: 100%;
+  min-width: 0;
+}
+.play-field select {
+  padding: 6px 26px 6px 8px;
+  font-size: 12.5px;
+}
+.perf-lfo-more summary {
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}

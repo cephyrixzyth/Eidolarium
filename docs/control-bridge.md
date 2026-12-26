@@ -147,6 +147,33 @@ The studio also sends the music it hears, five times a second while it changes: 
 | `perf.crossfader` | A/B crossfader | 0 to 1 |
 | `strobe.rate` | Strobe rate | 0.5 to 20 |
 | `strobe.duty` | Strobe length | 0.05 to 0.9 |
+| `fx.zoom` | Zoom | 0.5 to 3 |
+| `fx.kaleido` | Kaleidoscope segments | 0 to 16 |
+| `fx.kaleidoSpin` | Kaleidoscope spin | -2 to 2 |
+| `fx.split` | RGB split | 0 to 1 |
+| `fx.pixel` | Pixelate | 1 to 64 |
+| `fx.trails` | Trails | 0 to 0.97 |
+| `fx.slice` | Glitch slices | 0 to 1 |
+| `fx.blocks` | Glitch blocks | 0 to 1 |
+| `fx.vhs` | VHS tape | 0 to 1 |
+| `fx.crt` | CRT screen | 0 to 1 |
+| `fx.themeMix` | Colour theme amount | 0 to 1 |
+| `play.length` | Play: length | 0 to 1 |
+| `play.size` | Play: size | 0 to 1 |
+| `play.count` | Play: how many | 0 to 1 |
+| `play.spread` | Play: reach | 0 to 1 |
+| `play.speed` | Play: speed | 0 to 1 |
+| `play.wobble` | Play: wobble | 0 to 1 |
+| `play.roam` | Play: how far it goes | 0 to 1 |
+| `play.hue` | Play: colour | 0 to 1 |
+| `play.hueSpread` | Play: colour range | 0 to 1 |
+| `play.copies` | Play: copies | 1 to 12 |
+| `play.driftX` | Play: scroll sideways | -1 to 1 |
+| `play.driftY` | Play: scroll up and down | -1 to 1 |
+| `play.zoom` | Play: pull in, push out | -1 to 1 |
+| `play.twist` | Play: twist | -1 to 1 |
+| `play.turn` | Play: colours change | 0 to 1 |
+| `play.opacity` | Play: opacity | 0 to 1 |
 
 ### Clip layers
 
