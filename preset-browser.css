@@ -25,7 +25,7 @@
   padding: 9px 10px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 7px;
   color: var(--ink);
   width: 100%;
 }
@@ -58,7 +58,7 @@
 .pb-controls [aria-pressed='true'],
 .pb-actions [aria-pressed='true'] {
   color: var(--accent);
-  border-color: #a68c62;
+  border-color: var(--accent);
 }
 .pb-grid {
   display: grid;
@@ -80,7 +80,7 @@
 }
 .pb-card:hover,
 .pb-card:focus-visible {
-  border-color: #85947e;
+  border-color: var(--dim);
 }
 .pb-card[aria-pressed='true'] {
   border-color: var(--accent);
@@ -91,7 +91,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16/9;
-  background-color: #101512;
+  background-color: var(--bg);
   background-repeat: no-repeat;
   background-size: 800% 1600%;
 }
@@ -114,9 +114,9 @@
   position: absolute;
   right: 5px;
   top: 5px;
-  border-radius: 4px;
-  background: #171917cd;
-  color: #ffe2a3;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  color: var(--accent-bright);
   padding: 1px 4px;
 }
 .pb-pages {
@@ -141,14 +141,14 @@
   color: var(--muted);
   border: 1px solid var(--line);
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
 }
 .pb-monitor canvas {
   display: block;
   width: 100%;
   aspect-ratio: 16/9;
-  background: #080d0a;
+  background: var(--well);
 }
 .pb-detail {
   padding: 16px;
@@ -159,7 +159,7 @@
   font-weight: 600;
 }
 .pb-detail h2 {
-  font: 400 clamp(26px, 2.5vw, 39px) / 1.04 var(--serif);
+  font: 500 clamp(24px, 2.1vw, 32px) / 1.08 var(--serif);
   margin: 7px 0 10px;
   letter-spacing: -0.025em;
 }

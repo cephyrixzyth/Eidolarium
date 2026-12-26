@@ -2152,7 +2152,7 @@
     ]
    ],
    "default": "never",
-   "help": "Starter shows, recent shows, example shows and venue layouts. It is always under Start in the rail. After a crash the show comes back without it."
+   "help": "Starter shows, recent shows, example shows and venue layouts. It is always under Start in the menu. After a crash the show comes back without it."
   },
   {
    "key": "startup.page",
@@ -2258,7 +2258,75 @@
     ]
    ],
    "default": "full",
-   "help": "Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the rail."
+   "help": "Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the menu."
+  },
+  {
+   "key": "ui.theme",
+   "section": "Interface",
+   "label": "Theme",
+   "type": "select",
+   "options": [
+    [
+     "prism",
+     "Prism: Warm amber on neutral graphite."
+    ],
+    [
+     "aurora",
+     "Aurora: Green on night blue, the look Oneirodex starts with."
+    ],
+    [
+     "tape-room",
+     "Tape Room: Copper on walnut, the look Audiotheca starts with."
+    ],
+    [
+     "patch-bay",
+     "Patch Bay: A mint trace on dark green."
+    ],
+    [
+     "listening-room",
+     "Listening Room: Pale blue in a midnight room."
+    ],
+    [
+     "afterglow",
+     "Afterglow Arcade: Marquee pink on plum."
+    ],
+    [
+     "deep-space",
+     "Deep Space Media: Silver blue on near black."
+    ],
+    [
+     "mosslight",
+     "Mosslight: Moss green in a dim glasshouse."
+    ],
+    [
+     "graphite",
+     "Graphite Studio: Paper white on concrete, with no colour of its own."
+    ]
+   ],
+   "default": "prism",
+   "help": "Colours of the studio on this computer. It never changes the picture your audience sees. Also in the top bar."
+  },
+  {
+   "key": "ui.rail",
+   "section": "Interface",
+   "label": "Menu",
+   "type": "select",
+   "options": [
+    [
+     "full",
+     "Icons and names"
+    ],
+    [
+     "icons",
+     "Icons only"
+    ],
+    [
+     "hidden",
+     "Hidden"
+    ]
+   ],
+   "default": "full",
+   "help": "Ctrl+\\ switches the names on and off, and Ctrl+Shift+\\ hides the menu."
   },
   {
    "key": "ui.cleanNames",
@@ -2274,7 +2342,7 @@
    "label": "Accent colour",
    "type": "color",
    "default": "#e8ba7c",
-   "help": "Used for focus rings, selections and sliders. A warning shows when it is too dark to see."
+   "help": "Used for focus rings, selections and sliders, in place of the colour of the theme. A warning shows when it is too dark to see."
   },
   {
    "key": "ui.noticeSeconds",

@@ -16,7 +16,7 @@ export function contrastRatio(a, b) {
 
 // A warning when the accent colour is hard to see on the studio background:
 // focus rings, selected states and sliders use it, so it needs 3:1 (WCAG 1.4.11).
-export const STUDIO_BACKGROUND = '#111412';
+export const STUDIO_BACKGROUND = '#101214';
 export function accentWarning(accent, background = STUDIO_BACKGROUND) {
   const ratio = contrastRatio(accent, background);
   if (ratio === null || ratio >= 3) return '';

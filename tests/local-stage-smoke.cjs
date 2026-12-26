@@ -118,7 +118,7 @@ async function test() {
     await p.goto(url + '#cues');
     await p.waitForSelector('#mini-monitor:not([hidden])');
     assert.equal(await p.getAttribute('#mini-monitor', 'data-corner'), 'top-left');
-    await p.click('body', { position: { x: 900, y: 300 } });
+    await p.click('.view-header p');
     await p.keyboard.press('KeyJ');
     await p.waitForSelector('#present-layer:not([hidden])');
     await p.keyboard.press('Escape');

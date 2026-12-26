@@ -17,12 +17,12 @@ body.manual {
   display: flex;
   align-items: center;
   gap: 9px;
-  font: 32px var(--serif);
+  font: 600 20px var(--font);
   text-decoration: none;
   color: var(--ink);
 }
 .manual a {
-  color: #c4d2b7;
+  color: var(--muted);
   text-underline-offset: 3px;
 }
 .manual main {
@@ -47,9 +47,9 @@ body.manual {
   text-decoration: none;
 }
 .manual nav a[aria-current='page'] {
-  border-left: 2px solid #daa86f;
-  background: #263229;
-  color: #f5ddbb;
+  border-left: 2px solid var(--accent);
+  background: var(--raised);
+  color: var(--accent-bright);
 }
 .manual article {
   min-width: 0;
@@ -58,33 +58,33 @@ body.manual {
 .manual h2,
 .manual h3 {
   font-family: var(--serif);
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.1;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.045em;
 }
 .manual h1 {
-  font-size: clamp(40px, 5vw, 66px);
+  font-size: clamp(34px, 4vw, 52px);
   margin: 0 0 22px;
 }
 .manual h2 {
-  font-size: 34px;
+  font-size: 28px;
   margin: 34px 0 10px;
 }
 .manual h3 {
-  font-size: 25px;
+  font-size: 21px;
 }
 .manual p,
 .manual li {
-  color: #c1c7bf;
+  color: var(--muted);
 }
 .manual li {
   margin: 7px 0;
 }
 .manual strong {
-  color: #e3e8db;
+  color: var(--ink);
 }
 .manual code {
-  color: #f0cea1;
+  color: var(--accent-bright);
   overflow-wrap: anywhere;
   font-size: 90%;
 }
@@ -107,8 +107,8 @@ body.manual {
     font-size: 12px;
   }
   .manual nav a[aria-current='page'] {
-    border: 1px solid #baa17a;
-    border-radius: 4px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
   }
 }
 
@@ -136,7 +136,7 @@ body.manual {
   font-weight: 600;
 }
 .manual-table td {
-  color: #c1c7bf;
+  color: var(--muted);
 }
 .manual-table th {
   color: var(--accent);
@@ -147,5 +147,5 @@ body.manual {
   max-width: 100%;
   height: auto;
   margin: 1.25rem 0;
-  border-radius: 5px;
+  border-radius: 7px;
 }

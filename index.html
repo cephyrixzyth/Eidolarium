@@ -4,10 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#111412" />
+    <meta name="theme-color" content="#101214" />
     <link rel="icon" href="mark.svg" />
     <link rel="manifest" href="manifest.json" />
     <title>Eidolarium · Visual studio</title>
+    <script src="ui-boot.js"></script>
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="mapping.css" />
     <link rel="stylesheet" href="remote.css" />
@@ -25,81 +27,113 @@
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
-    <aside class="rail">
+    <aside class="rail" id="rail">
       <a class="brand" href="#stage" aria-label="Eidolarium"
         ><img src="mark.svg" width="38" height="38" alt="" /><span>Eidolarium</span></a
-      >
-      <span id="mobile-workspace">Live stage</span>
+      ><button id="rail-close" type="button" class="icon-button" aria-label="Close menu"><i data-icon="close"></i></button>
       <nav aria-label="Workspace">
-        <a href="#stage" data-page="stage" aria-label="Live stage"
-          ><i data-icon="stage"></i><span>Live stage</span></a
-        >
-        <a href="#presets" data-page="presets" aria-label="Preset library"
-          ><i data-icon="library"></i><span>Preset library</span></a
-        >
-        <a href="#workshop" data-page="workshop" data-advanced="true" aria-label="Scene workshop"
-          ><i data-icon="controls"></i><span>Scene workshop</span></a
-        >
-        <a href="#editor" data-page="editor" data-advanced="true" aria-label="Preset editor"
-          ><i data-icon="edit"></i><span>Preset editor</span></a
-        >
-        <a href="#cues" data-page="cues" aria-label="Cue list"
-          ><i data-icon="queue"></i><span>Cue list</span><small id="cue-badge">0</small></a
-        >
-        <a href="#mapping" data-page="mapping" aria-label="Projection"
-          ><i data-icon="map"></i><span>Projection</span></a
-        >
-        <a href="#venue" data-page="venue" data-advanced="true" aria-label="Plan"
-          ><i data-icon="room"></i><span>Plan</span></a
-        >
-        <a href="#settings" data-page="settings" aria-label="Settings"
-          ><i data-icon="gear"></i><span>Settings</span></a
-        >
+        <section class="rail-group" data-group="perform">
+          <h2><button type="button" aria-expanded="true" aria-controls="rail-perform"><i data-icon="down"></i>Perform</button></h2>
+          <div id="rail-perform">
+            <a href="#stage" data-page="stage" aria-label="Live stage"
+              ><i data-icon="stage"></i><span>Live stage</span></a
+            >
+            <a href="#cues" data-page="cues" aria-label="Cue list"
+              ><i data-icon="queue"></i><span>Cue list</span><small id="cue-badge">0</small></a
+            >
+          </div>
+        </section>
+        <section class="rail-group" data-group="create">
+          <h2><button type="button" aria-expanded="true" aria-controls="rail-create"><i data-icon="down"></i>Create</button></h2>
+          <div id="rail-create">
+            <a href="#presets" data-page="presets" aria-label="Preset library"
+              ><i data-icon="library"></i><span>Preset library</span></a
+            >
+            <a href="#workshop" data-page="workshop" data-advanced="true" aria-label="Scene workshop"
+              ><i data-icon="layers"></i><span>Scene workshop</span></a
+            >
+            <a href="#editor" data-page="editor" data-advanced="true" aria-label="Preset editor"
+              ><i data-icon="edit"></i><span>Preset editor</span></a
+            >
+          </div>
+        </section>
+        <section class="rail-group" data-group="venue">
+          <h2><button type="button" aria-expanded="true" aria-controls="rail-venue"><i data-icon="down"></i>Venue</button></h2>
+          <div id="rail-venue">
+            <a href="#mapping" data-page="mapping" aria-label="Projection"
+              ><i data-icon="map"></i><span>Projection</span></a
+            >
+            <a href="#venue" data-page="venue" data-advanced="true" aria-label="Plan"
+              ><i data-icon="room"></i><span>Plan</span></a
+            >
+          </div>
+        </section>
+        <section class="rail-group" data-group="show">
+          <h2><button type="button" aria-expanded="true" aria-controls="rail-show"><i data-icon="down"></i>Show</button></h2>
+          <div id="rail-show">
+            <button id="start-open" aria-label="Start" title="Starter shows, recent shows, venue layouts and the walkthrough">
+              <i data-icon="play"></i><span>Start</span>
+            </button>
+            <button id="open" aria-label="Open show">
+              <i data-icon="folder"></i><span>Open show</span>
+            </button>
+            <button id="save" aria-label="Export show">
+              <i data-icon="save"></i><span>Export show</span>
+            </button>
+            <button id="revisions-open" aria-label="Show revisions" title="Saved versions and checkpoints of this show">
+              <i data-icon="history"></i><span>Revisions</span>
+            </button>
+            <button id="recover" aria-label="Restore previous show" hidden>
+              <i data-icon="reset"></i><span>Restore previous</span>
+            </button>
+            <button id="library-open" aria-label="Shared library" title="Looks and shows of your own, of this server and of the community">
+              <i data-icon="import"></i><span>Shared library</span>
+            </button>
+          </div>
+        </section>
+        <section class="rail-group" data-group="system">
+          <h2><button type="button" aria-expanded="true" aria-controls="rail-system"><i data-icon="down"></i>System</button></h2>
+          <div id="rail-system">
+            <a href="#settings" data-page="settings" aria-label="Settings"
+              ><i data-icon="gear"></i><span>Settings</span></a
+            >
+            <button id="ui-depth" aria-pressed="false" title="Switch between the Simple and Full views">
+              <i data-icon="controls"></i><span>Simple view</span>
+            </button>
+            <a href="guide.html" target="_blank" rel="noopener" aria-label="Operator guide" title="Operator guide"
+              ><i data-icon="book"></i><span>Operator guide</span></a
+            >
+          </div>
+        </section>
       </nav>
       <div class="rail-foot">
-        <button id="start-open" aria-label="Start" title="Starter shows, recent shows, venue layouts and the walkthrough">
-          <i data-icon="play"></i><span>Start</span>
-        </button>
-        <button id="library-open" aria-label="Shared library" title="Looks and shows of your own, of this server and of the community">
-          <i data-icon="import"></i><span>Shared library</span>
-        </button>
-        <button id="ui-depth" aria-pressed="false" title="Switch between the Simple and Full views">
-          <i data-icon="controls"></i><span>Simple view</span>
-        </button>
-        <button id="quick-find-open" aria-label="Quick find" title="Quick find (Ctrl+K)">
-          <i data-icon="search"></i><span>Quick find</span>
-        </button>
-        <button id="save" aria-label="Export show">
-          <i data-icon="save"></i><span>Export show</span>
-        </button>
-        <button id="open" aria-label="Open show">
-          <i data-icon="folder"></i><span>Open show</span>
-        </button>
-        <button id="revisions-open" aria-label="Show revisions" title="Saved versions and checkpoints of this show">
-          <i data-icon="history"></i><span>Revisions</span>
-        </button>
-        <button id="recover" aria-label="Restore previous show" hidden>
-          <i data-icon="reset"></i><span>Restore previous</span>
-        </button>
-        <a href="guide.html" target="_blank" rel="noopener" aria-label="Operator guide" title="Operator guide"
-          ><i data-icon="book"></i><span>Operator guide</span></a
-        >
         <div class="workspace-status"><span class="dot"></span> Local workspace</div>
       </div>
     </aside>
+    <button id="rail-labels" type="button" class="rail-edge" aria-controls="rail"><i data-icon="left"></i></button>
+    <div id="rail-scrim" class="rail-scrim" aria-hidden="true"></div>
     <main id="main" tabindex="-1">
       <header class="mast">
+        <button id="rail-menu" type="button" class="icon-button" aria-label="Open menu" aria-expanded="false" aria-controls="rail"><i data-icon="menu"></i></button>
+        <button id="rail-hide" type="button" class="icon-button" aria-controls="rail"><i data-icon="sidebar"></i></button>
         <div class="project">
-          <i data-icon="folder"></i
-          ><input id="show-name" aria-label="Show name" maxlength="72" value="Studio session" /><span
-            class="divider"
-            >/</span
-          ><span id="page-crumb">Live stage</span>
+          <input id="show-name" aria-label="Show name" title="Show name" maxlength="72" value="Studio session" /><span class="divider"
+            ><i data-icon="right"></i></span
+          ><strong id="page-crumb">Live stage</strong>
         </div>
         <div class="mast-tools">
           <span class="connection"
             ><span class="dot"></span><span id="output-count">0 outputs open</span></span
           >
+          <button id="quick-find-open" type="button" class="mast-search" aria-label="Quick find" title="Quick find (Ctrl+K)">
+            <i data-icon="search"></i><span>Search studio</span><kbd>Ctrl K</kbd>
+          </button>
+          <div class="theme-menu">
+            <button id="theme-open" type="button" class="mast-button" aria-expanded="false" aria-controls="theme-list" aria-label="Theme">
+              <i data-icon="palette"></i><span id="theme-name"></span>
+            </button>
+            <div id="theme-list" class="theme-list" role="radiogroup" aria-label="Theme" hidden></div>
+          </div>
           <button
             id="notice-log-button"
             class="icon-button notice-log-button"
