@@ -162,6 +162,15 @@ An output that a cue does not name goes back to the program with that cue. A cue
 
 This works for projector windows and network projectors. The network side is checked by unit tests only.
 
+### A playlist of its own for each output
+
+On the Projection page, **Playlists for single outputs › Give an output a playlist** lets a projector or screen step through scenes by itself while the others follow the program: the side walls can wander through one playlist while the middle runs the cue list. For each output, choose one of your playlists (made in the scene library), your rated scenes or every scene of the show; how often it changes, in seconds or in beats of the show's tempo; in order or shuffled; and the fade and transition. **Next scene** changes it by hand.
+
+- The lists run while the show plays, and stop with pause and freeze.
+- A cue that names the output comes first. The next cue that doesn't name it gives it back to its playlist, at the scene it had, and the playlist goes on from there.
+- Playlists belong to the computer they were made on, so the show carries a copy of the scenes in it. On the computer that has the playlist, changes to it reach the show by themselves.
+- As with cues for single outputs, clip layers, master effects and overlays do not appear on these outputs, and each output with its own scene is drawn beside the program.
+
 ### Cues from song markers
 
 **Import markers** on the Cue list turns a song's sections into timed cues: each marker starts a cue that lasts until the next one, named after the marker. It reads:

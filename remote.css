@@ -1,4 +1,4 @@
-.lan-panel,
+:is(.lan-panel, .output-lists),
 .lan-receiver #pair-console {
   box-sizing: border-box;
   padding: 18px;
@@ -7,28 +7,28 @@
   background: var(--panel);
   color: var(--ink);
 }
-.lan-panel {
+:is(.lan-panel, .output-lists) {
   margin-top: 16px;
 }
-.lan-panel summary {
+:is(.lan-panel, .output-lists) summary {
   cursor: pointer;
   font-weight: 600;
   font-size: 16px;
 }
-.lan-panel p,
+:is(.lan-panel, .output-lists) p,
 .lan-receiver p {
   font-size: 13px;
   line-height: 1.5;
   color: var(--muted);
   max-width: 72ch;
 }
-.lan-panel label,
+:is(.lan-panel, .output-lists) label,
 .lan-receiver label {
   display: grid;
   gap: 5px;
   font-size: 13px;
 }
-.lan-panel button,
+:is(.lan-panel, .output-lists) button,
 .lan-receiver button {
   padding: 7px 11px;
   background: var(--input);
@@ -39,16 +39,16 @@
   font-size: 13px;
   cursor: pointer;
 }
-.lan-panel button:disabled,
+:is(.lan-panel, .output-lists) button:disabled,
 .lan-receiver button:disabled {
   opacity: 0.55;
   cursor: default;
 }
-.lan-panel a,
+:is(.lan-panel, .output-lists) a,
 .lan-receiver a {
   color: var(--accent);
 }
-.lan-panel textarea,
+:is(.lan-panel, .output-lists) textarea,
 .lan-receiver textarea {
   box-sizing: border-box;
   background: var(--bg);
@@ -82,11 +82,11 @@
   gap: 10px;
   align-items: end;
 }
-.lan-panel [hidden],
+:is(.lan-panel, .output-lists) [hidden],
 .lan-receiver [hidden] {
   display: none;
 }
-.lan-panel [data-lan='notice'] {
+:is(.lan-panel, .output-lists) [data-lan='notice'] {
   font-size: 12px;
   margin-top: 8px;
   color: var(--accent);
@@ -134,7 +134,7 @@
 .lan-receiver.projecting #pair-console {
   display: none;
 }
-.lan-panel :focus-visible,
+:is(.lan-panel, .output-lists) :focus-visible,
 .lan-receiver :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -151,7 +151,7 @@
 .lan-address {
   margin: 10px 0;
 }
-.lan-panel .lan-address summary,
+:is(.lan-panel, .output-lists) .lan-address summary,
 .lan-receiver .lan-address summary {
   font: inherit;
   font-size: 13px;
@@ -207,4 +207,38 @@
 .lan-receiver .lan-hold input {
   width: auto;
   margin: 0;
+}
+
+/* Playlists for single outputs */
+.output-list-rows {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+.output-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.output-list-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.output-list select {
+  width: auto;
+  max-width: 220px;
+}
+.output-list input {
+  width: 72px;
+}
+.output-list-now {
+  flex-basis: 100%;
+  color: var(--muted);
 }

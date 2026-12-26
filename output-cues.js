@@ -22,6 +22,9 @@ const surface = (w, h) => {
  */
 export function createOutputCues({ getMaster, getCrop, create, sceneById, dim = () => 1, onError = () => {}, mixerFor = createMixer }) {
   const channels = new Map();
+  // Outputs with a playlist of their own, and the scene it is at (output-lists.js).
+  // To them that scene is what "back to the program" means.
+  const lists = new Map();
   const sizeOf = (n) => {
     const master = getMaster(),
       [, , w, h] = getCrop(n) || FULL_CROP;
@@ -77,7 +80,7 @@ export function createOutputCues({ getMaster, getCrop, create, sceneById, dim = 
   return {
     /** Which outputs the cue list uses: they get a picture of their own from the start. */
     use(cues) {
-      const wanted = routedOutputs(cues);
+      const wanted = new Set([...routedOutputs(cues), ...lists.keys()]);
       for (const n of channels.keys()) if (!wanted.has(n)) drop(n);
       for (const n of wanted) channel(n);
     },
@@ -87,7 +90,9 @@ export function createOutputCues({ getMaster, getCrop, create, sceneById, dim = 
           size = sizeOf(change.n);
         let next;
         try {
-          if (change.key === 'program') next = programDeck(change.n);
+          const listed = change.key === 'program' && lists.get(change.n);
+          if (listed) next = ownDeck(create(listed, size), size);
+          else if (change.key === 'program') next = programDeck(change.n);
           else {
             const scene = change.scene && sceneById(change.scene);
             if (change.scene && !scene) throw new Error('the scene is no longer in this show');
@@ -107,8 +112,36 @@ export function createOutputCues({ getMaster, getCrop, create, sceneById, dim = 
     /** The whole picture for output n, or null when it simply shows its part of the program. */
     frame: (n) => channels.get(n)?.canvas || null,
     showing: (n) => channels.get(n)?.showing || 'program',
+    /** Which outputs have a playlist. One that has it no longer goes back to the program. */
+    follow(ns) {
+      for (const n of ns)
+        if (!lists.has(n)) {
+          lists.set(n, null);
+          channel(n);
+        }
+      for (const [n, scene] of [...lists])
+        if (!ns.includes(n)) {
+          lists.delete(n);
+          const c = channels.get(n);
+          if (scene && c?.showing === 'program') c.mixer.take(programDeck(n), 0);
+        }
+    },
+    /** No cue holds the output, so its playlist is on it. */
+    following: (n) => lists.has(n) && (channels.get(n)?.showing || 'program') === 'program',
+    /** The playlist has put a scene on it. */
+    listed: (n) => !!lists.get(n),
+    step(n, scene, fade, transition) {
+      if (!lists.has(n)) return;
+      const c = channel(n);
+      if (c.showing === 'program') {
+        const size = sizeOf(n);
+        c.mixer.take(ownDeck(create(scene, size), size), fade, { transition });
+      }
+      lists.set(n, scene);
+    },
     reset() {
       for (const n of [...channels.keys()]) drop(n);
+      lists.clear();
     },
   };
 }
