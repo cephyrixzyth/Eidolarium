@@ -20,16 +20,16 @@
 }
 .gp-editor .gp-field span,
 .gp-editor p {
-  color: #bbc3b2;
+  color: var(--muted);
   font-size: 0.74rem;
 }
 .gp-editor .gp-field input,
 .gp-editor select,
 .gp-editor button {
-  background: #222821;
+  background: var(--input);
   color: inherit;
-  border: 1px solid #445043;
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   min-height: 31px;
   font: inherit;
   max-width: 100%;
@@ -59,20 +59,20 @@
 .gp-editor .gp-toggle input {
   width: 16px;
   height: 16px;
-  accent-color: #c3d3a9;
+  accent-color: var(--green);
 }
 .gp-editor .gp-plane {
   width: 100%;
   height: auto;
   display: block;
-  border: 1px solid #465140;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   touch-action: none;
   cursor: crosshair;
   margin: 8px 0 4px;
 }
 .gp-editor .gp-status {
-  color: #f2bf76;
+  color: var(--accent);
   font-size: 0.77rem;
   min-height: 1em;
 }
@@ -81,7 +81,7 @@
   font-size: 0.88rem;
 }
 .gp-editor :focus-visible {
-  outline: 2px solid #efc283;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .gp-editor .gp-trace {
@@ -100,7 +100,7 @@
   max-width: 100%;
   max-height: 280px;
   display: block;
-  border: 1px solid #465140;
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   margin: 7px 0;
 }

@@ -2,10 +2,10 @@
 .lan-receiver #pair-console {
   box-sizing: border-box;
   padding: 18px;
-  border: 1px solid #353a33;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #181b18;
-  color: #eaede3;
+  background: var(--panel);
+  color: var(--ink);
 }
 .lan-panel {
   margin-top: 16px;
@@ -19,7 +19,7 @@
 .lan-receiver p {
   font-size: 13px;
   line-height: 1.5;
-  color: #bbc1b6;
+  color: var(--muted);
   max-width: 72ch;
 }
 .lan-panel label,
@@ -31,10 +31,10 @@
 .lan-panel button,
 .lan-receiver button {
   padding: 7px 11px;
-  background: #232722;
-  color: #e4e8de;
-  border: 1px solid #4a5147;
-  border-radius: 5px;
+  background: var(--input);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 7px;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -46,21 +46,20 @@
 }
 .lan-panel a,
 .lan-receiver a {
-  color: #edba78;
+  color: var(--accent);
 }
 .lan-panel textarea,
 .lan-receiver textarea {
   box-sizing: border-box;
-  background: #101310;
-  color: #c9d0c3;
+  background: var(--bg);
+  color: var(--muted);
   padding: 6px 8px;
-  border: 1px solid #41483e;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   resize: vertical;
   width: 100%;
   font:
-    11px/1.4 ui-monospace,
-    monospace;
+    11px/1.4 var(--mono);
 }
 .lan-heading,
 .lan-actions {
@@ -73,7 +72,7 @@
   margin: 10px 0;
 }
 .lan-session {
-  border-top: 1px solid #3d4339;
+  border-top: 1px solid var(--line);
   margin-top: 14px;
 }
 .lan-pairing {
@@ -90,12 +89,12 @@
 .lan-panel [data-lan='notice'] {
   font-size: 12px;
   margin-top: 8px;
-  color: #edcc9f;
+  color: var(--accent);
 }
 .lan-receiver {
   margin: 0;
   background: #000;
-  color: #e6ebe4;
+  color: var(--ink);
   font:
     15px system-ui,
     sans-serif;
@@ -126,7 +125,7 @@
   font-size: 13px;
 }
 .lan-receiver #state {
-  color: #edcc9f;
+  color: var(--accent);
 }
 .lan-receiver.projecting {
   overflow: hidden;
@@ -137,7 +136,7 @@
 }
 .lan-panel :focus-visible,
 .lan-receiver :focus-visible {
-  outline: 2px solid #edba78;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 @media (max-width: 500px) {
@@ -157,16 +156,16 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-  color: #bbc1b6;
+  color: var(--muted);
 }
 .lan-address label {
   margin-top: 7px;
 }
 .lan-address input {
-  background: #101310;
-  color: #e5eadf;
-  border: 1px solid #41483e;
-  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
   padding: 6px;
   width: 16ch;
 }
@@ -174,7 +173,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  border: 1px solid #40473e;
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 12px;
   margin: 14px 0 6px;
@@ -187,10 +186,10 @@
 .lan-settings input,
 .lan-settings select {
   font: inherit;
-  background: #101310;
-  color: #e5eadf;
-  border: 1px solid #41483e;
-  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
   padding: 6px;
 }
 .lan-settings input {
@@ -198,5 +197,14 @@
 }
 .lan-session [data-lan='diagnostics'],
 .lan-receiver #measurements {
-  color: #bad8b2;
+  color: var(--green);
+}
+.lan-receiver .lan-hold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lan-receiver .lan-hold input {
+  width: auto;
+  margin: 0;
 }

@@ -12,22 +12,30 @@ async function test() {
     const page = await browser.newPage({ viewport: { width: 320, height: 800 }, colorScheme: 'light' });
     await page.goto(new URL('#stage', url).href);
     await waitForStudio(page);
-    await page.getByRole('link', { name: 'Scene workshop', exact: true }).click();
+    // On a phone the pages are in a menu that opens over the studio.
+    const open = async (name) => {
+      await page.locator('#rail-menu').click();
+      await page.getByRole('link', { name, exact: true }).click();
+      await page.locator('#rail').waitFor({ state: 'hidden' });
+    };
+    await open('Scene workshop');
     await page.getByRole('heading', { name: 'Scene workshop', exact: true }).waitFor();
     const withinViewport = async (control) => {
       const box = await control.boundingBox();
       assert(box && box.x >= 0 && box.x + box.width <= 320, 'Control extends past the viewport');
     };
     await withinViewport(page.locator('#open-output'));
-    await page.getByRole('link', { name: 'Projection', exact: true }).click();
+    await open('Projection');
     await withinViewport(page.locator('#open-output'));
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await open('Settings');
     await withinViewport(page.getByRole('button', { name: 'Detect displays', exact: true }));
-    const workspace = page.locator('#mobile-workspace');
-    await workspace.waitFor();
-    assert.equal(await workspace.textContent(), 'Settings');
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await withinViewport(page.locator('#theme-open'));
+    await page.locator('#rail-menu').click();
     await withinViewport(page.getByRole('link', { name: 'Operator guide' }));
-    await page.getByRole('link', { name: 'Eidolarium', exact: true }).click();
+    await page.locator('#rail-close').click();
+    await page.locator('#rail').waitFor({ state: 'hidden' });
+    await open('Eidolarium');
     await page.getByRole('heading', { name: 'Live stage', exact: true }).waitFor();
     let allowPresetModule;
     const presetModuleReady = new Promise((resolve) => {
@@ -37,7 +45,7 @@ async function test() {
       await presetModuleReady;
       await route.continue();
     });
-    await page.getByRole('link', { name: 'Preset library', exact: true }).click();
+    await open('Preset library');
     try {
       const loading = page.locator('#presets-page').getByRole('status');
       await loading.waitFor({ timeout: 5000 });

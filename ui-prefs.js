@@ -39,10 +39,11 @@ export function createUiPrefs(settings, root = globalThis.document?.documentElem
     root.style.zoom = scale === 1 ? '' : String(scale);
     root.dataset.uiScale = String(scale);
     root.classList.toggle('simple-ui', v['ui.depth'] === 'simple');
+    root.dataset.theme = v['ui.theme'];
   }
   for (const m of [reduce, more, forced]) m?.addEventListener?.('change', apply);
   settings.subscribe((keys) => {
-    if (keys.some((k) => k === 'ui.reduceMotion' || k === 'ui.contrast' || k === 'ui.scale' || k === 'ui.depth')) apply();
+    if (keys.some((k) => k === 'ui.reduceMotion' || k === 'ui.contrast' || k === 'ui.scale' || k === 'ui.depth' || k === 'ui.theme')) apply();
   });
   apply();
   return { apply };

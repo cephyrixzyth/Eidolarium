@@ -4,13 +4,13 @@
   width: 100%;
   height: auto;
   max-height: 210px;
-  border: 1px solid #465140;
+  border: 1px solid var(--line);
   border-radius: 6px;
   cursor: crosshair;
   touch-action: none;
 }
 .rf-editor canvas.media-path:focus-visible {
-  outline: 2px solid #edba78;
+  outline: 2px solid var(--accent);
 }
 .media-sequence {
   display: flex;

@@ -1,8 +1,8 @@
 .mp-layout {
-  --mp-border: #353a33;
-  --mp-paper: #eaede3;
-  --mp-dim: #a4ada1;
-  --mp-accent: #edba78;
+  --mp-border: var(--line);
+  --mp-paper: var(--ink);
+  --mp-dim: var(--muted);
+  --mp-accent: var(--accent);
   display: grid;
   gap: 16px;
   width: 100%;
@@ -17,7 +17,7 @@
 }
 .mp-panel {
   min-width: 0;
-  background: #181b18;
+  background: var(--panel);
   border: 1px solid var(--mp-border);
   border-radius: 12px;
   padding: 18px;
@@ -76,7 +76,7 @@
   height: 34px;
   padding: 0 10px;
   color: var(--mp-paper);
-  background: #111411;
+  background: var(--bg);
   border: 1px solid var(--mp-border);
   border-radius: 6px;
   font: inherit;
@@ -120,10 +120,10 @@
 .mp-custom-tiles span {
   min-width: 0;
   padding: 3px 0;
-  border: 1px solid #495742;
+  border: 1px solid var(--control-line);
   border-radius: 3px;
-  color: #cae0ba;
-  background: #283025;
+  color: var(--green);
+  background: var(--raised);
   text-align: center;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -139,7 +139,7 @@
   cursor: pointer;
 }
 .mp-layout button:not([data-pin]):hover {
-  border-color: #788174;
+  border-color: var(--control-line);
 }
 .mp-layout button[hidden] {
   display: none;
@@ -159,15 +159,15 @@
   gap: 7px;
 }
 .mp-check input {
-  accent-color: #edba78;
+  accent-color: var(--accent);
   margin: 0;
   width: 16px;
   height: 16px;
 }
 .mp-layout button.mp-launch {
-  background: #e8b679;
-  border-color: #e8b679;
-  color: #1b1915;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 650;
 }
 .mp-gutter {
@@ -175,17 +175,17 @@
   display: grid;
   place-items: center;
   padding: 19px;
-  background-color: #101210;
-  background-image: radial-gradient(#3d463d 1px, transparent 1px);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
   background-size: 12px 12px;
-  border: 1px solid #30362f;
+  border: 1px solid var(--raised);
   border-radius: 6px;
 }
 .mp-stage {
   position: relative;
   width: min(100%, 860px);
   aspect-ratio: 16 / 9;
-  box-shadow: 0 0 0 1px #616a5c;
+  box-shadow: 0 0 0 1px var(--control-line);
   background: #000;
 }
 .mp-plane {
@@ -227,11 +227,11 @@
   display: block;
   width: 10px;
   height: 10px;
-  border: 2px solid #edba78;
-  background: #24251d;
+  border: 2px solid var(--accent);
+  background: var(--input);
 }
 .mp-layout button[data-pin][aria-pressed='true']::before {
-  background: #edba78;
+  background: var(--accent);
 }
 .mp-caption {
   flex-wrap: wrap;
@@ -239,7 +239,7 @@
   margin-top: 10px;
 }
 .mp-caption > :first-child {
-  color: #c2ccbd;
+  color: var(--muted);
 }
 .mp-settings {
   display: grid;
@@ -289,7 +289,7 @@
 .mp-fader output {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: #d3d9ce;
+  color: var(--ink);
 }
 @media (max-width: 600px) {
   .mp-panel {
@@ -315,7 +315,7 @@ html:has(.eidolarium-output),
   width: 100%;
   height: 100%;
   background: #000;
-  color: #ededdf;
+  color: var(--ink);
   overflow: hidden;
 }
 .eidolarium-output {
@@ -334,15 +334,15 @@ html:has(.eidolarium-output),
   gap: 9px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: #191c19ed;
+  background: color-mix(in srgb, var(--panel) 93%, transparent);
   font-size: 12px;
   transition: opacity 0.15s;
 }
 .eidolarium-output #output-help button {
-  color: #141611;
+  color: var(--accent-ink);
   border: 0;
   border-radius: 3px;
-  background: #edba78;
+  background: var(--accent);
   font: inherit;
   padding: 4px 7px;
   cursor: pointer;
@@ -411,15 +411,15 @@ html:has(.eidolarium-output),
   width: 17px;
   height: 17px;
   min-width: 0;
-  border: 2px solid #edba78;
+  border: 2px solid var(--accent);
   border-radius: 50%;
-  background: #292a24;
+  background: var(--input);
   pointer-events: auto;
   touch-action: none;
   cursor: grab;
 }
 .mp-layout .mp-extra-overlay button[data-vertex][aria-pressed='true'] {
-  background: #edba78;
+  background: var(--accent);
 }
 .mp-layout button[data-pin][hidden] {
   display: none;
@@ -457,7 +457,7 @@ html:has(.eidolarium-output),
 .mp-routing thead th {
   position: sticky;
   top: 0;
-  background: #181b18;
+  background: var(--panel);
   color: var(--mp-dim);
   font-size: 11px;
 }
@@ -488,7 +488,7 @@ html:has(.eidolarium-output),
   vertical-align: 0.12em;
 }
 .mp-routing .mp-route-state[data-open='true'] {
-  color: #b3cf9d;
+  color: var(--green);
 }
 .mp-routing .mp-route-state[data-open='true']::before {
   background: currentColor;
@@ -571,7 +571,7 @@ html:has(.eidolarium-output),
   width: 100%;
   height: auto;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   display: block;
   margin-bottom: 0.4rem;
 }
@@ -586,7 +586,7 @@ html:has(.eidolarium-output),
   height: 0.55rem;
   border-radius: 50%;
   margin-right: 0.3rem;
-  background: #7ed87e;
+  background: var(--green);
 }
 .plan-lens-status span[data-state='near']::before,
 .plan-summary li[data-state='near']::before {
@@ -636,7 +636,7 @@ html:has(.eidolarium-output),
   max-width: 640px;
   height: auto;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: crosshair;
   touch-action: none;
 }
@@ -667,8 +667,8 @@ html:has(.eidolarium-output),
   top: 8px;
   width: 144px;
   height: 144px;
-  border: 1px solid #edba78;
-  border-radius: 4px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
   pointer-events: none;
   z-index: 3;
 }
@@ -719,7 +719,7 @@ html:has(.eidolarium-output),
   height: auto;
   margin-top: 10px;
   border: 1px solid var(--mp-border);
-  border-radius: 4px;
+  border-radius: 6px;
   touch-action: none;
   cursor: move;
 }
@@ -747,9 +747,9 @@ html:has(.eidolarium-output),
   height: 16px;
   min-width: 0;
   padding: 0;
-  border: 2px solid #ffcf8f;
+  border: 2px solid var(--accent-bright);
   border-radius: 2px;
-  background: #24251d;
+  background: var(--input);
   touch-action: none;
   cursor: grab;
 }
@@ -772,8 +772,8 @@ html:has(.eidolarium-output),
   padding: 0;
 }
 .mp-surface-list button[aria-pressed='true'] {
-  border-color: #edba78;
-  background: #3a3424;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .mp-surface-list button.is-hidden {
   text-decoration: line-through;
@@ -806,7 +806,7 @@ html:has(.eidolarium-output),
   height: auto;
   margin-top: 10px;
   border: 1px solid var(--mp-border);
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: crosshair;
   touch-action: none;
 }
@@ -817,7 +817,7 @@ html:has(.eidolarium-output),
   aspect-ratio: 2;
   margin-top: 10px;
   border: 1px solid var(--mp-border);
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: crosshair;
   touch-action: none;
 }
@@ -830,7 +830,7 @@ html:has(.eidolarium-output),
   font: 700 11px/1 system-ui, sans-serif;
 }
 .mp-layout .mp-model-overlay button[aria-pressed='true'] {
-  border-color: #ffcf8f;
+  border-color: var(--accent-bright);
 }
 
 /* The Plan page */
@@ -886,7 +886,7 @@ html:has(.eidolarium-output),
   min-height: 28px;
   padding: 0.25rem 0.5rem;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 7px;
   background: none;
   text-align: left;
 }
@@ -979,7 +979,7 @@ html:has(.eidolarium-output),
   min-height: 28px;
   padding: 0.2rem 0.45rem;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 7px;
   background: var(--input);
   color: var(--ink);
   font: inherit;
@@ -1123,7 +1123,7 @@ html:has(.eidolarium-output),
   min-height: 28px;
   padding: 0.25rem 0.5rem;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 7px;
   background: none;
   text-align: left;
   overflow-wrap: anywhere;

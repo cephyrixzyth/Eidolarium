@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 // scene opens a window for the stop, when says who gets it, and text(who) gives
 // other words for some people. Stops whose target is not on show are passed over.
 const signedIn = (who) => who.signedIn;
-// The Simple view takes these pages out of the rail, though their address still works.
+// The Simple view takes these pages out of the menu, though their address still works.
 const full = (who) => !who.simple;
 
 export const STUDIO_TOUR = [

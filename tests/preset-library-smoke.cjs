@@ -20,7 +20,11 @@ async function main() {
     page.on('pageerror', (e) => errors.push(e.message));
     const b = (k) => page.locator('[data-b="' + k + '"]'),
       w = (k) => page.locator('[data-w="' + k + '"]');
-    const nav = (k) => page.locator('[data-page="' + k + '"]').click();
+    // In a narrow window the pages are in the menu at the top left.
+    const nav = async (k) => {
+      if (await page.locator('#rail-menu').isVisible()) await page.locator('#rail-menu').click();
+      await page.locator('[data-page="' + k + '"]').click();
+    };
     const textIs = (selector, s) =>
       page.waitForFunction(
         ([selector, s]) => document.querySelector(selector)?.textContent === s,
