@@ -725,9 +725,10 @@ export function createPerformance({
       const x = isAudioShape(lfo.shape)
         ? 4 + Math.min(1, Math.max(0, offset / span)) * 40
         : 24 + Math.max(-1, Math.min(1, offset / (span / 2))) * 22;
-      ctx.fillStyle = '#41473e';
+      const theme = getComputedStyle(document.documentElement);
+      ctx.fillStyle = theme.getPropertyValue('--line') || '#41473e';
       ctx.fillRect(2, 7, 44, 2);
-      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#e8ba7c';
+      ctx.fillStyle = theme.getPropertyValue('--accent') || '#e8ba7c';
       ctx.fillRect(Math.round(x) - 2, 3, 4, 10);
     });
   }

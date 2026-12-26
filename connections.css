@@ -291,7 +291,7 @@
   color: var(--green);
 }
 .benchmark-table tr[data-verdict='usable'] td:last-child {
-  color: #f2d48a;
+  color: var(--warn);
 }
 .benchmark-table tr[data-verdict='too-slow'] td:last-child,
 .benchmark-table tr[data-verdict='failed'] td:last-child {

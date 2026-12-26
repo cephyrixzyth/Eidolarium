@@ -371,7 +371,7 @@ html.ls-presenting body {
   flex: 1;
   appearance: none;
   height: 3px;
-  background: linear-gradient(to right, var(--accent) var(--value), #41473e var(--value));
+  background: linear-gradient(to right, var(--accent) var(--value), var(--track) var(--value));
   border-radius: 2px;
 }
 .st-field input[type='range']::-webkit-slider-thumb {
@@ -529,7 +529,7 @@ html.ls-presenting body {
   height: 3px;
   min-width: 70px;
   flex: 1;
-  background: linear-gradient(to right, var(--accent) var(--value, 0%), #41473e var(--value, 0%));
+  background: linear-gradient(to right, var(--accent) var(--value, 0%), var(--track) var(--value, 0%));
   border-radius: 2px;
 }
 .perf-panel input[type='range']::-webkit-slider-thumb {
@@ -580,7 +580,7 @@ html.ls-presenting body {
   height: 92px;
   min-width: 0;
   flex: none;
-  background: linear-gradient(to top, var(--accent) var(--value, 0%), #41473e var(--value, 0%));
+  background: linear-gradient(to top, var(--accent) var(--value, 0%), var(--track) var(--value, 0%));
 }
 .perf-xy {
   position: relative;
@@ -594,8 +594,8 @@ html.ls-presenting body {
   touch-action: none;
 }
 #audiotheca-input label { display: grid; gap: .25rem; margin-block: .5rem; }
-#audiotheca-input textarea { width: 100%; color: #edf4ff; background: #151e2b; border: 1px solid #62708a; }
-#audiotheca-input [role='status'] { color: #d0def4; }
+#audiotheca-input textarea { width: 100%; color: var(--ink); background: var(--input); border: 1px solid var(--control-line); }
+#audiotheca-input [role='status'] { color: var(--muted); }
 .perf-xy:focus-visible { outline: 2px solid #b8eaff; outline-offset: 3px; }
 .perf-xy-dot {
   position: absolute;
@@ -1057,7 +1057,7 @@ html.learning .learn-pending {
 }
 .clip-trigger.playing {
   border: 2px solid var(--accent);
-  box-shadow: 0 0 0 2px rgba(232, 186, 124, 0.25);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .clip-trigger.playing img {
   opacity: 1;
@@ -1308,6 +1308,17 @@ html.learning .learn-pending {
   --muted: #e2e2e2;
   --theme-art: none;
 }
+:root.high-contrast[data-theme='daylight'] {
+  --bg: #fff;
+  --panel: #fff;
+  --rail: #fff;
+  --input: #f2f2f2;
+  --line: #555;
+  --button-line: #555;
+  --control-line: #333;
+  --ink: #000;
+  --muted: #222;
+}
 .high-contrast .panel,
 .high-contrast button,
 .high-contrast select,
@@ -1317,6 +1328,9 @@ html.learning .learn-pending {
 .high-contrast :focus-visible {
   outline: 3px solid #ffd85c !important;
   outline-offset: 2px;
+}
+[data-theme='daylight'].high-contrast :focus-visible {
+  outline-color: #7a3d00 !important;
 }
 .high-contrast small,
 .high-contrast .st-description {

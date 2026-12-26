@@ -336,10 +336,11 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   function sync(keys) {
     const values = settings.values();
     for (const [key, { item, input, readout, warn }] of controls) {
-      if (keys && !keys.includes(key)) continue;
+      // The accent is checked against the background of the theme.
+      if (keys && !keys.includes(key) && !(warn && keys.includes('ui.theme'))) continue;
       const value = values[key];
       if (warn) {
-        warn.textContent = item.check(value) || '';
+        warn.textContent = item.check(value, getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || undefined) || '';
         warn.hidden = !warn.textContent;
       }
       if (item.type === 'bool') input.checked = value;
