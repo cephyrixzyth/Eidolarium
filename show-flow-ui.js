@@ -38,7 +38,7 @@ export function mountShowFlow(host, setlist, { cues, flow, cueName, current, cha
   }
   const interlude = timed('interlude', 'Interlude every', 'Plays this cue once every so many minutes of a running list, then goes back to the interrupted cue where it was');
   const idle = timed('idle', 'Attract cue after', 'Takes this cue when nobody touched the studio and no sound came in for so long. The next key, click, note or sound brings back what was on. A list that is running on its own is left alone.');
-  const order = make('details', { id: 'flow-order' }, make('summary', { textContent: 'Running order' }),
+  const order = make('details', { id: 'flow-order', className: 'flow-section' }, make('summary', { textContent: 'Running order' }),
     make('div', { className: 'cue-settings' }, label('After the last cue', end), label('', startup, 'Start the list when the studio opens')),
     interlude.row, idle.row);
 
@@ -59,7 +59,7 @@ export function mountShowFlow(host, setlist, { cues, flow, cueName, current, cha
     text.value = '';
     render();
   };
-  const stage = make('details', { id: 'stage-display' }, make('summary', { textContent: 'Stage display' }), address, form);
+  const stage = make('details', { id: 'stage-display', className: 'flow-section' }, make('summary', { textContent: 'Stage display' }), address, form);
   stage.ontoggle = () => render();
 
   // ── Run-through check ──
@@ -102,7 +102,7 @@ export function mountShowFlow(host, setlist, { cues, flow, cueName, current, cha
   };
   copy.onclick = () => navigator.clipboard.writeText(out.textContent).then(() => notify('Report copied.'), () => notify('The browser did not allow copying. Select the report text instead.'));
   json.onclick = () => download(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), (showName() || 'show').replace(/[^\w -]+/g, '') + ' run-through.json');
-  const through = make('details', { id: 'run-through' }, make('summary', { textContent: 'Run-through check' }),
+  const through = make('details', { id: 'run-through', className: 'flow-section' }, make('summary', { textContent: 'Run-through check' }),
     make('p', { className: 'cue-note', textContent: 'Loads every cue out of sight and reports how long each takes to its first picture, how many frames came late, and clips that are missing on this computer. The program stays as it is, but may stutter while this runs.' }),
     make('div', { className: 'cue-settings' }, run, copy, json, state), out);
   host.replaceChildren(order, stage, through);

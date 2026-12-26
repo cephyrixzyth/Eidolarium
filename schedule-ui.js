@@ -109,11 +109,11 @@ export function mountSchedule(host, { get, changed, names, armed, setArmed, logg
   };
 
   host.append(
-    make('details', { id: 'schedule' }, make('summary', { textContent: 'Schedule' }),
+    make('details', { id: 'schedule', className: 'flow-section' }, make('summary', { textContent: 'Schedule' }),
       make('div', { className: 'cue-settings' }, label('', arm, 'Run the schedule on this computer'), add, load, file, drop, events),
       next, table, targets,
       make('div', { className: 'cue-settings' }, label('Place for sunrise and sunset', lat), lon, label('Projectors on', warm, 'minutes before the start'))),
-    make('details', { id: 'play-log-panel' }, make('summary', { textContent: 'Play log' }),
+    make('details', { id: 'play-log-panel', className: 'flow-section' }, make('summary', { textContent: 'Play log' }),
       make('p', { className: 'cue-note', textContent: 'A proof of play: every cue with its start and end, kept in this browser (the last 50,000).' }),
       make('div', { className: 'cue-settings' }, label('', log, 'Log what plays'), save, clear)),
   );

@@ -91,7 +91,7 @@ jobs:
             benchmark-smoke cells-grain-smoke master-glitch-smoke face-smoke fx-looks-smoke
             layer-templates-smoke marker-import-smoke loop-prep-smoke moving-head-smoke fulldome-smoke
             modulation-smoke drum-smoke data-looper-smoke gl-transitions-smoke show-control-smoke plan-smoke
-            reliability-smoke param-controls-smoke stage-layout-smoke auto-calibrate-smoke settings-depth-smoke
+            reliability-smoke param-controls-smoke page-layouts-smoke stage-layout-smoke auto-calibrate-smoke settings-depth-smoke
             flash-check-smoke input-failover-smoke revisions-smoke copy-paste-smoke action-log-smoke
             labels-smoke notes-smoke simple-view-smoke menu-themes-smoke popout-smoke announce-smoke hive-presets-smoke
             scopes-smoke audio-triggers-smoke sequencer-smoke multiview-smoke live-sampler-smoke

@@ -85,6 +85,7 @@ import { mountStartWindow } from './start-window.js';
 import { STARTERS, blankShow, starterShow } from './starter-shows.js';
 import { venueTemplate } from './venue-templates.js';
 import { mountStageLayout, popOutButton } from './stage-layout.js';
+import { mountPageLayouts } from './page-layouts.js';
 import { defaultPlan } from './plan-model.js';
 import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
@@ -2327,6 +2328,7 @@ const cueEnd = () => cueStarts(state.cues).starts[cueIndex] + (state.cues[cueInd
 function mountSoundPanel() {
   const box = node('details');
   box.id = 'cue-sounds';
+  box.className = 'flow-section';
   const row = node('div', 'cue-settings');
   const device = node('select');
   device.id = 'cue-sound-device';
@@ -5354,7 +5356,7 @@ async function start() {
   if (rigImport === 'applied') notify('Rig file applied.');
   else if (rigImport === 'failed') notify('Could not apply the rig file. Check browser storage and try importing again.');
   else if (rigImport === 'partial') notify('Rig import failed and some previous settings could not be restored. Check the rig before going live.');
-  mountStageLayout({ page: $('stage-page'), notify });
+  pageLayouts = [mountStageLayout({ page: $('stage-page'), notify }), ...mountPageLayouts({ workshop: $('workshop-page'), cuePanel: document.querySelector('#cues-page > .cue-panel'), notify })];
   // Above the layout bar and the panels it arranges.
   $('stage-page').prepend($('first-run-host'));
   mountHelp();
@@ -5442,6 +5444,7 @@ function bridgeState() {
     mapping: projection ? sentMapping() : null,
   };
 }
+let pageLayouts = [];
 // Everything Quick find can reach, read fresh each time it opens.
 function quickFindEntries() {
   const go = (page) => () => {
@@ -5457,6 +5460,11 @@ function quickFindEntries() {
   actions.push({ kind: 'action', label: 'Shared library', search: 'community looks shows templates server share download', weight: 1, run: () => setTimeout(() => libraryWindow?.open()) });
   actions.push({ kind: 'action', label: 'Start window', search: 'starter example recent blank show venue layout tour checklist', weight: 1, run: () => setTimeout(() => startWindow?.open()) });
   actions.push({ kind: 'action', label: 'Walkthrough', search: 'tour tutorial guide help welcome administrator', weight: 1, run: () => setTimeout(() => walkthrough?.open()) });
+  for (const layout of pageLayouts) {
+    const link = document.querySelector('.rail nav a[data-page="' + layout.page + '"]');
+    for (const name of layout.names())
+      actions.push({ kind: 'action', label: 'Layout: ' + name, detail: link?.getAttribute('aria-label'), search: 'panels arrange', run: () => (go(layout.page)(), layout.use(name)) });
+  }
   const settingsRows = SETTING_SECTIONS.flatMap((section) =>
     section.items
       .filter((item) => item.type !== 'hidden')
@@ -5516,6 +5524,7 @@ function openPanel(page, head) {
     location.hash = '#' + page;
     return;
   }
+  for (const layout of pageLayouts) layout.reveal(head);
   if (head.tagName === 'SUMMARY') head.parentElement.open = true;
   requestAnimationFrame(() => {
     head.scrollIntoView({ block: 'center' });

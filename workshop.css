@@ -49,9 +49,24 @@
 }
 .ws-desk {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(260px, 0.8fr);
-  gap: 14px;
-  align-items: stretch;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+/* Panels move and change width: stage-layout.js. */
+.ws-desk > * {
+  grid-column: 1 / -1;
+}
+.ws-desk > [data-width='4'] {
+  grid-column: span 4;
+}
+.ws-desk > [data-width='3'] {
+  grid-column: span 3;
+}
+.ws-desk > [data-width='2'] {
+  grid-column: span 2;
+}
+.ws-desk > .layout-collapsed {
+  align-self: start;
 }
 .ws-monitor {
   display: flex;
@@ -160,9 +175,6 @@
 }
 .ws-stack-actions button {
   flex: 1;
-}
-.ws-inspector {
-  margin-top: 16px;
 }
 .ws-inspect-head {
   justify-content: space-between;
@@ -286,9 +298,6 @@
   }
 }
 @media (max-width: 820px) {
-  .ws-desk {
-    grid-template-columns: minmax(0, 1.4fr) minmax(205px, 1fr);
-  }
   .ws-stack-actions {
     gap: 4px;
   }
@@ -303,7 +312,9 @@
   }
 }
 @media (max-width: 680px) {
-  .ws-desk,
+  .ws-desk > [data-width] {
+    grid-column: 1 / -1;
+  }
   .lab-grid {
     grid-template-columns: 1fr;
   }
