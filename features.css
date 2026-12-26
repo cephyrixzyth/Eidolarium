@@ -645,8 +645,36 @@ input[type='range'][data-locked='true'] {
     display: none;
   }
 }
-.popout-body .layout-width {
+.popout-body :is(.layout-width, .panel-grip) {
   display: none;
+}
+
+/* Dragging a panel by its grip (panel-drag.js). */
+.panel-grip {
+  cursor: grab;
+  touch-action: none;
+}
+.panel-moving {
+  opacity: 0.55;
+}
+.panel-moving .panel-grip {
+  cursor: grabbing;
+}
+.panel-drop-line {
+  position: fixed;
+  z-index: 45;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+#stage-page > * {
+  scroll-margin-block: 76px 40px;
+}
+/* A phone moves panels with the arrows under Layout. */
+@media (max-width: 700px) {
+  .panel-grip {
+    display: none;
+  }
 }
 
 /* Panel names on hover, or not at all (Settings > Interface > Panel names).
