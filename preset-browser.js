@@ -1,6 +1,7 @@
 import { shareLook } from './look-link.js';
 import { BANKS, PRESETS, SECTIONS, findPreset, loadPresetScene } from './preset-catalog.js';
-import { PALETTES, MOTIONS, bankSize } from './preset-recipe.js';
+import { PALETTES, MOTIONS } from './preset-recipe.js';
+import { paintPresetPicture } from './preset-picture.js';
 import { createArtworkPlayer, ENGINES } from './artwork.js';
 import { DEFAULTS } from './project.js';
 
@@ -82,10 +83,13 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     const group = q('section').value,
       old = q('bank').value;
     q('bank').replaceChildren(new Option('All collections', ''));
-    options(
-      q('bank'),
-      BANKS.filter((b) => !group || b.section === group).map((b) => [b.title, b.slug]),
-    );
+    for (const section of SECTIONS) {
+      if (group && section.id !== group) continue;
+      const list = el('optgroup');
+      list.label = section.name;
+      list.append(...section.banks.map((b) => new Option(b.title, b.slug)));
+      q('bank').append(list);
+    }
     if ([...q('bank').options].some((o) => o.value === old)) q('bank').value = old;
   }
   function status(s) {
@@ -98,14 +102,6 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     const liked = starred.has(selected?.id);
     q('star').textContent = liked ? '★ Favorited' : '☆ Favorite';
     q('star').setAttribute('aria-pressed', String(liked));
-  }
-  function paintThumb(box, p) {
-    const col = p.index % 8,
-      row = Math.floor(p.index / 8),
-      rows = Math.ceil(bankSize(byBank.get(p.bank)) / 8);
-    box.style.backgroundImage = 'url("preset-thumbs/' + p.bank + '.webp")';
-    box.style.backgroundSize = '800% ' + rows * 100 + '%';
-    box.style.backgroundPosition = (col / 7) * 100 + '% ' + (row / Math.max(1, rows - 1)) * 100 + '%';
   }
   function cards() {
     const max = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
@@ -127,7 +123,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
       b.title = 'Audition ' + p.name;
       b.setAttribute('aria-pressed', String(p.id === selected?.id));
       const image = el('span', null, 'pb-image');
-      paintThumb(image, p);
+      paintPresetPicture(image, p.bank, p.index);
       if (starred.has(p.id)) {
         const mark = el('span', '★', 'pb-marker');
         mark.setAttribute('aria-label', 'Favorite');
@@ -211,6 +207,12 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     ctx.fillStyle = '#0b100e';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
+  // As many pixels as the monitor shows, up to 960 x 540, so the audition is sharp.
+  function fitCanvas() {
+    const shown = canvas.clientWidth * (window.devicePixelRatio || 1);
+    canvas.width = Math.round(Math.min(960, Math.max(480, shown)) / 16) * 16;
+    canvas.height = (canvas.width * 9) / 16;
+  }
   async function choose(p) {
     if (!p || !visible) return;
     const request = ++token;
@@ -244,6 +246,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     try {
       const next = await loadPresetScene(p.id);
       if (request !== token || !visible) return;
+      fitCanvas();
       const prepared = createArtworkPlayer(canvas, next.descriptor);
       try {
         prepared.render(0, DEFAULTS, sample(0));

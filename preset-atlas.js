@@ -1,7 +1,7 @@
 // The Atlas: ten thousand looks in eighty collections. Every look has its own
 // subject, space and finish, so no two are the same drawing in other colours. Which
 // ones exist, and their palettes, is fixed in preset-atlas-picks.js, chosen by
-// tools/choose-atlas-presets.cjs from the rendered pictures: dull, empty and
+// tools/choose-atlas-presets.py from the rendered pictures: dull, empty and
 // look-alike candidates were dropped.
 import { ATLAS_SECTIONS } from './preset-atlas-fields.js';
 import { ATLAS_INPUTS, FINISHES, SPACES, atlasSource } from './preset-atlas-shader.js';

@@ -1,6 +1,7 @@
 // The Start window: carry on with a recent show, or begin from a starter, an
 // example, a blank show or a venue layout.
 import { icon } from './icons.js';
+import { paintPresetPicture } from './preset-picture.js';
 import { STEPS } from './first-run.js';
 import { EXAMPLES, STARTERS, recentShows } from './starter-shows.js';
 import { VENUE_TEMPLATES, templateSketch } from './venue-templates.js';
@@ -65,14 +66,9 @@ export function mountStartWindow({ settings, revisions, showName, hasPrevious, a
     return s;
   };
   function starterArt(look) {
-    // The same picture sheets as the preset library: eight looks to a row.
-    const n = Number(look.slice(-3)) - 1, bank = look.slice(0, -4), rows = bank === 'kinetic-studies' ? 4 : 16;
+    // The same pictures as the preset library.
     const art = el('span', { className: 'start-art' });
-    Object.assign(art.style, {
-      backgroundImage: 'url("preset-thumbs/' + bank + '.webp")',
-      backgroundSize: '800% ' + rows * 100 + '%',
-      backgroundPosition: ((n % 8) / 7) * 100 + '% ' + (Math.floor(n / 8) / (rows - 1)) * 100 + '%',
-    });
+    paintPresetPicture(art, look.slice(0, -4), Number(look.slice(-3)) - 1);
     return art;
   }
   function exampleArt(id) {

@@ -4,6 +4,9 @@
 // joins one rule with a space (how the picture plane is bent) and a finish (how it
 // is painted). `shape` is the subject's own control, t the travelled time.
 const f = (slug, title, noun, description, tags, zoom, code) => ({ slug, title, noun, description, tags, zoom, code });
+// Subjects drawn round one centre, and how far they reach. Mirrored copies fill the
+// rest of the plane, so a space that travels for ever never runs off the drawing.
+export const REACH = {'sierpinski': 1.4, 'seahorse-valley': 1.5, 'julia-drift': 1.5, 'burning-ship': 1.4, 'newton-basins': 2.2, 'star-nest': 1.6, 'folded-boxes': 2.2, 'quartic-petals': 1.3, 'logistic-swallows': 1.3, 'winter-branches': 1.1, 'fraser-cord': 2.6, 'hypnotic-spiral': 2.6, 'moire-rings': 3.0, 'pond-interference': 2.5, 'sunflower-heads': 1.4, 'warp-stars': 1.2, 'orrery': 1.9, 'galaxy-arms': 1.6, 'storm-front': 2.0, 'laser-fans': 1.3, 'spectrum-rings': 2.0, 'radial-equaliser': 1.3, 'tesla-arcs': 1.5, 'firefly-swarm': 1.5, 'star-wheels': 3.0, 'lotus-mandala': 2.6};
 
 const sacred = [
   f('flower-of-life', 'Flower of Life', 'Flower of Life', 'Interlocking circles on a hexagonal lattice.', ['sacred geometry', 'circles'], [2.2, 4.5], `
@@ -237,7 +240,7 @@ const worlds = [
   vec3 a=vor(p,t*0.25);vec2 q=p*(1.6+shape)+a.z*20.0;vec3 b=vor(q,t*0.2);float s=0.5+0.5*sin(b.z*TAU+dot(p,vec2(cos(b.z*9.0),sin(b.z*9.0)))*3.0+t*0.4);
   return vec2(clamp(0.12+0.75*s+0.5*(1.0-smoothstep(0.0,0.05,min(a.y,b.y))),0.0,1.0),fract(a.z+0.35*b.z));`),
   f('orrery', 'Orrery', 'Orrery', 'Planets on brass rings, keeping their own years.', ['space', 'planets', 'orbits'], [1.6, 2.8], `
-  float r=length(p),v=0.0,id=0.0;for(int i=1;i<9;i++){float k=float(i),R=0.21*k*(0.75+0.5*shape),a=t*1.6/sqrt(k)+k*2.4;v=max(v,0.42*(1.0-smoothstep(0.0,0.012,abs(r-R))));vec2 c=R*vec2(cos(a),sin(a));float s=0.045+0.05*h1(vec2(k,2.0)),e=length(p-c);
+  float w0=0.21*(0.75+0.5*shape),k0=floor(length(p)/w0),r=length(p),v=k0<9.0?0.08+0.2*mod(k0,2.0):0.0,id=fract(k0*0.31);for(int i=1;i<9;i++){float k=float(i),R=0.21*k*(0.75+0.5*shape),a=t*1.6/sqrt(k)+k*2.4;v=max(v,0.42*(1.0-smoothstep(0.01,0.028,abs(r-R))));vec2 c=R*vec2(cos(a),sin(a));float s=0.07+0.09*h1(vec2(k,2.0)),e=length(p-c);
     if(e<s){v=0.5+0.5*sqrt(1.0-e*e/(s*s));id=k/9.0;}float tail=mod(a-atan(p.y,p.x),TAU);v=max(v,(1.0-smoothstep(0.0,0.03,abs(r-R)))*exp(-tail*1.6)*0.9);}
   v=max(v,smoothstep(0.14,0.04,r));return vec2(v,id);`),
   f('galaxy-arms', 'Galaxy Arms', 'Galaxy', 'Spiral arms of dust and young stars.', ['space', 'galaxy', 'spiral'], [1.1, 2.0], `

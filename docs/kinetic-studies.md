@@ -2,7 +2,7 @@
 
 Open **Preset library**, select the **Kinetic studies** discipline and click a piece to audition it. **Edit in workshop** opens its actual simulation or shader. **Add to cues** keeps the preset available for the show. [Open Kinetic Studies](../index.html?collection=kinetic-studies#presets)
 
-![All 30 Kinetic Studies, including wave tanks, flocking, pendulums, cells and geometric instruments](../preset-thumbs/kinetic-studies.webp)
+![All 30 Kinetic Studies, including wave tanks, flocking, pendulums, cells and geometric instruments](kinetic-studies.webp)
 
 ## Build a simulation
 
