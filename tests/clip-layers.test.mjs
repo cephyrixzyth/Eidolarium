@@ -20,6 +20,8 @@ import {
   MAX_CLIP_SLOTS,
   CLIP_BLENDS as CLIP_BLENDS_LIST,
   pipBox,
+  beatRate,
+  loopLag,
 } from '../clip-layers.js';
 
 const hash = (c) => c.repeat(64);
@@ -133,6 +135,67 @@ test('a layer plays one clip at a time, starts on the beat and stops on a second
   assert.equal(await player.trigger(grid, 0, 1), false);
   assert.equal(player.state()[0], null);
   assert.equal(clips[1].disposed, true);
+});
+
+test('a clip can be stretched to beats, and follows the tempo and the beat', async () => {
+  assert.equal(beatRate(4, 8, 120), 1);
+  assert.equal(beatRate(4, 4, 120), 2);
+  assert.equal(beatRate(600, 1, 120), 16, 'no faster than a browser plays');
+  assert.equal(beatRate(0, 4, 120), 1);
+  assert.ok(Math.abs(loopLag(3.9, 0.1, 4) - 0.2) < 1e-9);
+  assert.ok(Math.abs(loopLag(0.1, 3.9, 4) + 0.2) < 1e-9);
+  const clip = fakeClip();
+  clip.video.duration = 4;
+  const clock = { bpm: 120, beats: 10 };
+  const player = createClipPlayer({ load: async () => clip, tempo: () => clock });
+  const grid = defaultClipGrid();
+  grid.layers[0].slots[0] = { ...asset('a'), opts: { beats: 4 } };
+  await player.trigger(grid, 0, 0, 0);
+  const at = (now, beats, place) => {
+    clock.beats = beats;
+    clip.video.currentTime = place;
+    player.draw(fakeCanvas(), grid, { now });
+    return clip.video.playbackRate;
+  };
+  at(0, 10, 0);
+  assert.equal(at(500, 11, 1), 2, 'in step: four seconds in four beats at 120');
+  assert.ok(at(1000, 12, 1.8) > 2, 'behind the beat, so a little faster');
+  assert.ok(at(1500, 13, 3.2) < 2, 'ahead of the beat, so a little slower');
+  clock.bpm = 60;
+  assert.equal(at(2000, 14, 0), 1, 'half the tempo, half the speed');
+  grid.layers[0].slots[0].opts = { beats: 8 };
+  player.retune(grid);
+  assert.equal(at(2500, 14, 0), 0.5);
+});
+
+test('a clip can go on from where it stopped, or begin anywhere', async () => {
+  const clips = [];
+  const load = async () => {
+    const c = fakeClip();
+    c.video.duration = 10;
+    clips.push(c);
+    return c;
+  };
+  const player = createClipPlayer({ load, random: () => 0.5 });
+  const grid = defaultClipGrid();
+  const play = async (slot, now) => {
+    await player.trigger(grid, 0, slot, now);
+    player.draw(fakeCanvas(), grid, { now });
+    return clips.at(-1).video;
+  };
+  grid.layers[0].slots[0] = { ...asset('a'), opts: { from: 'resume', in: 1, trigger: 'normal' } };
+  grid.layers[0].slots[1] = { ...asset('b'), opts: { from: 'random', in: 2, out: 6 } };
+  const first = await play(0, 0);
+  assert.equal(first.currentTime, 1);
+  first.currentTime = 7;
+  assert.ok(Math.abs((await play(1, 100)).currentTime - 3.9) < 1e-9);
+  const again = await play(0, 200);
+  assert.equal(again.currentTime, 7, 'goes on from where the other clip took over');
+  await play(0, 300);
+  assert.equal(again.currentTime, 1, 'tapped again: starts over');
+  again.currentTime = 9.95;
+  player.stop(0);
+  assert.equal((await play(0, 400)).currentTime, 1, 'stopped at its end: starts over');
 });
 
 test('a clip removed from its slot stops, and a missing clip is reported', async () => {

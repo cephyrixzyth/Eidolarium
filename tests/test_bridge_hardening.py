@@ -62,6 +62,50 @@ class OscListenerTests(unittest.TestCase):
         finally:
             hub.close()
 
+    def test_osc_patterns_reach_values_and_clips_but_never_buttons(self):
+        tree = bridge.build_tree({"actions": [{"id": "nextCue", "label": "Go"}]})
+        expand = lambda address: bridge.osc_expand(address, tree)
+        self.assertEqual(expand("/eidolarium/go"), ["/eidolarium/go"])
+        self.assertEqual(expand("/eidolarium/clip/*/stop"), ["/eidolarium/clip/%d/stop" % n for n in (1, 2, 3)])
+        self.assertEqual(expand("/eidolarium/macro/[1-3]"), ["/eidolarium/macro/%d" % n for n in (1, 2, 3)])
+        self.assertEqual(expand("/eidolarium/macro/[!1-6]"), ["/eidolarium/macro/7", "/eidolarium/macro/8"])
+        self.assertEqual(expand("/eidolarium/clip/{1,3}/?")[:2], ["/eidolarium/clip/1/1", "/eidolarium/clip/1/2"])
+        self.assertEqual(expand("/eidolarium/set/look.{hue,blur}"), ["/eidolarium/set/look.hue", "/eidolarium/set/look.blur"])
+        # A column launch and a slot share numbers: a star never means both.
+        self.assertEqual(expand("/eidolarium/clip/*/2"), ["/eidolarium/clip/%d/2" % n for n in (1, 2, 3)])
+        for address in ("/eidolarium/*", "/eidolarium/action/*", "/eidolarium/cue/*", "/*/macro/1", "/other/macro/*",
+                        "/eidolarium/macro/[9-1]", "/eidolarium/macro/[", "/eidolarium/macro/[]", "/eidolarium/macro/" + "*" * 40):
+            self.assertEqual(expand(address), [], address)
+
+    def test_osc_is_taken_only_from_the_senders_named(self):
+        self.assertEqual(bridge.osc_senders("10.0.0.5, 192.168.1.0/24 nope")[1], ["nope"])
+        hub = bridge.Hub(4863)
+        port = free_port()
+        try:
+            hub.configure({"osc": {"enabled": True, "port": port, "allow": "10.0.0.5, 192.168.1.0/24"}})
+            self.assertEqual(hub.osc["error"], "")
+            self.assertEqual([hub.osc_welcome(a) for a in ("127.0.0.1", "10.0.0.5", "192.168.1.77", "10.0.0.6")], [True, True, True, False])
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as out:
+                out.sendto(bridge.osc_message("/eidolarium/macro/*", 0.5), ("127.0.0.1", port))
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline and len(hub.commands) < 8:
+                    time.sleep(0.02)
+                self.assertEqual([c["index"] for _, c in hub.commands], list(range(8)))
+                hub.osc_welcome = lambda host: False
+                out.sendto(bridge.osc_message("/eidolarium/go", 1), ("127.0.0.1", port))
+                while time.monotonic() < deadline and "refused" not in hub.osc_log[-1]:
+                    time.sleep(0.02)
+            self.assertEqual(hub.osc_log[-1]["refused"], "127.0.0.1")
+            self.assertEqual(len(hub.commands), 8)
+            del hub.osc_welcome
+            hub.configure({"osc": {"enabled": True, "port": port, "allow": "desk"}})
+            self.assertIn("desk", hub.osc["error"])
+            self.assertFalse(hub.osc_welcome("10.0.0.5"), "a list with nothing usable in it lets nobody in")
+            hub.configure({"osc": {"enabled": True, "port": port}})
+            self.assertTrue(hub.osc_welcome("10.0.0.6"))
+        finally:
+            hub.close()
+
     def test_monitor_logs_matched_and_unmatched_messages(self):
         hub = bridge.Hub(4863)
         try:

@@ -257,10 +257,24 @@ Your words and pictures go to the service you chose, and its terms say what you 
 
 - **Trigger**: *Toggle* (tap again to stop, the default), *Normal* (tap again to start over) or *Piano* (plays while you hold the pointer down; a learned MIDI pad or key toggles it).
 - **Start**: as the grid's *Start* setting, or at once, next beat or next bar for this clip only.
+- **Begins at**: its in point, where it stopped the last time (tapping it again while it plays still starts it over), or anywhere.
+- **Length in beats**: stretches the clip, or the part between In and Out, to this many beats at any tempo. It follows tempo changes, and a looping clip is kept on the beat. 0 plays it at its own speed.
 - **Speed** from 0.1× to 4×, and **Fit**: fill (crop to cover), fit (show all), stretch, or original size.
 - **At the end**: loop, ping-pong (forwards then backwards; best with short clips), play once and hold the last frame, play once and stop, or play once and then the next filled slot on the layer.
 - **Opacity** (multiplied by the layer's) and **Blend** (the layer's or its own).
 - **In** and **Out** points in seconds trim the clip; *Set in here* and *Set out here* take the playing position. Out at 0 plays to the end.
+
+**Effects.** *Effects on this clip* and *Effects on layer N* under the settings each hold up to 12 effects, applied from top to bottom. Every setting can be moved by itself with **Move**, and every effect has its own amount and blend.
+
+| Group | Effects |
+| --- | --- |
+| Place and shape | Position, Mirror, Slide, Kaleidoscope, Wrap round (the picture as a disc, or a disc unwrapped), Shake |
+| Colour | Levels, Hue, Colour channels, Colorize, Two colours, Invert, Fewer colours, Dither, Colour split |
+| Cut out | Colour key (green or blue screen, or any strong colour), Brightness key, Dark to clear, Round mask, Picture mask |
+| Pattern and distortion | Edges, Raised lines, Dots, Triangles, Pixelate, Wave, Push by brightness |
+| Blur and time | Blur, Motion blur, Zoom blur, Trails, Frame blend, Only what moves, Slit scan, Time tiles |
+
+*Slit scan* shows one side of the picture later than the other, and *Time tiles* repeats the picture in a grid where each tile is later than the one before. Both keep 24 earlier pictures of the clip on the graphics card, about 50 MB for a 16:9 clip.
 
 The panel shows the playing time. Settings are saved with the show and apply at once to a playing clip.
 

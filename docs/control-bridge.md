@@ -95,7 +95,11 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 
 **OSCQuery:** while OSC is listening, the same port number also answers [OSCQuery](https://github.com/Vidvox/OSCQueryProposal) over TCP (for example `http://127.0.0.1:9000/`). TouchDesigner's OSCQuery components, Chataigne, Vezér, Open Stage Control and other OSCQuery clients can browse every `/eidolarium` address with its type, range, a description and the current value (scene, tempo, macros, cues by name, clip slots, audio levels, every action), instead of typing addresses. With the optional `zeroconf` Python package installed, the launcher also announces it on the network as `_oscjson._tcp` so those tools list Eidolarium on their own. **Connection status** shows the OSCQuery port when it is up.
 
-**Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /eidolarium address or a button value of 0.5 or less), or *not a /eidolarium address*. The same list is in `GET /api/info` as `osc.recent`.
+**Patterns:** one message can reach several addresses. `*` stands for any text, `?` for one character, `[1-3]` for one of a range, `[!1]` for anything else and `{look.hue,look.blur}` for one of a list, within one part of the address: `/eidolarium/clip/*/stop` stops every layer and `/eidolarium/macro/[1-4] 0` turns four macros down. Patterns work under `macro`, `param`, `set`, `raw` and `clip`. Buttons, cues and actions need their full address, so a stray star can't press them all.
+
+**Take OSC only from** limits who can send, by IP address: `192.168.1.20, 192.168.1.21`, or `192.168.1.0/24` for a whole network. This computer is always allowed. Leave it blank to take OSC from anybody on the network. OSC has no password and a sender's address can be faked, so this keeps out mistakes, not attackers.
+
+**Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /eidolarium address or a button value of 0.5 or less), *not a /eidolarium address*, or that the sender is not allowed. The same list is in `GET /api/info` as `osc.recent`.
 
 | Address | What it does |
 | --- | --- |

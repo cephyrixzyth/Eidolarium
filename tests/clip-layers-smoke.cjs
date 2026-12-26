@@ -137,6 +137,12 @@ async function test() {
     await panel.locator('#clip-opt-fit').selectOption('fit');
     await panel.locator('#clip-opt-speed').fill('1.5');
     await panel.locator('#clip-opt-speed').press('Enter');
+    await panel.locator('#clip-opt-from').selectOption('resume');
+    await panel.locator('#clip-opt-beats').fill('8');
+    await panel.locator('#clip-opt-beats').press('Enter');
+    await p.waitForFunction(() => document.getElementById('clip-opt-speed').disabled);
+    await panel.locator('#clip-opt-beats').fill('0');
+    await panel.locator('#clip-opt-beats').press('Enter');
     await panel.locator('#clip-1-1').click();
     await panel.locator('#clip-1-1.playing').waitFor();
     await p.waitForFunction(() => /\d+:\d/.test(document.getElementById('clip-time')?.textContent || ''));
@@ -146,7 +152,7 @@ async function test() {
     await panel.locator('#clip-stop-all').click();
     await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.show.v1'))?.clipGrid?.layers[0].slots[0]?.opts?.fit === 'fit');
     const opts = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.show.v1')).clipGrid.layers[0].slots[0].opts);
-    assert.deepEqual(opts, { trigger: 'normal', speed: 1.5, fit: 'fit' });
+    assert.deepEqual(opts, { trigger: 'normal', speed: 1.5, from: 'resume', fit: 'fit' });
 
     // Picture-in-picture: a quarter-size box in the top left corner.
     await panel.locator('input[aria-label="Layer 1 opacity"]').fill('1');

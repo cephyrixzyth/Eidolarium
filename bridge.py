@@ -325,6 +325,78 @@ def osc_arg_text(value):
     return text if len(text) <= 40 else text[:39] + "…"
 
 
+# Address families a pattern may reach. Buttons and actions are left out: one stray
+# "*" must not press Go, Blackout and everything else at once.
+OSC_PATTERN_FAMILIES = ("macro", "param", "set", "raw", "clip")
+MAX_OSC_MATCHES = 256
+
+
+def osc_pattern(part):
+    """One part of an OSC address pattern (* ? [a-c] [!a] {one,two}) as a regex, or None."""
+    # More stars than this say nothing new and could make matching very slow.
+    if part.count("*") > 3 or len(part) > 60:
+        return None
+    out, i = "", 0
+    while i < len(part):
+        c = part[i]
+        close = part.find({"[": "]", "{": "}"}.get(c, "\0"), i + 1)
+        if c == "*":
+            out += ".*"
+        elif c == "?":
+            out += "."
+        elif c == "[" and close > 0:
+            inside = part[i + 1:close]
+            negate = inside.startswith("!")
+            body = "".join(ch if ch == "-" else re.escape(ch) for ch in inside[negate:])
+            if not body:
+                return None
+            out += "[" + ("^" if negate else "") + body + "]"
+            i = close
+        elif c == "{" and close > 0:
+            out += "(?:" + "|".join(re.escape(word) for word in part[i + 1:close].split(",")) + ")"
+            i = close
+        elif c in "[]{}":
+            return None
+        else:
+            out += re.escape(c)
+        i += 1
+    try:
+        return re.compile(out, re.DOTALL)
+    except re.error:
+        return None  # A range the wrong way round, such as [9-1].
+
+
+def osc_expand(address, tree):
+    """The addresses an OSC pattern stands for. An address without a pattern stands for itself."""
+    if not any(c in address for c in "*?[{"):
+        return [address]
+    parts = [p for p in address.split("/") if p]
+    if len(parts) < 3 or parts[0] not in ("eidolarium", legacy.OLD_OSC_ROOT) or parts[1] not in OSC_PATTERN_FAMILIES:
+        return []
+    found = [("/eidolarium/" + parts[1], (tree["CONTENTS"]["eidolarium"]["CONTENTS"].get(parts[1]) or {}))]
+    for part in parts[2:]:
+        test = osc_pattern(part)
+        if test is None:
+            return []
+        # "column" launches every layer, so it is reached only by its own name.
+        found = [(path + "/" + name, node) for path, parent in found for name, node in parent.get("CONTENTS", {}).items()
+                 if test.fullmatch(name) and (name != "column" or part == name)]
+    return [path for path, node in found if "TYPE" in node][:MAX_OSC_MATCHES]
+
+
+def osc_senders(text):
+    """The networks named in "Take OSC only from", and what in it is not an address."""
+    allowed, wrong = [], []
+    for item in re.split(r"[,\s]+", text if isinstance(text, str) else ""):
+        if not item:
+            continue
+        try:
+            allowed.append(ipaddress.ip_network(item, strict=False))
+        except ValueError:
+            wrong.append(item)
+    return allowed, wrong
+
+
 def osc_to_command(address, args):
     """Map an OSC address to a studio command. Buttons fire on values above 0.5."""
     parts = [p for p in address.split("/") if p]
@@ -687,6 +759,7 @@ class Hub:
         self.accounts = None
         self.failures = {}
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
+        self.osc_allow, self.osc_allowed, self.osc_wrong = "", [], ""  # "Take OSC only from", as typed and as networks.
         self.remote = {"enabled": False, "port": 4864, "secure": False, "error": "", "addresses": []}
         self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "hueClientKey": "", "hueArea": "", "error": "", "frames": 0}
         self.dmx_lock = threading.Lock()
@@ -1016,7 +1089,16 @@ class Hub:
                 "outHost": osc.get("outHost") if valid_host(osc.get("outHost") or "x") else "",
                 "outPort": osc.get("outPort") if isinstance(osc.get("outPort"), int) and 1 <= osc.get("outPort") <= 65535 else 9001,
             }
+            allow = osc.get("allow")
+            allow = allow.strip()[:400] if isinstance(allow, str) else ""
             restart = want["enabled"] != self.osc["enabled"] or want["port"] != self.osc["port"]
+            # No restart for this one: the port would still be taken by the listener being closed.
+            fresh = allow != self.osc_allow
+            self.osc_allowed, wrong = osc_senders(allow)
+            self.osc_wrong = "Not an IP address in \u201cTake OSC only from\u201d: %s." % ", ".join(wrong)[:120] if wrong else ""
+            self.osc_allow = allow
+            if fresh and not restart and self.osc_sock:
+                self.osc["error"] = self.osc_wrong
             self.osc.update(want)
             if restart:
                 self.restart_osc()
@@ -1161,6 +1243,7 @@ class Hub:
         except OSError as exc:
             self.osc["error"] = "Cannot listen for OSC on port %d (%s)." % (self.osc["port"], exc.strerror or exc)
             return
+        self.osc["error"] = self.osc_wrong
         self.osc_sock = sock
         self.osc_thread = threading.Thread(target=self._osc_loop, args=(sock,), daemon=True)
         self.osc_thread.start()
@@ -1173,22 +1256,35 @@ class Hub:
     def _osc_loop(self, sock):
         while self.osc_sock is sock:
             try:
-                data, _ = sock.recvfrom(65535)
+                data, sender = sock.recvfrom(65535)
             except OSError:
                 return
             try:
+                welcome = self.osc_welcome(sender[0])
                 for address, args in osc_parse(data):
-                    cmd = osc_to_command(address, args)
-                    self.log_osc(address, args, cmd)
+                    if not welcome:
+                        self.log_osc(address, args, None, refused=sender[0])
+                        continue
+                    commands = [osc_to_command(a, args) for a in osc_expand(address, build_tree(self.state))] if any(c in address for c in "*?[{") \
+                        else [osc_to_command(address, args)]
+                    commands = [c for c in commands if c]
+                    self.log_osc(address, args, commands[0] if commands else None)
                     self.live_data.heard_osc(address, args)
-                    if cmd:
+                    for cmd in commands:
                         self.osc_received += 1
                         self.push(cmd, "osc")
             except Exception:
                 # One malformed packet must never end the listener for the rest of the show.
                 continue
 
-    def log_osc(self, address, args, cmd):
+    def osc_welcome(self, host):
+        """Whether to listen to this sender. This computer always counts."""
+        if not self.osc_allow:
+            return True
+        sender = ipaddress.ip_address(host)
+        return sender.is_loopback or any(sender in network for network in self.osc_allowed)
+
+    def log_osc(self, address, args, cmd, refused=None):
         self.osc_seq += 1
         self.osc_log.append({
             "seq": self.osc_seq,
@@ -1196,6 +1292,7 @@ class Hub:
             "address": str(address)[:120],
             "args": [osc_arg_text(a) for a in list(args)[:4]],
             "command": cmd.get("type") if cmd else None,
+            **({"refused": refused} if refused else {}),
         })
 
     def restart_remote(self):

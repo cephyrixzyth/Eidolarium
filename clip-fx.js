@@ -41,7 +41,65 @@ export const CLIP_FX = {
   blur: { label: 'Blur', params: { amount: slider('Amount', 0.2, 0, 1) } },
   trails: { label: 'Trails', params: { feedback: slider('Length', 0.9, 0, 0.99) } },
   frameblend: { label: 'Frame blend', params: { amount: slider('Amount', 0.5, 0, 0.99) } },
+  colourkey: {
+    label: 'Colour key',
+    params: {
+      color: colour('Remove', '#00ff00'),
+      range: slider('Range', 0.25, 0, 1),
+      soft: slider('Soft edge', 0.1, 0, 1),
+      spill: toggle('Take its tint off the rest', true),
+    },
+  },
+  lumakey: {
+    label: 'Brightness key',
+    params: { low: slider('Keep from', 0.2, 0, 1), high: slider('Keep up to', 1, 0, 1), soft: slider('Soft edge', 0.1, 0, 1) },
+  },
+  invert: { label: 'Invert', params: {} },
+  duotone: {
+    label: 'Two colours',
+    params: { dark: colour('Dark parts', '#1b0b3b'), light: colour('Bright parts', '#ffcf6b'), middle: slider('Balance', 0.5, 0.05, 0.95) },
+  },
+  posterize: { label: 'Fewer colours', params: { steps: slider('Steps', 4, 2, 16, 1) } },
+  dither: {
+    label: 'Dither',
+    params: { steps: slider('Steps', 2, 2, 8, 1), size: slider('Dot size', 0.004, 0.001, 0.05, 0.001), grey: toggle('Black and white') },
+  },
+  pixelate: { label: 'Pixelate', params: { size: slider('Size', 0.03, 0.002, 0.5, 0.001) } },
+  split: { label: 'Colour split', params: { amount: slider('Amount', 0.02, 0, 0.3, 0.005), angle: slider('Angle °', 0, -180, 180, 1) } },
+  wave: {
+    label: 'Wave',
+    params: {
+      amount: slider('Amount', 0.03, 0, 0.5, 0.005),
+      waves: slider('Waves', 4, 0.5, 40, 0.5),
+      speed: slider('Speed', 0.5, -4, 4, 0.05),
+      upright: toggle('Up and down'),
+    },
+  },
+  displace: { label: 'Push by brightness', params: { amount: slider('Amount', 0.1, -1, 1), angle: slider('Angle °', 90, -180, 180, 1) } },
+  polar: { label: 'Wrap round', params: { turn: slider('Turn', 0, 0, 1), back: toggle('Unwrap instead') } },
+  kaleido: { label: 'Kaleidoscope', params: { parts: slider('Parts', 6, 2, 24, 1), turn: slider('Turn', 0, 0, 1) } },
+  shake: { label: 'Shake', params: { amount: slider('Amount', 0.03, 0, 0.3, 0.005), speed: slider('Per second', 12, 0.5, 30, 0.5) } },
+  dirblur: { label: 'Motion blur', params: { amount: slider('Amount', 0.2, 0, 1), angle: slider('Angle °', 0, -180, 180, 1) } },
+  zoomblur: { label: 'Zoom blur', params: { amount: slider('Amount', 0.3, 0, 1) } },
+  ridges: {
+    label: 'Raised lines',
+    params: { lines: slider('Lines', 48, 8, 160, 1), height: slider('Height', 0.12, 0, 0.4), width: slider('Line width', 0.25, 0.05, 1) },
+  },
+  motion: { label: 'Only what moves', params: { amount: slider('Strength', 0.4, 0, 1) } },
+  slitscan: {
+    label: 'Slit scan',
+    params: { seconds: slider('Seconds', 1, 0.1, 6, 0.1), across: toggle('Left to right'), reverse: toggle('From the other side') },
+  },
+  timetiles: { label: 'Time tiles', params: { seconds: slider('Seconds', 1, 0.1, 6, 0.1), tiles: slider('Tiles each way', 3, 2, 8, 1) } },
 };
+// The effects menu, in groups.
+export const FX_GROUPS = [
+  ['Place and shape', ['transform', 'mirror', 'slide', 'kaleido', 'polar', 'shake']],
+  ['Colour', ['levels', 'hue', 'channels', 'colorize', 'duotone', 'invert', 'posterize', 'dither', 'split']],
+  ['Cut out', ['colourkey', 'lumakey', 'automask', 'roundmask', 'mask']],
+  ['Pattern and distortion', ['edges', 'ridges', 'polkadot', 'triangles', 'pixelate', 'wave', 'displace']],
+  ['Blur and time', ['blur', 'dirblur', 'zoomblur', 'trails', 'frameblend', 'motion', 'slitscan', 'timetiles']],
+];
 export const FX_BLENDS = [
   ['normal', 'Normal'],
   ['add', 'Add'],
@@ -109,6 +167,9 @@ export function fxValue(fx, name, t = 0) {
   return a.from + (a.to - a.from) * phase;
 }
 
+// Pictures kept for the effects that look back in time, and their longest side.
+const PAST_FRAMES = 24;
+const PAST_SIDE = 960;
 const VERTEX = `#version 300 es
 in vec2 pos;
 out vec2 uv;
@@ -139,6 +200,15 @@ void main() {
   else if (blending == 3) color = max(o, c * mixing);
   else color = mix(o, c, mixing);
 }`;
+// The kept pictures of a clip, and the picture as it was some seconds ago.
+const PAST = `uniform highp sampler2DArray past;
+  vec4 kept(vec2 p, float back) { return texture(past, vec3(p, mod(b.x - back + ${PAST_FRAMES}.0, ${PAST_FRAMES}.0))); }
+  vec4 before(vec2 p, float age) {
+    if (age < a.y) return mix(texture(src, p), kept(p, 0.0), age / a.y);
+    float back = clamp((age - a.y) / a.z, 0.0, a.w - 1.0);
+    float whole = floor(back);
+    return mix(kept(p, whole), kept(p, min(whole + 1.0, a.w - 1.0)), back - whole);
+  }`;
 const BODIES = {
   copy: 'vec4 fx(vec2 p) { return texture(src, p); }',
   flip: 'vec4 fx(vec2 p) { return texture(src, vec2(p.x, 1.0 - p.y)); }',
@@ -229,6 +299,133 @@ const BODIES = {
   }`,
   trails: 'vec4 fx(vec2 p) { return max(texture(src, p), texture(other, p) * a.x); }',
   frameblend: 'vec4 fx(vec2 p) { return mix(texture(src, p), texture(other, p), a.x); }',
+  // How much of the key's own tint a colour has, less what it has of others, so light and
+  // dark parts of a green screen go alike and greys always stay. b: soft edge, tint removal.
+  colourkey: `vec2 tint(vec3 c) { return vec2(-0.169 * c.r - 0.331 * c.g + 0.5 * c.b, 0.5 * c.r - 0.419 * c.g - 0.081 * c.b); }
+  vec4 fx(vec2 p) {
+    vec4 c = straight(texture(src, p));
+    vec2 key = tint(a.rgb), own = tint(c.rgb);
+    float strong = length(key);
+    if (strong < 0.02) return premul(c.rgb, c.a);
+    vec2 way = key / strong;
+    float with = dot(own, way), beside = abs(own.x * way.y - own.y * way.x);
+    float cut = 0.2 * strong * (1.0 - a.a) + 0.002;
+    float keep = 1.0 - smoothstep(max(0.0, cut - b.x * strong), cut, with - beside / (0.3 + 2.5 * a.a));
+    if (b.y > 0.5) {
+      own -= way * max(with, 0.0);
+      float y = luma(c.rgb);
+      c.rgb = vec3(y + 1.402 * own.y, y - 0.344 * own.x - 0.714 * own.y, y + 1.772 * own.x);
+    }
+    return premul(c.rgb, c.a * keep);
+  }`,
+  lumakey: `vec4 fx(vec2 p) {
+    vec4 c = texture(src, p);
+    float y = luma(straight(c).rgb), s = a.z + 0.001;
+    return c * smoothstep(a.x - s, a.x, y) * (1.0 - smoothstep(a.y, a.y + s, y));
+  }`,
+  invert: 'vec4 fx(vec2 p) { vec4 c = texture(src, p); return vec4(c.a - c.rgb, c.a); }',
+  duotone: `vec4 fx(vec2 p) {
+    vec4 c = straight(texture(src, p));
+    return premul(mix(a.rgb, b.rgb, pow(clamp(luma(c.rgb), 0.0, 1.0), a.a)), c.a);
+  }`,
+  posterize: `vec4 fx(vec2 p) {
+    vec4 c = straight(texture(src, p));
+    return premul(min(floor(c.rgb * a.x), a.x - 1.0) / (a.x - 1.0), c.a);
+  }`,
+  dither: `vec4 fx(vec2 p) {
+    vec2 cell = vec2(a.y, a.y * size.x / size.y);
+    ivec2 at = ivec2(floor(p / cell));
+    vec4 c = straight(texture(src, clamp((vec2(at) + 0.5) * cell, 0.0, 1.0)));
+    int x = at.x & 3, y = at.y & 3, v = 0;
+    for (int bit = 0; bit < 2; bit++) {
+      int bx = (x >> bit) & 1, by = (y >> bit) & 1;
+      v |= (((bx ^ by) << 1) | by) << (2 * (1 - bit));
+    }
+    if (a.z > 0.5) c.rgb = vec3(luma(c.rgb));
+    return premul(floor(c.rgb * (a.x - 1.0) + (float(v) + 0.5) / 16.0) / (a.x - 1.0), c.a);
+  }`,
+  pixelate: `vec4 fx(vec2 p) {
+    vec2 cell = vec2(a.x, a.x * size.x / size.y);
+    vec2 corner = floor(p / cell);
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 16; i++) sum += texture(src, min((corner + (vec2(i % 4, i / 4) + 0.5) * 0.25) * cell, 1.0));
+    return sum / 16.0;
+  }`,
+  split: `vec4 fx(vec2 p) {
+    vec4 r = texture(src, p - a.xy), g = texture(src, p), l = texture(src, p + a.xy);
+    return vec4(r.r, g.g, l.b, max(g.a, max(r.a, l.a)));
+  }`,
+  // a: amount, waves, phase, up and down.
+  wave: `vec4 fx(vec2 p) {
+    float s = a.x * sin(6.28318 * ((a.w > 0.5 ? p.x : p.y) * a.y + a.z));
+    p += a.w > 0.5 ? vec2(0.0, s) : vec2(s, 0.0);
+    return p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0 ? vec4(0.0) : texture(src, p);
+  }`,
+  displace: 'vec4 fx(vec2 p) { return texture(src, clamp(p + a.xy * luma(texture(src, p).rgb), 0.0, 1.0)); }',
+  polar: `vec4 fx(vec2 p) {
+    vec2 square = vec2(size.x / size.y, 1.0);
+    if (a.y > 0.5) {
+      float turn = (p.x + a.x) * 6.28318;
+      return texture(src, 0.5 + vec2(sin(turn), -cos(turn)) * (1.0 - p.y) * 0.5 / square);
+    }
+    vec2 q = (p - 0.5) * square;
+    float r = length(q) * 2.0;
+    // The two ends of the picture meet at the top: no mipmaps, so no seam.
+    return r > 1.0 ? vec4(0.0) : texture(src, vec2(fract(atan(q.x, -q.y) / 6.28318 + a.x), 1.0 - r));
+  }`,
+  kaleido: `vec4 fx(vec2 p) {
+    vec2 square = vec2(size.x / size.y, 1.0);
+    vec2 q = (p - 0.5) * square;
+    float part = 6.28318 / a.x, turn = a.y * 6.28318;
+    float at = abs(mod(atan(q.y, q.x) + turn, part) - part * 0.5);
+    q = vec2(cos(at), sin(at)) * length(q) / square + 0.5;
+    return texture(src, 1.0 - abs(1.0 - mod(q, 2.0)));
+  }`,
+  // a: offset. Drawn a little larger, so its edges stay outside the frame.
+  shake: 'vec4 fx(vec2 p) { return texture(src, (p - 0.5) * (1.0 - 2.0 * a.z) + 0.5 + a.xy); }',
+  dirblur: `vec4 fx(vec2 p) {
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 32; i++) sum += texture(src, p + a.xy * ((float(i) + 0.5) / 32.0 - 0.5));
+    return sum / 32.0;
+  }`,
+  zoomblur: `vec4 fx(vec2 p) {
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 32; i++) sum += texture(src, 0.5 + (p - 0.5) * (1.0 - a.x * (float(i) + 0.5) / 32.0));
+    return sum / 32.0;
+  }`,
+  // Each line is lifted by the brightness on it; the nearest line in front hides the rest.
+  ridges: `vec4 fx(vec2 p) {
+    float gap = 1.0 / a.x;
+    float first = floor((p.y + a.y) / gap);
+    for (int i = 0; i < 68; i++) {
+      float y = (first - float(i) + 0.5) * gap;
+      if (y < p.y - gap || y < 0.0) break;
+      if (y > 1.0) continue;
+      vec4 c = texture(src, vec2(p.x, y));
+      float top = y - luma(c.rgb) * a.y;
+      float away = abs(p.y - top) / (gap * a.z * 0.5);
+      if (away < 1.0) return c * smoothstep(1.0, 0.6, away);
+      if (p.y > top) return vec4(0.0, 0.0, 0.0, c.a);
+    }
+    return vec4(0.0);
+  }`,
+  motion: `vec4 fx(vec2 p) {
+    vec4 c = texture(src, p);
+    vec3 d = abs(c.rgb - texture(other, p).rgb);
+    return c * clamp((max(d.r, max(d.g, d.b)) - 0.04) * a.x, 0.0, 1.0);
+  }`,
+  // a: seconds, age of the newest kept picture, seconds between pictures, how many there are.
+  // b: which one is newest, then the effect's own settings.
+  slitscan: `${PAST}
+  vec4 fx(vec2 p) {
+    float s = b.y > 0.5 ? p.x : p.y;
+    return before(p, (b.z > 0.5 ? 1.0 - s : s) * a.x);
+  }`,
+  timetiles: `${PAST}
+  vec4 fx(vec2 p) {
+    vec2 at = min(floor(p * b.y), b.y - 1.0);
+    return before(fract(p * b.y), (at.y * b.y + at.x) / (b.y * b.y - 1.0) * a.x);
+  }`,
   // A layer used as a mask: b places the masked picture's box in the frame, a.x is the strength.
   masklayer: `vec4 fx(vec2 p) {
     return texture(src, p) * mix(1.0, luma(texture(other, b.xy + p * b.zw).rgb), a.x);
@@ -238,6 +435,9 @@ const BODIES = {
   grey: 'vec4 fx(vec2 p) { return vec4(vec3(luma(texture(src, p).rgb)), 1.0); }',
 };
 const FEEDBACK = { trails: 'feedback', frameblend: 'amount' };
+const LOOKS_BACK = new Set(['slitscan', 'timetiles']);
+// A distance across the frame in a direction: 0° is right, 90° is down.
+const along = (amount, degrees) => [amount * Math.cos((degrees * Math.PI) / 180), amount * Math.sin((degrees * Math.PI) / 180)];
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 // The shader's numbers for one effect at time t. dt keeps feedback the same at any frame rate.
 export function fxUniforms(fx, t = 0, dt = 1 / 60) {
@@ -273,9 +473,56 @@ export function fxUniforms(fx, t = 0, dt = 1 / 60) {
     case 'trails':
     case 'frameblend':
       return [perFrame(v(FEEDBACK[fx.type])), 0, 0, 0];
+    case 'colourkey':
+      return [...rgb(v('color')), v('range')];
+    case 'lumakey':
+      return [v('low'), v('high'), v('soft'), 0];
+    case 'duotone':
+      return [...rgb(v('dark')), Math.log(0.5) / Math.log(1 - v('middle'))];
+    case 'posterize':
+      return [Math.round(v('steps')), 0, 0, 0];
+    case 'dither':
+      return [Math.round(v('steps')), v('size'), on('grey'), 0];
+    case 'pixelate':
+      return [v('size'), 0, 0, 0];
+    case 'split':
+      return [...along(v('amount'), v('angle')), 0, 0];
+    case 'wave':
+      return [v('amount'), v('waves'), (t * v('speed')) % 1, on('upright')];
+    case 'displace':
+      return [...along(v('amount'), v('angle')), 0, 0];
+    case 'polar':
+      return [v('turn'), on('back'), 0, 0];
+    case 'kaleido':
+      return [Math.round(v('parts')), v('turn'), 0, 0];
+    case 'shake': {
+      const size = v('amount');
+      const jolt = Math.floor(t * v('speed'));
+      const at = (n) => ((Math.abs(Math.sin((jolt + 1) * n) * 43758.5453) % 1) * 2 - 1) * size;
+      return [at(12.9898), at(78.233), size, 0];
+    }
+    case 'dirblur':
+      return [...along(v('amount') * 0.5, v('angle')), 0, 0];
+    case 'zoomblur':
+      return [v('amount') * 0.8, 0, 0, 0];
+    case 'ridges':
+      return [Math.round(v('lines')), v('height'), v('width'), 0];
+    case 'motion':
+      return [1 + v('amount') * 24, 0, 0, 0];
     default:
       return [0, 0, 0, 0];
   }
+}
+
+// The second set of numbers, for the effects that need more than four.
+export function fxMore(fx, t = 0) {
+  const v = (name) => fxValue(fx, name, t);
+  const on = (name) => (v(name) ? 1 : 0);
+  if (fx.type === 'colourkey') return [v('soft') * 0.4, on('spill'), 0, 0];
+  if (fx.type === 'duotone') return [...rgb(v('light')), 0];
+  if (fx.type === 'slitscan') return [0, on('across'), on('reverse'), 0];
+  if (fx.type === 'timetiles') return [0, Math.round(v('tiles')), 0, 0];
+  return [0, 0, 0, 0];
 }
 
 // Draws clips with their effects. picture() makes one layer's picture, masked() applies a
@@ -328,9 +575,10 @@ export function createClipFx({ onImage = () => {} } = {}) {
     gl.linkProgram(shader);
     gl.useProgram(shader);
     const at = {};
-    for (const n of ['src', 'other', 'size', 'a', 'b', 'mixing', 'blending']) at[n] = gl.getUniformLocation(shader, n);
+    for (const n of ['src', 'other', 'past', 'size', 'a', 'b', 'mixing', 'blending']) at[n] = gl.getUniformLocation(shader, n);
     gl.uniform1i(at.src, 0);
     gl.uniform1i(at.other, 1);
+    gl.uniform1i(at.past, 2);
     return (programs[name] = { shader, at });
   }
   function texture() {
@@ -363,13 +611,17 @@ export function createClipFx({ onImage = () => {} } = {}) {
     gl.deleteTexture(t.tex);
     gl.deleteFramebuffer(t.fbo);
   }
-  function pass(name, src, to, { a = [0, 0, 0, 0], b = [0, 0, 0, 0], other = null, mix = 1, blend = -1 } = {}) {
+  function pass(name, src, to, { a = [0, 0, 0, 0], b = [0, 0, 0, 0], other = null, past = null, mix = 1, blend = -1 } = {}) {
     const p = program(name);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to?.fbo || null);
     const w = to?.w || surface.width,
       h = to?.h || surface.height;
     gl.viewport(0, 0, w, h);
     gl.useProgram(p.shader);
+    if (past) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, past);
+    }
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, other || src);
     gl.activeTexture(gl.TEXTURE0);
@@ -380,6 +632,37 @@ export function createClipFx({ onImage = () => {} } = {}) {
     gl.uniform1f(p.at.mixing, mix);
     gl.uniform1i(p.at.blending, blend);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  // The last pictures of a clip, spread over the seconds an effect looks back.
+  function createPast(w, h) {
+    const k = Math.min(1, PAST_SIDE / Math.max(w, h));
+    const past = { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)), tex: gl.createTexture(), fbo: gl.createFramebuffer(), newest: 0, count: 0, age: 0 };
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, past.tex);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, past.w, past.h, PAST_FRAMES);
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ])
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, value);
+    return past;
+  }
+  function keepPast(past, src, dt, every) {
+    past.age += dt;
+    if (past.count && past.age < every) return;
+    past.newest = (past.newest + 1) % PAST_FRAMES;
+    past.count = Math.min(PAST_FRAMES, past.count + 1);
+    past.age = 0;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, past.fbo);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, past.tex, 0, past.newest);
+    pass('copy', src, past);
+  }
+  // Lets go of what an effect remembered between frames.
+  function forget({ target, past }) {
+    drop(target);
+    if (past) free(past);
   }
   function upload(tex, source) {
     gl.activeTexture(gl.TEXTURE0);
@@ -442,7 +725,8 @@ export function createClipFx({ onImage = () => {} } = {}) {
         if (!place) return pass('transform', layer.video, current, at);
         return step('transform', at, W, H);
       }
-      const a = fxUniforms(f, t, dt);
+      const a = fxUniforms(f, t, dt),
+        b = fxMore(f, t);
       if (f.type === 'blur') {
         const r = fxValue(f, 'amount', t) * 0.12 * current.h;
         const before = current;
@@ -465,20 +749,46 @@ export function createClipFx({ onImage = () => {} } = {}) {
         if (other) step('mask', { a, other, mix, blend });
         return;
       }
+      if (LOOKS_BACK.has(f.type)) {
+        let old = layer.history.get(id);
+        const shape = current.w + 'x' + current.h;
+        if (old && (old.type !== f.type || old.shape !== shape)) forget(old), (old = null);
+        if (!old) layer.history.set(id, (old = { type: f.type, shape, past: createPast(current.w, current.h) }));
+        kept.add(id);
+        const { past } = old,
+          seconds = fxValue(f, 'seconds', t),
+          every = seconds / (PAST_FRAMES - 1);
+        keepPast(past, current.tex, dt, every);
+        return step(f.type, { a: [seconds, past.age, every, past.count], b: [past.newest, ...b.slice(1)], past: past.tex, mix, blend });
+      }
+      if (f.type === 'motion') {
+        const old = layer.history.get(id);
+        const same = old && old.type === f.type && old.target.w === current.w && old.target.h === current.h;
+        const seen = take(current.w, current.h);
+        pass('copy', current.tex, seen);
+        step('motion', { a, other: (same ? old.target : seen).tex, mix, blend });
+        // Paused, the picture before stays the one before.
+        const keep = same && !dt ? old.target : seen;
+        if (keep !== seen) drop(seen);
+        else if (old) forget(old);
+        layer.history.set(id, { type: f.type, target: keep });
+        kept.add(id);
+        return;
+      }
       if (FEEDBACK[f.type]) {
         const old = layer.history.get(id);
         const same = old && old.type === f.type && old.target.w === current.w && old.target.h === current.h;
         // The effect's own output is what the next frame fades from.
         const out = take(current.w, current.h);
         pass(f.type, current.tex, out, { a: same ? a : [0, 0, 0, 0], other: same ? old.target.tex : null });
-        if (old) drop(old.target);
+        if (old) forget(old);
         layer.history.set(id, { type: f.type, target: out });
         kept.add(id);
         return step('second', { other: out.tex, mix, blend });
       }
-      step(f.type, { a, mix, blend });
+      step(f.type, { a, b, mix, blend });
     });
-    for (const [id, old] of layer.history) if (!kept.has(id)) drop(old.target), layer.history.delete(id);
+    for (const [id, old] of layer.history) if (!kept.has(id)) forget(old), layer.history.delete(id);
     return current;
   }
   // A mask layer's picture darkens another picture. box: that picture's place in the mask's frame, 0 to 1.
@@ -509,7 +819,7 @@ export function createClipFx({ onImage = () => {} } = {}) {
     const layer = layers.get(key);
     if (!layer) return;
     gl.deleteTexture(layer.video);
-    for (const { target } of layer.history.values()) drop(target);
+    for (const old of layer.history.values()) forget(old);
     layers.delete(key);
     if (!layers.size) {
       for (const tex of images.values()) if (tex) gl.deleteTexture(tex);

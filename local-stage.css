@@ -751,6 +751,9 @@ html.ls-presenting body {
 .perf-map-shape input[type='text'] {
   width: 120px;
 }
+.perf-panel select.perf-knob {
+  width: auto;
+}
 .perf-map-shape .invalid {
   outline: 1px solid #e05a5a;
 }

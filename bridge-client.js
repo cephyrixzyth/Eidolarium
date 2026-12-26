@@ -18,6 +18,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
       port: v['bridge.oscPort'],
       outHost: v['bridge.oscOutHost'],
       outPort: v['bridge.oscOutPort'],
+      allow: v['bridge.oscAllow'] || '',
     },
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'], secure: !!v['bridge.remoteSecure'] },
     pin: v['bridge.pin'],
