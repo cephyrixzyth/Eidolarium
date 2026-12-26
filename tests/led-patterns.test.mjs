@@ -145,3 +145,11 @@ test('Arduino pins follow the channels with their numbers', () => {
   assert.deepEqual([...firmataFrame(next, levels)], [0xf5, 4, 0]);
   assert.equal(firmataFrame(next, next).length, 0);
 });
+
+test('across the lights, a ring is lit by where its pixels are', () => {
+  const ring = strip({ layout: 'ring', x: 0.5, y: 0.5, x2: 0.75, y2: 0.5 });
+  const dark = [[[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]];
+  // A meter from the left at 0.4 reaches only the leftmost pixel, the third.
+  const out = applyPatterns([ring], dark, [layer({ pattern: 'meter', spread: 'x' })], { level: 0.4 });
+  assert.deepEqual(out[0].map((c) => c[0]), [0, 0, 255, 0]);
+});

@@ -7,6 +7,8 @@ const STORE = 'clips';
 // fit in localStorage), so the two can share one database connection.
 const SNAPSHOTS = 'snapshots';
 const DB_VERSION = 2;
+// How a QuickTime file starts. MP4 files have another brand after ftyp.
+const QUICKTIME = /^(ftypqt |moov|mdat|wide|free|skip|pnot)/;
 const cache = new Map();
 const events = new EventTarget();
 const referenceSources = new Set();
@@ -399,8 +401,21 @@ function keep(hash, value) {
   cache.set(hash, value);
   if (cache.size > 3) cache.delete(cache.keys().next().value);
 }
+/** Calls handler({ detail: { name, done, all } }) while a clip is being converted. */
+export function onClipConverting(handler) {
+  events.addEventListener('converting', handler);
+  return () => events.removeEventListener('converting', handler);
+}
 export async function storeClip(file, expectedHash, options = {}) {
   if (!file || !file.size) throw new Error('Choose a local video clip.');
+  // HAP and other QuickTime video from VJ clip packs. A clip asked for by its
+  // fingerprint is the converted one already.
+  if (!expectedHash && QUICKTIME.test(String.fromCharCode(...new Uint8Array(await file.slice(4, 12).arrayBuffer())))) {
+    const { hapToClip } = await import('./hap-video.js');
+    const name = file.name || 'Video';
+    const clip = await hapToClip(file, (done, all) => events.dispatchEvent(new CustomEvent('converting', { detail: { name, done, all } })));
+    if (clip) return storeClip(clip, undefined, options);
+  }
   const hash = await clipDigest(file);
   if (expectedHash && hash !== expectedHash)
     throw new Error(

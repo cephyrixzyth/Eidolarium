@@ -46,6 +46,50 @@ export const TAKEOVERS = [
   ['pickup', 'Pick up'],
 ];
 
+// What a MIDI knob sends. Endless knobs send how far they turned, in one of three ways.
+export const KNOBS = [
+  ['', 'Normal, 0 to 127'],
+  ['fine', 'Fine, 14-bit (CC pair)'],
+  ['twos', 'Endless: 1 up, 127 down'],
+  ['sign', 'Endless: 1 up, 65 down'],
+  ['offset', 'Endless: 65 up, 63 down'],
+];
+const CC = /^cc:\d+:(\d+)$/;
+export const isEndless = (b) => ['twos', 'sign', 'offset'].includes(b.knob);
+// Steps an endless knob turned: up is positive.
+export function knobSteps(knob, value) {
+  if (knob === 'offset') return value - 64;
+  if (value === 0 || value === 64) return knob === 'twos' && value ? -64 : 0;
+  if (value < 64) return value;
+  return knob === 'sign' ? 64 - value : value - 128;
+}
+// The controller that carries the fine half of a 14-bit knob: 32 above the first.
+export const finePair = (source) => {
+  const [kind, channel, address] = source.split(':');
+  return kind === 'cc' && address >= 32 && address < 64 ? 'cc:' + channel + ':' + (address - 32) : '';
+};
+// Turns endless-knob steps into control positions. Remembers the exact place between
+// moves, so slow turns still move a control that has coarse steps.
+export function createEndless() {
+  const places = new Map();
+  return {
+    turn(key, b, steps, current) {
+      const known = places.get(key);
+      const from = known && Math.abs(known.shown - current) < 1e-6 ? known.exact : current;
+      const lo = Math.min(b.lo ?? 0, b.hi ?? 1),
+        hi = Math.max(b.lo ?? 0, b.hi ?? 1);
+      const exact = clamp(from + ((b.invert ? -steps : steps) * (b.turn ?? 1)) / 100, lo, hi);
+      places.set(key, { exact, shown: current });
+      return exact;
+    },
+    // Where the control really landed, after its own rounding.
+    landed(key, shown) {
+      const place = places.get(key);
+      if (place) place.shown = shown;
+    },
+  };
+}
+
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const unit = (x, d) => (typeof x === 'number' && Number.isFinite(x) ? clamp(x, 0, 1) : d);
 
@@ -59,6 +103,11 @@ export function cleanBinding(raw) {
   if (hi !== 1) out.hi = hi;
   if (raw.invert === true) out.invert = true;
   if (raw.takeover === 'pickup') out.takeover = 'pickup';
+  const cc = CC.exec(raw.source);
+  if (cc && raw.knob && KNOBS.some(([id]) => id === raw.knob) && (raw.knob !== 'fine' || Number(cc[1]) < 32)) {
+    out.knob = raw.knob;
+    if (isEndless(out) && Number.isFinite(raw.turn) && clamp(raw.turn, 0.1, 25) !== 1) out.turn = clamp(raw.turn, 0.1, 25);
+  }
   if (typeof raw.curve === 'string' && raw.curve.trim()) {
     try {
       const curve = cleanCurve(raw.curve);
@@ -69,7 +118,7 @@ export function cleanBinding(raw) {
 }
 
 // True when a binding has any shaping beyond a straight full-range line.
-export const isShaped = (b) => !!(b.lo || (b.hi ?? 1) !== 1 || b.invert || b.curve || b.takeover);
+export const isShaped = (b) => !!(b.lo || (b.hi ?? 1) !== 1 || b.invert || b.curve || b.takeover || b.knob);
 
 const curves = new Map();
 function curveOf(source) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge, isContinuous, isShaped } from '../modulation.js';
+import { cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge, isContinuous, isShaped, createEndless, finePair, knobSteps } from '../modulation.js';
 import { sanitizePerformance, describeSource } from '../performance-model.js';
 
 test('plain bindings stay plain; shaping fields are kept and clamped', () => {
@@ -46,6 +46,29 @@ test('continuous sources read audio, LFOs and the beat', () => {
   assert.equal(sourceValue('beat:bar', { beats: 6, beatsPerBar: 4 }), 0.5);
   assert.ok(isContinuous('audio:hit') && !isContinuous('cc:1:1'));
   assert.equal(describeSource('audio:hit'), 'Beat hits');
+});
+
+test('endless knobs count steps, and slow turns still move a coarse control', () => {
+  assert.deepEqual([1, 5, 127, 123].map((v) => knobSteps('twos', v)), [1, 5, -1, -5]);
+  assert.deepEqual([1, 5, 65, 69, 64].map((v) => knobSteps('sign', v)), [1, 5, -1, -5, 0]);
+  assert.deepEqual([65, 69, 63, 64].map((v) => knobSteps('offset', v)), [1, 5, -1, 0]);
+  assert.equal(finePair('cc:3:39'), 'cc:3:7');
+  assert.equal(finePair('cc:3:7'), '');
+  assert.equal(finePair('note:3:39'), '');
+  const knob = createEndless();
+  // A control with ten steps rounds every 1% turn away; the knob keeps count.
+  let shown = 0.5;
+  for (let i = 0; i < 6; i++) {
+    shown = Math.round(knob.turn('k', {}, 1, shown) * 10) / 10;
+    knob.landed('k', shown);
+  }
+  assert.equal(shown, 0.6);
+  assert.ok(Math.abs(knob.turn('k', {}, 1, 0.2) - 0.21) < 1e-9, 'moved on screen: goes on from there');
+  assert.equal(knob.turn('j', { lo: 0.2, hi: 0.6 }, 90, 0.5), 0.6);
+  assert.ok(Math.abs(knob.turn('i', { invert: true, turn: 5 }, 1, 0.5) - 0.45) < 1e-9);
+  assert.deepEqual(cleanBinding({ source: 'cc:1:7', target: 'a', knob: 'twos', turn: 5 }), { source: 'cc:1:7', target: 'a', knob: 'twos', turn: 5 });
+  assert.deepEqual(cleanBinding({ source: 'cc:1:70', target: 'a', knob: 'fine' }), { source: 'cc:1:70', target: 'a' });
+  assert.deepEqual(cleanBinding({ source: 'key:KeyA', target: 'a', knob: 'twos' }), { source: 'key:KeyA', target: 'a' });
 });
 
 test('edges fire once per rise above the middle', () => {

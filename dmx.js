@@ -48,12 +48,30 @@ export const TESTS = [
   ['chase', 'One pixel at a time'],
 ];
 // How a moving head aims: at its spot on the picture, at the brightest part of
-// the picture, or in a figure of eight that takes one bar of the tempo.
+// the picture, or in a figure in time with the tempo.
 export const MOVES = [
   ['aim', 'Point at its square on the picture'],
   ['follow', 'Follow the brightest part of the picture'],
-  ['sweep', 'Figure of eight, one per bar'],
+  ['sweep', 'Figure of eight'],
+  ['circle', 'Circle'],
+  ['pan', 'Side to side'],
+  ['tilt', 'Up and down'],
 ];
+// The figures from -1 to 1, by how far round they are (radians).
+const FIGURES = {
+  sweep: (a) => [Math.sin(a), Math.sin(2 * a)],
+  circle: (a) => [Math.sin(a), -Math.cos(a)],
+  pan: (a) => [Math.sin(a), 0],
+  tilt: (a) => [0, Math.sin(a)],
+};
+export const isFigure = (move) => move in FIGURES;
+// Which head is in the same figure as this one: the heads of its group doing the same.
+const together = (a, b) => isMover(b) && b.move === a.move && (b.group || '') === (a.group || '');
+/** Heads doing a figure together, each starting a little later than the one to its left. */
+export function fanHeads(fixtures, index) {
+  const heads = fixtures.filter((f) => together(fixtures[index], f)).sort((a, b) => a.x - b.x || a.y - b.y);
+  return fixtures.map((f) => (heads.includes(f) ? { ...f, movePhase: heads.indexOf(f) / heads.length } : f));
+}
 export const isMover = (f) => f.type === 'mover' || f.type === 'mover16' || (f.type === 'custom' && f.channels.some((c) => c.role === 'pan' || c.role === 'tilt'));
 // Channels per pixel: an RGBW strip takes four.
 export const pixelSize = (f) => (f.white ? 4 : 3);
@@ -170,6 +188,11 @@ export function sanitizeFixtures(raw) {
         panMax: num(f.panMax, 0, 1, 0.75),
         tiltMin: num(f.tiltMin, 0, 1, 0.2),
         tiltMax: num(f.tiltMax, 0, 1, 0.6),
+        ...(isFigure(f.move) && {
+          moveBeats: num(f.moveBeats, 0.5, 64, 4),
+          moveSize: num(f.moveSize, 0, 1, 1),
+          movePhase: num(f.movePhase, 0, 1, 0),
+        }),
       });
     fixture.address = int(f.address, 1, fixture.type === 'strip' ? 513 - pixelSize(fixture) : 513 - channelCount(fixture), 1);
     return [fixture];
@@ -282,10 +305,9 @@ export function moverAims(fixtures, { brightest = null, beats = 0 } = {}) {
     let x = f.x,
       y = f.y;
     if (f.move === 'follow' && brightest) [x, y] = brightest;
-    if (f.move === 'sweep') {
-      const a = ((beats / 4) % 1) * Math.PI * 2;
-      x = 0.5 + 0.5 * Math.sin(a);
-      y = 0.5 + 0.5 * Math.sin(2 * a);
+    if (isFigure(f.move)) {
+      const a = ((beats / (f.moveBeats || 4) - (f.movePhase || 0)) % 1) * Math.PI * 2;
+      [x, y] = FIGURES[f.move](a).map((v) => 0.5 + 0.5 * v * (f.moveSize ?? 1));
     }
     return [f.panMin + (f.panMax - f.panMin) * clamp(x, 0, 1), f.tiltMin + (f.tiltMax - f.tiltMin) * clamp(y, 0, 1)];
   });
