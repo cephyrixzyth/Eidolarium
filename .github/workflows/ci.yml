@@ -105,7 +105,7 @@ jobs:
             hardware-smoke laser-smoke depth-sensor-smoke usb-inputs-smoke output-cues-smoke
             models-pages-smoke ai-video-smoke hdr-smoke xr-room-smoke xr-remote-smoke updates-smoke
             network-smoke network-profiles clip-playback-smoke hap-smoke clip-groups-smoke moods-smoke output-lists-smoke controller-pages-smoke live-paint-smoke
-            milk-engines-smoke loop-typing-smoke
+            milk-engines-smoke loop-typing-smoke collections-smoke
             clip-gc-smoke cue-performance feedback-lantern-smoke flame-expression-depth-smoke flame-expression-smoke
             flame-lab-smoke flame-spatial-smoke guide-path-smoke guide-trace-smoke installation-workshop integrations-smoke kinetic-studies-smoke local-stage-smoke media-smoke media-tools-smoke milk-eel-browser milk-lab-browser
             milk-patterns-browser milk-relink-stage milk-shader-widths-browser milk-sprite-browser milk-textures-browser
