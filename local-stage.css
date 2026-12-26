@@ -483,10 +483,11 @@ html.ls-presenting body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 1px;
-  background: var(--line);
+  overflow: hidden;
 }
 .perf-card {
   background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
   padding: 12px 15px 14px;
   display: flex;
   flex-direction: column;

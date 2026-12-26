@@ -39,7 +39,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     // A theme changes the colours at once.
     const before = await accent();
     await p.click('#theme-open');
-    await p.getByRole('radio', { name: /^Aurora/ }).check();
+    await p.locator('#theme-list label', { hasText: 'Aurora' }).click(); // with the mouse, on the name
     assert.equal(await root('theme'), 'aurora');
     assert.notEqual(await accent(), before);
     await p.keyboard.press('Escape');
