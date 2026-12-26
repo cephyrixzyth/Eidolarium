@@ -1,5 +1,5 @@
 // The effects list in the clip inspector: one list for the clip, one for its layer.
-import { CLIP_FX, FX_BLENDS, FX_MOVES, MAX_CLIP_FX, MAX_MASK_IMAGE, cleanClipFx } from './clip-fx.js';
+import { CLIP_FX, FX_BLENDS, FX_GROUPS, FX_MOVES, MAX_CLIP_FX, MAX_MASK_IMAGE, cleanClipFx } from './clip-fx.js';
 
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -161,7 +161,15 @@ export function fxList({ id, title, list = [], onChange, notify = () => {} }) {
   const add = el('select');
   add.id = id + '-add';
   add.setAttribute('aria-label', 'Add an effect: ' + title);
-  add.append(new Option('Add an effect…', ''), ...Object.entries(CLIP_FX).map(([type, k]) => new Option(k.label, type)));
+  add.append(
+    new Option('Add an effect…', ''),
+    ...FX_GROUPS.map(([label, types]) => {
+      const group = el('optgroup');
+      group.label = label;
+      group.append(...types.map((type) => new Option(CLIP_FX[type].label, type)));
+      return group;
+    }),
+  );
   add.disabled = list.length >= MAX_CLIP_FX;
   add.onchange = () => add.value && edit((l) => l.push({ type: add.value }));
   box.append(add);

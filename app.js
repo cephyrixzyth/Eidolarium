@@ -51,6 +51,7 @@ import {
   clipsArriving,
   collectHashes,
   getClipRecord,
+  onClipConverting,
   onClipServerError,
   onClipStored,
   scheduleClipGarbageCollection,
@@ -869,6 +870,7 @@ const clipPlayer = createClipPlayer({
   },
   delay: (mode) =>
     quantizeDelay(local?.beatInfo(), mode, settings.get('tempo.beatsPerBar') || 4),
+  tempo: () => local?.beatInfo(),
   onStart: () => animClock.clip(),
   onError: (e) => notify('A clip could not play. ' + (e?.message || '')),
   onChange: () => {
@@ -1375,7 +1377,7 @@ let lastAudio = null;
 // file is offered as a replacement for every place the missing clip is used.
 function relinkClip({ hash, name }, item) {
   const input = document.createElement('input');
-  Object.assign(input, { type: 'file', accept: 'video/*,audio/*,.mp4,.webm,.ogv,.avi,.glb,.gltf,.fbx,.ply,.splat,.ksplat,.spz,.e57' });
+  Object.assign(input, { type: 'file', accept: 'video/*,audio/*,.mp4,.mov,.webm,.ogv,.avi,.glb,.gltf,.fbx,.ply,.splat,.ksplat,.spz,.e57' });
   input.onchange = async () => {
     const file = input.files[0];
     if (!file) return;
@@ -5349,6 +5351,12 @@ async function start() {
   // has referenced for the grace period.
   addClipReferences(() => (projection ? showObject() : null));
   scheduleClipGarbageCollection();
+  let convertingShown = 0;
+  onClipConverting(({ detail: { name, done, all } }) => {
+    if (performance.now() - convertingShown < 1000) return;
+    convertingShown = performance.now();
+    notify('Converting ' + name + ' so the browser can play it: ' + Math.floor((done / all) * 100) + '%');
+  });
   onClipServerError(({ detail }) =>
     notify('A video clip could not be copied to your account on the server. ' + detail.message),
   );
