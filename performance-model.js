@@ -3,6 +3,7 @@
 import { cleanCurve, compileCurve } from './macro-curve.js';
 import { cleanBinding, continuousLabel, isContinuous } from './modulation.js';
 import { cleanLoops } from './data-looper.js';
+import { MOOD_COUNT, cleanMoods } from './moods.js';
 import { STRUCTURE_LABELS } from './music-structure.js';
 
 export const PERFORMANCE_KEY = 'eidolarium.performance.v1';
@@ -156,6 +157,7 @@ export function defaultPerformance() {
     previewB: false,
     controlsB: { ...DECK_DEFAULTS },
     snapshots: Array.from({ length: SNAPSHOT_COUNT }, () => null),
+    moods: Array.from({ length: MOOD_COUNT }, () => null),
     bindings: [],
     loops: [],
     presets: { lfo: [], macro: [] },
@@ -330,6 +332,7 @@ export function sanitizePerformance(raw) {
       lfo: sanitizePresetList(raw.presets.lfo, (r) => sanitizeLfoSettings(r)),
       macro: sanitizePresetList(raw.presets.macro, sanitizeMacroPreset),
     };
+  base.moods = cleanMoods(raw.moods, TARGET);
   base.loops = cleanLoops(raw.loops);
   if (Array.isArray(raw.bindings)) {
     const seen = new Set();

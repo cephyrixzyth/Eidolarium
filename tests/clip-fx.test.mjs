@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLIP_FX, MAX_CLIP_FX, activeFx, cleanClipFx, fxUniforms, fxValue } from '../clip-fx.js';
+import { CLIP_FX, FX_GROUPS, MAX_CLIP_FX, activeFx, cleanClipFx, fxMore, fxUniforms, fxValue } from '../clip-fx.js';
 import { cleanClipOptions, compactClipOptions, createClipPlayer, gridFrame, validateClipGrid } from '../clip-layers.js';
 
 test('a saved effect chain keeps its order and drops what is not valid', () => {
@@ -45,7 +45,15 @@ test('defaults that should change nothing do not, and trails fade alike at any f
   assert.deepEqual(fxUniforms({ type: 'channels' }), [1, 1, 1, 1]);
   const two = fxUniforms({ type: 'trails' }, 0, 1 / 60)[0] ** 2;
   assert.ok(Math.abs(fxUniforms({ type: 'trails' }, 0, 1 / 30)[0] - two) < 1e-9);
-  for (const type of Object.keys(CLIP_FX)) assert.equal(fxUniforms({ type }).length, 4);
+  for (const type of Object.keys(CLIP_FX))
+    for (const numbers of [fxUniforms({ type }), fxMore({ type })]) {
+      assert.equal(numbers.length, 4);
+      assert.ok(numbers.every(Number.isFinite), type);
+    }
+});
+
+test('every effect is in the menu once', () => {
+  assert.deepEqual(FX_GROUPS.flatMap(([, types]) => types).sort(), Object.keys(CLIP_FX).sort());
 });
 
 test('clips, layers and an imported frame keep their effects in the show', () => {
