@@ -2329,6 +2329,28 @@
    "help": "Ctrl+\\ switches the names on and off, and Ctrl+Shift+\\ hides the menu."
   },
   {
+   "key": "ui.labels",
+   "section": "Interface",
+   "label": "Panel names",
+   "type": "select",
+   "options": [
+    [
+     "shown",
+     "Shown"
+    ],
+    [
+     "hover",
+     "When you point at the panel"
+    ],
+    [
+     "hidden",
+     "Hidden"
+    ]
+   ],
+   "default": "shown",
+   "help": "A quieter studio with less text. A folded panel keeps its name, and screen readers always hear it."
+  },
+  {
    "key": "ui.cleanNames",
    "section": "Interface",
    "label": "Mask strong words in scene names",

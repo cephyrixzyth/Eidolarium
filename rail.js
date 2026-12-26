@@ -102,6 +102,8 @@ export function mountRail({ settings, storage = localStorage }) {
 
   // The theme picker. The same choice is in Settings › Interface.
   const open = $('theme-open'), list = $('theme-list');
+  // Pressing a theme moves the focus to the list, not to the page behind it, which would close it.
+  list.tabIndex = -1;
   for (const theme of THEMES) {
     const label = document.createElement('label'), radio = document.createElement('input'), picture = document.createElement('img'), text = document.createElement('span');
     Object.assign(radio, { type: 'radio', name: 'theme', value: theme.id });
