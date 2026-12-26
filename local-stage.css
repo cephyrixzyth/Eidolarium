@@ -483,10 +483,10 @@ html.ls-presenting body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 1px;
-  /* Narrow cards fill the room beside wide ones. */
-  grid-auto-flow: row dense;
+  overflow: hidden;
 }
 .perf-card {
+  background: var(--panel);
   box-shadow: 0 0 0 1px var(--line);
   padding: 12px 15px 14px;
   display: flex;
@@ -801,6 +801,10 @@ html.learning .learn-pending {
 .perf-macros,
 .perf-lfos {
   grid-column: span 2;
+}
+/* Narrow cards fill the room beside wide ones. */
+.perf-grid {
+  grid-auto-flow: row dense;
 }
 .perf-panel .perf-fader {
   flex: none;
