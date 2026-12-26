@@ -87,7 +87,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
   title.append(heading, tools);
   const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it. Right-click a clip or layer name to rename it or give it a colour.');
   const file = el('input');
-  Object.assign(file, { type: 'file', accept: 'video/*,.mp4,.webm,.ogv,.avi', hidden: true });
+  Object.assign(file, { type: 'file', accept: 'video/*,.mp4,.mov,.webm,.ogv,.avi', hidden: true });
   const rows = el('div', 'clip-rows');
   const inspector = el('div', 'clip-inspector');
   inspector.id = 'clip-inspector';

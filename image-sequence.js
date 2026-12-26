@@ -23,8 +23,10 @@ export function imageSequenceSupported() {
 }
 
 async function encoderFor(width, height, fps) {
+  // VP9 level 4 reaches 1080p at 60; larger or faster pictures need level 5.2.
+  const big = width * height * fps > 2048 * 1088 * 60;
   for (const [codec, id] of [
-    ['vp09.00.40.08', 'V_VP9'],
+    [big ? 'vp09.00.52.08' : 'vp09.00.40.08', 'V_VP9'],
     ['vp8', 'V_VP8'],
   ]) {
     const config = { codec, width, height, framerate: fps, bitrate: Math.max(1e6, width * height * fps * 0.15) };
