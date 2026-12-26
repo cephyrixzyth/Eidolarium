@@ -215,6 +215,11 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     await r.mouse.down();
     await wave(r, there);
     await shown('the tablet plays');
+    // The program is under the player's hand.
+    await r.waitForFunction(() => {
+      const c = document.querySelector('#play-view');
+      return c.width > 300 && [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].some((v, i) => i % 4 === 1 && v > 100);
+    });
     if (shots) await r.screenshot({ path: shots + '/play-tablet.png' });
     // A finger that rests is still there after the three seconds that count as gone.
     await p.waitForTimeout(3600);
