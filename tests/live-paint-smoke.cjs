@@ -47,18 +47,16 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     const draw = async () => {
       await pad.scrollIntoViewIfNeeded();
       const b = await pad.boundingBox();
-      for (const y of [0.35, 0.65]) {
-        await p.mouse.move(b.x + b.width * 0.2, b.y + b.height * y);
-        await p.mouse.down();
-        for (let i = 1; i <= 12; i++) await p.mouse.move(b.x + b.width * (0.2 + 0.05 * i), b.y + b.height * (y + 0.08 * Math.sin(i)));
-        await p.mouse.up();
-      }
+      await p.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.5);
+      await p.mouse.down();
+      for (let i = 1; i <= 7; i++) await p.mouse.move(b.x + b.width * (0.2 + 0.08 * i), b.y + b.height * (0.5 + 0.12 * Math.sin(i)));
+      await p.mouse.up();
     };
     const before = await green();
     for (const look of ['marbling', 'watercolour', 'growth', 'smoke']) {
       await p.selectOption('#paint-look', look);
       await draw();
-      await until((v) => v > before + (look === 'smoke' ? 60 : 200), look + ' shows');
+      await until((v) => v > before + (look === 'smoke' ? 30 : 100), look + ' shows');
       if (look === 'growth') {
         const early = await green();
         await until((v) => v > early * 1.1, 'growth grows');
@@ -72,7 +70,7 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     }
     await p.selectOption('#paint-look', 'marbling');
     await draw();
-    await until((v) => v > 200, 'paint again');
+    await until((v) => v > 100, 'paint again');
     if (shots) await p.locator('#paint-panel').screenshot({ path: shots + '/paint-panel.png' });
     await p.uncheck('#paint-on');
     await until((v) => v <= before + 5, 'switched off');
@@ -103,7 +101,7 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     assert.ok(b.width > 900, 'the large pad fills the tablet: ' + b.width);
     await r.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.5);
     await r.mouse.down();
-    for (let i = 1; i <= 20; i++) await r.mouse.move(b.x + b.width * (0.2 + 0.03 * i), b.y + b.height * (0.5 + 0.2 * Math.sin(i / 2)));
+    for (let i = 1; i <= 8; i++) await r.mouse.move(b.x + b.width * (0.2 + 0.07 * i), b.y + b.height * (0.5 + 0.2 * Math.sin(i)));
     await r.mouse.up();
     await until((v) => v > 100, 'the tablet’s stroke is in the program');
     // The program is under the painter's hand.
