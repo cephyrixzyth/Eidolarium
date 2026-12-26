@@ -1,10 +1,11 @@
-// Live stage layout: show, hide, reorder, resize and collapse the panels, and keep
+// Live stage layout: show, hide, drag, reorder, resize and collapse the panels, and keep
 // named layouts ("Perform", "Compact" and your own). Saved on this computer.
 
 import { isFormat } from './legacy-names.js';
 import { icon } from './icons.js';
 import { helpButton } from './help-line.js';
 import { announce } from './announce.js';
+import { panelGrip, placeBeside } from './panel-drag.js';
 import { bringBack, isPoppedOut, popOut } from './popout.js';
 
 export const LAYOUT_KEY = 'eidolarium.layout.v1';
@@ -156,7 +157,12 @@ export function readLayouts(storage) {
 export function mountStageLayout({ page, storage = localStorage, notify = () => {} }) {
   let { current, saved } = readLayouts(storage);
   const find = (id) => page.querySelector(BLOCKS.find(([b]) => b === id)[2]);
+  // Undo goes back to the layout before the last change, and again to undo that.
+  let before = null, kept = current;
   const persist = () => {
+    if (JSON.stringify(kept) !== JSON.stringify(current)) [before, kept] = [kept, current];
+    const undo = menu.querySelector('#layout-undo');
+    if (undo) undo.disabled = !before;
     try {
       storage.setItem(LAYOUT_KEY, JSON.stringify({ current, saved }));
     } catch {}
@@ -188,6 +194,8 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
         };
         bar.append(helpButton(nameOf(id), bar), b);
         if (id !== 'monitor') bar.append(widthButton(id));
+        // The monitor and the scene controls move as one, by the grip on the monitor.
+        if (panel === el || panel === el.querySelector('.panel')) bar.insertBefore(gripFor(id), bar.querySelector('.panel-help'));
         panel.dataset.layoutPanel = id;
         if (POP_OUT.includes(id)) bar.append(popOutButton(el, BLOCKS.find(([x]) => x === id)[1], notify));
       }
@@ -203,6 +211,37 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
         });
       }
     }
+  }
+  const onShow = () =>
+    current.order
+      .filter((id) => !current.hidden.includes(id))
+      .map((id) => ({ id, el: find(id) }))
+      .filter(({ el }) => el?.getClientRects().length);
+  function gripFor(id) {
+    return panelGrip({
+      id,
+      name: nameOf(id),
+      page,
+      panels: onShow,
+      drop: (_, target, side) => {
+        const order = placeBeside(current.order, id, target, side);
+        if (order === current.order) return;
+        current = { ...current, order };
+        apply();
+        persist();
+        announce(nameOf(id) + ' moved ' + side + ' ' + nameOf(target));
+      },
+      // Past the panels that are hidden or empty, so every press is seen to do something.
+      step: (_, delta) => {
+        const shown = onShow().map((p) => p.id), i = shown.indexOf(id), target = shown[i + delta];
+        if (i < 0 || !target) return announce(nameOf(id) + ' is already ' + (delta < 0 ? 'first' : 'last'));
+        current = { ...current, order: placeBeside(current.order, id, target, delta < 0 ? 'before' : 'after') };
+        apply();
+        persist();
+        find(id).scrollIntoView({ block: 'nearest' });
+        announce(nameOf(id) + ' moved ' + (delta < 0 ? 'before ' : 'after ') + nameOf(target));
+      },
+    });
   }
   // The width button on a title bar steps through the widths.
   function widthButton(id) {
@@ -471,7 +510,16 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     const importBtn = arrow('Import…', 'Add layouts from a file', false, () => file.click());
     importBtn.className = 'secondary';
     importBtn.id = 'layout-import';
-    files.append(exportBtn, importBtn, file);
+    const undoBtn = arrow('Undo', 'Undo the last layout change', !before, () => {
+      current = before;
+      apply();
+      persist();
+      menu.querySelector('#layout-undo')?.focus();
+      announce('Layout change undone');
+    });
+    undoBtn.className = 'secondary';
+    undoBtn.id = 'layout-undo';
+    files.append(undoBtn, exportBtn, importBtn, file);
     menu.replaceChildren(...rows, save, files);
   }
   function arrow(text, label, disabled, run) {
