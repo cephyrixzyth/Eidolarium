@@ -84,6 +84,7 @@ export function createGlTransitions(doc = globalThis.document) {
   const programs = new Map();
   const textures = {};
   function setup() {
+    programs.clear();
     canvas = doc.createElement('canvas');
     gl = canvas.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL is unavailable.');
@@ -137,6 +138,7 @@ export function createGlTransitions(doc = globalThis.document) {
     try {
       return compile(id, t.glsl, t.types, t.params);
     } catch (e) {
+      if (gl.isContextLost()) return null;
       console.warn('GL transition ' + t.name + ' did not compile:', e.message);
       return programs.set(id, null).get(id);
     }
@@ -146,7 +148,8 @@ export function createGlTransitions(doc = globalThis.document) {
     draw(brush, from, to, k, id, w, h) {
       if (failed) return false;
       try {
-        if (!gl) setup();
+        // A context the browser took away is replaced.
+        if (!gl || gl.isContextLost()) setup();
       } catch (e) {
         failed = true;
         console.warn('GL transitions unavailable:', e.message);
@@ -187,7 +190,7 @@ export function createGlTransitions(doc = globalThis.document) {
         loading ||= loadGlTransitions().then((m) => (lib = m));
         await loading;
       }
-      if (!gl) setup();
+      if (!gl || gl.isContextLost()) setup();
       return !!programFor(id);
     },
   };

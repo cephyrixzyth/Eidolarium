@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createContextHealer, createBootGuard, closeWarning, createWakeLock, trackGlContexts, LOWER_RESOLUTION } from '../reliability.js';
+import { graphicsProblem } from '../graphics-check.js';
 
 test('lost contexts rebuild, then lower resolution, then give up within a minute', () => {
   let t = 0;
@@ -97,4 +98,33 @@ test('graphics chip preference is added to new WebGL contexts only', () => {
   Object.create(proto).getContext('2d');
   assert.deepEqual(seen[0], ['webgl2', { alpha: false, powerPreference: 'low-power' }]);
   assert.deepEqual(seen[1], ['2d', undefined]);
+});
+
+test('GL tracking counts contexts in use and reports a refused one', () => {
+  const missing = [];
+  let refuse = false;
+  const proto = {
+    getContext() {
+      return refuse ? null : { lost: false, isContextLost() { return this.lost; }, getExtension: () => null };
+    },
+    addEventListener() {},
+  };
+  const tracker = trackGlContexts({ owner: () => null, onLost() {}, onMissing: (type) => missing.push(type), proto });
+  const first = Object.create(proto).getContext('webgl2');
+  const second = Object.create(proto).getContext('webgl');
+  assert.equal(tracker.live(), 2);
+  first.lost = true;
+  assert.equal(tracker.live(), 1);
+  assert.equal(second.lost, false);
+  refuse = true;
+  assert.equal(Object.create(proto).getContext('webgl2'), null);
+  assert.deepEqual(missing, ['webgl2']);
+});
+
+test('the graphics check names the first thing to fix', () => {
+  assert.equal(graphicsProblem('No WebGL'), 'missing');
+  assert.equal(graphicsProblem('Google, Vulkan 1.3.0 (SwiftShader Device (Subzero))'), 'software');
+  assert.equal(graphicsProblem('Microsoft, Microsoft Basic Render Driver Direct3D11'), 'software');
+  assert.equal(graphicsProblem('NVIDIA, NVIDIA GeForce RTX 4080 SUPER Direct3D11', false), 'insecure');
+  assert.equal(graphicsProblem('NVIDIA, NVIDIA GeForce RTX 4080 SUPER Direct3D11'), '');
 });

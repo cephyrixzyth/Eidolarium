@@ -255,7 +255,8 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     failed = false,
     w = 0,
     h = 0,
-    flip = 0;
+    flip = 0,
+    builtAt = -Infinity;
   const locs = {};
   // Text overlay state: the line on screen and its fade.
   let text = '',
@@ -312,9 +313,20 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
   }
   function effects(v, time, audio) {
     if (failed) return;
+    // The browser takes a context away after a graphics reset, or when a page has
+    // too many. Build a new one, but not every frame when it keeps being taken.
+    if (gl?.isContextLost()) {
+      if (performance.now() - builtAt < 500) return;
+      gl = null;
+      w = h = 0;
+    }
     try {
-      if (!gl) build();
+      if (!gl) {
+        builtAt = performance.now();
+        build();
+      }
     } catch (e) {
+      if (gl?.isContextLost()) return;
       failed = true;
       console.warn('Master effects unavailable:', e.message);
       return;
