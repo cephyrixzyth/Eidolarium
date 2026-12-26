@@ -609,7 +609,7 @@ html:has(.eidolarium-output),
   color: var(--muted);
 }
 .plan-note {
-  color: #f2c94c;
+  color: var(--warn, #f2c94c);
 }
 
 /* Camera auto-calibration */
