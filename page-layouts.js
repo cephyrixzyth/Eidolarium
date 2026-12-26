@@ -16,7 +16,7 @@ export const WORKSHOP = {
   blocks: WORKSHOP_BLOCKS,
   presets: {
     Standard: { order: order(WORKSHOP_BLOCKS), widths: { preview: 4, layers: 2 } },
-    'Controls beside the preview': { order: ['preview', 'controls', 'layers'], widths: { preview: 3, controls: 3 } },
+    'Controls beside': { order: ['preview', 'controls', 'layers'], widths: { preview: 3, controls: 3 } },
     'Large preview': { order: order(WORKSHOP_BLOCKS), widths: { layers: 2, controls: 4 } },
   },
   // The picture stays, and so does the panel with Take live.
