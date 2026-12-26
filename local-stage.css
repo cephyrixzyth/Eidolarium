@@ -1433,7 +1433,7 @@ html.learning .learn-pending {
 }
 
 /* The clip layer that mappings follow */
-.clip-row.chosen > .clip-layer .clip-layer-name {
-  box-shadow: inset 2px 0 var(--accent);
-  padding-left: 6px;
+.clip-row.chosen-layer > .clip-layer .clip-layer-name {
+  /* Nothing may move here: the mark appears in the middle of a click. */
+  box-shadow: -8px 0 0 -5px var(--accent);
 }

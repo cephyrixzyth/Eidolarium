@@ -87,7 +87,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     near([await value('clip-opacity-1'), await value('clip-opacity-2')], [100, 50]);
     await p.locator('body').click({ position: { x: 640, y: 5 } });
     await p.keyboard.press('Shift+KeyJ');
-    assert.equal(await p.locator('.clip-row.chosen').getAttribute('data-layer'), '3');
+    assert.equal(await p.locator('.clip-row.chosen-layer').getAttribute('data-layer'), '3');
     await knob(127, 32);
     near([await value('clip-opacity-2'), await value('clip-opacity-3')], [50, 25]);
 

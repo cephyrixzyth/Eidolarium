@@ -362,7 +362,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
         const group = groupOf(grid, layer);
         const row = el('div', 'clip-row');
         row.dataset.layer = layer + 1;
-        row.classList.toggle('chosen', chosen === layer + 1);
+        row.classList.toggle('chosen-layer', chosen === layer + 1);
         if (group) row.classList.add('in-group');
         row.classList.toggle('group-off', Boolean(group?.off));
         const head = el('div', 'clip-layer');
@@ -832,7 +832,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
   function choose(n) {
     if (n === chosen) return;
     chosen = n;
-    for (const row of rows.querySelectorAll('.clip-row[data-layer]')) row.classList.toggle('chosen', Number(row.dataset.layer) === n);
+    for (const row of rows.querySelectorAll('.clip-row[data-layer]')) row.classList.toggle('chosen-layer', Number(row.dataset.layer) === n);
     onChoose?.(n);
   }
   for (const type of ['pointerdown', 'focusin'])
