@@ -802,6 +802,10 @@ html.learning .learn-pending {
 .perf-lfos {
   grid-column: span 2;
 }
+/* Narrow cards fill the room beside wide ones. */
+.perf-grid {
+  grid-auto-flow: row dense;
+}
 .perf-panel .perf-fader {
   flex: none;
   width: 100%;
@@ -896,12 +900,6 @@ html.learning .learn-pending {
   margin-top: 8px;
 }
 .perf-mood-details input {
-  background: var(--input);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 8px;
-  font: inherit;
   font-size: 12px;
 }
 .perf-mood-details label {
@@ -949,6 +947,7 @@ html.learning .learn-pending {
 }
 .clip-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   font-size: 12px;
@@ -1240,15 +1239,23 @@ html.learning .learn-pending {
 }
 .clip-inspector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: 6px 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 8px 20px;
 }
 .clip-field {
   display: grid;
-  grid-template-columns: 6rem 1fr;
+  grid-template-columns: 6rem minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   font-size: 12px;
+}
+.clip-field > select,
+.clip-field > input[type='range'] {
+  width: 100%;
+  min-width: 0;
+}
+.clip-field input[type='checkbox'] {
+  justify-self: start;
 }
 .clip-field input[type='number'] {
   width: 6rem;
