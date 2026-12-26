@@ -8,7 +8,7 @@ const STORE = 'clips';
 const SNAPSHOTS = 'snapshots';
 const DB_VERSION = 2;
 // How a QuickTime file starts. MP4 files have another brand after ftyp.
-const QUICKTIME = /^(ftypqt  |moov|mdat|wide|free|skip|pnot)/;
+const QUICKTIME = /^(ftypqt |moov|mdat|wide|free|skip|pnot)/;
 const cache = new Map();
 const events = new EventTarget();
 const referenceSources = new Set();
