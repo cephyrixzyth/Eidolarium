@@ -236,7 +236,7 @@ Your words and pictures go to the service you chose, and its terms say what you 
 
 ## Clip layers
 
-**Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
+**Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. HAP files from VJ clip packs are [converted as they come in](media-lab.md#video). The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
 
 **Find online…** searches Wikimedia Commons (pictures and clips) or Openverse (pictures) and puts what you pick in the next empty slot. The launcher asks the library only when you press Search, so your browser never contacts it. Every result shows its licence, with a warning when paid shows or changes are not allowed. The maker and licence are saved with the show under **Media credits**, where you can copy them or save them as text. The same button is in the Media layer of the Workshop. Check the licence yourself before a public show; the libraries can be wrong.
 
