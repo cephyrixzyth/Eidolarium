@@ -1,6 +1,7 @@
 // Joins one Atlas subject (preset-atlas-fields.js) with a space, which bends the
 // picture plane, and a finish, which paints the result. Each look is one ordinary,
 // editable ISF shader that holds only the code it uses.
+import { REACH } from './preset-atlas-fields.js';
 import { FLOW_COLORS } from './preset-flow-shaders.js';
 
 const scalar = (NAME, LABEL, MIN, MAX, DEFAULT) => ({ NAME, LABEL, TYPE: 'float', MIN, MAX, DEFAULT });
@@ -152,10 +153,12 @@ export function atlasSource(field, space, finish) {
     INPUTS: [{ NAME: 'bins', LABEL: 'Spectrum', TYPE: 'audioFFT' }, ...ATLAS_INPUTS, ...FLOW_COLORS],
     ...(finish.feedback ? { PASSES: [{ TARGET: 'history', PERSISTENT: true }, {}] } : {}),
   };
+  const R = REACH[field.slug]?.toFixed(2);
+  const mirror = R ? 'q=abs(mod(q+' + R + ',4.0*' + R + ')-2.0*' + R + ')-' + R + ';' : '';
   const drawing =
     '// Subject: ' + field.title + '\nvec2 field(vec2 p){' + field.code.trimEnd() + '\n}\n' +
     '// Space: ' + space.id + '\nvec2 space(vec2 p){fade=1.0;' + space.code.trimEnd() + '\n}\n' +
-    'vec2 look(vec2 p){vec2 a=field(space(p)*zoom);a.x=clamp(a.x*(1.0+lift*bass*0.35),0.0,1.0);return a;}\n';
+    'vec2 look(vec2 p){vec2 q=space(p)*zoom;' + mirror + 'vec2 a=field(q);a.x=clamp(a.x*(1.0+lift*bass*0.35),0.0,1.0);return a;}\n';
   const finishCode = '// Finish: ' + finish.word + '\nvec3 paint(vec2 p,vec2 a){' + finish.code.trimEnd() + '\n}\n';
   const paintCall = 'vec2 a=look(p);dim=fade;\n  vec3 c=paint(p,a);';
   const main =

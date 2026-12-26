@@ -1,5 +1,5 @@
 // Renders the preset library's pictures: sheets of 4 x 4 looks, each 480 x 270.
-// Start the local studio, then run this with Playwright and Chrome or Chromium:
+// Needs Playwright and Chrome or Chromium, but no running studio:
 //   node tools/render-preset-thumbnails.cjs [collection ...]
 // Uses the graphics card when there is one (EIDOLARIUM_GPU=off for software
 // rendering) and EIDOLARIUM_WORKERS browsers side by side (default 3). Each look
@@ -7,10 +7,20 @@
 // written as AVIF by Python's Pillow (11.3 or later).
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { execFile } = require('node:child_process');
+const { existsSync } = require('node:fs');
 const fs = require('node:fs/promises'),
   os = require('node:os'),
   path = require('node:path');
-const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
+// The page's files come straight from this folder, never over the network.
+const root = path.resolve(process.env.EIDOLARIUM_ROOT || path.join(__dirname, '..'));
+const origin = 'http://localhost/';
+const kinds = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.wasm': 'application/wasm' };
+async function serve(route) {
+  const file = path.resolve(root, '.' + decodeURIComponent(new URL(route.request().url()).pathname));
+  const body = file.startsWith(root + path.sep) && (await fs.readFile(file).catch(() => null));
+  if (!body) return route.fulfill({ status: 404, body: '' });
+  return route.fulfill({ body, contentType: kinds[path.extname(file)] || 'application/octet-stream' });
+}
 const dir = process.env.EIDOLARIUM_THUMBS || path.join(__dirname, '../preset-thumbs');
 const python = process.env.EIDOLARIUM_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const quality = process.env.EIDOLARIUM_THUMB_QUALITY || '40';
@@ -114,31 +124,15 @@ async function drawSheet({ slug, first }) {
       args: [
         ...(software
           ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
-          : ['--enable-gpu', '--ignore-gpu-blocklist']),
+          : ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=' + (process.env.EIDOLARIUM_ANGLE || 'default')]),
         '--disable-background-timer-throttling',
       ],
     });
-  // One page loads at a time: a studio's small web server refuses a rush.
-  let gate = Promise.resolve();
-  const open = (browser) => {
-    const ready = gate.then(async () => {
-      for (let attempt = 1; ; attempt++) {
-        const page = await browser.newPage();
-        try {
-          await page.goto(new URL('guide.html', origin).href);
-          await page.evaluate(() =>
-            Promise.all(['preset-catalog', 'preset-picture', 'artwork', 'project'].map((m) => import('./' + m + '.js'))),
-          );
-          return page;
-        } catch (e) {
-          await page.close();
-          if (attempt === 5) throw e;
-          await new Promise((r) => setTimeout(r, 500 * attempt));
-        }
-      }
-    });
-    gate = ready.catch(() => {});
-    return ready;
+  const open = async (browser) => {
+    const page = await browser.newPage();
+    await page.route('**/*', serve);
+    await page.goto(origin + 'guide.html');
+    return page;
   };
   const jobs = [],
     summaries = new Map();
@@ -158,7 +152,12 @@ async function drawSheet({ slug, first }) {
     for (const [slug, size] of banks) {
       if (selected.length && !selected.includes(slug)) continue;
       summaries.set(slug, Array(size));
-      for (let first = 0; first < size; first += looks) jobs.push({ slug, first, sheet: first / looks });
+      for (let first = 0; first < size; first += looks) {
+        const sheet = first / looks;
+        // EIDOLARIUM_RESUME=on carries on after a stop: finished sheets are kept.
+        if (process.env.EIDOLARIUM_RESUME === 'on' && existsSync(path.join(dir, slug + '-' + sheet + '.avif'))) continue;
+        jobs.push({ slug, first, sheet });
+      }
     }
     const total = jobs.length;
     await Promise.all(

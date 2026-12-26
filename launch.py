@@ -49,7 +49,7 @@ RUNTIME_DIRS = {
     "examples": (frozenset((".json",".milk",".milk2",".flame",".png",".webp",".jpg",".jpeg")), True),
     "fonts": (frozenset((".ttf",".woff",".woff2")), False),
     "library": (frozenset((".json",)), True),
-    "preset-thumbs": (frozenset((".webp",)), False),
+    "preset-thumbs": (frozenset((".avif",)), False),
     "thumbs": (frozenset((".webp",)), False),
     "vendor": (frozenset((".js",)), False),
 }
@@ -115,7 +115,7 @@ def runtime_asset(url_path):
 
 class WebHandler(AccountApi, http.server.SimpleHTTPRequestHandler):
     server_version = "Eidolarium/1"
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js":"text/javascript", ".mjs":"text/javascript", ".webp":"image/webp", ".wasm":"application/wasm", ".tflite":"application/octet-stream", ".task":"application/octet-stream", ".onnx":"application/octet-stream"}
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js":"text/javascript", ".mjs":"text/javascript", ".webp":"image/webp", ".avif":"image/avif", ".wasm":"application/wasm", ".tflite":"application/octet-stream", ".task":"application/octet-stream", ".onnx":"application/octet-stream"}
     def send_head(self):
         ca = getattr(self.server, "ca_pem", None)
         if ca and urllib.parse.urlsplit(self.path).path in ("/" + tls_cert.CA_FILE, legacy.OLD_CA_URL):
