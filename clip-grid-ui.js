@@ -16,6 +16,8 @@ import {
   CLIP_TRIGGERS,
   CLIP_FITS,
   CLIP_ENDS,
+  CLIP_FROM,
+  MAX_CLIP_BEATS,
   cleanClipOptions,
   compactClipOptions,
   addClipLayer,
@@ -512,6 +514,12 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     start.onchange = () => set({ launch: start.value });
     const speed = numberOf('clip-opt-speed', o.speed, 0.1, 4, 0.05);
     speed.onchange = () => set({ speed: Number(speed.value) });
+    speed.disabled = o.beats > 0;
+    const beats = numberOf('clip-opt-beats', o.beats, 0, MAX_CLIP_BEATS, 1);
+    beats.title = 'Stretches the clip to this many beats and follows the tempo; 0 plays it at its own speed';
+    beats.onchange = () => set({ beats: Number(beats.value) });
+    const from = selectOf('clip-opt-from', CLIP_FROM, o.from);
+    from.onchange = () => set({ from: from.value });
     const fit = selectOf('clip-opt-fit', CLIP_FITS, o.fit);
     fit.onchange = () => set({ fit: fit.value });
     const end = selectOf('clip-opt-end', CLIP_ENDS, o.end);
@@ -571,7 +579,9 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     grid2.append(
       field('Trigger', trig),
       field('Start', start),
+      field('Begins at', from),
       field('Speed ×', speed),
+      field('Length in beats', beats),
       field('Fit', fit),
       field('At the end', end),
       field('Opacity', opacity),

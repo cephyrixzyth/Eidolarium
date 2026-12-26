@@ -63,6 +63,46 @@ async function test() {
       r.mixed = one({ type: 'hue', hue: 1 / 3, mix: 0 });
       r.off = one({ type: 'mirror', off: true });
       r.added = one({ type: 'slide', x: 0.5, blend: 'add' });
+      r.key = one({ type: 'colourkey', color: '#00ff00' });
+      // A dull, unevenly lit green screen, a grey and a skin tone.
+      ['#468c50', '#2f6638', '#808080', '#c68863'].forEach((c, i) => paint(c, i * 25, 0, 25, 50));
+      r.screen = draw({ fx: [{ type: 'colourkey', spill: false }] }, [[10, 25], [35, 25], [60, 25], [85, 25]]).map((v) => v[3]);
+      paint('#f00', 0, 0, 50, 50);
+      paint('#0f0', 50, 0, 50, 50);
+      paint('#00f', 0, 40, 100, 10);
+      r.luma = one({ type: 'lumakey', low: 0.5, soft: 0.02 });
+      r.invert = one({ type: 'invert' });
+      r.duotone = one({ type: 'duotone', dark: '#ff0000', light: '#ff0000' });
+      r.still = [
+        ['posterize', {}],
+        ['pixelate', { size: 0.02 }],
+        ['split', { amount: 0 }],
+        ['wave', { amount: 0 }],
+        ['displace', { amount: 0 }],
+        ['shake', { amount: 0 }],
+        ['dirblur', { amount: 0 }],
+        ['zoomblur', { amount: 0 }],
+      ].map(([type, more]) => [type, one({ type, ...more })]);
+      r.polar = one({ type: 'polar' }, [[2, 2], [28, 25], [72, 25], [50, 25]]);
+      // Nothing moves, so nothing shows; then the left half changes.
+      const moves = { key: 7, fx: [{ type: 'motion', amount: 1 }] };
+      r.unmoved = draw(moves, at, 2);
+      paint('#fff', 0, 0, 50, 40);
+      r.moved = draw(moves, at);
+      paint('#f00', 0, 0, 50, 40);
+      // Red for a second, then all white: the far side of the slit scan is still the old picture.
+      const slit = { fx: [{ type: 'slitscan', seconds: 1, across: true }], key: 8, dt: 0.05 };
+      const tiles = { fx: [{ type: 'timetiles', seconds: 1, tiles: 2 }], key: 9, dt: 0.05 };
+      paint('#f00', 0, 0, 100, 50);
+      draw(slit, at, 30);
+      draw(tiles, at, 30);
+      paint('#fff', 0, 0, 100, 50);
+      r.slit = draw(slit, [[2, 25], [97, 25]], 10);
+      r.tiles = draw(tiles, [[10, 10], [90, 40]], 10);
+      r.slitDone = draw(slit, [[2, 25], [97, 25]], 30);
+      paint('#f00', 0, 0, 50, 50);
+      paint('#0f0', 50, 0, 50, 50);
+      paint('#00f', 0, 40, 100, 10);
       // Before Position an effect sees the clip; after it, the frame.
       r.before = draw({ fx: [{ type: 'slide', x: 0.5 }, { type: 'transform', scaleX: 0.5, scaleY: 0.5 }] }, [[30, 20], [70, 20]]);
       r.after = draw({ fx: [{ type: 'transform', scaleX: 0.5, scaleY: 0.5 }, { type: 'slide', x: 0.5 }] }, [[10, 20], [50, 20]]);
@@ -108,6 +148,19 @@ async function test() {
     assert.deepEqual(seen.mixed, seen.plain);
     assert.deepEqual(seen.off, seen.plain);
     assert.deepEqual(seen.added, ['5505', '5505', blue]);
+    assert.deepEqual(seen.key, [red, clear, blue]);
+    assert.deepEqual(seen.screen, ['0', '0', '5', '5'], 'a real green screen goes, greys and skin stay');
+    assert.deepEqual(seen.luma, [clear, green, clear]);
+    assert.deepEqual(seen.invert, ['0555', '5055', '5505']);
+    assert.deepEqual(seen.duotone, [red, red, red]);
+    for (const [type, got] of seen.still) assert.deepEqual(got, seen.plain, type + ' at nothing changes nothing');
+    assert.equal(seen.polar[0], clear, 'outside the circle');
+    assert.deepEqual(seen.polar.slice(1), [green, red, blue], 'the bottom of the picture is the middle');
+    assert.deepEqual(seen.unmoved, [clear, clear, clear]);
+    assert.deepEqual(seen.moved, ['5555', clear, clear]);
+    assert.deepEqual(seen.slit, ['5555', red]);
+    assert.deepEqual(seen.tiles, ['5555', red]);
+    assert.deepEqual(seen.slitDone, ['5555', '5555']);
     assert.deepEqual(seen.before, [green, red]);
     assert.deepEqual(seen.after, [green, clear]);
     assert.deepEqual(seen.layer, seen.mirror);

@@ -8,7 +8,7 @@ import { decodeMidi } from './midi.js';
 import { claimMidi, registerMidiOwner } from './midi-claims.js';
 import { CURVE_MAX, cleanCurve, compileCurve } from './macro-curve.js';
 import { LOOP_BARS, LOOP_COUNT, startLoop, recordMove, stepLoop, loopValue } from './data-looper.js';
-import { MOD_SOURCES, isContinuous, isShaped, cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge } from './modulation.js';
+import { KNOBS, MOD_SOURCES, createEndless, finePair, isContinuous, isEndless, knobSteps, isShaped, cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge } from './modulation.js';
 import {
   PERFORMANCE_KEY,
   TARGETS,
@@ -1198,7 +1198,7 @@ export function createPerformance({
       const i = store.bindings.indexOf(b);
       if (i < 0) return;
       const next = cleanBinding({ ...b, ...patch });
-      for (const k of ['lo', 'hi', 'invert', 'curve', 'takeover']) delete b[k];
+      for (const k of ['lo', 'hi', 'invert', 'curve', 'takeover', 'knob', 'turn']) delete b[k];
       Object.assign(b, next);
       store.bindings[i] = b;
       takeover.release(b.source + '>' + b.target);
@@ -1248,8 +1248,34 @@ export function createPerformance({
     const curveWrap = el('label', null, 'Curve ');
     curveWrap.append(curve);
     box.append(percent('From', 'lo', 0), percent('To', 'hi', 1), check('Invert', !!b.invert, (v) => update({ invert: v })), curveWrap);
-    if (b.source.startsWith('cc:'))
-      box.append(check('Pick up (no jump)', b.takeover === 'pickup', (v) => update({ takeover: v ? 'pickup' : 'jump' })));
+    if (b.source.startsWith('cc:')) {
+      const pick = check('Pick up (no jump)', b.takeover === 'pickup', (v) => update({ takeover: v ? 'pickup' : 'jump' }));
+      const knob = el('select', 'perf-knob');
+      knob.setAttribute('aria-label', 'Knob type');
+      knob.title = 'What the knob sends. The MIDI monitor shows it: an endless knob repeats 1 or 65 one way and 127, 65 or 63 the other.';
+      const fine = Number(b.source.split(':')[2]) < 32;
+      knob.append(...KNOBS.filter(([id]) => id !== 'fine' || fine).map(([id, label]) => new Option(label, id)));
+      knob.value = b.knob || '';
+      const turn = el('input');
+      Object.assign(turn, { type: 'number', min: 0.1, max: 25, step: 0.1, value: b.turn ?? 1 });
+      turn.setAttribute('aria-label', 'Each click moves the control by (%)');
+      turn.onchange = () => update({ turn: Number(turn.value) || 1 });
+      const knobWrap = el('label', null, 'Knob '),
+        turnWrap = el('label', null, 'Each click ');
+      knobWrap.append(knob);
+      turnWrap.append(turn, document.createTextNode('%'));
+      // Endless knobs have no position of their own: nothing to pick up, and no curve.
+      const fit = () => {
+        turnWrap.hidden = !isEndless(b);
+        pick.hidden = curveWrap.hidden = isEndless(b);
+      };
+      knob.onchange = () => {
+        update({ knob: knob.value });
+        fit();
+      };
+      fit();
+      box.append(pick, knobWrap, turnWrap);
+    }
     return box;
   }
   const bindingListeners = new Set();
@@ -1356,10 +1382,12 @@ export function createPerformance({
     node.dispatchEvent(new Event('input', { bubbles: true }));
     node.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  // m: { kind: 'cc' | 'note' | 'key', value 0..127, pressed, rising }
+  // m: { kind: 'cc' | 'note' | 'key', value 0..127, exact 0..1 (14-bit knobs), pressed, rising }
   // b: the binding, for its range, invert, curve and pickup.
   function drive(node, m, b = {}) {
     if (node.disabled) return;
+    if (m.kind === 'cc' && isEndless(b) && node.tagName !== 'BUTTON') return turnBy(node, knobSteps(b.knob, m.value), b);
+    const x = m.exact ?? m.value / 127;
     const hold = momentary.get(node.id);
     if (hold) {
       if (m.kind !== 'cc' || m.rising || !m.pressed) hold(m.pressed);
@@ -1373,7 +1401,7 @@ export function createPerformance({
       const n = node.options.length;
       if (!n) return;
       let index;
-      if (m.kind === 'cc') index = Math.round(shapeInput(b, m.value / 127) * (n - 1));
+      if (m.kind === 'cc') index = Math.round(shapeInput(b, x) * (n - 1));
       else if (m.pressed) index = (node.selectedIndex + 1) % n;
       else return;
       if (!claim(m.kind === 'key' ? 'studio' : 'midi', node.id)) return;
@@ -1391,7 +1419,7 @@ export function createPerformance({
       max = Number(node.max || 1);
     let value;
     if (m.kind === 'cc') {
-      const position = shapeInput(b, m.value / 127);
+      const position = shapeInput(b, x);
       if (b.takeover === 'pickup') {
         const current = max > min ? (Number(node.value) - min) / (max - min) : 0;
         if (!takeover.accept(b.source + '>' + b.target, position, current)) return;
@@ -1405,6 +1433,31 @@ export function createPerformance({
     }
     if (!claim(m.kind === 'key' ? 'studio' : 'midi', node.id)) return;
     node.value = value;
+    emit(node);
+  }
+  const endless = createEndless();
+  // An endless knob: moves a control from where it is, a menu by one choice, a switch on or off.
+  function turnBy(node, steps, b) {
+    if (!steps) return;
+    const up = b.invert ? steps < 0 : steps > 0;
+    if (node.type === 'checkbox') {
+      if (node.checked !== up) node.click();
+      return;
+    }
+    if (!claim('midi', node.id)) return;
+    if (node.tagName === 'SELECT') {
+      const to = Math.min(node.options.length - 1, Math.max(0, node.selectedIndex + (up ? 1 : -1)));
+      if (to === node.selectedIndex) return;
+      node.selectedIndex = to;
+    } else {
+      const min = Number(node.min || 0),
+        max = Number(node.max || 1);
+      if (!(max > min)) return;
+      const key = b.source + '>' + b.target,
+        place = () => (Number(node.value) - min) / (max - min);
+      node.value = min + (max - min) * endless.turn(key, b, steps, place());
+      endless.landed(key, place());
+    }
     emit(node);
   }
   // Audio bands, LFOs and the beat drive their controls about 30 times a second.
@@ -1532,13 +1585,17 @@ export function createPerformance({
       if (b.source.startsWith('cc:') && node && (node.type === 'range' || node.type === 'number')) {
         const min = Number(node.min || 0),
           max = Number(node.max || 1);
-        const cc = Math.round(echoInput(b, max > min ? (Number(node.value) - min) / (max - min) : 0) * 127);
+        const fine = b.knob === 'fine',
+          full = fine ? 16383 : 127;
+        const cc = Math.round(echoInput(b, max > min ? (Number(node.value) - min) / (max - min) : 0) * full);
         if (lit.get(b.source) === cc) continue;
         lit.set(b.source, cc);
         const [, channel, address] = b.source.split(':');
         for (const out of outputs) {
           try {
-            out.send([0xb0 | (Number(channel) - 1), Number(address), cc]);
+            const status = 0xb0 | (Number(channel) - 1);
+            out.send([status, Number(address), fine ? cc >> 7 : cc]);
+            if (fine) out.send([status, Number(address) + 32, cc & 127]);
           } catch {}
         }
         continue;
@@ -1555,13 +1612,26 @@ export function createPerformance({
       }
     }
   }
+  // 14-bit knobs send two messages: the coarse half, then the fine half.
+  const coarse = new Map(),
+    fineHalf = new Map();
+  const isFine = (source) => store.bindings.some((b) => b.source === source && b.knob === 'fine');
   const v_feedback = () => settings.get('midi.feedback') !== false;
   function onMidi(event) {
     if (event.currentTarget?.name) talking.add(event.currentTarget.name);
     const m = decodeMidi(event.data && [...event.data]);
     if (m?.kind === 'reset') return letGo((b) => !b.source.startsWith('key:'));
     if (!m) return;
-    const source = m.kind + ':' + m.channel + ':' + m.address;
+    let source = m.kind + ':' + m.channel + ':' + m.address;
+    // The fine half of a 14-bit knob belongs to the knob, never to a control of its own.
+    const pair = finePair(source);
+    if (pair && isFine(pair)) {
+      fineHalf.set(pair, m.value);
+      if (!coarse.has(pair)) return;
+      source = pair;
+      Object.assign(m, { address: m.address - 32, value: coarse.get(pair) });
+      m.pressed = m.value >= 64;
+    }
     if (learning && pending) {
       if (m.kind === 'note' && !m.pressed) return;
       return bind(source);
@@ -1570,6 +1640,10 @@ export function createPerformance({
       const was = ccDown.get(source) || false;
       ccDown.set(source, m.pressed);
       m.rising = m.pressed && !was;
+      if (isFine(source)) {
+        coarse.set(source, m.value);
+        m.exact = (m.value * 128 + (fineHalf.get(source) || 0)) / 16383;
+      }
     }
     dispatch(source, m);
   }

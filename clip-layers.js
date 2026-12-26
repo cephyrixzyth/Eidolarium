@@ -64,6 +64,15 @@ export const CLIP_ENDS = [
   ['stop', 'Play once, then stop'],
   ['next', 'Play once, then the next clip'],
 ];
+export const CLIP_FROM = [
+  ['in', 'Its in point'],
+  ['resume', 'Where it stopped'],
+  ['random', 'Anywhere'],
+];
+export const MAX_CLIP_BEATS = 256;
+// Browsers play video between these speeds.
+const MIN_RATE = 0.0625;
+const MAX_RATE = 16;
 // Picture-in-picture: a clip smaller than the frame sits at one of nine places.
 export const CLIP_PLACES = [
   ['center', 'Centre'],
@@ -80,6 +89,8 @@ export const CLIP_DEFAULTS = {
   trigger: 'toggle',
   launch: 'grid',
   speed: 1,
+  beats: 0, // stretched to this many beats; 0 = plays at its own speed
+  from: 'in',
   fit: 'fill',
   end: 'loop',
   opacity: 1,
@@ -97,6 +108,8 @@ export function cleanClipOptions(o = {}) {
     trigger: one(CLIP_TRIGGERS, o.trigger, CLIP_DEFAULTS.trigger),
     launch: o.launch === 'grid' ? 'grid' : one(CLIP_LAUNCH, o.launch, 'grid'),
     speed: num(o.speed, 0.1, 4, 1),
+    beats: num(o.beats, 0, MAX_CLIP_BEATS, 0),
+    from: one(CLIP_FROM, o.from, CLIP_DEFAULTS.from),
     fit: one(CLIP_FITS, o.fit, CLIP_DEFAULTS.fit),
     end: one(CLIP_ENDS, o.end, CLIP_DEFAULTS.end),
     opacity: num(o.opacity, 0, 1, 1),
@@ -252,9 +265,22 @@ export function clipStep(t, { start, end, mode, backward = false }) {
   return { time: end, action: mode };
 }
 
+// The speed that makes `length` seconds of video last `beats` beats.
+export function beatRate(length, beats, bpm) {
+  if (!(length > 0) || !(beats > 0) || !(bpm > 0)) return 1;
+  return Math.min(MAX_RATE, Math.max(MIN_RATE, (length * bpm) / (beats * 60)));
+}
+// How far a looping clip is behind (+) or ahead (-) of the beat, in seconds of video,
+// by the shorter way round. at and due are places in the loop, 0 to length.
+export function loopLag(at, due, length) {
+  const lag = (((due - at) % length) + length) % length;
+  return lag > length / 2 ? lag - length : lag;
+}
+
 // The playing side. `load(asset)` resolves to { video, ready, dispose } (see
-// media-assets.js); `delay(mode)` gives milliseconds to the next beat or bar.
-export function createClipPlayer({ load, delay = () => 0, onError = () => {}, onChange = () => {}, onStart = () => {}, effects = createClipFx({ onImage: onChange }) }) {
+// media-assets.js); `delay(mode)` gives milliseconds to the next beat or bar;
+// `tempo()` gives { bpm, beats }, beats counting up from the start of the show.
+export function createClipPlayer({ load, delay = () => 0, tempo = () => null, random = Math.random, onError = () => {}, onChange = () => {}, onStart = () => {}, effects = createClipFx({ onImage: onChange }) }) {
   // Per layer: { slot, asset, clip, startAt, started }
   // Grows with the grid; an empty entry means the layer is not playing.
   const playing = [];
@@ -263,8 +289,47 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   // The clip a layer goes on showing until the one that was chosen after it starts.
   const leaving = [];
 
+  // Where each clip was when it stopped, for clips that go on from there.
+  const stopped = new Map();
+  const placeKey = (i, p) => i + '/' + p.slot + '/' + p.asset.hash;
+  function remember(i, p) {
+    if (p?.started && p.clip) stopped.set(placeKey(i, p), p.clip.video.currentTime);
+  }
+  // The part of the clip that plays, in seconds.
+  function span({ opts: o, clip: { video } }) {
+    const end = Math.min(o.out || Infinity, video.duration || Infinity);
+    return { start: o.in, end, length: Number.isFinite(end) ? Math.max(0, end - o.in) : 0 };
+  }
+  function firstPlace(i, p) {
+    const { start, end, length } = span(p);
+    if (p.opts.from === 'random' && length) return start + random() * length * 0.95;
+    const last = stopped.get(placeKey(i, p));
+    // Tapped again to start over, or stopped at its end: from the top.
+    if (p.opts.from !== 'resume' || p.again || !(last > start && last < end - 0.1)) return start;
+    return last;
+  }
+  // Keeps a clip that is stretched to the beat in step with it.
+  function pace(p) {
+    const video = p.clip.video,
+      now = p.opts.beats ? tempo() : null;
+    p.rate = p.opts.speed;
+    if (now?.bpm > 0) {
+      const { start, length } = span(p),
+        beats = p.opts.beats;
+      p.rate = beatRate(length, beats, now.bpm);
+      if (length && p.opts.end === 'loop' && Number.isFinite(now.beats)) {
+        const due = (((now.beats - p.beat0) / beats) % 1) * length;
+        // At most a tenth faster or slower, so a correction is not seen.
+        const lag = loopLag(video.currentTime - start, due, length);
+        if (Math.abs(lag) > 0.03) p.rate = Math.min(MAX_RATE, Math.max(MIN_RATE, p.rate * (1 + Math.min(0.1, Math.max(-0.1, lag)))));
+      }
+    }
+    if (Math.abs(video.playbackRate - p.rate) > p.rate * 0.005) video.playbackRate = p.rate;
+  }
+
   function letGo(i) {
     if (!leaving[i]) return;
+    remember(i, leaving[i]);
     effects.release(i);
     leaving[i].clip.dispose();
     leaving[i] = null;
@@ -272,6 +337,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
   function release(i) {
     const p = playing[i];
     playing[i] = null;
+    remember(i, p);
     if (p) effects.release(i);
     p?.clip?.dispose();
     letGo(i);
@@ -298,6 +364,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
         return false;
       }
       current.started = false;
+      current.again = true;
       current.startAt = now + delay(opts.launch === 'grid' ? grid.launch : opts.launch);
       current.backward = false;
       onChange();
@@ -381,12 +448,13 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
       video = clip.video;
     const dt = (p.dt = Math.min(0.25, Math.max(0, (now - (p.last ?? now)) / 1000)));
     p.last = now;
+    if (!frozen) pace(p);
     if (video.loop || frozen) return '';
     const play = () => video.play().catch(() => {});
     // An end past the file's own would never come.
-    const end = Math.min(o.out || Infinity, video.duration || Infinity);
+    const { end } = span(p);
     // Ping-pong backwards: browsers only play forwards, so step by seeking.
-    if (p.backward) video.currentTime = Math.max(o.in, video.currentTime - dt * o.speed);
+    if (p.backward) video.currentTime = Math.max(o.in, video.currentTime - dt * p.rate);
     const step = clipStep(video.currentTime, { start: o.in, end, mode: o.end, backward: p.backward });
     p.held = step.action === 'hold';
     if (step.action === 'loop') {
@@ -416,7 +484,11 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
         p.started = true;
         p.held = false;
         p.last = now;
-        p.clip.video.currentTime = p.opts.in;
+        const first = firstPlace(i, p);
+        p.again = false;
+        p.clip.video.currentTime = first;
+        const { start, length } = span(p);
+        p.beat0 = (tempo()?.beats || 0) - (length ? ((first - start) / length) * p.opts.beats : 0);
         if (!frozen) p.clip.video.play().catch(() => {});
         onStart(i, p.slot);
         onChange();
@@ -429,6 +501,7 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
         const next = end === 'next' ? nextSlot(grid, i, p.slot) : -1;
         if (next === p.slot) {
           p.started = false;
+          p.again = true;
           p.startAt = now;
         } else if (next >= 0) trigger(grid, i, next, now, { follows: true });
         else {
@@ -581,7 +654,13 @@ export function createClipPlayer({ load, delay = () => 0, onError = () => {}, on
       playing.forEach((p, i) => {
         const asset = p && grid.layers[i]?.slots[p.slot];
         if (!asset || !p.clip) return;
+        const beats = p.opts.beats;
         p.opts = cleanClipOptions(asset.opts);
+        // A new length counts from the place the clip is at now.
+        if (p.started && p.opts.beats !== beats) {
+          const { start, length } = span(p);
+          p.beat0 = (tempo()?.beats || 0) - (length ? ((p.clip.video.currentTime - start) / length) * p.opts.beats : 0);
+        }
         p.clip.video.playbackRate = p.opts.speed;
         p.clip.video.loop = p.opts.end === 'loop' && !p.opts.in && !p.opts.out;
       });

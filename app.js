@@ -866,6 +866,7 @@ const clipPlayer = createClipPlayer({
   },
   delay: (mode) =>
     quantizeDelay(local?.beatInfo(), mode, settings.get('tempo.beatsPerBar') || 4),
+  tempo: () => local?.beatInfo(),
   onStart: () => animClock.clip(),
   onError: (e) => notify('A clip could not play. ' + (e?.message || '')),
   onChange: () => {

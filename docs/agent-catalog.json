@@ -5828,6 +5828,15 @@
    "default": 9000
   },
   {
+   "key": "bridge.oscAllow",
+   "section": "Remote control and OSC",
+   "label": "Take OSC only from",
+   "type": "text",
+   "max": 400,
+   "default": "",
+   "help": "IP addresses separated by commas; 192.168.1.0/24 is a whole network. This computer is always allowed. Blank takes OSC from anybody on the network."
+  },
+  {
    "key": "bridge.oscOutHost",
    "section": "Remote control and OSC",
    "label": "Send OSC feedback to",
