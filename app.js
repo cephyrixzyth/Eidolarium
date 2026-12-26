@@ -175,6 +175,7 @@ import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
 import { mountSystem } from './system-ui.js';
 import { mountUpdates } from './updates-ui.js';
+import { mountBackups } from './backups-ui.js';
 import { setOffline } from './offline.js';
 import { linkedScene, readLink } from './link-options.js';
 import { mountAiVideo } from './ai-video.js';
@@ -5426,6 +5427,21 @@ async function start() {
   syncRecovery();
   freshStudio = !stored && !link && !boot.safe;
   bind();
+  mountBackups({
+    addPanel: (panel) => addSettingsPanel($('settings-page'), panel),
+    account: accountReady.then(() => account),
+    bridge,
+    notify,
+    studio: {
+      // Nothing to back up until something was saved here.
+      show: () => (viewOnly || autosave.saved == null ? null : { name: $('show-name').value, text: JSON.stringify(showObject()) }),
+      rig: () => settingsPage.rigFile(),
+      pack: async (text, clips) => packShow(text, clips ? [...collectHashes([text])] : [], getClipRecord),
+      open: (blob) => openPackage(blob, ++showRevision),
+      importRig: (blob) => settingsPage.importRig(blob),
+      busy: () => Boolean(document.querySelector('.ls-exhibit')) || projection.getSummary().open > 0,
+    },
+  });
   const resumed = !boot.safe && resumeAfterCrash();
   scriptsReady = true;
   openedShowScripts(!boot.safe);

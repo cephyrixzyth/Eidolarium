@@ -71,6 +71,7 @@ from ai_video import MAX_REQUEST, AiVideo, VideoError
 from web_page import PageError, WebPages
 from media_search import MediaSearch
 from accounts import AccountError, device_name
+from backups import MAX_RIG
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
@@ -752,6 +753,7 @@ class Hub:
         self.ai_budget = Budget()
         self.media_search = MediaSearch()
         self.boot_show = None  # launch.py --show
+        self.backups = None  # backups.ComputerBackups, from launch.py when nobody signs in
         self.updates = None  # updater.Updates and a way to start again, from launch.py
         self.restart = None
         self.computer = watch.Computer()
@@ -1780,6 +1782,8 @@ class StudioApi:
             self.wfile.write(body)
         elif method == "GET" and path == "/api/boot-show":
             self.send_boot_show(hub.boot_show)
+        elif path == "/api/backups" or path.startswith("/api/backups/"):
+            self.serve_backups(hub.backups, method, path[len("/api/backups"):])
         elif method == "GET" and path == "/api/events":
             token = []
             def produce(cursor):
@@ -2127,13 +2131,49 @@ class StudioApi:
             updates.run(what)
         send_json(self, updates.info())
 
+    def serve_backups(self, backups, method, what):
+        """Backups of the show that lives in this computer's browser (backups.py)."""
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        def value(key):
+            return (query.get(key) or [""])[0]
+        try:
+            if backups is None:
+                raise AccountError("With sign-in on, an administrator sets up the backups of the server.", 404)
+            if legacy.header(self.headers, "Bridge") != "1":
+                raise AccountError("Backups require a studio request.", 403)
+            if method == "GET" and what == "/file":
+                return self.send_file(backups.file(value("name"), value("rig") == "1"))
+            if method == "POST" and what == "/save":
+                if not re.fullmatch("[0-9a-f]{64}", value("digest")) or not value("clips").isdecimal():
+                    raise AccountError("Bad request.")
+                self.close_connection = True  # A refused show is not read to the end.
+                size = self.headers.get("Content-Length", "")
+                name = backups.save(self.rfile.read, int(size) if size.isdecimal() else 0, value("show"), value("digest"),
+                                    int(value("clips")), value("why"))
+                return send_json(self, {**backups.info(), "made": name})
+            if method == "POST" and what == "/rig":
+                rig = read_json(self, MAX_RIG)
+                if not isinstance(rig, dict):
+                    raise AccountError("Bad request.")
+                backups.add_rig(value("name"), json.dumps(rig))
+            elif method == "POST" and what == "/settings":
+                backups.configure(read_json(self))
+            elif method != "GET" or what:
+                raise AccountError("Not found.", 404)
+            send_json(self, backups.info())
+        except AccountError as exc:
+            send_json(self, {"error": str(exc)}, exc.status)
+
     def send_boot_show(self, path):
+        self.send_file(path, "The launcher has no show to open. Start it with --show and a file.")
+
+    def send_file(self, path, missing="That file is gone."):
         try:
             source = open(path, "rb") if path else None
         except OSError:
             source = None
         if source is None:
-            return send_json(self, {"error": "The launcher has no show to open. Start it with --show and a file."}, 404)
+            return send_json(self, {"error": missing}, 404)
         with source:
             left = os.fstat(source.fileno()).st_size
             self.send_response(200)

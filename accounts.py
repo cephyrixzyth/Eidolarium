@@ -31,6 +31,7 @@ import threading
 import time
 import urllib.parse
 
+import backups
 import legacy
 import plan_links
 import shared_library
@@ -277,6 +278,7 @@ class AccountStore:
         self.failures = {}
         self.signups = {}  # when accounts were made, by address
         self.fail_lock = threading.Lock()
+        self.backups = None  # backups.ServerBackups, from launch.py
         self.setup_code = None
         self.signup = "off"
         self.log = lambda message: None
@@ -901,7 +903,7 @@ class AccountApi:
                 return self._send({"exists": store.has_clip(user, self._query("hash"))})
             if path == "/account/clips/get":
                 return self._send_clip(method, store.readable_clip(user, self._query("hash")))
-            if any(part.handle(self, method, path, user) for part in (shared_shows, shared_library, plan_links)):
+            if any(part.handle(self, method, path, user) for part in (shared_shows, shared_library, plan_links, backups)):
                 return
             raise AccountError("Not found.", 404)
         if method != "POST":
@@ -995,7 +997,7 @@ class AccountApi:
             if isinstance(name, str) and name.lower() == user["name"].lower():
                 return self._send({"ok": True}, cookies=self._cookies("", "", 0))
             return self._send({"ok": True})
-        if any(part.handle(self, method, path, user) for part in (shared_shows, shared_library, plan_links)):
+        if any(part.handle(self, method, path, user) for part in (shared_shows, shared_library, plan_links, backups)):
             return
         raise AccountError("Not found.", 404)
 

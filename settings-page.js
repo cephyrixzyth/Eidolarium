@@ -384,18 +384,21 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
     }
   };
   // The rig file is the settings file plus the performance panel and MIDI panel stores.
-  exportBtn.onclick = () => {
+  const rigFile = () => {
     const rig = JSON.parse(settings.exportJSON());
     rig.performance = readJSON(PERFORMANCE_KEY);
     rig.midi = readJSON(MIDI_KEY);
     rig.stores = Object.fromEntries(RIG_STORES.map((key) => [key, readJSON(key)]).filter(([, v]) => v));
-    download(new Blob([JSON.stringify(rig, null, 2)], { type: 'application/json' }), 'Eidolarium rig.json');
+    return rig;
   };
+  exportBtn.onclick = () => download(new Blob([JSON.stringify(rigFile(), null, 2)], { type: 'application/json' }), 'Eidolarium rig.json');
   importBtn.onclick = () => file.click();
-  file.onchange = async () => {
+  file.onchange = () => {
     const f = file.files[0];
     file.value = '';
-    if (!f) return;
+    if (f) importRig(f);
+  };
+  async function importRig(f) {
     try {
       if (f.size > 2000000) throw new Error('Rig files are small; this one is too large.');
       const text = await f.text();
@@ -418,7 +421,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
     } catch (e) {
       notify('Could not import settings. ' + e.message);
     }
-  };
+  }
   resetAll.onclick = () => {
     if (!confirm('Reset every setting on this computer to its default? Your show is not affected.')) return;
     settings.reset();
@@ -510,6 +513,8 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   refreshStorage();
 
   return {
+    rigFile,
+    importRig,
     visit() {
       // The page is shown right after this.
       queueMicrotask(() => stale && markChanged());

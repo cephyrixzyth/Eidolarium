@@ -28,6 +28,7 @@ if __name__ == "__main__":
 
 from accounts import AccountApi, default_path as default_accounts_path, open_store
 import autostart
+import backups
 from bridge import Hub, StudioApi
 import legacy
 import player_check
@@ -219,6 +220,8 @@ def main():
              "approve (an administrator lets each one in) or on. Env EIDOLARIUM_SIGNUP.")
     parser.add_argument("--accounts-db", default="", metavar="FILE",
         help="Where accounts and saved shows are kept. Default: $EIDOLARIUM_DATA/accounts.db or ~/.eidolarium/accounts.db.")
+    parser.add_argument("--backups", default=env("BACKUPS", ""), metavar="FOLDER",
+        help="Where automatic backups go, best on another disk. Default: backups, beside the studio's other data. Env EIDOLARIUM_BACKUPS.")
     parser.add_argument("--bridge-lan", action="store_true",
         default=env("BRIDGE", "").strip().lower() in ("lan", "on", "1", "true", "yes"),
         help="Run the hardware bridge (lights, OSC, Link, NDI, projectors) for signed-in studio pages on "
@@ -353,6 +356,12 @@ def main():
         hub.power.allowed = args.allow_shutdown and not args.bridge_lan
         # With sign-in on, phones sign in to the remote with an account, not the PIN.
         hub.accounts = accounts
+    keep = {"folder": args.backups, "log": lambda m: print(m, flush=True)}
+    if accounts is not None:
+        accounts.backups = backups.ServerBackups(accounts, **keep)
+        accounts.backups.start()
+    elif hub is not None:
+        hub.backups = backups.ComputerBackups(legacy.data_folder(), **keep)
     kiosk = None
     if args.kiosk:
         profile = pathlib.Path(env("DATA", "") or pathlib.Path.home() / ".eidolarium") / "kiosk-browser"
@@ -384,6 +393,7 @@ def main():
         if hub is not None:
             hub.close()
         if accounts is not None:
+            accounts.backups.close()
             accounts.close()  # Writes down shows that are being edited together.
         updates.release_hold()
     if again.is_set():
