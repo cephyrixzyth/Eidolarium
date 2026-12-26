@@ -79,6 +79,7 @@ export function isfOf(source) {
   if (chained.text !== source) Object.assign(chained, { isf: chainToIsf(source), text: source });
   return chained.isf;
 }
+const speedName = (i) => i.NAME + 'Time';
 function schema(text) {
   const source = isfOf(text);
   if (typeof source !== 'string' || source.length > 128000)
@@ -127,6 +128,12 @@ function schema(text) {
       throw new Error('Unsupported shader input type ' + i?.TYPE + '.');
     addName(i.NAME);
   }
+  // A float marked SPEED also gives the shader its distance travelled, as <name>Time.
+  for (const i of inputs)
+    if (i.SPEED) {
+      if (i.TYPE !== 'float') throw new Error('Only a float input can be a SPEED.');
+      addName(speedName(i));
+    }
   for (let k = 0; k < passes.length; k++) {
     const p = passes[k];
     if (
@@ -151,9 +158,13 @@ function schema(text) {
 // The WebGL 2 shaders for a checked ISF source.
 const vertex =
   '#version 300 es\nin vec2 pos;out vec2 isf_FragNormCoord;void main(){isf_FragNormCoord=(pos+1.)*.5;gl_Position=vec4(pos,0.,1.);}';
-function fragmentText(next) {
+// alone: the page runs without the studio, so distance is speed times time.
+function fragmentText(next, alone = false) {
   const uniforms = [
     ...next.inputs.map((i) => 'uniform ' + types[i.TYPE] + ' ' + i.NAME + ';'),
+    ...next.inputs
+      .filter((i) => i.SPEED)
+      .map((i) => (alone ? '#define ' + speedName(i) + ' (TIME*' + i.NAME + ')' : 'uniform float ' + speedName(i) + ';')),
     ...next.passes.filter((p) => p.TARGET).map((p) => 'uniform sampler2D ' + p.TARGET + ';'),
   ].join('\n');
   return (
@@ -322,6 +333,8 @@ function player(canvas, s, prepared, options = {}) {
     locations.clear();
   }
   const locations = new Map();
+  // How far each SPEED input has travelled. Turning the speed changes the pace, never the place.
+  const travelled = new Map();
   try {
     use(build(s.source));
     buffer = gl.createBuffer();
@@ -407,7 +420,10 @@ function player(canvas, s, prepared, options = {}) {
       const dt = lastTime === null ? 0 : Math.max(0, time - lastTime),
         rewind = lastTime !== null && time < lastTime;
       lastTime = time;
-      if (rewind) frame = 0;
+      if (rewind) {
+        frame = 0;
+        travelled.clear();
+      }
       for (const tgt of targets.values()) if (rewind || !tgt.persistent) clearTarget(tgt.read);
       gl.useProgram(program);
       gl.viewport(0, 0, w, h);
@@ -462,6 +478,11 @@ function player(canvas, s, prepared, options = {}) {
         else if (i.TYPE === 'point2D') gl.uniform2fv(loc, v);
         else if (i.TYPE === 'bool' || i.TYPE === 'long') gl.uniform1i(loc, Number(v));
         else gl.uniform1f(loc, v);
+        if (i.SPEED) {
+          const at = travelled.has(i.NAME) ? travelled.get(i.NAME) + v * dt : v * time;
+          travelled.set(i.NAME, at);
+          gl.uniform1f(u(speedName(i)), at);
+        }
       }
       // Log-frequency spectrum (64 x 1) and its last 64 frames (64 x 64, newest
       // row at the bottom, y = 0), bound only when the shader reads them.
@@ -534,7 +555,7 @@ export function webPage(settings, name) {
   return shaderPage({
     name,
     vertex,
-    fragment: fragmentText(parts),
+    fragment: fragmentText(parts, true),
     passes: parts.passes,
     values: parts.inputs.filter((i) => types[i.TYPE] !== 'sampler2D').map((i) => ({ name: i.NAME, type: i.TYPE, value: checked.values[i.NAME] })),
     textures: [

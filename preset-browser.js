@@ -1,6 +1,6 @@
 import { shareLook } from './look-link.js';
 import { BANKS, PRESETS, SECTIONS, findPreset, loadPresetScene } from './preset-catalog.js';
-import { PALETTES, MOTIONS, bankSize } from './preset-recipe.js';
+import { PALETTES, TRIP_PALETTES, MOTIONS, bankSize } from './preset-recipe.js';
 import { createArtworkPlayer, ENGINES } from './artwork.js';
 import { DEFAULTS } from './project.js';
 
@@ -71,7 +71,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
   );
   options(
     q('palette'),
-    PALETTES.map((v) => [v.name, v.id]),
+    [...PALETTES, ...TRIP_PALETTES].map((v) => [v.name, v.id]),
   );
   options(
     q('motion'),

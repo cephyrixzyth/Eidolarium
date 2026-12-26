@@ -1,6 +1,6 @@
 # Performing with the preset library
 
-Open the [Preset library](../index.html#presets) to audition 4,126 animated artworks. Selecting a card runs the same layered composition in the audition monitor and leaves the live program playing. Use **Take live** when the audience should see the change.
+Open the [Preset library](../index.html#presets) to audition 4,894 animated artworks. Selecting a card runs the same layered composition in the audition monitor and leaves the live program playing. Use **Take live** when the audience should see the change.
 
 The **Engine** filter finds compositions that use a particular renderer, including mixed-engine pieces. Combine it with collection, motion, palette, or search.
 
@@ -14,6 +14,15 @@ Choose a discipline to narrow the collection list. Search matches the artwork na
 - **Kinetic studies** contains 30 individually authored pieces. Sixteen use editable physical or cellular simulations. Fourteen use separate shader programs, including a raymarched sculpture and a live spectrum display. [Kinetic Studies](kinetic-studies.md)
 - **Flow & form** contains 640 looks in five collections, each with its own rendering rule. Ink Currents carries dye through vortex pairs, shear layers, rising plumes and stirred basins. Feedback Halls folds each frame into the next to build corridors, spiral naves, mirrored transepts and irises. Lathe Forms raymarches turned vessels, twisted prisms, linked rings and metaball clusters. Resonant Knots draws 3D knots, roses and Lissajous loops whose points bulge with their own spectrum band. Cells & Grain computes procedural fields with no history: drifting Worley cells, simplex noise with contour lines, ridgelines that rise with the spectrum and a triangle mosaic. Every look is one editable ISF shader, so **Edit in workshop** shows its source and controls. Ink Currents and Feedback Halls keep a feedback history: use **Clear feedback history** in the workshop to start them fresh.
 - **Hive** contains 384 looks in three collections written for festival LED walls and wide strips. Hive Cells draws honeycombs: a hex tunnel, a strip of hex frames lit by the spectrum, a rippling dot lattice and cells that flash on the bass. Hive Swarm draws tube worms, bubbles blooming outward, rising particles and drifting embers. Hive Beams draws sweeping spot beams, scanner bars, colour washes and rows of dashes sliding past each other. Each look is one editable ISF shader with no history, so it fits any output size, including 3200x1080 strips.
+- **Trips** contains 768 looks in six collections drawn from psychedelic film, light shows and posters, with eight louder palettes such as Day-glo, Black light and Fillmore. Every look is one editable ISF shader with no history, so it stays sharp at any size.
+  - **Endless Scrolls** is a painting that never ends or repeats: ink mountains in mist, a day-glo valley with a rainbow road, a woodblock sea and a reef garden. **Painted as it arrives** leaves bare paper at the edge, which is sketched, washed and coloured as it comes in.
+  - **Deep Zooms** falls through worlds inside worlds: doorways, an eye in the pupil of every eye, a parting jungle and square windows wound into a spiral. **Spiral arms** winds any of them.
+  - **Liquid Light** is an oil and dye light show: oil cells, combed marbling, ink drops that push each other aside and a boiling slide. **Press here** and **Press amount** squash the liquid at a point.
+  - **Melting Posters** is flat colour and thick lines: dripping curtains, swelling bands, a wall of eyes that follow **Look here**, and a sea of holes.
+  - **Inner Geometry** morphs between tunnels, spirals, honeycombs and cobwebs, grows a neon vine labyrinth, and draws a quasicrystal and a hyperbolic tiling.
+  - **Hyperspace** flies through a star gate of streaked light, neon portals, jewelled halls and a tunnel of scales with watching eyes.
+
+  To play a Trips look by hand, open it in the workshop. **Place** moves you through the piece, so with **Travel speed** at 0 you can scrub it back and forth. Travel speed also runs backwards, and turning it never makes the picture jump.
 
 The generated collections each combine four designed structures, eight palettes and four motion treatments. Each recipe also derives repeatable settings from its ID. Two looks with different colors can have different geometry, transform parameters or modulation. Drift, Orbit, Pulse and Surge have composition durations of 24, 18, 12 and 8 seconds. Stateful feedback and simulations evolve during playback.
 

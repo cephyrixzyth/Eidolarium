@@ -4,6 +4,7 @@ import { collections as audio } from './preset-audio.js';
 import { kineticCollection } from './preset-kinetic.js';
 import { collections as flow } from './preset-flow.js';
 import { collections as hive } from './preset-hive.js';
+import { collections as trips } from './preset-trip.js';
 import { prepareArtwork } from './artwork.js';
 import { bankSize, buildPresetModel, presetId, presetDetails } from './preset-recipe.js';
 
@@ -15,6 +16,7 @@ export const SECTIONS = [
   // Not yet in factory-presets-v1.zip: the downloadable pack is rebuilt after its licensing review.
   { id: 'flow', name: 'Flow & form', banks: flow, packed: false },
   { id: 'hive', name: 'Hive', banks: hive, packed: false },
+  { id: 'trips', name: 'Trips', banks: trips, packed: false },
 ];
 export const BANKS = SECTIONS.flatMap((group) =>
   group.banks.map((b) => ({ ...b, section: group.id, packed: group.packed !== false })),
