@@ -4,6 +4,7 @@ import { collections as audio } from './preset-audio.js';
 import { kineticCollection } from './preset-kinetic.js';
 import { collections as flow } from './preset-flow.js';
 import { collections as hive } from './preset-hive.js';
+import { atlasSections } from './preset-atlas.js';
 import { prepareArtwork } from './artwork.js';
 import { bankSize, buildPresetModel, presetId, presetDetails } from './preset-recipe.js';
 
@@ -15,6 +16,7 @@ export const SECTIONS = [
   // Not yet in factory-presets-v1.zip: the downloadable pack is rebuilt after its licensing review.
   { id: 'flow', name: 'Flow & form', banks: flow, packed: false },
   { id: 'hive', name: 'Hive', banks: hive, packed: false },
+  ...atlasSections,
 ];
 export const BANKS = SECTIONS.flatMap((group) =>
   group.banks.map((b) => ({ ...b, section: group.id, packed: group.packed !== false })),
@@ -39,7 +41,7 @@ for (let row = 0; row < Math.max(...displayBanks.map(bankSize)); row++) {
     const bank = displayBanks[b];
     if (row >= bankSize(bank)) continue;
     const index = bank.works ? row : (row + b * 17) % bankSize(bank);
-    const { palette, motion, name, description, duration, engines } = presetDetails(bank, index);
+    const { palette, motion, name, description, duration, engines, tags = [] } = presetDetails(bank, index);
     const p = {
       id: presetId(bank, index),
       name,
@@ -53,7 +55,7 @@ for (let row = 0; row < Math.max(...displayBanks.map(bankSize)); row++) {
       family: bank.title,
       description,
       colors: palette.colors,
-      search: [name, bank.title, description, engines.join(' '), bank.tags.join(' '), bank.section]
+      search: [name, bank.title, description, engines.join(' '), bank.tags.join(' '), tags.join(' '), bank.section]
         .join(' ')
         .toLowerCase(),
     };
