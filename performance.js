@@ -8,6 +8,7 @@ import { decodeMidi } from './midi.js';
 import { claimMidi, registerMidiOwner } from './midi-claims.js';
 import { CURVE_MAX, cleanCurve, compileCurve } from './macro-curve.js';
 import { LOOP_BARS, LOOP_COUNT, startLoop, recordMove, stepLoop, loopValue } from './data-looper.js';
+import { MAX_MOOD_FADE, canMood, createMoodFades, movedValues } from './moods.js';
 import { KNOBS, MOD_SOURCES, createEndless, finePair, isContinuous, isEndless, knobSteps, isShaped, cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge } from './modulation.js';
 import {
   PERFORMANCE_KEY,
@@ -175,7 +176,9 @@ export function createPerformance({
   let mods = new Map(),
     merged = settings.values(),
     controlMods = false,
-    settingMods = false;
+    settingMods = false,
+    laid = {}; // what the moods make of their controls in this frame
+  const fades = createMoodFades();
   const bpm = () => settings.values()['tempo.bpm'];
   // The latest audio analysis frame, for LFOs that follow the music.
   let heard = null,
@@ -185,16 +188,23 @@ export function createPerformance({
     // Other modulation sources (the step sequencer) add their offsets.
     const more = extraMods?.(now);
     if (more) for (const [id, offset] of more) mods.set(id, (mods.get(id) || 0) + offset);
+    // Moods hold their controls at other values; movement goes on around those.
+    const base = settings.values();
+    if (fades.tick(now, store.moods)) invalidate();
+    laid = fades.over(store.moods, (id) => (id.startsWith('control.') ? currentControls()[id.slice(8)] : base[id]));
     controlMods = settingMods = false;
+    for (const id of Object.keys(laid)) {
+      if (id.startsWith('control.')) controlMods = true;
+      else settingMods = true;
+    }
     for (const id of mods.keys()) {
       if (id.startsWith('control.')) controlMods = true;
       else if (!id.startsWith('perf.')) settingMods = true;
     }
-    const base = settings.values();
     if (settingMods) {
-      merged = { ...base };
+      merged = { ...base, ...laid };
       for (const [id, offset] of mods)
-        if (!id.startsWith('control.') && !id.startsWith('perf.')) merged[id] = applyOffset(id, base[id], offset);
+        if (!id.startsWith('control.') && !id.startsWith('perf.')) merged[id] = applyOffset(id, merged[id], offset);
     } else merged = base;
     const over = extraValues?.(now);
     if (over) {
@@ -222,10 +232,11 @@ export function createPerformance({
   function controls(base) {
     if (!controlMods) return null;
     const out = { ...base };
+    for (const [id, v] of Object.entries(laid)) if (id.startsWith('control.')) out[id.slice(8)] = v;
     for (const [id, offset] of mods)
       if (id.startsWith('control.')) {
         const key = id.slice(8);
-        out[key] = applyOffset(id, base[key], offset);
+        out[key] = applyOffset(id, out[key], offset);
       }
     return out;
   }
@@ -1042,6 +1053,124 @@ export function createPerformance({
     });
   }
 
+  // ── Moods ──────────────────────────────────────────────────────────
+  // Record, move some controls, then press a slot: the slot keeps what moved and
+  // the controls go back. Pressing a slot lays its values over whatever runs.
+  const overCard = el('div', 'perf-card perf-moods');
+  const overHead = el('div', 'perf-row');
+  const recordBtn = btn('mood-record', 'Record the controls you move next into a mood', 'Record');
+  recordBtn.setAttribute('aria-pressed', 'false');
+  overHead.append(el('h3', null, 'Moods'), recordBtn);
+  const overRow = el('div', 'perf-snap-row');
+  const overHint = el('p', 'perf-hint');
+  const overDetails = el('div', 'perf-mood-details');
+  let recording = null, // the control values from before, and the scene they belong to
+    shownMood = -1;
+  const overButtons = store.moods.map((_, i) => {
+    const b = btn('mood-' + (i + 1), 'Mood ' + (i + 1), String(i + 1));
+    b.addEventListener('click', () => (recording ? keepMood(i) : toggleMood(i)));
+    overRow.append(b);
+    return b;
+  });
+  overCard.append(overHead, overRow, overHint, overDetails);
+  grid.append(overCard);
+  function controlValues() {
+    const live = currentControls(),
+      set = settings.values();
+    return Object.fromEntries(TARGETS.filter(([id]) => canMood(id)).map(([id]) => [id, id.startsWith('control.') ? live[id.slice(8)] : set[id]]));
+  }
+  // Ends a recording: the controls go back, and what was moved is returned.
+  function endRecording() {
+    const { before, scene } = recording;
+    recording = null;
+    const moved = movedValues(before, controlValues());
+    // Another scene brought its own controls: those were not moved by hand.
+    if (scene !== currentScene()) for (const id of Object.keys(moved)) if (id.startsWith('control.')) delete moved[id];
+    for (const id of Object.keys(moved)) {
+      if (id.startsWith('control.')) setControl(id.slice(8), before[id]);
+      else settings.set(id, before[id]);
+    }
+    return moved;
+  }
+  on(recordBtn, 'click', () => {
+    if (recording) {
+      endRecording();
+      notify('Stopped recording. The controls are back where they were.');
+    } else {
+      recording = { before: controlValues(), scene: currentScene() };
+      notify('Recording a mood. Move the controls you want in it, then press a slot.');
+    }
+    syncMoods();
+  });
+  function keepMood(i) {
+    const values = endRecording();
+    if (!Object.keys(values).length) notify('No control was moved, so nothing was recorded.');
+    else {
+      const old = store.moods[i];
+      store.moods[i] = { name: old?.name || 'Mood ' + (i + 1), fade: old?.fade ?? 1, values };
+      // On at once, so the picture stays as it was while recording.
+      fades.set(i, true, { now: true });
+      shownMood = i;
+      save();
+      notify('Recorded ' + store.moods[i].name + '. Press ' + (i + 1) + ' to take it off.');
+    }
+    syncMoods();
+    invalidate();
+  }
+  function toggleMood(i) {
+    if (!store.moods[i]) return notify('Mood ' + (i + 1) + ' is empty. Press Record, move some controls, then press this slot.');
+    fades.set(i, !fades.on[i]);
+    shownMood = i;
+    syncMoods();
+    invalidate();
+  }
+  function syncMoods() {
+    recordBtn.setAttribute('aria-pressed', String(!!recording));
+    overCard.classList.toggle('storing', !!recording);
+    overHint.textContent = recording
+      ? 'Move the controls you want, then press a slot. Press Record again to stop without keeping it.'
+      : 'Lays other control values over the running cue and takes them off again. The cue is not changed.';
+    overButtons.forEach((b, i) => {
+      const o = store.moods[i];
+      b.classList.toggle('filled', !!o);
+      b.setAttribute('aria-pressed', String(!!o && fades.on[i]));
+      b.title = recording ? 'Keep in slot ' + (i + 1) : o ? (fades.on[i] ? 'Take off ' : 'Lay over ') + o.name : 'Empty slot ' + (i + 1);
+    });
+    const o = store.moods[shownMood];
+    overDetails.hidden = !o || !!recording;
+    if (overDetails.hidden) return overDetails.replaceChildren();
+    const slot = shownMood;
+    const name = el('input');
+    Object.assign(name, { type: 'text', id: 'mood-name', maxLength: 24, value: o.name });
+    name.setAttribute('aria-label', 'Mood name');
+    name.onchange = () => {
+      o.name = name.value.trim() || 'Mood ' + (slot + 1);
+      save();
+      syncMoods();
+    };
+    const fade = el('input');
+    Object.assign(fade, { type: 'number', id: 'mood-fade', min: 0, max: MAX_MOOD_FADE, step: 0.1, value: o.fade });
+    fade.onchange = () => {
+      if (Number.isFinite(fade.valueAsNumber)) o.fade = Math.min(MAX_MOOD_FADE, Math.max(0, fade.valueAsNumber));
+      save();
+      syncMoods();
+    };
+    const fadeLabel = el('label', null, 'Fade s ');
+    fadeLabel.append(fade);
+    const clear = btn('mood-clear', 'Empty this slot', 'Clear', 'text-button');
+    clear.onclick = () => {
+      store.moods[slot] = null;
+      fades.set(slot, false);
+      save();
+      syncMoods();
+      invalidate();
+    };
+    const row = el('div', 'perf-row');
+    row.append(name, fadeLabel, clear);
+    const list = Object.entries(o.values).map(([id, v]) => TARGET.get(id).label + ' ' + Math.round(v * 100) / 100);
+    overDetails.replaceChildren(row, el('p', 'perf-hint', list.join(' · ')));
+  }
+
   // ── Learn ──────────────────────────────────────────────────────────────
   const mapCard = el('div', 'perf-card perf-mappings');
   const mapHead = el('div', 'perf-row');
@@ -1742,6 +1871,7 @@ export function createPerformance({
     syncBControls();
     syncStrobe();
     syncSnapshots();
+    syncMoods();
   }
   disposers.push(
     settings.subscribe((keys) => {

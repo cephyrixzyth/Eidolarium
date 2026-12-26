@@ -891,7 +891,17 @@ html.learning .learn-pending {
 .perf-snap-row button.filled {
   opacity: 1;
 }
-.perf-snapshots.storing .perf-snap-row button {
+.perf-mood-details {
+  margin-top: 8px;
+}
+.perf-mood-details input[type='text'] {
+  flex: 1 1 90px;
+  min-width: 0;
+}
+.perf-mood-details input[type='number'] {
+  width: 64px;
+}
+.storing .perf-snap-row button {
   opacity: 1;
   outline: 1px dashed var(--accent);
   outline-offset: 1px;
