@@ -752,6 +752,9 @@ html.ls-presenting body {
 .perf-map-shape input[type='text'] {
   width: 120px;
 }
+.perf-panel select.perf-knob {
+  width: auto;
+}
 .perf-map-shape .invalid {
   outline: 1px solid #e05a5a;
 }
@@ -889,7 +892,30 @@ html.learning .learn-pending {
 .perf-snap-row button.filled {
   opacity: 1;
 }
-.perf-snapshots.storing .perf-snap-row button {
+.perf-mood-details {
+  margin-top: 8px;
+}
+.perf-mood-details input {
+  background: var(--input);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 12px;
+}
+.perf-mood-details label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.perf-mood-details input[type='text'] {
+  flex: 1 1 90px;
+  min-width: 0;
+}
+.perf-mood-details input[type='number'] {
+  width: 64px;
+}
+.storing .perf-snap-row button {
   opacity: 1;
   outline: 1px dashed var(--accent);
   outline-offset: 1px;
@@ -927,6 +953,9 @@ html.learning .learn-pending {
   gap: 10px;
   font-size: 12px;
   color: var(--muted);
+}
+.clip-layer select {
+  width: 100%;
 }
 .clip-tools select,
 .clip-layer select {
@@ -986,6 +1015,7 @@ html.learning .learn-pending {
 }
 .clip-layer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   font-size: 12px;
 }
@@ -997,6 +1027,35 @@ html.learning .learn-pending {
 .clip-layer input[type='range'] {
   width: 100%;
   accent-color: var(--accent);
+}
+.clip-layer-buttons {
+  display: flex;
+  gap: 5px;
+}
+.clip-layer-buttons button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 6px;
+}
+.clip-layer-buttons .clip-more {
+  flex: 0 0 34px;
+}
+/* A group's layers hang under its row, on a line in its colour. */
+.clip-group-row {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.clip-row.in-group .clip-layer {
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+}
+.clip-row.group-off .clip-slots {
+  opacity: 0.45;
+}
+.clip-field-note {
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 .clip-slots {
   display: grid;

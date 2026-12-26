@@ -17,6 +17,8 @@ import {
   encodeUniverses,
   isMover,
   moverAims,
+  fanHeads,
+  isFigure,
   sampleFixtures,
   sanitizeFixtures,
   smoothAims,
@@ -606,6 +608,21 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
           field('Tilt from %', numberInput(pct(f.tiltMin), 0, 100, 1, (v) => update(i, { tiltMin: v / 100 }))),
           field('Tilt to %', numberInput(pct(f.tiltMax), 0, 100, 1, (v) => update(i, { tiltMax: v / 100 }))),
         );
+        if (isFigure(f.move)) {
+          const fan = button('Spread the heads', 'text-button', 'Each head of this group that does the same movement starts a little later than the one to its left');
+          fan.dataset.fan = i;
+          fan.onclick = () => {
+            fixtures = fanHeads(fixtures, i);
+            save();
+            render();
+          };
+          grid.append(
+            field('Beats per round', numberInput(f.moveBeats, 0.5, 64, 0.5, (moveBeats) => update(i, { moveBeats }))),
+            field('Movement size %', numberInput(pct(f.moveSize), 0, 100, 5, (v) => update(i, { moveSize: v / 100 }))),
+            field('Starts later by %', numberInput(pct(f.movePhase), 0, 100, 5, (v) => update(i, { movePhase: v / 100 }))),
+            fan,
+          );
+        }
       }
       const parts = stripParts(f);
       const where =

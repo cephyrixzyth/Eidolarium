@@ -28,13 +28,15 @@ export function describeMidi(bytes) {
 }
 
 // What one OSC message did, from the bridge's log entry.
-export function describeOsc({ address, args = [], command }) {
+export function describeOsc({ address, args = [], command, refused }) {
   const text = address + (args.length ? ' ' + args.join(' ') : '');
-  const result = command
-    ? '→ ' + command
-    : address.startsWith('/eidolarium/') || address.startsWith(OLD_OSC_ROOT)
-      ? 'no action (unknown address, or a button value of 0.5 or less)'
-      : 'ignored (not a /eidolarium address)';
+  const result = refused
+    ? 'refused: ' + refused + ' is not on the “Take OSC only from” list'
+    : command
+      ? '→ ' + command
+      : address.startsWith('/eidolarium/') || address.startsWith(OLD_OSC_ROOT)
+        ? 'no action (unknown address, or a button value of 0.5 or less)'
+        : 'ignored (not a /eidolarium address)';
   return { text, result };
 }
 

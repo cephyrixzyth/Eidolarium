@@ -8,6 +8,8 @@ import {
   defaultClipGrid,
   gridIsEmpty,
   validateClipGrid,
+  setLayerGroup,
+  groupsNear,
   fitRect,
   clipStep,
   cleanClipOptions,
@@ -20,6 +22,8 @@ import {
   MAX_CLIP_SLOTS,
   CLIP_BLENDS as CLIP_BLENDS_LIST,
   pipBox,
+  beatRate,
+  loopLag,
 } from '../clip-layers.js';
 
 const hash = (c) => c.repeat(64);
@@ -133,6 +137,67 @@ test('a layer plays one clip at a time, starts on the beat and stops on a second
   assert.equal(await player.trigger(grid, 0, 1), false);
   assert.equal(player.state()[0], null);
   assert.equal(clips[1].disposed, true);
+});
+
+test('a clip can be stretched to beats, and follows the tempo and the beat', async () => {
+  assert.equal(beatRate(4, 8, 120), 1);
+  assert.equal(beatRate(4, 4, 120), 2);
+  assert.equal(beatRate(600, 1, 120), 16, 'no faster than a browser plays');
+  assert.equal(beatRate(0, 4, 120), 1);
+  assert.ok(Math.abs(loopLag(3.9, 0.1, 4) - 0.2) < 1e-9);
+  assert.ok(Math.abs(loopLag(0.1, 3.9, 4) + 0.2) < 1e-9);
+  const clip = fakeClip();
+  clip.video.duration = 4;
+  const clock = { bpm: 120, beats: 10 };
+  const player = createClipPlayer({ load: async () => clip, tempo: () => clock });
+  const grid = defaultClipGrid();
+  grid.layers[0].slots[0] = { ...asset('a'), opts: { beats: 4 } };
+  await player.trigger(grid, 0, 0, 0);
+  const at = (now, beats, place) => {
+    clock.beats = beats;
+    clip.video.currentTime = place;
+    player.draw(fakeCanvas(), grid, { now });
+    return clip.video.playbackRate;
+  };
+  at(0, 10, 0);
+  assert.equal(at(500, 11, 1), 2, 'in step: four seconds in four beats at 120');
+  assert.ok(at(1000, 12, 1.8) > 2, 'behind the beat, so a little faster');
+  assert.ok(at(1500, 13, 3.2) < 2, 'ahead of the beat, so a little slower');
+  clock.bpm = 60;
+  assert.equal(at(2000, 14, 0), 1, 'half the tempo, half the speed');
+  grid.layers[0].slots[0].opts = { beats: 8 };
+  player.retune(grid);
+  assert.equal(at(2500, 14, 0), 0.5);
+});
+
+test('a clip can go on from where it stopped, or begin anywhere', async () => {
+  const clips = [];
+  const load = async () => {
+    const c = fakeClip();
+    c.video.duration = 10;
+    clips.push(c);
+    return c;
+  };
+  const player = createClipPlayer({ load, random: () => 0.5 });
+  const grid = defaultClipGrid();
+  const play = async (slot, now) => {
+    await player.trigger(grid, 0, slot, now);
+    player.draw(fakeCanvas(), grid, { now });
+    return clips.at(-1).video;
+  };
+  grid.layers[0].slots[0] = { ...asset('a'), opts: { from: 'resume', in: 1, trigger: 'normal' } };
+  grid.layers[0].slots[1] = { ...asset('b'), opts: { from: 'random', in: 2, out: 6 } };
+  const first = await play(0, 0);
+  assert.equal(first.currentTime, 1);
+  first.currentTime = 7;
+  assert.ok(Math.abs((await play(1, 100)).currentTime - 3.9) < 1e-9);
+  const again = await play(0, 200);
+  assert.equal(again.currentTime, 7, 'goes on from where the other clip took over');
+  await play(0, 300);
+  assert.equal(again.currentTime, 1, 'tapped again: starts over');
+  again.currentTime = 9.95;
+  player.stop(0);
+  assert.equal((await play(0, 400)).currentTime, 1, 'stopped at its end: starts over');
 });
 
 test('a clip removed from its slot stops, and a missing clip is reported', async () => {
@@ -272,13 +337,13 @@ test('a column launch starts that slot on every layer that takes part', async ()
   assert.equal(cleanClipOptions({}).column, true);
   assert.deepEqual(compactClipOptions({ column: false }), { column: false });
   await player.trigger(grid, 2, 2, 0);
-  assert.equal(player.triggerColumn(grid, 2, 0), 1, 'layer 3 already plays it, layer 2 ignores columns');
+  assert.equal(player.triggerColumn(grid, 2, { now: 0 }), 1, 'layer 3 already plays it, layer 2 ignores columns');
   await new Promise((r) => setTimeout(r, 0));
   const now = player.state();
   assert.equal(now[0].slot, 2);
   assert.equal(now[1], null);
   assert.equal(now[2].slot, 2, 'a playing clip keeps playing');
-  assert.equal(player.triggerColumn(grid, 7, 0), 0);
+  assert.equal(player.triggerColumn(grid, 7, { now: 0 }), 0);
 });
 
 test('clip layers offer every canvas blend mode and keep the old ones', () => {
@@ -363,4 +428,62 @@ test('a clip held at its end stays there after a freeze', async () => {
   player.setFrozen(true);
   player.setFrozen(false);
   assert.equal(clip.video.paused, true);
+});
+
+test('layers next to each other make a group; a layer further away cannot join', () => {
+  let grid = defaultClipGrid(4);
+  grid = setLayerGroup(grid, 1, 'new');
+  assert.deepEqual(grid.groups, [{ id: 'g1', name: 'Group 1', opacity: 1, blend: 'through' }]);
+  assert.deepEqual(groupsNear(grid, 2).map((g) => g.id), ['g1']);
+  assert.deepEqual(groupsNear(grid, 3), []);
+  grid = setLayerGroup(grid, 2, 'g1');
+  assert.deepEqual(grid.layers.map((l) => l.group), [undefined, 'g1', 'g1', undefined]);
+  assert.equal(setLayerGroup(grid, 0, 'g1').layers.filter((l) => l.group).length, 3);
+  // Layer 4 is beside layer 3, not beside the first run left when layer 3 goes.
+  const split = setLayerGroup(setLayerGroup(grid, 3, 'g1'), 2, '');
+  assert.deepEqual(split.layers.map((l) => l.group), [undefined, 'g1', undefined, undefined]);
+  const two = setLayerGroup(grid, 0, 'new');
+  assert.deepEqual(two.groups.map((g) => g.id), ['g2', 'g1'], 'in the order of the layers');
+  const none = setLayerGroup(setLayerGroup(grid, 1, ''), 2, '');
+  assert.equal('groups' in none, false);
+
+  grid.groups[0] = { ...grid.groups[0], name: 'Front', opacity: 0.5, blend: 'screen', off: true, fx: [{ type: 'mirror' }] };
+  const back = validateClipGrid(JSON.parse(JSON.stringify(grid)));
+  assert.deepEqual([back.groups[0].name, back.groups[0].opacity, back.groups[0].blend, back.groups[0].off, back.groups[0].fx.length], ['Front', 0.5, 'screen', true, 1]);
+  assert.equal('groups' in validateClipGrid({ groups: [{ id: 'g1' }, null, { id: '<b>' }], layers: [{ group: 'g9' }] }), false);
+});
+
+test('a group fades, hides, blends as one picture and launches its own columns', async () => {
+  const hash = 'c'.repeat(64);
+  const made = [];
+  const player = createClipPlayer({
+    load: async () => fakeClip(),
+    surface: () => {
+      const c = fakeCanvas();
+      c.getContext().clearRect = () => {};
+      c.getContext().canvas = c;
+      made.push(c);
+      return c;
+    },
+  });
+  let grid = validateClipGrid({ columns: 1, layers: [1, 2, 3].map(() => ({ blend: 'source-over', slots: [{ hash }] })) });
+  grid = setLayerGroup(setLayerGroup(grid, 1, 'new'), 2, 'g1');
+  assert.equal(player.triggerColumn(grid, 0, { now: 0, group: 'g1' }), 2);
+  await new Promise((r) => setTimeout(r));
+  assert.equal(player.state()[0], null, 'the layer outside the group stays as it was');
+  const frame = (now) => {
+    const canvas = fakeCanvas();
+    player.draw(canvas, grid, { now });
+    return canvas.calls;
+  };
+  frame(1);
+  grid.groups[0].opacity = 0.5;
+  assert.deepEqual(frame(2).map((c) => c.alpha), [0.5, 0.5], 'each layer fades by itself');
+  assert.equal(made.length, 0);
+  grid.groups[0].blend = 'multiply';
+  const calls = frame(3);
+  assert.deepEqual([calls.length, calls[0].alpha, calls[0].blend, calls[0].args[0]], [1, 0.5, 'multiply', made[0]]);
+  assert.deepEqual(made[0].calls.map((c) => c.alpha), [1, 1]);
+  grid.groups[0].off = true;
+  assert.equal(frame(4).length, 0);
 });

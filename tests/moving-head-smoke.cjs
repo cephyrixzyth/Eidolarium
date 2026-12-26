@@ -24,6 +24,13 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.dmx-fixtures.v1'))[0]);
     assert.equal(stored.type, 'mover');
     assert.equal(stored.move, 'sweep');
+    // A second head doing the same is set half a round behind the first.
+    await fixtures.getByRole('button', { name: 'Add moving head' }).click();
+    await fixtures.locator('.cx-fixture').nth(1).locator('label').filter({ hasText: 'Movement' }).locator('select').selectOption('sweep');
+    await fixtures.locator('[data-fan="0"]').click();
+    const phases = () => p.evaluate(() => JSON.parse(localStorage.getItem('eidolarium.dmx-fixtures.v1')).map((f) => f.movePhase));
+    assert.deepEqual(await phases(), [0, 0.5]);
+    if (process.env.SHOT) await fixtures.screenshot({ path: process.env.SHOT });
     const frames = [];
     let collecting = true;
     await p.route('**/api/dmx', async (route) => {
