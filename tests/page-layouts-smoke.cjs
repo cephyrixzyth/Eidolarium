@@ -24,9 +24,10 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await open('workshop');
     let [preview, layers, controls] = [await box('.ws-monitor'), await box('.ws-stack'), await box('.ws-inspector')];
     assert.ok(Math.abs(preview.y - layers.y) < 1 && layers.x > preview.x + preview.width - 1 && controls.y > preview.y + preview.height - 1);
-    await p.selectOption('#workshop-layout-pick', 'Controls beside the preview');
+    await p.selectOption('#workshop-layout-pick', 'Controls beside');
     [preview, controls] = [await box('.ws-monitor'), await box('.ws-inspector')];
     assert.ok(Math.abs(preview.y - controls.y) < 1 && controls.x > preview.x + preview.width - 1);
+    assert.ok(preview.height < controls.height / 1.2, 'the preview is not stretched to the controls');
     // The picture and Take live cannot be hidden.
     await p.click('#workshop-layout-toggle');
     assert.equal(await p.isDisabled('#workshop-layout-show-preview'), true);

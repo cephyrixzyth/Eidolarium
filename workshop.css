@@ -68,6 +68,17 @@
 .ws-desk > .layout-collapsed {
   align-self: start;
 }
+/* Beside the long controls the preview keeps its shape, and stays in view while they scroll. */
+.ws-monitor:has(+ .ws-inspector),
+.ws-inspector + .ws-monitor {
+  align-self: start;
+}
+@media (min-width: 681px) {
+  .ws-monitor[data-width='3']:has(+ .ws-inspector[data-width='3']) {
+    position: sticky;
+    top: 76px;
+  }
+}
 .ws-monitor {
   display: flex;
   flex-direction: column;
