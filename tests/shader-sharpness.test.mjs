@@ -34,7 +34,7 @@ test('layers share the time, and one that became too slow steps back and stays t
   busy.dispose();
   for (let i = 0; i < 100; i++) s.sample(0.5, 100 + i);
   assert.deepEqual(s.size(), [1920, 1080]);
-  for (let i = 0; i < 12; i++) s.sample(12, 300 + i);
+  for (let i = 0; i < 100; i++) s.sample(12, 200 + i);
   const smaller = s.size();
   assert.ok(smaller[0] < 1920);
   for (let i = 0; i < 100; i++) s.sample(0.5, 400 + i);

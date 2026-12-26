@@ -4,8 +4,8 @@
 export const START = 1280 * 720;
 export const MOST = 3840 * 2160;
 // Milliseconds of GPU time in a frame, for all the live shader layers together.
-export const SPARE = 5,
-  TOO_MUCH = 9;
+export const SPARE = 3,
+  TOO_MUCH = 6;
 const SAMPLES = 12;
 const live = new Map();
 
