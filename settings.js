@@ -8,6 +8,7 @@ import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { WEIGHTINGS } from './audio-weighting.js';
 import { PRIORITY_OPTIONS } from './control-priority.js';
 import { CLICK_PANS } from './metronome.js';
+import { PICTURE_SIZES } from './picture-sizes.js';
 
 // Studio preferences belong to this computer, not to a show file. They live in
 // their own storage slot so show autosave, export and import never touch them.
@@ -416,6 +417,8 @@ export const SECTIONS = [
       { key: 'defaults.clipTrigger', label: 'New clip trigger', type: 'select', default: 'toggle', options: CLIP_TRIGGERS },
       { key: 'defaults.clipFit', label: 'New clip fit', type: 'select', default: 'fill', options: CLIP_FITS },
       { key: 'defaults.clipEnd', label: 'New clip ending', type: 'select', default: 'loop', options: CLIP_ENDS },
+      { key: 'defaults.pictureSize', label: 'Largest picture', type: 'select', default: '1600', options: PICTURE_SIZES.map(([edge]) => [String(edge), edge.toLocaleString('en') + ' pixels']),
+        help: 'The longest side of pictures you add to layers, surfaces and presets. Bigger pictures stay sharper on large outputs but make the show file larger, and a show holds 8 MB. Pictures already in the show stay as they are.' },
     ],
   },
   {

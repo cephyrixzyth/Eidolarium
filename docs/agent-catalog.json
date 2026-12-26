@@ -2137,6 +2137,28 @@
    "default": "loop"
   },
   {
+   "key": "defaults.pictureSize",
+   "section": "Defaults",
+   "label": "Largest picture",
+   "type": "select",
+   "options": [
+    [
+     "1600",
+     "1,600 pixels"
+    ],
+    [
+     "2560",
+     "2,560 pixels"
+    ],
+    [
+     "3840",
+     "3,840 pixels"
+    ]
+   ],
+   "default": "1600",
+   "help": "The longest side of pictures you add to layers, surfaces and presets. Bigger pictures stay sharper on large outputs but make the show file larger, and a show holds 8 MB. Pictures already in the show stay as they are."
+  },
+  {
    "key": "startup.window",
    "section": "Startup",
    "label": "Show the Start window",
