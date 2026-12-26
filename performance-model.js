@@ -1,11 +1,12 @@
 // Pure logic for macros, LFOs, the A/B crossfader, strobe timing, the flash
 // limiter and Learn bindings. No DOM here so it can be unit tested in Node.
 import { cleanCurve, compileCurve } from './macro-curve.js';
-import { cleanBinding, continuousLabel, isContinuous } from './modulation.js';
+import { cleanBinding, continuousLabel, isContinuous, sourceValue } from './modulation.js';
 import { cleanLoops } from './data-looper.js';
 import { cleanPage, cleanPages } from './controller-pages.js';
 import { MOOD_COUNT, cleanMoods } from './moods.js';
 import { STRUCTURE_LABELS } from './music-structure.js';
+import { LFO_LIMIT, PLAY_SOURCES } from './mod-names.js';
 
 export const PERFORMANCE_KEY = 'eidolarium.performance.v1';
 
@@ -27,6 +28,33 @@ export const TARGETS = [
   ['perf.crossfader', 'A/B crossfader', 0, 1],
   ['strobe.rate', 'Strobe rate', 0.5, 20],
   ['strobe.duty', 'Strobe length', 0.05, 0.9],
+  ['fx.zoom', 'Zoom', 0.5, 3],
+  ['fx.kaleido', 'Kaleidoscope segments', 0, 16],
+  ['fx.kaleidoSpin', 'Kaleidoscope spin', -2, 2],
+  ['fx.split', 'RGB split', 0, 1],
+  ['fx.pixel', 'Pixelate', 1, 64],
+  ['fx.trails', 'Trails', 0, 0.97],
+  ['fx.slice', 'Glitch slices', 0, 1],
+  ['fx.blocks', 'Glitch blocks', 0, 1],
+  ['fx.vhs', 'VHS tape', 0, 1],
+  ['fx.crt', 'CRT screen', 0, 1],
+  ['fx.themeMix', 'Colour theme amount', 0, 1],
+  ['play.length', 'Play: length', 0, 1],
+  ['play.size', 'Play: size', 0, 1],
+  ['play.count', 'Play: how many', 0, 1],
+  ['play.spread', 'Play: reach', 0, 1],
+  ['play.speed', 'Play: speed', 0, 1],
+  ['play.wobble', 'Play: wobble', 0, 1],
+  ['play.roam', 'Play: how far it goes', 0, 1],
+  ['play.hue', 'Play: colour', 0, 1],
+  ['play.hueSpread', 'Play: colour range', 0, 1],
+  ['play.copies', 'Play: copies', 1, 12],
+  ['play.driftX', 'Play: scroll sideways', -1, 1],
+  ['play.driftY', 'Play: scroll up and down', -1, 1],
+  ['play.zoom', 'Play: pull in, push out', -1, 1],
+  ['play.twist', 'Play: twist', -1, 1],
+  ['play.turn', 'Play: colours change', 0, 1],
+  ['play.opacity', 'Play: opacity', 0, 1],
 ];
 export const TARGET = new Map(TARGETS.map(([id, label, min, max]) => [id, { id, label, min, max }]));
 export const SHAPES = [
@@ -40,6 +68,12 @@ export const SHAPES = [
   ['envelope', 'Envelope (hit, then fade)'],
   ['swell', 'Swell (build, then drop)'],
   ['bounce', 'Bounce'],
+  ['pulse', 'Short pulse'],
+  ['stairs', 'Four steps up'],
+  ['heart', 'Heartbeat'],
+  ['spring', 'Spring (jump, then settle)'],
+  ['tides', 'Tides (three slow waves that never line up)'],
+  ['flicker', 'Flicker, like a candle'],
   ['audio-level', 'Follow audio level'],
   ['audio-bass', 'Follow bass'],
   ['audio-mid', 'Follow mids'],
@@ -60,6 +94,7 @@ export const SHAPES = [
   ['follow-compass', 'Follow phone compass'],
   ['follow-padX', 'Follow phone pad X'],
   ['follow-padY', 'Follow phone pad Y'],
+  ...PLAY_SOURCES.map(([k, label]) => ['follow-' + k, 'Follow ' + label[0].toLowerCase() + label.slice(1)]),
 ];
 // Follow shapes push the target up from its set value as their input gets
 // stronger, and leave it alone at rest. Rate and tempo sync do not apply to them.
@@ -131,13 +166,20 @@ export function crossfadeLevel(x, curve = 'linear', deadZone = 0) {
   }
 }
 export const MACRO_COUNT = 8;
-export const LFO_COUNT = 4;
+export const LFO_COUNT = 4; // to begin with
+// When a wave runs: all the time, again from its start on each note played, or once for each.
+export const RUNS = [
+  ['free', 'Always runs'],
+  ['note', 'Starts again on each note'],
+  ['once', 'Runs once for each note'],
+];
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const num = (x, a, b, d) => (typeof x === 'number' && Number.isFinite(x) ? clamp(x, a, b) : d);
 const pick = (x, list, d) => (list.some(([v]) => v === x) ? x : d);
 const text = (x, max, d) => (typeof x === 'string' ? x.slice(0, max) : d);
 
+export const defaultLfo = () => ({ on: false, target: 'control.hue', shape: 'sine', sync: '0', rate: 0.25, depth: 0.25 });
 export function defaultPerformance() {
   return {
     macros: Array.from({ length: MACRO_COUNT }, (_, i) => ({
@@ -145,14 +187,7 @@ export function defaultPerformance() {
       value: 0,
       targets: [],
     })),
-    lfos: Array.from({ length: LFO_COUNT }, () => ({
-      on: false,
-      target: 'control.hue',
-      shape: 'sine',
-      sync: '0',
-      rate: 0.25,
-      depth: 0.25,
-    })),
+    lfos: Array.from({ length: LFO_COUNT }, defaultLfo),
     crossfader: 0,
     sceneB: '',
     previewB: false,
@@ -167,6 +202,7 @@ export function defaultPerformance() {
   };
 }
 
+const lfoCount = (list) => Math.min(LFO_LIMIT, Math.max(LFO_COUNT, Array.isArray(list) ? list.length : 0));
 export const SNAPSHOT_COUNT = 8;
 // Deck B's own scene controls (the same four as the live stage).
 export const DECK_DEFAULTS = Object.freeze({ intensity: 0.65, scale: 0.5, motion: 0.4, hue: 0 });
@@ -192,7 +228,7 @@ function sanitizeSnapshot(raw, i) {
   return {
     name: text(raw.name, 24, 'Snapshot ' + (i + 1)).trim() || 'Snapshot ' + (i + 1),
     macros: Array.from({ length: MACRO_COUNT }, (_, k) => num(raw.macros?.[k], 0, 1, 0)),
-    lfos: Array.from({ length: LFO_COUNT }, (_, k) => {
+    lfos: Array.from({ length: lfoCount(raw.lfos) }, (_, k) => {
       const l = raw.lfos?.[k] || {};
       return { on: l.on === true, rate: num(l.rate, 0.01, 10, 0.25), depth: num(l.depth, 0, 1, 0.25) };
     }),
@@ -215,6 +251,13 @@ export const LFO_PRESETS = [
   ['beat-zoom', 'Zoom on every beat', { target: 'control.scale', shape: 'ramp', sync: '1', rate: 0.25, depth: 0.3 }],
   ['bar-steps', 'Hue steps each bar', { target: 'look.hue', shape: 'random', sync: '4', rate: 0.25, depth: 0.5 }],
   ['soft-pulse', 'Soft focus each bar', { target: 'look.blur', shape: 'triangle', sync: '4', rate: 0.25, depth: 0.15 }],
+  ['tides-size', 'Scale on slow tides', { target: 'control.scale', shape: 'tides', sync: '0', rate: 0.04, depth: 0.6 }],
+  ['heart-zoom', 'Heartbeat zoom', { target: 'fx.zoom', shape: 'heart', sync: '2', rate: 0.25, depth: 0.12 }],
+  ['candle', 'Candlelight', { target: 'look.brightness', shape: 'flicker', sync: '0', rate: 0.5, depth: 0.2 }],
+  ['note-bloom', 'Zoom springs on each note you play', { target: 'fx.zoom', shape: 'spring', sync: '0', rate: 0.6, depth: 0.3, run: 'once' }],
+  ['note-colour', 'New colour on each note you play', { target: 'look.hue', shape: 'envelope', sync: '0', rate: 0.5, depth: 0.7, run: 'once' }],
+  ['hand-kaleido', 'Kaleidoscope turns with your hand', { target: 'fx.kaleidoSpin', shape: 'follow-playX', sync: '0', rate: 0.25, depth: 0.4 }],
+  ['play-breathe', 'What you play breathes', { target: 'play.size', shape: 'tides', sync: '0', rate: 0.2, depth: 0.5 }],
   ['speed-gate', 'Half-bar speed gate', { target: 'playback.speed', shape: 'square', sync: '2', rate: 0.25, depth: 0.2 }],
 ];
 export const MACRO_PRESETS = [
@@ -225,6 +268,7 @@ export const MACRO_PRESETS = [
   ['dream', 'Dreamy blur', { name: 'Dream', targets: [{ target: 'look.blur', lo: 0, hi: 0.5 }, { target: 'look.contrast', lo: 0.5, hi: 0.4 }] }],
   ['tempo-push', 'Tempo push', { name: 'Push', targets: [{ target: 'playback.speed', lo: 0.23, hi: 0.49 }, { target: 'control.scale', lo: 0.5, hi: 0.8 }] }],
   ['punch', 'Punchy contrast', { name: 'Punch', targets: [{ target: 'look.contrast', lo: 0.5, hi: 0.85 }, { target: 'look.saturation', lo: 0.33, hi: 0.6 }] }],
+  ['journey', 'Journey: from calm to deep', { name: 'Journey', targets: [{ target: 'control.motion', lo: 0.15, hi: 0.8 }, { target: 'look.saturation', lo: 0.33, hi: 0.6 }, { target: 'fx.trails', lo: 0, hi: 0.9, curve: 'x * x' }, { target: 'fx.kaleido', lo: 0, hi: 0.5, curve: 'step(x, 0.6) * x' }] }],
   ['deck-blend', 'Blend to deck B', { name: 'Deck B', targets: [{ target: 'perf.crossfader', lo: 0, hi: 1 }] }],
 ];
 export const PRESET_LIMIT = 24;
@@ -236,6 +280,10 @@ function sanitizeLfoSettings(r, d = defaultPerformance().lfos[0]) {
     sync: pick(r?.sync, SYNCS, d.sync),
     rate: num(r?.rate, 0.01, 10, d.rate),
     depth: num(r?.depth, 0, 1, d.depth),
+    ...(num(r?.phase, 0, 1, 0) && { phase: num(r.phase, 0, 1, 0) }),
+    ...((r?.run === 'note' || r?.run === 'once') && { run: r.run }),
+    // Another source that sets how much of the depth is used.
+    ...(typeof r?.by === 'string' && isContinuous(r.by) && { by: r.by }),
   };
 }
 function sanitizeMacroTargets(list) {
@@ -319,8 +367,9 @@ export function sanitizePerformance(raw) {
       };
     });
   if (Array.isArray(raw.lfos))
-    base.lfos = base.lfos.map((l, i) => {
-      const r = raw.lfos[i];
+    base.lfos = Array.from({ length: lfoCount(raw.lfos) }, (_, i) => {
+      const r = raw.lfos[i],
+        l = defaultLfo();
       if (!r || typeof r !== 'object') return l;
       return { on: r.on === true, ...sanitizeLfoSettings(r, l) };
     });
@@ -389,6 +438,23 @@ export function lfoValue(shape, cycles) {
       return p < 0.9 ? 2 * (p / 0.9) ** 2 - 1 : 1 - (2 * (p - 0.9)) / 0.1;
     case 'bounce':
       return 2 * Math.abs(Math.sin(p * Math.PI)) - 1;
+    case 'pulse':
+      return p < 0.12 ? 1 : -1;
+    case 'stairs':
+      return (Math.floor(p * 4) / 3) * 2 - 1;
+    // Two beats close together, then a rest.
+    case 'heart':
+      return 2 * Math.max(Math.exp(-(((p - 0.1) / 0.045) ** 2)), 0.65 * Math.exp(-(((p - 0.32) / 0.055) ** 2))) - 1;
+    case 'spring':
+      return Math.exp(-5 * p) * Math.cos(p * Math.PI * 10);
+    case 'tides':
+      return (Math.sin(cycles * 6.2832) + Math.sin(cycles * 6.2832 * 0.6180) + Math.sin(cycles * 6.2832 * 0.4142 + 2)) / 3;
+    case 'flicker': {
+      const n = Math.floor(cycles * 8),
+        f = cycles * 8 - n,
+        step = hash(n) + (hash(n + 1) - hash(n)) * f;
+      return 1 - 1.4 * step ** 4 - 0.3 * (1 + Math.sin(cycles * 3.1));
+    }
     default:
       return Math.sin(p * 2 * Math.PI);
   }
@@ -402,18 +468,36 @@ export function lfoHz(lfo, bpm) {
 // Sum of active LFO offsets per target, in target units. audio is the current
 // analysis frame ({ level, bass, mid, treble, hit } in 0..1) for the audio shapes.
 // `phases` (an array the caller keeps) lets a wave go on from where it is when its rate changes.
-export function modulation(lfos, seconds, bpm, audio = null, phases = null) {
+// `played` ({ notes, levels, struck, beats, beatsPerBar, data }, also kept by the caller) counts the notes
+// played, and gets the level of every wave, 0 to 1, also of those that are off.
+export function modulation(lfos, seconds, bpm, audio = null, phases = null, played = null) {
   const out = new Map();
+  const before = played && { ...played, levels: [...played.levels], audio, seconds, bpm, lfos };
   for (const [i, lfo] of lfos.entries()) {
-    if (!lfo.on || !lfo.depth) continue;
+    const wave = !isAudioShape(lfo.shape);
+    let value = 0; // -1 to 1 for a wave, 0 to 1 for a follower
+    if (wave) {
+      const cycles = phases ? (phases[i] ??= createPhase())(seconds, lfoHz(lfo, bpm)) : seconds * lfoHz(lfo, bpm);
+      value = runWave(lfo, i, cycles, played);
+    } else value = band(audio, lfo.shape);
+    // A wave that rests between notes leaves its control alone.
+    if (played) played.levels[i] = value === null ? 0 : wave ? (value + 1) / 2 : value;
+    if (!lfo.on || !lfo.depth || value === null) continue;
     const t = TARGET.get(lfo.target);
     if (!t) continue;
-    const offset = isAudioShape(lfo.shape)
-      ? band(audio, lfo.shape) * lfo.depth * (t.max - t.min)
-      : (lfoValue(lfo.shape, phases ? (phases[i] ??= createPhase())(seconds, lfoHz(lfo, bpm)) : seconds * lfoHz(lfo, bpm)) * lfo.depth * (t.max - t.min)) / 2;
-    out.set(t.id, (out.get(t.id) || 0) + offset);
+    const by = lfo.by && before ? sourceValue(lfo.by, before) : 1;
+    out.set(t.id, (out.get(t.id) || 0) + (value * by * lfo.depth * (t.max - t.min)) / (wave ? 2 : 1));
   }
   return out;
+}
+function runWave(lfo, i, cycles, played) {
+  const shift = lfo.phase || 0;
+  if (!lfo.run || !played) return lfoValue(lfo.shape, cycles + shift);
+  let s = played.struck[i];
+  if (!s || s.notes !== played.notes) s = played.struck[i] = { notes: played.notes, from: s ? cycles : null };
+  if (s.from === null) return null;
+  const since = cycles - s.from;
+  return lfo.run === 'once' && since >= 1 ? null : lfoValue(lfo.shape, since + shift);
 }
 
 // Cycles since the start at a rate that may change on the way. Time times rate alone

@@ -262,6 +262,195 @@
    "min": 0.05,
    "max": 0.9,
    "osc": "/eidolarium/set/strobe.duty"
+  },
+  {
+   "id": "fx.zoom",
+   "label": "Zoom",
+   "min": 0.5,
+   "max": 3,
+   "osc": "/eidolarium/set/fx.zoom"
+  },
+  {
+   "id": "fx.kaleido",
+   "label": "Kaleidoscope segments",
+   "min": 0,
+   "max": 16,
+   "osc": "/eidolarium/set/fx.kaleido"
+  },
+  {
+   "id": "fx.kaleidoSpin",
+   "label": "Kaleidoscope spin",
+   "min": -2,
+   "max": 2,
+   "osc": "/eidolarium/set/fx.kaleidoSpin"
+  },
+  {
+   "id": "fx.split",
+   "label": "RGB split",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/fx.split"
+  },
+  {
+   "id": "fx.pixel",
+   "label": "Pixelate",
+   "min": 1,
+   "max": 64,
+   "osc": "/eidolarium/set/fx.pixel"
+  },
+  {
+   "id": "fx.trails",
+   "label": "Trails",
+   "min": 0,
+   "max": 0.97,
+   "osc": "/eidolarium/set/fx.trails"
+  },
+  {
+   "id": "fx.slice",
+   "label": "Glitch slices",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/fx.slice"
+  },
+  {
+   "id": "fx.blocks",
+   "label": "Glitch blocks",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/fx.blocks"
+  },
+  {
+   "id": "fx.vhs",
+   "label": "VHS tape",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/fx.vhs"
+  },
+  {
+   "id": "fx.crt",
+   "label": "CRT screen",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/fx.crt"
+  },
+  {
+   "id": "fx.themeMix",
+   "label": "Colour theme amount",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/fx.themeMix"
+  },
+  {
+   "id": "play.length",
+   "label": "Play: length",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.length"
+  },
+  {
+   "id": "play.size",
+   "label": "Play: size",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.size"
+  },
+  {
+   "id": "play.count",
+   "label": "Play: how many",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.count"
+  },
+  {
+   "id": "play.spread",
+   "label": "Play: reach",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.spread"
+  },
+  {
+   "id": "play.speed",
+   "label": "Play: speed",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.speed"
+  },
+  {
+   "id": "play.wobble",
+   "label": "Play: wobble",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.wobble"
+  },
+  {
+   "id": "play.roam",
+   "label": "Play: how far it goes",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.roam"
+  },
+  {
+   "id": "play.hue",
+   "label": "Play: colour",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.hue"
+  },
+  {
+   "id": "play.hueSpread",
+   "label": "Play: colour range",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.hueSpread"
+  },
+  {
+   "id": "play.copies",
+   "label": "Play: copies",
+   "min": 1,
+   "max": 12,
+   "osc": "/eidolarium/set/play.copies"
+  },
+  {
+   "id": "play.driftX",
+   "label": "Play: scroll sideways",
+   "min": -1,
+   "max": 1,
+   "osc": "/eidolarium/set/play.driftX"
+  },
+  {
+   "id": "play.driftY",
+   "label": "Play: scroll up and down",
+   "min": -1,
+   "max": 1,
+   "osc": "/eidolarium/set/play.driftY"
+  },
+  {
+   "id": "play.zoom",
+   "label": "Play: pull in, push out",
+   "min": -1,
+   "max": 1,
+   "osc": "/eidolarium/set/play.zoom"
+  },
+  {
+   "id": "play.twist",
+   "label": "Play: twist",
+   "min": -1,
+   "max": 1,
+   "osc": "/eidolarium/set/play.twist"
+  },
+  {
+   "id": "play.turn",
+   "label": "Play: colours change",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.turn"
+  },
+  {
+   "id": "play.opacity",
+   "label": "Play: opacity",
+   "min": 0,
+   "max": 1,
+   "osc": "/eidolarium/set/play.opacity"
   }
  ],
  "scenes": [
@@ -1181,6 +1370,832 @@
    "unit": "°",
    "default": 0,
    "help": "Turns the picture round the dome, to line it up with the seating."
+  },
+  {
+   "key": "play.look",
+   "section": "Play by hand",
+   "label": "What you play",
+   "type": "select",
+   "options": [
+    [
+     "ribbon",
+     "Ribbon: a band of light that follows your hand"
+    ],
+    [
+     "bristles",
+     "Brush: many hairs, each with its own colour"
+    ],
+    [
+     "rings",
+     "Rings: circles that run outwards"
+    ],
+    [
+     "petals",
+     "Petals: a turning flower"
+    ],
+    [
+     "spiral",
+     "Spiral: arms that wind in"
+    ],
+    [
+     "beams",
+     "Beams: rays in every direction"
+    ],
+    [
+     "sparks",
+     "Sparks: a shower that flies off"
+    ],
+    [
+     "fountain",
+     "Fountain: drops that rise and fall"
+    ],
+    [
+     "bubbles",
+     "Bubbles: circles that float up"
+    ],
+    [
+     "comets",
+     "Comets: lights that circle your hand"
+    ],
+    [
+     "threads",
+     "Threads: a woven figure"
+    ],
+    [
+     "lightning",
+     "Lightning: jagged bolts"
+    ],
+    [
+     "shapes",
+     "Shapes: triangles to octagons, one inside the other"
+    ],
+    [
+     "lattice",
+     "Lattice: a field of crosses with a wave in it"
+    ],
+    [
+     "branches",
+     "Branches: a tree that grows while you hold"
+    ],
+    [
+     "string",
+     "Strings: pull one down and let it swing"
+    ],
+    [
+     "push",
+     "Picture: push it along"
+    ],
+    [
+     "rake",
+     "Picture: comb it"
+    ],
+    [
+     "swirl",
+     "Picture: stir it round"
+    ],
+    [
+     "bulge",
+     "Picture: blow it up"
+    ],
+    [
+     "pinch",
+     "Picture: draw it together"
+    ]
+   ],
+   "default": "ribbon"
+  },
+  {
+   "key": "play.size",
+   "section": "Play by hand",
+   "label": "Size",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.5
+  },
+  {
+   "key": "play.count",
+   "section": "Play by hand",
+   "label": "How many",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.4
+  },
+  {
+   "key": "play.spread",
+   "section": "Play by hand",
+   "label": "Reach",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.4
+  },
+  {
+   "key": "play.speed",
+   "section": "Play by hand",
+   "label": "Speed",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.4
+  },
+  {
+   "key": "play.wobble",
+   "section": "Play by hand",
+   "label": "Wobble",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.25
+  },
+  {
+   "key": "play.path",
+   "section": "Play by hand",
+   "label": "Where it goes",
+   "type": "select",
+   "options": [
+    [
+     "still",
+     "Stay under your hand"
+    ],
+    [
+     "orbit",
+     "Circle round it"
+    ],
+    [
+     "eight",
+     "Figure of eight"
+    ],
+    [
+     "wander",
+     "Wander off"
+    ],
+    [
+     "bounce",
+     "Cross the picture and bounce"
+    ],
+    [
+     "centre",
+     "Circle the middle of the picture"
+    ]
+   ],
+   "default": "still"
+  },
+  {
+   "key": "play.roam",
+   "section": "Play by hand",
+   "label": "How far it goes",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.35
+  },
+  {
+   "key": "play.attack",
+   "section": "Play by hand",
+   "label": "Comes in over",
+   "type": "range",
+   "min": 0,
+   "max": 5,
+   "unit": " s",
+   "default": 0.05
+  },
+  {
+   "key": "play.release",
+   "section": "Play by hand",
+   "label": "Rings on for",
+   "type": "range",
+   "min": 0,
+   "max": 10,
+   "unit": " s",
+   "default": 0.8
+  },
+  {
+   "key": "play.weight",
+   "section": "Play by hand",
+   "label": "Weight",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.15,
+   "help": "A light one stays under your hand; a heavy one swings behind it."
+  },
+  {
+   "key": "play.throw",
+   "section": "Play by hand",
+   "label": "Throw",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.25,
+   "help": "How far it flies on when you let go while moving."
+  },
+  {
+   "key": "play.hue",
+   "section": "Play by hand",
+   "label": "Colour",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.08
+  },
+  {
+   "key": "play.hueSpread",
+   "section": "Play by hand",
+   "label": "Colour range",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.3
+  },
+  {
+   "key": "play.length",
+   "section": "Play by hand",
+   "label": "Length",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.5,
+   "help": "How long what you play stays: a blink at 0, for good at 100%."
+  },
+  {
+   "key": "play.copies",
+   "section": "Play by hand",
+   "label": "Copies round the middle",
+   "type": "range",
+   "min": 1,
+   "max": 12,
+   "unit": "",
+   "default": 1
+  },
+  {
+   "key": "play.mirror",
+   "section": "Play by hand",
+   "label": "Mirror every copy",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "play.driftX",
+   "section": "Play by hand",
+   "label": "Scroll sideways",
+   "type": "range",
+   "min": -1,
+   "max": 1,
+   "unit": "",
+   "default": 0
+  },
+  {
+   "key": "play.driftY",
+   "section": "Play by hand",
+   "label": "Scroll up and down",
+   "type": "range",
+   "min": -1,
+   "max": 1,
+   "unit": "",
+   "default": 0
+  },
+  {
+   "key": "play.zoom",
+   "section": "Play by hand",
+   "label": "Pull in, push out",
+   "type": "range",
+   "min": -1,
+   "max": 1,
+   "unit": "",
+   "default": 0
+  },
+  {
+   "key": "play.twist",
+   "section": "Play by hand",
+   "label": "Twist",
+   "type": "range",
+   "min": -1,
+   "max": 1,
+   "unit": "",
+   "default": 0
+  },
+  {
+   "key": "play.turn",
+   "section": "Play by hand",
+   "label": "Colours change as it ages",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0
+  },
+  {
+   "key": "play.edge",
+   "section": "Play by hand",
+   "label": "What leaves the picture",
+   "type": "select",
+   "options": [
+    [
+     "out",
+     "Is gone"
+    ],
+    [
+     "round",
+     "Comes in on the other side"
+    ],
+    [
+     "mirror",
+     "Is mirrored"
+    ]
+   ],
+   "default": "out"
+  },
+  {
+   "key": "play.colours",
+   "section": "Play by hand",
+   "label": "Colours",
+   "type": "select",
+   "options": [
+    [
+     "wheel",
+     "All colours"
+    ],
+    [
+     "ember",
+     "Ember"
+    ],
+    [
+     "ice",
+     "Ice"
+    ],
+    [
+     "acid",
+     "Acid"
+    ],
+    [
+     "mono",
+     "Mono"
+    ],
+    [
+     "sunset",
+     "Sunset"
+    ],
+    [
+     "ultraviolet",
+     "Ultraviolet"
+    ],
+    [
+     "teal",
+     "Teal"
+    ]
+   ],
+   "default": "wheel"
+  },
+  {
+   "key": "play.ink",
+   "section": "Play by hand",
+   "label": "Made of",
+   "type": "select",
+   "options": [
+    [
+     "light",
+     "Light"
+    ],
+    [
+     "paint",
+     "Paint"
+    ]
+   ],
+   "default": "light"
+  },
+  {
+   "key": "play.blend",
+   "section": "Play by hand",
+   "label": "Lies on the picture",
+   "type": "select",
+   "options": [
+    [
+     "source-over",
+     "Over it"
+    ],
+    [
+     "screen",
+     "Screen"
+    ],
+    [
+     "lighter",
+     "Add"
+    ],
+    [
+     "multiply",
+     "Multiply"
+    ],
+    [
+     "difference",
+     "Difference"
+    ]
+   ],
+   "default": "source-over"
+  },
+  {
+   "key": "play.opacity",
+   "section": "Play by hand",
+   "label": "Opacity",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 1
+  },
+  {
+   "key": "play.settle",
+   "section": "Play by hand",
+   "label": "Picture springs back in",
+   "type": "range",
+   "min": 0,
+   "max": 20,
+   "unit": " s",
+   "default": 2,
+   "help": "For the picture tools. 0 leaves the picture as you pulled it."
+  },
+  {
+   "key": "play.jelly",
+   "section": "Play by hand",
+   "label": "Picture wobbles",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.4
+  },
+  {
+   "key": "play.music",
+   "section": "Play by hand",
+   "label": "Moved by the music",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0
+  },
+  {
+   "key": "play.across",
+   "section": "Play by hand",
+   "label": "Left and right also move",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.brightness",
+     "Brightness"
+    ],
+    [
+     "look.contrast",
+     "Contrast"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.blur",
+     "Soften"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ],
+    [
+     "strobe.duty",
+     "Strobe length"
+    ],
+    [
+     "fx.zoom",
+     "Zoom"
+    ],
+    [
+     "fx.kaleido",
+     "Kaleidoscope segments"
+    ],
+    [
+     "fx.kaleidoSpin",
+     "Kaleidoscope spin"
+    ],
+    [
+     "fx.split",
+     "RGB split"
+    ],
+    [
+     "fx.pixel",
+     "Pixelate"
+    ],
+    [
+     "fx.trails",
+     "Trails"
+    ],
+    [
+     "fx.slice",
+     "Glitch slices"
+    ],
+    [
+     "fx.blocks",
+     "Glitch blocks"
+    ],
+    [
+     "fx.vhs",
+     "VHS tape"
+    ],
+    [
+     "fx.crt",
+     "CRT screen"
+    ],
+    [
+     "fx.themeMix",
+     "Colour theme amount"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "play.up",
+   "section": "Play by hand",
+   "label": "Up and down also move",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.brightness",
+     "Brightness"
+    ],
+    [
+     "look.contrast",
+     "Contrast"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.blur",
+     "Soften"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ],
+    [
+     "strobe.duty",
+     "Strobe length"
+    ],
+    [
+     "fx.zoom",
+     "Zoom"
+    ],
+    [
+     "fx.kaleido",
+     "Kaleidoscope segments"
+    ],
+    [
+     "fx.kaleidoSpin",
+     "Kaleidoscope spin"
+    ],
+    [
+     "fx.split",
+     "RGB split"
+    ],
+    [
+     "fx.pixel",
+     "Pixelate"
+    ],
+    [
+     "fx.trails",
+     "Trails"
+    ],
+    [
+     "fx.slice",
+     "Glitch slices"
+    ],
+    [
+     "fx.blocks",
+     "Glitch blocks"
+    ],
+    [
+     "fx.vhs",
+     "VHS tape"
+    ],
+    [
+     "fx.crt",
+     "CRT screen"
+    ],
+    [
+     "fx.themeMix",
+     "Colour theme amount"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "play.reach",
+   "section": "Play by hand",
+   "label": "By how much",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.5
+  },
+  {
+   "key": "play.letGo",
+   "section": "Play by hand",
+   "label": "When you let go, they",
+   "type": "select",
+   "options": [
+    [
+     "back",
+     "Go back"
+    ],
+    [
+     "swing",
+     "Swing back"
+    ],
+    [
+     "stay",
+     "Stay there"
+    ]
+   ],
+   "default": "back"
+  },
+  {
+   "key": "play.back",
+   "section": "Play by hand",
+   "label": "They take",
+   "type": "range",
+   "min": 0.1,
+   "max": 20,
+   "unit": " s",
+   "default": 0.6,
+   "help": "How long the way back is, once you let go."
+  },
+  {
+   "key": "play.loopSpeed",
+   "section": "Play by hand",
+   "label": "Speed of the loops",
+   "type": "range",
+   "min": 0.1,
+   "max": 4,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "play.midi",
+   "section": "Play by hand",
+   "label": "Play from MIDI notes",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "any",
+     "Every channel"
+    ],
+    [
+     "1",
+     "Channel 1"
+    ],
+    [
+     "2",
+     "Channel 2"
+    ],
+    [
+     "3",
+     "Channel 3"
+    ],
+    [
+     "4",
+     "Channel 4"
+    ],
+    [
+     "5",
+     "Channel 5"
+    ],
+    [
+     "6",
+     "Channel 6"
+    ],
+    [
+     "7",
+     "Channel 7"
+    ],
+    [
+     "8",
+     "Channel 8"
+    ],
+    [
+     "9",
+     "Channel 9"
+    ],
+    [
+     "10",
+     "Channel 10"
+    ],
+    [
+     "11",
+     "Channel 11"
+    ],
+    [
+     "12",
+     "Channel 12"
+    ],
+    [
+     "13",
+     "Channel 13"
+    ],
+    [
+     "14",
+     "Channel 14"
+    ],
+    [
+     "15",
+     "Channel 15"
+    ],
+    [
+     "16",
+     "Channel 16"
+    ]
+   ],
+   "default": "off"
   },
   {
    "key": "text.font",

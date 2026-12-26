@@ -496,6 +496,34 @@ A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Ov
 - The paint is part of the program, so projectors, the recorder and streams get it. Text and overlays lie on top of it. It is drawn 540 pixels high and enlarged, which its soft movement hides on large outputs.
 - Programs can paint too: `{"type":"paint","points":[[1,0.2,0.5,0.5,0,1],[1,0.6,0.4,0.5,0,0]]}` over REST draws a line. Each point is a stroke number, x and y from 0 to 1 (y downwards), pressure, colour 0 to 4, and 1 where the stroke begins. `{"type":"paint","on":true}` and `{"type":"paint","clear":true}` switch it on and wipe it.
 
+## Play by hand
+
+**Play by hand** on the Live stage turns the picture into an instrument. Nothing in it waits for the beat: it starts when you touch, lasts as long as you hold and goes where you move. Tick **Play over the program**, then play on the pad with a mouse, a pen or several fingers.
+
+**What you play.** Twelve instruments are ready to use; press one, then change anything about it. **What you play** has 16 emitters (ribbon, brush, rings, petals, spiral, beams, sparks, fountain, bubbles, comets, threads, lightning, shapes, lattice, branches and strings) and five tools that take hold of the picture itself: push it, comb it, stir it, blow it up or draw it together. Type a name and press **Save** to keep your own instrument with the show.
+
+- **Length** is how long a stroke stays, from a blink to for good.
+- **Comes in over** and **Rings on for** are how it begins and how long it lasts after you let go. **Weight** makes it swing behind your hand, and **Throw** lets it fly on.
+- **Where it goes** lets it circle, draw a figure of eight, wander, bounce or go round the middle by itself while you hold it.
+- **What happens to it afterwards** scrolls, pulls in, pushes out or twists everything you have played. For a painting that never ends, choose **Endless scroll**: a brush whose paint moves on and comes back in on the other side.
+- **Picture springs back in** and **Picture wobbles** are for the picture tools. With 0 seconds the picture stays as you pulled it.
+- **Your hand also moves** gives the left and right and the up and down of your hand to other controls, such as the zoom or the hue. When you let go they go back, swing back or stay.
+- **Moved by the music** is 0 to start with. Turn it up if hits should also push what you play.
+
+**Ways to play**
+
+- **Play from the keyboard**: the three rows of letters lie over the picture as they lie on the keyboard. 1 to 0 choose an instrument, Space holds, Esc ends it. The studio's shortcuts on those keys wait meanwhile.
+- **Play from MIDI notes** (at the bottom of the panel): low notes lie on the left, hard ones higher up. Pitch bend, aftertouch, the pedal and MPE controllers work too. A note you have linked to a control keeps that job.
+- **A tablet or phone**: open the remote, tick **Playing on in the studio** under **Play by hand** and press **Large pad**. It has the instruments, the loop and the main sliders. If the connection drops, the studio lets go after three seconds.
+- **Keep them playing**: each touch leaves an emitter that plays by itself, up to 24, each with the settings it was made with. Drag one to move it and tap it to take it away.
+- **Record a loop**, play, and press **Close the loop**: it repeats exactly what you did, as long as it was, up to ten minutes. Up to eight loops run side by side, each at its own length, and **Speed of the loops** slows or hurries them all.
+
+**Let other things follow your hand.** LFO shapes *Follow hand* and the sources under **Drive a control from** use where your hand is, how fast it moves, how hard it presses and how many notes are down. An LFO can also start again on each note you play.
+
+Emitters, loops and your own instruments are saved with the show; the controls are kept on this computer. Playing is always off when a show opens. What you play is part of the program, so projectors, the recorder and streams get it. The flash limiter still has the last word.
+
+Programs can play too: `{"type":"play","points":[[1,0.2,0.5,0.5,0,1]]}` over REST puts a finger down. Each point is a finger number, x and y from 0 to 1 (y downwards), pressure, 0, and 1 where it lands, 0 where it moves or 2 where it lifts. `on`, `clear`, `record` and `hold` (true or false) and `instrument` (counted from 0) work the same way.
+
 ## Live data
 
 **Live data** on the Live stage brings in numbers and words from outside: the weather, air quality, the height of the sun, the time of day, a JSON web address, an MQTT topic, an OSC address, or a value a script sets.

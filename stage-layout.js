@@ -15,6 +15,7 @@ export const BLOCKS = [
   ['monitor', 'Monitor and scene controls', '.workbench'],
   ['scene-params', 'Scene parameters', '#scene-params-host'],
   ['performance', 'Performance (macros, A/B, LFOs, strobe)', '#performance-host'],
+  ['play', 'Play by hand', '#play-host'],
   ['clips', 'Clip layers', '#clip-grid-host'],
   ['looks', 'Effect looks', '#fx-looks-host'],
   ['surface', 'Control surface', '#surface-host'],
@@ -27,6 +28,7 @@ export const BLOCKS = [
   ['sequencer', 'Step sequencer', '#seq-host'],
   ['moves', 'Control recorder', '#moves-host'],
   ['overlays', 'Overlays', '#overlays-host'],
+  ['paint', 'Touch painting', '#paint-host'],
   ['ai-pictures', 'AI pictures', '#ai-pictures-host'],
   ['ai-video', 'AI video', '#ai-video-host'],
   ['data', 'Live data', '#data-host'],
@@ -45,7 +47,7 @@ const idsOf = (spec) => spec.blocks.map(([id]) => id);
 export const FULL_WIDTH = 6;
 export const WIDTHS = [[6, 'Full width'], [4, 'Two thirds'], [3, 'Half'], [2, 'One third']];
 // Panels that need more room than a third of the page.
-const MIN_WIDTH = { clips: 3, performance: 3, library: 3, 'ai-video': 3 };
+const MIN_WIDTH = { clips: 3, performance: 3, play: 3, library: 3, 'ai-video': 3 };
 export const widthsFor = (id, spec = STAGE) => (spec.fullWidth.includes(id) ? WIDTHS.slice(0, 1) : WIDTHS.filter(([w]) => w >= (spec.minWidth[id] || 2)));
 /** The next width of a panel, from full to its narrowest and round again. */
 export function nextWidth(id, width = FULL_WIDTH, spec = STAGE) {
@@ -53,7 +55,7 @@ export function nextWidth(id, width = FULL_WIDTH, spec = STAGE) {
   return steps[(steps.indexOf(width) + 1) % steps.length];
 }
 // Blocks that can move into their own window (popout.js).
-export const POP_OUT = ['scene-params', 'surface', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text'];
+export const POP_OUT = ['scene-params', 'surface', 'performance', 'play', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text'];
 
 // A title-bar button that moves `el` into its own window and back.
 export function popOutButton(el, title, notify = () => {}) {
@@ -76,18 +78,18 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'scene-params', 'clips', 'performance', 'library', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
-    collapsed: ['performance'],
+    order: ['monitor', 'scene-params', 'clips', 'performance', 'play', 'library', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    collapsed: ['performance', 'play'],
   },
   'Two columns': {
     order: IDS,
     hidden: [],
     collapsed: [],
-    widths: Object.fromEntries(IDS.filter((id) => !['monitor', 'scene-params', 'performance', 'clips', 'library'].includes(id)).map((id) => [id, 3])),
+    widths: Object.fromEntries(IDS.filter((id) => !['monitor', 'scene-params', 'performance', 'play', 'clips', 'library'].includes(id)).map((id) => [id, 3])),
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'play', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },

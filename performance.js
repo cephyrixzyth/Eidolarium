@@ -1,4 +1,4 @@
-// Performance panel: eight macro knobs, four LFOs, an A/B deck crossfader,
+// Performance panel: eight macro knobs, up to sixteen LFOs, an A/B deck crossfader,
 // strobe with a photosensitive flash limiter, and MIDI / keyboard Learn for
 // any control in the studio that has an id.
 import { icon } from './icons.js';
@@ -11,6 +11,7 @@ import { OPENS_WITH, PAGE_LIMIT, canFollow, cleanPages, onLayer, onPage, pageFor
 import { LOOP_BARS, LOOP_COUNT, startLoop, recordMove, stepLoop, loopValue } from './data-looper.js';
 import { MAX_MOOD_FADE, canMood, createMoodFades, movedValues } from './moods.js';
 import { KNOBS, MOD_SOURCES, createEndless, finePair, isContinuous, isEndless, knobSteps, isShaped, cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge } from './modulation.js';
+import { LFO_LIMIT, PLAY_SOURCES } from './mod-names.js';
 import {
   PERFORMANCE_KEY,
   TARGETS,
@@ -24,6 +25,9 @@ import {
   macroValue,
   strobeRate,
   createPhase,
+  RUNS,
+  LFO_COUNT,
+  defaultLfo,
   strobeLit,
   createFlashGuard,
   createFlashMeter,
@@ -98,6 +102,9 @@ export function createPerformance({
   claim = () => true,
   // The clip layer chosen in the clip grid, counted from 1; 0 without one.
   chosenLayer = () => 0,
+  // The Play by hand panel (play.js): the notes struck so far, and MIDI that nothing here uses.
+  struck = () => 0,
+  playMidi = () => false,
   storage = globalThis.localStorage,
 }) {
   let store;
@@ -175,7 +182,8 @@ export function createPerformance({
   }
 
   // ── Per-frame modulation ──────────────────────────────────────────────
-  const lfoPhases = [];
+  const lfoPhases = [],
+    played = { notes: 0, levels: [], struck: [] };
   let mods = new Map(),
     merged = settings.values(),
     controlMods = false,
@@ -187,7 +195,8 @@ export function createPerformance({
   let heard = null,
     contAge = 0;
   function tick(now) {
-    mods = modulation(store.lfos, now / 1000, bpm(), heard, lfoPhases);
+    Object.assign(played, { notes: struck(), beats: beatInfo?.()?.beats, beatsPerBar: settings.values()['tempo.beatsPerBar'] || 4, data: getData() });
+    mods = modulation(store.lfos, now / 1000, bpm(), heard, lfoPhases, played);
     // Other modulation sources (the step sequencer) add their offsets.
     const more = extraMods?.(now);
     if (more) for (const [id, offset] of more) mods.set(id, (mods.get(id) || 0) + offset);
@@ -334,7 +343,7 @@ export function createPerformance({
         'Macro ' + (i + 1) + ' presets',
         (p) => {
           m.name = p.name;
-          m.targets = p.targets.slice(0, 2);
+          m.targets = p.targets.slice(0, 4);
           renderAssign();
           syncMacro(i);
         },
@@ -342,7 +351,7 @@ export function createPerformance({
       );
       assignMenus.push(preset);
       row.append(name, preset.menu);
-      for (let t = 0; t < 2; t++) {
+      for (let t = 0; t < 4; t++) {
         const slot = m.targets[t] || { target: '', lo: 0, hi: 1 };
         const target = select('macro-' + (i + 1) + '-target-' + (t + 1), targetOptions, 'Macro ' + (i + 1) + ' target ' + (t + 1));
         target.value = slot.target;
@@ -402,7 +411,7 @@ export function createPerformance({
       el(
         'p',
         'perf-hint',
-        'Each macro can drive two targets. Set the range it sweeps as a percentage of the target, or start from a preset. The last box is an optional response curve in x: x*x eases in, 1 - x reverses, step(x, 0.5) switches half way.',
+        'Each macro can drive four targets. Set the range it sweeps as a percentage of the target, or start from a preset. The last box is an optional response curve in x: x*x eases in, 1 - x reverses, step(x, 0.5) switches half way.',
       ),
       ...rows,
     );
@@ -653,8 +662,13 @@ export function createPerformance({
 
   // LFOs
   const lfoCard = el('div', 'perf-card perf-lfos');
-  lfoCard.append(el('h3', null, 'LFOs'));
-  const lfoRows = store.lfos.map((lfo, i) => {
+  const lfoHead = el('div', 'perf-row'),
+    lfoAdd = btn('lfo-add', 'Add an LFO, up to ' + LFO_LIMIT, 'Add an LFO', 'text-button'),
+    lfoLess = btn('lfo-remove', 'Remove the last LFO', 'Remove the last', 'text-button');
+  lfoHead.append(el('h3', null, 'LFOs'), lfoAdd, lfoLess);
+  lfoCard.append(lfoHead);
+  const byOptions = () => [['', 'All of it, always'], ...MOD_SOURCES.filter(([id]) => !id.startsWith('lfo:') || Number(id.slice(4)) <= store.lfos.length)];
+  function lfoRow(lfo, i) {
     const n = i + 1;
     const row = el('div', 'perf-lfo');
     const enable = el('input');
@@ -675,20 +689,33 @@ export function createPerformance({
       depthBox = el('label', 'perf-param');
     rateBox.append(el('span', null, 'Rate'), rate, rateOut);
     depthBox.append(el('span', null, 'Depth'), depth);
-    const { menu: preset } = presetMenu(
+    const { menu: preset, dispose } = presetMenu(
       'lfo',
       'lfo-' + n + '-preset',
       'LFO ' + n + ' presets',
       (settings) => {
+        for (const k of ['phase', 'run', 'by']) delete lfo[k];
         Object.assign(lfo, settings);
         syncLfo(i);
         invalidate();
       },
       () => ({ ...lfo }),
     );
+    const run = select('lfo-' + n + '-run', RUNS, 'LFO ' + n + ' runs'),
+      by = select('lfo-' + n + '-by', byOptions(), 'What sets how much of LFO ' + n + ' is used'),
+      phase = range('lfo-' + n + '-phase', 0, 1, 0.01, 'LFO ' + n + ' start point');
+    const more = el('details', 'perf-lfo-more'),
+      moreRow = el('div', 'perf-row perf-lfo-body'),
+      byBox = el('label', 'perf-param'),
+      phaseBox = el('label', 'perf-param');
+    byBox.append(el('span', null, 'Depth follows'), by);
+    phaseBox.append(el('span', null, 'Starts at'), phase);
+    moreRow.append(run, phaseBox, byBox);
+    more.append(el('summary', null, 'More'), moreRow);
+    more.open = !!(lfo.run || lfo.by || lfo.phase);
     head.append(enable, el('span', 'perf-lfo-name', 'LFO ' + n), target, preset, meter);
     body.append(shape, sync, rateBox, depthBox);
-    row.append(head, body);
+    row.append(head, body, more);
     lfoCard.append(row);
     const commit = () => {
       Object.assign(lfo, {
@@ -699,15 +726,49 @@ export function createPerformance({
         rate: rate.valueAsNumber,
         depth: depth.valueAsNumber,
       });
+      // Kept only when they say something, so shows and rigs read as before.
+      for (const [k, v] of [['phase', phase.valueAsNumber], ['run', run.value === 'free' ? '' : run.value], ['by', by.value]])
+        if (v) lfo[k] = v;
+        else delete lfo[k];
       syncLfo(i);
       save();
       invalidate();
     };
-    for (const c of [enable, target, shape, sync]) c.addEventListener('change', commit);
-    for (const c of [rate, depth]) c.addEventListener('input', commit);
-    return { enable, target, shape, sync, rate, depth, rateOut, meter, row };
-  });
+    for (const c of [enable, target, shape, sync, run, by]) c.addEventListener('change', commit);
+    for (const c of [rate, depth, phase]) c.addEventListener('input', commit);
+    return { enable, target, shape, sync, rate, depth, run, by, phase, rateOut, meter, row, dispose };
+  }
+  const lfoRows = store.lfos.map(lfoRow);
   grid.append(lfoCard);
+  function fitLfos(count) {
+    while (store.lfos.length < count) {
+      store.lfos.push(defaultLfo());
+      lfoRows.push(lfoRow(store.lfos.at(-1), store.lfos.length - 1));
+    }
+    while (store.lfos.length > count) {
+      const gone = lfoRows.pop();
+      store.lfos.pop();
+      gone.dispose();
+      gone.row.remove();
+      played.levels.length = played.struck.length = store.lfos.length;
+    }
+    store.lfos.forEach((_, i) => {
+      lfoRows[i].by.replaceChildren(...byOptions().map(([v, l]) => new Option(l, v)));
+      syncLfo(i);
+    });
+  }
+  on(lfoAdd, 'click', () => {
+    if (store.lfos.length >= LFO_LIMIT) return;
+    fitLfos(store.lfos.length + 1);
+    save();
+    lfoRows.at(-1).enable.focus();
+  });
+  on(lfoLess, 'click', () => {
+    if (store.lfos.length <= LFO_COUNT) return;
+    fitLfos(store.lfos.length - 1);
+    save();
+    invalidate();
+  });
   function syncLfo(i) {
     const lfo = store.lfos[i],
       r = lfoRows[i];
@@ -721,8 +782,14 @@ export function createPerformance({
     paint(r.depth, lfo.depth);
     const audio = isAudioShape(lfo.shape);
     r.rate.disabled = audio || lfo.sync !== '0';
-    r.sync.disabled = audio;
-    r.rateOut.textContent = audio ? (lfo.shape.startsWith('follow-') ? (/^follow-(picture|motion)$/.test(lfo.shape) ? 'picture' : 'phone') : 'audio') : lfo.sync === '0' ? lfo.rate.toFixed(2) + ' Hz' : 'synced';
+    r.sync.disabled = r.run.disabled = r.phase.disabled = audio;
+    r.run.value = lfo.run || 'free';
+    r.by.value = lfo.by || '';
+    r.phase.value = lfo.phase || 0;
+    paint(r.phase, lfo.phase || 0);
+    lfoAdd.disabled = store.lfos.length >= LFO_LIMIT;
+    lfoLess.disabled = store.lfos.length <= LFO_COUNT;
+    r.rateOut.textContent = audio ? (lfo.shape.startsWith('follow-') ? (/^follow-(picture|motion)$/.test(lfo.shape) ? 'picture' : lfo.shape.startsWith('follow-play') ? 'hand' : 'phone') : 'audio') : lfo.sync === '0' ? lfo.rate.toFixed(2) + ' Hz' : 'synced';
     r.row.classList.toggle('active', lfo.on);
   }
   let meterAge = 0,
@@ -891,7 +958,8 @@ export function createPerformance({
     lastLum = null,
     seen = null;
   const usesPicture = () =>
-    store.lfos.some((l) => l.on && typeof l.shape === 'string' && l.shape.startsWith('follow-')) ||
+    store.lfos.some((l) => l.on && /^follow-(picture|motion)$/.test(l.shape)) ||
+    store.lfos.some((l) => l.on && (l.by === 'audio:picture' || l.by === 'audio:motion')) ||
     store.bindings?.some((b) => b.source === 'audio:picture' || b.source === 'audio:motion');
   function lookAtPicture(black, now) {
     if (now - lookAt < 66) return;
@@ -907,7 +975,7 @@ export function createPerformance({
   }
   // Phone sensors (tilt, compass, touch pad), 0..1, held at their last value.
   let phone = null;
-  const SENSOR_NAMES = new Set(['tiltX', 'tiltY', 'compass', 'padX', 'padY']);
+  const SENSOR_NAMES = new Set(['tiltX', 'tiltY', 'compass', 'padX', 'padY', ...PLAY_SOURCES.map(([k]) => k)]);
   function sense(values) {
     const next = { ...(phone || {}) };
     for (const [k, v] of Object.entries(values || {}))
@@ -1028,7 +1096,8 @@ export function createPerformance({
       syncMacro(k);
     });
     store.lfos.forEach((l, k) => {
-      Object.assign(l, snap.lfos[k]);
+      // One added since the snapshot was taken stays as it is.
+      if (snap.lfos[k]) Object.assign(l, snap.lfos[k]);
       syncLfo(k);
     });
     if (snap.sceneB !== store.sceneB) {
@@ -1720,6 +1789,7 @@ export function createPerformance({
           audio: heard,
           data: getData(),
           lfos: store.lfos,
+          levels: played.levels,
           seconds: now / 1000,
           bpm: bpm(),
           beats: info?.beats,
@@ -1875,8 +1945,11 @@ export function createPerformance({
   function onMidi(event) {
     if (event.currentTarget?.name) talking.add(event.currentTarget.name);
     const m = decodeMidi(event.data && [...event.data]);
-    if (m?.kind === 'reset') return letGo((b) => !b.source.startsWith('key:'));
-    if (!m) return;
+    if (m?.kind === 'reset') {
+      playMidi(event.data);
+      return letGo((b) => !b.source.startsWith('key:'));
+    }
+    if (!m) return playMidi(event.data); // the pitch wheel and pressure
     let source = m.kind + ':' + m.channel + ':' + m.address;
     // The fine half of a 14-bit knob belongs to the knob, never to a control of its own.
     const pair = finePair(source);
@@ -1900,7 +1973,7 @@ export function createPerformance({
         m.exact = (m.value * 128 + (fineHalf.get(source) || 0)) / 16383;
       }
     }
-    dispatch(source, m);
+    if (!dispatch(source, m)) playMidi(event.data);
   }
   let asking = false;
   async function connectMidi(prompt) {
@@ -1919,7 +1992,10 @@ export function createPerformance({
       midi.addEventListener('statechange', (e) => {
         attach();
         // Unplugged while a pad was held: its release never comes.
-        if (e.port?.type === 'input' && e.port.state === 'disconnected') letGo((b) => !b.source.startsWith('key:'));
+        if (e.port?.type === 'input' && e.port.state === 'disconnected') {
+          letGo((b) => !b.source.startsWith('key:'));
+          for (let ch = 0; ch < 16; ch++) playMidi([0xb0 | ch, 123, 0]);
+        }
       });
     } catch {
       if (prompt) notify('MIDI is unavailable, so Learn will use keys only.');
@@ -1975,7 +2051,7 @@ export function createPerformance({
     },
     true,
   );
-  if (store.bindings.some((b) => !b.source.startsWith('key:'))) connectMidi(false);
+  if (store.bindings.some((b) => !b.source.startsWith('key:')) || settings.get('play.midi') !== 'off') connectMidi(false);
   disposers.push(
     registerMidiOwner('learn', {
       has: (source) => store.bindings.some((b) => b.source === source),
@@ -2038,6 +2114,8 @@ export function createPerformance({
       knobPage: () => (paged() ? setPage((store.page % store.pages.length) + 1) : notify('There is one set of mappings. Add a page under Performance, Mappings.')),
     },
     layerChosen,
+    // For playing from MIDI notes: asks the browser for MIDI if it has to.
+    connectMidi: () => connectMidi(true),
     get learning() {
       return learning;
     },
