@@ -49,13 +49,13 @@
   color: var(--ink, #e8ece3);
   background: var(--input, #252a25);
   border: 1px solid var(--line, #41483f);
-  border-radius: 5px;
+  border-radius: 7px;
   padding: 6px 8px;
 }
 .milk-lab input[type='color'] {
   height: 32px;
   padding: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .milk-lab input[type='range'] {
   display: block;
@@ -65,9 +65,7 @@
 }
 .milk-lab textarea {
   resize: vertical;
-  font:
-    12px/1.5 ui-monospace,
-    monospace;
+  font: 12px/1.5 var(--mono);
 }
 .milk-wide,
 .milk-meters {
@@ -97,9 +95,9 @@
   overflow-wrap: anywhere;
 }
 .milk-decks [aria-pressed='true'] {
-  background: #374434;
-  border-color: #7e9879;
-  color: #dcebd9;
+  background: var(--line);
+  border-color: var(--control-line);
+  color: var(--ink);
 }
 .milk-lab details {
   border-top: 1px solid var(--line, #383d35);

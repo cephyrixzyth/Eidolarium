@@ -3,6 +3,7 @@ import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
+import { DEFAULT_THEME, THEMES } from './themes.js';
 import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { WEIGHTINGS } from './audio-weighting.js';
 import { PRIORITY_OPTIONS } from './control-priority.js';
@@ -424,7 +425,7 @@ export const SECTIONS = [
     items: [
       { key: 'startup.window', label: 'Show the Start window', type: 'select', default: 'never',
         options: [['never', 'Only when I open it'], ['always', 'Every time the studio opens']],
-        help: 'Starter shows, recent shows, example shows and venue layouts. It is always under Start in the rail. After a crash the show comes back without it.' },
+        help: 'Starter shows, recent shows, example shows and venue layouts. It is always under Start in the menu. After a crash the show comes back without it.' },
       { key: 'startup.page', label: 'Open on', type: 'select', options: pages, default: 'remember' },
       { key: 'startup.paused', label: 'Start paused', type: 'bool', default: false },
       { key: 'startup.blackout', label: 'Start in blackout', type: 'bool', default: false },
@@ -442,11 +443,17 @@ export const SECTIONS = [
     items: [
       { key: 'ui.depth', label: 'View', type: 'select', default: 'full',
         options: [['full', 'Full: every page and setting'], ['simple', 'Simple: play, cue and present']],
-        help: 'Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the rail.' },
+        help: 'Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the menu.' },
+      { key: 'ui.theme', label: 'Theme', type: 'select', default: DEFAULT_THEME,
+        options: THEMES.map((t) => [t.id, t.name + ': ' + t.about]),
+        help: 'Colours of the studio on this computer. It never changes the picture your audience sees. Also in the top bar.' },
+      { key: 'ui.rail', label: 'Menu', type: 'select', default: 'full',
+        options: [['full', 'Icons and names'], ['icons', 'Icons only'], ['hidden', 'Hidden']],
+        help: 'Ctrl+\\ switches the names on and off, and Ctrl+Shift+\\ hides the menu.' },
       { key: 'ui.cleanNames', label: 'Mask strong words in scene names', type: 'bool', default: false,
         help: 'For imported presets. The real name stays in the show file.' },
       { key: 'ui.accent', label: 'Accent colour', type: 'color', default: '#e8ba7c', check: accentWarning,
-        help: 'Used for focus rings, selections and sliders. A warning shows when it is too dark to see.' },
+        help: 'Used for focus rings, selections and sliders, in place of the colour of the theme. A warning shows when it is too dark to see.' },
       { key: 'ui.noticeSeconds', label: 'Keep messages on screen for', type: 'number', unit: 's', min: 1, max: 60, step: 0.5, default: 5.2 },
       { key: 'ui.showFps', label: 'Show frame rate', type: 'bool', default: true },
       { key: 'ui.hud', label: 'Performance HUD on the program monitor', type: 'bool', default: false,

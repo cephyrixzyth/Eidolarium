@@ -196,6 +196,7 @@ import { ACTIONS as KEY_ACTIONS, keyLabel, typingTarget } from './settings.js';
 import { createCueHistory } from './cue-history.js';
 import { accountRequest, personalKey, signedInName } from './account-client.js';
 import { mountAccount } from './account.js';
+import { mountRail } from './rail.js';
 import { keepFocus } from './live-ui.js';
 import { merge3, mergeCues, same } from './show-merge.js';
 import { canNest, everyCue, frontOf, innerBlocks, lengthOf, locateNested, looksIn, nestCues, nestedLanes, newTimelineId, tangled, unpackCue, MAX_SECONDS, MAX_TIMELINES } from './nested-timelines.js';
@@ -688,7 +689,8 @@ setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
 createUiPrefs(settings);
-// The rail's Simple view switch (Settings › Interface › View).
+mountRail({ settings });
+// The menu's Simple view switch (Settings › Interface › View).
 function syncDepthButton() {
   const simple = settings.get('ui.depth') === 'simple';
   const b = $('ui-depth');
@@ -3348,13 +3350,13 @@ function navigate() {
   } catch {}
   if (tab === 'settings') settingsPage?.visit();
   for (const key of Object.keys(names)) $(key + '-page').hidden = tab !== key;
+  $('main').dataset.shown = tab;
   for (const a of document.querySelectorAll('a[data-page]')) {
     a.classList.toggle('active', a.dataset.page === tab);
     if (a.dataset.page === tab) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
   $('page-title').textContent = $('page-crumb').textContent = names[tab][0];
-  $('mobile-workspace').textContent = names[tab][0];
   $('page-description').textContent = names[tab][1];
   if (projection && tab === 'mapping') projection.renderFrame();
   if (tab === 'venue') venueUi?.visit();

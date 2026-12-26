@@ -223,10 +223,10 @@ export function mountCueTimeline(host, { cues, position, inner = () => [], cueNa
     const left = scroller.scrollLeft || 0;
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, -left * dpr, 0);
-    const ink = css('--ink', '#ecede4'),
-      muted = css('--muted', '#a5ada1'),
+    const ink = css('--ink', '#f1f1ec'),
+      muted = css('--muted', '#b0b5b6'),
       accent = css('--accent', '#e8ba7c'),
-      line = css('--line', '#343a33');
+      line = css('--line', '#34393e');
     g.clearRect(left, 0, view, tall);
     const k = pps();
     // Ruler
@@ -267,18 +267,18 @@ export function mountCueTimeline(host, { cues, position, inner = () => [], cueNa
         w = Math.max(2, span * k);
       if (x > left + view || x + w < left) return;
       const active = i === position().index;
-      g.fillStyle = active ? accent : i === hover ? '#3a4138' : '#2a302a';
+      g.fillStyle = active ? accent : i === hover ? css('--line', '#34393e') : css('--input', '#22262a');
       g.fillRect(x + 1, 14, w - 2, 34);
       g.strokeStyle = line;
       g.strokeRect(x + 0.5, 14.5, w - 1, 33);
-      g.fillStyle = active ? '#1b1a16' : ink;
+      g.fillStyle = active ? css('--accent-ink', '#1d1810') : ink;
       g.save();
       g.beginPath();
       g.rect(x + 2, 14, w - 6, 34);
       g.clip();
       g.font = '11px system-ui, sans-serif';
       g.fillText(i + 1 + '. ' + cueName(i), x + 6, 29);
-      g.fillStyle = active ? '#3a3528' : muted;
+      g.fillStyle = active ? css('--accent-ink', '#1d1810') : muted;
       g.fillText(c.seconds + ' s' + (c.advance === 'manual' ? ' · waits' : ''), x + 6, 43);
       g.restore();
       // The cues of a nested timeline, as a strip along its foot.
@@ -287,7 +287,7 @@ export function mountCueTimeline(host, { cues, position, inner = () => [], cueNa
         g.fillRect(x + 1 + b.t * k, 45, Math.max(1, b.seconds * k - 1), 3);
       }
       // Resize handle
-      g.fillStyle = active ? '#1b1a16' : muted;
+      g.fillStyle = active ? css('--accent-ink', '#1d1810') : muted;
       g.fillRect(x + w - 4, 24, 2, 14);
     });
     lanes.draw(g, { left, view, k, top: 76, colors: { ink, muted, accent, line } });

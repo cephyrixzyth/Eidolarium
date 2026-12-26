@@ -1,6 +1,6 @@
 #workshop-page {
-  --ws-border: #374339;
-  --ws-fill: #101712;
+  --ws-border: var(--line);
+  --ws-fill: var(--bg);
 }
 .ws-toolbar,
 .ws-buttons,
@@ -32,7 +32,7 @@
 .ws-footer input,
 .ws-body textarea {
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 7px;
   padding: 7px 9px;
   background: var(--input);
   max-width: 100%;
@@ -59,13 +59,13 @@
 }
 .ws-monitor .panel-title span {
   font-size: 11px;
-  color: #b1c6af;
+  color: var(--muted);
   overflow-wrap: anywhere;
   max-width: 65%;
 }
 .ws-frame {
   position: relative;
-  background: #080b09;
+  background: var(--well);
   aspect-ratio: 16/9;
   min-height: 150px;
   overflow: hidden;
@@ -90,9 +90,7 @@
 }
 .ws-transport output {
   color: var(--muted);
-  font:
-    11px ui-monospace,
-    monospace;
+  font: 11px var(--mono);
   min-width: 55px;
   text-align: right;
 }
@@ -101,9 +99,7 @@
   flex-direction: column;
 }
 .ws-stack .panel-title > span {
-  font:
-    11px ui-monospace,
-    monospace;
+  font: 11px var(--mono);
   color: var(--muted);
 }
 .ws-stack-scroll {
@@ -118,11 +114,11 @@
   gap: 5px;
   padding: 4px 7px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 7px;
 }
 .ws-layer.is-current {
-  border-color: #526454;
-  background: #26352a;
+  border-color: var(--control-line);
+  background: var(--raised);
 }
 .ws-layer input[type='checkbox'] {
   accent-color: var(--accent);
@@ -179,11 +175,11 @@
 }
 .ws-inspect-head h2 {
   margin: 0;
-  font: 400 26px var(--serif);
+  font: 600 19px/1.25 var(--font);
 }
 .ws-tabs {
   padding: 3px;
-  background: #101612;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;
   gap: 2px;
@@ -191,13 +187,13 @@
 .ws-tabs button {
   background: transparent;
   color: var(--muted);
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 12px;
   padding: 6px 10px;
 }
 .ws-tabs button[aria-pressed='true'] {
-  color: #e7efdf;
-  background: #334236;
+  color: var(--ink);
+  background: var(--line);
 }
 .ws-body {
   padding: 17px;
@@ -234,16 +230,14 @@
   height: 135px;
   cursor: crosshair;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   margin: 0 0 13px;
 }
 .ws-key-list {
   margin-top: 12px;
 }
 .ws-key-list button {
-  font:
-    11px ui-monospace,
-    monospace;
+  font: 11px var(--mono);
 }
 .ws-footer {
   display: flex;
@@ -273,7 +267,7 @@
   max-width: 100%;
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: crosshair;
 }
 .ws-body fieldset {
@@ -339,9 +333,7 @@
   display: block;
   width: 100%;
   margin: 6px 0 12px;
-  font:
-    12px/1.5 ui-monospace,
-    monospace;
+  font: 12px/1.5 var(--mono);
 }
 .capture-settings,
 .ws-export {
@@ -401,7 +393,7 @@
   background: var(--input);
   border: 1px solid var(--line);
   padding: 6px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .ws-floating {
   position: fixed;
@@ -409,7 +401,7 @@
   right: 16px;
   width: 245px;
   background: var(--panel);
-  border: 1px solid #667864;
+  border: 1px solid var(--control-line);
   border-radius: 6px;
   box-shadow: 0 5px 18px #0008;
   z-index: 4;

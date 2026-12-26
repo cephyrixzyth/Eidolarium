@@ -59,7 +59,7 @@ The **Settings** page in the sidebar holds every preference. They are saved on t
 | Strobe, flash safety and crossfader | Limiter, max flashes, flash threshold, strobe style, colour, timing, rate, length |
 | Defaults | What new things start with: cue length, deck A/B Auto crossfade time, and the trigger, fit and ending of clips added to the clip layers |
 | Startup | [Start window](start.md) on opening, page to open, start paused, start in blackout, graphics chip (fastest or battery saver, on laptops with two; applies after a reload) |
-| Interface | Accent colour, message duration, frame-rate readout, mini monitor position and size, reduced motion and contrast (both can follow the computer's own setting), interface size, save status in the tab title, [help line](start.md#help-while-you-work) |
+| Interface | Theme, menu, accent colour, message duration, frame-rate readout, mini monitor position and size, reduced motion and contrast (both can follow the computer's own setting), interface size, save status in the tab title, [help line](start.md#help-while-you-work) |
 | Stills and recording | Image format and quality, recording frame rate and bit rate |
 | Keyboard shortcuts | Every shortcut is rebindable; clashes are refused |
 | Video sharing | NDI, Spout and Syphon output, source name, picture size and frame rate ([integrations.md](integrations.md)) |
@@ -87,7 +87,11 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Notes** (a panel on the Live stage) holds sticky notes saved with the show. Pin a note to a scene and it shows under the program monitor whenever that scene is live; pin it to a projector output and it shows at the top of the Projection page. *Lock* makes a note read-only so it isn't changed or deleted by mistake. Cues keep their own notes in each cue's options.
 
-**Simple view.** *Simple view* in the rail (or *Settings → Interface → View*) hides the Scene workshop and Preset editor, the effect looks, text, MIDI and recording panels, and the advanced settings sections, leaving play, cue and present. Nothing is turned off: hidden features keep running as set, and *Full view* brings everything back.
+**Themes.** The palette button in the top bar changes the look of the whole studio: Prism (the first one), Aurora, Tape Room, Patch Bay, Listening Room, Afterglow Arcade, Deep Space Media, Mosslight or Graphite Studio. Aurora has the colours Oneirodex starts with and Tape Room the ones of Audiotheca. The choice stays in this browser and never touches the picture on your outputs. *Settings → Interface → Accent colour* still sets a colour of your own on top of the theme.
+
+**The menu.** Click a group name to fold it. The arrow on the edge of the menu (or **Ctrl+\**) shrinks it to icons, and the button at the left of the top bar (or **Ctrl+Shift+\**) hides it. On a phone the menu opens from the button at the top left.
+
+**Simple view.** *Simple view* in the menu (or *Settings → Interface → View*) hides the Scene workshop and Preset editor, the effect looks, text, MIDI and recording panels, and the advanced settings sections, leaving play, cue and present. Nothing is turned off: hidden features keep running as set, and *Full view* brings everything back.
 
 **Splitter and layout files.** Drag the thin bar between the program monitor and the scene controls to resize them (arrow keys work when it has focus; double-click resets). The width is part of the Live stage layout, so a saved layout keeps it. *Layout → Export* saves your own layouts as a file, and *Import…* adds layouts from such a file on another computer.
 
@@ -174,4 +178,4 @@ Shortcuts are ignored while you type in a field.
 
 ## Quick find
 
-Press **Ctrl+K** (**Cmd+K** on a Mac) or **Quick find** in the side rail and type a few letters. One list searches the pages, their panels, every keyboard action, every setting, the cues in this show and the scene library; each word you type must match. Use the arrow keys and **Enter**, or click. A page or a panel opens, an action runs as if you pressed its key, a cue is taken, a scene goes live with the current fade, and a setting opens Settings filtered to it with the cursor in its field. **Esc** closes the box without doing anything.
+Press **Ctrl+K** (**Cmd+K** on a Mac) or **Search studio** in the top bar and type a few letters. One list searches the pages, their panels, every keyboard action, every setting, the cues in this show and the scene library; each word you type must match. Use the arrow keys and **Enter**, or click. A page or a panel opens, an action runs as if you pressed its key, a cue is taken, a scene goes live with the current fade, and a setting opens Settings filtered to it with the cursor in its field. **Esc** closes the box without doing anything.

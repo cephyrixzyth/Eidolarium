@@ -45,7 +45,7 @@ test('launcher serves runtime assets and refuses everything else', { skip: !pyth
       '/docs/milk-lab.md',
       '/examples/five-windows.eidolarium.json',
       '/examples/sprites/eidolarium-beacon.png',
-      '/fonts/dm-sans.ttf',
+      '/fonts/plex-sans-400.woff2',
       '/vendor/butterchurn-2.6.7.min.js',
       '/vendor/mediapipe/vision_bundle.mjs',
       '/vendor/mediapipe/vision_wasm_internal.wasm',
