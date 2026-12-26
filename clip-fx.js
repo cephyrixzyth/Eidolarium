@@ -91,6 +91,16 @@ export const CLIP_FX = {
     params: { seconds: slider('Seconds', 1, 0.1, 6, 0.1), across: toggle('Left to right'), reverse: toggle('From the other side') },
   },
   timetiles: { label: 'Time tiles', params: { seconds: slider('Seconds', 1, 0.1, 6, 0.1), tiles: slider('Tiles each way', 3, 2, 8, 1) } },
+  // The picture stays itself while its surface moves, as in psychedelic film.
+  breathe: { label: 'Breathing', params: { amount: slider('Amount', 0.4, 0, 1), size: slider('Size of the swells', 0.4, 0.1, 1), speed: slider('Speed', 0.5, 0, 3, 0.05) } },
+  flow: { label: 'Flowing', params: { amount: slider('Amount', 0.4, 0, 1), size: slider('Size of the currents', 0.35, 0.05, 1), speed: slider('Speed', 0.4, 0, 3, 0.05) } },
+  melt: { label: 'Melting', params: { amount: slider('Amount', 0.4, 0, 1), drips: slider('Drips across', 24, 4, 80, 1), speed: slider('Speed', 0.3, 0, 3, 0.05) } },
+  bloomfold: {
+    label: 'Growing pattern',
+    params: { amount: slider('Amount', 0.6, 0, 1), size: slider('Tile size', 0.25, 0.05, 1), folds: slider('Folds', 6, 3, 12, 1), speed: slider('Speed', 0.3, 0, 3, 0.05) },
+  },
+  brush: { label: 'Brush strokes', params: { size: slider('Brush size', 0.03, 0.008, 0.12, 0.001), length: slider('Stroke length', 0.6, 0, 1), swirl: slider('Swirl', 0.4, 0, 1), speed: slider('Speed', 0.4, 0, 3, 0.05) } },
+  colourcycle: { label: 'Colour cycling', params: { amount: slider('Amount', 0.7, 0, 1), bands: slider('Bands', 2, 0.5, 8, 0.5), speed: slider('Speed', 0.15, -1, 1, 0.01) } },
 };
 // The effects menu, in groups.
 export const FX_GROUPS = [
@@ -98,6 +108,7 @@ export const FX_GROUPS = [
   ['Colour', ['levels', 'hue', 'channels', 'colorize', 'duotone', 'invert', 'posterize', 'dither', 'split']],
   ['Cut out', ['colourkey', 'lumakey', 'automask', 'roundmask', 'mask']],
   ['Pattern and distortion', ['edges', 'ridges', 'polkadot', 'triangles', 'pixelate', 'wave', 'displace']],
+  ['Trip', ['breathe', 'flow', 'melt', 'bloomfold', 'brush', 'colourcycle']],
   ['Blur and time', ['blur', 'dirblur', 'zoomblur', 'trails', 'frameblend', 'motion', 'slitscan', 'timetiles']],
 ];
 export const FX_BLENDS = [
@@ -209,7 +220,114 @@ const PAST = `uniform highp sampler2DArray past;
     float whole = floor(back);
     return mix(kept(p, whole), kept(p, min(whole + 1.0, a.w - 1.0)), back - whole);
   }`;
+// Smooth wandering numbers for the Trip effects.
+const DRIFT = `float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y * 37.0); }
+  float soft(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+  vec2 inside(vec2 p) { return 1.0 - abs(1.0 - mod(p, 2.0)); }
+  float wide() { return size.x / size.y; }`;
 const BODIES = {
+  breathe: `${DRIFT}
+  vec4 fx(vec2 p) {
+    vec2 q = p * vec2(wide(), 1.0) / a.y;
+    // Places swell and sink at their own pace, each pulling the picture towards itself.
+    vec2 push = vec2(0.0);
+    for (int i = 0; i < 2; i++) {
+      vec2 g = q * (1.0 + float(i)) + float(i) * 7.3, c = floor(g);
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 n = c + vec2(x, y), o = vec2(hash(n), hash(n + 9.1));
+        vec2 d = g - n - 0.2 - 0.6 * o;
+        push += d * exp(-dot(d, d) * 3.0) * sin(a.z * (0.7 + 0.6 * o.x) + o.y * 6.2832) / (1.0 + float(i));
+      }
+    }
+    return texture(src, inside(p - push * a.x * a.y * 0.55 / vec2(wide(), 1.0)));
+  }`,
+  flow: `${DRIFT}
+  vec4 fx(vec2 p) {
+    vec2 q = p * vec2(wide(), 1.0) / a.y;
+    float e = 0.05;
+    vec2 v = vec2(soft(q + vec2(0, e)) - soft(q - vec2(0, e)), soft(q - vec2(e, 0)) - soft(q + vec2(e, 0))) / (2.0 * e);
+    // Two copies run along the currents and fade over each other, so it never drifts away.
+    vec4 c = vec4(0.0);
+    for (int i = 0; i < 2; i++) {
+      float at = fract(a.z + 0.5 * float(i)), w = 1.0 - abs(2.0 * at - 1.0);
+      c += w * texture(src, inside(p - v * (at - 0.5) * a.x * a.y * 0.3 / vec2(wide(), 1.0)));
+    }
+    return c;
+  }`,
+  melt: `${DRIFT}
+  vec4 fx(vec2 p) {
+    float x = p.x * a.y;
+    float run = pow(soft(vec2(x, 3.0)), 2.0) * 0.7 + 0.5 * pow(soft(vec2(x * 0.31, 8.0)), 2.0);
+    // Each drip slides down, slows, and lets go to start again.
+    float beat = a.z + soft(vec2(x * 0.5, 1.0)) * 4.0;
+    float down = run * (0.55 + 0.45 * sin(beat)) * a.x * (0.15 + 0.85 * p.y);
+    float sway = 0.012 * a.x * sin(p.y * 17.0 + a.z + x);
+    return texture(src, inside(vec2(p.x + sway, p.y - down * 0.75)));
+  }`,
+  bloomfold: `${DRIFT}
+  vec4 fx(vec2 p) {
+    vec4 plain = texture(src, p);
+    vec2 q = p * vec2(wide(), 1.0) / a.y;
+    q.x += 0.5 * mod(floor(q.y), 2.0);
+    vec2 cell = floor(q), f = fract(q) - 0.5;
+    float r = length(f), n = 3.14159265 / b.x;
+    float ang = atan(f.y, f.x) + a.z * (hash(cell) < 0.5 ? 1.0 : -1.0);
+    ang = abs(mod(ang, 2.0 * n) - n);
+    // The tile folds the very piece of picture it lies on.
+    vec2 at = cell + 0.5; at.x -= 0.5 * mod(cell.y, 2.0);
+    vec2 from = (at + r * (1.0 + 0.25 * sin(a.z * 1.7 + r * 9.0)) * vec2(cos(ang), sin(ang))) * a.y / vec2(wide(), 1.0);
+    vec4 fold = texture(src, inside(from));
+    // It grows out of the scene in slow patches.
+    float grown = soft(q * 0.45 + a.z * 0.35) + a.x * 1.1 - 0.75;
+    return mix(plain, fold, smoothstep(0.0, 0.22, grown) * smoothstep(0.52, 0.40, r));
+  }`,
+  brush: `${DRIFT}
+  vec4 fx(vec2 p) {
+    vec2 aspect = vec2(wide(), 1.0);
+    vec4 c = texture(src, p);
+    // Broad strokes first, then finer ones over them.
+    for (int k = 0; k < 3; k++) {
+      float s = a.x * (k == 0 ? 1.7 : k == 1 ? 1.0 : 0.6);
+      vec2 g = p * aspect / s + float(k) * 5.7, i = floor(g);
+      float best = -1.0; vec4 paint = c;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 n = i + vec2(x, y);
+        float h = hash(n + float(k) * 13.0);
+        vec2 at = n + 0.5 + 0.35 * vec2(sin(a.w + h * 40.0), cos(a.w * 0.8 + h * 70.0));
+        vec2 uvAt = (at - float(k) * 5.7) * s / aspect, e = vec2(s * 0.5, 0.0);
+        vec4 here = texture(src, clamp(uvAt, 0.0, 1.0));
+        float l = luma(here.rgb);
+        vec2 slope = vec2(luma(texture(src, clamp(uvAt + e / aspect, 0.0, 1.0)).rgb) - l, luma(texture(src, clamp(uvAt + e.yx, 0.0, 1.0)).rgb) - l);
+        // Strokes follow the edges; where there are none they follow slow swirls.
+        float swirl = 6.2832 * soft(uvAt * aspect * 2.2 + a.w * 0.05) * 1.5;
+        vec2 dir = vec2(-slope.y, slope.x) + (0.02 + 0.35 * a.z * a.z) * vec2(cos(swirl), sin(swirl));
+        dir = normalize(dir + 1e-5);
+        vec2 d = g - at;
+        d = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x)));
+        float bristle = soft(vec2(d.x * 1.5 + h * 30.0, d.y * 14.0));
+        float body = 1.0 - length(d / vec2(0.55 + 0.75 * a.y, 0.42));
+        if (body + 0.35 * (bristle - 0.6) > 0.0 && h > best) {
+          best = h;
+          float ridge = (bristle - 0.5) * 0.22 - 0.10 * smoothstep(0.25, 0.0, body);
+          paint = vec4(clamp(here.rgb * (1.0 + ridge) + ridge * 0.12 * here.a, 0.0, here.a), here.a);
+        }
+      }
+      if (best >= 0.0) c = paint;
+    }
+    return c;
+  }`,
+  colourcycle: `vec4 fx(vec2 p) {
+    vec4 c = straight(texture(src, p));
+    float l = luma(c.rgb);
+    vec3 turned = 0.5 + 0.5 * cos(6.2832 * (l * a.y - a.z + vec3(0.0, 0.33, 0.67)));
+    // Light and dark stay where they were; only the hue travels.
+    turned *= (l + 0.03) / max(luma(turned), 0.12);
+    return premul(mix(c.rgb, turned, a.x), c.a);
+  }`,
   copy: 'vec4 fx(vec2 p) { return texture(src, p); }',
   flip: 'vec4 fx(vec2 p) { return texture(src, vec2(p.x, 1.0 - p.y)); }',
   // a: offset and scale, b: turn (radians) and the picture's size in the frame.
@@ -509,6 +627,18 @@ export function fxUniforms(fx, t = 0, dt = 1 / 60) {
       return [Math.round(v('lines')), v('height'), v('width'), 0];
     case 'motion':
       return [1 + v('amount') * 24, 0, 0, 0];
+    case 'breathe':
+      return [v('amount'), v('size'), t * v('speed') * 2, 0];
+    case 'flow':
+      return [v('amount'), v('size'), (t * v('speed') * 0.5) % 1, 0];
+    case 'melt':
+      return [v('amount'), v('drips'), t * v('speed') * 2, 0];
+    case 'bloomfold':
+      return [v('amount'), v('size'), t * v('speed'), 0];
+    case 'brush':
+      return [v('size'), v('length'), v('swirl'), t * v('speed') * 2];
+    case 'colourcycle':
+      return [v('amount'), v('bands'), (t * v('speed')) % 1, 0];
     default:
       return [0, 0, 0, 0];
   }
@@ -521,6 +651,7 @@ export function fxMore(fx, t = 0) {
   if (fx.type === 'colourkey') return [v('soft') * 0.4, on('spill'), 0, 0];
   if (fx.type === 'duotone') return [...rgb(v('light')), 0];
   if (fx.type === 'slitscan') return [0, on('across'), on('reverse'), 0];
+  if (fx.type === 'bloomfold') return [Math.round(v('folds')), 0, 0, 0];
   if (fx.type === 'timetiles') return [0, Math.round(v('tiles')), 0, 0];
   return [0, 0, 0, 0];
 }

@@ -18,9 +18,11 @@ function colorInputs(palette) {
 // ranges: starting value bounds per control. animate: for each motion (Drift,
 // Orbit, Pulse, Surge), the control that moves, its swing and the audio band
 // that can push it further, as a fraction of the control's full range.
+// palettes: eight palettes to use instead of the shared ones.
+// fixed: values a structure always starts with, by structure number.
 // warmup: contact-sheet frames needed before a feedback history looks like the live piece.
 // inputs: the collection's controls (default: Flow & form's for its kind).
-export function flowBank({ slug, title, description, tags, forms, kind, inputs = FLOW_INPUTS[kind], source, ranges, animate, warmup }) {
+export function flowBank({ slug, title, description, tags, forms, kind, inputs = FLOW_INPUTS[kind], source, ranges, animate, warmup, palettes, fixed }) {
   const limits = new Map(inputs.map((i) => [i.NAME, [i.MIN, i.MAX]]));
   for (const name of [...Object.keys(ranges), ...animate.map((a) => a[0])])
     if (!limits.has(name)) throw new Error(title + ' names an unknown control ' + name + '.');
@@ -36,15 +38,16 @@ export function flowBank({ slug, title, description, tags, forms, kind, inputs =
     forms,
     engines: ['shader'],
     ...(warmup ? { warmup } : {}),
+    ...(palettes ? { palettes } : {}),
     build(c) {
       const plate = c.layer('shader', forms[c.form]);
       const values = {};
       for (const [name, [lo, hi]] of Object.entries(ranges))
         values[name] = clamp(name, lo + (hi - lo) * c.rand());
       values.travel = clamp('travel', [0.25, 0.5, 0.8, 1.3][c.motion] * (0.85 + 0.3 * c.rand()));
-      plate.settings = { source, values: { form: c.form, ...values, ...colorInputs(c.palette) } };
+      plate.settings = { source, values: { form: c.form, ...values, ...fixed?.[c.form], ...colorInputs(c.palette) } };
       const [target, swing, band, amount] = animate[c.motion];
-      const base = values[target];
+      const base = values[target] ?? inputs.find((i) => i.NAME === target).DEFAULT;
       plate.tracks = [
         motionTrack(
           c,
