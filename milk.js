@@ -50,8 +50,8 @@ export async function parseMilk(raw) {
     };
     const timer = setTimeout(() => {
       finish();
-      reject(new Error('MilkDrop conversion exceeded 12 seconds.'));
-    }, 12000);
+      reject(Object.assign(new Error('MilkDrop conversion exceeded 30 seconds.'), { slow: true }));
+    }, 30000); // a busy computer needs over 10 for a large preset
     worker.onerror = (e) => {
       finish();
       reject(new Error('MilkDrop converter: ' + e.message));
@@ -127,6 +127,7 @@ function createSecondPlayer(canvas, descriptor, sprite, shaderTextures) {
 /**
  * Reads a preset for the player that can show it: the standard one, or projectM
  * when the converter cannot read it. `engine` 'projectm' asks for projectM.
+ * `slow` marks a preset that only ran out of time: try the standard player again.
  */
 export async function openMilk(source, engine = '') {
   if (engine === 'projectm') return readForProjectM(source);
@@ -138,7 +139,8 @@ export async function openMilk(source, engine = '') {
   } catch (error) {
     await spare;
     if (!projectMReady() || !hasClassicBody(String(source))) throw error;
-    return readForProjectM(source);
+    const second = await readForProjectM(source);
+    return error.slow ? { ...second, slow: true } : second;
   }
 }
 export function createMilkPlayer(canvas, descriptor, sprite = null, shaderTextures = null) {

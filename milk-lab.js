@@ -36,10 +36,17 @@ function compile(source, engine) {
   const key = (engine || '') + '\n' + source;
   let work = cache.get(key);
   if (!work) {
-    work = openMilk(source, engine).catch((error) => {
-      cache.delete(key);
-      throw error;
-    });
+    work = openMilk(source, engine).then(
+      (descriptor) => {
+        // Kept, it would stand in for the standard player long after the computer has time again.
+        if (descriptor.slow) cache.delete(key);
+        return descriptor;
+      },
+      (error) => {
+        cache.delete(key);
+        throw error;
+      },
+    );
     cache.set(key, work);
     if (cache.size > 6) cache.delete(cache.keys().next().value);
   }
