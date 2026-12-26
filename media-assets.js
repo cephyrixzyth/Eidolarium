@@ -1,4 +1,6 @@
 import { hdrCanvas, hdrKind } from './hdr-image.js';
+import { stillCanvas, stillKind } from './still-files.js';
+import { PICTURE_SIZES, pictureBytes } from './picture-sizes.js';
 import { moveMedia } from './legacy-names.js';
 import { signedInName } from './account-client.js';
 import { SPLAT_MAGIC, readSplats } from './splat-file.js';
@@ -132,26 +134,33 @@ async function decodeImage(file) {
     URL.revokeObjectURL(url);
   }
 }
+let pictureEdge = PICTURE_SIZES[0][0];
+/** The longest side that new pictures keep, from Settings. */
+export const setPictureEdge = (edge) => (pictureEdge = PICTURE_SIZES.some(([size]) => size === edge) ? edge : PICTURE_SIZES[0][0]);
+export const getPictureEdge = () => pictureEdge;
 export async function embedImage(file) {
   if (!file || !file.size) throw new Error('Choose a local image file.');
   if (file.size > 90 * 1024 * 1024) throw new Error('Choose a source image smaller than 90 MiB.');
   // Decode only raster formats. SVG may reference external resources.
   const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer()),
     sig = String.fromCharCode(...bytes);
-  const hdr = hdrKind(bytes);
+  const hdr = hdrKind(bytes),
+    still = stillKind(bytes, file.name);
   const raster =
     hdr ||
+    still ||
     (bytes[0] === 137 && sig.slice(1, 4) === 'PNG') ||
     (bytes[0] === 255 && bytes[1] === 216) ||
     sig.startsWith('GIF8') ||
     (sig.startsWith('RIFF') && sig.slice(8, 12) === 'WEBP') ||
     sig.startsWith('BM') ||
     sig.slice(4, 8) === 'ftyp';
-  if (!raster) throw new Error('Choose a raster image such as PNG, JPEG, WebP, GIF, AVIF, HDR or EXR.');
-  const image = hdr ? await hdrCanvas(file) : await decodeImage(file),
+  if (!raster) throw new Error('Choose a raster image such as PNG, JPEG, WebP, GIF, AVIF, TIFF, PSD, TGA, HDR or EXR.');
+  const image = hdr ? await hdrCanvas(file) : still ? await stillCanvas(file, still) : await decodeImage(file),
     wide = image.naturalWidth || image.width,
     high = image.naturalHeight || image.height;
-  let scale = Math.min(1, 1600 / Math.max(wide, high));
+  const most = pictureBytes(pictureEdge);
+  let scale = Math.min(1, pictureEdge / Math.max(wide, high));
   const canvas = document.createElement('canvas'),
     ctx = canvas.getContext('2d', { alpha: true });
   let blob;
@@ -161,10 +170,10 @@ export async function embedImage(file) {
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
     if (!blob) throw new Error('Image compression was unavailable.');
-    if (blob.size <= 256 * 1024) break;
+    if (blob.size <= most) break;
     scale *= 0.78;
   }
-  if (blob.size > 256 * 1024) throw new Error('Could not fit the image in the local show format.');
+  if (blob.size > most) throw new Error('Could not fit the image in the local show format.');
   const data = await new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result);

@@ -58,6 +58,7 @@ import {
   openClip,
   prepareClip,
   restoreClipFromAccount,
+  setPictureEdge,
   snapshotStore,
   soundBlob,
   storeClip,
@@ -686,6 +687,8 @@ settings.subscribe((keys) => keys.includes('quality.milkMesh') && setMilkMesh(se
 const syncHdr = () => setHdr({ on: settings.get('output.hdr'), boost: settings.get('output.hdrBoost'), from: settings.get('output.hdrFrom') }, notify);
 syncHdr();
 settings.subscribe((keys) => keys.some((k) => k.startsWith('output.hdr')) && syncHdr());
+setPictureEdge(Number(settings.get('defaults.pictureSize')));
+settings.subscribe((keys) => keys.includes('defaults.pictureSize') && setPictureEdge(Number(settings.get('defaults.pictureSize'))));
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
