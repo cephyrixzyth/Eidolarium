@@ -1,6 +1,6 @@
 :root {
   --ink: #f4f4ee;
-  --muted: #a5ada1;
+  --muted: #b0b5b6;
   --accent: #e8ba7c;
   color-scheme: dark;
 }
@@ -15,7 +15,7 @@ body {
   min-height: 100vh;
   background: #000;
   color: var(--ink);
-  font: 3vmin/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 3vmin/1.3 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 #login {
   max-width: 340px;
@@ -33,8 +33,8 @@ button,
 input {
   font: inherit;
   color: var(--ink);
-  background: #222723;
-  border: 1px solid #596052;
+  background: #22262a;
+  border: 1px solid #5f676c;
   border-radius: 8px;
   padding: 8px 14px;
 }
@@ -92,7 +92,7 @@ header {
 }
 #bar {
   height: 1.2vmin;
-  background: #2a302a;
+  background: #2b3034;
   margin: 1vmin 0 2vmin;
 }
 #bar i {
@@ -111,7 +111,7 @@ header {
 #next {
   margin: 0;
   font-size: 7vmin;
-  color: #cfd3c8;
+  color: #d0d4d4;
 }
 #next-notes {
   color: var(--muted);
@@ -135,13 +135,13 @@ header {
 #rundown td {
   text-align: left;
   padding: 1vmin 1.5vmin;
-  border-bottom: 1px solid #343a33;
+  border-bottom: 1px solid #34393e;
 }
 #rundown th {
   color: var(--muted);
 }
 #rundown tr.past td {
-  color: #7f877b;
+  color: #868d90;
 }
 #rundown tr.on td {
   background: var(--accent);

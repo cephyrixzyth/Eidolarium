@@ -16,9 +16,9 @@
 .fl-editor input {
   font: inherit;
   color: inherit;
-  border: 1px solid #41483c;
-  background: #20251f;
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--input);
+  border-radius: 6px;
   min-height: 32px;
   box-sizing: border-box;
   max-width: 100%;
@@ -28,21 +28,21 @@
   cursor: pointer;
 }
 .fl-editor button:hover:not(:disabled) {
-  border-color: #afbf9c;
+  border-color: var(--green);
 }
 .fl-editor button:disabled {
   opacity: 0.38;
   cursor: default;
 }
 .fl-editor .fl-tabs {
-  border-bottom: 1px solid #394036;
+  border-bottom: 1px solid var(--line);
   padding-bottom: 8px;
   margin-top: 0;
 }
 .fl-editor .fl-tabs [aria-pressed='true'] {
-  background: #43553f;
-  border-color: #829775;
-  color: #edf4e5;
+  background: var(--line);
+  border-color: var(--control-line);
+  color: var(--ink);
 }
 .fl-editor .fl-field {
   display: flex;
@@ -55,7 +55,7 @@
 }
 .fl-editor .fl-field span {
   font-size: 0.72rem;
-  color: #bbc1b0;
+  color: var(--muted);
 }
 .fl-editor .fl-field input,
 .fl-editor .fl-field select {
@@ -68,22 +68,22 @@
 .fl-editor .fl-heading {
   font-size: 0.86rem;
   margin: 17px 0 7px;
-  color: #dedec9;
+  color: var(--ink);
 }
 .fl-editor .fl-triangle {
   width: 100%;
   height: auto;
   display: block;
-  background: #111815;
+  background: var(--bg);
   touch-action: none;
-  border: 1px solid #414638;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   cursor: crosshair;
 }
 .fl-editor p,
 .fl-editor summary {
   font-size: 0.76rem;
-  color: #b7bead;
+  color: var(--muted);
   margin: 6px 0;
 }
 .fl-editor summary {
@@ -94,19 +94,19 @@
 }
 .fl-editor .fl-history {
   padding-top: 8px;
-  border-top: 1px solid #394036;
+  border-top: 1px solid var(--line);
   margin-top: 12px;
 }
 .fl-editor .fl-status {
   font-size: 0.78rem;
-  color: #edc181;
+  color: var(--accent);
   margin: 6px 0;
   min-height: 1.1em;
 }
 .fl-editor .fl-ramp {
   height: 24px;
-  border: 1px solid #41483c;
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   margin: 6px 0;
 }
 .fl-editor details {
@@ -118,7 +118,7 @@
 .fl-editor button:focus-visible,
 .fl-editor input:focus-visible,
 .fl-editor select:focus-visible {
-  outline: 2px solid #e4b66f;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .fl-editor .fl-gallery {
@@ -139,7 +139,7 @@
   border-radius: 3px;
 }
 .fl-editor .fl-gallery button[aria-pressed='true'] {
-  border-color: #efbf77;
+  border-color: var(--accent);
 }
 .fl-editor .fl-compare {
   display: grid;
@@ -157,7 +157,7 @@
 .fl-editor .fl-compare figcaption,
 .fl-editor .fl-batch-navigation span {
   font-size: 0.74rem;
-  color: #bbc1b0;
+  color: var(--muted);
 }
 .fl-editor .fl-compare figcaption {
   padding-top: 3px;
@@ -167,24 +167,23 @@
 }
 .fl-field textarea {
   color: inherit;
-  background: #101817;
-  border: 1px solid #39514a;
-  border-radius: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
   padding: 0.5rem;
   resize: vertical;
   width: 100%;
   box-sizing: border-box;
   font:
-    0.8rem/1.45 ui-monospace,
-    monospace;
+    0.8rem/1.45 var(--mono);
 }
 
 .fl-editor .fl-orbit-guide {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #414638;
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   touch-action: none;
   cursor: crosshair;
   margin-top: 8px;
