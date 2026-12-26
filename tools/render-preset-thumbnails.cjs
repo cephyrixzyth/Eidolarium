@@ -2,8 +2,8 @@
 // Needs Playwright and Chrome or Chromium, but no running studio:
 //   node tools/render-preset-thumbnails.cjs [collection ...]
 // Uses the graphics card when there is one (EIDOLARIUM_GPU=off for software
-// rendering) and EIDOLARIUM_WORKERS browsers side by side (default 3). Each look
-// is drawn at 960 x 540 and scaled down, so edges are smooth. The sheets are
+// rendering) and EIDOLARIUM_WORKERS browsers side by side (default 3,
+// about 1 GB of memory each at most). Each look is drawn at 960 x 540 and scaled down, so edges are smooth. The sheets are
 // written as AVIF by Python's Pillow (11.3 or later).
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const { execFile } = require('node:child_process');
@@ -116,6 +116,8 @@ async function drawSheet({ slug, first }) {
 }
 
 (async () => {
+  // Leave the computer usable: the browsers started here run at this priority too.
+  os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
   await fs.mkdir(dir, { recursive: true });
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'eidolarium-thumbs-'));
   const launch = () =>

@@ -6,7 +6,7 @@
 const f = (slug, title, noun, description, tags, zoom, code) => ({ slug, title, noun, description, tags, zoom, code });
 // Subjects drawn round one centre, and how far they reach. Mirrored copies fill the
 // rest of the plane, so a space that travels for ever never runs off the drawing.
-export const REACH = {'sierpinski': 1.4, 'seahorse-valley': 1.5, 'julia-drift': 1.5, 'burning-ship': 1.4, 'newton-basins': 2.2, 'star-nest': 1.6, 'folded-boxes': 2.2, 'quartic-petals': 1.3, 'logistic-swallows': 1.3, 'winter-branches': 1.1, 'fraser-cord': 2.6, 'hypnotic-spiral': 2.6, 'moire-rings': 3.0, 'pond-interference': 2.5, 'sunflower-heads': 1.4, 'warp-stars': 1.2, 'orrery': 1.9, 'galaxy-arms': 1.6, 'storm-front': 2.0, 'laser-fans': 1.3, 'spectrum-rings': 2.0, 'radial-equaliser': 1.3, 'tesla-arcs': 1.5, 'firefly-swarm': 1.5, 'star-wheels': 3.0, 'lotus-mandala': 2.6};
+export const REACH = {'seahorse-valley': 1.5, 'julia-drift': 1.5, 'burning-ship': 1.4, 'newton-basins': 2.2, 'star-nest': 1.6, 'folded-boxes': 2.2, 'quartic-petals': 1.3, 'logistic-swallows': 1.3, 'winter-branches': 1.1, 'fraser-cord': 2.6, 'hypnotic-spiral': 2.6, 'moire-rings': 3.0, 'pond-interference': 2.5, 'sunflower-heads': 1.4, 'warp-stars': 1.2, 'orrery': 1.9, 'galaxy-arms': 1.6, 'storm-front': 2.0, 'laser-fans': 1.3, 'spectrum-rings': 2.0, 'radial-equaliser': 1.3, 'tesla-arcs': 1.5, 'firefly-swarm': 1.5, 'star-wheels': 3.0, 'lotus-mandala': 2.6};
 
 const sacred = [
   f('flower-of-life', 'Flower of Life', 'Flower of Life', 'Interlocking circles on a hexagonal lattice.', ['sacred geometry', 'circles'], [2.2, 4.5], `
@@ -47,9 +47,9 @@ const sacred = [
     float e=max(abs(u.x)*0.866+u.y*0.5,-u.y)-(0.1+0.055*fi*(0.7+0.6*shape));n+=step(e,0.0);d=min(d,abs(e));}
   return vec2(clamp(0.18+0.55*mod(n,2.0)+0.6*(1.0-min(d*16.0,1.0)),0.0,1.0),fract(n*0.137));`),
   f('sierpinski', 'Sierpinski', 'Sierpinski Gasket', 'Triangles folded into triangles without end.', ['fractal', 'triangles'], [1.2, 2.4], `
-  vec2 q=p;float s=1.0,d=9.0;q.y+=0.2;
-  for(int i=0;i<7;i++){q=turn(q,0.12*(shape-0.5)+0.03*sin(t*0.4));q.x=abs(q.x);q-=max(dot(q,vec2(0.866,-0.5)),0.0)*1.1*vec2(0.866,-0.5);q.y-=0.28;q*=1.72;s*=1.72;d=min(d,abs(length(q)-0.5)/s*14.0);}
-  return vec2(1.0-min(d*0.8,1.0),fract(length(q)*0.31));`),
+  vec2 q=(p+0.25*shape*sin(p.yx*1.6+t*0.4))*exp2(-fract(t*0.08));vec2 u=vec2(q.x-q.y*0.57735,q.y*1.1547);float k=0.0;
+  for(int i=0;i<7;i++){vec2 a=mod(floor(u*exp2(float(i)+1.0)),2.0);if(a.x*a.y>0.5)break;k+=1.0;}
+  return vec2(k/7.0,fract(k*0.29+0.3*h1(floor(u))));`),
   f('lotus-mandala', 'Lotus Mandala', 'Lotus Mandala', 'Rings of petals opening one behind another.', ['mandala', 'petals', 'flower'], [2.0, 3.6], `
   float r=length(p)*2.4-t*0.12,k=floor(r),n=8.0+4.0*mod(k,3.0),a=atan(p.y,p.x)+k*0.39;
   float u=abs(fract(a*n/TAU)-0.5)*2.0,e=fract(r)-(1.0-pow(u,1.4+2.0*shape))*0.85;
@@ -63,12 +63,12 @@ const liquid = [
   vec2 q=p*1.4;for(int i=1;i<7;i++){float k=float(i);q.x+=0.6/k*sin(k*q.y+t*0.4+0.3*k)+shape;q.y+=0.6/k*cos(k*q.x+t*0.35+0.7*k);}
   return vec2(0.5+0.5*sin(q.x+q.y),0.5+0.5*sin(q.x*1.3-q.y));`),
   f('lava-lamp', 'Lava Lamp', 'Lava Lamp', 'Warm blobs that rise, touch and part.', ['liquid', 'metaballs', 'retro'], [1.6, 3.0], `
-  float s=0.0;vec2 c=floor(p),q=fract(p);float id=0.0,m=0.0;
-  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j)),h=h2(c+g);vec2 o=0.5+0.45*sin(t*(0.4+0.5*h)+TAU*h.yx);
-    float w=(0.06+0.09*shape+0.05*h.x)/max(dot(q-g-o,q-g-o),0.01);s+=w;if(w>m){m=w;id=h.x;}}
-  return vec2(clamp(smoothstep(0.35,1.15,s)*0.7+0.3*min(m,1.0),0.0,1.0),id);`),
+  float s=0.0,m=0.0,id=0.0;vec2 c=floor(p),q=fract(p);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j)),h=h2(c+g),o=g+0.5+0.4*sin(t*(0.4+0.5*h)+TAU*h.yx)-q;
+    float w=pow(max(1.0-dot(o,o)/1.15,0.0),3.0)*(0.55+0.5*shape+0.4*h.x);s+=w;if(w>m){m=w;id=h.x;}}
+  return vec2(smoothstep(0.3,0.62,s)*(0.55+0.45*min(s*0.8,1.0)),id);`),
   f('pool-caustics', 'Pool Caustics', 'Caustic Web', 'Sunlight netted on the floor of a pool.', ['liquid', 'water', 'light'], [2.5, 5.0], `
-  vec2 q=mod(p*1.3,TAU)-20.0,i=q;float c=1.0,k=0.006+0.006*shape;
+  vec2 q=mod(p*1.3,TAU)-250.0,i=q;float c=1.0,k=0.004+0.003*shape;
   for(int n=0;n<5;n++){float s=t*0.7*(1.0-3.5/float(n+1));i=q+vec2(cos(s-i.x)+sin(s+i.y),sin(s-i.y)+cos(s+i.x));c+=1.0/length(vec2(q.x/(sin(i.x+s)/k),q.y/(cos(i.y+s)/k)));}
   c=1.17-pow(c/5.0,1.4);return vec2(clamp(pow(abs(c),7.0)*1.1,0.0,1.0),vn(p*0.8));`),
   f('ink-plumes', 'Ink Plumes', 'Ink Plume', 'Drops of ink unfolding in still water.', ['liquid', 'ink', 'smoke'], [1.4, 2.8], `
