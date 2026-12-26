@@ -21,3 +21,8 @@ test('on a light theme the warning is for pale accents', () => {
 test('words on an accent button can be read on any accent', () => {
   for (const accent of ['#e8ba7c', '#7d4f0e', '#ffee00', '#1133aa', '#808080']) assert.ok(contrastRatio(accent, inkOn(accent)) >= 4.5, accent);
 });
+
+test('a theme background may be written short', () => {
+  assert.match(accentWarning('#2a2f2b', '#000'), /^Contrast 1\.\d:1.*lighter/);
+  assert.match(accentWarning('#e8e8e8', '#fff'), /darker/);
+});
