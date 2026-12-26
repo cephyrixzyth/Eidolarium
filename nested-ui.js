@@ -20,7 +20,7 @@ export const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)
  *   nest(from, to, name), montage(files, name), openTimeline(id), close(), rename(id, name), add(id), copy(id), remove(id) }
  */
 export function mountNested(host, bar, studio) {
-  const box = el('details', { id: 'nested-timelines', className: 'cue-nested' }, el('summary', { textContent: 'Nested timelines' }));
+  const box = el('details', { id: 'nested-timelines', className: 'cue-nested flow-section' }, el('summary', { textContent: 'Nested timelines' }));
   const num = (label, id) => {
     const input = el('input', { id, type: 'number', min: 1, step: 1, value: 1 });
     return [el('label', {}, label + ' ', input), input];

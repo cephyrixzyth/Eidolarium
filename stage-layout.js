@@ -1,5 +1,6 @@
 // Live stage layout: show, hide, drag, reorder, resize and collapse the panels, and keep
 // named layouts ("Perform", "Compact" and your own). Saved on this computer.
+// The Scene workshop and the Cue list use the same thing (page-layouts.js).
 
 import { isFormat } from './legacy-names.js';
 import { icon } from './icons.js';
@@ -37,7 +38,7 @@ export const BLOCKS = [
   ['library', 'Scene library', 'section.library'],
 ];
 const IDS = BLOCKS.map(([id]) => id);
-const nameOf = (id) => BLOCKS.find(([b]) => b === id)[1];
+const idsOf = (spec) => spec.blocks.map(([id]) => id);
 
 // How much of the page a panel takes, in sixths. The monitor always has the
 // whole width, and on a narrow page every panel does.
@@ -45,10 +46,10 @@ export const FULL_WIDTH = 6;
 export const WIDTHS = [[6, 'Full width'], [4, 'Two thirds'], [3, 'Half'], [2, 'One third']];
 // Panels that need more room than a third of the page.
 const MIN_WIDTH = { clips: 3, performance: 3, library: 3, 'ai-video': 3 };
-export const widthsFor = (id) => (id === 'monitor' ? WIDTHS.slice(0, 1) : WIDTHS.filter(([w]) => w >= (MIN_WIDTH[id] || 2)));
+export const widthsFor = (id, spec = STAGE) => (spec.fullWidth.includes(id) ? WIDTHS.slice(0, 1) : WIDTHS.filter(([w]) => w >= (spec.minWidth[id] || 2)));
 /** The next width of a panel, from full to its narrowest and round again. */
-export function nextWidth(id, width = FULL_WIDTH) {
-  const steps = widthsFor(id).map(([w]) => w);
+export function nextWidth(id, width = FULL_WIDTH, spec = STAGE) {
+  const steps = widthsFor(id, spec).map(([w]) => w);
   return steps[(steps.indexOf(width) + 1) % steps.length];
 }
 // Blocks that can move into their own window (popout.js).
@@ -92,21 +93,38 @@ export const PRESET_LAYOUTS = {
   },
 };
 
+// What a page with movable panels has. `always` can't be hidden, `fullWidth`
+// always has the whole width, `keepFolds` remembers which <details> are open.
+export const STAGE = {
+  page: 'stage',
+  key: LAYOUT_KEY,
+  ids: '',
+  blocks: BLOCKS,
+  presets: PRESET_LAYOUTS,
+  always: ['monitor'],
+  fullWidth: ['monitor'],
+  minWidth: MIN_WIDTH,
+  popOut: POP_OUT,
+  splitter: true,
+  keepFolds: true,
+};
+
 // Any stored layout is cleaned: unknown ids dropped, missing ones appended, so a
 // new panel in a later version still shows up.
-export function cleanLayout(layout) {
-  const known = new Set(IDS);
+export function cleanLayout(layout, spec = STAGE) {
+  const ids = idsOf(spec);
+  const known = new Set(ids);
   const order = [...new Set((Array.isArray(layout?.order) ? layout.order : []).filter((id) => known.has(id)))];
-  for (const id of IDS) if (!order.includes(id)) order.push(id);
+  for (const id of ids) if (!order.includes(id)) order.push(id);
   const pick = (list) => [...new Set((Array.isArray(list) ? list : []).filter((id) => known.has(id)))];
-  const hidden = pick(layout?.hidden).filter((id) => id !== 'monitor');
+  const hidden = pick(layout?.hidden).filter((id) => !spec.always.includes(id));
   const out = { order, hidden, collapsed: pick(layout?.collapsed) };
-  const w = cleanInspectorWidth(layout?.inspector);
+  const w = spec.splitter && cleanInspectorWidth(layout?.inspector);
   if (w) out.inspector = w;
   const widths = {};
-  for (const id of IDS) {
+  for (const id of ids) {
     const width = layout?.widths?.[id];
-    if (width !== FULL_WIDTH && widthsFor(id).some(([x]) => x === width)) widths[id] = width;
+    if (width !== FULL_WIDTH && widthsFor(id, spec).some(([x]) => x === width)) widths[id] = width;
   }
   if (Object.keys(widths).length) out.widths = widths;
   return out;
@@ -121,16 +139,18 @@ export function cleanInspectorWidth(w) {
 
 // Layouts as a file, to move them to another computer.
 export const LAYOUT_FILE_FORMAT = 'eidolarium-layouts';
-export function layoutsFile(saved) {
-  return { format: LAYOUT_FILE_FORMAT, version: 1, layouts: saved };
+export function layoutsFile(saved, spec = STAGE) {
+  return { format: LAYOUT_FILE_FORMAT, version: 1, page: spec.page, layouts: saved };
 }
-export function readLayoutsFile(data) {
+export function readLayoutsFile(data, spec = STAGE) {
   if (!data || !isFormat(data.format, LAYOUT_FILE_FORMAT) || !data.layouts || typeof data.layouts !== 'object')
     throw new Error('That file is not an Eidolarium layouts file.');
+  // Files from before the other pages had layouts are all for the Live stage.
+  if ((data.page || 'stage') !== spec.page) throw new Error('Those layouts are for another page of the studio.');
   const out = {};
   for (const [name, layout] of Object.entries(data.layouts)) {
     const n = String(name).trim().slice(0, 32);
-    if (n && !PRESET_LAYOUTS[n]) out[n] = cleanLayout(layout);
+    if (n && !spec.presets[n]) out[n] = cleanLayout(layout, spec);
   }
   if (!Object.keys(out).length) throw new Error('That file has no layouts to add.');
   return out;
@@ -143,35 +163,41 @@ export function moveBlock(layout, id, delta) {
   [order[i], order[j]] = [order[j], order[i]];
   return { ...layout, order };
 }
-export function readLayouts(storage) {
+export function readLayouts(storage, spec = STAGE) {
   let data = null;
   try {
-    data = JSON.parse(storage.getItem(LAYOUT_KEY) || 'null');
+    data = JSON.parse(storage.getItem(spec.key) || 'null');
   } catch {}
   const saved = {};
   for (const [name, layout] of Object.entries(data?.saved || {}))
-    if (typeof name === 'string' && name.length <= 32 && !PRESET_LAYOUTS[name]) saved[name] = cleanLayout(layout);
-  return { current: cleanLayout(data?.current || PRESET_LAYOUTS.Perform), saved };
+    if (typeof name === 'string' && name.length <= 32 && !spec.presets[name]) saved[name] = cleanLayout(layout, spec);
+  return { current: cleanLayout(data?.current || Object.values(spec.presets)[0], spec), saved };
 }
 
-export function mountStageLayout({ page, storage = localStorage, notify = () => {} }) {
-  let { current, saved } = readLayouts(storage);
+// A panel's title bar, on any of the pages.
+const BARS = ':is(.panel-title, .ws-inspect-head, .ct-head, .cue-list-head)';
+
+/** `placeBar` puts the Layout button on the page; `after` is the element the panels follow. */
+export function mountStageLayout({ page, spec = STAGE, storage = localStorage, notify = () => {}, placeBar = (bar) => page.prepend(bar), after = null }) {
+  let { current, saved } = readLayouts(storage, spec);
+  const BLOCKS = spec.blocks, PRESET_LAYOUTS = spec.presets;
+  const nameOf = (id) => BLOCKS.find(([b]) => b === id)[1];
   const find = (id) => page.querySelector(BLOCKS.find(([b]) => b === id)[2]);
   // Undo goes back to the layout before the last change, and again to undo that.
   let before = null, kept = current;
   const persist = () => {
     if (JSON.stringify(kept) !== JSON.stringify(current)) [before, kept] = [kept, current];
-    const undo = menu.querySelector('#layout-undo');
+    const undo = menu.querySelector('#' + spec.ids + 'layout-undo');
     if (undo) undo.disabled = !before;
     try {
-      storage.setItem(LAYOUT_KEY, JSON.stringify({ current, saved }));
+      storage.setItem(spec.key, JSON.stringify({ current, saved }));
     } catch {}
   };
 
   // Collapse buttons on panels that have a title bar.
   function collapsible(id) {
     const el = find(id);
-    return el?.querySelectorAll(':scope > .panel > .panel-title, :scope.panel > .panel-title, :scope > section.panel > .panel-title');
+    return el?.querySelectorAll(`:scope > .panel > ${BARS}, :scope > ${BARS}`);
   }
   function addCollapseButtons() {
     for (const [id] of BLOCKS) {
@@ -193,14 +219,16 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
           persist();
         };
         bar.append(helpButton(nameOf(id), bar), b);
-        if (id !== 'monitor') bar.append(widthButton(id));
+        if (!spec.fullWidth.includes(id)) bar.append(widthButton(id));
         // The monitor and the scene controls move as one, by the grip on the monitor.
         if (panel === el || panel === el.querySelector('.panel')) bar.insertBefore(gripFor(id), bar.querySelector('.panel-help'));
         panel.dataset.layoutPanel = id;
-        if (POP_OUT.includes(id)) bar.append(popOutButton(el, BLOCKS.find(([x]) => x === id)[1], notify));
+        if (spec.popOut.includes(id)) bar.append(popOutButton(el, BLOCKS.find(([x]) => x === id)[1], notify));
       }
+      const summary = el.tagName === 'DETAILS' && el.querySelector(':scope > summary');
+      if (summary && !summary.querySelector('.panel-grip')) summary.append(gripFor(id));
       // A <details> block collapses by itself; keep its open state in the layout.
-      if (el.tagName === 'DETAILS' && !el.dataset.layoutWatched) {
+      if (spec.keepFolds && el.tagName === 'DETAILS' && !el.dataset.layoutWatched) {
         el.dataset.layoutWatched = 'true';
         el.addEventListener('toggle', () => {
           const set = new Set(current.collapsed);
@@ -250,11 +278,11 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     b.className = 'icon-button layout-width';
     b.dataset.widthFor = id;
     b.innerHTML = icon('width');
-    b.onclick = () => setPanelWidth(id, nextWidth(id, current.widths?.[id]));
+    b.onclick = () => setPanelWidth(id, nextWidth(id, current.widths?.[id], spec));
     return b;
   }
   function setPanelWidth(id, width) {
-    current = cleanLayout({ ...current, widths: { ...current.widths, [id]: width } });
+    current = cleanLayout({ ...current, widths: { ...current.widths, [id]: width } }, spec);
     apply();
     persist();
     announce(nameOf(id) + ': ' + WIDTHS.find(([w]) => w === width)[1].toLowerCase());
@@ -262,7 +290,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
   // A splitter between the monitor and the scene controls.
   const splitter = document.createElement('div');
   splitter.className = 'workbench-splitter';
-  splitter.id = 'workbench-splitter';
+  if (spec.splitter) splitter.id = 'workbench-splitter';
   splitter.tabIndex = 0;
   splitter.setAttribute('role', 'separator');
   splitter.setAttribute('aria-orientation', 'vertical');
@@ -283,6 +311,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     }
   }
   function placeSplitter() {
+    if (!spec.splitter) return;
     const wb = bench();
     if (!wb) return;
     if (splitter.parentElement !== wb) wb.append(splitter);
@@ -334,11 +363,14 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     addCollapseButtons();
     placeSplitter();
     // Reorder in place: append each block after the layout bar, in order.
-    let anchor = bar;
+    let anchor = after;
     for (const id of current.order) {
       const el = find(id);
       if (!el) continue;
-      anchor.after(el);
+      // One that is in place is left alone: moving it would drop the focus and the scroll position.
+      if (!anchor) {
+        if (page.firstElementChild !== el) page.prepend(el);
+      } else if (anchor.nextElementSibling !== el) anchor.after(el);
       anchor = el;
       el.classList.toggle('layout-hidden', current.hidden.includes(id));
       const width = current.widths?.[id] || FULL_WIDTH;
@@ -347,7 +379,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
       const widthOf = el.querySelector('.layout-width');
       if (widthOf) widthOf.title = widthOf.ariaLabel = 'Width of ' + nameOf(id) + ': ' + WIDTHS.find(([w]) => w === width)[1].toLowerCase();
       const collapsed = current.collapsed.includes(id);
-      if (el.tagName === 'DETAILS') {
+      if (spec.keepFolds && el.tagName === 'DETAILS') {
         if (collapsed && el.open) el.open = false;
       }
       for (const panel of el.matches('[data-layout-panel]') ? [el] : el.querySelectorAll('[data-layout-panel]')) {
@@ -370,36 +402,37 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'secondary';
-  toggle.id = 'layout-toggle';
+  toggle.id = spec.ids + 'layout-toggle';
   toggle.textContent = 'Layout';
   toggle.setAttribute('aria-expanded', 'false');
-  toggle.setAttribute('aria-controls', 'layout-menu');
+  toggle.setAttribute('aria-controls', spec.ids + 'layout-menu');
   const pick = document.createElement('select');
-  pick.id = 'layout-pick';
+  pick.id = spec.ids + 'layout-pick';
   pick.setAttribute('aria-label', 'Saved layout');
   const menu = document.createElement('div');
   menu.className = 'layout-menu';
-  menu.id = 'layout-menu';
+  menu.id = spec.ids + 'layout-menu';
   menu.hidden = true;
   bar.append(toggle, pick, menu);
-  page.prepend(bar);
+  placeBar(bar);
+  if (!after && bar.parentElement === page) after = bar;
   toggle.onclick = () => {
     menu.hidden = !menu.hidden;
     toggle.setAttribute('aria-expanded', String(!menu.hidden));
     renderMenu();
   };
-  pick.onchange = () => {
-    const name = pick.value;
+  pick.onchange = () => use(pick.value);
+  function use(name) {
     const layout = PRESET_LAYOUTS[name] || saved[name];
     if (!layout) return;
-    current = cleanLayout(layout);
+    current = cleanLayout(layout, spec);
     apply();
     persist();
     notify('Layout: ' + name + '.');
-  };
+  }
   function renderPick() {
     const names = [...Object.keys(PRESET_LAYOUTS), ...Object.keys(saved)];
-    const same = names.find((n) => JSON.stringify(cleanLayout(PRESET_LAYOUTS[n] || saved[n])) === JSON.stringify(current));
+    const same = names.find((n) => JSON.stringify(cleanLayout(PRESET_LAYOUTS[n] || saved[n], spec)) === JSON.stringify(current));
     pick.replaceChildren(
       ...(same ? [] : [new Option('Custom', '')]),
       ...names.map((n) => new Option(n + (saved[n] ? ' (yours)' : ''), n)),
@@ -417,9 +450,9 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
       row.className = 'layout-row';
       const show = document.createElement('input');
       show.type = 'checkbox';
-      show.id = 'layout-show-' + id;
+      show.id = spec.ids + 'layout-show-' + id;
       show.checked = !current.hidden.includes(id);
-      show.disabled = id === 'monitor';
+      show.disabled = spec.always.includes(id);
       show.dataset.noHistory = 'true';
       show.onchange = () => {
         const set = new Set(current.hidden);
@@ -436,15 +469,15 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
       const down = arrow('↓', 'Move ' + label + ' down', i === current.order.length - 1, () => move(id, 1));
       const width = document.createElement('select');
       width.className = 'layout-width-pick';
-      width.id = 'layout-width-' + id;
+      width.id = spec.ids + 'layout-width-' + id;
       width.dataset.noHistory = 'true';
       width.setAttribute('aria-label', 'Width of ' + label);
-      width.append(...widthsFor(id).map(([w, text]) => new Option(text, w)));
+      width.append(...widthsFor(id, spec).map(([w, text]) => new Option(text, w)));
       width.value = String(current.widths?.[id] || FULL_WIDTH);
-      width.disabled = id === 'monitor';
+      width.disabled = spec.fullWidth.includes(id);
       width.onchange = () => {
         setPanelWidth(id, Number(width.value));
-        menu.querySelector('#layout-width-' + id)?.focus();
+        menu.querySelector('#' + spec.ids + 'layout-width-' + id)?.focus();
       };
       row.append(show, name, width, up, down);
       return row;
@@ -452,7 +485,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     const save = document.createElement('div');
     save.className = 'layout-row layout-save';
     const nameInput = document.createElement('input');
-    nameInput.id = 'layout-name';
+    nameInput.id = spec.ids + 'layout-name';
     nameInput.maxLength = 32;
     nameInput.placeholder = 'Layout name';
     nameInput.setAttribute('aria-label', 'Name for this layout');
@@ -479,26 +512,26 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     const files = document.createElement('div');
     files.className = 'layout-row layout-files';
     const exportBtn = arrow('Export', 'Save your layouts as a file', !Object.keys(saved).length, () => {
-      const blob = new Blob([JSON.stringify(layoutsFile(saved), null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(layoutsFile(saved, spec), null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'eidolarium-layouts.json';
+      a.download = 'eidolarium-' + (spec.page === 'stage' ? '' : spec.page + '-') + 'layouts.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
     exportBtn.className = 'secondary';
-    exportBtn.id = 'layout-export';
+    exportBtn.id = spec.ids + 'layout-export';
     const file = document.createElement('input');
     file.type = 'file';
     file.accept = '.json,application/json';
     file.hidden = true;
-    file.id = 'layout-import-file';
+    file.id = spec.ids + 'layout-import-file';
     file.onchange = async () => {
       const f = file.files[0];
       file.value = '';
       if (!f) return;
       try {
-        const added = readLayoutsFile(JSON.parse(await f.text()));
+        const added = readLayoutsFile(JSON.parse(await f.text()), spec);
         saved = { ...saved, ...added };
         persist();
         renderMenu();
@@ -509,16 +542,16 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     };
     const importBtn = arrow('Import…', 'Add layouts from a file', false, () => file.click());
     importBtn.className = 'secondary';
-    importBtn.id = 'layout-import';
+    importBtn.id = spec.ids + 'layout-import';
     const undoBtn = arrow('Undo', 'Undo the last layout change', !before, () => {
       current = before;
       apply();
       persist();
-      menu.querySelector('#layout-undo')?.focus();
+      menu.querySelector('#' + spec.ids + 'layout-undo')?.focus();
       announce('Layout change undone');
     });
     undoBtn.className = 'secondary';
-    undoBtn.id = 'layout-undo';
+    undoBtn.id = spec.ids + 'layout-undo';
     files.append(undoBtn, exportBtn, importBtn, file);
     menu.replaceChildren(...rows, save, files);
   }
@@ -536,7 +569,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
     current = moveBlock(current, id, delta);
     apply();
     persist();
-    menu.querySelector('#layout-show-' + id)?.focus();
+    menu.querySelector('#' + spec.ids + 'layout-show-' + id)?.focus();
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !menu.hidden) {
@@ -559,5 +592,16 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
       return current;
     },
     apply,
+    page: spec.page,
+    names: () => [...Object.keys(PRESET_LAYOUTS), ...Object.keys(saved)],
+    use,
+    /** Brings back the panel that `el` is in, if it is hidden or folded. */
+    reveal(el) {
+      const id = current.order.find((x) => find(x)?.contains(el));
+      if (!id || !(current.hidden.includes(id) || current.collapsed.includes(id))) return;
+      current = { ...current, hidden: current.hidden.filter((x) => x !== id), collapsed: current.collapsed.filter((x) => x !== id) };
+      apply();
+      persist();
+    },
   };
 }
