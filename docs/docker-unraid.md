@@ -89,7 +89,28 @@ Things to know:
 - The phone remote (bridge mode only) asks for a name and password instead of the PIN. It stays signed in until you tap **Sign out** on the phone, or as long as any other sign-in. Its own port has no HTTPS, so on an untrusted network use it only through a VPN such as Tailscale.
 - Use sign-in together with HTTPS (built-in or a proxy), so passwords are not sent in plain text.
 
-The workstation launcher takes `--accounts`, `--signup` and `--accounts-db FILE` (default `~/.eidolarium/accounts.db`).
+The workstation launcher takes `--accounts`, `--signup`, `--accounts-db FILE` (default `~/.eidolarium/accounts.db`) and `--backups FOLDER`.
+
+## Automatic backups
+
+With sign-in on, the server backs itself up: everybody's accounts, saved shows, working copies, the library and video clips. An administrator sets it up under **Settings > Automatic backups**. It starts with one every day at 04:00 by the server's clock, and keeps seven.
+
+- **How often** is every day, week or month, at the hour you choose. A backup that was missed because the server was off is made when it is back.
+- **How many to keep** removes older ones. Backups made with **Back up now** are counted apart, so they never push out the regular ones.
+- **Include video clips** keeps each clip once for all backups. On the same disk they are hard links and take no extra room.
+- **Put back…** returns accounts, passwords, saved shows, the library and clips to how they were, for everybody. What is there at that moment is backed up first, so it can be undone. Everybody signs in again afterwards.
+
+If a backup fails, administrators are told when they open the studio, and the server tries again after an hour. It never uses the last 256 MB of a disk.
+
+Backups go in `/config/backups`, on the same disk as everything else. To be safe from a failed disk, map a folder on another one and name it in `EIDOLARIUM_BACKUPS`:
+
+```
+  -v /mnt/user/backups/eidolarium:/backups -e EIDOLARIUM_BACKUPS=/backups
+```
+
+In Unraid, add a path for `/backups` and fill in **Backup folder**. Make the folder writable for user 10001, as for `/config`. Give each server a folder of its own. Keep it private: a backup holds everybody's shows and their password hashes. Sign-ins and the HTTPS certificate files are not in it.
+
+To move to a new server, start it with the same backup folder, make an administrator with the setup code, and press **Put back…**.
 
 ## Lights, OSC, Link and NDI from Docker (LAN bridge mode)
 
