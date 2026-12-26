@@ -8,4 +8,5 @@
   const root = document.documentElement;
   if (/^[a-z-]{1,30}$/.test(saved['ui.theme'] || '')) root.dataset.theme = saved['ui.theme'];
   root.dataset.rail = ['icons', 'hidden'].includes(saved['ui.rail']) ? saved['ui.rail'] : 'full';
+  root.dataset.labels = ['hover', 'hidden'].includes(saved['ui.labels']) ? saved['ui.labels'] : 'shown';
 })();

@@ -568,6 +568,8 @@ input[type='range'][data-locked='true'] {
   top: 100%;
   z-index: 30;
   min-width: 20rem;
+  max-height: calc(100vh - 12rem);
+  overflow-y: auto;
   display: grid;
   gap: 2px;
   padding: 8px;
@@ -578,7 +580,7 @@ input[type='range'][data-locked='true'] {
 }
 .layout-row {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto 1fr auto auto auto;
   align-items: center;
   gap: 6px;
   font-size: 13px;
@@ -600,6 +602,66 @@ input[type='range'][data-locked='true'] {
   margin-left: 4px;
   min-width: 24px;
   min-height: 24px;
+}
+
+/* Panels side by side, once one of them is narrower than the page. */
+@media (min-width: 1001px) {
+  #stage-page.panel-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .panel-grid > * {
+    grid-column: 1 / -1;
+  }
+  .panel-grid > *,
+  .panel-grid > :not(.stage-layout-bar) > :is(.panel, details) {
+    margin-block: 0;
+  }
+  .panel-grid > [data-width='4'] {
+    grid-column: span 4;
+  }
+  .panel-grid > [data-width='3'] {
+    grid-column: span 3;
+  }
+  .panel-grid > [data-width='2'] {
+    grid-column: span 2;
+  }
+  .panel-grid > #media-credits-host:has(> [hidden]) {
+    display: none;
+  }
+  .panel-grid > [data-width] :is(.panel-title, .clip-tools, .seq-tools, .library-title, .library-actions, .cx-field, .overlay-edit) {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .panel-grid > [data-width] :is(input, select, textarea) {
+    max-width: 100%;
+  }
+}
+@media (max-width: 1000px) {
+  .layout-width,
+  .layout-width-pick {
+    display: none;
+  }
+}
+.popout-body .layout-width {
+  display: none;
+}
+
+/* Panel names on hover, or not at all (Settings > Interface > Panel names).
+   A folded panel keeps its name, and the text stays there for screen readers. */
+@media (hover: hover) {
+  [data-labels='hover'] .panel:not(.layout-collapsed, :hover, :focus-within) > .panel-title h2 {
+    color: transparent;
+  }
+}
+[data-labels='hidden'] .panel:not(.layout-collapsed) > .panel-title h2 {
+  gap: 0;
+  font-size: 0;
+}
+[data-labels='hidden'] #page-description {
+  display: none;
 }
 
 /* Flash check: risky scenes and clips, and the limiter badge on the monitor. */

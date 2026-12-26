@@ -18,7 +18,9 @@ Every slider in the studio follows the same rules:
 
 ## Live stage layout
 
-**Layout** at the top right of the Live stage lists every panel: clear a box to hide one, and use the arrows to move it up or down. The ▾ button on a panel's title bar collapses it to the title; ▸ opens it again. Pick a built-in layout (*Perform* shows everything, *Compact* keeps the monitor, clips, macros and library, *Clips first* puts the clip layers under the monitor) or type a name and press *Save* to keep your own; *Delete* removes the selected one. The layout is kept on this computer.
+**Layout** at the top right of the Live stage lists every panel: clear a box to hide one, and use the arrows to move it up or down. The ▾ button on a panel's title bar collapses it to the title; ▸ opens it again. The ↔ button beside it steps the panel through full width, two thirds, half and one third of the page, so panels can sit side by side; the list under **Layout** has the same choice. The program monitor always has the full width, and so does every panel when the window is narrower than about 1000 pixels. Pick a built-in layout (*Perform* shows everything, *Two columns* puts the smaller panels side by side, *Compact* keeps the monitor, clips, macros and library, *Clips first* puts the clip layers under the monitor) or type a name and press *Save* to keep your own; *Delete* removes the selected one. The layout is kept on this computer.
+
+**Less text.** *Settings › Interface › Panel names* shows the names on the panels always, only while you point at a panel, or never. A folded panel keeps its name, and screen readers always hear it.
 
 ## Scene parameters
 
@@ -236,7 +238,7 @@ Your words and pictures go to the service you chose, and its terms say what you 
 
 ## Clip layers
 
-**Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
+**Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. HAP files from VJ clip packs are [converted as they come in](media-lab.md#video). The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
 
 **Find online…** searches Wikimedia Commons (pictures and clips) or Openverse (pictures) and puts what you pick in the next empty slot. The launcher asks the library only when you press Search, so your browser never contacts it. Every result shows its licence, with a warning when paid shows or changes are not allowed. The maker and licence are saved with the show under **Media credits**, where you can copy them or save them as text. The same button is in the Media layer of the Workshop. Check the licence yourself before a public show; the libraries can be wrong.
 
@@ -257,10 +259,33 @@ Your words and pictures go to the service you chose, and its terms say what you 
 
 - **Trigger**: *Toggle* (tap again to stop, the default), *Normal* (tap again to start over) or *Piano* (plays while you hold the pointer down; a learned MIDI pad or key toggles it).
 - **Start**: as the grid's *Start* setting, or at once, next beat or next bar for this clip only.
+- **Begins at**: its in point, where it stopped the last time (tapping it again while it plays still starts it over), or anywhere.
+- **Length in beats**: stretches the clip, or the part between In and Out, to this many beats at any tempo. It follows tempo changes, and a looping clip is kept on the beat. 0 plays it at its own speed.
 - **Speed** from 0.1× to 4×, and **Fit**: fill (crop to cover), fit (show all), stretch, or original size.
 - **At the end**: loop, ping-pong (forwards then backwards; best with short clips), play once and hold the last frame, play once and stop, or play once and then the next filled slot on the layer.
 - **Opacity** (multiplied by the layer's) and **Blend** (the layer's or its own).
 - **In** and **Out** points in seconds trim the clip; *Set in here* and *Set out here* take the playing position. Out at 0 plays to the end.
+
+**Effects.** *Effects on this clip* and *Effects on layer N* under the settings each hold up to 12 effects, applied from top to bottom. Every setting can be moved by itself with **Move**, and every effect has its own amount and blend.
+
+| Group | Effects |
+| --- | --- |
+| Place and shape | Position, Mirror, Slide, Kaleidoscope, Wrap round (the picture as a disc, or a disc unwrapped), Shake |
+| Colour | Levels, Hue, Colour channels, Colorize, Two colours, Invert, Fewer colours, Dither, Colour split |
+| Cut out | Colour key (green or blue screen, or any strong colour), Brightness key, Dark to clear, Round mask, Picture mask |
+| Pattern and distortion | Edges, Raised lines, Dots, Triangles, Pixelate, Wave, Push by brightness |
+| Blur and time | Blur, Motion blur, Zoom blur, Trails, Frame blend, Only what moves, Slit scan, Time tiles |
+
+**Groups of layers.** Click **⋯** under a layer and choose *A new group*; the layers above and below can then join it. The group gets a row of its own above its layers:
+
+- A fader for the whole group, **Hide** (the clips keep running) and **Stop**. All of them can be learned to a knob, pad or key.
+- **▶ 1, 2, 3…** launch a column on the group's layers only.
+- **⋯** has effects for the whole group and its **Blend**. *Each layer by itself* blends every layer with what is below it, as layers do without a group. Any other blend puts the group's picture together first and blends the result.
+- Double-click or right-click the name to rename the group or give it a colour. **Ungroup** keeps the layers as they are.
+
+**Effects on everything below.** Set a layer's blend to *Effects on everything below* and add effects to it with **⋯**. The layer then needs no clip: its effects change the scene and all layers under it, and its fader mixes them in. In a group with effects or a blend of its own they change only the group. A mask layer right above it decides where they show. Clips on such a layer are not shown.
+
+*Slit scan* shows one side of the picture later than the other, and *Time tiles* repeats the picture in a grid where each tile is later than the one before. Both keep 24 earlier pictures of the clip on the graphics card, about 50 MB for a 16:9 clip.
 
 The panel shows the playing time. Settings are saved with the show and apply at once to a playing clip.
 

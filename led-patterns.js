@@ -1,6 +1,8 @@
 // Light patterns that do not come from the picture: chases, waves, sparkles and
 // level meters on strips and across groups of lights, stacked in layers over the
 // colours sampled from the program. Pure logic; the panel is lights-extras-ui.js.
+import { pixelPlaces } from './dmx.js';
+
 export const EFFECTS_KEY = 'eidolarium.light-patterns.v1';
 export const PATTERNS = [
   ['chase', 'Chase'],
@@ -133,13 +135,9 @@ function places(fixtures, layer) {
     for (const { f, i } of chosen) out.set(i, Array.from({ length: count(f) }, () => at++ / total));
     return out;
   }
-  const axis = (f, k) => {
-    const s = isStrip(f) && f.count > 1 ? k / (f.count - 1) : 0;
-    const x = f.x + (isStrip(f) ? (f.x2 - f.x) * s : 0),
-      y = f.y + (isStrip(f) ? (f.y2 - f.y) * s : 0);
-    return layer.spread === 'y' ? y : layer.spread === 'middle' ? Math.min(1, Math.hypot(x - 0.5, y - 0.5) / 0.71) : x;
-  };
-  for (const { f, i } of chosen) out.set(i, Array.from({ length: count(f) }, (_, k) => axis(f, k)));
+  const axis = ([x, y]) => (layer.spread === 'y' ? y : layer.spread === 'middle' ? Math.min(1, Math.hypot(x - 0.5, y - 0.5) / 0.71) : x);
+  // By each pixel's own place, so a ring or a grid shows the pattern as the picture would.
+  for (const { f, i } of chosen) out.set(i, (isStrip(f) ? pixelPlaces(f) : [[f.x, f.y]]).map(axis));
   return out;
 }
 
