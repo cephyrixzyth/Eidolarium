@@ -3,6 +3,7 @@
 import { cleanCurve, compileCurve } from './macro-curve.js';
 import { cleanBinding, continuousLabel, isContinuous } from './modulation.js';
 import { cleanLoops } from './data-looper.js';
+import { cleanPage, cleanPages } from './controller-pages.js';
 import { MOOD_COUNT, cleanMoods } from './moods.js';
 import { STRUCTURE_LABELS } from './music-structure.js';
 
@@ -159,6 +160,8 @@ export function defaultPerformance() {
     snapshots: Array.from({ length: SNAPSHOT_COUNT }, () => null),
     moods: Array.from({ length: MOOD_COUNT }, () => null),
     bindings: [],
+    pages: [],
+    page: 1,
     loops: [],
     presets: { lfo: [], macro: [] },
   };
@@ -334,13 +337,16 @@ export function sanitizePerformance(raw) {
     };
   base.moods = cleanMoods(raw.moods, TARGET);
   base.loops = cleanLoops(raw.loops);
+  base.pages = cleanPages(raw.pages);
+  base.page = cleanPage(raw.page, base.pages.length) || 1;
   if (Array.isArray(raw.bindings)) {
     const seen = new Set();
     base.bindings = raw.bindings
       .filter((b) => b && typeof b.source === 'string' && (SOURCE.test(b.source) || isContinuous(b.source)) && TARGET_ID.test(b.target))
-      // A knob or key drives one control; an audio band, LFO or beat can drive many.
+      .map((b) => ({ ...b, page: cleanPage(b.page, base.pages.length) }))
+      // A knob or key drives one control on each page; an audio band, LFO or beat can drive many.
       .filter((b) => {
-        const key = isContinuous(b.source) ? b.source + '>' + b.target : b.source;
+        const key = (isContinuous(b.source) ? b.source + '>' + b.target : b.source) + '@' + b.page;
         return !seen.has(key) && seen.add(key);
       })
       .slice(0, 512)

@@ -284,6 +284,60 @@ footer {
   }
 }
 
+/* Paint pad */
+.paint-pad {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #000;
+  touch-action: none;
+}
+.paint-pad canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.paint-tools,
+.paint-colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.paint-tools {
+  margin-top: 8px;
+  justify-content: space-between;
+}
+.paint-colours button {
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+.paint-colours button[aria-pressed='true'] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+#paint-box.large {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: var(--bg);
+}
+#paint-box.large .paint-pad {
+  margin: 0;
+  width: min(100%, calc((100dvh - 90px) * 16 / 9));
+}
+
 /* Phone sensors and mapping nudge */
 label.check {
   display: flex;

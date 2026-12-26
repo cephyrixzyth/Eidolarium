@@ -48,10 +48,14 @@ export async function parseMilk(raw) {
       clearTimeout(timer);
       worker.terminate();
     };
-    const timer = setTimeout(() => {
-      finish();
-      reject(Object.assign(new Error('MilkDrop conversion exceeded 30 seconds.'), { slow: true }));
-    }, 30000); // a busy computer needs over 10 for a large preset
+    // Building shaders can hold this page for longer than the converter takes. The
+    // answer is then waiting in line behind the clock, so it gets a moment to be read.
+    let timer = setTimeout(() => {
+      timer = setTimeout(() => {
+        finish();
+        reject(Object.assign(new Error('MilkDrop conversion exceeded 12 seconds.'), { slow: true }));
+      }, 2000);
+    }, 12000);
     worker.onerror = (e) => {
       finish();
       reject(new Error('MilkDrop converter: ' + e.message));

@@ -37,6 +37,28 @@ async function test() {
     const p = await openPage(local);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
+    // Large pictures follow the setting, and a TIFF opens like any other.
+    const stills = JSON.parse(await fs.readFile(path.join(__dirname, 'fixtures', 'still-pictures.json')));
+    const sizes = await p.evaluate(async (tiff) => {
+      const big = document.createElement('canvas');
+      big.width = 4000;
+      big.height = 1000;
+      const c = big.getContext('2d');
+      c.fillStyle = '#3366cc';
+      c.fillRect(0, 0, 4000, 500);
+      const file = new File([await new Promise((r) => big.toBlob(r))], 'big.png');
+      const out = [];
+      for (const edge of [1600, 2560, 3840]) {
+        assets.setPictureEdge(edge);
+        const image = await assets.embedImage(file);
+        out.push(lab.validate({ ...lab.defaults(), source: 'image', image }).image.width);
+      }
+      assets.setPictureEdge(1600);
+      const still = await assets.embedImage(new File([Uint8Array.from(atob(tiff), (x) => x.charCodeAt(0))], 'a.tif'));
+      await assets.prepareImage(still);
+      return [...out, still.width, still.height];
+    }, stills['tiff-rgba']);
+    assert.deepEqual(sizes, [1600, 2560, 3840, 37, 23]);
     const result = await p.evaluate(
       async (data) => {
         const canvas = document.createElement('canvas');

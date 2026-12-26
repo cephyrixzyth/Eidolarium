@@ -360,7 +360,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
     group.append(info);
     const upload = node('input');
     upload.type = 'file';
-    upload.accept = 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif';
+    upload.accept = 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,.tif,.tiff,.psd,.tga';
     field(group, 'Relink sprite image', upload);
     upload.onchange = async () => {
       const at = ++spriteTicket,
@@ -527,7 +527,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
       panel.append(line);
       const input = node('input');
       input.type = 'file';
-      input.accept = 'image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp';
+      input.accept = 'image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp,.tif,.tiff,.psd,.tga';
       field(panel, 'Link shader texture ' + ref.name, input);
       input.onchange = async () => {
         const file = input.files?.[0];
