@@ -55,6 +55,30 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.equal(await root('rail'), 'full');
     assert.equal(await visible('.rail a[data-page="stage"]'), false);
 
+    // The light theme: dark ink on the page, light ink on the picture, and the
+    // accent warning follows the background.
+    const ink = (sel) => p.locator(sel).first().evaluate((el) => {
+      const g = document.createElement('canvas').getContext('2d');
+      g.fillStyle = getComputedStyle(el).color;
+      g.fillRect(0, 0, 1, 1);
+      return g.getImageData(0, 0, 1, 1).data[1];
+    });
+    await p.evaluate(() => (location.hash = 'stage'));
+    await p.click('#theme-open');
+    await p.getByRole('radio', { name: /^Daylight/ }).check();
+    await p.keyboard.press('Escape');
+    assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light');
+    assert(await ink('h1') < 80);
+    assert(await ink('.overlay strong') > 200);
+    await p.evaluate(() => (location.hash = 'settings'));
+    await p.locator('#setting-ui-accent').fill('#ffe9a0');
+    assert.match(await p.textContent('#setting-ui-accent-warn'), /darker/);
+    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue('--accent-ink')), '#000000');
+    await p.click('#theme-open');
+    await p.getByRole('radio', { name: /^True Black/ }).check();
+    await p.keyboard.press('Escape');
+    assert.equal(await p.textContent('#setting-ui-accent-warn'), '');
+
     // On a phone the menu is a drawer over the studio.
     await p.setViewportSize({ width: 390, height: 800 });
     assert.equal(await visible('#rail'), false);

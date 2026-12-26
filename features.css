@@ -418,7 +418,7 @@
   border-bottom: 1px solid var(--line);
 }
 .rehearsal-table tr.late td {
-  color: #f0a35a;
+  color: var(--warn);
 }
 .cue-row.locked {
   opacity: 0.92;
@@ -490,14 +490,14 @@
   cursor: pointer;
 }
 .pc-menu button:is(:hover, :focus-visible):not(:disabled) {
-  background: #ffffff14;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .pc-menu button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 .pc-menu .pc-clash {
-  color: #ff7a7a;
+  color: var(--danger);
 }
 input[type='range'][data-driven] {
   box-shadow: -3px 0 0 var(--driven, #59b0ff);
@@ -809,7 +809,7 @@ textarea {
   border-color: var(--control-line);
 }
 .st-warn {
-  color: #f0a35c;
+  color: var(--warn);
 }
 .icon-button,
 .text-button {

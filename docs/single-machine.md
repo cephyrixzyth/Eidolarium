@@ -87,7 +87,7 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 **Notes** (a panel on the Live stage) holds sticky notes saved with the show. Pin a note to a scene and it shows under the program monitor whenever that scene is live; pin it to a projector output and it shows at the top of the Projection page. *Lock* makes a note read-only so it isn't changed or deleted by mistake. Cues keep their own notes in each cue's options.
 
-**Themes.** The palette button in the top bar changes the look of the whole studio: Prism (the first one), Aurora, Tape Room, Patch Bay, Listening Room, Afterglow Arcade, Deep Space Media, Mosslight or Graphite Studio. Aurora has the colours Oneirodex starts with and Tape Room the ones of Audiotheca. The choice stays in this browser and never touches the picture on your outputs. *Settings → Interface → Accent colour* still sets a colour of your own on top of the theme.
+**Themes.** The palette button in the top bar changes the look of the whole studio: Prism (the first one), Aurora, Tape Room, Patch Bay, Listening Room, Afterglow Arcade, Deep Space Media, Mosslight, Graphite Studio, True Black for a dark booth, or Daylight, a light one for setting up with the house lights on. Aurora has the colours Oneirodex starts with and Tape Room the ones of Audiotheca. The choice stays in this browser and never touches the picture on your outputs. *Settings → Interface → Accent colour* still sets a colour of your own on top of the theme.
 
 **The menu.** Click a group name to fold it. The arrow on the edge of the menu (or **Ctrl+\**) shrinks it to icons, and the button at the left of the top bar (or **Ctrl+Shift+\**) hides it. On a phone the menu opens from the button at the top left.
 

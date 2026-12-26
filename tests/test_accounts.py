@@ -349,7 +349,7 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(response.headers["Location"].startswith("/login.html?next="))
         self.assertEqual(self.request("GET", "/app.js")[0].status, 401)
         self.assertEqual(self.request("GET", "/account/shows")[0].status, 401)
-        for path in ("/login.html", "/login.js", "/account-client.js", "/mark.svg", "/theme.css", "/ui-boot.js", "/fonts/plex-sans-400.woff2"):
+        for path in ("/login.html", "/login.js", "/account-client.js", "/mark.svg", "/theme.css", "/ui-boot.js", "/fonts/plex-sans-400.woff2", "/fonts/instrument-serif.ttf"):
             self.assertEqual(self.request("GET", path)[0].status, 200, path)
         status = json.loads(self.request("GET", "/account/status")[1])
         self.assertEqual(status, {"enabled": True, "setup": False, "signup": "off", "user": None})

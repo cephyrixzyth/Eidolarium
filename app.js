@@ -3929,9 +3929,11 @@ function clockString(t) {
 }
 const meters = $('meter').getContext('2d');
 function levelMeter(level) {
+  const theme = getComputedStyle(document.documentElement);
+  const [high, on, off] = ['--accent', '--green', '--line'].map((name) => theme.getPropertyValue(name));
   meters.clearRect(0, 0, 88, 16);
   for (let i = 0; i < 18; i++) {
-    meters.fillStyle = i / 18 < level ? (i > 14 ? '#e6b579' : '#a2bc94') : '#343d34';
+    meters.fillStyle = i / 18 < level ? (i > 14 ? high : on) : off;
     meters.fillRect(i * 5, 4, 3, 8);
   }
 }
