@@ -33,6 +33,11 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.equal(await p.getAttribute('.rail a[data-page="cues"]', 'title'), 'Cue list');
     await p.click('#rail-hide');
     assert.equal(await visible('#rail'), false);
+    // Loading the page again doesn't forget that it was icons.
+    await p.reload();
+    await p.locator('#page-crumb', { hasText: 'Cue list' }).waitFor();
+    // The button has its words once the studio has started.
+    await p.locator('#rail-hide[aria-label="Show the menu"]').waitFor();
     await p.click('#rail-hide');
     assert.equal(await root('rail'), 'icons');
 

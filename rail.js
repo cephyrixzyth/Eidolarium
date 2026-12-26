@@ -4,6 +4,8 @@
 import { THEMES, themeById, themePicture } from './themes.js';
 
 export const GROUPS_KEY = 'eidolarium.rail-groups.v1';
+// Whether the menu had its labels before it was hidden.
+export const LAST_KEY = 'eidolarium.rail-last.v1';
 const PHONE = '(max-width: 700px)';
 const NARROW = '(max-width: 920px)';
 
@@ -28,6 +30,11 @@ export function mountRail({ settings, storage = localStorage }) {
   const phone = matchMedia(PHONE), narrow = matchMedia(NARROW);
   const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
   let last = 'full';
+  try {
+    if (storage.getItem(LAST_KEY) === 'icons') last = 'icons';
+  } catch {
+    /* It comes back with its labels. */
+  }
 
   // Groups that fold away. The open page stays on show in a folded group.
   const closed = closedGroups(storage);
@@ -51,7 +58,14 @@ export function mountRail({ settings, storage = localStorage }) {
 
   function sync() {
     const mode = settings.get('ui.rail');
-    if (mode !== 'hidden') last = mode;
+    if (mode !== 'hidden' && mode !== last) {
+      last = mode;
+      try {
+        storage.setItem(LAST_KEY, mode);
+      } catch {
+        /* Known until the page is loaded again. */
+      }
+    }
     root.dataset.rail = mode;
     const small = !phone.matches && (mode === 'icons' || narrow.matches);
     // Without its label a button is known by its tooltip.
