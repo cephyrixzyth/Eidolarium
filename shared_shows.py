@@ -35,7 +35,7 @@ CLIP = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 # Parts of a show one person can hold for themselves, by the top-level key.
 AREAS = {
     "cues": ("cues", "cueOrder", "clockOrigin", "flow", "schedule", "timelines", "moves", "sequencer"),
-    "mapping": ("projection", "plan", "venue"),
+    "mapping": ("projection", "outputLists", "plan", "venue"),
     "scenes": ("assets", "sceneParams", "animations", "clipGrid", "mediaCredits"),
 }
 AREA_OF = {key: area for area, keys in AREAS.items() for key in keys}

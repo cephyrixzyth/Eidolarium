@@ -2,6 +2,7 @@
 // source (a MIDI knob or pad, a key, an audio band, an LFO or the beat) to a
 // control in the studio, with its own range, invert, response curve and
 // pickup (soft takeover). Pure logic, so it can be unit tested in Node.
+import { canFollow } from './controller-pages.js';
 import { cleanCurve, compileCurve } from './macro-curve.js';
 import { STRUCTURE_LABELS } from './music-structure.js';
 import { lfoHz, lfoValue, isAudioShape, followName } from './performance-model.js';
@@ -103,6 +104,8 @@ export function cleanBinding(raw) {
   if (hi !== 1) out.hi = hi;
   if (raw.invert === true) out.invert = true;
   if (raw.takeover === 'pickup') out.takeover = 'pickup';
+  if (raw.page) out.page = raw.page;
+  if (raw.follow === true && canFollow(raw.target)) out.follow = true;
   const cc = CC.exec(raw.source);
   if (cc && raw.knob && KNOBS.some(([id]) => id === raw.knob) && (raw.knob !== 'fine' || Number(cc[1]) < 32)) {
     out.knob = raw.knob;

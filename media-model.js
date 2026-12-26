@@ -1,3 +1,4 @@
+import { MOST_CHARS, MOST_EDGE } from './picture-sizes.js';
 import { LENSES } from './sphere-view.js';
 import { clamp, copy, targets, validateOptions } from './lab-form.js';
 function regular(n, inner = 1) {
@@ -147,9 +148,9 @@ export function validateMedia(raw) {
     const { name, data, width, height } = raw.image;
     if (
       typeof data !== 'string' ||
-      data.length > 351000 ||
+      data.length > MOST_CHARS ||
       !/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/.test(data) ||
-      ![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 1600)
+      ![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= MOST_EDGE)
     )
       throw new Error('Invalid embedded image payload.');
     const [type, payload] = data.split(','),
