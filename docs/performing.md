@@ -274,6 +274,15 @@ Your words and pictures go to the service you chose, and its terms say what you 
 | Pattern and distortion | Edges, Raised lines, Dots, Triangles, Pixelate, Wave, Push by brightness |
 | Blur and time | Blur, Motion blur, Zoom blur, Trails, Frame blend, Only what moves, Slit scan, Time tiles |
 
+**Groups of layers.** Click **⋯** under a layer and choose *A new group*; the layers above and below can then join it. The group gets a row of its own above its layers:
+
+- A fader for the whole group, **Hide** (the clips keep running) and **Stop**. All of them can be learned to a knob, pad or key.
+- **▶ 1, 2, 3…** launch a column on the group's layers only.
+- **⋯** has effects for the whole group and its **Blend**. *Each layer by itself* blends every layer with what is below it, as layers do without a group. Any other blend puts the group's picture together first and blends the result.
+- Double-click or right-click the name to rename the group or give it a colour. **Ungroup** keeps the layers as they are.
+
+**Effects on everything below.** Set a layer's blend to *Effects on everything below* and add effects to it with **⋯**. The layer then needs no clip: its effects change the scene and all layers under it, and its fader mixes them in. In a group with effects or a blend of its own they change only the group. A mask layer right above it decides where they show. Clips on such a layer are not shown.
+
 *Slit scan* shows one side of the picture later than the other, and *Time tiles* repeats the picture in a grid where each tile is later than the one before. Both keep 24 earlier pictures of the clip on the graphics card, about 50 MB for a 16:9 clip.
 
 The panel shows the playing time. Settings are saved with the show and apply at once to a playing clip.

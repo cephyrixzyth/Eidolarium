@@ -8,6 +8,8 @@ import {
   defaultClipGrid,
   gridIsEmpty,
   validateClipGrid,
+  setLayerGroup,
+  groupsNear,
   fitRect,
   clipStep,
   cleanClipOptions,
@@ -335,13 +337,13 @@ test('a column launch starts that slot on every layer that takes part', async ()
   assert.equal(cleanClipOptions({}).column, true);
   assert.deepEqual(compactClipOptions({ column: false }), { column: false });
   await player.trigger(grid, 2, 2, 0);
-  assert.equal(player.triggerColumn(grid, 2, 0), 1, 'layer 3 already plays it, layer 2 ignores columns');
+  assert.equal(player.triggerColumn(grid, 2, { now: 0 }), 1, 'layer 3 already plays it, layer 2 ignores columns');
   await new Promise((r) => setTimeout(r, 0));
   const now = player.state();
   assert.equal(now[0].slot, 2);
   assert.equal(now[1], null);
   assert.equal(now[2].slot, 2, 'a playing clip keeps playing');
-  assert.equal(player.triggerColumn(grid, 7, 0), 0);
+  assert.equal(player.triggerColumn(grid, 7, { now: 0 }), 0);
 });
 
 test('clip layers offer every canvas blend mode and keep the old ones', () => {
@@ -426,4 +428,62 @@ test('a clip held at its end stays there after a freeze', async () => {
   player.setFrozen(true);
   player.setFrozen(false);
   assert.equal(clip.video.paused, true);
+});
+
+test('layers next to each other make a group; a layer further away cannot join', () => {
+  let grid = defaultClipGrid(4);
+  grid = setLayerGroup(grid, 1, 'new');
+  assert.deepEqual(grid.groups, [{ id: 'g1', name: 'Group 1', opacity: 1, blend: 'through' }]);
+  assert.deepEqual(groupsNear(grid, 2).map((g) => g.id), ['g1']);
+  assert.deepEqual(groupsNear(grid, 3), []);
+  grid = setLayerGroup(grid, 2, 'g1');
+  assert.deepEqual(grid.layers.map((l) => l.group), [undefined, 'g1', 'g1', undefined]);
+  assert.equal(setLayerGroup(grid, 0, 'g1').layers.filter((l) => l.group).length, 3);
+  // Layer 4 is beside layer 3, not beside the first run left when layer 3 goes.
+  const split = setLayerGroup(setLayerGroup(grid, 3, 'g1'), 2, '');
+  assert.deepEqual(split.layers.map((l) => l.group), [undefined, 'g1', undefined, undefined]);
+  const two = setLayerGroup(grid, 0, 'new');
+  assert.deepEqual(two.groups.map((g) => g.id), ['g2', 'g1'], 'in the order of the layers');
+  const none = setLayerGroup(setLayerGroup(grid, 1, ''), 2, '');
+  assert.equal('groups' in none, false);
+
+  grid.groups[0] = { ...grid.groups[0], name: 'Front', opacity: 0.5, blend: 'screen', off: true, fx: [{ type: 'mirror' }] };
+  const back = validateClipGrid(JSON.parse(JSON.stringify(grid)));
+  assert.deepEqual([back.groups[0].name, back.groups[0].opacity, back.groups[0].blend, back.groups[0].off, back.groups[0].fx.length], ['Front', 0.5, 'screen', true, 1]);
+  assert.equal('groups' in validateClipGrid({ groups: [{ id: 'g1' }, null, { id: '<b>' }], layers: [{ group: 'g9' }] }), false);
+});
+
+test('a group fades, hides, blends as one picture and launches its own columns', async () => {
+  const hash = 'c'.repeat(64);
+  const made = [];
+  const player = createClipPlayer({
+    load: async () => fakeClip(),
+    surface: () => {
+      const c = fakeCanvas();
+      c.getContext().clearRect = () => {};
+      c.getContext().canvas = c;
+      made.push(c);
+      return c;
+    },
+  });
+  let grid = validateClipGrid({ columns: 1, layers: [1, 2, 3].map(() => ({ blend: 'source-over', slots: [{ hash }] })) });
+  grid = setLayerGroup(setLayerGroup(grid, 1, 'new'), 2, 'g1');
+  assert.equal(player.triggerColumn(grid, 0, { now: 0, group: 'g1' }), 2);
+  await new Promise((r) => setTimeout(r));
+  assert.equal(player.state()[0], null, 'the layer outside the group stays as it was');
+  const frame = (now) => {
+    const canvas = fakeCanvas();
+    player.draw(canvas, grid, { now });
+    return canvas.calls;
+  };
+  frame(1);
+  grid.groups[0].opacity = 0.5;
+  assert.deepEqual(frame(2).map((c) => c.alpha), [0.5, 0.5], 'each layer fades by itself');
+  assert.equal(made.length, 0);
+  grid.groups[0].blend = 'multiply';
+  const calls = frame(3);
+  assert.deepEqual([calls.length, calls[0].alpha, calls[0].blend, calls[0].args[0]], [1, 0.5, 'multiply', made[0]]);
+  assert.deepEqual(made[0].calls.map((c) => c.alpha), [1, 1]);
+  grid.groups[0].off = true;
+  assert.equal(frame(4).length, 0);
 });
