@@ -7,6 +7,7 @@
 @font-face { font-family: 'IBM Plex Sans'; font-weight: 400; font-display: swap; src: url(fonts/plex-sans-400.woff2) format('woff2'); unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: 'IBM Plex Sans'; font-weight: 500; font-display: swap; src: url(fonts/plex-sans-500.woff2) format('woff2'); unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: 'IBM Plex Sans'; font-weight: 600 700; font-display: swap; src: url(fonts/plex-sans-600.woff2) format('woff2'); unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Instrument Serif'; font-weight: 400 500; font-display: swap; src: url(fonts/instrument-serif.ttf) format('truetype'); }
 @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url(fonts/plex-mono-400.woff2) format('woff2'); }
 @font-face { font-family: 'IBM Plex Mono'; font-weight: 500 700; font-display: swap; src: url(fonts/plex-mono-500.woff2) format('woff2'); }
 
@@ -35,10 +36,12 @@
   --green-soft: color-mix(in srgb, var(--green) 15%, var(--panel));
   --green-line: color-mix(in srgb, var(--green) 32%, var(--panel));
   --danger: #ff9a8a;
+  --warn: #f2b45c;
+  --track: color-mix(in srgb, var(--muted) 30%, var(--panel));
 
   --font: 'IBM Plex Sans', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --serif: 'Iowan Old Style', 'Baskerville', Georgia, serif;
+  --serif: 'Instrument Serif', Georgia, serif;
   --radius: 10px;
   --radius-control: 7px;
 }
@@ -129,4 +132,45 @@
   --accent: #d9e0e8;
   --accent-ink: #14171c;
   --theme-art: url(thumbs/theme-graphite.webp);
+}
+:root[data-theme='true-black'] {
+  --bg: #000000;
+  --panel: #0b0c0b;
+  --input: #171917;
+  --line: #2f332f;
+  --ink: #ecede4;
+  --muted: #a3aa9f;
+  --accent: #e8ba7c;
+  --accent-ink: #211d15;
+  --theme-art: url(thumbs/theme-true-black.webp);
+}
+/* The light one. What the others mix towards white or black goes the other way here. */
+:root[data-theme='daylight'] {
+  color-scheme: light;
+  --bg: #f1f0ea;
+  --panel: #ffffff;
+  --input: #e6e4da;
+  --line: #cfccbf;
+  --ink: #22261f;
+  --muted: #575e53;
+  --accent: #7d4f0e;
+  --accent-ink: #ffffff;
+  --theme-art: url(thumbs/theme-daylight.webp);
+  --well: color-mix(in srgb, var(--bg) 94%, var(--ink));
+  --raised: color-mix(in srgb, var(--input) 97%, var(--ink));
+  --dim: color-mix(in srgb, var(--muted) 94%, var(--panel));
+  --accent-bright: color-mix(in srgb, var(--accent) 82%, #000);
+  --green: #1b6e42;
+  --danger: #a93325;
+  --warn: #7a4d08;
+}
+/* Words and marks that lie on a picture keep light ink, for the picture is dark. */
+:root[data-theme='daylight']
+  :is(.overlay, .next-up, .perf-hud, .sm-badge, .flash-mark, .flash-badge, .fx-look-card span, .fx-look-remove, .clip-trigger:not(.empty) span, .clip-remove, .clip-loop, .laser-banner) {
+  --ink: #ecede4;
+  --muted: #c3c8bd;
+  --accent: #e8ba7c;
+  --accent-bright: #f0d0a5;
+  --bg: #111412;
+  color: var(--ink);
 }
