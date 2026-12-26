@@ -595,7 +595,7 @@ input[type='range'][data-locked='true'] {
 .layout-hidden {
   display: none !important;
 }
-.layout-collapsed > :not(.panel-title) {
+.layout-collapsed > :not(.panel-title, .ws-inspect-head, .ct-head, .cue-list-head) {
   display: none !important;
 }
 .layout-collapse {
@@ -645,8 +645,69 @@ input[type='range'][data-locked='true'] {
     display: none;
   }
 }
-.popout-body .layout-width {
+.popout-body :is(.layout-width, .panel-grip) {
   display: none;
+}
+
+/* Dragging a panel by its grip (panel-drag.js). */
+.panel-grip {
+  margin-left: auto;
+  cursor: grab;
+  touch-action: none;
+}
+/* The grip starts the group of controls at the right of a title bar. */
+@media (min-width: 701px) {
+  .panel-grip + .panel-help {
+    margin-left: 0;
+  }
+}
+.panel-moving {
+  opacity: 0.55;
+}
+.panel-moving .panel-grip {
+  cursor: grabbing;
+}
+.panel-drop-line {
+  position: fixed;
+  z-index: 45;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.cue-settings > .stage-layout-bar {
+  margin: 0 0 0 auto;
+}
+.layout-menu label {
+  color: var(--ink);
+}
+/* Sections of the Cue list share one frame, so only the lines are between them. */
+@media (min-width: 1001px) {
+  .cue-panel.panel-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0;
+  }
+}
+.cue-panel > :is(#cue-timeline, #cue-list-block) {
+  margin: 10px 15px;
+}
+.cue-list-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+#cue-list-block > #cue-list {
+  padding: 0;
+}
+:is(#stage-page, .ws-desk, .cue-panel) > * {
+  scroll-margin-block: 76px 40px;
+}
+/* A phone moves panels with the arrows under Layout. */
+@media (max-width: 700px) {
+  .panel-grip {
+    display: none;
+  }
 }
 
 /* Panel names on hover, or not at all (Settings > Interface > Panel names).
@@ -1509,15 +1570,15 @@ textarea {
   border-color: var(--accent);
   color: var(--accent);
 }
-#show-flow-host details {
+:is(#show-flow-host, #cues-page, .popout-body) details.flow-section {
   border-top: 1px solid var(--line);
   padding: 0 15px;
 }
-#show-flow-host details[open] {
+:is(#show-flow-host, #cues-page, .popout-body) details.flow-section[open] {
   padding-bottom: 14px;
 }
-#show-flow-host input[type='number'],
-#show-flow-host input[type='text'] {
+:is(#show-flow-host, .flow-section) input[type='number'],
+:is(#show-flow-host, .flow-section) input[type='text'] {
   width: 74px;
   padding: 7px 9px;
   color: var(--ink);
@@ -1525,7 +1586,7 @@ textarea {
   border: 1px solid var(--control-line, #6b7466);
   border-radius: 6px;
 }
-#show-flow-host input.stage-message {
+:is(#show-flow-host, .flow-section) input.stage-message {
   flex: 1;
   min-width: 180px;
 }
@@ -1755,7 +1816,7 @@ textarea {
 .schedule-row {
   padding-block: 6px;
 }
-#show-flow-host .schedule-row input[type='text'] {
+:is(#show-flow-host, .flow-section) .schedule-row input[type='text'] {
   width: 130px;
 }
 .schedule-days {

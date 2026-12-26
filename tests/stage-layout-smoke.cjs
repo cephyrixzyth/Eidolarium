@@ -104,6 +104,36 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.ok((await box2('#triggers-host')).width > 600, 'a narrow page has one column');
     await p.setViewportSize({ width: 1400, height: 1000 });
 
+    // Drag a panel by its grip. Escape drops nothing, Undo takes a move back.
+    await p.selectOption('#layout-pick', 'Perform');
+    const grip = (id) => p.locator('[data-grip="' + id + '"]');
+    const at = async (id) => (await order()).indexOf(id);
+    const drag = async (id, target, part, finish) => {
+      await grip(id).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      const from = await grip(id).boundingBox(), to = await p.locator(target).boundingBox();
+      await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(to.x + to.width / 2, to.y + Math.max(2, to.height * part), { steps: 8 });
+      assert.equal(await visible('.panel-drop-line'), true);
+      await finish();
+      await p.mouse.up();
+      assert.equal(await p.locator('.panel-drop-line').count(), 0);
+    };
+    const visible = (sel) => p.locator(sel).first().isVisible();
+    assert(await at('triggers-host') < await at('now-playing-host'));
+    await drag('now-playing', '#triggers-host', 0.1, () => p.keyboard.press('Escape'));
+    assert(await at('triggers-host') < await at('now-playing-host'));
+    await drag('now-playing', '#triggers-host', 0.1, async () => {});
+    assert.equal(await at('now-playing-host'), await at('triggers-host') - 1);
+    assert.equal(await p.inputValue('#layout-pick'), '');
+    // The keyboard does the same, and the grip keeps the focus.
+    await grip('now-playing').press('ArrowDown');
+    assert.equal(await at('triggers-host'), await at('now-playing-host') - 1);
+    assert.equal(await p.evaluate(() => document.activeElement.dataset.grip), 'now-playing');
+    if (!(await visible('#layout-menu'))) await p.click('#layout-toggle');
+    await p.click('#layout-undo');
+    assert.equal(await at('now-playing-host'), await at('triggers-host') - 1);
+
     // Panel names on hover: gone until the pointer is there, kept on a folded panel.
     const setLabels = async (value) => {
       await p.evaluate(() => (location.hash = '#settings'));
