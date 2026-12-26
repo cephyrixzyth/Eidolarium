@@ -21,6 +21,8 @@ export const inkOn = (colour) => (contrastRatio(colour, '#000000') >= contrastRa
 // focus rings, selected states and sliders use it, so it needs 3:1 (WCAG 1.4.11).
 export const STUDIO_BACKGROUND = '#101214';
 export function accentWarning(accent, background = STUDIO_BACKGROUND) {
+  // A theme may write its background short, as #rgb.
+  background = background.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');
   const ratio = contrastRatio(accent, background);
   if (ratio === null || ratio >= 3) return '';
   return 'Contrast ' + ratio.toFixed(1) + ':1 against the background. Focus rings and selected controls need at least 3:1 to stay visible; pick a ' + (contrastRatio(background, '#ffffff') > contrastRatio(background, '#000000') ? 'lighter' : 'darker') + ' colour.';
