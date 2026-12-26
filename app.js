@@ -4939,6 +4939,7 @@ async function start() {
     notify,
   });
   clipUi = mountClipGrid({
+    onChoose: () => perf?.layerChosen(),
     host: $('clip-grid-host'),
     sample(bars, onProgress) {
       const seconds = sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4);
@@ -5034,6 +5035,7 @@ async function start() {
       return look || animOverrides ? { ...animOverrides, ...look } : null;
     },
     claim: claimControl,
+    chosenLayer: () => clipUi?.chosenLayer() || 0,
     program: preview,
     badgeHost: $('monitor-screen'),
     flashScans,
@@ -5080,6 +5082,7 @@ async function start() {
     values: perf.values,
     extraHandlers: {
       ...perf.handlers,
+      nextLayer: () => clipUi?.chooseLayer(1),
       textNext: () => textUi?.next(),
       textPrev: () => textUi?.prev(),
       textClear: () => textUi?.clear(),
