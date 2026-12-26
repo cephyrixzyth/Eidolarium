@@ -484,6 +484,16 @@ Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*),
 
 A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).
 
+## Touch painting
+
+**Touch painting** on the Live stage lays paint over the program. Tick **Paint over the program**, then paint on the pad with a mouse, a pen or your fingers, several at once if the screen can. The remote has the same pad under **Paint**: open the remote on a tablet, tick **Painting on in the studio** and press **Large pad**. A pen's pressure sets how thick the stroke is.
+
+- **Marbling** keeps crisp ink that later strokes drag into swirls. **Watercolour** bleeds into the paper and gathers at its rims. **Growth** spreads coral out from your strokes. **Smoke** rises, curls and is gone after 12 seconds at the latest.
+- **Flow** is how far the paint moves or grows, **Moved by the music** lets bass and beats stir it, and **Gone after** says how long a stroke lasts; 0 keeps it until you press **Clear**.
+- Five colours, the brush size, the opacity and how the paint lies on the picture (over it, screen, add, multiply, difference) are saved with the show. The painting itself is not, and it is switched off when a show opens.
+- The paint is part of the program, so projectors, the recorder and streams get it. Text and overlays lie on top of it. It is drawn 540 pixels high and enlarged, which its soft movement hides on large outputs.
+- Programs can paint too: `{"type":"paint","points":[[1,0.2,0.5,0.5,0,1],[1,0.6,0.4,0.5,0,0]]}` over REST draws a line. Each point is a stroke number, x and y from 0 to 1 (y downwards), pressure, colour 0 to 4, and 1 where the stroke begins. `{"type":"paint","on":true}` and `{"type":"paint","clear":true}` switch it on and wipe it.
+
 ## Live data
 
 **Live data** on the Live stage brings in numbers and words from outside: the weather, air quality, the height of the sun, the time of day, a JSON web address, an MQTT topic, an OSC address, or a value a script sets.

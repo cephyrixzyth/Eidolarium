@@ -116,7 +116,9 @@
     cueKey = '',
     sceneKey = '',
     actionKey = '';
+  let previewTurn = 0;
   function render() {
+    showPaint();
     $('show').textContent = state.show || '';
     $('scene').textContent = state.scene || '—';
     $('cue').textContent = state.cue || '';
@@ -264,12 +266,16 @@
     };
     clearInterval(previewTimer);
     const img = $('preview');
-    img.onload = () => (img.hidden = false);
+    img.onload = () => {
+      img.hidden = false;
+      showUnderPad(img);
+    };
     img.onerror = () => (img.hidden = true);
     previewTimer = setInterval(() => {
-      if (document.hidden) return;
+      // Painters get to see more of the picture.
+      if (document.hidden || (++previewTurn % 2 && $('paint-box').hidden)) return;
       img.src = '/api/preview.jpg?' + authQuery() + '&t=' + Date.now();
-    }, 600);
+    }, 300);
   }
 
   // Switch the form between the PIN and a name and password.
@@ -544,6 +550,117 @@
   pad.addEventListener('pointermove', (e) => {
     if (pad.hasPointerCapture(e.pointerId)) padAt(e);
   });
+
+  function showUnderPad(img) {
+    if ($('paint-box').hidden || !img.naturalWidth) return;
+    const view = $('paint-view');
+    if (view.width !== img.naturalWidth || view.height !== img.naturalHeight) {
+      view.width = img.naturalWidth;
+      view.height = img.naturalHeight;
+      $('paint-pad').style.aspectRatio = view.width + ' / ' + view.height;
+    }
+    view.getContext('2d').drawImage(img, 0, 0);
+  }
+  // Paint pad: strokes go out about 25 times a second, a few points at a time.
+  let paintColour = 0,
+    paintTimer = 0,
+    paintSending = false;
+  const strokes = [],
+    painting = new Map(),
+    paintPad = $('paint-pad'),
+    trace = $('paint-trace');
+  async function sendStrokes() {
+    paintTimer = 0;
+    if (paintSending) return;
+    paintSending = true;
+    try {
+      while (strokes.length) await send({ type: 'paint', points: strokes.splice(0, 64) });
+    } finally {
+      paintSending = false;
+    }
+  }
+  let strokeAt = 0;
+  function stroke(e, first) {
+    strokeAt = performance.now();
+    const r = paintPad.getBoundingClientRect(),
+      x = unit((e.clientX - r.left) / r.width),
+      y = unit((e.clientY - r.top) / r.height),
+      force = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5,
+      ratio = Math.min(2, devicePixelRatio || 1);
+    strokes.push([e.pointerId % 1e6 | 0, Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4, Math.round(force * 100) / 100, paintColour, first ? 1 : 0]);
+    if (!paintTimer) paintTimer = setTimeout(sendStrokes, 40);
+    // The stroke shows here at once; the studio's picture follows a moment later.
+    if (trace.width !== Math.round(r.width * ratio)) {
+      trace.width = Math.round(r.width * ratio);
+      trace.height = Math.round(r.height * ratio);
+    }
+    const g = trace.getContext('2d'),
+      was = first ? [x, y] : painting.get(e.pointerId);
+    g.strokeStyle = state?.paint?.colours?.[paintColour] || '#ffffff';
+    g.lineCap = 'round';
+    g.lineWidth = (4 + 16 * force) * ratio;
+    g.beginPath();
+    g.moveTo(was[0] * trace.width, was[1] * trace.height);
+    g.lineTo(x * trace.width, y * trace.height);
+    g.stroke();
+    painting.set(e.pointerId, [x, y]);
+  }
+  paintPad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    paintPad.setPointerCapture(e.pointerId);
+    stroke(e, true);
+  });
+  paintPad.addEventListener('pointermove', (e) => {
+    if (!painting.has(e.pointerId)) return;
+    const steps = e.getCoalescedEvents?.() || [];
+    for (const s of steps.length ? steps.filter((_, i) => i % Math.ceil(steps.length / 4) === 0 || i === steps.length - 1) : [e]) stroke(s, false);
+  });
+  for (const type of ['pointerup', 'pointercancel']) paintPad.addEventListener(type, (e) => painting.delete(e.pointerId));
+  // The traces on the pad fade while the real paint shows in the picture below.
+  setInterval(() => {
+    if ($('paint-box').hidden || !trace.width) return;
+    const g = trace.getContext('2d');
+    // Fading never quite reaches nothing, so an old trace is wiped.
+    if (performance.now() - strokeAt > 2000) return g.clearRect(0, 0, trace.width, trace.height);
+    g.save();
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = 'rgba(0,0,0,0.12)';
+    g.fillRect(0, 0, trace.width, trace.height);
+    g.restore();
+  }, 80);
+  $('paint-on').addEventListener('change', (e) => send({ type: 'paint', on: e.target.checked }));
+  $('paint-clear').addEventListener('click', () => send({ type: 'paint', clear: true }));
+  function paintLarge(on) {
+    $('paint-box').classList.toggle('large', on);
+    $('paint-large').setAttribute('aria-pressed', String(on));
+    $('paint-large').textContent = on ? 'Close' : 'Large pad';
+  }
+  $('paint-large').addEventListener('click', () => paintLarge(!$('paint-box').classList.contains('large')));
+  function showPaint() {
+    const paint = state?.paint;
+    if (!paint) return;
+    if (document.activeElement !== $('paint-on') || $('paint-on').checked === paint.on) $('paint-on').checked = paint.on;
+    $('paint-box').hidden = !paint.on;
+    if (!paint.on) paintLarge(false);
+    const key = paint.colours.join() + paintColour,
+      host = $('paint-colours');
+    if (host.dataset.key === key) return;
+    host.dataset.key = key;
+    host.replaceChildren(
+      ...paint.colours.map((c, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.style.background = c;
+        b.setAttribute('aria-label', 'Colour ' + (i + 1));
+        b.setAttribute('aria-pressed', String(i === paintColour));
+        b.addEventListener('click', () => {
+          paintColour = i;
+          showPaint();
+        });
+        return b;
+      }),
+    );
+  }
 
   // Mapping nudge: each tap moves a corner by the chosen step, held taps repeat.
   for (const b of document.querySelectorAll('.nudge-pad button')) {
