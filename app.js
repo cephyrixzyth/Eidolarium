@@ -139,6 +139,7 @@ import { mountPtz, recallByName } from './ptz-ui.js';
 import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
 import { mountOverlays } from './overlays-ui.js';
+import { createOutputLists, mountOutputLists, validateOutputLists } from './output-lists.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -238,6 +239,7 @@ const state = {
   sequencer: validateSequencer(null),
   moves: [],
   overlays: [],
+  outputLists: [],
   mediaCredits: [],
   aiPictures: validateAiPictures(null),
   dataSources: [],
@@ -1100,6 +1102,7 @@ function showObject() {
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
+    ...(state.outputLists.length && { outputLists: state.outputLists }),
     ...(usesAiPictures(state.aiPictures) && { aiPictures: state.aiPictures }),
     ...(state.mediaCredits.length && { mediaCredits: state.mediaCredits }),
     ...(state.dataSources.length && { dataSources: state.dataSources }),
@@ -1480,7 +1483,8 @@ mappingTools.className = 'mapping-history';
 mappingTools.innerHTML =
   '<button id="mapping-undo" class="secondary" title="Undo the last mapping change (Ctrl+Z)" disabled>Undo</button>' +
   '<button id="mapping-redo" class="secondary" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>';
-$('mapping-page').append(mappingTools, mappingControls, remoteControls);
+const outputListsHost = document.createElement('div');
+$('mapping-page').append(mappingTools, mappingControls, outputListsHost, remoteControls);
 // Keys go in one order: the same settings must read as the same step however they were set.
 const inOrder = (v) =>
   Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v;
@@ -1563,6 +1567,44 @@ const outputCues = createOutputCues({
   dim: () => (settings.get('look.dimmer') ?? 1) * (local?.fadeLevel?.() ?? 1),
   onError: (n, e) => notify('Output ' + (n + 1) + ' could not change: ' + e.message + '.'),
 });
+// ── A playlist of its own for each output (output-lists.js) ──
+const outputLists = createOutputLists({
+  outputs: outputCues,
+  ids: (list) => (list.from === 'playlist' ? list.scenes : autoPool(catalog(), marks, list.from).map((s) => s.id)),
+  load: (id) => sceneById(id) || (id.startsWith('factory-v1-') ? import('./preset-catalog.js').then((c) => c.findPreset(id) && c.loadPresetScene(id)) : null),
+  onError: (n, e) => notify('The playlist of output ' + (n + 1) + ' left out a scene: ' + e.message + '.'),
+});
+const outputListsUi = mountOutputLists({
+  host: outputListsHost,
+  getLists: () => state.outputLists,
+  change(next) {
+    state.outputLists = validateOutputLists(next);
+    syncOutputLists();
+    changed();
+  },
+  playlists: () => marks.playlists().map((name) => [name, marks.playlist(name).length]),
+  scenesOf: (name) => marks.playlist(name),
+  now: (n) => ({ name: outputLists.now(n), waiting: !outputCues.following(n) }),
+  skip: (n) => outputLists.skip(n),
+});
+function syncOutputLists() {
+  outputLists.set(state.outputLists);
+  outputCues.use(everyCue(rootCues(), timelinesNow()));
+  outputListsUi.render();
+}
+// The show carries a copy of each playlist it uses, kept up to date on the computer that has it.
+marks.subscribe(() => {
+  if (state.outputLists.length) {
+    const fresh = state.outputLists.map((l) => (l.from === 'playlist' && marks.playlists().includes(l.name) ? { ...l, scenes: [...marks.playlist(l.name)] } : l));
+    if (JSON.stringify(fresh) !== JSON.stringify(state.outputLists)) {
+      state.outputLists = fresh;
+      changed();
+      return syncOutputLists();
+    }
+  }
+  outputListsUi.render();
+});
+setInterval(() => location.hash === '#mapping' && outputListsUi.showNow(), 500);
 projection = createProjection({
   container: mappingControls,
   getFrame: () => preview,
@@ -3599,6 +3641,7 @@ function applyShow(show) {
     sequencer: show.sequencer || validateSequencer(null),
     moves: show.moves || [],
     overlays: show.overlays || [],
+    outputLists: show.outputLists || [],
     mediaCredits: show.mediaCredits || [],
     aiPictures: show.aiPictures || validateAiPictures(null),
     dataSources: show.dataSources || [],
@@ -3618,6 +3661,7 @@ function applyShow(show) {
   controlMoves.halt();
   movesUi?.render();
   overlaysUi?.render();
+  syncOutputLists();
   creditsUi?.render();
   aiPictures.armed = false;
   aiPictures.clear();
@@ -3676,6 +3720,7 @@ const SHARED_PARTS = {
   sequencer: () => seqUi?.render(),
   moves: () => movesUi?.render(),
   overlays: () => overlaysUi?.render(),
+  outputLists: () => syncOutputLists(),
   mediaCredits: () => creditsUi?.render(),
   aiPictures: () => aiPicturesUi?.render(),
   dataSources: () => (followSources(), dataUi?.render()),
@@ -4475,7 +4520,10 @@ const sideParts = [
   ['The gamepad', () => gamepad?.poll()],
   ['Local outputs', (stamp) => local.renderOutputs(stamp)],
   ['Cues for single outputs', () => {
-    if (!local.frozen) outputCues.render(time, owed, lastAudio);
+    if (!local.frozen) {
+      if (state.playing) outputLists.tick(owed, mappingBeat());
+      outputCues.render(time, owed, lastAudio);
+    }
     owed = 0;
   }],
   ['Projection outputs', () => projection.renderFrame()],
