@@ -1,7 +1,7 @@
 // The offline copy. The server always comes first, so an update is never held
 // back; a stored file is used only when the server does not answer.
 const CACHE = 'eidolarium-offline-1';
-const START = ['./', 'index.html', 'manifest.json', 'mark.svg', 'studio.css', 'features.css'];
+const START = ['./', 'index.html', 'manifest.json', 'mark.svg', 'ui-boot.js', 'theme.css', 'studio.css', 'features.css'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(START)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

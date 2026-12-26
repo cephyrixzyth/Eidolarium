@@ -27,9 +27,9 @@
   gap: 8px 12px;
 }
 .cx-remote code {
-  font: 13px ui-monospace, monospace;
+  font: 13px var(--mono);
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--input);
   user-select: all;
 }
@@ -38,12 +38,12 @@
   color: var(--muted);
 }
 .cx-pin strong {
-  font: 600 15px ui-monospace, monospace;
+  font: 600 15px var(--mono);
   letter-spacing: 0.12em;
 }
 .cx-error {
   margin: 0;
-  color: #f0a27a;
+  color: var(--danger);
   font-size: 12.5px;
 }
 .cx-note {
@@ -62,7 +62,7 @@
   font-size: 12.5px;
 }
 .cx-help dt {
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
 }
 .cx-help dd {
   margin: 0;
@@ -122,7 +122,7 @@
 .cx-swatch {
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: 6px;
   border: 1px solid var(--line);
   background: #000;
   flex: none;
@@ -148,8 +148,8 @@
 .cx-fixture select,
 .cx-projector input {
   padding: 5px 7px;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: var(--input);
   color: var(--ink);
 }
@@ -158,14 +158,14 @@
   color: var(--muted);
 }
 .cx-out[data-tone='warn'] {
-  color: #f0a27a;
+  color: var(--danger);
 }
 .st-field input[type='text'] {
   flex: 1;
   min-width: 0;
   padding: 6px 8px;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: var(--input);
   color: var(--ink);
 }
@@ -185,7 +185,7 @@
   font-size: 13px;
 }
 .ct-time {
-  font: 12px ui-monospace, monospace;
+  font: 12px var(--mono);
   color: var(--muted);
 }
 .ct-zoom {
@@ -250,7 +250,7 @@
   border-top: 1px solid var(--line, #2c332a);
 }
 .cx-osc-monitor .signal-list li span:first-child {
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   overflow-wrap: anywhere;
 }
 .cx-osc-monitor .signal-list small {
@@ -288,14 +288,14 @@
   text-align: left;
 }
 .benchmark-table tr[data-verdict='smooth'] td:last-child {
-  color: #b9dcae;
+  color: var(--green);
 }
 .benchmark-table tr[data-verdict='usable'] td:last-child {
   color: #f2d48a;
 }
 .benchmark-table tr[data-verdict='too-slow'] td:last-child,
 .benchmark-table tr[data-verdict='failed'] td:last-child {
-  color: #ff9a8a;
+  color: var(--danger);
 }
 
 .cx-qr {
@@ -306,7 +306,7 @@
   width: 132px;
   height: 132px;
   background: #fff;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .cx-extra {
   border-top: 1px solid var(--line);
@@ -330,8 +330,8 @@
 .cx-extra input[type='number'],
 #fixture-modes select {
   padding: 5px 7px;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: var(--input);
   color: var(--ink);
 }
@@ -358,7 +358,7 @@
   max-width: 100%;
 }
 .cx-fixture-head button[aria-pressed='true'] {
-  color: #1b1a16;
+  color: var(--accent-ink);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -384,7 +384,7 @@
 }
 .laser-stop {
   background: #b3261e;
-  border: 1px solid #ff9d94;
+  border: 1px solid var(--danger);
   color: #fff;
   font-weight: 700;
 }
@@ -401,7 +401,7 @@
   align-items: center;
   gap: 14px;
   padding: 8px 10px 8px 16px;
-  border: 2px solid #ff9d94;
+  border: 2px solid var(--danger);
   border-radius: 8px;
   background: #2a0f0c;
   color: #fff;
@@ -432,7 +432,7 @@
 #laser-text,
 #settings-depth-sensors input[type='number'] {
   padding: 7px 9px;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: var(--input);
 }

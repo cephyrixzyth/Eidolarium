@@ -91,7 +91,7 @@ MAX_WAITING = 100
 SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1}
 
 # Reachable without signing in: the sign-in page and what it needs.
-PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/eidolarium-ca.crt", legacy.OLD_CA_URL,
+PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/theme.css", "/ui-boot.js", "/eidolarium-ca.crt", legacy.OLD_CA_URL,
                           # The page a client opens from a link to a plan (plan_links.py).
                           "/plan-view.html", "/plan-view.js", "/venue-view.js", "/venue-snapshot.js"))
 PUBLIC_PREFIXES = ("/fonts/",)

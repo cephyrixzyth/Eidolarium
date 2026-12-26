@@ -14,7 +14,7 @@
 .ls-transport[aria-pressed='true'],
 .ls-hud [aria-pressed='true'],
 .ls-auto[aria-pressed='true'] {
-  color: #211d15;
+  color: var(--accent-ink);
   background: var(--accent);
 }
 
@@ -48,7 +48,7 @@
   min-width: 52px;
 }
 .ls-bpm {
-  font: 11px ui-monospace, monospace;
+  font: 11px var(--mono);
   color: var(--muted);
   flex: 1;
 }
@@ -56,7 +56,7 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #343d34;
+  background: var(--line);
 }
 .ls-beat.on {
   background: var(--accent);
@@ -102,8 +102,8 @@ html.ls-presenting body {
   justify-content: center;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #151916ee;
-  border: 1px solid #343a33;
+  background: color-mix(in srgb, var(--panel) 93%, transparent);
+  border: 1px solid var(--line);
   color: var(--ink);
   transition: opacity 0.2s;
 }
@@ -118,7 +118,7 @@ html.ls-presenting body {
   max-width: 260px;
 }
 .ls-hud-info strong {
-  font: 400 19px/1.15 var(--serif);
+  font: 600 14px/1.15 var(--font);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -139,11 +139,11 @@ html.ls-presenting body {
 .ls-hud-sep {
   width: 1px;
   height: 20px;
-  background: #343a33;
+  background: var(--line);
   margin: 0 4px;
 }
 .ls-hud-speed {
-  font: 11px ui-monospace, monospace;
+  font: 11px var(--mono);
   min-width: 38px;
   text-align: center;
   color: var(--muted);
@@ -241,7 +241,7 @@ html.ls-presenting body {
   align-items: center;
 }
 .ls-help-head h2 {
-  font: 400 26px var(--serif);
+  font: 600 19px/1.25 var(--font);
   margin: 0;
 }
 .ls-help dl {
@@ -252,16 +252,16 @@ html.ls-presenting body {
   font-size: 13px;
 }
 .ls-help dt {
-  font: 12px ui-monospace, monospace;
+  font: 12px var(--mono);
   background: var(--input);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 1px 7px;
   justify-self: start;
 }
 .ls-help dd {
   margin: 0;
-  color: #d3d7ca;
+  color: var(--ink);
 }
 
 /* Settings page */
@@ -284,8 +284,8 @@ html.ls-presenting body {
   min-width: 180px;
   max-width: 360px;
   padding: 7px 10px;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: var(--input);
 }
 .st-nav {
@@ -301,7 +301,7 @@ html.ls-presenting body {
   text-decoration: none;
   color: var(--muted);
   padding: 5px 9px;
-  border-radius: 5px;
+  border-radius: 7px;
   font-size: 13px;
 }
 .st-nav a:hover {
@@ -332,7 +332,7 @@ html.ls-presenting body {
   gap: 16px;
   align-items: center;
   padding: 9px 0;
-  border-bottom: 1px solid #262b26;
+  border-bottom: 1px solid var(--raised);
 }
 .st-row:last-child {
   border-bottom: 0;
@@ -363,8 +363,8 @@ html.ls-presenting body {
 .st-field input[type='number'] {
   width: 96px;
   padding: 6px 8px;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: var(--input);
 }
 .st-field input[type='range'] {
@@ -378,12 +378,12 @@ html.ls-presenting body {
   appearance: none;
   width: 12px;
   height: 12px;
-  background: #e3e4d5;
+  background: var(--ink);
   border-radius: 50%;
 }
 .st-field output,
 .st-unit {
-  font: 11px ui-monospace, monospace;
+  font: 11px var(--mono);
   color: var(--muted);
   min-width: 44px;
   text-align: right;
@@ -392,8 +392,8 @@ html.ls-presenting body {
   width: 48px;
   height: 28px;
   padding: 0;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: none;
 }
 .st-switch {
@@ -401,7 +401,7 @@ html.ls-presenting body {
   width: 36px;
   height: 20px;
   border-radius: 10px;
-  background: #41473e;
+  background: var(--line);
   position: relative;
   cursor: pointer;
 }
@@ -413,7 +413,7 @@ html.ls-presenting body {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #e3e4d5;
+  background: var(--ink);
   transition: transform 0.15s;
 }
 .st-switch:checked {
@@ -425,10 +425,10 @@ html.ls-presenting body {
 .st-key {
   min-width: 120px;
   padding: 5px 10px;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: var(--input);
-  font: 12px ui-monospace, monospace;
+  font: 12px var(--mono);
 }
 .st-key.listening {
   border-color: var(--accent);
@@ -509,7 +509,7 @@ html.ls-presenting body {
   color: var(--muted);
 }
 .perf-row output {
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   min-width: 48px;
 }
 .perf-hint {
@@ -518,7 +518,7 @@ html.ls-presenting body {
   color: var(--muted);
 }
 .perf-hint.warn {
-  color: #f0a27a;
+  color: var(--danger);
 }
 .perf-limiting {
   color: var(--accent);
@@ -536,7 +536,7 @@ html.ls-presenting body {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #e3e4d5;
+  background: var(--ink);
 }
 .perf-panel input[type='range']:disabled {
   opacity: 0.4;
@@ -556,7 +556,7 @@ html.ls-presenting body {
   align-items: center;
   gap: 6px;
   font-size: 10.5px;
-  color: #d3d7ca;
+  color: var(--ink);
   min-width: 0;
 }
 .perf-knob span {
@@ -566,7 +566,7 @@ html.ls-presenting body {
   max-width: 100%;
 }
 .perf-knob output {
-  font: 10px ui-monospace, monospace;
+  font: 10px var(--mono);
   color: var(--muted);
 }
 .perf-knob.unassigned span {
@@ -634,8 +634,8 @@ html.ls-presenting body {
 .perf-assign-row select {
   padding: 4px 6px;
   font-size: 12px;
-  border: 1px solid #42483f;
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   background: var(--input);
 }
 .perf-assign-row input[type='number'] {
@@ -643,7 +643,7 @@ html.ls-presenting body {
 }
 .perf-assign-row input.perf-curve {
   width: 92px;
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
 }
 .perf-assign-row input.perf-curve:invalid {
   border-color: #d06a5a;
@@ -667,7 +667,7 @@ html.ls-presenting body {
   color: var(--muted);
 }
 .perf-deck strong {
-  font: 400 19px/1.15 var(--serif);
+  font: 600 14px/1.15 var(--font);
 }
 .perf-panel .perf-fader {
   height: 6px;
@@ -676,7 +676,7 @@ html.ls-presenting body {
   display: grid;
   gap: 5px;
   padding: 6px 0;
-  border-bottom: 1px solid #262b26;
+  border-bottom: 1px solid var(--raised);
 }
 .perf-lfo:last-child {
   border-bottom: 0;
@@ -770,7 +770,7 @@ html.ls-presenting body {
   font-size: 11px;
   background: var(--input);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 1px 6px;
   white-space: nowrap;
 }
@@ -778,7 +778,7 @@ html.ls-presenting body {
   justify-content: space-between;
 }
 .perf-panel [aria-pressed='true'] {
-  color: #211d15;
+  color: var(--accent-ink);
   background: var(--accent);
 }
 html.learning :is(input[type='range'][id], input[type='checkbox'][id], input[type='number'][id], select[id], button[id]):not(#learn-toggle, #learn-clear, .st-key) {
@@ -787,7 +787,7 @@ html.learning :is(input[type='range'][id], input[type='checkbox'][id], input[typ
 }
 html.learning .learn-pending {
   outline: 2px solid var(--accent) !important;
-  box-shadow: 0 0 0 5px #e8ba7c44;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 27%, transparent);
 }
 @media (max-width: 700px) {
   .perf-knobs {
@@ -852,7 +852,7 @@ html.learning .learn-pending {
   height: auto;
   background: #000;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .perf-preview[hidden] {
   display: none;
@@ -1016,7 +1016,7 @@ html.learning .learn-pending {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #0c0e0c;
+  background: var(--well);
   color: var(--ink);
   padding: 0;
   overflow: hidden;
@@ -1126,10 +1126,10 @@ html.learning .learn-pending {
   }
 }
 #show-preflight-result li[data-state='attention'] {
-  color: #ff9a8a;
+  color: var(--danger);
 }
 #show-preflight-result li[data-state='ready'] {
-  color: #b9dcae;
+  color: var(--green);
 }
 .clip-edit {
   position: absolute;
@@ -1140,7 +1140,7 @@ html.learning .learn-pending {
   height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: rgba(0, 0, 0, 0.6);
   color: var(--ink);
   font-size: 12px;
@@ -1174,7 +1174,7 @@ html.learning .learn-pending {
   white-space: nowrap;
 }
 .clip-time {
-  font-family: var(--mono, monospace);
+  font-family: var(--mono);
   color: var(--muted);
   font-size: 12px;
 }
@@ -1247,8 +1247,8 @@ html.learning .learn-pending {
 .st-profiles select,
 .st-profiles input[type='text'] {
   padding: 6px 9px;
-  border: 1px solid #42483f;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   background: var(--input);
   max-width: 240px;
 }
@@ -1295,14 +1295,17 @@ html.learning .learn-pending {
 }
 
 /* High contrast: chosen in Settings › Interface or followed from the computer. */
-.high-contrast {
+:root.high-contrast {
   --bg: #000;
   --panel: #0b0b0b;
   --rail: #000;
   --input: #151515;
   --line: #8a8a8a;
+  --button-line: #8a8a8a;
+  --control-line: #b5b5b5;
   --ink: #fff;
   --muted: #e2e2e2;
+  --theme-art: none;
 }
 .high-contrast .panel,
 .high-contrast button,

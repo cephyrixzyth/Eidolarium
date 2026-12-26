@@ -1,12 +1,13 @@
 :root {
-  --bg: #111412;
-  --panel: #191d1a;
-  --input: #222723;
-  --line: #343a33;
-  --ink: #ecede4;
-  --muted: #a5ada1;
+  /* The Prism theme of theme.css: the remote is served on its own, without that file. */
+  --bg: #101214;
+  --panel: #191c1f;
+  --input: #22262a;
+  --line: #34393e;
+  --ink: #f1f1ec;
+  --muted: #b0b5b6;
   --accent: #e8ba7c;
-  --green: #a6c7a5;
+  --green: #9fd3a4;
   --danger: #d9673f;
   color-scheme: dark;
 }
@@ -20,7 +21,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 15px/1.4 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   padding: env(safe-area-inset-top, 0) max(14px, env(safe-area-inset-right, 0)) calc(24px + env(safe-area-inset-bottom, 0))
     max(14px, env(safe-area-inset-left, 0));
   -webkit-tap-highlight-color: transparent;
@@ -412,4 +413,8 @@ label.check {
   margin-top: 8px;
   border-radius: 8px;
   background: #000;
+}
+.login input::placeholder {
+  font: 500 16px 'IBM Plex Sans', system-ui, sans-serif;
+  letter-spacing: normal;
 }

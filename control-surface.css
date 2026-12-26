@@ -98,7 +98,7 @@
 }
 .cs-grid .cs-button.on .cs-caption,
 .cs-grid .cs-button.down .cs-caption {
-  color: #111412;
+  color: var(--accent-ink);
 }
 .cs-dot {
   position: absolute;
@@ -107,7 +107,7 @@
   width: 18px;
   height: 18px;
   background: var(--cs-color);
-  border: 2px solid #111412;
+  border: 2px solid var(--bg);
   border-radius: 50%;
   box-shadow: 0 0 0 1px #fff;
   transform: translate(-50%, 50%);

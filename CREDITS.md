@@ -22,8 +22,7 @@ Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also 
 | [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | MIT, `vendor/qrcode-generator.LICENSE` |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Tasks Vision and its models | Google | Apache 2.0, `vendor/mediapipe/LICENSE` |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) with [Tesseract.js](https://github.com/naptha/tesseract.js) and its English data, for reading text from the camera | The Tesseract authors; Balearica, jeromewu and others | Apache 2.0, `vendor/tesseract/LICENSE` |
-| DM Sans | The DM Sans Project Authors | SIL Open Font License, `fonts/dm-sans.OFL` |
-| Instrument Serif | The Instrument Serif Project Authors | SIL Open Font License, `fonts/instrument-serif.OFL` |
+| IBM Plex Sans and IBM Plex Mono | IBM Corp. | SIL Open Font License, `fonts/ibm-plex.OFL` |
 
 Release packages may add [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft, MIT) and [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (Apache 2.0). The Microsoft Store package and players made with `--with-python` hold [Python](https://www.python.org) (Python Software Foundation License, `python/LICENSE.txt`). Versions, download addresses and checksums are in [vendor/SOURCES.md](vendor/SOURCES.md).
 
