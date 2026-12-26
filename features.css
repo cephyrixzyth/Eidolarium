@@ -808,6 +808,16 @@ select,
 textarea {
   border-color: var(--control-line);
 }
+/* Every field looks the same where its panel says nothing else: no weight, so any rule wins. */
+:where(input:not([type='range'], [type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='button'], [type='submit']), textarea) {
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: var(--input);
+  color: var(--ink);
+  font: inherit;
+}
 .st-warn {
   color: #f0a35c;
 }
