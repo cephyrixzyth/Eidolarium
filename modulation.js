@@ -5,6 +5,7 @@
 import { canFollow } from './controller-pages.js';
 import { cleanCurve, compileCurve } from './macro-curve.js';
 import { STRUCTURE_LABELS } from './music-structure.js';
+import { LFO_LIMIT, PLAY_SOURCES } from './mod-names.js';
 import { lfoHz, lfoValue, isAudioShape, followName } from './performance-model.js';
 
 // Continuous sources, read every frame rather than sent as messages.
@@ -22,10 +23,7 @@ export const MOD_SOURCES = [
   ['audio:snare', 'Snare'],
   ['audio:hat', 'Hi-hat'],
   ...Object.entries(STRUCTURE_LABELS).map(([k, label]) => ['audio:' + k, label]),
-  ['lfo:1', 'LFO 1'],
-  ['lfo:2', 'LFO 2'],
-  ['lfo:3', 'LFO 3'],
-  ['lfo:4', 'LFO 4'],
+  ...Array.from({ length: LFO_LIMIT }, (_, i) => ['lfo:' + (i + 1), 'LFO ' + (i + 1)]),
   ['beat:beat', 'Beat ramp (0 to 1 each beat)'],
   ['beat:bar', 'Bar ramp (0 to 1 each bar)'],
   ['audio:picture', 'Picture brightness'],
@@ -35,6 +33,7 @@ export const MOD_SOURCES = [
   ['audio:compass', 'Phone compass'],
   ['audio:padX', 'Phone pad X'],
   ['audio:padY', 'Phone pad Y'],
+  ...PLAY_SOURCES.map(([k, label]) => ['audio:' + k, label]),
 ];
 const CONTINUOUS = new Map(MOD_SOURCES);
 // Live data sources (live-data.js) are named by the show: data:<name>.
@@ -207,6 +206,7 @@ export function sourceValue(source, ctx = {}) {
   if (kind === 'lfo') {
     const lfo = ctx.lfos?.[Number(name) - 1];
     if (!lfo) return 0;
+    if (Number.isFinite(ctx.levels?.[Number(name) - 1])) return clamp(ctx.levels[Number(name) - 1], 0, 1);
     if (isAudioShape(lfo.shape)) return sourceValue('audio:' + followName(lfo.shape), ctx);
     return (lfoValue(lfo.shape, (ctx.seconds || 0) * lfoHz(lfo, ctx.bpm || 120)) + 1) / 2;
   }

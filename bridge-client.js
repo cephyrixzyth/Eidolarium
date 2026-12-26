@@ -93,6 +93,8 @@ export function routeCommand(cmd, api) {
       if (!api.sensor || !cmd.values || typeof cmd.values !== 'object') return 'Unknown command.';
       api.sensor(cmd.values);
       return '';
+    case 'play':
+      return api.play ? api.play(cmd) : 'Unknown command.';
     case 'paint':
       return api.paint ? api.paint(cmd) : 'Unknown command.';
     case 'media':
