@@ -43,8 +43,7 @@ export async function mountAccount({ showText, showName, openText, notify, legac
   openButton.setAttribute('aria-label', 'My shows');
   openButton.innerHTML = icon('cloud');
   openButton.append(el('span', { textContent: 'My shows' }));
-  const foot = document.querySelector('.rail-foot');
-  foot?.insertBefore(openButton, foot.firstChild);
+  document.getElementById('rail-show')?.prepend(openButton);
   const status$ = document.querySelector('.workspace-status');
   if (status$) status$.lastChild.textContent = ' Signed in as ' + user.name;
 

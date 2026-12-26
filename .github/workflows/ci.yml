@@ -93,7 +93,7 @@ jobs:
             modulation-smoke drum-smoke data-looper-smoke gl-transitions-smoke show-control-smoke plan-smoke
             reliability-smoke param-controls-smoke stage-layout-smoke auto-calibrate-smoke settings-depth-smoke
             flash-check-smoke input-failover-smoke revisions-smoke copy-paste-smoke action-log-smoke
-            labels-smoke notes-smoke simple-view-smoke popout-smoke announce-smoke hive-presets-smoke
+            labels-smoke notes-smoke simple-view-smoke menu-themes-smoke popout-smoke announce-smoke hive-presets-smoke
             scopes-smoke audio-triggers-smoke sequencer-smoke multiview-smoke live-sampler-smoke
             control-priority-smoke metronome-smoke audio-url-smoke spatial-mix-smoke phone-sensors-smoke
             legacy-names-smoke scene-params-smoke music-structure-smoke now-playing-smoke control-surface-smoke

@@ -5,7 +5,7 @@ import { stageContext } from './fine-colour.js';
 import { dropHdr, presentHdr } from './hdr-output.js';
 import { createMappedOutput } from './projection.js';
 import { icon } from './icons.js';
-import { ACTIONS, eventCode, keyLabel, lookFilter, tapTempo, typingTarget, SLIDER_KEYS } from './settings.js';
+import { ACTIONS, ITEMS, eventCode, keyLabel, lookFilter, tapTempo, typingTarget, SLIDER_KEYS } from './settings.js';
 import { audioTempoActive, autopilotStep, beatInfo } from './tempo-clock.js';
 import { audioOutputs, createMetronome, nudgeAnchor } from './metronome.js';
 
@@ -857,7 +857,9 @@ export function createLocalStage({
     infoName.textContent = state.scene;
     infoCue.textContent = state.cue;
     layer.classList.toggle('ls-hide-cursor', values['present.hideCursor']);
-    document.documentElement.style.setProperty('--accent', values['ui.accent']);
+    // The accent is the theme's own until somebody picks another.
+    if (values['ui.accent'] === ITEMS.get('ui.accent').default) document.documentElement.style.removeProperty('--accent');
+    else document.documentElement.style.setProperty('--accent', values['ui.accent']);
     mini.dataset.corner = values['ui.miniCorner'];
     mini.style.width = values['ui.miniSize'] + 'px';
     const shortcut = shortcutFor;
