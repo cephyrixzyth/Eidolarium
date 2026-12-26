@@ -41,7 +41,8 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, onStored = null, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null, loopSeconds = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, onStored = null, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null, loopSeconds = null, onChoose = null }) {
+  let chosen = 1;
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
   const title = el('div', 'panel-title');
@@ -360,6 +361,8 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
       ...grid.layers.flatMap((settings, layer) => {
         const group = groupOf(grid, layer);
         const row = el('div', 'clip-row');
+        row.dataset.layer = layer + 1;
+        row.classList.toggle('chosen', chosen === layer + 1);
         if (group) row.classList.add('in-group');
         row.classList.toggle('group-off', Boolean(group?.off));
         const head = el('div', 'clip-layer');
@@ -825,5 +828,28 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
   launch.onchange = () => edit((g) => (g.launch = launch.value));
   stopAll.onclick = () => player.stopAll();
   render();
-  return { render, place, element: panel };
+  // The layer touched last is the chosen one: mappings can follow it (controller-pages.js).
+  function choose(n) {
+    if (n === chosen) return;
+    chosen = n;
+    for (const row of rows.querySelectorAll('.clip-row[data-layer]')) row.classList.toggle('chosen', Number(row.dataset.layer) === n);
+    onChoose?.(n);
+  }
+  for (const type of ['pointerdown', 'focusin'])
+    rows.addEventListener(
+      type,
+      (e) => {
+        const row = e.target.closest?.('.clip-row[data-layer]');
+        if (row) choose(Number(row.dataset.layer));
+      },
+      true,
+    );
+  const count = () => getGrid().layers.length;
+  return {
+    render,
+    place,
+    element: panel,
+    chosenLayer: () => (chosen <= count() ? chosen : 1),
+    chooseLayer: (step) => choose(((Math.min(chosen, count()) - 1 + step + count()) % count()) + 1),
+  };
 }

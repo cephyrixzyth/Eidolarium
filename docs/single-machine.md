@@ -171,6 +171,7 @@ While output windows, network receivers or a recording are running, closing or r
 | X | Strobe |
 | C / Shift C | Auto crossfade / take deck B |
 | L | Learn mode |
+| Shift K / Shift J | Next controller page / next clip layer |
 | S / Shift R | Save still / record |
 | Shift , | Settings |
 | Shift / | Shortcut help |

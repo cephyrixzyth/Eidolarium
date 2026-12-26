@@ -60,6 +60,8 @@ export const ACTIONS = [
   ['xfadeAuto', 'Auto crossfade A ↔ B', 'KeyC'],
   ['swapAB', 'Take deck B live', 'Shift+KeyC'],
   ['learn', 'Learn mode for MIDI and keys', 'KeyL'],
+  ['knobPage', 'Next controller page', 'Shift+KeyK'],
+  ['nextLayer', 'Choose the next clip layer', 'Shift+KeyJ'],
   ['textNext', 'Show next text or lyric line', 'KeyN'],
   ['textPrev', 'Show previous text line', 'Shift+KeyN'],
   ['textClear', 'Hide text overlay', 'KeyH'],
