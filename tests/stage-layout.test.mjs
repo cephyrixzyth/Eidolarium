@@ -41,3 +41,21 @@ test('inspector width and layout files are cleaned', async () => {
   assert.throws(() => readLayoutsFile({ format: 'nope' }), /layouts file/);
   assert.throws(() => readLayoutsFile(layoutsFile({ Perform: {} })), /no layouts/);
 });
+
+test('the Workshop and the Cue list have layouts of their own', async () => {
+  const { WORKSHOP, CUES } = await import('../page-layouts.js');
+  const { layoutsFile, readLayoutsFile } = await import('../stage-layout.js');
+  for (const spec of [WORKSHOP, CUES]) {
+    const ids = spec.blocks.map(([id]) => id);
+    for (const [name, preset] of Object.entries(spec.presets)) {
+      const l = cleanLayout(preset, spec);
+      assert.deepEqual([...l.order].sort(), [...ids].sort(), name);
+      assert.deepEqual(l.widths ?? {}, preset.widths ?? {}, name);
+    }
+    assert.deepEqual(cleanLayout({ hidden: spec.always }, spec).hidden, []);
+    const file = layoutsFile({ Mine: { order: ids } }, spec);
+    assert.deepEqual(Object.keys(readLayoutsFile(file, spec)), ['Mine']);
+    assert.throws(() => readLayoutsFile(file), /another page/);
+  }
+  assert.equal(new Set([WORKSHOP.key, CUES.key, LAYOUT_KEY]).size, 3);
+});
