@@ -18,7 +18,9 @@ Every slider in the studio follows the same rules:
 
 ## Live stage layout
 
-**Layout** at the top right of the Live stage lists every panel: clear a box to hide one, and use the arrows to move it up or down. The ▾ button on a panel's title bar collapses it to the title; ▸ opens it again. Pick a built-in layout (*Perform* shows everything, *Compact* keeps the monitor, clips, macros and library, *Clips first* puts the clip layers under the monitor) or type a name and press *Save* to keep your own; *Delete* removes the selected one. The layout is kept on this computer.
+**Layout** at the top right of the Live stage lists every panel: clear a box to hide one, and use the arrows to move it up or down. The ▾ button on a panel's title bar collapses it to the title; ▸ opens it again. The ↔ button beside it steps the panel through full width, two thirds, half and one third of the page, so panels can sit side by side; the list under **Layout** has the same choice. The program monitor always has the full width, and so does every panel when the window is narrower than about 1000 pixels. Pick a built-in layout (*Perform* shows everything, *Two columns* puts the smaller panels side by side, *Compact* keeps the monitor, clips, macros and library, *Clips first* puts the clip layers under the monitor) or type a name and press *Save* to keep your own; *Delete* removes the selected one. The layout is kept on this computer.
+
+**Less text.** *Settings › Interface › Panel names* shows the names on the panels always, only while you point at a panel, or never. A folded panel keeps its name, and screen readers always hear it.
 
 ## Scene parameters
 

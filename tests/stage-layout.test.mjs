@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cleanLayout, moveBlock, readLayouts, BLOCKS, PRESET_LAYOUTS, LAYOUT_KEY } from '../stage-layout.js';
+import { cleanLayout, moveBlock, nextWidth, readLayouts, widthsFor, BLOCKS, PRESET_LAYOUTS, LAYOUT_KEY } from '../stage-layout.js';
 
 test('layouts are cleaned, moved and read back', () => {
   const l = cleanLayout({ order: ['library', 'bogus', 'library'], hidden: ['monitor', 'midi', 'x'], collapsed: ['clips'] });
@@ -16,6 +16,17 @@ test('layouts are cleaned, moved and read back', () => {
   assert.deepEqual(Object.keys(read.saved), ['Mine']);
   assert.equal(read.saved.Mine.order[0], 'clips');
   assert.deepEqual(readLayouts({ getItem: () => '{bad' }).current, cleanLayout(PRESET_LAYOUTS.Perform));
+});
+
+test('panel widths are cleaned and stepped through', () => {
+  const l = cleanLayout({ widths: { notes: 3, monitor: 3, clips: 2, scopes: 6, looks: 5, bogus: 3 } });
+  assert.deepEqual(l.widths, { notes: 3 });
+  assert.equal('widths' in cleanLayout({ widths: { notes: 6 } }), false);
+  assert.deepEqual([6, 4, 3, 2].map((w) => nextWidth('notes', w)), [4, 3, 2, 6]);
+  assert.equal(nextWidth('notes'), 4);
+  assert.equal(nextWidth('clips', 3), 6);
+  assert.deepEqual(widthsFor('monitor').map(([w]) => w), [6]);
+  assert.equal(cleanLayout(PRESET_LAYOUTS['Two columns']).widths.notes, 3);
 });
 
 test('inspector width and layout files are cleaned', async () => {

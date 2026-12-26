@@ -54,6 +54,8 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     // Drag the splitter left: the scene controls get wider and the layout keeps it.
     const inspectorWidth = () => p.locator('.workbench > .inspector').evaluate((e) => Math.round(e.getBoundingClientRect().width));
     const before = await inspectorWidth();
+    await p.locator('#workbench-splitter').evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await p.evaluate(() => scrollBy(0, -80)); // clear of the top bar
     const box = await p.locator('#workbench-splitter').boundingBox();
     await p.mouse.move(box.x + 3, box.y + 100);
     await p.mouse.down();
@@ -82,6 +84,58 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.click('#layout-import');
     await (await chooser).setFiles({ name: 'layouts.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
     await p.locator('#layout-pick option[value="Build"]').waitFor({ state: 'attached' });
+
+    // Two panels side by side, with the width button and the list under Layout.
+    await p.selectOption('#layout-pick', 'Perform');
+    const box2 = (id) => p.locator(id).evaluate((e) => (({ x, y, width }) => ({ x, y, width }))(e.getBoundingClientRect()));
+    const full = (await box2('#triggers-host')).width;
+    await p.click('#triggers-panel .layout-width');
+    await p.click('#triggers-panel .layout-width');
+    assert.equal(await p.getAttribute('#triggers-panel .layout-width', 'aria-label'), 'Width of Audio triggers: half');
+    await p.selectOption('#layout-width-now-playing', '3');
+    const [left, right] = [await box2('#triggers-host'), await box2('#now-playing-host')];
+    assert.ok(Math.abs(left.y - right.y) < 1 && right.x > left.x + left.width - 1, JSON.stringify([left, right]));
+    assert.ok(left.width < full / 2);
+    await p.reload();
+    await waitForStudio(p);
+    await p.waitForSelector('#triggers-panel .layout-width');
+    assert.ok((await box2('#triggers-host')).width < full / 2);
+    await p.setViewportSize({ width: 900, height: 900 });
+    assert.ok((await box2('#triggers-host')).width > 600, 'a narrow page has one column');
+    await p.setViewportSize({ width: 1400, height: 1000 });
+
+    // Panel names on hover: gone until the pointer is there, kept on a folded panel.
+    const setLabels = async (value) => {
+      await p.evaluate(() => (location.hash = '#settings'));
+      await p.fill('#settings-search', 'panel names').catch(() => {});
+      await p.selectOption('#setting-ui-labels', value);
+      await p.evaluate(() => (location.hash = '#stage'));
+      await p.waitForSelector('#triggers-panel', { state: 'visible' });
+    };
+    const colour = (id) => p.locator(id + ' .panel-title h2').first().evaluate((e) => getComputedStyle(e).color);
+    await setLabels('hover');
+    await p.mouse.move(2, 2);
+    assert.equal(await colour('#triggers-panel'), 'rgba(0, 0, 0, 0)');
+    await p.hover('#triggers-panel .panel-title');
+    assert.notEqual(await colour('#triggers-panel'), 'rgba(0, 0, 0, 0)');
+    await p.click('#triggers-panel .layout-collapse');
+    await p.mouse.move(2, 2);
+    assert.notEqual(await colour('#triggers-panel'), 'rgba(0, 0, 0, 0)');
+    await setLabels('hidden');
+    assert.equal(await p.locator('#now-playing-panel h2').evaluate((e) => getComputedStyle(e).fontSize), '0px');
+    assert.equal(await p.getByRole('heading', { name: 'Now playing' }).count(), 1);
+
+    // A panel in its own window follows the theme and the label choice.
+    const popup = p.waitForEvent('popup');
+    await p.click('#now-playing-panel .popout-toggle');
+    const own = await popup;
+    const data2 = () => own.evaluate(() => ({ ...document.documentElement.dataset }));
+    assert.equal((await data2()).labels, 'hidden');
+    await p.click('#theme-open');
+    await p.locator('#theme-list label', { hasText: 'Aurora' }).click();
+    await p.waitForTimeout(200); // the studio is behind the new window, where waiting for a frame can stall
+    assert.equal((await data2()).theme, 'aurora');
+    await own.close();
     assert.deepEqual(errors, []);
     console.log('stage layout smoke passed');
   } finally {

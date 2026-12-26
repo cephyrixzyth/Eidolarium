@@ -1,9 +1,10 @@
-// Live stage layout: show, hide, reorder and collapse the panels, and keep
+// Live stage layout: show, hide, reorder, resize and collapse the panels, and keep
 // named layouts ("Perform", "Compact" and your own). Saved on this computer.
 
 import { isFormat } from './legacy-names.js';
 import { icon } from './icons.js';
 import { helpButton } from './help-line.js';
+import { announce } from './announce.js';
 import { bringBack, isPoppedOut, popOut } from './popout.js';
 
 export const LAYOUT_KEY = 'eidolarium.layout.v1';
@@ -35,6 +36,20 @@ export const BLOCKS = [
   ['library', 'Scene library', 'section.library'],
 ];
 const IDS = BLOCKS.map(([id]) => id);
+const nameOf = (id) => BLOCKS.find(([b]) => b === id)[1];
+
+// How much of the page a panel takes, in sixths. The monitor always has the
+// whole width, and on a narrow page every panel does.
+export const FULL_WIDTH = 6;
+export const WIDTHS = [[6, 'Full width'], [4, 'Two thirds'], [3, 'Half'], [2, 'One third']];
+// Panels that need more room than a third of the page.
+const MIN_WIDTH = { clips: 3, performance: 3, library: 3, 'ai-video': 3 };
+export const widthsFor = (id) => (id === 'monitor' ? WIDTHS.slice(0, 1) : WIDTHS.filter(([w]) => w >= (MIN_WIDTH[id] || 2)));
+/** The next width of a panel, from full to its narrowest and round again. */
+export function nextWidth(id, width = FULL_WIDTH) {
+  const steps = widthsFor(id).map(([w]) => w);
+  return steps[(steps.indexOf(width) + 1) % steps.length];
+}
 // Blocks that can move into their own window (popout.js).
 export const POP_OUT = ['scene-params', 'surface', 'performance', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text'];
 
@@ -63,6 +78,12 @@ export const PRESET_LAYOUTS = {
     hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance'],
   },
+  'Two columns': {
+    order: IDS,
+    hidden: [],
+    collapsed: [],
+    widths: Object.fromEntries(IDS.filter((id) => !['monitor', 'scene-params', 'performance', 'clips', 'library'].includes(id)).map((id) => [id, 3])),
+  },
   'Clips first': {
     order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
@@ -81,6 +102,12 @@ export function cleanLayout(layout) {
   const out = { order, hidden, collapsed: pick(layout?.collapsed) };
   const w = cleanInspectorWidth(layout?.inspector);
   if (w) out.inspector = w;
+  const widths = {};
+  for (const id of IDS) {
+    const width = layout?.widths?.[id];
+    if (width !== FULL_WIDTH && widthsFor(id).some(([x]) => x === width)) widths[id] = width;
+  }
+  if (Object.keys(widths).length) out.widths = widths;
   return out;
 }
 
@@ -159,7 +186,8 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
           apply();
           persist();
         };
-        bar.append(helpButton(BLOCKS.find(([x]) => x === id)[1], bar), b);
+        bar.append(helpButton(nameOf(id), bar), b);
+        if (id !== 'monitor') bar.append(widthButton(id));
         panel.dataset.layoutPanel = id;
         if (POP_OUT.includes(id)) bar.append(popOutButton(el, BLOCKS.find(([x]) => x === id)[1], notify));
       }
@@ -175,6 +203,22 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
         });
       }
     }
+  }
+  // The width button on a title bar steps through the widths.
+  function widthButton(id) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'icon-button layout-width';
+    b.dataset.widthFor = id;
+    b.innerHTML = icon('width');
+    b.onclick = () => setPanelWidth(id, nextWidth(id, current.widths?.[id]));
+    return b;
+  }
+  function setPanelWidth(id, width) {
+    current = cleanLayout({ ...current, widths: { ...current.widths, [id]: width } });
+    apply();
+    persist();
+    announce(nameOf(id) + ': ' + WIDTHS.find(([w]) => w === width)[1].toLowerCase());
   }
   // A splitter between the monitor and the scene controls.
   const splitter = document.createElement('div');
@@ -258,6 +302,11 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
       anchor.after(el);
       anchor = el;
       el.classList.toggle('layout-hidden', current.hidden.includes(id));
+      const width = current.widths?.[id] || FULL_WIDTH;
+      if (width === FULL_WIDTH) delete el.dataset.width;
+      else el.dataset.width = width;
+      const widthOf = el.querySelector('.layout-width');
+      if (widthOf) widthOf.title = widthOf.ariaLabel = 'Width of ' + nameOf(id) + ': ' + WIDTHS.find(([w]) => w === width)[1].toLowerCase();
       const collapsed = current.collapsed.includes(id);
       if (el.tagName === 'DETAILS') {
         if (collapsed && el.open) el.open = false;
@@ -272,6 +321,7 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
         }
       }
     }
+    page.classList.toggle('panel-grid', !!current.widths);
     renderMenu();
   }
 
@@ -345,7 +395,19 @@ export function mountStageLayout({ page, storage = localStorage, notify = () => 
       name.textContent = label;
       const up = arrow('↑', 'Move ' + label + ' up', i === 0, () => move(id, -1));
       const down = arrow('↓', 'Move ' + label + ' down', i === current.order.length - 1, () => move(id, 1));
-      row.append(show, name, up, down);
+      const width = document.createElement('select');
+      width.className = 'layout-width-pick';
+      width.id = 'layout-width-' + id;
+      width.dataset.noHistory = 'true';
+      width.setAttribute('aria-label', 'Width of ' + label);
+      width.append(...widthsFor(id).map(([w, text]) => new Option(text, w)));
+      width.value = String(current.widths?.[id] || FULL_WIDTH);
+      width.disabled = id === 'monitor';
+      width.onchange = () => {
+        setPanelWidth(id, Number(width.value));
+        menu.querySelector('#layout-width-' + id)?.focus();
+      };
+      row.append(show, name, width, up, down);
       return row;
     });
     const save = document.createElement('div');
