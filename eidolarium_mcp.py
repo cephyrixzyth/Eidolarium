@@ -35,7 +35,7 @@ ACTIONS = [
     "togglePlay", "blackout", "fadeBlack", "freeze", "nextCue", "cutCue", "prevCue", "nextSong", "prevSong",
     "nextScene", "prevScene", "randomScene", "speedUp", "speedDown", "speedReset",
     "dimUp", "dimDown", "tap", "autopilot", "strobe", "xfadeAuto", "swapAB",
-    "textNext", "textPrev", "textClear", "fxReset", "laserStop", "still", "record",
+    "knobPage", "nextLayer", "textNext", "textPrev", "textClear", "fxReset", "laserStop", "still", "record",
 ]
 # [id, label, min, max], matching TARGETS in performance-model.js.
 CONTROLS = [

@@ -7,6 +7,7 @@ import { eventCode, ACTIONS, typingTarget, SLIDER_KEYS } from './settings.js';
 import { decodeMidi } from './midi.js';
 import { claimMidi, registerMidiOwner } from './midi-claims.js';
 import { CURVE_MAX, cleanCurve, compileCurve } from './macro-curve.js';
+import { OPENS_WITH, PAGE_LIMIT, canFollow, cleanPages, onLayer, onPage, pageFor, withoutPage } from './controller-pages.js';
 import { LOOP_BARS, LOOP_COUNT, startLoop, recordMove, stepLoop, loopValue } from './data-looper.js';
 import { MAX_MOOD_FADE, canMood, createMoodFades, movedValues } from './moods.js';
 import { KNOBS, MOD_SOURCES, createEndless, finePair, isContinuous, isEndless, knobSteps, isShaped, cleanBinding, shapeInput, echoInput, createTakeover, sourceValue, createEdge } from './modulation.js';
@@ -95,6 +96,8 @@ export function createPerformance({
   extraValues = null,
   // Control-source priorities (control-priority.js): may this source move this control now?
   claim = () => true,
+  // The clip layer chosen in the clip grid, counted from 1; 0 without one.
+  chosenLayer = () => 0,
   storage = globalThis.localStorage,
 }) {
   let store;
@@ -1201,9 +1204,17 @@ export function createPerformance({
     linkPick.value = was;
     if (!linkPick.value) linkPick.selectedIndex = 0;
   }
+  // Pages: the same knobs for another set of controls (controller-pages.js).
+  const pageRow = el('div', 'perf-row perf-pages'),
+    pageButtons = el('div', 'perf-page-buttons'),
+    pageAdd = btn('map-page-add', 'Add a page, so the same knobs and pads can drive other controls', 'Add a page', 'text-button'),
+    pageEdit = el('div', 'perf-page-edit');
+  pageButtons.setAttribute('role', 'group');
+  pageButtons.setAttribute('aria-label', 'Controller pages');
+  pageRow.append(el('span', null, 'Pages'), pageButtons, pageAdd, pageEdit);
   const linkBtn = btn('mod-link', 'Link this source to a control: click the control next', 'Link to a control…', 'text-button');
   linkRow.append(el('span', null, 'Drive a control from'), linkPick, linkBtn);
-  mapCard.append(mapHead, mapHint, linkRow, mapList);
+  mapCard.append(mapHead, mapHint, pageRow, linkRow, mapList);
   grid.append(mapCard);
   // Data Looper card: pick a length, press Record, then grab any slider and move it.
   const loopCard = el('div', 'perf-card perf-loops');
@@ -1328,7 +1339,7 @@ export function createPerformance({
       const i = store.bindings.indexOf(b);
       if (i < 0) return;
       const next = cleanBinding({ ...b, ...patch });
-      for (const k of ['lo', 'hi', 'invert', 'curve', 'takeover', 'knob', 'turn']) delete b[k];
+      for (const k of ['lo', 'hi', 'invert', 'curve', 'takeover', 'knob', 'turn', 'follow']) delete b[k];
       Object.assign(b, next);
       store.bindings[i] = b;
       takeover.release(b.source + '>' + b.target);
@@ -1378,6 +1389,7 @@ export function createPerformance({
     const curveWrap = el('label', null, 'Curve ');
     curveWrap.append(curve);
     box.append(percent('From', 'lo', 0), percent('To', 'hi', 1), check('Invert', !!b.invert, (v) => update({ invert: v })), curveWrap);
+    if (canFollow(b.target)) box.append(check('Follow the chosen clip layer', !!b.follow, (v) => update({ follow: v })));
     if (b.source.startsWith('cc:')) {
       const pick = check('Pick up (no jump)', b.takeover === 'pickup', (v) => update({ takeover: v ? 'pickup' : 'jump' }));
       const knob = el('select', 'perf-knob');
@@ -1409,9 +1421,107 @@ export function createPerformance({
     return box;
   }
   const bindingListeners = new Set();
+  // ── Controller pages ──
+  const paged = () => store.pages.length > 0;
+  const live = () => (paged() ? onPage(store.bindings, store.page) : store.bindings);
+  // The control a mapping moves now: the one it was learned on, or the same one of the chosen clip layer.
+  const targetOf = (b) => document.getElementById(b.follow && chosenLayer() ? onLayer(b.target, chosenLayer()) : b.target);
+  // A knob stands where the last page left it, so on another page or layer it waits until it meets the control.
+  const waits = (b) => b.takeover === 'pickup' || b.page || b.follow;
+  function setPage(n) {
+    if (!store.pages[n - 1] || n === store.page) return;
+    letGo((b) => b.page === store.page);
+    store.page = n;
+    for (const b of store.bindings) takeover.release(b.source + '>' + b.target);
+    save();
+    renderMappings();
+    syncLights();
+  }
+  function layerChosen() {
+    for (const b of store.bindings) if (b.follow) takeover.release(b.source + '>' + b.target);
+    if (store.bindings.some((b) => b.follow)) syncLights();
+  }
+  on(pageAdd, 'click', () => {
+    // The first two pages come together: what is mapped already becomes the first.
+    if (!paged()) {
+      store.pages = cleanPages([{}, {}]);
+      for (const b of store.bindings) if (!isContinuous(b.source)) b.page = 1;
+      store.page = 1;
+    } else if (store.pages.length < PAGE_LIMIT) store.pages = cleanPages([...store.pages, {}]);
+    save();
+    setPage(store.pages.length);
+  });
+  on(window, 'hashchange', () => {
+    const n = pageFor(store.pages, location.hash.slice(1).split(/[/?]/)[0], store.page);
+    if (n) setPage(n);
+  });
+  function renderPages() {
+    pageButtons.replaceChildren(
+      ...store.pages.map((p, i) => {
+        const b = btn('map-page-' + (i + 1), 'Controller page ' + (i + 1) + ': ' + p.name, '', 'secondary perf-map-page');
+        b.textContent = p.name;
+        b.setAttribute('aria-pressed', String(store.page === i + 1));
+        b.onclick = () => setPage(i + 1);
+        return b;
+      }),
+    );
+    pageAdd.hidden = store.pages.length >= PAGE_LIMIT;
+    pageEdit.hidden = !paged();
+    if (!paged()) return pageEdit.replaceChildren();
+    const page = store.pages[store.page - 1],
+      name = el('input'),
+      opens = el('select'),
+      remove = el('button', 'text-button', 'Remove page');
+    Object.assign(name, { type: 'text', maxLength: 24, value: page.name, ariaLabel: 'Name of this controller page' });
+    name.onchange = () => {
+      page.name = name.value.trim() || 'Page ' + store.page;
+      save();
+      renderPages();
+    };
+    opens.append(...OPENS_WITH.map(([id, label]) => new Option(label, id)));
+    opens.value = page.with;
+    opens.setAttribute('aria-label', 'Studio page that brings up this controller page');
+    opens.onchange = () => {
+      page.with = opens.value;
+      save();
+    };
+    remove.type = 'button';
+    remove.onclick = () => {
+      Object.assign(store, withoutPage(store.pages, store.bindings, store.page));
+      // One page alone is no page.
+      if (store.pages.length < 2) {
+        store.pages = [];
+        store.bindings = store.bindings.map((b) => cleanBinding({ ...b, page: 0 })).filter((b, i, all) => isContinuous(b.source) || all.findIndex((o) => o.source === b.source) === i);
+      }
+      store.page = Math.max(1, Math.min(store.page, store.pages.length));
+      save();
+      renderMappings();
+    };
+    const opensLabel = el('label', null, 'comes up with ');
+    opensLabel.append(opens);
+    pageEdit.replaceChildren(name, opensLabel, remove);
+  }
+  // Whether a mapping counts on one page or on all.
+  function pagePick(b) {
+    const pick = el('select', 'perf-map-where');
+    pick.append(new Option('This page', '1'), new Option('Every page', '0'));
+    pick.value = b.page ? '1' : '0';
+    pick.setAttribute('aria-label', 'Pages for ' + describeSource(b.source));
+    pick.onchange = () => {
+      if (pick.value === '1') b.page = store.page;
+      else {
+        delete b.page;
+        if (!isContinuous(b.source)) store.bindings = store.bindings.filter((x) => x === b || x.page || x.source !== b.source);
+      }
+      save();
+      renderMappings();
+    };
+    return pick;
+  }
   function renderMappings() {
+    renderPages();
     mapList.replaceChildren(
-      ...store.bindings.map((b) => {
+      ...live().map((b) => {
         const li = el('li');
         const remove = el('button', 'icon-button');
         remove.type = 'button';
@@ -1433,13 +1543,13 @@ export function createPerformance({
           shape.setAttribute('aria-expanded', String(!body.hidden));
         };
         const row = el('div', 'perf-map-row');
-        row.append(el('code', null, describeSource(b.source)), el('span', null, labelFor(b.target)), shape, remove);
+        row.append(el('code', null, describeSource(b.source)), el('span', null, labelFor(b.target)), ...(paged() ? [pagePick(b)] : []), shape, remove);
         li.append(row, body);
         return li;
       }),
     );
     mapCard.classList.toggle('empty', !store.bindings.length);
-    for (const fn of bindingListeners) fn(store.bindings);
+    for (const fn of bindingListeners) fn(live());
   }
   on(clearBtn, 'click', () => {
     store.bindings = [];
@@ -1471,7 +1581,7 @@ export function createPerformance({
   });
   const learnable = (node) => {
     const hit = node?.closest?.(LEARNABLE);
-    return hit && !hit.closest(NOT_LEARNABLE) ? hit : null;
+    return hit && (!hit.closest(NOT_LEARNABLE) || hit.matches('.perf-map-page')) ? hit : null;
   };
   const block = (e) => {
     if (!learning) return;
@@ -1488,10 +1598,12 @@ export function createPerformance({
     if (!pending) return;
     const target = pending.id;
     // A knob or key drives one control; an audio band, LFO or beat can drive many.
+    // The buttons that change the page work on every page.
+    const page = paged() && !isContinuous(source) && !target.startsWith('map-page-') ? store.page : 0;
     store.bindings = store.bindings.filter((b) =>
-      isContinuous(source) ? !(b.source === source && b.target === target) : b.source !== source,
+      isContinuous(source) ? !(b.source === source && b.target === target) : b.source !== source || (b.page || 0) !== page,
     );
-    store.bindings.push({ source, target });
+    store.bindings.push({ source, target, ...(page && { page }) });
     linkSource = '';
     save();
     renderMappings();
@@ -1550,7 +1662,7 @@ export function createPerformance({
     let value;
     if (m.kind === 'cc') {
       const position = shapeInput(b, x);
-      if (b.takeover === 'pickup') {
+      if (waits(b)) {
         const current = max > min ? (Number(node.value) - min) / (max - min) : 0;
         if (!takeover.accept(b.source + '>' + b.target, position, current)) return;
       }
@@ -1598,9 +1710,9 @@ export function createPerformance({
   function driveContinuous(now) {
     if (store.loops.length) driveLoops(now);
     let ctx = null;
-    for (const b of store.bindings) {
+    for (const b of live()) {
       if (!isContinuous(b.source)) continue;
-      const node = document.getElementById(b.target);
+      const node = targetOf(b);
       if (!node || node.disabled) continue;
       if (!ctx) {
         const info = beatInfo?.();
@@ -1683,9 +1795,9 @@ export function createPerformance({
   }
   function dispatch(source, m) {
     let hit = false;
-    for (const b of store.bindings) {
+    for (const b of live()) {
       if (b.source !== source) continue;
-      const node = document.getElementById(b.target);
+      const node = targetOf(b);
       if (node) {
         drive(node, m, b);
         hit = true;
@@ -1708,9 +1820,10 @@ export function createPerformance({
     if (!midi || !talking.size || !v_feedback()) return;
     const outputs = [...midi.outputs.values()].filter((o) => talking.has(o.name));
     if (!outputs.length) return;
-    for (const b of store.bindings) {
+    const inUse = live();
+    for (const b of inUse) {
       if (b.source.startsWith('key:') || isContinuous(b.source)) continue;
-      const node = document.getElementById(b.target);
+      const node = targetOf(b);
       // Controller echo: knobs with LED rings and motor faders follow the control.
       if (b.source.startsWith('cc:') && node && (node.type === 'range' || node.type === 'number')) {
         const min = Number(node.min || 0),
@@ -1741,11 +1854,23 @@ export function createPerformance({
         } catch {}
       }
     }
+    // Pads that mean nothing on this page go dark.
+    for (const [source, on] of lit) {
+      if (inUse.some((b) => b.source === source)) continue;
+      lit.delete(source);
+      const [kind, channel, address] = source.split(':');
+      if (kind !== 'note' || on !== true) continue;
+      for (const out of outputs) {
+        try {
+          out.send([0x90 | (Number(channel) - 1), Number(address), 0]);
+        } catch {}
+      }
+    }
   }
   // 14-bit knobs send two messages: the coarse half, then the fine half.
   const coarse = new Map(),
     fineHalf = new Map();
-  const isFine = (source) => store.bindings.some((b) => b.source === source && b.knob === 'fine');
+  const isFine = (source) => live().some((b) => b.source === source && b.knob === 'fine');
   const v_feedback = () => settings.get('midi.feedback') !== false;
   function onMidi(event) {
     if (event.currentTarget?.name) talking.add(event.currentTarget.name);
@@ -1832,7 +1957,7 @@ export function createPerformance({
       if (e.target?.closest?.('input[type=range]') && SLIDER_KEYS.has(e.code)) return;
       const code = eventCode(e);
       const source = 'key:' + code;
-      if (!store.bindings.some((b) => b.source === source)) return;
+      if (!live().some((b) => b.source === source)) return;
       e.preventDefault();
       keysDown.add(e.code);
       dispatch(source, { kind: 'key', value: 127, pressed: true });
@@ -1910,7 +2035,9 @@ export function createPerformance({
       xfadeAuto: () => autoBtn.click(),
       swapAB: takeB,
       learn: () => setLearning(!learning),
+      knobPage: () => (paged() ? setPage((store.page % store.pages.length) + 1) : notify('There is one set of mappings. Add a page under Performance, Mappings.')),
     },
+    layerChosen,
     get learning() {
       return learning;
     },
@@ -1931,7 +2058,7 @@ export function createPerformance({
     },
     onBindings(fn) {
       bindingListeners.add(fn);
-      fn(store.bindings);
+      fn(live());
       return () => bindingListeners.delete(fn);
     },
     // Remote control (OSC, REST, phone): the same paths the knobs use.
