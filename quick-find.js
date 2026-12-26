@@ -1,6 +1,6 @@
 // Quick find: one search box over pages, actions, settings, cues and scenes.
 // rankEntries is pure so it is unit tested in Node; mountQuickFind draws the
-// dialog (Ctrl+K or Cmd+K, or the Find button in the rail).
+// dialog (Ctrl+K or Cmd+K, or the Quick find button in the top bar).
 
 const words = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 

@@ -94,14 +94,18 @@ svg.icon {
   background: var(--rail);
   display: flex;
   flex-direction: column;
-  padding: 25px 14px 15px;
+  padding: 18px 14px 15px;
+  overflow-y: auto;
+  scrollbar-width: thin;
   z-index: 5;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 4px 47px;
+  margin: 0 0 14px;
+  padding: 0 4px 17px;
+  border-bottom: 1px solid var(--line);
   text-decoration: none;
   font-family: var(--serif);
   font-size: 29px;
@@ -124,8 +128,9 @@ svg.icon {
   align-items: center;
   gap: 12px;
   text-decoration: none;
-  padding: 11px 13px;
-  border-radius: 6px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   font-weight: 500;
   color: var(--muted);
   background: none;
@@ -138,11 +143,12 @@ svg.icon {
   color: var(--ink);
 }
 .rail nav a.active {
-  background: #29332c;
-  color: #d7e5d1;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: var(--ink);
 }
 .rail nav a.active .icon {
-  color: #a9c6a1;
+  color: var(--accent);
 }
 .rail nav small {
   margin-left: auto;
@@ -152,15 +158,18 @@ svg.icon {
     monospace;
 }
 .rail-foot {
-  margin-top: auto;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 .rail-foot button,
 .rail-foot a {
+  padding-block: 6px;
   font-size: 13px;
 }
 .workspace-status {
-  margin: 12px 3px 0;
-  padding: 19px 10px 4px;
+  margin: 8px 3px 0;
+  padding: 13px 10px 4px;
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -218,6 +227,31 @@ main {
   gap: 10px;
   min-width: 0;
   position: relative;
+}
+.find-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.find-button:hover {
+  color: var(--ink);
+  background: var(--input);
+}
+.find-button kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--input);
+  font:
+    11px ui-monospace,
+    monospace;
 }
 .notice-log-button {
   position: relative;
@@ -913,8 +947,13 @@ input[type='range'] {
   .rail-foot button {
     padding: 12px;
   }
-  .brand {
-    margin: 0 0 35px;
+  .rail-foot button,
+  .rail-foot a {
+    padding: 9px 12px;
+  }
+  .find-button span,
+  .find-button kbd {
+    display: none;
   }
   .content {
     padding-inline: 18px;
@@ -929,6 +968,7 @@ input[type='range'] {
   }
   .rail {
     position: static;
+    overflow: visible;
     width: auto;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -940,6 +980,8 @@ input[type='range'] {
   }
   .brand {
     margin: 0;
+    padding: 0;
+    border-bottom: 0;
   }
   .brand img {
     width: 30px;
@@ -965,6 +1007,12 @@ input[type='range'] {
   .rail-foot {
     grid-column: 3;
     grid-row: 1;
+    padding: 0;
+    border-top: 0;
+  }
+  .find-button {
+    min-height: 30px;
+    padding: 3px 7px;
   }
   .rail nav {
     grid-column: 1 / -1;

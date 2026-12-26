@@ -66,9 +66,6 @@
         <button id="ui-depth" aria-pressed="false" title="Switch between the Simple and Full views">
           <i data-icon="controls"></i><span>Simple view</span>
         </button>
-        <button id="quick-find-open" aria-label="Quick find" title="Quick find (Ctrl+K)">
-          <i data-icon="search"></i><span>Quick find</span>
-        </button>
         <button id="save" aria-label="Export show">
           <i data-icon="save"></i><span>Export show</span>
         </button>
@@ -100,6 +97,9 @@
           <span class="connection"
             ><span class="dot"></span><span id="output-count">0 outputs open</span></span
           >
+          <button id="quick-find-open" class="find-button" aria-label="Quick find" title="Quick find (Ctrl+K)">
+            <i data-icon="search"></i><span>Quick find</span><kbd aria-hidden="true">Ctrl K</kbd>
+          </button>
           <button
             id="notice-log-button"
             class="icon-button notice-log-button"
