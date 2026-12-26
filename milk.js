@@ -48,9 +48,13 @@ export async function parseMilk(raw) {
       clearTimeout(timer);
       worker.terminate();
     };
-    const timer = setTimeout(() => {
-      finish();
-      reject(new Error('MilkDrop conversion exceeded 12 seconds.'));
+    // Building shaders can hold this page for longer than the converter takes. The
+    // answer is then waiting in line behind the clock, so it gets a moment to be read.
+    let timer = setTimeout(() => {
+      timer = setTimeout(() => {
+        finish();
+        reject(new Error('MilkDrop conversion exceeded 12 seconds.'));
+      }, 2000);
     }, 12000);
     worker.onerror = (e) => {
       finish();

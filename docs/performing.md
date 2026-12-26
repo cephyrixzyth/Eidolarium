@@ -162,6 +162,15 @@ An output that a cue does not name goes back to the program with that cue. A cue
 
 This works for projector windows and network projectors. The network side is checked by unit tests only.
 
+### A playlist of its own for each output
+
+On the Projection page, **Playlists for single outputs › Give an output a playlist** lets a projector or screen step through scenes by itself while the others follow the program: the side walls can wander through one playlist while the middle runs the cue list. For each output, choose one of your playlists (made in the scene library), your rated scenes or every scene of the show; how often it changes, in seconds or in beats of the show's tempo; in order or shuffled; and the fade and transition. **Next scene** changes it by hand.
+
+- The lists run while the show plays, and stop with pause and freeze.
+- A cue that names the output comes first. The next cue that doesn't name it gives it back to its playlist, at the scene it had, and the playlist goes on from there.
+- Playlists belong to the computer they were made on, so the show carries a copy of the scenes in it. On the computer that has the playlist, changes to it reach the show by themselves.
+- As with cues for single outputs, clip layers, master effects and overlays do not appear on these outputs, and each output with its own scene is drawn beside the program.
+
 ### Cues from song markers
 
 **Import markers** on the Cue list turns a song's sections into timed cues: each marker starts a cue that lasts until the next one, named after the marker. It reads:
@@ -474,6 +483,16 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
 
 A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).
+
+## Touch painting
+
+**Touch painting** on the Live stage lays paint over the program. Tick **Paint over the program**, then paint on the pad with a mouse, a pen or your fingers, several at once if the screen can. The remote has the same pad under **Paint**: open the remote on a tablet, tick **Painting on in the studio** and press **Large pad**. A pen's pressure sets how thick the stroke is.
+
+- **Marbling** keeps crisp ink that later strokes drag into swirls. **Watercolour** bleeds into the paper and gathers at its rims. **Growth** spreads coral out from your strokes. **Smoke** rises, curls and is gone after 12 seconds at the latest.
+- **Flow** is how far the paint moves or grows, **Moved by the music** lets bass and beats stir it, and **Gone after** says how long a stroke lasts; 0 keeps it until you press **Clear**.
+- Five colours, the brush size, the opacity and how the paint lies on the picture (over it, screen, add, multiply, difference) are saved with the show. The painting itself is not, and it is switched off when a show opens.
+- The paint is part of the program, so projectors, the recorder and streams get it. Text and overlays lie on top of it. It is drawn 540 pixels high and enlarged, which its soft movement hides on large outputs.
+- Programs can paint too: `{"type":"paint","points":[[1,0.2,0.5,0.5,0,1],[1,0.6,0.4,0.5,0,0]]}` over REST draws a line. Each point is a stroke number, x and y from 0 to 1 (y downwards), pressure, colour 0 to 4, and 1 where the stroke begins. `{"type":"paint","on":true}` and `{"type":"paint","clear":true}` switch it on and wipe it.
 
 ## Live data
 

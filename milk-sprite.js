@@ -1,5 +1,5 @@
 import { parseScalar } from './scalar-expression.js';
-import { embedImage, prepareImage } from './media-assets.js';
+import { embedImage, getPictureEdge, prepareImage } from './media-assets.js';
 import { validateMedia } from './media-model.js';
 
 const defaults = {
@@ -157,7 +157,7 @@ export async function embedSprite(file) {
       const dims = new DataView(buf),
         width = dims.getUint32(16),
         height = dims.getUint32(20);
-      if (width > 0 && height > 0 && Math.max(width, height) <= 1600) {
+      if (width > 0 && height > 0 && Math.max(width, height) <= getPictureEdge()) {
         const data = await new Promise((resolve, reject) => {
           const r = new FileReader();
           r.onload = () => resolve(r.result);

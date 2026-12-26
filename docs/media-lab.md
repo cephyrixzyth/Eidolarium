@@ -10,7 +10,7 @@ A text sprite accepts multiple lines and up to 256 characters. Choose its typefa
 
 ## Images
 
-Choose a local raster image. The browser decodes the first image frame and downsizes it to at most 1,600 pixels along its longest side. It encodes an alpha-preserving WebP or PNG and reduces the dimensions further when needed to stay within 256 KiB. The artwork contains this encoded image, so it travels with a saved show. Source image files stay on the importing computer.
+Choose a local raster image: PNG, JPEG, WebP, GIF, AVIF or BMP, and also TIFF, Photoshop (.psd, .psb), Targa (.tga), .hdr and .exr, which browsers can't open by themselves. The first frame or page is read; a Photoshop file gives its flattened picture, so save it with *Maximize Compatibility*. The picture is downsized to at most 1,600 pixels along its longest side, or 2,560 or 3,840 with **Settings › Defaults › Largest picture**. It is encoded as a WebP that keeps transparency, and made smaller still when it would take more than 256 KiB (640 KiB at 2,560 pixels, 1.25 MiB at 3,840). A show holds 8 MB in all, and versions of Eidolarium before this setting can't open a show with a larger picture. The artwork contains this encoded image, so it travels with a saved show. Source image files stay on the importing computer.
 
 ## Video
 

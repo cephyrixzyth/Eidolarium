@@ -82,7 +82,7 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
       <div class="mp-options-row" data-sf="array-set" hidden><span data-sf="array-state"></span><button type="button" data-sf="array-select">Select them all</button><button type="button" data-sf="array-change" title="Use the kind, total and step above for this set">Change the set</button><button type="button" data-sf="array-bake" title="They stay where they are and stop following each other">Make them separate</button></div>
       <div class="mp-options-row"><label>Turn °<input type="number" data-sf="tr-turn" min="-360" max="360" value="0"></label><label>Scale %<input type="number" data-sf="tr-scale" min="1" max="1000" value="100"></label><button type="button" data-sf="transform">Apply</button></div></details>
       <div class="mp-options-row"><button type="button" data-sf="up">Bring forward</button><button type="button" data-sf="down">Send back</button><button type="button" data-sf="duplicate">Duplicate</button><button type="button" data-sf="copy">Copy settings</button><button type="button" data-sf="paste">Paste settings</button><button type="button" data-sf="delete">Delete</button></div>
-    </div><input type="file" data-sf="file" accept="image/*,video/*" multiple hidden>`;
+    </div><input type="file" data-sf="file" accept="image/*,video/*,.hdr,.exr,.tif,.tiff,.psd,.psb,.tga" multiple hidden>`;
   root.append(section);
   const get = (k) => section.querySelector('[data-sf="' + k + '"]');
   const overlay = document.createElement('div');

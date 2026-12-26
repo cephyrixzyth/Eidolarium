@@ -58,6 +58,7 @@ import {
   openClip,
   prepareClip,
   restoreClipFromAccount,
+  setPictureEdge,
   snapshotStore,
   soundBlob,
   storeClip,
@@ -138,6 +139,9 @@ import { mountPtz, recallByName } from './ptz-ui.js';
 import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
 import { mountOverlays } from './overlays-ui.js';
+import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
+import { mountLivePaint } from './live-paint-ui.js';
+import { createOutputLists, mountOutputLists, validateOutputLists } from './output-lists.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
 import { createUiPrefs, powerPreference, preferWebGpuPower, createTitleStatus } from './ui-prefs.js';
@@ -237,6 +241,8 @@ const state = {
   sequencer: validateSequencer(null),
   moves: [],
   overlays: [],
+  outputLists: [],
+  livePaint: validateLivePaint(null),
   mediaCredits: [],
   aiPictures: validateAiPictures(null),
   dataSources: [],
@@ -365,6 +371,24 @@ function followSources() {
   const next = JSON.stringify(watchList(state.dataSources));
   if (next !== watched) bridge?.refreshConfig();
   watched = next;
+}
+// ── Touch painting (live-paint.js) ──
+let livePaintUi = null;
+const livePaint = createLivePaint({ onError: (e) => notify('Touch painting stopped. ' + e.message) });
+function changePaint(values) {
+  state.livePaint = validateLivePaint({ ...state.livePaint, ...values });
+  livePaintUi?.sync();
+  dirty = true;
+  // Switching it on is not a change to the show.
+  if (Object.keys(values).some((k) => k !== 'armed')) changed();
+}
+function addPaint(points) {
+  livePaint.points(points);
+  dirty = true;
+}
+function clearPaint() {
+  livePaint.clear();
+  dirty = true;
 }
 // ── AI pictures ──
 const aiSpend = createSpend();
@@ -686,6 +710,8 @@ settings.subscribe((keys) => keys.includes('quality.milkMesh') && setMilkMesh(se
 const syncHdr = () => setHdr({ on: settings.get('output.hdr'), boost: settings.get('output.hdrBoost'), from: settings.get('output.hdrFrom') }, notify);
 syncHdr();
 settings.subscribe((keys) => keys.some((k) => k.startsWith('output.hdr')) && syncHdr());
+setPictureEdge(Number(settings.get('defaults.pictureSize')));
+settings.subscribe((keys) => keys.includes('defaults.pictureSize') && setPictureEdge(Number(settings.get('defaults.pictureSize'))));
 setVideoFailoverSeconds(settings.get('failover.videoSeconds'));
 settings.subscribe((keys) => keys.includes('failover.videoSeconds') && setVideoFailoverSeconds(settings.get('failover.videoSeconds')));
 flashScans.onChange((id) => id.startsWith('scene:') && markFlashRisks(document.getElementById('gallery'), flashScans));
@@ -1097,6 +1123,8 @@ function showObject() {
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
+    ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
+    ...(state.outputLists.length && { outputLists: state.outputLists }),
     ...(usesAiPictures(state.aiPictures) && { aiPictures: state.aiPictures }),
     ...(state.mediaCredits.length && { mediaCredits: state.mediaCredits }),
     ...(state.dataSources.length && { dataSources: state.dataSources }),
@@ -1477,7 +1505,8 @@ mappingTools.className = 'mapping-history';
 mappingTools.innerHTML =
   '<button id="mapping-undo" class="secondary" title="Undo the last mapping change (Ctrl+Z)" disabled>Undo</button>' +
   '<button id="mapping-redo" class="secondary" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>';
-$('mapping-page').append(mappingTools, mappingControls, remoteControls);
+const outputListsHost = document.createElement('div');
+$('mapping-page').append(mappingTools, mappingControls, outputListsHost, remoteControls);
 // Keys go in one order: the same settings must read as the same step however they were set.
 const inOrder = (v) =>
   Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v;
@@ -1560,6 +1589,44 @@ const outputCues = createOutputCues({
   dim: () => (settings.get('look.dimmer') ?? 1) * (local?.fadeLevel?.() ?? 1),
   onError: (n, e) => notify('Output ' + (n + 1) + ' could not change: ' + e.message + '.'),
 });
+// ── A playlist of its own for each output (output-lists.js) ──
+const outputLists = createOutputLists({
+  outputs: outputCues,
+  ids: (list) => (list.from === 'playlist' ? list.scenes : autoPool(catalog(), marks, list.from).map((s) => s.id)),
+  load: (id) => sceneById(id) || (id.startsWith('factory-v1-') ? import('./preset-catalog.js').then((c) => c.findPreset(id) && c.loadPresetScene(id)) : null),
+  onError: (n, e) => notify('The playlist of output ' + (n + 1) + ' left out a scene: ' + e.message + '.'),
+});
+const outputListsUi = mountOutputLists({
+  host: outputListsHost,
+  getLists: () => state.outputLists,
+  change(next) {
+    state.outputLists = validateOutputLists(next);
+    syncOutputLists();
+    changed();
+  },
+  playlists: () => marks.playlists().map((name) => [name, marks.playlist(name).length]),
+  scenesOf: (name) => marks.playlist(name),
+  now: (n) => ({ name: outputLists.now(n), waiting: !outputCues.following(n) }),
+  skip: (n) => outputLists.skip(n),
+});
+function syncOutputLists() {
+  outputLists.set(state.outputLists);
+  outputCues.use(everyCue(rootCues(), timelinesNow()));
+  outputListsUi.render();
+}
+// The show carries a copy of each playlist it uses, kept up to date on the computer that has it.
+marks.subscribe(() => {
+  if (state.outputLists.length) {
+    const fresh = state.outputLists.map((l) => (l.from === 'playlist' && marks.playlists().includes(l.name) ? { ...l, scenes: [...marks.playlist(l.name)] } : l));
+    if (JSON.stringify(fresh) !== JSON.stringify(state.outputLists)) {
+      state.outputLists = fresh;
+      changed();
+      return syncOutputLists();
+    }
+  }
+  outputListsUi.render();
+});
+setInterval(() => location.hash === '#mapping' && outputListsUi.showNow(), 500);
 projection = createProjection({
   container: mappingControls,
   getFrame: () => preview,
@@ -3596,6 +3663,8 @@ function applyShow(show) {
     sequencer: show.sequencer || validateSequencer(null),
     moves: show.moves || [],
     overlays: show.overlays || [],
+    outputLists: show.outputLists || [],
+    livePaint: show.livePaint || validateLivePaint(null),
     mediaCredits: show.mediaCredits || [],
     aiPictures: show.aiPictures || validateAiPictures(null),
     dataSources: show.dataSources || [],
@@ -3615,6 +3684,9 @@ function applyShow(show) {
   controlMoves.halt();
   movesUi?.render();
   overlaysUi?.render();
+  syncOutputLists();
+  livePaint.clear();
+  livePaintUi?.sync();
   creditsUi?.render();
   aiPictures.armed = false;
   aiPictures.clear();
@@ -3673,6 +3745,8 @@ const SHARED_PARTS = {
   sequencer: () => seqUi?.render(),
   moves: () => movesUi?.render(),
   overlays: () => overlaysUi?.render(),
+  outputLists: () => syncOutputLists(),
+  livePaint: () => livePaintUi?.sync(),
   mediaCredits: () => creditsUi?.render(),
   aiPictures: () => aiPicturesUi?.render(),
   dataSources: () => (followSources(), dataUi?.render()),
@@ -4474,9 +4548,13 @@ const sideParts = [
   ['The gamepad', () => gamepad?.poll()],
   ['Local outputs', (stamp) => local.renderOutputs(stamp)],
   ['Cues for single outputs', () => {
-    if (!local.frozen) outputCues.render(time, owed, lastAudio);
+    if (!local.frozen) {
+      if (state.playing) outputLists.tick(owed, mappingBeat());
+      outputCues.render(time, owed, lastAudio);
+    }
     owed = 0;
   }],
+  ['The paint pad', () => state.livePaint.armed && livePaintUi?.frame()],
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
   ['Recording', () => recording?.render()],
@@ -4890,6 +4968,7 @@ async function start() {
     notify,
   });
   clipUi = mountClipGrid({
+    onChoose: () => perf?.layerChosen(),
     host: $('clip-grid-host'),
     sample(bars, onProgress) {
       const seconds = sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4);
@@ -4985,6 +5064,7 @@ async function start() {
       return look || animOverrides ? { ...animOverrides, ...look } : null;
     },
     claim: claimControl,
+    chosenLayer: () => clipUi?.chosenLayer() || 0,
     program: preview,
     badgeHost: $('monitor-screen'),
     flashScans,
@@ -5031,6 +5111,7 @@ async function start() {
     values: perf.values,
     extraHandlers: {
       ...perf.handlers,
+      nextLayer: () => clipUi?.chooseLayer(1),
       textNext: () => textUi?.next(),
       textPrev: () => textUi?.prev(),
       textClear: () => textUi?.clear(),
@@ -5086,11 +5167,20 @@ async function start() {
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
+      if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
       if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
     },
+  });
+  livePaintUi = mountLivePaint({
+    host: $('paint-host'),
+    get: () => state.livePaint,
+    change: changePaint,
+    points: addPaint,
+    clear: clearPaint,
+    getFrame: () => preview,
   });
   overlaysUi = mountOverlays({
     host: $('overlays-host'),
@@ -5432,6 +5522,7 @@ function bridgeState() {
       : null,
     track: nowPlayingUi?.track || null,
     surfaces: state.surfaces.pages.length ? state.surfaces : null,
+    paint: { on: state.livePaint.armed, colours: state.livePaint.colours },
     controls: Object.fromEntries([...PERF_TARGET.values()].map((t) => [t.id, level4((studioControl(t.id).value - t.min) / (t.max - t.min))])),
     colors: Object.fromEntries(Object.entries(SURFACE_COLORS).map(([k, key]) => [k, v[key]])),
     params: sceneParamList().slice(0, PARAMS_SENT).map((p) => {
@@ -5710,6 +5801,14 @@ function mountConnections() {
     },
     beat: markBeat,
     sensor: (values) => perf?.sense?.(values),
+    paint(cmd) {
+      if (typeof cmd.on === 'boolean') changePaint({ armed: cmd.on });
+      if (cmd.clear) clearPaint();
+      if (!cmd.points) return '';
+      if (!state.livePaint.armed) return 'Touch painting is off in the studio.';
+      addPaint(cmd.points);
+      return '';
+    },
     // A photo or video from the phone remote, into the next empty clip slot.
     media(cmd) {
       if (!clipUi?.place) return 'The clip grid is not ready.';
