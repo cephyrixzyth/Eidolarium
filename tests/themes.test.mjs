@@ -24,7 +24,7 @@ test('every theme has colours, a picture and a place in the settings', () => {
 
 test('text and controls can be read in every theme', () => {
   for (const [id, c] of themes) {
-    for (const text of ['ink', 'muted', 'accent']) for (const under of ['bg', 'panel', 'input']) {
+    for (const text of ['ink', 'muted', 'accent', 'green', 'danger', 'warn']) for (const under of ['bg', 'panel', 'input']) {
       const ratio = contrastRatio(c[text], c[under]);
       assert(ratio >= 4.5, `${id}: ${text} on ${under} is ${ratio.toFixed(2)}`);
     }

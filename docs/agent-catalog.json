@@ -2301,6 +2301,14 @@
     [
      "graphite",
      "Graphite Studio: Paper white on concrete, with no colour of its own."
+    ],
+    [
+     "true-black",
+     "True Black: The amber on pure black, for a dark booth."
+    ],
+    [
+     "daylight",
+     "Daylight: Dark ink on paper, for setting up with the house lights on."
     ]
    ],
    "default": "prism",

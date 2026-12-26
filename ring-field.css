@@ -174,7 +174,7 @@
   width: 100%;
   height: auto;
   cursor: default;
-  background: repeating-conic-gradient(var(--input) 0% 25%, #191d17 0% 50%) 50% / 16px 16px;
+  background: repeating-conic-gradient(var(--input) 0% 25%, var(--panel) 0% 50%) 50% / 16px 16px;
   border: 1px solid var(--line);
   border-radius: 6px;
   box-sizing: border-box;
