@@ -252,7 +252,7 @@ Eidolarium sends colour taken from the program picture to DMX lights through an 
 
 ### Patterns
 
-**Patterns** run chases, waves, sparkles, fire, a level meter and more over the colours from the picture, in time with the tempo. Choose which lights they run on (all, strips, single lights or a **Group** you typed on the fixtures), how they spread, and how they mix with the picture. **On** latches a pattern and **Hold** runs it while you press. With the flash limiter on, strobe and breathe patterns slow down by whole beats to stay within the allowed flashes per second.
+**Patterns** run chases, waves, sparkles, fire, a level meter and more over the colours from the picture, in time with the tempo. Choose which lights they run on (all, strips, single lights or a **Group** you typed on the fixtures), how they spread, and how they mix with the picture. Across the lights, a curve, ring or grid is lit by where its pixels lie on the picture. **On** latches a pattern and **Hold** runs it while you press. With the flash limiter on, strobe and breathe patterns slow down by whole beats to stay within the allowed flashes per second.
 
 ### USB interfaces and controllers
 
@@ -287,7 +287,9 @@ Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the contro
 
 - **Point at its square on the picture**: across the picture is pan, down the picture is tilt. Click the picture to move it.
 - **Follow the brightest part of the picture**: the head chases the brightest spot of the program, so a moving highlight sweeps the room.
-- **Figure of eight, one per bar**: a steady figure of eight that takes four beats of the current tempo.
+- **Figure of eight**, **Circle**, **Side to side** and **Up and down**: a steady movement in time with the tempo. **Beats per round** sets how long it takes (4 is one bar) and **Movement size** how much of the pan and tilt limits it uses.
+
+**Spread the heads** makes the heads of one group that do the same movement follow each other, from left to right on the picture, in place of all moving as one. **Starts later by** is what it sets on each head, as part of a round, and you can change it by hand: 50 % puts two heads opposite each other.
 
 **Pan from / to** and **Tilt from / to** limit the movement to part of the head's range (25–75 % pan and 20–60 % tilt to start), so it never points into the audience's eyes or at the ceiling; set them while the head is identified. Heads glide between positions even with colour smoothing off, and the dimmer channel carries the master level.
 
