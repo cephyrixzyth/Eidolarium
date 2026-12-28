@@ -6,6 +6,7 @@ import { VENUE_TEMPLATES, templateSketch, venueTemplate } from '../venue-templat
 import { STEPS, readProgress, stepsDone } from '../first-run.js';
 import { SERVER_TOUR, STUDIO_TOUR, partsOf, tourFor, toursFor } from '../walkthrough.js';
 import { TOPICS, helpText, slug } from '../help-topics.js';
+import { sheetFile } from '../preset-picture.js';
 import { findPreset } from '../preset-catalog.js';
 import { layoutConfig, validateProjection } from '../projection.js';
 import { readCueOptions } from '../cue-timing.js';
@@ -27,7 +28,7 @@ test('every starter show is a valid show made of looks this release has', () => 
       assert.ok(Number.isInteger(c.seconds) && c.seconds > 0 && c.seconds < 120);
       readCueOptions(c);
     }
-    for (const [look] of s.looks) assert.ok(existsSync(new URL('../preset-thumbs/' + look.slice(0, -4) + '.webp', import.meta.url)), look);
+    for (const [look] of s.looks) assert.ok(existsSync(new URL('../preset-thumbs/' + sheetFile(look.slice(0, -4), Number(look.slice(-3)) - 1), import.meta.url)), look);
     // Overlays survive the check a show file goes through, none dropped.
     assert.equal(validateOverlays(show.overlays).length, s.overlays?.length || 0, s.id);
     assert.deepEqual(show.projection, venueTemplate('club'));

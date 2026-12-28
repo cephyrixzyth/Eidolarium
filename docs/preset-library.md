@@ -1,6 +1,6 @@
 # Performing with the preset library
 
-Open the [Preset library](../index.html#presets) to audition 5,022 animated artworks. Selecting a card runs the same layered composition in the audition monitor and leaves the live program playing. Use **Take live** when the audience should see the change.
+Open the [Preset library](../index.html#presets) to audition 15,022 animated artworks. Selecting a card runs the same layered composition in the audition monitor and leaves the live program playing. Use **Take live** when the audience should see the change.
 
 The **Engine** filter finds compositions that use a particular renderer, including mixed-engine pieces. Combine it with collection, motion, palette, or search.
 
@@ -14,17 +14,20 @@ Choose a discipline to narrow the collection list. Search matches the artwork na
 - **Kinetic studies** contains 30 individually authored pieces. Sixteen use editable physical or cellular simulations. Fourteen use separate shader programs, including a raymarched sculpture and a live spectrum display. [Kinetic Studies](kinetic-studies.md)
 - **Flow & form** contains 640 looks in five collections, each with its own rendering rule. Ink Currents carries dye through vortex pairs, shear layers, rising plumes and stirred basins. Feedback Halls folds each frame into the next to build corridors, spiral naves, mirrored transepts and irises. Lathe Forms raymarches turned vessels, twisted prisms, linked rings and metaball clusters. Resonant Knots draws 3D knots, roses and Lissajous loops whose points bulge with their own spectrum band. Cells & Grain computes procedural fields with no history: drifting Worley cells, simplex noise with contour lines, ridgelines that rise with the spectrum and a triangle mosaic. Every look is one editable ISF shader, so **Edit in workshop** shows its source and controls. Ink Currents and Feedback Halls keep a feedback history: use **Clear feedback history** in the workshop to start them fresh.
 - **Hive** contains 384 looks in three collections written for festival LED walls and wide strips. Hive Cells draws honeycombs: a hex tunnel, a strip of hex frames lit by the spectrum, a rippling dot lattice and cells that flash on the bass. Hive Swarm draws tube worms, bubbles blooming outward, rising particles and drifting embers. Hive Beams draws sweeping spot beams, scanner bars, colour washes and rows of dashes sliding past each other. Each look is one editable ISF shader with no history, so it fits any output size, including 3200x1080 strips.
-- **Trips** contains 896 looks in seven collections drawn from psychedelic film, light shows and posters, with eight louder palettes such as Day-glo, Black light and Fillmore. Every look is one editable ISF shader with no history, so it stays sharp at any size. Endless Scrolls are paintings that roll past and never repeat, Deep Zooms are worlds inside worlds, Liquid Light is a 1960s light show, Melting Posters are flat cartoons and op art, Inner Geometry draws closed-eye patterns, Hyperspace flies through tunnels and portals, and Living Canvas holds crawling brush strokes, chequered hills, twisting squares and heads that sprout from heads. **Place** moves through any of them by hand and **Travel speed** runs them forwards or backwards.
+- **Trips** contains 896 looks in seven collections drawn from psychedelic film, light shows and posters, with eight louder palettes such as Day-glo, Black light and Fillmore. Every look is one editable ISF shader with no history, so it stays sharp at any size.
   - **Endless Scrolls** is a painting that never ends or repeats: ink mountains in mist, a day-glo valley with a rainbow road, a woodblock sea and a reef garden. **Painted as it arrives** leaves bare paper at the edge, which is sketched, washed and coloured as it comes in.
   - **Deep Zooms** falls through worlds inside worlds: doorways, an eye in the pupil of every eye, a parting jungle and square windows wound into a spiral. **Spiral arms** winds any of them.
   - **Liquid Light** is an oil and dye light show: oil cells, combed marbling, ink drops that push each other aside and a boiling slide. **Press here** and **Press amount** squash the liquid at a point.
   - **Melting Posters** is flat colour and thick lines: dripping curtains, swelling bands, a wall of eyes that follow **Look here**, and a sea of holes.
   - **Inner Geometry** morphs between tunnels, spirals, honeycombs and cobwebs, grows a neon vine labyrinth, and draws a quasicrystal and a hyperbolic tiling.
   - **Hyperspace** flies through a star gate of streaked light, neon portals, jewelled halls and a tunnel of scales with watching eyes.
+  - **Living Canvas** is a painted night sky whose brush strokes crawl along the wind, chequered hills rolling past, squares twisting inside squares and heads that sprout from heads.
 
   To play a Trips look by hand, open it in the workshop. **Place** moves you through the piece, so with **Travel speed** at 0 you can scrub it back and forth. Travel speed also runs backwards, and turning it never makes the picture jump.
 
-The generated collections each combine four designed structures, eight palettes and four motion treatments. Each recipe also derives repeatable settings from its ID. Two looks with different colors can have different geometry, transform parameters or modulation. Drift, Orbit, Pulse and Surge have composition durations of 24, 18, 12 and 8 seconds. Stateful feedback and simulations evolve during playback.
+- **The Atlas** contains 10,000 looks in eighty collections, listed [below](#the-atlas).
+
+The first 32 generated collections each combine four designed structures, eight palettes and four motion treatments. Each recipe also derives repeatable settings from its ID. Two looks with different colors can have different geometry, transform parameters or modulation. Drift, Orbit, Pulse and Surge have composition durations of 24, 18, 12 and 8 seconds. Stateful feedback and simulations evolve during playback.
 
 ## Rehearse a two-look cue
 
@@ -68,10 +71,27 @@ Select a built-in show under **Start → Example shows**, or download a show and
 | Harmonic Loom | Plain weave, Bias twill, Radial braid, Fishbone cloth | Two sampled waveforms pull across a patterned warp and weft. Alternating overlaps give the crossing yarns depth. |
 | Spectral Traverse | Folded range, Fluted mesas, Terrace steps, River gorge | Successive ridgelines move in parallax as frequency peaks and the waveform cut a changing terrain silhouette. |
 
+## The Atlas
+
+| Discipline | Collections, 125 looks each |
+| --- | --- |
+| Sacred geometry | Flower of Life, Star Wheels, Girih Lines, Quasicrystal, Truchet Arcs, Turning Squares, Hexaflexagon, Yantra, Sierpinski, Lotus Mandala |
+| Liquid light | Marbled Paper, Oil on Water, Lava Lamp, Pool Caustics, Ink Plumes, Agate, Smoke Ribbons, Labyrinth Stripes, Soap Foam, Poured Paint |
+| Fractal journeys | Seahorse Valley, Julia Drift, Burning Ship, Newton Basins, Star Nest, Folded Boxes, Quartic Petals, Logistic Swallows, Circle Inversion, Winter Branches |
+| Optical illusions | Moiré Rings, Moiré Screens, Swollen Checks, Fraser Cord, Chevron March, Pond Interference, Hypnotic Spiral, Tumbling Blocks, Blinking Grid, Riley Waves |
+| Living forms | Dragon Scales, Plumage, Watching Eyes, Brain Coral, Petri Cells, Leaf Veins, Sunflower Heads, Jellyfish, Flower Meadow, Peacock Eyes |
+| Worlds & skies | Warp Stars, Nebula Veil, Night City, Mountain Layers, Circuit Board, Gyroid Slices, Crystal Facets, Orrery, Galaxy Arms, Storm Front |
+| Pattern & craft | Seigaiha, Tartan, Paisley, Houndstooth, Stepped Diamonds, Deco Fans, Celtic Braid, Lacework, Patchwork Quilt, Colour Blocks |
+| Light & signal | Disco Plasma, Laser Fans, Spectrum Rings, Singing Strings, Radial Equaliser, Data Rain, Tesla Arcs, Double Helix, Firefly Swarm, Pulse Grid |
+
+Each look joins three things: a subject, one of sixteen spaces that bend the picture (a tunnel, a kaleidoscope, a planet, an endless zoom, a hyperbolic disc) and one of sixteen finishes that paint it (ink, neon, stained glass, liquid chrome, cross stitch, light trails). No two looks share all three. The name says which they are, so you can search for them: try `tunnel neon` or `jellyfish glass`. The Atlas adds forty palettes to the original eight.
+
+In the workshop every Atlas look has the same seven controls: **Pattern size**, **Shape**, **Space amount**, **Finish detail**, **Audio lift**, **Glow** and **Travel speed**. The shader holds only the code that look uses, so it is short enough to read and change.
+
 ## Edit or move the artwork
 
 **Edit in workshop** opens a copy. Select a layer to edit its geometry, shader, flame transforms or simulation parameters, or open Animation to edit keyframes and audio routing. **Save to library** stores the edited scene in the current workspace. **Take live** sends the draft to the program.
 
-**Download artwork** exports one full composition with its layers, native settings, sources and automation. **Download all** provides the individual files in 25 collection folders. It does not yet include Flow & form or Hive; download those looks one at a time with **Download artwork**. Unzip the pack, open the workshop and use **Open artwork** to load a file. You can also load one through **Import preset** on the live stage. This adds a saved scene and takes it live. The files also work when the original favorite list or show file is unavailable. [Download the complete artwork pack](../factory-presets-v1.zip)
+**Download artwork** exports one full composition with its layers, native settings, sources and automation. **Download all** provides the individual files in 25 collection folders. It does not yet include Flow & form, Hive or the Atlas; download those looks one at a time with **Download artwork**. Unzip the pack, open the workshop and use **Open artwork** to load a file. You can also load one through **Import preset** on the live stage. This adds a saved scene and takes it live. The files also work when the original favorite list or show file is unavailable. [Download the complete artwork pack](../factory-presets-v1.zip)
 
 For examples of how VJs, theatre designers and media-server operators organize real installations, read the [projection and audiovisual app review](projection-app-review.md).
