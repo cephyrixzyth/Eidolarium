@@ -138,6 +138,13 @@ Then add `-e EIDOLARIUM_BROWSER_URL=http://127.0.0.1:9222` to Eidolarium (with h
 
 Leave `EIDOLARIUM_TLS` off and point a proxy such as Nginx Proxy Manager, Caddy, or Tailscale Serve at `http://SERVER:4863`, with WebSockets enabled. With sign-in on, raise the proxy's upload limit so video clips can reach the server: in Nginx Proxy Manager add `client_max_body_size 2048m;` under the host's **Advanced** tab. A proxy is the better choice when you have a real domain name, because its certificate is trusted everywhere without installing anything. You can also open the studio at localhost when Docker runs on your workstation.
 
+## When presets or effects do not draw
+
+The pictures are drawn by the browser you open the studio in, not by the server, so the server needs no graphics card. A yellow bar in the studio says what is wrong:
+
+- **No WebGL 2, or drawing without the graphics card.** In Chrome or Edge, open Settings, System, turn on "Use graphics acceleration when available" and restart the browser. If it is already on, restart the browser and update the graphics driver.
+- **Opened over plain http.** The browser then blocks the camera, microphone, MIDI, screen capture, stored video clips and depth effects on the graphics card. Use one of the HTTPS ways above.
+
 ## Browser security headers
 
 Every page tells the browser to run only Eidolarium's own scripts, never to guess file types, and not to let other sites show the studio inside a frame. The studio can still connect to stream, audio and Audiotheca addresses you type in. If you embed the studio in another site's page (an `iframe` in a dashboard, for example), it no longer appears there; open it in its own tab.
