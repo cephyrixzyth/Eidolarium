@@ -132,8 +132,22 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await panel.getByRole('button', { name: 'Delete Keys and controls being pressed' }).click();
 
     // Commands and a cue.
+    const red = async () => { const [r, g, b] = await at(0.88, 0.12); return r > 240 && g < 15 && b < 15; };
     await command({ type: 'overlay', index: 0, on: false });
-    await until(async () => { const [r, g, b] = await at(0.88, 0.12); return !(r > 240 && g < 15 && b < 15); }, 'the logo goes away');
+    await until(async () => !(await red()), 'the logo goes away');
+    // Thrown on with a key and over the API, it goes again by itself and stays off in the show.
+    await panel.getByRole('button', { name: 'Edit Logo or flyers' }).click();
+    await field('Comes in').selectOption('slam');
+    await field('Goes out').selectOption('melt');
+    await field('A hit shows it').fill('1.5');
+    await field('A hit shows it').press('Tab');
+    await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('Shift+KeyO');
+    await until(red, 'the key throws the logo');
+    await until(async () => !(await red()), 'and it goes again');
+    await command({ type: 'overlay', index: 0, hit: true });
+    await until(red, 'a command throws it too');
+    await until(async () => !(await red()), 'and it goes again');
     await command({ type: 'overlay', index: 1, field: 'awayScore', value: 7 });
     await panel.getByText('Away 7').waitFor();
     const show = await savedShow(p);

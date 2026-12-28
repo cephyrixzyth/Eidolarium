@@ -133,7 +133,7 @@ import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
 import { coverOfFile, createCoverArt } from './cover-art.js';
 import { STRUCTURE_KEYS } from './music-structure.js';
-import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
+import { createSongWatch, createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
 import { MAX_EVENTS, createMoves, mountMoves } from './control-moves.js';
 import { mountDeskControl } from './desk-control.js';
@@ -146,6 +146,8 @@ import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
 import { createNoteStore, createPressLog, midiPress } from './midi-notes.js';
 import { mountOverlays } from './overlays-ui.js';
+import { createHits, thrownBy } from './overlay-moves.js';
+import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
 import { mountGuests } from './guests-ui.js';
 import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
@@ -283,10 +285,12 @@ let nowPlayingUi = null;
 let surfaceUi = null;
 let studioApi = null; // what remote commands and the control surface may do
 const cueName = (c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
-const triggerWatch = createTriggerWatch();
+const triggerWatch = createTriggerWatch(),
+  hearSong = createSongWatch();
 // Audio threshold triggers (audio-triggers.js) acting on the show.
 function runAudioTriggers(audio, stamp) {
   triggersUi?.paint(stamp);
+  audio.song = hearSong(audio.level, stamp / 1000);
   for (const t of triggerWatch(state.audioTriggers, audio, stamp / 1000)) {
     triggersUi?.flash(t);
     runShowAction(t, 'Audio trigger');
@@ -300,6 +304,7 @@ function runShowAction(t, who) {
     } else if (t.action === 'clip') {
       if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
     } else if (t.action === 'stop-clips') clipPlayer.stopAll();
+    else if (t.action === 'look') local.newLook(state.fade);
     else if (t.action === 'cue' && state.cues[t.cue]) takeCue(t.cue);
   } catch (e) {
     notify(who + ': ' + e.message);
@@ -2806,6 +2811,7 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     } else if (send.kind === 'overlay') {
       const k = state.overlays.findIndex((o) => o.name.toLowerCase() === send.name.toLowerCase());
       if (k < 0) notify(where + 'there is no overlay called ' + send.name + '.');
+      else if (send.hit) throwOverlay(state.overlays[k]);
       else changeOverlay(k, { on: send.on });
     } else if (send.kind === 'picture') {
       const error = aiPictures.cue(send.name);
@@ -2836,6 +2842,7 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
 const notesPlayed = createNoteStore(),
   presses = createPressLog(),
   showsKeys = () => state.overlays.some((o) => o.on && o.kind === 'keys');
+const overlayHits = createHits();
 // The cover of the track, for its overlay and its colour theme (cover-art.js).
 const coverArt = createCoverArt({
   onChange(art) {
@@ -2926,6 +2933,13 @@ function mountAudience() {
 function changeOverlay(index, patch) {
   setOverlays(state.overlays.map((o, k) => (k === index ? { ...o, ...patch } : o)));
   overlaysUi?.render();
+}
+// An overlay thrown on for a moment, and burnt into the running MilkDrop preset if it asks for that.
+function throwOverlay(o) {
+  if (!o) return notify('Add a logo under Overlays first.');
+  overlayHits.throw(o.id, performance.now(), (o.stays ?? 2) + (o.fade ?? 0.4));
+  if (o.burns && o.images?.length) void burnPicture(o.images[0], o);
+  dirty = true;
 }
 function runCueSends(cue, index) {
   if (linked?.dark) return;
@@ -5285,6 +5299,11 @@ async function start() {
       textNext: () => textUi?.next(),
       textPrev: () => textUi?.prev(),
       textClear: () => textUi?.clear(),
+      logoHit: () => {
+        const thrown = thrownBy(state.overlays);
+        if (thrown.length) thrown.forEach(throwOverlay);
+        else throwOverlay(null);
+      },
       fxReset: () => {
         for (const [k, v] of Object.entries({ 'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1, 'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.vhs': 0, 'fx.scope': 'off', 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.dome': 'off' }))
           settings.set(k, v);
@@ -5345,7 +5364,7 @@ async function start() {
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
@@ -5361,6 +5380,7 @@ async function start() {
   });
   overlaysUi = mountOverlays({
     host: $('overlays-host'),
+    hit: (id) => throwOverlay(state.overlays.find((o) => o.id === id)),
     getOverlays: () => state.overlays,
     change: setOverlays,
     notify,
@@ -5997,9 +6017,10 @@ function mountConnections() {
     targets: PERF_TARGET,
     applyTarget: (t, value) => perf.applyTarget(t, value),
     showText: (text) => masterFx.setText(text),
-    overlay({ index, on, field, value }) {
+    overlay({ index, on, field, value, hit }) {
       if (!state.overlays[index]) return 'There is no overlay ' + (index + 1) + '.';
-      changeOverlay(index, field ? { [field]: value } : { on });
+      if (hit) throwOverlay(state.overlays[index]);
+      else changeOverlay(index, field ? { [field]: value } : { on });
       return '';
     },
     track: (track) => nowPlayingUi?.announce(track),

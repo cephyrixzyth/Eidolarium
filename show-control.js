@@ -12,7 +12,7 @@ export const SEND_KINDS = [
   ['projector', 'Projector command'],
   ['device', 'Command to another device'],
   ['obs', 'OBS Studio'],
-  ['overlay', 'Overlay on or off'],
+  ['overlay', 'Overlay on, off or hit'],
   ['mqtt', 'MQTT message'],
   ['picture', 'AI picture'],
 ];
@@ -66,8 +66,8 @@ export function cleanSend(raw) {
   }
   if (raw.kind === 'overlay') {
     const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-    if (!name) throw new Error('Type overlay, its name, and on or off.');
-    return { kind: 'overlay', name, on: raw.on !== false };
+    if (!name) throw new Error('Type overlay, its name, and on, off or hit.');
+    return { kind: 'overlay', name, on: raw.on !== false, ...(raw.hit === true && { hit: true }) };
   }
   if (raw.kind === 'picture') {
     const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -205,7 +205,7 @@ const round = (x) => Math.round(x * 100) / 100;
 //   projector Main: close shutter                (or all; on, standby, open shutter, input 31, light 60)
 //   device Switcher: Input 2                    (one of its commands by name, or the text to send)
 //   obs scene Main camera                       (or record start, stream stop, mute Mic, …; obs.js)
-//   overlay Sponsor logo on                     (or off)
+//   overlay Sponsor logo on                     (or off, or hit)
 //   picture Night city                          (an AI picture prompt, or off)
 //   mqtt home/lamp ON                           (topic, then the message)
 //   https://example.com/hook   or   POST https://example.com/hook
@@ -233,8 +233,8 @@ export function parseSendText(text) {
   if (named) return cleanSend({ kind: named[1].toLowerCase(), name: named[2], command: named[3] });
   const obs = /^obs\s+(.+)$/i.exec(t);
   if (obs) return cleanSend({ kind: 'obs', command: obs[1] });
-  const overlay = /^overlay\s+(.+?)\s+(on|off)$/i.exec(t);
-  if (overlay) return cleanSend({ kind: 'overlay', name: overlay[1], on: overlay[2].toLowerCase() === 'on' });
+  const overlay = /^overlay\s+(.+?)\s+(on|off|hit)$/i.exec(t);
+  if (overlay) return cleanSend({ kind: 'overlay', name: overlay[1], on: overlay[2].toLowerCase() !== 'off', hit: overlay[2].toLowerCase() === 'hit' });
   const picture = /^picture\s+(.+)$/i.exec(t);
   if (picture) return cleanSend({ kind: 'picture', name: picture[1] });
   const mqtt = /^mqtt\s+(\S+)(?:\s+(.*))?$/i.exec(t);
@@ -247,7 +247,7 @@ export function sendText(send) {
   if (send.kind === 'osc')
     return [send.address, send.args, send.host ? '@' + send.host + (send.port ? ':' + send.port : '') : ''].filter(Boolean).join(' ');
   if (send.kind === 'obs') return 'obs ' + send.command;
-  if (send.kind === 'overlay') return ['overlay', send.name, send.on ? 'on' : 'off'].join(' ');
+  if (send.kind === 'overlay') return ['overlay', send.name, send.hit ? 'hit' : send.on ? 'on' : 'off'].join(' ');
   if (send.kind === 'picture') return 'picture ' + send.name;
   if (send.kind === 'mqtt') return ['mqtt', send.topic, send.value].filter(Boolean).join(' ');
   if (send.kind === 'projector' || send.kind === 'device') return send.kind + ' ' + send.name + ': ' + send.command;
