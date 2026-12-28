@@ -304,6 +304,20 @@ The panel shows the playing time. Settings are saved with the show and apply at 
 
 Open **Text and lyrics** under the performance panel on the Live stage. Type a line and press Enter to show it, or paste lyrics with one line per row and step through them with **N** (next), **Shift N** (previous) and **H** (hide). Click a line in the list to jump to it. Typeface, size, colour, position, alignment, a dark band and the fade time are in *Settings › Text and lyrics overlay*.
 
+### Lyrics that follow the song
+
+Lyrics with times, as in an `.lrc` file, can show themselves. Get them in one of three ways:
+
+- **Find lyrics** looks up the track named in *Now playing*, or an *Artist - Title* typed in **Line to show**, at [LRCLIB](https://lrclib.net), a free library that needs no account. **Look up every new track on LRCLIB** does this whenever the track changes. Only the title and artist are sent.
+- **Open .lrc…** reads a file, or paste its text into the box. Files with a time for each word work too.
+- **Time the lines** gives your own words their times: start the song, press **Line ▶** (or **N**) as each line begins, then **Finish timing**. **Save .lrc** keeps the result as a file.
+
+Then choose what the **Lines follow**: the audio file that plays, this computer's media player (choose it under *Now playing* too), the cue list, or a stopwatch you start by hand. In a cue list with songs the time counts from the first cue of the song, so it also follows timecode and jumps. Players report their place more or less exactly, so **Shift** moves the words: a higher number shows them later. **Light up word by word** dims the words that are still to come; without word times the pace is an estimate.
+
+You can always take over: **Hide**, a line you click or a typed line stays until the next line is due. The stage display shows the line and the one after it, and text overlays can use `{lyric}` and `{nextlyric}`.
+
+Lyrics and their shift are kept per track in this browser, not in the show file, because most lyrics belong to someone. Showing them in public can need a licence.
+
 ## Live video sources
 
 In a Media layer with the **Live camera or screen** source, a menu above **Enable camera** lists the attached cameras plus **Screen, window or tab** and phones that send their camera through the [phone remote](control-bridge.md#phone-and-tablet-remote). Screen capture lets another app, a slide deck or a browser tab become a layer, the same idea as Hydra's screen source.

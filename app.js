@@ -2276,6 +2276,14 @@ function nextUp() {
   if (cueIndex >= 0 && !ended && flowEnd(true).kind === 'finish') return null;
   return forwardNavigation()?.current ?? null;
 }
+// Seconds into the song the running cue belongs to, or into the whole list when
+// no cue names a song. Null when nothing runs.
+function songClock() {
+  if (cueIndex < 0 || comeBack || ended) return null;
+  const { starts } = cueStarts(state.cues);
+  const song = songsOf(state.cues).find((s) => cueIndex >= s.start && cueIndex <= s.end);
+  return starts[cueIndex] - (song ? starts[song.start] : 0) + cueElapsed;
+}
 // What the stage display shows. Whole seconds, so it is sent once a second.
 function stageState() {
   const { starts } = cueStarts(state.cues);
@@ -2293,6 +2301,8 @@ function stageState() {
         ? runDelay(state.cues, runStart.index, cueIndex, cueElapsed, (performance.now() - runStart.at) / 1000)
         : null,
     message: stageMessage,
+    lyric: textUi?.lyric.now || '',
+    nextLyric: textUi?.lyric.next || '',
     rundown: state.cues.map((c, i) => ({
       name: cueTitle(i), song: c.song, notes: c.notes, starts: starts[i], seconds: cueSpan(state.cues, i), waits: c.advance === 'manual' || undefined,
     })),
@@ -2828,6 +2838,8 @@ const overlayData = () => ({
   title: nowPlayingUi?.track?.title || '',
   artist: nowPlayingUi?.track?.artist || '',
   album: nowPlayingUi?.track?.album || '',
+  lyric: textUi?.lyric.now || '',
+  nextlyric: textUi?.lyric.next || '',
   scene: sceneById(state.scene)?.name || '',
   cue: state.cues[cueIndex]?.label || '',
   show: $('show-name').value,
@@ -4669,6 +4681,7 @@ function animate(stamp) {
     runAudioTriggers(a, stamp);
     runLiveData(a, stamp);
     perf.hear(a);
+    textUi?.tick();
     followTempo(stamp, a);
     if ((state.playing || dirty) && local.shouldRender(stamp)) {
       // Freeze holds the last composite; blackout and the master look still apply to it.
@@ -4991,6 +5004,8 @@ async function start() {
     showText: (text) => masterFx?.setText(text),
     shownText: () => masterFx?.text || '',
     act: (action) => runShowAction(action, 'Now playing'),
+    onTrack: (track) => textUi?.newTrack(track),
+    onPlayer: (reading) => textUi?.playerRead(reading),
     notify,
   });
   surfaceUi = mountControlSurface({
@@ -5280,6 +5295,11 @@ async function start() {
   textUi = mountTextOverlay($('text-overlay-host'), {
     fx: masterFx,
     notify,
+    getTrack: () => nowPlayingUi?.track || null,
+    audioTime: () => signal.trackTime,
+    audioLength: () => signal.trackLength,
+    cueTime: songClock,
+    download: (name, text) => download(new Blob([text], { type: 'text/plain' }), name),
   });
   ltcInput = mountLtcInput($('cue-clock-state').parentElement, {
     receive: (clock) => showClock.receive(clock),
