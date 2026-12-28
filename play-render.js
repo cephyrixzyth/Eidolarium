@@ -134,6 +134,7 @@ export function createPlayRenderer({ onError = () => {} } = {}) {
     fine = true, // the graphics card keeps half floats
     shape = '',
     aspect = 1,
+    builtAt = -Infinity,
     edge = '',
     failed = false,
     bentFor = Infinity, // seconds since the last pull
@@ -160,19 +161,23 @@ export function createPlayRenderer({ onError = () => {} } = {}) {
     return { program, at: (key) => (at.has(key) || at.set(key, gl.getUniformLocation(program, key)), at.get(key)) };
   }
   function start() {
-    canvas ||= document.createElement('canvas');
-    if (!canvas.dataset.watched) {
-      canvas.dataset.watched = '1';
-      canvas.addEventListener('webglcontextlost', (e) => {
-        e.preventDefault(); // so that it may come back
+    // A new canvas each time: a context that the browser took to make room for
+    // another never comes back on its own. Not every frame, in case it is taken again.
+    if (performance.now() - builtAt < 500) return false;
+    builtAt = performance.now();
+    canvas = document.createElement('canvas');
+    canvas.addEventListener(
+      'webglcontextlost',
+      () => {
         gl = field = bend = programs = null;
         shape = '';
-      });
-    }
+      },
+      { once: true },
+    );
     gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
-    if (!gl) throw new Error('This browser has no WebGL 2.');
-    if (gl.isContextLost()) {
-      gl = null;
+    if (!gl) {
+      failed = true;
+      onError(new Error('This browser has no WebGL 2.'));
       return false;
     }
     fine = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));

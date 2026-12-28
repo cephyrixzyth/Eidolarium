@@ -548,6 +548,7 @@ export function createPerformance({
     save();
   });
   let bDeck = null,
+    bLost = -Infinity,
     bIdle = 0,
     autoXfade = null,
     warnedB = false;
@@ -632,6 +633,11 @@ export function createPerformance({
     }
     bIdle = now;
     if (bDeck && (bDeck.canvas.width !== program.width || bDeck.canvas.height !== program.height)) disposeB();
+    // The browser took its graphics away: build it again, at most once a second.
+    if (bDeck?.glOwner?.lost && now - bLost > 1000) {
+      bLost = now;
+      disposeB();
+    }
     if (!bDeck) {
       try {
         bDeck = makeDeck(store.sceneB, store.controlsB);
