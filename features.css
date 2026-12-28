@@ -1932,6 +1932,60 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+.guest-part {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  justify-items: start;
+}
+.guest-part > :is(.guest-items, .guest-result) {
+  width: 100%;
+}
+.guest-part h3 {
+  margin: 0;
+}
+.guest-vote > :first-child,
+.guest-vote > .seq-tools {
+  flex-basis: 100%;
+}
+.guest-choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-basis: 100%;
+}
+.guest-choice input {
+  flex: 1;
+  min-width: 0;
+}
+.guest-result > div {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.guest-result meter {
+  width: 40%;
+}
+.guest-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+.guest-item {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.guest-item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 0.4rem;
+}
+.guest-item p {
+  margin: 0;
+}
 .overlay-edit .overlay-text {
   width: 320px;
   max-width: 100%;

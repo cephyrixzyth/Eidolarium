@@ -144,6 +144,8 @@ import { mountObs } from './obs-ui.js';
 import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
 import { mountOverlays } from './overlays-ui.js';
+import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
+import { mountGuests } from './guests-ui.js';
 import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
 import { mountLivePaint } from './live-paint-ui.js';
 import { createOutputLists, mountOutputLists, validateOutputLists } from './output-lists.js';
@@ -248,6 +250,7 @@ const state = {
   sequencer: validateSequencer(null),
   moves: [],
   overlays: [],
+  vote: validateVote(null),
   outputLists: [],
   livePaint: validateLivePaint(null),
   mediaCredits: [],
@@ -915,7 +918,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, guests, guestsUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -1131,6 +1134,7 @@ function showObject() {
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
+    ...(usesVote(state.vote) && { vote: state.vote }),
     ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
     ...(state.outputLists.length && { outputLists: state.outputLists }),
     ...(usesAiPictures(state.aiPictures) && { aiPictures: state.aiPictures }),
@@ -2845,6 +2849,64 @@ function setOverlays(next) {
   dirty = true;
   changed();
 }
+// ── The audience: votes, and what guests send (guests.js) ──
+function doDeed(does) {
+  const deed = readDeed(does);
+  if (!deed) return '';
+  if (deed.kind === 'cue') {
+    if (!state.cues[deed.index]) return 'There is no cue ' + (deed.index + 1) + '.';
+    if (!state.playing) togglePlay();
+    takeCue(deed.index);
+  } else if (deed.kind === 'song') return takeSong(deed.index) ? '' : 'There is no song ' + (deed.index + 1) + '.';
+  else if (deed.kind === 'column') clipPlayer.triggerColumn(state.clipGrid, deed.index);
+  else if (deed.kind === 'text') masterFx.setText(deed.name);
+  else {
+    const scene = catalog().find((s) => s.name.toLowerCase() === deed.name.toLowerCase());
+    if (!scene) return 'There is no scene called ' + deed.name + '.';
+    stopSequence();
+    selectScene(scene, DEFAULTS, state.fade);
+  }
+  return '';
+}
+function mountAudience() {
+  let again = 0;
+  guests = createGuests({
+    bridge,
+    onState(next) {
+      liveData.receive({ 'cheer:': next.cheer });
+      if (next.poll?.open) clearTimeout(again);
+      dirty = true;
+      guestsUi?.render();
+    },
+    onEnd(poll) {
+      const k = winner(poll.counts),
+        { choices, act, repeat } = state.vote;
+      if (k >= 0) {
+        const choice = choices.find((c) => c.label === poll.options[k]);
+        const error = act && choice && !linked?.dark ? doDeed(choice.does) : '';
+        notify('The audience chose ' + poll.options[k] + '.' + (error ? ' ' + error : ''));
+      }
+      if (repeat) again = setTimeout(() => state.vote.repeat && guests.state?.poll?.id === poll.id && guestsUi.begin(), 10_000);
+    },
+  });
+  guestsUi = mountGuests({
+    host: $('guests-host'),
+    guests,
+    getVote: () => state.vote,
+    change(next) {
+      state.vote = next;
+      changed();
+    },
+    suggest: (what) =>
+      what === 'songs' ? songsOf(state.cues).slice(0, 8).map((s, i) => ({ label: s.name, does: 'song ' + (i + 1) })) : cueChoices(state.cues.map((_, i) => cueTitle(i)), cueIndex + 1),
+    openSettings: () => openSetting({ key: 'guests.enabled', label: 'Guest' }),
+    info: () => bridge.status().info?.guests,
+    enabled: () => settings.get('guests.enabled'),
+    notify,
+  });
+  bridge.subscribe(() => guestsUi.render());
+  settings.subscribe((keys) => keys.some((k) => k.startsWith('guests.')) && guestsUi.render());
+}
 function changeOverlay(index, patch) {
   setOverlays(state.overlays.map((o, k) => (k === index ? { ...o, ...patch } : o)));
   overlaysUi?.render();
@@ -3703,6 +3765,7 @@ function applyShow(show) {
     sequencer: show.sequencer || validateSequencer(null),
     moves: show.moves || [],
     overlays: show.overlays || [],
+    vote: show.vote || validateVote(null),
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
     mediaCredits: show.mediaCredits || [],
@@ -3724,6 +3787,7 @@ function applyShow(show) {
   controlMoves.halt();
   movesUi?.render();
   overlaysUi?.render();
+  guestsUi?.renderVote();
   syncOutputLists();
   livePaint.clear();
   livePaintUi?.sync();
@@ -3785,6 +3849,7 @@ const SHARED_PARTS = {
   sequencer: () => seqUi?.render(),
   moves: () => movesUi?.render(),
   overlays: () => overlaysUi?.render(),
+  vote: () => guestsUi?.renderVote(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
   mediaCredits: () => creditsUi?.render(),
@@ -5250,7 +5315,7 @@ async function start() {
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
@@ -5269,7 +5334,10 @@ async function start() {
     getOverlays: () => state.overlays,
     change: setOverlays,
     notify,
-    links: () => (bridge?.status().info?.remote?.enabled ? bridge.status().info.remote.addresses.slice(0, 2) : []),
+    links() {
+      const info = bridge?.status().info;
+      return [...(info?.guests?.addresses || []), ...(info?.remote?.enabled ? info.remote.addresses : [])].slice(0, 4);
+    },
   });
   dataUi = mountLiveData({
     host: $('data-host'),
@@ -5998,6 +6066,7 @@ function mountConnections() {
     getState: bridgeState,
     onCommand: runBridgeCommand,
     onData: (values) => liveData.receive(values),
+    onGuests: (next) => guests.receive(next),
     watch: () => watchList(state.dataSources),
     onDesk: (msg) => deskControl?.receive(msg),
     onAsk(question) {
@@ -6009,6 +6078,7 @@ function mountConnections() {
     onTempo: receiveExternalTempo,
     onTimecode: (msg) => showClock.receive(clockFromArtnet(msg)),
   });
+  mountAudience();
   // Clips that were being made before the page was reloaded.
   const stopWaiting = bridge.subscribe(({ available }) => {
     if (!available) return;

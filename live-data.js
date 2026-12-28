@@ -19,6 +19,7 @@ export const DATA_KINDS = [
   ['camera', 'What the camera sees'],
   ['speech', 'What is said (captions)'],
   ['script', 'Set by a script'],
+  ['cheer', 'Cheering of the audience'],
 ];
 export const WEATHER = [
   ['temperature_2m', 'Temperature, °C', -10, 35],
@@ -56,6 +57,7 @@ export function defaultSource(kind, taken = []) {
   if (kind === 'sun') Object.assign(s, { min: 0, max: 60 });
   if (kind === 'camera') Object.assign(s, { see: SEES[0][0], min: SEES[0][2], max: SEES[0][3] });
   if (kind === 'clock') Object.assign(s, { min: 0, max: 24 });
+  if (kind === 'cheer') Object.assign(s, { min: 0, max: 40, smooth: 0.5 });
   return validateSources([s])[0];
 }
 
@@ -238,8 +240,8 @@ export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (..
         if (value !== undefined) arrive(s, value);
         else if (e.raw === undefined) e.number = null;
         e.error = from.problem(s);
-      } else if (s.kind === 'mqtt' || s.kind === 'osc') {
-        const got = heard.get(s.kind + ':' + (s.kind === 'mqtt' ? s.topic : s.address));
+      } else if (s.kind === 'mqtt' || s.kind === 'osc' || s.kind === 'cheer') {
+        const got = heard.get(s.kind + ':' + (s.kind === 'mqtt' ? s.topic : s.kind === 'osc' ? s.address : ''));
         if (got && got[1] !== e.heard) {
           e.heard = got[1];
           let value = got[0];
@@ -401,7 +403,7 @@ export function mountLiveData({ host, live, getSources, change, notify = () => {
     for (const [name, r] of rows) {
       const e = live.get(name);
       const b = bridgeStatus();
-      const wait = r.kind === 'mqtt' ? (b.mqtt === 'connected' ? 'Waiting for a message' : b.error || 'Set the broker in Settings, Live data (MQTT)') : r.kind === 'osc' ? 'Waiting for a message. OSC input must be on in Settings.' : r.kind === 'script' ? "Waiting for put('" + name + "', …) in a script" : 'Waiting';
+      const wait = r.kind === 'mqtt' ? (b.mqtt === 'connected' ? 'Waiting for a message' : b.error || 'Set the broker in Settings, Live data (MQTT)') : r.kind === 'osc' ? 'Waiting for a message. OSC input must be on in Settings.' : r.kind === 'cheer' ? 'Waiting for a cheer. Turn it on under Settings, Guest page.' : r.kind === 'script' ? "Waiting for put('" + name + "', …) in a script" : 'Waiting';
       const words = e?.error || (e?.raw === undefined ? wait : asText(r.kind === 'clock' ? Math.floor(e.number) + ':' + String(Math.floor((e.number % 1) * 60)).padStart(2, '0') : e.raw));
       if (r.value.textContent !== words) r.value.textContent = r.value.title = words;
       r.meter.value = e?.unit || 0;

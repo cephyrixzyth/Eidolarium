@@ -26,6 +26,8 @@ Those services have their own privacy terms. None of them is used until you turn
 
 Phone remotes, projector computers, lights, OSC and NDI use your local network when you turn them on. The phone remote asks for a PIN.
 
+The guest page, when you turn it on, is open to everyone on that network without a PIN. The photos, messages, names and song wishes guests send are kept in the `guests` folder on your computer until you delete them. Votes are counted with a random number that each phone makes for itself. The numbers and network addresses are kept in memory only, to stop repeated votes.
+
 ## Links to a plan
 
 If you make a link to a plan for a client, the plan is stored on your own server and anyone with the link can see it until the link ends or you switch it off. The server counts how often it was opened and when last, and keeps no address of who looked.

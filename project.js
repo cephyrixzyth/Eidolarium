@@ -12,6 +12,7 @@ import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
 import { validateMoves } from './control-moves.js';
 import { validateOverlays } from './overlays.js';
+import { validateVote } from './guests.js';
 import { validateLivePaint } from './live-paint.js';
 import { validateOutputLists } from './output-lists.js';
 import { validateAiPictures } from './ai-pictures.js';
@@ -139,6 +140,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
   const sequencer = validateSequencer(data.sequencer);
   const moves = validateMoves(data.moves);
   const overlays = validateOverlays(data.overlays);
+  const vote = validateVote(data.vote);
   const outputLists = validateOutputLists(data.outputLists);
   const livePaint = { ...validateLivePaint(data.livePaint), armed: false };
   const aiPictures = validateAiPictures(data.aiPictures);
@@ -196,6 +198,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
     sequencer,
     moves,
     overlays,
+    vote,
     outputLists,
     livePaint,
     mediaCredits,
