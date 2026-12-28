@@ -45,7 +45,7 @@ Without sign-in, anyone on the network who knows the PIN can run the show. Eight
 
 Any screen on the network can show the performers or the crew where the show is. Turn on **Phone and tablet remote**, then open the address under **Cue list › Stage display** (the remote's address with `stage.html` at the end) and enter the same PIN. A device that already runs the phone remote is signed in.
 
-The big view has the running cue, its remaining time, its notes, the next cue with its notes, and a clock. **Rundown** lists every cue with its start time and length, marks the running one and says how late or early the show is against the plan. The remaining time turns red for the last ten seconds, and a cue that waits for Go says so. A message typed on the Cue list, or sent to `/eidolarium/stage` over OSC, appears across the top until you take it down. The page only reads: nothing on it can change the show.
+The big view has the running cue, its remaining time, its notes, the next cue with its notes, and a clock. While [lyrics](performing.md#text-and-lyrics) are used it also has the line that is sung and the one after it. **Rundown** lists every cue with its start time and length, marks the running one and says how late or early the show is against the plan. The remaining time turns red for the last ten seconds, and a cue that waits for Go says so. A message typed on the Cue list, or sent to `/eidolarium/stage` over OSC, appears across the top until you take it down. The page only reads: nothing on it can change the show.
 
 ## Cues and clips on a lighting desk (CITP)
 
