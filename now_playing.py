@@ -48,7 +48,12 @@ while ($true) {
       $s = $manager.GetCurrentSession()
       if ($s) {
         $m = Await ($s.TryGetMediaPropertiesAsync()) $mediaType
-        Say @{ title = $m.Title; artist = $m.Artist; album = $m.AlbumTitle; app = $s.SourceAppUserModelId; playing = ($s.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing') }
+        $t = $s.GetTimelineProperties()
+        $on = $s.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing'
+        $length = ($t.EndTime - $t.StartTime).TotalSeconds
+        # Players report their place now and then; it has moved on since.
+        $at = if ($length -gt 0) { ($t.Position - $t.StartTime).TotalSeconds + $(if ($on) { ([DateTimeOffset]::Now - $t.LastUpdatedTime).TotalSeconds } else { 0 }) } else { $null }
+        Say @{ position = $at; duration = $length; title = $m.Title; artist = $m.Artist; album = $m.AlbumTitle; app = $s.SourceAppUserModelId; playing = $on }
       } else { Say @{ playing = $false } }
     }
   } catch { Say @{ error = $_.Exception.Message } }
@@ -61,7 +66,7 @@ on ask(appName)
   if application appName is running then
     using terms from application "Music"
       tell application appName
-        if player state is playing then return (name of current track) & linefeed & (artist of current track) & linefeed & (album of current track) & linefeed & appName
+        if player state is playing then return (name of current track) & linefeed & (artist of current track) & linefeed & (album of current track) & linefeed & appName & linefeed & (player position as text) & linefeed & (duration of current track as text)
       end tell
     end using terms from
   end if
@@ -84,18 +89,31 @@ def clean(raw):
         value = raw.get(key)
         if isinstance(value, str) and value.strip():
             out[key] = "".join(ch if ch.isprintable() else " " for ch in value).strip()[:MAX_TEXT]
+    for key in ("position", "duration"):
+        value = raw.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < 360000:
+            out[key] = round(float(value), 3)
     return out
+
+
+def number(text, scale=1.0):
+    """Seconds from a player's text (macOS may write a decimal comma), or None."""
+    try:
+        return float(text.replace(",", ".")) * scale
+    except ValueError:
+        return None
 
 
 def read_playerctl(run=subprocess.run):
     """The first MPRIS player that is playing, or else one that is paused."""
     command = ["playerctl", "--all-players", "metadata", "--format",
-               "{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{playerName}}"]
+               "{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{playerName}}\t{{position}}\t{{mpris:length}}"]
     done = run(command, capture_output=True, text=True, timeout=5)
     best = {"playing": False}
     for line in done.stdout.splitlines():
-        parts = (line.split("\t") + [""] * 5)[:5]
-        item = {"playing": parts[0] == "Playing", "title": parts[1], "artist": parts[2], "album": parts[3], "app": parts[4]}
+        parts = (line.split("\t") + [""] * 7)[:7]
+        item = {"playing": parts[0] == "Playing", "title": parts[1], "artist": parts[2], "album": parts[3], "app": parts[4],
+                "position": number(parts[5], 1e-6), "duration": number(parts[6], 1e-6)}
         if item["playing"]:
             return item
         if item["title"] and "title" not in best:
@@ -107,8 +125,10 @@ def read_mac(run=subprocess.run):
     done = run(["osascript", "-e", MAC_SCRIPT], capture_output=True, text=True, timeout=5)
     if done.returncode:
         return {"error": "macOS did not allow reading the player: " + done.stderr.strip()}
-    parts = (done.stdout.rstrip("\n").split("\n") + [""] * 4)[:4]
-    return {"playing": bool(parts[0]), "title": parts[0], "artist": parts[1], "album": parts[2], "app": parts[3]}
+    parts = (done.stdout.rstrip("\n").split("\n") + [""] * 6)[:6]
+    # Music gives the length in seconds, Spotify in milliseconds.
+    return {"playing": bool(parts[0]), "title": parts[0], "artist": parts[1], "album": parts[2], "app": parts[3],
+            "position": number(parts[4]), "duration": number(parts[5], 0.001 if parts[3] == "Spotify" else 1.0)}
 
 
 class NowPlaying:
@@ -126,6 +146,7 @@ class NowPlaying:
         self.key = None
         self.asked = 0.0
         self.latest = {"playing": False}
+        self.read_at = 0.0
         self.process = None
         self.closed = False
 
@@ -157,7 +178,11 @@ class NowPlaying:
                 self.key = app
                 self.latest = {"playing": False}
                 threading.Thread(target=self.follow, args=(app,), daemon=True).start()
-            return dict(self.latest)
+            out = dict(self.latest)
+            if "position" in out:
+                # How long ago the player was at that place.
+                out["age"] = round(time.monotonic() - self.read_at, 3)
+            return out
 
     def wanted(self, app):
         return not self.closed and self.key == app and time.monotonic() - self.asked < self.idle
@@ -166,6 +191,7 @@ class NowPlaying:
         with self.lock:
             if self.key == app:
                 self.latest = clean(raw)
+                self.read_at = time.monotonic()
 
     def follow(self, app):
         try:
