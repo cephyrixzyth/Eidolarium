@@ -57,6 +57,8 @@ Paste or import code from Shadertoy, GLSL Sandbox, The Book of Shaders or Bonzom
 
 The WebGL 2 renderer supports five full-resolution passes, including the final output pass, up to 24 inputs, and up to twelve sampled textures. A named TARGET creates a pair of RGBA8 textures. PERSISTENT retains the prior frame. Later passes see the output of completed passes in the current frame. Non-persistent targets clear on the next frame. The live shader buffer is bounded to approximately 1280 × 720 pixels. Offline stills and frame sequences evaluate the shader at the requested composition size.
 
+Two marks on an input are Eidolarium's own. `"SPEED": true` on a float gives the shader the distance travelled so far as `<name>Time`, so turning the speed never makes the picture jump. `"SPLIT": true` on a long compiles the shader once for each value in use: a shader that draws several different pictures then starts much sooner in Chrome and Edge on Windows. While another value compiles, the picture before it stays on screen.
+
 The supported ISF inputs are float, long, bool, color, point2D, one lower-stack image, audio and audioFFT. Audio inputs read from the stage's selected signal. The shader receives TIME, TIMEDELTA, FRAMEINDEX, PASSINDEX, RENDERSIZE, DATE and isf_FragNormCoord. The studio also supplies eidolariumAudio (bass, mid, treble, level) and eidolariumControls (intensity, scale, motion, hue). Use IMG_NORM_PIXEL, IMG_THIS_NORM_PIXEL, IMG_PIXEL or IMG_SIZE for texture reads. Per-pass size expressions, floating-point targets, imported external textures and alternate vertex shaders fall outside this implementation. [ISF specification](https://docs.isf.video/ref_json)
 
 ## Evolve a reaction-diffusion surface
