@@ -42,8 +42,11 @@ async function measure({ job, size, frames, sheet }) {
     }
     return batches.sort((a, b) => a - b)[2];
   };
-  const picture = (canvas) => {
+  // Always the moment 2 s, so pictures from two computers can be compared.
+  const picture = (canvas, draw) => {
     if (!sheet) return null;
+    canvas.getContext('2d').clearRect(0, 0, W, H);
+    draw(2);
     const small = document.createElement('canvas');
     small.width = 960;
     small.height = 540;
@@ -76,7 +79,7 @@ async function measure({ job, size, frames, sheet }) {
       draw(1);
       finish(stage);
       const first = performance.now() - start;
-      rows.push({ name: type, first, each: time(draw, stage), picture: picture(stage) });
+      rows.push({ name: type, first, each: time(draw, stage), picture: picture(stage, draw) });
     }
     return { rows, renderer: rendererName() };
   }
@@ -100,7 +103,7 @@ async function measure({ job, size, frames, sheet }) {
     draw(1);
     finish(canvas);
     const first = performance.now() - start;
-    rows.push({ name: bank.forms[(index / 8) % 4], first, each: time(draw, canvas), picture: index < 32 ? picture(canvas) : null });
+    rows.push({ name: bank.forms[(index / 8) % 4], first, each: time(draw, canvas), picture: index < 32 ? picture(canvas, draw) : null });
     player.dispose();
   }
   return { rows, renderer: rendererName() };
