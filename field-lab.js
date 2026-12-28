@@ -9,7 +9,7 @@ import {
   validateOptions,
   withMotion,
 } from './lab-form.js';
-import { fieldGpu } from './field-shader.js';
+import { fieldGpu, fieldVariant } from './field-shader.js';
 import { fieldCpu } from './field-cpu.js';
 import { compileFormula } from './field-formula.js';
 import { fieldNames, operationNames, objectEditor, validateObjects } from './field-objects.js';
@@ -252,6 +252,7 @@ function createPlayer(canvas, settings) {
     backend = fieldCpu(surface);
     lastKey = '';
   }
+  const variant = () => fieldVariant(choices.shape.indexOf(state.shape), composition.operands, compileFormula(state.formula));
   const lost = (e) => {
     e.preventDefault();
     software();
@@ -260,7 +261,7 @@ function createPlayer(canvas, settings) {
     surface = document.createElement('canvas');
     glSurface = surface;
     try {
-      gpu = fieldGpu(surface, compileFormula(state.formula));
+      gpu = fieldGpu(surface, variant());
     } catch {
       gpu = null;
     }
@@ -279,11 +280,10 @@ function createPlayer(canvas, settings) {
       return gpu ? 'webgl' : 'cpu';
     },
     setSettings(next) {
-      const updated = validate(next),
-        changed = updated.formula !== state.formula;
-      state = updated;
+      const before = variant().key;
+      state = validate(next);
       composition = compositionFor(state);
-      if (changed) {
+      if (variant().key !== before) {
         release();
         initialize();
       }

@@ -14,7 +14,7 @@ const TURN_ON =
   'In Chrome or Edge, open Settings, System, turn on "Use graphics acceleration when available" and restart the browser. ' +
   'If it is already on, restart the browser and update the graphics driver.';
 export const MESSAGES = {
-  missing: 'This browser is not letting the studio use the graphics card (no WebGL 2), so most presets and effects cannot be drawn. ' + TURN_ON,
+  missing: 'This browser is not letting the studio use the graphics card (no WebGL 2), so most presets and effects cannot be drawn. If they worked before, reload this page first. ' + TURN_ON,
   software: 'This browser is drawing without the graphics card, so presets and effects run slowly or stall. ' + TURN_ON,
   insecure:
     'This page was opened over plain http. The browser then blocks the camera, microphone, MIDI, screen capture, stored video clips and depth effects on the graphics card. ' +
