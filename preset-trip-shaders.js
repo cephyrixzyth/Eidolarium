@@ -701,7 +701,7 @@ export const liquid = trip(
 vec2 h22(vec2 p){return vec2(h2(p),h2(p+17.7));}
 // Nearest and second nearest cell centre; z identifies the cell.
 vec3 cells(vec2 p,float t){
-  vec2 i=floor(p),f=fract(p);float a=9.0,b=9.0,id=0.0;
+  vec2 i=floor(p),f=fract(p);float a=9.1,b=9.1,id=0.1;
   for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
     vec2 g=vec2(x,y),o=h22(i+g);
     float w=0.34*h2(i+g+5.0);
@@ -828,7 +828,7 @@ vec3 boil(vec2 p,float bass){
   for(int k=ZERO;k<4;k++){
     float f=2.2*pow(1.9,float(k));
     vec2 b=q*f+float(k)*5.1+vec2(0.0,-t*0.10*float(k));
-    vec2 i=floor(b);float dd=9.0,rr=0.0,wh=0.0;
+    vec2 i=floor(b);float dd=9.1,rr=0.1,wh=0.1;
     for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
       vec2 c=i+vec2(x,y),o=h22(c);
       // Every bubble swells, pops and starts again somewhere else.
@@ -1482,7 +1482,8 @@ vec3 starry(vec2 p,float bass){
   vec3 col=mix(bodyInk.rgb,ground.rgb,0.4);
   for(float k=START;k<3.0;k+=1.0){
     float s=k<0.5?0.075:k<1.5?0.05:0.032;
-    vec2 g=p/s+k*5.7,i=floor(g);float best=-1.0;vec2 from=vec2(0.0),mark=vec2(0.0);
+    // Not whole numbers to start from: Direct3D then takes the variable for whole and fract() of it is 0.
+    vec2 g=p/s+k*5.7,i=floor(g);float best=-0.5;vec2 from=p,mark=vec2(0.1);
     vec2 dir=wind(p,bass).xy;
     for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
       vec2 n=i+vec2(x,y);float h=h2(n+k*13.0);
@@ -1493,7 +1494,9 @@ vec3 starry(vec2 p,float bass){
       d.y+=0.12*twist*d.x*d.x*(h-0.5);
       float body=1.0-length(d/vec2(1.05,0.30));
       body*=smoothstep(0.0,0.15,at)*smoothstep(1.0,0.85,at);
-      if(body+0.35*(noise(vec2(d.x*1.5+h*30.0,d.y*15.0))-0.6)>0.0&&h>best){best=h;from=(c-k*5.7)*s;mark=vec2(d.y,body);}
+      // 0.001*g for the same reason: without it Direct3D leaves specks along the strokes.
+      float rough=noise(vec2(d.x*1.5+h*30.0,d.y*15.0)+0.001*g);
+      if(body+0.35*(rough-0.6)>0.0&&h>best){best=h;from=(c-k*5.7)*s;mark=vec2(d.y,body);}
     }
     if(best>=0.0){
       vec3 paint=night(from,wind(from,bass));
