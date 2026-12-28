@@ -823,6 +823,7 @@ class Hub:
         self.closed = False
         self.tempo = None
         self.tempo_version = 0
+        self.told_track = None
         self.tempo_sync = TempoSync(self.set_tempo_report)
         self.video = VideoOut()
         self.stream_out = stream_out.StreamOut()
@@ -844,6 +845,12 @@ class Hub:
             self.tempo = report
             self.tempo_version += 1
             self.cond.notify_all()
+        # What the followed player plays goes to Now playing, once for each track.
+        track = report.get("track") or {}
+        name = (track.get("title") or "", track.get("artist") or "")
+        if name[0] and name != self.told_track:
+            self.told_track = name
+            self.push(dict({"album": ""}, **track, type="track"), report["source"])
 
     @property
     def leader(self):
@@ -1189,10 +1196,11 @@ class Hub:
                     self.open_rgb.close()
         sync = cfg.get("sync")
         if isinstance(sync, dict):
-            changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0)
+            changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0, sync.get("titles") is True)
             if changed:
                 with self.cond:
                     self.tempo = None
+                    self.told_track = None
         video = cfg.get("video")
         if isinstance(video, dict):
             self.video.configure(video)

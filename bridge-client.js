@@ -32,6 +32,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     sync: {
       mode: ['link', 'djlink', 'stagelinq'].includes(v['tempo.source']) ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
+      titles: !!v['tempo.djTitles'],
     },
     studios: { role: v['studios.role'] || 'off', addresses: v['studios.addresses'] || '', pin: v['studios.pin'] || '' },
     machine: { role: v['machine.role'] || 'off', address: v['machine.address'] || '', pin: v['machine.pin'] || '' },
