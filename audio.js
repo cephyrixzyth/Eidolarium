@@ -551,6 +551,13 @@ export function createInput(player, onEnded) {
     get mode() {
       return mode;
     },
+    // Seconds into the audio file that plays, or null for any other input.
+    get trackTime() {
+      return mode === 'track' ? player.currentTime : null;
+    },
+    get trackLength() {
+      return mode === 'track' && Number.isFinite(player.duration) ? player.duration : 0;
+    },
     dispose() {
       set('off');
       context?.close();
