@@ -286,13 +286,14 @@ const craft = [
     if(s.x*1.2>s.y){float m=l.x+s.x*cut;if(q.x<m)s.x*=cut;else{l.x=m;s.x*=1.0-cut;}}else{float m=l.y+s.y*cut;if(q.y<m)s.y*=cut;else{l.y=m;s.y*=1.0-cut;}}}
   vec2 e=min(q-l,l+s-q);float id=h1(l*31.0+o);return vec2(min(e.x,e.y)<0.012?0.0:0.25+0.75*id,fract(id*5.0));`),
 ];
+// The ones that follow the sound also move gently by themselves, so silence is not a black screen.
 const light = [
   f('disco-plasma', 'Disco Plasma', 'Plasma', 'The classic demo-scene plasma, slow and thick.', ['plasma', 'retro', 'demoscene'], [2.0, 4.5], `
   float s=sin(p.x*1.7+t)+sin(p.y*2.1-t*0.8)+sin((p.x+p.y)*1.3+t*0.6)+sin(length(p+vec2(sin(t*0.3),cos(t*0.4))*1.5)*(2.0+3.0*shape)-t);
   return vec2(0.5+0.5*sin(s*1.6),0.5+0.125*s);`),
   f('laser-fans', 'Laser Fans', 'Laser Fan', 'Beams swept from fixtures above and below the stage.', ['light', 'laser', 'beams'], [1.0, 1.7], `
   float v=0.0,id=0.0;for(int k=0;k<5;k++){float fk=float(k);vec2 o=vec2((fk-2.0)*0.75,mod(fk,2.0)*2.2-1.1);vec2 u=p-o;float a=atan(u.x,-u.y*sign(o.y+0.01)*-1.0)+0.6*sin(t*0.6+fk*1.7);float n=9.0+floor(shape*10.0);float b=abs(fract(a*n/3.14159)-0.5)*2.0;
-    float w=pow(b,14.0)*exp(-0.35*length(u))*(0.5+0.8*energy(0.08+0.15*fk));if(w>v)id=fk/5.0;v=max(v,w)+0.25*w;}
+    float w=pow(b,14.0)*exp(-0.35*length(u))*(0.5+0.8*max(energy(0.08+0.15*fk),0.4+0.3*sin(t*0.9+fk*1.3)));if(w>v)id=fk/5.0;v=max(v,w)+0.25*w;}
   return vec2(clamp(v,0.0,1.0),id);`),
   f('spectrum-rings', 'Spectrum Rings', 'Spectrum Ring', 'Rings whose thickness is the music, low notes inside.', ['audio', 'spectrum', 'rings'], [1.8, 3.2], `
   float r=length(p)*4.0,k=floor(r),e=energy(fract(k*0.09+0.02));float a=atan(p.y,p.x)+t*0.2*(mod(k,2.0)*2.0-1.0);float cut=smoothstep(-0.2,0.2,sin(a*(2.0+mod(k,5.0)))+1.4*shape-0.3);
@@ -302,7 +303,7 @@ const light = [
     float w=exp(-abs(p.y-y)*30.0);if(w>v){v=w;id=fract(k*0.13);}}
   return vec2(v,id);`),
   f('radial-equaliser', 'Radial Equaliser', 'Equaliser', 'Bars of light standing round a circle.', ['audio', 'spectrum', 'bars'], [1.5, 2.6], `
-  float r=length(p),n=48.0+24.0*floor(shape*2.9),a=fract(atan(p.y,p.x)/TAU+t*0.02)*n;float k=floor(a),u=abs(k/n*2.0-1.0),e=energy(u*0.85);float R=0.34+0.05*sin(t);
+  float r=length(p),n=48.0+24.0*floor(shape*2.9),a=fract(atan(p.y,p.x)/TAU+t*0.02)*n;float k=floor(a),u=abs(k/n*2.0-1.0),e=max(energy(u*0.85),0.32+0.2*sin(u*12.0-t*1.5));float R=0.34+0.05*sin(t);
   float bar=step(abs(fract(a)-0.5),0.34)*step(R,r)*step(r,R+0.75*e)*(0.45+0.55*step(0.25,fract(r*18.0)));float in_=step(R-0.28*e,r)*step(r,R-0.02)*step(abs(fract(a)-0.5),0.2);return vec2(max(bar,in_*0.6),fract(u+0.3*r));`),
   f('data-rain', 'Data Rain', 'Data Rain', 'Columns of falling signs with bright heads.', ['technology', 'rain', 'code'], [3.0, 6.0], `
   vec2 q=vec2(p.x*2.2,p.y*1.6),c=floor(q);float h=h1(vec2(c.x,1.0)),y=q.y+t*(1.0+3.0*h);float s=fract(-(c.y+floor(t*(1.0+3.0*h)))/(9.0+9.0*h)+h);vec2 g=floor(fract(q)*vec2(4.0,5.0));
@@ -317,7 +318,7 @@ const light = [
   float v=0.0,id=0.0,m=0.0;for(int i=0;i<44;i++){float k=float(i),h=fract(k*0.618);vec2 c=vec2(1.5*sin(t*(0.2+0.3*h)+k*1.7),0.9*sin(t*(0.31+0.2*h)+k*2.9));c+=0.18*(0.4+shape)*vec2(sin(t*1.3+k),cos(t*1.1+k*2.0));float w=0.0011*(1.0+2.0*h)/(dot(p-c,p-c)+0.0006);v+=w;if(w>m){m=w;id=h;}}
   return vec2(clamp(v*0.8,0.0,1.0),id);`),
   f('pulse-grid', 'Pulse Grid', 'Pulse Grid', 'A lit floor whose cells answer the spectrum.', ['audio', 'grid', 'dance floor'], [3.0, 6.0], `
-  vec2 c=floor(p),q=abs(fract(p)-0.5);float h=h1(c),e=energy(h*0.8);float s=0.2+0.26*e*(0.5+shape);float d=max(q.x,q.y);float on=smoothstep(0.02,0.0,d-s)*(0.25+0.75*e);float ring=smoothstep(0.03,0.0,abs(d-0.46))*(0.35+0.3*sin(length(c)*0.8-t*2.0));
+  vec2 c=floor(p),q=abs(fract(p)-0.5);float h=h1(c),e=max(energy(h*0.8),0.9*pow(0.5+0.5*sin(h*TAU+t*1.5),2.0));float s=0.2+0.26*e*(0.5+shape);float d=max(q.x,q.y);float on=smoothstep(0.02,0.0,d-s)*(0.25+0.75*e);float ring=smoothstep(0.03,0.0,abs(d-0.46))*(0.35+0.3*sin(length(c)*0.8-t*2.0));
   return vec2(clamp(on+ring,0.0,1.0),fract(h+0.1*floor(t*0.5+h*4.0)));`),
 ];
 
