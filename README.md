@@ -10,7 +10,7 @@ Eidolarium is a browser studio for audio-reactive visuals, live cue lists and pr
 
 ## What it does
 
-- **Artwork.** A preset library of thousands of audio-reactive presets across MilkDrop-style, shader, flame, field and kinetic engines, plus the Flow & form families (Ink Currents, Feedback Halls, Lathe Forms, Resonant Knots, Cells & Grain). Import MilkDrop, ISF and Shadertoy material, or build your own in the labs.
+- **Artwork.** A preset library of thousands of audio-reactive presets across MilkDrop-style, shader, flame, field and kinetic engines, plus the Flow & form families (Ink Currents, Feedback Halls, Lathe Forms, Resonant Knots, Cells & Grain) and the Atlas, 10,000 looks that each join their own subject, space and finish. Import MilkDrop, ISF and Shadertoy material, or build your own in the labs.
 - **Performance.** Cue lists with timing, transitions, nested timelines, video montages and undo, A/B decks with a preview monitor, macros and snapshots, audio-following LFOs, master effects, lyrics, an XY pad and a phone remote. **Show preflight** checks outputs, render health, cue timing and the tempo source before a show and reopens closed outputs.
 - **Together.** With sign-in on, share saved shows, edit one at the same time and write shaders together. A shared library passes looks and shows on, by link or through the [community library](library/README.md). See [`docs/together.md`](docs/together.md).
 - **Projection.** Output windows with projection mapping, a calibration grid and undo.
