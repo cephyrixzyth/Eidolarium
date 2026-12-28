@@ -357,7 +357,7 @@ The browser connects to OBS itself, without the launcher. A studio opened over H
 
 ## Tempo sync and video sharing
 
-Ableton Link, Pioneer Pro DJ Link, NDI input, and NDI, Spout and Syphon output also run through the launcher. Setup is in [Tempo sync, video sharing and camera effects](integrations.md). Denon DJ sync is not built in.
+Ableton Link, Pioneer Pro DJ Link, NDI input, and NDI, Spout and Syphon output also run through the launcher. Setup is in [Tempo sync, video sharing and camera effects](integrations.md). Denon DJ players are followed over StagelinQ.
 
 ## Verification
 

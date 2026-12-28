@@ -238,7 +238,8 @@ export function syncParts(sync) {
     const seen = sync.devices?.length ? sync.devices.length + ' players seen, none playing' : 'listening for ' + kind + ' players';
     return [name + ': ' + seen];
   }
-  return [name + ': following player ' + sync.player + bpm];
+  const track = sync.track?.title ? ', ' + [sync.track.artist, sync.track.title].filter(Boolean).join(' - ') : '';
+  return [name + ': following player ' + sync.player + bpm + track];
 }
 export function videoParts(video) {
   if (!video) return [];

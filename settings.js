@@ -318,6 +318,8 @@ export const SECTIONS = [
       { key: 'tempo.djPlayer', label: 'Follow player', type: 'select', default: '0',
         options: [['0', 'The tempo master, or whichever player is playing'], ['1', 'Player 1'], ['2', 'Player 2'], ['3', 'Player 3'], ['4', 'Player 4'], ['5', 'Player 5'], ['6', 'Player 6']],
         help: 'For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest.' },
+      { key: 'tempo.djTitles', label: 'Ask Pioneer players for track titles', type: 'bool', default: false,
+        help: 'For Pro DJ Link. The title, artist and album of the followed deck go to Now playing, where a track can start its own cue. For this the studio joins the players as one more device and takes a free number from 1 to 4, so it works with up to three players. Denon players send titles without this.' },
       { key: 'tempo.linkLead', label: 'Send my tempo changes to Link', type: 'bool', default: true,
         help: 'Tapping or typing a tempo changes it for every app in the Link session.' },
       { key: 'tempo.detect', label: 'Follow the audio tempo automatically', type: 'bool', default: false,

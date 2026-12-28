@@ -496,7 +496,7 @@ OSC, a REST API, a phone and tablet remote, DMX lights over Art-Net or sACN, and
 
 ## Not built yet
 
-Denon DJ sync and Pioneer CDJ track data such as titles and waveforms are not built in. NDI video comes in as a live video layer. Ableton Link, Pro DJ Link, NDI, Spout and Syphon output and camera person effects are in [Tempo sync, video sharing and camera effects](integrations.md).
+Waveforms and cue points from DJ players are not built in. Track titles are. NDI video comes in as a live video layer. Ableton Link, Pro DJ Link, NDI, Spout and Syphon output and camera person effects are in [Tempo sync, video sharing and camera effects](integrations.md).
 
 ## Overlays
 

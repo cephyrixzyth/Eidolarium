@@ -1603,6 +1603,14 @@
    "help": "For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
   },
   {
+   "key": "tempo.djTitles",
+   "section": "Tempo and autopilot",
+   "label": "Ask Pioneer players for track titles",
+   "type": "bool",
+   "default": false,
+   "help": "For Pro DJ Link. The title, artist and album of the followed deck go to Now playing, where a track can start its own cue. For this the studio joins the players as one more device and takes a free number from 1 to 4, so it works with up to three players. Denon players send titles without this."
+  },
+  {
    "key": "tempo.linkLead",
    "section": "Tempo and autopilot",
    "label": "Send my tempo changes to Link",
