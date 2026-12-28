@@ -143,7 +143,7 @@ export const INSTRUMENTS = [
   ['Storm', { look: 'lightning', copies: 2, mirror: true, hue: 0.6, hueSpread: 0.12, length: 0.35, spread: 0.7, size: 0.45, release: 0.3 }],
   ['Harp', { look: 'string', size: 0.18, count: 0.5, length: 0.2, release: 3.5, hueSpread: 0.5, colours: 'sunset' }],
   ['Sparkler', { look: 'sparks', count: 0.7, size: 0.3, length: 0.35, driftY: -0.08, colours: 'ember', throw: 0.7 }],
-  ['Weaving loom', { look: 'threads', copies: 8, mirror: true, spread: 0.25, size: 0.12, twist: 0.25, length: 0.6, hueSpread: 0.8, weight: 0.5 }],
+  ['Weaving loom', { look: 'threads', copies: 6, mirror: true, spread: 0.25, size: 0.08, twist: 0.25, length: 0.42, hueSpread: 0.8, weight: 0.5 }],
   ['Comet swarm', { look: 'comets', count: 0.7, path: 'centre', size: 0.3, length: 0.55, hue: 0.6, hueSpread: 0.5, release: 4 }],
   ['Coral garden', { look: 'branches', ink: 'paint', length: 0.9, size: 0.35, count: 0.7, colours: 'sunset', copies: 3, release: 0.2, hueSpread: 0.9 }],
   ['Liquid picture', { look: 'push', size: 0.6, settle: 4, jelly: 0.7 }],
@@ -428,7 +428,10 @@ export function createGrip() {
 // These leave a line behind them, so they are drawn at every small step of the way
 // and stay smooth when the hand is quicker than the pictures.
 const TRAILS = new Set(['ribbon', 'bristles', 'comets']);
-const MAX_STEPS = 8;
+// These pull the picture along the hand's way.
+const DRAGS = new Set(['push', 'rake']);
+const MAX_STEPS = 32; // in one frame
+const MAX_PATH = 64; // places of the hand kept between two frames
 function strokes(v, box, line) {
   const p = v.p,
     grow = (0.5 + v.force) * v.swell;
@@ -471,7 +474,7 @@ export function createVoices() {
       }
       const v = {
         id: ++count, key, x: place(x), y: place(y), force: num(force, 0, 1, 0.5), voice, pinned, channel, quiet,
-        seed: (count * 7.31) % 97, age: 0, e: 0, ph: 0, way: 0, turned: 0, at: null, speed: [0, 0], hand: [0, 0], normal: [0, 1], lastNormal: [0, 1], heading: Math.PI / 2, marks: [], came: null, keep: { off: 0 }, since: 0, pull: 0, homeY: 0, released: false, waiting: false,
+        seed: (count * 7.31) % 97, age: 0, e: 0, ph: 0, way: 0, turned: 0, at: null, speed: [0, 0], hand: [0, 0], normal: [0, 1], lastNormal: [0, 1], heading: Math.PI / 2, marks: [], dragged: [], path: [], came: { to: [place(x), place(y)], by: null }, keep: { off: 0 }, since: 0, pull: 0, homeY: 0, released: false, waiting: false,
       };
       voices.push(v);
       if (!quiet) notes++;
@@ -482,6 +485,9 @@ export function createVoices() {
       if (!v) return false;
       v.x = place(x);
       v.y = place(y);
+      // A hand is heard more often than a frame is drawn: every place on its way counts.
+      if (v.path.length >= MAX_PATH) v.path = v.path.filter((_, i) => i % 2);
+      v.path.push([v.x, v.y]);
       if (force !== undefined) v.force = num(force, 0, 1, v.force);
       return true;
     },
@@ -545,23 +551,34 @@ export function createVoices() {
     step(dt, box, live, base = live, audio = null) {
       const music = live.music * ((audio?.hit || 0) + 0.5 * (audio?.bass || 0));
       const goals = new Map(),
-        trail = (v) => TRAILS.has(v.voice?.look ?? live.look);
+        trail = (v) => TRAILS.has(v.voice?.look ?? live.look),
+        drag = (v) => DRAGS.has(v.voice?.look ?? live.look);
       let steps = dt * 60;
       for (const v of voices) {
         v.marks = [];
-        v.began = v.at && [...v.at];
-        if (v.released) continue;
-        const [x, y] = v.came?.to ?? [v.x, v.y],
-          by = [v.x - x, v.y - y];
-        goals.set(v, { from: [x, y], by, was: v.came?.by ?? by });
-        v.came = { to: [v.x, v.y], by };
-        if (trail(v)) steps = Math.max(steps, Math.hypot(by[0] * box, by[1]) / 0.03, (dt * (0.15 + 6 * (v.voice?.speed ?? live.speed) ** 2)) / 0.12);
+        v.dragged = v.at ? [[...v.at]] : [];
+        // A flick that began and ended between two frames is still drawn.
+        if (v.released && !v.path.length) continue;
+        const points = [v.came.to, ...(v.path.length ? v.path : [[v.x, v.y]])],
+          by = points.slice(1).map(([x, y], i) => [x - points[i][0], y - points[i][1]]);
+        goals.set(v, { points, by, was: v.came.by ?? by[0] });
+        v.came = { to: points.at(-1), by: by.at(-1) };
+        v.path = [];
+        if (trail(v) || drag(v)) steps = Math.max(steps, by.length, by.reduce((far, [x, y]) => far + Math.hypot(x * box, y), 0) / 0.02, (dt * (0.15 + 6 * (v.voice?.speed ?? live.speed) ** 2)) / 0.12);
       }
       steps = clamp(Math.ceil(steps - 0.01), 1, MAX_STEPS);
       for (let i = 1; i <= steps; i++) {
-        for (const [v, g] of goals) [v.x, v.y] = [0, 1].map((k) => (i === steps ? g.from[k] + g.by[k] : between(g.from[k], g.from[k] + g.by[k], g.was[k], i / steps)));
+        for (const [v, { points, by, was }] of goals) {
+          const at = (i / steps) * by.length,
+            n = Math.min(by.length - 1, Math.floor(at)),
+            before = n ? by[n - 1] : was;
+          [v.x, v.y] = i === steps ? points.at(-1) : [0, 1].map((k) => place(between(points[n][k], points[n + 1][k], before[k], at - n)));
+        }
         api.advance(dt / steps, box, live, base, music);
-        for (const v of voices) if (trail(v)) strokes(v, box, (...mark) => v.marks.push(mark));
+        for (const v of voices) {
+          if (trail(v)) strokes(v, box, (...mark) => v.marks.push(mark));
+          else if (drag(v)) v.dragged.push([...v.at]);
+        }
       }
       voices = voices.filter((v) => !(v.released && v.e <= 0 && v.age >= 0.05));
       const mine = voices.filter((v) => !v.released && !v.quiet && !v.pinned),
@@ -693,7 +710,9 @@ export function createVoices() {
       return voices.flatMap((v) => {
         const p = v.p;
         if (!p || !v.at || !PICTURE_TOOLS.includes(p.look)) return [];
-        return [{ tool: p.look, x: v.at[0], y: v.at[1], dx: v.at[0] - (v.began || v.at)[0], dy: v.at[1] - (v.began || v.at)[1], r: 0.04 + p.size * 0.4 * (0.6 + 0.8 * v.force), amount: v.e * (0.3 + p.speed * 2) * v.swell, nx: v.normal[0], ny: v.normal[1], teeth: 3 + p.count * 14 }];
+        const pull = { tool: p.look, x: v.at[0], y: v.at[1], dx: 0, dy: 0, r: 0.04 + p.size * 0.4 * (0.6 + 0.8 * v.force), amount: v.e * (0.3 + p.speed * 2) * v.swell, nx: v.normal[0], ny: v.normal[1], teeth: 3 + p.count * 14 };
+        if (!DRAGS.has(p.look)) return [pull];
+        return v.dragged.slice(1).map(([x, y], i) => ({ ...pull, x, y, dx: x - v.dragged[i][0], dy: y - v.dragged[i][1] }));
       });
     },
   };

@@ -64,6 +64,23 @@ test('a quick hand still leaves one unbroken line', () => {
   assert.ok(Math.abs(lines.at(-1)[2] - (0.4 - 0.5) * BOX) < 1e-9 && Math.abs(lines.at(-1)[3] - (0.5 - 0.8)) < 1e-9, 'ends under the hand');
 });
 
+test('every place of the hand between two frames is on the line', () => {
+  const voices = createVoices(),
+    lines = [],
+    corner = [0.7, 0.2];
+  voices.down('a', 0.2, 0.2);
+  voices.step(1 / 60, BOX, values({ wobble: 0 }));
+  // One slow frame, in which the hand went right and then down, and let go.
+  for (let i = 1; i <= 10; i++) voices.move('a', 0.2 + 0.05 * i, 0.2);
+  for (let i = 1; i <= 10; i++) voices.move('a', 0.7, 0.2 + 0.05 * i);
+  voices.up('a');
+  voices.step(0.1, BOX, values({ wobble: 0 }));
+  voices.draw(BOX, (...line) => lines.push(line));
+  const near = Math.min(...lines.map(([, , x, y]) => Math.hypot(x - (corner[0] - 0.5) * BOX, y - (0.5 - corner[1]))));
+  assert.ok(near < 0.05, 'the corner is not cut: ' + near);
+  assert.ok(lines.length > 20, String(lines.length));
+});
+
 test('the pedal holds notes, and pinned emitters stay when the hands let go', () => {
   const voices = createVoices(),
     live = values({ release: 0.05 }),

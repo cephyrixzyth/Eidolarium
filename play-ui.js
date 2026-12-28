@@ -211,8 +211,13 @@ export function mountPlay({ host, play, get, change, settings, targets, getFrame
   pad.addEventListener('pointermove', (e) => {
     const d = down.get(e.pointerId);
     if (!d) return;
+    // The browser gathers a quick hand's places into one event a frame.
+    if (!d.emitter) {
+      const all = e.getCoalescedEvents?.() || [];
+      for (const one of all.length ? all : [e]) play.move(d.key, ...place(one), force(one));
+      return;
+    }
     const [x, y] = place(e);
-    if (!d.emitter) return play.move(d.key, x, y, force(e));
     d.far ||= Math.hypot(x - d.from[0], y - d.from[1]) * 1000 > SPAN / 4;
     if (d.far) play.moveEmitter(d.key, x, y);
   });
