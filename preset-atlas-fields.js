@@ -78,7 +78,7 @@ const liquid = [
   vec3 c=vor(p+0.35*vec2(fbm(p*2.0),fbm(p*2.0+9.0)),0.3*t);float d=c.x+0.18*fbm(p*3.0);
   return vec2(0.5+0.5*sin(d*(16.0+18.0*shape)-t*0.6)*(1.0-0.45*d),c.z);`),
   f('smoke-ribbons', 'Smoke Ribbons', 'Smoke Ribbon', 'Thin sheets of smoke seen edge on.', ['smoke', 'silk', 'soft'], [1.2, 2.6], `
-  float v=0.0,b=0.0;for(int i=0;i<6;i++){float k=float(i);float y=0.32*sin(p.x*(1.1+0.3*k)+t*(0.3+0.07*k)+k*1.7)+0.25*(fbm(vec2(p.x*0.8+k*3.1,t*0.12+k))-0.5)*(1.0+2.0*shape);
+  p.y=abs(mod(p.y+0.65,2.6)-1.3)-0.65;float v=0.0,b=0.0;for(int i=0;i<6;i++){float k=float(i);float y=0.32*sin(p.x*(1.1+0.3*k)+t*(0.3+0.07*k)+k*1.7)+0.25*(fbm(vec2(p.x*0.8+k*3.1,t*0.12+k))-0.5)*(1.0+2.0*shape);
     float w=exp(-abs(p.y-y+0.18*(k-2.5))*(7.0+3.0*k));if(w>v)b=k/6.0;v=max(v,w)+0.12*w;}
   return vec2(clamp(v,0.0,1.0),b);`),
   f('labyrinth-stripes', 'Labyrinth Stripes', 'Labyrinth', 'Animal stripes that wander, split and rejoin.', ['turing', 'stripes', 'organic'], [1.5, 3.2], `

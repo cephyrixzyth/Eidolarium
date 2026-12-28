@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Step 3 of 3 in making the Atlas: keep the best 125 looks of each subject.
 
-    python tools/choose-atlas-presets.py CANDIDATES [--contact FILE]
+    python tools/choose-atlas-presets.py CANDIDATES [--near 0.085] [--dry]
 
 CANDIDATES holds the sheets drawn from tools/list-atlas-candidates.mjs. Pictures
 that are empty, flat or very like another one (a candidate or an older preset) are
@@ -69,7 +69,7 @@ def write_sheets(job):
                 cache[i // LOOKS] = list(tiles(folder / f"{slug}-{i // LOOKS}.avif"))
             sheet.paste(cache[i // LOOKS][i % LOOKS], (k % COLUMNS * W, k // COLUMNS * H))
         out = THUMBS / f"{slug}-{n // LOOKS}.avif"
-        sheet.save(str(out) + ".partial", format="AVIF", quality=40, speed=4, max_threads=1)
+        sheet.save(str(out) + ".partial", format="AVIF", quality=26, speed=6, max_threads=1)
         os.replace(str(out) + ".partial", out)
 
 

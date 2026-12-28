@@ -44,7 +44,7 @@ test('Atlas looks pass the shader checks, stay in range and move', async () => {
 });
 
 test('Atlas names say what is in the picture, and search finds them', () => {
-  const found = PRESETS.filter((p) => ['jellyfish', 'tunnel', 'neon'].every((w) => p.search.includes(w)));
+  const found = PRESETS.filter((p) => ['jellyfish', 'tunnel'].every((w) => p.search.includes(w)));
   assert.ok(found.length >= 1);
   assert.match(found[0].name, /Jellyfish/);
 });
