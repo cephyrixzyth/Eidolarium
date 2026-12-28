@@ -116,17 +116,23 @@ export function createWakeLock({ wakeLock = globalThis.navigator?.wakeLock, doc 
 // Notes which deck made each WebGL canvas, so a lost context is healed only
 // when it belongs to the scene on air (an old deck's context being reclaimed
 // by the browser needs nothing). Contexts released on purpose through
-// WEBGL_lose_context are ignored.
-export function trackGlContexts({ owner, onLost, power = null, proto = globalThis.HTMLCanvasElement?.prototype }) {
-  if (!proto || proto.getContext.eidolariumTracked) return;
+// WEBGL_lose_context are ignored. `onMissing` hears when a context is refused.
+// Returns live(), the number of contexts in use. Chrome keeps 16 for a page and
+// its output windows together, and drops the oldest for each one more.
+export const GL_CONTEXT_LIMIT = 16;
+export function trackGlContexts({ owner, onLost, onMissing = () => {}, power = null, proto = globalThis.HTMLCanvasElement?.prototype }) {
+  if (!proto || proto.getContext.eidolariumTracked) return { live: () => 0 };
+  let refs = []; // Weak, so a forgotten canvas can still be cleaned up.
   const original = proto.getContext;
   function getContext(type, options) {
     // The graphics-chip setting goes to every new WebGL context.
     if (power && /webgl/.test(type)) options = { ...(options || {}), powerPreference: power };
     const ctx = original.call(this, type, options);
+    if (!ctx && /webgl/.test(type)) onMissing(type);
     if (!ctx || !/webgl/.test(type) || this.eidolariumOwner !== undefined) return ctx;
     const canvas = this;
     canvas.eidolariumOwner = owner() || null;
+    refs.push(new WeakRef(ctx));
     canvas.addEventListener('webglcontextlost', (e) => {
       if (canvas.eidolariumReleased) return;
       e.preventDefault();
@@ -149,4 +155,10 @@ export function trackGlContexts({ owner, onLost, power = null, proto = globalThi
   }
   getContext.eidolariumTracked = true;
   proto.getContext = getContext;
+  return {
+    live() {
+      refs = refs.filter((r) => r.deref()?.isContextLost?.() === false);
+      return refs.length;
+    },
+  };
 }
