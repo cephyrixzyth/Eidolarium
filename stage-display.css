@@ -100,6 +100,16 @@ header {
   height: 100%;
   background: var(--accent);
 }
+#lyric {
+  font-size: 9vmin;
+  font-weight: 700;
+  line-height: 1.15;
+}
+#next-lyric {
+  font-size: 6vmin;
+  line-height: 1.2;
+  color: var(--muted);
+}
 #notes,
 #next-notes {
   font-size: 4vmin;

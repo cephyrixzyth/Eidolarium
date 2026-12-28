@@ -32,7 +32,7 @@ const options = (list) => list.map(([v, label]) => new Option(label, v));
 // getShow()/change(next) read and save the show's settings; cueNames() lists
 // the cues; showText(text) drives the overlay and shownText() reads it back;
 // act(action) runs a cue or clip.
-export function mountNowPlaying({ host, getShow, change, cueNames, showText, shownText, act, notify, onTrack = () => {}, fetchImpl = (...a) => fetch(...a) }) {
+export function mountNowPlaying({ host, getShow, change, cueNames, showText, shownText, act, notify, onTrack = () => {}, onPlayer = () => {}, fetchImpl = (...a) => fetch(...a) }) {
   const watch = createTrackWatch();
   let source = { source: 'off', app: '', pattern: '{artist} - {title}' };
   try {
@@ -169,7 +169,7 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
     clearTimeout(timer);
     const mine = ++asking;
     const { source: from, app: name, pattern: shape } = source;
-    if (from === 'off') return;
+    if (from === 'off') return onPlayer(null);
     if (from === 'window' && !name) {
       status.textContent = 'Enter the program’s name, such as vlc or foobar2000.';
       return;
@@ -182,6 +182,7 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
       /* reported below */
     }
     if (mine !== asking) return;
+    onPlayer(from === 'system' && reading?.title ? reading : null);
     if (!reading) status.textContent = 'Reading the media player needs the Eidolarium launcher on this computer.';
     else if (reading.error) status.textContent = reading.error;
     else if (from === 'window') {
