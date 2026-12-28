@@ -193,13 +193,13 @@ class ServerTests(Case):
         done = []
         def one(n):
             done.append(self.ask("POST", "/api/vote", {"poll": poll, "choice": n % 2}, **{"X-Guest": phone(n)})[0])
-        threads = [threading.Thread(target=one, args=(n,)) for n in range(1, 41)]
+        threads = [threading.Thread(target=one, args=(n,)) for n in range(1, 121)]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
-        self.assertEqual(done, [200] * 40)
-        self.assertEqual(self.guests.tally()["counts"], [20, 20])
+        self.assertEqual(done, [200] * 120)
+        self.assertEqual(self.guests.tally()["counts"], [60, 60])
 
 
 if __name__ == "__main__":
