@@ -100,6 +100,10 @@ export const CLIP_FX = {
     params: { amount: slider('Amount', 0.6, 0, 1), size: slider('Tile size', 0.25, 0.05, 1), folds: slider('Folds', 6, 3, 12, 1), speed: slider('Speed', 0.3, 0, 3, 0.05) },
   },
   brush: { label: 'Brush strokes', params: { size: slider('Brush size', 0.03, 0.008, 0.12, 0.001), length: slider('Stroke length', 0.6, 0, 1), swirl: slider('Swirl', 0.4, 0, 1), speed: slider('Speed', 0.4, 0, 3, 0.05) } },
+  journey: {
+    label: 'Trip journey',
+    params: { depth: slider('How deep', 0.6, 0, 1), minutes: slider('Goes there and back in (minutes, 0 = by hand)', 0, 0, 30, 0.5), folds: slider('Folds', 6, 3, 12, 1), speed: slider('Speed', 0.4, 0, 3, 0.05) },
+  },
   colourcycle: { label: 'Colour cycling', params: { amount: slider('Amount', 0.7, 0, 1), bands: slider('Bands', 2, 0.5, 8, 0.5), speed: slider('Speed', 0.15, -1, 1, 0.01) } },
 };
 // The effects menu, in groups.
@@ -108,7 +112,7 @@ export const FX_GROUPS = [
   ['Colour', ['levels', 'hue', 'channels', 'colorize', 'duotone', 'invert', 'posterize', 'dither', 'split']],
   ['Cut out', ['colourkey', 'lumakey', 'automask', 'roundmask', 'mask']],
   ['Pattern and distortion', ['edges', 'ridges', 'polkadot', 'triangles', 'pixelate', 'wave', 'displace']],
-  ['Trip', ['breathe', 'flow', 'melt', 'bloomfold', 'brush', 'colourcycle']],
+  ['Trip', ['breathe', 'flow', 'melt', 'bloomfold', 'brush', 'colourcycle', 'journey']],
   ['Blur and time', ['blur', 'dirblur', 'zoomblur', 'trails', 'frameblend', 'motion', 'slitscan', 'timetiles']],
 ];
 export const FX_BLENDS = [
@@ -319,6 +323,52 @@ const BODIES = {
       if (best >= 0.0) c = paint;
     }
     return c;
+  }`,
+  // One fader through the stages people describe: the picture breathes, its colours turn,
+  // patterns grow out of it, they fill it, and in the end it is jewelled gold on black.
+  journey: `${DRIFT}
+  vec2 path(vec2 p, float d) {
+    vec2 q = p * vec2(wide(), 1.0);
+    float breath = smoothstep(0.0, 0.3, d) * 0.035;
+    q += breath * vec2(sin(q.y * 5.0 + a.z * 1.3) + 0.5 * sin(q.y * 11.0 - a.z), cos(q.x * 4.0 - a.z * 1.1) + 0.5 * sin(q.x * 9.0 + a.z * 0.7));
+    // Patterned patches open where the drifting clouds are thickest, until they cover all.
+    float grown = soft(q * 2.3 + a.z * 0.12) * 0.6 + d * 1.7 - 1.15;
+    float size = mix(0.28, 0.55, smoothstep(0.5, 1.0, d));
+    vec2 g = q / size; g.x += 0.5 * mod(floor(g.y), 2.0);
+    vec2 cell = floor(g), f = fract(g) - 0.5;
+    float n = 3.14159265 / a.y, ang = atan(f.y, f.x) + a.z * 0.3 * (hash(cell) < 0.5 ? 1.0 : -1.0);
+    ang = abs(mod(ang, 2.0 * n) - n);
+    vec2 at = cell + 0.5; at.x -= 0.5 * mod(cell.y, 2.0);
+    float r = length(f);
+    vec2 fold = (at + r * (1.0 + 0.2 * sin(a.z + r * 9.0)) * vec2(cos(ang), sin(ang))) * size;
+    // Past halfway the whole picture turns into one great wheel.
+    vec2 w = q - 0.5 * vec2(wide(), 1.0);
+    float wr = length(w), wa = abs(mod(atan(w.y, w.x) + 0.1 * a.z + 0.4 * sin(wr * 5.0 - a.z * 0.6), 2.0 * n) - n);
+    vec2 wheel = 0.5 * vec2(wide(), 1.0) + wr * vec2(cos(wa), sin(wa));
+    q = mix(q, fold, step(0.0, grown) * step(r, 0.5));
+    q = mix(q, wheel, step(0.0, soft(q * 1.7 - a.z * 0.1) * 0.5 + d * 2.2 - 1.75));
+    return inside(q / vec2(wide(), 1.0));
+  }
+  vec4 fx(vec2 p) {
+    float d = a.x;
+    vec2 at = path(p, d);
+    vec4 c = straight(texture(src, at));
+    float l = luma(c.rgb);
+    vec3 turned = 0.5 + 0.5 * cos(6.2832 * (l * 1.5 - a.z * 0.12 + vec3(0.0, 0.33, 0.67)));
+    turned *= (l + 0.03) / max(luma(turned), 0.12);
+    vec3 col = mix(c.rgb, turned, 0.85 * smoothstep(0.2, 0.55, d));
+    // Gold: the brightness of the picture becomes a relief, lit from a turning lamp.
+    float gold = smoothstep(0.72, 1.0, d);
+    if (gold > 0.0) {
+      vec2 e = vec2(0.006, 0.0);
+      vec2 slope = vec2(luma(texture(src, inside(at + e / vec2(wide(), 1.0))).rgb), luma(texture(src, inside(at + e.yx)).rgb)) - luma(texture(src, at).rgb);
+      vec3 n = normalize(vec3(-slope * 7.0, 1.0)), lamp = normalize(vec3(cos(a.z * 0.5), sin(a.z * 0.5), 0.9));
+      float lit = max(dot(n, lamp), 0.0), shine = pow(lit, 24.0), edge = smoothstep(0.02, 0.22, length(slope));
+      vec3 metal = vec3(1.0, 0.70, 0.24) * (0.08 + 0.75 * lit * edge) + vec3(1.0, 0.92, 0.7) * shine * edge;
+      vec3 jewel = turned * smoothstep(0.50, 0.60, l) * smoothstep(0.80, 0.68, l) * 0.8;
+      col = mix(col, metal + jewel, gold);
+    }
+    return premul(clamp(col, 0.0, 1.0), c.a);
   }`,
   colourcycle: `vec4 fx(vec2 p) {
     vec4 c = straight(texture(src, p));
@@ -637,6 +687,11 @@ export function fxUniforms(fx, t = 0, dt = 1 / 60) {
       return [v('amount'), v('size'), t * v('speed'), 0];
     case 'brush':
       return [v('size'), v('length'), v('swirl'), t * v('speed') * 2];
+    case 'journey': {
+      const minutes = v('minutes');
+      const way = minutes > 0 ? 0.5 - 0.5 * Math.cos((t / (minutes * 60)) * Math.PI * 2) : 1;
+      return [v('depth') * way, Math.round(v('folds')), t * v('speed'), 0];
+    }
     case 'colourcycle':
       return [v('amount'), v('bands'), (t * v('speed')) % 1, 0];
     default:

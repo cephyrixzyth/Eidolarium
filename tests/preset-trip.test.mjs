@@ -8,16 +8,16 @@ import { TRIP_INPUTS } from '../preset-trip-shaders.js';
 const trips = BANKS.filter((b) => b.section === 'trips');
 const header = (source) => JSON.parse(/^\/\*([\s\S]*?)\*\//.exec(source)[1]);
 
-test('Trips adds six collections, each with its own single-pass shader', async () => {
+test('Trips adds seven collections, each with its own single-pass shader', async () => {
   assert.deepEqual(
     trips.map((b) => b.slug),
-    ['endless-scrolls', 'deep-zooms', 'liquid-light', 'melting-posters', 'inner-geometry', 'hyperspace'],
+    ['endless-scrolls', 'deep-zooms', 'liquid-light', 'melting-posters', 'inner-geometry', 'hyperspace', 'living-canvas'],
   );
   for (const bank of trips) assert.equal(bank.packed, false);
   const sources = await Promise.all(trips.map(async (b) => (await buildPresetModel(b, 0)).layers[0].settings.source));
-  assert.equal(new Set(sources).size, 6);
+  assert.equal(new Set(sources).size, 7);
   for (const s of sources) assert.equal(header(s).PASSES, undefined, 'no feedback history');
-  assert.equal(PRESETS.filter((p) => p.section === 'trips').length, 768);
+  assert.equal(PRESETS.filter((p) => p.section === 'trips').length, 896);
   assert.equal(findPreset('factory-v1-endless-scrolls-001').bank, 'endless-scrolls');
 });
 
