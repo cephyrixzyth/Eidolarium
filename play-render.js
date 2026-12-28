@@ -5,7 +5,7 @@ import { mirrored, lengthSeconds } from './play-model.js';
 import { themeColors } from './master-fx.js';
 
 const HEIGHT = 1440, // of the strokes, at most, in pixels
-  FIELD = 160, // of the field that bends the picture
+  FIELD = 432, // of the field that bends the picture
   FLOATS = 7,
   MOST = 48000; // strokes in one frame
 const FULL = `#version 300 es
@@ -117,7 +117,8 @@ void main() {
     o = vec4(mix(ink, vec3(1), 0.45 * glow * k) * max(k * (0.45 + 0.55 * glow), glow * 0.5) * size.z, 1.0);
   } else {
     float a = k * size.z;
-    o = vec4(ink * (0.86 + 0.14 * (1.0 - d / size.y)) * a, a);
+    // Shaded across the stroke only, so that the joints of a curve do not show.
+    o = vec4(ink * (0.86 + 0.14 * (1.0 - min(1.0, abs(at.y) / size.y))) * a, a);
   }
 }`,
 ];
@@ -327,12 +328,24 @@ export function createPlayRenderer({ onError = () => {} } = {}) {
     ctx.drawImage(canvas, 0, 0, w, h);
     return true;
   }
+  // What was drawn earlier in this frame has been carried along since, like all before it.
+  function carried(s, x, y, late) {
+    if (!late) return [x, y];
+    const a = s.twist * 1.2 * late,
+      z = Math.exp(s.zoom * Math.abs(s.zoom) * 1.6 * late),
+      [c, n] = [Math.cos(a), Math.sin(a)];
+    x += s.driftX * Math.abs(s.driftX) * 1.2 * late;
+    y += s.driftY * Math.abs(s.driftY) * 1.2 * late;
+    return [z * (c * x - n * y), z * (n * x + c * y)];
+  }
   function collect(voices, s, box) {
     let n = 0;
     voices.draw(
       box,
-      mirrored(s.copies, s.mirror, (x0, y0, x1, y1, wide, hue, alpha) => {
+      mirrored(s.copies, s.mirror, (x0, y0, x1, y1, wide, hue, alpha, began = 0, ended = 0) => {
         if (n >= MOST || !(alpha > 0.002)) return;
+        [x0, y0] = carried(s, x0, y0, began);
+        [x1, y1] = carried(s, x1, y1, ended);
         const i = n++ * FLOATS;
         data[i] = x0;
         data[i + 1] = y0;

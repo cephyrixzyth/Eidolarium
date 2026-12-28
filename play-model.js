@@ -203,9 +203,9 @@ const DRAW = {
       w = Math.max(0.0012, (wide / n) * 0.75);
     for (let i = 0; i < n; i++) {
       // A dry brush leaves gaps.
-      if (noise(c.ph * 2 + i * 7, c.seed) < c.wob * 0.7) continue;
-      const o = ((i + 0.5) / n - 0.5) * wide;
-      line(c.lastX + c.lastNx * o, c.lastY + c.lastNy * o, c.x + c.nx * o, c.y + c.ny * o, w * (0.5 + hash(i, c.seed)), hash(i, c.seed + 1), 0.9);
+      const dry = noise(c.ph * 2 + i * 7, c.seed) < c.wob * 0.7,
+        o = ((i + 0.5) / n - 0.5) * wide;
+      line(c.lastX + c.lastNx * o, c.lastY + c.lastNy * o, c.x + c.nx * o, c.y + c.ny * o, w * (0.5 + hash(i, c.seed)), hash(i, c.seed + 1), dry ? 0 : 1);
     }
   },
   rings(c, line) {
@@ -576,7 +576,12 @@ export function createVoices() {
         }
         api.advance(dt / steps, box, live, base, music);
         for (const v of voices) {
-          if (trail(v)) strokes(v, box, (...mark) => v.marks.push(mark));
+          if (trail(v)) {
+            // Hair by hair, so that no hair's joints lie over its neighbour. The last two
+            // say how long before the end of this frame the stroke began and ended.
+            let hair = 0;
+            strokes(v, box, (...mark) => (v.marks[hair++] ??= []).push([...mark, (dt * (steps - i + 1)) / steps, (dt * (steps - i)) / steps]));
+          }
           else if (drag(v)) v.dragged.push([...v.at]);
         }
       }
@@ -697,11 +702,11 @@ export function createVoices() {
         v.swell = 1 + music * 0.6;
       }
     },
-    /** Every stroke of this frame: line(x0, y0, x1, y1, half width, hue, opacity). hue is the colour's place. */
+    /** Every stroke of this frame: line(x0, y0, x1, y1, half width, hue, opacity, seconds before the frame's end that it began and ended). hue is the colour's place. */
     draw(box, line) {
       for (const v of voices) {
         if (!v.p || !v.at || !DRAW[v.p.look]) continue;
-        if (v.marks.length || TRAILS.has(v.p.look)) for (const mark of v.marks) line(...mark);
+        if (v.marks.length || TRAILS.has(v.p.look)) for (const hair of v.marks) for (const mark of hair || []) line(...mark);
         else strokes(v, box, line);
       }
     },

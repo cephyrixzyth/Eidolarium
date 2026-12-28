@@ -19,7 +19,7 @@ test('every emitter draws, and every picture tool pulls, with finite numbers', (
       voices.step(1 / 30, BOX, live);
       voices.draw(BOX, (...line) => {
         lines++;
-        assert.ok(line.length === 7 && line.every(Number.isFinite), look + ' ' + line);
+        assert.ok((line.length === 7 || line.length === 9) && line.every(Number.isFinite), look + ' ' + line);
       });
       for (const p of voices.pulls()) {
         pulls++;
