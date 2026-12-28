@@ -4,17 +4,20 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { BANKS, PACKED_BANKS, PRESETS, SECTIONS, findPreset } from '../preset-catalog.js';
 import { bankSize, buildPresetModel, MOTIONS, presetId, variantOf } from '../preset-recipe.js';
+import { ATLAS_SECTIONS } from '../preset-atlas-fields.js';
+import { SHEET, sheetFile } from '../preset-picture.js';
 import { layoutConfig } from '../projection.js';
 import { DEFAULTS, readShow } from '../project.js';
 
 test('legacy collections and individually authored studies retain their published identities', () => {
-  assert.equal(PRESETS.length, 4126);
-  assert.equal(BANKS.length, 33);
-  assert.equal(new Set(PRESETS.map((p) => p.name)).size, 4126);
-  assert.equal(new Set(PRESETS.map((p) => p.id)).size, 4126);
+  assert.equal(PRESETS.length, 14126);
+  assert.equal(BANKS.length, 113);
+  assert.equal(new Set(PRESETS.map((p) => p.name)).size, 14126);
+  assert.equal(new Set(PRESETS.map((p) => p.id)).size, 14126);
   const sizes = { studies: 30, flow: 640, hive: 384 };
+  const atlas = new Set(ATLAS_SECTIONS.map((s) => s.id));
   for (const section of SECTIONS)
-    assert.equal(PRESETS.filter((p) => p.section === section.id).length, sizes[section.id] ?? 1024);
+    assert.equal(PRESETS.filter((p) => p.section === section.id).length, sizes[section.id] ?? (atlas.has(section.id) ? 1250 : 1024));
   // The published v1 pack keeps exactly its original 25 collections and 3,102 artworks.
   assert.equal(PACKED_BANKS.length, 25);
   assert.equal(PRESETS.filter((p) => PACKED_BANKS.some((b) => b.slug === p.bank)).length, 3102);
@@ -27,6 +30,10 @@ test('legacy collections and individually authored studies retain their publishe
         assert.equal(preset.name, work.name);
         assert.deepEqual(preset.engines, work.engines);
       }
+      continue;
+    }
+    if (bank.variant) {
+      assert.equal(bankSize(bank), 125);
       continue;
     }
     assert.equal(bankSize(bank), 128);
@@ -88,7 +95,8 @@ test('factory cue references restore alongside older shows and reject absent IDs
   );
 });
 
-test('every collection has its sheet of small pictures', () => {
+test('every collection has its sheets of pictures', () => {
   for (const bank of BANKS)
-    assert.ok(existsSync(new URL('../preset-thumbs/' + bank.slug + '.webp', import.meta.url)), bank.slug + ': run tools/render-preset-thumbnails.cjs');
+    for (let i = 0; i < bankSize(bank); i += SHEET.looks)
+      assert.ok(existsSync(new URL('../preset-thumbs/' + sheetFile(bank.slug, i), import.meta.url)), bank.slug + ': run tools/render-preset-thumbnails.cjs');
 });
