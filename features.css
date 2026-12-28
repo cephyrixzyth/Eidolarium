@@ -184,6 +184,16 @@
   font-size: 12px;
   color: var(--muted);
 }
+.to-pick,
+.to-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.to-pick input {
+  width: 72px;
+}
 .text-overlay .to-body {
   display: grid;
   gap: 8px;

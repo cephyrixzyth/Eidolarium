@@ -261,7 +261,9 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
   // Text overlay state: the line on screen and its fade.
   let text = '',
     textFrom = 0,
-    textShownText = '';
+    textShownText = '',
+    // Words of the line reached so far, or null to draw them all alike.
+    textLit = null;
 
   function build() {
     surface = document.createElement('canvas');
@@ -381,6 +383,7 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     const k = fadeMs ? Math.min(1, (now - textFrom) / fadeMs) : 1;
     const alpha = text ? k : 1 - k;
     const shown = text || (k < 1 ? textShownText : '');
+    const lit = text ? textLit : null;
     if (!shown || alpha <= 0) return;
     if (k < 1) invalidate();
     const w = program.width,
@@ -405,8 +408,24 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     ctx.fillStyle = v['text.color'];
     ctx.shadowColor = 'rgba(0,0,0,0.7)';
     ctx.shadowBlur = size * 0.15;
-    lines.forEach((line, i) => ctx.fillText(line, x, y0 + i * lh));
+    if (lit === null) lines.forEach((line, i) => ctx.fillText(line, x, y0 + i * lh));
+    else drawWords(lines, lit, x, y0, lh, alpha, v['text.align']);
     ctx.restore();
+  }
+  // The words reached so far at full strength, the rest of the line dimmed.
+  function drawWords(lines, lit, x, y0, lh, alpha, align) {
+    ctx.textAlign = 'left';
+    let n = 0;
+    lines.forEach((line, i) => {
+      const width = ctx.measureText(line).width;
+      const left = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
+      let before = '';
+      for (const word of line.split(' ')) {
+        ctx.globalAlpha = alpha * (n++ < lit ? 1 : 0.4);
+        ctx.fillText(word, left + ctx.measureText(before).width, y0 + i * lh);
+        before += word + ' ';
+      }
+    });
   }
   // Oscilloscope: the audio waveform drawn over the program, as a line or a ring.
   function drawScope(v, audio) {
@@ -436,9 +455,14 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
       drawOver(ctx, program.width, program.height, now);
       drawText(v, now);
     },
-    // Shows a line of text (empty clears it) with the configured fade.
-    setText(next) {
+    // Shows a line of text (empty clears it) with the configured fade. With
+    // `lit`, only that many of its words are at full strength.
+    setText(next, lit = null) {
       const clean = String(next || '').slice(0, 400);
+      if (lit !== textLit) {
+        textLit = lit;
+        invalidate();
+      }
       if (clean === text) return;
       if (text) textShownText = text;
       text = clean;
