@@ -47,6 +47,21 @@ class NowPlayingTest(unittest.TestCase):
         run = lambda *a, **k: types.SimpleNamespace(stdout="\n", stderr="", returncode=0)
         self.assertFalse(read_mac(run)["playing"])
 
+    def test_place_in_the_song(self):
+        run = lambda *a, **k: types.SimpleNamespace(stdout="Playing\tNew\tB\tAlbum\tspotify\t61500000\t240000000\n", stderr="", returncode=0)
+        got = clean(read_playerctl(run))
+        self.assertEqual((got["position"], got["duration"]), (61.5, 240.0))
+        run = lambda *a, **k: types.SimpleNamespace(stdout="Song\nBand\nAlbum\nSpotify\n12,5\n200000\n", stderr="", returncode=0)
+        got = clean(read_mac(run))
+        self.assertEqual((got["position"], got["duration"]), (12.5, 200.0))
+        self.assertNotIn("position", clean({"playing": True, "title": "A", "position": float("nan"), "duration": True}))
+        now = NowPlaying(reader=lambda: {"playing": True, "title": "A", "position": 5}, idle=5, poll=5)
+        now.get()
+        self.assertTrue(wait(lambda: "position" in now.get()))
+        time.sleep(0.1)
+        self.assertGreaterEqual(now.get()["age"], 0.1)
+        now.close()
+
     def test_clean(self):
         got = clean({"playing": True, "title": " A\nB ", "artist": 5, "album": "x" * 900})
         self.assertEqual(got["title"], "A B")

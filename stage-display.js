@@ -54,6 +54,9 @@
     $('stage').classList.toggle('soon', !!now && !s.waits && !s.held && s.left <= 10);
     $('bar').hidden = !now || s.waits;
     $('bar').firstElementChild.style.width = now ? Math.min(100, Math.max(0, 100 - (100 * s.left) / now.seconds)) + '%' : '0';
+    setText('lyric', s.lyric || '');
+    setText('next-lyric', s.nextLyric || '');
+    $('lyric').hidden = $('next-lyric').hidden = !s.lyric && !s.nextLyric;
     setText('notes', now?.notes || '');
     setText('next', next ? next.name : 'End of the show');
     $('next').hidden = $('next-label').hidden = !list.length;

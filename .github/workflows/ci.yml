@@ -96,7 +96,7 @@ jobs:
             labels-smoke notes-smoke simple-view-smoke menu-themes-smoke popout-smoke announce-smoke hive-presets-smoke
             scopes-smoke audio-triggers-smoke sequencer-smoke multiview-smoke live-sampler-smoke
             control-priority-smoke metronome-smoke audio-url-smoke spatial-mix-smoke phone-sensors-smoke
-            legacy-names-smoke scene-params-smoke music-structure-smoke now-playing-smoke control-surface-smoke
+            legacy-names-smoke scene-params-smoke music-structure-smoke now-playing-smoke lyrics-smoke control-surface-smoke
             output-options-smoke surfaces-smoke camera-map-smoke model3d-smoke show-flow-smoke schedule-smoke
             machine-edit-smoke timeline-smoke lights-smoke desk-smoke overlays-smoke ai-smoke shader-editor-smoke shapes-smoke
             scripts-smoke patch-smoke camera-data-smoke media-search-smoke milk-mashup-smoke
