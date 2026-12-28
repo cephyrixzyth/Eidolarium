@@ -132,6 +132,7 @@ export function createPlayRenderer({ onError = () => {} } = {}) {
     picture = null,
     fine = true, // the graphics card keeps half floats
     shape = '',
+    aspect = 1,
     edge = '',
     failed = false,
     bentFor = Infinity, // seconds since the last pull
@@ -234,18 +235,23 @@ export function createPlayRenderer({ onError = () => {} } = {}) {
         gl.deleteFramebuffer(side.frame);
       }
   }
+  // The strokes are finished at their own size; only a bent picture needs every pixel of the program.
+  function size(w, h) {
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
+  }
   function fit(w, h) {
     const key = w + 'x' + h;
     if (key === shape) return;
     shape = key;
     free(field);
     free(bend);
-    canvas.width = w;
-    canvas.height = h;
     const high = Math.min(HEIGHT, h);
     field = pair(Math.max(8, Math.round((high * w) / h)), high);
     bend = fine ? pair(Math.max(8, Math.round((FIELD * w) / h)), FIELD) : null;
     edge = '';
+    aspect = w / h;
     bentFor = drawnFor = Infinity;
   }
   // Runs one full-picture shader into a field, or on the canvas.
@@ -261,7 +267,7 @@ export function createPlayRenderer({ onError = () => {} } = {}) {
       gl.uniform1i(p.at(i ? 'b' : 'a'), i);
     });
     if (to) gl.uniform2f(p.at('px'), 1 / to.w, 1 / to.h);
-    gl.uniform2f(p.at('box'), canvas.width / canvas.height, 1);
+    gl.uniform2f(p.at('box'), aspect, 1);
     for (const [key, v] of Object.entries(values))
       if (typeof v === 'boolean' || key === 'tool') gl.uniform1i(p.at(key), v);
       else if (Array.isArray(v)) gl['uniform' + v.length + 'f'](p.at(key), ...v);
@@ -312,6 +318,7 @@ export function createPlayRenderer({ onError = () => {} } = {}) {
         stiff = (slow + s.jelly * 9) ** 2;
       run('settle', bend, bend.now.texture, null, { dt: Math.min(dt, 1 / 30), stiff, damp: 2 * slow });
     }
+    size(w, h);
     gl.bindTexture(gl.TEXTURE_2D, picture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas);
@@ -384,6 +391,7 @@ export function createPlayRenderer({ onError = () => {} } = {}) {
       gl.disable(gl.BLEND);
       gl.blendEquation(gl.FUNC_ADD);
     }
+    if (bentFor === Infinity) size(field.w, field.h);
     run('show', null, field.now.texture, null, { light: s.ink === 'light' });
     ctx.save();
     ctx.globalAlpha = s.opacity;
