@@ -146,7 +146,7 @@ Each row in the **Cue list** has a gear button. Open it to set:
 | Notes | Operator notes, shown under the cue controls while the cue runs. |
 | Then | Where the show goes when this cue ends: the next cue, or **Jump to cue N** (a loop back to a chorus, or a skip ahead). Go follows the jump too; **Back** returns along the path actually taken. |
 | Trigger only | **Keep the current look (only send)**: taking the cue sends its messages and leaves the picture alone, so a cue can fire lights or a sound cue between looks. Its hold time still runs. |
-| Send on take | Up to four messages sent when the cue is taken, one per line: an OSC message (`/qlab/go`, `/lights/scene 3 0.5 "intro" @192.168.1.20:53000`; without `@host:port` it goes to *Send OSC feedback to* in Settings, and OSC needs the launcher), a MIDI note or CC to every connected MIDI output (`note 10 36 127`, `cc 1 20 64`: channel, number, value), or a web request (`https://…`, or `POST https://…`; the answer is not read). **Test** sends one straight away. |
+| Send on take | Up to four messages sent when the cue is taken, one per line: an OSC message (`/qlab/go`, `/lights/scene 3 0.5 "intro" @192.168.1.20:53000`; without `@host:port` it goes to *Send OSC feedback to* in Settings, and OSC needs the launcher), a MIDI note or CC to every connected MIDI output (`note 10 36 127`, `cc 1 20 64`: channel, number, value), an order for [OBS](control-bridge.md#obs-studio) (`obs scene Main`, `obs record start`), or a web request (`https://…`, or `POST https://…`; the answer is not read). **Test** sends one straight away. |
 
 **Lock show** (top of the cue list) keeps the list safe during a show: cues still run, Go and Back still work, but cues cannot be added, removed, reordered, renamed, retimed or undone until you unlock it.
 
@@ -420,6 +420,8 @@ To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Sen
 ## Recording
 
 *Settings › Stills and recording* adds a **format** (automatic WebM, VP9, AV1 or MP4 H.264 where the browser can encode it, falling back to automatic otherwise), a **recording size** (program, half, 720p, 1080p or 2160p height) and a **file name pattern** with an optional date and time.
+
+**Save what just happened.** Press **Shift S**, or **Keep the last 30 s** under *Program recording* on the Live stage. From then on the last seconds are always kept in memory, and the same key saves them as a WebM video, although you were not recording. **Shift G** or **To a clip slot** puts them in the first empty slot of the clip grid instead, ready to play again. *Settings › Stills and recording › Always keep the last* sets 10 seconds to 5 minutes, with or without sound. It encodes the program all the time, so leave it off on a computer that is already busy. Closing the studio forgets the kept seconds.
 
 **Render PNG** in the Workshop has a **Still quality**: *Smooth* draws at twice the size and averages it down, and *16-bit PNG* keeps the finer steps for grading in Photoshop or Affinity. *EXR* saves the same picture as light in half floats, for compositing in Resolve, Nuke, After Effects or Blender. Both put the layers of a composition together in finer steps than a screen has.
 

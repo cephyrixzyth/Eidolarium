@@ -155,6 +155,16 @@
    "id": "record",
    "label": "Start or stop recording",
    "osc": "/eidolarium/action/record"
+  },
+  {
+   "id": "replay",
+   "label": "Save the last seconds as a video",
+   "osc": "/eidolarium/action/replay"
+  },
+  {
+   "id": "replayClip",
+   "label": "Put the last seconds in a clip slot",
+   "osc": "/eidolarium/action/replayClip"
   }
  ],
  "controls": [
@@ -2740,6 +2750,48 @@
    "default": "0"
   },
   {
+   "key": "capture.replaySeconds",
+   "section": "Stills and recording",
+   "label": "Always keep the last",
+   "type": "select",
+   "options": [
+    [
+     "0",
+     "Off"
+    ],
+    [
+     "10",
+     "10 seconds"
+    ],
+    [
+     "30",
+     "30 seconds"
+    ],
+    [
+     "60",
+     "1 minute"
+    ],
+    [
+     "120",
+     "2 minutes"
+    ],
+    [
+     "300",
+     "5 minutes"
+    ]
+   ],
+   "default": "0",
+   "help": "Lets you save what was just on screen although you were not recording. Uses the recording size, rate and quality above, and some computing power all the time."
+  },
+  {
+   "key": "capture.replaySound",
+   "section": "Stills and recording",
+   "label": "Keep the sound too",
+   "type": "bool",
+   "default": true,
+   "help": "The selected audio input, for the seconds that are always kept."
+  },
+  {
    "key": "machine.role",
    "section": "Edit from another computer",
    "label": "This computer",
@@ -3135,6 +3187,14 @@
      "Start or stop recording"
     ],
     [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ],
+    [
      "settings",
      "Open settings"
     ],
@@ -3302,6 +3362,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -3473,6 +3541,14 @@
      "Start or stop recording"
     ],
     [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ],
+    [
      "settings",
      "Open settings"
     ],
@@ -3640,6 +3716,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -3811,6 +3895,14 @@
      "Start or stop recording"
     ],
     [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ],
+    [
      "settings",
      "Open settings"
     ],
@@ -3978,6 +4070,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4149,6 +4249,14 @@
      "Start or stop recording"
     ],
     [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ],
+    [
      "settings",
      "Open settings"
     ],
@@ -4316,6 +4424,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4487,6 +4603,14 @@
      "Start or stop recording"
     ],
     [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ],
+    [
      "settings",
      "Open settings"
     ],
@@ -4654,6 +4778,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4825,6 +4957,14 @@
      "Start or stop recording"
     ],
     [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ],
+    [
      "settings",
      "Open settings"
     ],
@@ -4992,6 +5132,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -5163,6 +5311,14 @@
      "Start or stop recording"
     ],
     [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ],
+    [
      "settings",
      "Open settings"
     ],
@@ -5330,6 +5486,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -5501,6 +5665,14 @@
      "Start or stop recording"
     ],
     [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ],
+    [
      "settings",
      "Open settings"
     ],
@@ -5668,6 +5840,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -7419,6 +7599,10 @@
     [
      "laserStop",
      "Stop the laser"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ]
    ],
    "default": ""
@@ -7772,6 +7956,50 @@
    ],
    "default": "tell",
    "help": "Looks at the project’s releases on GitHub about once a day. Nothing about you or your show is sent. EIDOLARIUM_UPDATES=off turns it off for everyone on this computer."
+  },
+  {
+   "key": "obs.host",
+   "section": "OBS Studio",
+   "label": "Address of OBS",
+   "type": "text",
+   "max": 120,
+   "default": ""
+  },
+  {
+   "key": "obs.port",
+   "section": "OBS Studio",
+   "label": "Port",
+   "type": "number",
+   "min": 1,
+   "max": 65535,
+   "default": 4455
+  },
+  {
+   "key": "obs.password",
+   "section": "OBS Studio",
+   "label": "Password",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "Kept in this browser as plain text, and included when you export settings."
+  },
+  {
+   "key": "obs.follow",
+   "section": "OBS Studio",
+   "label": "When OBS changes scene",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Do nothing"
+    ],
+    [
+     "cue",
+     "Take the cue with the same name"
+    ]
+   ],
+   "default": "off",
+   "help": "An OBS scene called “Cue 3” takes the third cue. Scenes that a cue here asked for do not count."
   },
   {
    "key": "mqtt.host",
