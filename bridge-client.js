@@ -23,7 +23,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'], secure: !!v['bridge.remoteSecure'] },
     guests: { enabled: !!v['guests.enabled'], port: v['guests.port'], title: v['guests.title'] || '', photos: v['guests.photos'] !== false, messages: v['guests.messages'] !== false, songs: !!v['guests.songs'], cheer: !!v['guests.cheer'], perAddress: Number(v['guests.perAddress'] ?? 10) },
     pin: v['bridge.pin'],
-    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '' },
+    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '', nanoleafKeys: v['dmx.nanoleafKeys'] || '', goveeParts: v['dmx.goveeParts'] || 1 },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off', citp: !!v['desk.citp'] },
     data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], tls: v['mqtt.tls'] || 'off', user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
     tally: { host: v['video.tallyHost'] || '', port: Number(v['video.tallyPort']) || 8900, address: Number(v['video.tallyAddress']) || 0 },
