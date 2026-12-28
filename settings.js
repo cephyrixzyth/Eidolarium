@@ -95,7 +95,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -615,6 +615,24 @@ export const SECTIONS = [
       { key: 'control.priority', label: 'When two sources move the same control', type: 'select', default: 'off', options: PRIORITY_OPTIONS,
         help: 'The source earlier in the list keeps a control while it is moving it. A lower one takes over once the control has been still for the hold time. Your own hands on the studio always win. Audio and LFO modulation are not sources.' },
       { key: 'control.hold', label: 'Hold a control for', type: 'number', unit: 's', min: 0.2, max: 30, step: 0.1, default: 2 },
+    ],
+  },
+  {
+    id: 'guests',
+    title: 'Guest page',
+    description: 'A page for the audience. It has its own address and cannot run the show, so you can put it on the screen as a QR code. Votes and what guests send appear in Audience on the Live stage; nothing is shown before you let it through.',
+    items: [
+      { key: 'guests.enabled', label: 'Guest page', type: 'bool', default: false,
+        help: 'Opens the page for every device on this network. Guests must be on the same network as this computer.' },
+      { key: 'guests.title', label: 'Heading', type: 'text', default: '', max: 80, placeholder: 'Join in' },
+      { key: 'guests.photos', label: 'Guests may send photos', type: 'bool', default: true },
+      { key: 'guests.messages', label: 'Guests may send messages', type: 'bool', default: true },
+      { key: 'guests.songs', label: 'Guests may ask for songs', type: 'bool', default: false },
+      { key: 'guests.cheer', label: 'Guests may cheer', type: 'bool', default: false,
+        help: 'A big button. Add Cheering of the audience in Live data to let it move the picture.' },
+      { key: 'guests.perAddress', label: 'Votes from one network address', type: 'number', min: 0, max: 10000, step: 1, default: 10,
+        help: 'Stops one computer from voting many times. Use 0 for no limit when all phones reach you through one router or proxy.' },
+      { key: 'guests.port', label: 'Port', type: 'number', min: 1024, max: 65535, step: 1, default: 4866 },
     ],
   },
   {

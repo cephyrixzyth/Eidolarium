@@ -513,6 +513,41 @@ Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*),
 
 A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).
 
+## The audience joins in
+
+Guests can vote, send photos and messages, ask for songs and cheer from their own phones. They need no app and no account, only a phone on the same network as this computer.
+
+1. Turn on **Guest page** under *Settings › Guest page*, and choose what guests may do. Give the page a heading if you like.
+2. Put the address on the screen: add a **QR code** under *Overlays*, open **Edit** and click the address that ends in the guest page's port (4866).
+3. Watch **Audience** on the Live stage. It shows how many phones have the page open.
+
+The guest page has an address of its own and cannot run the show, open the phone remote or see your files.
+
+**Votes.** Type a question and two to eight choices, then press **Start the vote**. Beside each choice you can write what it does when it wins:
+
+| Write | What happens |
+| --- | --- |
+| `cue 3` | Cue 3 is taken |
+| `song 2` | The second song starts |
+| `column 4` | Clip column 4 starts |
+| `scene` and a name | That look comes on |
+| `text` and some words | The words appear on the picture |
+
+*Next four cues* and *Songs* fill in the choices for you. A vote ends after the seconds you set, or by hand. If two choices have the same number of votes, chance decides. If nobody votes, nothing happens. **Ask again after 10 s** starts the same vote once more, so the audience can keep steering. Turn off **Show the count while it runs** to keep the result a surprise. The vote is saved with the show. Every phone has one vote and can change it until the end.
+
+**Photos and messages.** What guests send waits under *Waiting for you*. Press **Show** to let it through or **Delete** to remove it. Nothing appears on the picture before you press Show. Song wishes appear in the same list, for you only.
+
+**On the picture.** Add these under *Overlays*:
+
+- **Vote of the audience**: the question, the choices with their share, and the seconds left.
+- **Photos and messages of guests**: a grid, one at a time, or a moving row.
+
+**Cheering.** With **Guests may cheer** on, the page has a big button. Add *Cheering of the audience* under *Live data* and link any control to it: the harder the room taps, the further the control moves.
+
+What guests send is kept in the `guests` folder of Eidolarium's data folder, so it survives a restart. **Delete everything guests sent** removes it all. Phones make photos smaller before they send them, which also removes the place and time stored in the file. Tell your guests that photos may be shown, and ask before you use them elsewhere.
+
+If all phones reach this computer through one router or proxy, set **Votes from one network address** to 0. Otherwise only the first ten can vote.
+
 ## Touch painting
 
 **Touch painting** on the Live stage lays paint over the program. Tick **Paint over the program**, then paint on the pad with a mouse, a pen or your fingers, several at once if the screen can. The remote has the same pad under **Paint**: open the remote on a tablet, tick **Painting on in the studio** and press **Large pad**. A pen's pressure sets how thick the stroke is.

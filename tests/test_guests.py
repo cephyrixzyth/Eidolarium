@@ -1,0 +1,206 @@
+"""The guest page: votes, what guests send, and that it can do nothing else."""
+import base64
+import http.client
+import json
+import pathlib
+import socket
+import sys
+import tempfile
+import threading
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+import guests  # noqa: E402
+
+JPEG = b"\xff\xd8\xff\xe0" + b"photo" * 20
+ALL = {"enabled": False, "photos": True, "messages": True, "songs": True, "cheer": True, "perAddress": 3}
+
+
+def phone(n):
+    return "%032x" % n
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = pathlib.Path(tmp.name) / "guests"
+        self.now = 1000.0
+        self.guests = self.fresh()
+
+    def fresh(self, **options):
+        g = guests.Guests(self.folder, clock=lambda: self.now)
+        g.configure(dict(ALL, **options))
+        return g
+
+    def refused(self, status, call, *args):
+        with self.assertRaises(guests.Refused) as caught:
+            call(*args)
+        self.assertEqual(caught.exception.status, status)
+
+
+class VoteTests(Case):
+    def open(self, **more):
+        return self.guests.ask({"do": "open", "question": "Next?", "options": ["A", "B"], **more})["poll"]["id"]
+
+    def vote(self, n, poll, choice, address="10.0.0.1"):
+        self.guests.vote((address, phone(n)), {"poll": poll, "choice": choice})
+
+    def test_each_phone_has_one_vote_and_may_change_it(self):
+        poll = self.open()
+        self.vote(1, poll, 0)
+        self.vote(1, poll, 1)
+        self.vote(2, poll, 1)
+        self.assertEqual(self.guests.tally()["counts"], [0, 2])
+        self.refused(400, self.vote, 3, poll, 2)
+        self.refused(400, self.vote, 3, poll, True)
+        self.refused(409, self.vote, 3, "other", 0)
+
+    def test_one_address_has_only_so_many_votes(self):
+        poll = self.open()
+        for n in range(3):
+            self.vote(n, poll, 0)
+        self.refused(429, self.vote, 9, poll, 0)
+        self.vote(1, poll, 1)  # who voted before may still change it
+        self.vote(9, poll, 1, "10.0.0.2")
+        self.assertEqual(self.guests.tally()["counts"], [2, 2])
+        self.guests.configure(dict(ALL, perAddress=0))
+        self.vote(10, poll, 1)
+
+    def test_a_vote_ends_by_itself(self):
+        poll = self.open(seconds=20)
+        before = self.guests.version
+        self.now += 21
+        self.guests.tick()
+        self.assertGreater(self.guests.version, before)
+        self.assertFalse(self.guests.tally()["open"])
+        self.refused(409, self.vote, 1, poll, 0)
+
+    def test_guests_see_the_count_after_they_voted_unless_it_is_a_surprise(self):
+        who = ("10.0.0.1", phone(1))
+        poll = self.open()
+        self.assertIsNone(self.guests.public(who)["poll"]["counts"])
+        self.vote(1, poll, 0)
+        self.assertEqual(self.guests.public(who)["poll"]["counts"], [1, 0])
+        self.assertEqual(self.guests.public(who)["poll"]["mine"], 0)
+        poll = self.open(results=False)
+        self.vote(1, poll, 0)
+        self.assertIsNone(self.guests.public(who)["poll"]["counts"])
+        self.refused(400, self.guests.ask, {"do": "open", "options": ["only one"]})
+
+
+class SendTests(Case):
+    who = ("10.0.0.1", phone(1))
+
+    def send(self, n=1, address="10.0.0.1", **data):
+        self.guests.send((address, phone(n)), {"kind": "message", "text": "Hello", **data})
+
+    def test_nothing_is_let_through_by_itself_and_all_is_kept_over_a_restart(self):
+        self.send(text="  Hi\n\u202ethere \x00 ", name="Ann")
+        self.send(2, kind="photo", text="", photo=base64.b64encode(JPEG).decode())
+        first, second = self.guests.state()["items"]
+        self.assertEqual((first["text"], first["name"], first["ok"]), ("Hi there", "Ann", False))
+        self.assertEqual(self.guests.photo(second["id"]), JPEG)
+        self.guests.ask({"do": "allow", "id": second["id"]})
+        again = self.fresh(enabled=False)
+        again.load()
+        self.assertEqual([it["ok"] for it in again.state()["items"]], [False, True])
+        again.ask({"do": "remove", "id": second["id"]})
+        self.assertIsNone(again.photo(second["id"]))
+        again.ask({"do": "clear"})
+        self.assertEqual([p.name for p in self.folder.iterdir()], ["guests.json"])
+
+    def test_what_is_refused(self):
+        with self.assertRaises(guests.Refused):
+            self.send(text="   ")
+        for photo in ("", "not base64!", base64.b64encode(b"<svg>").decode(), None, 7):
+            with self.assertRaises(guests.Refused):
+                self.send(kind="photo", photo=photo)
+        with self.assertRaises(guests.Refused):
+            self.send(kind="ok")
+        self.send()
+        with self.assertRaises(guests.Refused):
+            self.send()  # too soon
+        self.now += 9
+        self.send()
+        self.guests.configure(dict(ALL, messages=False))
+        self.now += 9
+        with self.assertRaises(guests.Refused):
+            self.send()
+        self.assertIsNone(self.guests.photo("../guests"))
+
+    def test_the_waiting_list_does_not_grow_without_end(self):
+        for n in range(guests.MAX_WAITING):
+            self.send(n, "10.0.%d.%d" % divmod(n, 250))
+        with self.assertRaises(guests.Refused) as caught:
+            self.send(999, "10.9.9.9")
+        self.assertEqual(caught.exception.status, 503)
+
+    def test_cheers_are_counted_for_a_second_and_one_phone_cannot_shout_down_the_rest(self):
+        self.guests.cheer(self.who, {"n": 4})
+        self.guests.cheer(("10.0.0.2", phone(2)), {"n": 100000})
+        self.assertEqual(self.guests.state()["cheer"], [14, 14])
+        self.now += 2
+        before = self.guests.version
+        self.guests.tick()
+        self.assertGreater(self.guests.version, before)
+        self.assertEqual(self.guests.state()["cheer"], [0, 14])
+
+
+class ServerTests(Case):
+    def setUp(self):
+        super().setUp()
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            self.port = s.getsockname()[1]
+        self.guests.configure(dict(ALL, enabled=True, port=self.port, title="Night"))
+        self.addCleanup(self.guests.close)
+        self.assertEqual(self.guests.error, "")
+
+    def ask(self, method, path, body=None, **headers):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            c.request(method, path, body if isinstance(body, (bytes, type(None))) else json.dumps(body), headers)
+            r = c.getresponse()
+            return r.status, r.read(), r.headers
+        finally:
+            c.close()
+
+    def test_only_the_guest_page_is_there(self):
+        status, page, headers = self.ask("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"guest.js", page)
+        self.assertIn("script-src 'self'", headers["Content-Security-Policy"])
+        for path in ("/control.html", "/index.html", "/api/state", "/api/guests", "/../bridge.py", "/bridge.py", "/api/guests/photo/x"):
+            self.assertEqual(self.ask("GET", path)[0], 404, path)
+        self.assertEqual(self.ask("POST", "/api/command", {}, **{"X-Guest": phone(1)})[0], 404)
+
+    def test_a_vote_over_http(self):
+        poll = self.guests.ask({"do": "open", "question": "Q", "options": ["A", "B"]})["poll"]["id"]
+        body = {"poll": poll, "choice": 1}
+        self.assertEqual(self.ask("POST", "/api/vote", body)[0], 403)  # another site's page cannot set the header
+        self.assertEqual(self.ask("POST", "/api/vote", body, **{"X-Guest": phone(1)})[0], 200)
+        self.assertEqual(self.ask("POST", "/api/vote", b"[1]", **{"X-Guest": phone(1)})[0], 400)
+        self.assertEqual(self.ask("POST", "/api/vote", b"x" * 5000, **{"X-Guest": phone(1)})[0], 413)
+        state = json.loads(self.ask("GET", "/api/guest", **{"X-Guest": phone(1)})[1])
+        self.assertEqual((state["title"], state["poll"]["counts"]), ("Night", [0, 1]))
+        self.assertEqual(self.guests.state()["phones"], 1)
+
+    def test_many_at_once(self):
+        poll = self.guests.ask({"do": "open", "question": "Q", "options": ["A", "B"]})["poll"]["id"]
+        self.guests.configure(dict(self.guests.options, perAddress=0))
+        done = []
+        def one(n):
+            done.append(self.ask("POST", "/api/vote", {"poll": poll, "choice": n % 2}, **{"X-Guest": phone(n)})[0])
+        threads = [threading.Thread(target=one, args=(n,)) for n in range(1, 41)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(done, [200] * 40)
+        self.assertEqual(self.guests.tally()["counts"], [20, 20])
+
+
+if __name__ == "__main__":
+    unittest.main()

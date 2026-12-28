@@ -6391,6 +6391,70 @@
    "default": 2
   },
   {
+   "key": "guests.enabled",
+   "section": "Guest page",
+   "label": "Guest page",
+   "type": "bool",
+   "default": false,
+   "help": "Opens the page for every device on this network. Guests must be on the same network as this computer."
+  },
+  {
+   "key": "guests.title",
+   "section": "Guest page",
+   "label": "Heading",
+   "type": "text",
+   "max": 80,
+   "default": ""
+  },
+  {
+   "key": "guests.photos",
+   "section": "Guest page",
+   "label": "Guests may send photos",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "guests.messages",
+   "section": "Guest page",
+   "label": "Guests may send messages",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "guests.songs",
+   "section": "Guest page",
+   "label": "Guests may ask for songs",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "guests.cheer",
+   "section": "Guest page",
+   "label": "Guests may cheer",
+   "type": "bool",
+   "default": false,
+   "help": "A big button. Add Cheering of the audience in Live data to let it move the picture."
+  },
+  {
+   "key": "guests.perAddress",
+   "section": "Guest page",
+   "label": "Votes from one network address",
+   "type": "number",
+   "min": 0,
+   "max": 10000,
+   "default": 10,
+   "help": "Stops one computer from voting many times. Use 0 for no limit when all phones reach you through one router or proxy."
+  },
+  {
+   "key": "guests.port",
+   "section": "Guest page",
+   "label": "Port",
+   "type": "number",
+   "min": 1024,
+   "max": 65535,
+   "default": 4866
+  },
+  {
    "key": "ai.control",
    "section": "AI assistants",
    "label": "An assistant may change the show",

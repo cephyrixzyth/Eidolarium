@@ -72,6 +72,7 @@ from web_page import PageError, WebPages
 from media_search import MediaSearch
 from accounts import AccountError, device_name
 from backups import MAX_RIG
+from guests import Guests, Refused
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
@@ -790,6 +791,8 @@ class Hub:
                               osc_parse, self.own_socket, SACN_CID.hex())
         # MQTT topics and OSC addresses the show watches.
         self.live_data = LiveData(self.desk_changed)
+        # Votes, photos, messages and song wishes from the audience.
+        self.guests = Guests(legacy.data_folder() / "guests", lan_addresses)
         self.wled_count = 0
         self.open_rgb = OpenRgb()
         self.hue = Hue()
@@ -1155,6 +1158,7 @@ class Hub:
                 self.remote["port"] = port
                 self.remote["enabled"] = enabled
                 self.restart_remote()
+        self.guests.configure(cfg.get("guests"), self.studio_port)
         dmx = cfg.get("dmx")
         if isinstance(dmx, dict):
             host = dmx.get("host") or ""
@@ -1478,6 +1482,7 @@ class Hub:
             | {"received": self.osc_received, "recent": list(self.osc_log),
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
+            "guests": self.guests.info(),
             "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey")},
             "laser": self.laser.info(),
             "power": self.power.info(),
@@ -1532,6 +1537,7 @@ class Hub:
         self.timecode_out.close()
         self.desk.close()
         self.live_data.close()
+        self.guests.close()
         self.remote["enabled"] = False
         self.restart_remote()
         self.release_dmx()  # goes out on out_sock when no adapter is chosen
@@ -1788,7 +1794,7 @@ class StudioApi:
             token = []
             def produce(cursor):
                 if cursor is None:
-                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0)
+                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0, -1)
                 lead = hub.leader == token[0]
                 items = []
                 if lead != cursor[2]:
@@ -1810,7 +1816,11 @@ class StudioApi:
                     event = hub.live_data.event(cursor[5])
                     if event:
                         items.append(event)
-                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0)
+                hub.guests.tick()
+                guests = hub.guests.version
+                if lead and guests != cursor[6] and hub.guests.options["enabled"]:
+                    items.append({"kind": "guests", "state": hub.guests.state()})
+                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0, guests if lead else -1)
             def opened():
                 token.append(hub.open_studio())
             def closed():
@@ -1827,6 +1837,17 @@ class StudioApi:
             send_json(self, hub.depth_in.info())
         elif method == "GET" and path == "/api/depth-in/frame":
             self.send_ndi_input(hub.depth_in)
+        elif method == "GET" and path.startswith("/api/guests/photo/"):
+            data = hub.guests.photo(path.rsplit("/", 1)[1])
+            if data is None:
+                send_json(self, {"error": "That photo is gone."}, 404)
+            else:
+                machine.send_bytes(self, data, "image/jpeg")
+        elif method == "POST" and path == "/api/guests":
+            try:
+                send_json(self, hub.guests.ask(read_json(self)))
+            except Refused as e:
+                send_json(self, {"error": str(e)}, e.status)
         elif method == "GET" and path == "/api/now-playing":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             send_json(self, hub.now_playing.get((query.get("app") or [""])[0]))

@@ -1,6 +1,7 @@
 // Live stage panel for the overlays (overlays.js): a list to switch each one on
 // and off, and the settings of the one being edited.
 import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay } from './overlays.js';
+import { WALL_LAYOUTS } from './guests.js';
 import { qrCode } from './qr.js';
 
 const el = (tag, props = {}, ...kids) => {
@@ -162,6 +163,18 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       number('opacity', 'Opacity %', o.opacity ?? 1, 0, 100, 1, 100),
       number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
     );
+    if (o.kind === 'vote' || o.kind === 'wall') box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
+    if (o.kind === 'wall') {
+      const pick = (key, label, options, value) => {
+        const s = el('select');
+        s.append(...options.map(([v, l]) => new Option(l, v)));
+        s.value = value;
+        s.onchange = () => set(o.id, { [key]: s.value });
+        return field(label, s);
+      };
+      box.append(pick('layout', 'Layout', WALL_LAYOUTS, o.layout || 'grid'), pick('show', 'Show', [['all', 'Photos and messages'], ['photos', 'Photos'], ['messages', 'Messages']], o.show || 'all'), number('every', o.layout === 'row' ? 'Seconds for one card' : 'Next one every, s', o.every ?? 6, 1, 3600, 1));
+      if ((o.layout || 'grid') === 'grid') box.append(number('count', 'Most at once', o.count ?? 12, 1, 40, 1));
+    }
     if (o.kind === 'code') box.append(number('rows', 'Lines', o.rows ?? 18, 3, 40, 1));
     if (!['image', 'qr'].includes(o.kind)) {
       const font = el('select');
