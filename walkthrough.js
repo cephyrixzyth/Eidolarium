@@ -77,7 +77,9 @@ export const SERVER_TOUR = [
   { id: 'alerts', part: 'Connections', page: 'settings', target: '#settings-alerts', when: (who) => who.bridge, title: 'Alerts', say: 'For a show that runs by itself: get a message on your phone if the studio stops or the sound goes.' },
 
   { id: 'storage', part: 'Backups', page: 'settings', target: '#settings-storage', title: 'Storage and backup',
-    text: (who) => 'See how full this browser is, and save the show with its clips as one file.' + (who.admin ? ' Accounts and saved shows are on the server: back up its data folder, which is /config in Docker.' : '') },
+    text: (who) => 'See how full this browser is, and save the show with its clips as one file.' + (who.admin ? ' Accounts and saved shows are on the server, which backs them up by itself.' : '') },
+  { id: 'auto-backups', part: 'Backups', page: 'settings', target: '#settings-backups', when: (who) => who.admin || (who.bridge && !who.signedIn), title: 'Automatic backups',
+    text: (who) => (who.admin ? 'Copies of everybody’s accounts, shows and clips are made here by themselves.' : 'Copies of your show and rig are made here by themselves.') + ' Choose how often and how many to keep, make one now, or put one back.' },
   { id: 'rig', part: 'Backups', page: 'settings', target: '.st-toolbar', title: 'Rig file', say: 'Export rig file saves the settings, shortcuts, lights and controller mappings of this browser, ready for another computer.' },
   { id: 'server-again', part: 'Backups', page: 'stage', target: '#start-open', title: 'That is all of it', say: 'Both walkthroughs stay under Start, where you can also jump to one part.' },
 ];

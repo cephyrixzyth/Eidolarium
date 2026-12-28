@@ -77,6 +77,19 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     await p.mouse.up();
     await gone('and fades');
 
+    // The browser takes the graphics away for good when a page asks for too many.
+    await p.evaluate(() => {
+      window.crowd = Array.from({ length: 16 }, () => document.createElement('canvas').getContext('webgl2'));
+      for (const gl of window.crowd) gl?.getExtension('WEBGL_lose_context').loseContext();
+    });
+    await p.waitForTimeout(700);
+    await p.mouse.move(...(await at(0.2, 0.5)));
+    await p.mouse.down();
+    await wave();
+    await shown('it plays again after its graphics were taken');
+    await p.mouse.up();
+    await gone('and fades again');
+
     // The letter keys, and Space to hold. The studio's own shortcuts wait.
     await p.click('#play-keys');
     const paused = await p.locator('#play').getAttribute('aria-label');

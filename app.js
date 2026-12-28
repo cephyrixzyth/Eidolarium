@@ -98,6 +98,7 @@ import { createAudioDelay } from './drum-triggers.js';
 import {
   createContextHealer,
   trackGlContexts,
+  GL_CONTEXT_LIMIT,
   LOWER_RESOLUTION,
   createBootGuard,
   closeWarning,
@@ -178,6 +179,7 @@ import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
 import { shaderOrigin, toIsf } from './shader-import.js';
 import { mountSystem } from './system-ui.js';
 import { mountUpdates } from './updates-ui.js';
+import { mountBackups } from './backups-ui.js';
 import { setOffline } from './offline.js';
 import { linkedScene, readLink } from './link-options.js';
 import { mountAiVideo } from './ai-video.js';
@@ -198,6 +200,7 @@ import { cuesFromMarkers, readMarkerFile } from './marker-import.js';
 import { makeSeamlessLoop } from './loop-prep.js';
 import { mountTextOverlay } from './text-overlay-ui.js';
 import { createPerfHud, rendererName, scaledSize } from './perf-hud.js';
+import { checkGraphics, showGraphicsBar } from './graphics-check.js';
 import { mountBenchmark, pickScenes, runBenchmark } from './benchmark.js';
 import { mountLtcInput } from './ltc-input.js';
 import { createGamepad } from './gamepad.js';
@@ -1779,10 +1782,12 @@ function create(scene, size, c, pixels = scaledSize(FORMATS[size], hud ? hud.sca
 let buildingDeck = null,
   healTimer = 0;
 const healer = createContextHealer();
-trackGlContexts({
+const glContexts = trackGlContexts({
   power: gpuPower,
+  onMissing: (type) => type === 'webgl2' && showGraphicsBar('missing'),
   owner: () => buildingDeck,
   onLost(canvas) {
+    if (canvas.eidolariumOwner) canvas.eidolariumOwner.lost = true;
     if (!canvas.eidolariumOwner || canvas.eidolariumOwner !== mixer.active?.glOwner || healTimer) return;
     const step = healer.lost();
     if (step === 'give-up') {
@@ -1814,6 +1819,8 @@ trackGlContexts({
 // holds, the next cue's deck is built in idle time so that Go is instant.
 let prepared = null,
   prepareTask = 0;
+// Near the browser's limit a warm-up would take the graphics of something on air.
+const glBusy = () => glContexts.live() > GL_CONTEXT_LIMIT - 5;
 const deckKey = (scene, controls) =>
   scene.id + '|' + state.resolution + '|' + JSON.stringify(controls || DEFAULTS);
 function dropPrepared() {
@@ -1823,7 +1830,7 @@ function dropPrepared() {
 }
 function takePrepared(scene, controls) {
   if (!prepared) return null;
-  const match = prepared.key === deckKey(scene, controls) ? prepared.deck : null;
+  const match = prepared.key === deckKey(scene, controls) && !prepared.deck.glOwner.lost ? prepared.deck : null;
   if (match) prepared = null;
   else dropPrepared();
   $('next-up').hidden = true;
@@ -1837,7 +1844,7 @@ function forwardNavigation() {
 }
 const jumping = () => followTarget(state.cues[cueIndex], state.cues.length) !== null && jumps.ready(state.cues[cueIndex], cueIndex);
 function warmNextCue() {
-  if (prepareTask || cueIndex < 0 || !state.playing || !settings.get('playback.prewarm')) return;
+  if (prepareTask || cueIndex < 0 || !state.playing || !settings.get('playback.prewarm') || glBusy()) return;
   const cue = state.cues[cueIndex];
   if (!cue || cueElapsed < 1.5 || (!cueHeld && cue.seconds - cueElapsed < 0.4)) return;
   const inner = nestedNow();
@@ -1870,7 +1877,7 @@ function warmNextCue() {
 }
 // The same for the next look inside a nested timeline.
 function warmInnerCue(cue, inner) {
-  if (inner.left < 0.4 || prepared?.from === inner.key) return;
+  if (inner.left < 0.4 || glBusy() || prepared?.from === inner.key) return;
   const next = locateNested(cue, cueElapsed + inner.left + 0.001, timelinesNow())?.cue,
     scene = next && !next.keepLook && sceneById(next.scene);
   if (!scene || prepared?.key === deckKey(scene, next.controls)) return;
@@ -5475,6 +5482,21 @@ async function start() {
   syncRecovery();
   freshStudio = !stored && !link && !boot.safe;
   bind();
+  mountBackups({
+    addPanel: (panel) => addSettingsPanel($('settings-page'), panel),
+    account: accountReady.then(() => account),
+    bridge,
+    notify,
+    studio: {
+      // Nothing to back up until something was saved here.
+      show: () => (viewOnly || autosave.saved == null ? null : { name: $('show-name').value, text: JSON.stringify(showObject()) }),
+      rig: () => settingsPage.rigFile(),
+      pack: async (text, clips) => packShow(text, clips ? [...collectHashes([text])] : [], getClipRecord),
+      open: (blob) => openPackage(blob, ++showRevision),
+      importRig: (blob) => settingsPage.importRig(blob),
+      busy: () => Boolean(document.querySelector('.ls-exhibit')) || projection.getSummary().open > 0,
+    },
+  });
   const resumed = !boot.safe && resumeAfterCrash();
   scriptsReady = true;
   openedShowScripts(!boot.safe);
@@ -5526,6 +5548,7 @@ async function start() {
   else if (quietStart && settings.get('startup.window') === 'always') startWindow.open();
   // Tests and automation wait for this instead of guessing from the DOM.
   document.documentElement.dataset.studio = 'ready';
+  checkGraphics(rendererName());
 }
 // Remote control (OSC, REST, phone), DMX lights and projectors, all through launch.py.
 function remoteScenes() {
