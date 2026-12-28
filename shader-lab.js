@@ -9,6 +9,7 @@ import { shadertoyReport } from './import-report.js';
 import { MAX_TRIES, askModel, modelReady, writeShader } from './ai-shader.js';
 import { createTypingPlayer, validateTyping } from './typing-replay.js';
 import { showReplay } from './code-view.js';
+import { createGpuClock, createSharpness } from './shader-sharpness.js';
 import { pointsPad } from './points-pad.js';
 import { LOG_BANDS, HISTORY_ROWS } from './audio-analysis.js';
 
@@ -209,20 +210,26 @@ function validate(s) {
 }
 function player(canvas, s, prepared, options = {}) {
   const surface = document.createElement('canvas');
-  const factor = options.offline
-    ? 1
-    : Math.min(1, Math.sqrt((1280 * 720) / (canvas.width * canvas.height)));
-  surface.width = Math.max(1, Math.round(canvas.width * factor));
-  surface.height = Math.max(1, Math.round(canvas.height * factor));
-  const w = surface.width,
-    h = surface.height,
-    gl = surface.getContext('webgl2', {
-      alpha: true,
-      premultipliedAlpha: false,
-      antialias: false,
-      preserveDrawingBuffer: true,
-    });
+  const sharpness = options.offline ? null : createSharpness(canvas.width, canvas.height);
+  let [w, h] = sharpness?.size() ?? [canvas.width, canvas.height];
+  surface.width = w;
+  surface.height = h;
+  const gl = surface.getContext('webgl2', {
+    alpha: true,
+    premultipliedAlpha: false,
+    antialias: false,
+    preserveDrawingBuffer: true,
+  });
   if (!gl) throw new Error('Shader layers require WebGL 2.');
+  // Only a single pass can change size as it plays: stored frames would be lost.
+  const clock = sharpness?.grows ? createGpuClock(gl) : null;
+  function sharpen() {
+    const ms = clock.read();
+    if (ms === null || !sharpness.sample(ms, performance.now())) return;
+    [w, h] = sharpness.size();
+    surface.width = w;
+    surface.height = h;
+  }
   let inputs,
     passes,
     program,
@@ -236,6 +243,7 @@ function player(canvas, s, prepared, options = {}) {
     sources = new Map(),
     targets = new Map();
   function dispose() {
+    sharpness?.dispose();
     for (const t of textures) gl.deleteTexture(t);
     if (fresh) gl.deleteProgram(fresh.program);
     gl.deleteBuffer(buffer);
@@ -404,6 +412,8 @@ function player(canvas, s, prepared, options = {}) {
     },
     render(time, c, a, anim = {}, environment = {}) {
       follow(time);
+      const timed = clock && passes.length === 1;
+      if (timed) sharpen();
       const dt = lastTime === null ? 0 : Math.max(0, time - lastTime),
         rewind = lastTime !== null && time < lastTime;
       lastTime = time;
@@ -507,7 +517,9 @@ function player(canvas, s, prepared, options = {}) {
         if (tgt)
           gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tgt.write, 0);
         gl.uniform1i(u('PASSINDEX'), k);
+        if (timed) clock.begin();
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (timed) clock.end();
         if (tgt) [tgt.write, tgt.read] = [tgt.read, tgt.write];
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
