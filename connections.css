@@ -436,3 +436,11 @@
   border-radius: 7px;
   background: var(--input);
 }
+#settings-backups .st-list {
+  padding: 0;
+}
+#settings-backups .hint {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
