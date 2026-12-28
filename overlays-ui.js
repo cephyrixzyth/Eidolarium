@@ -4,6 +4,7 @@ import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay
 import { WALL_LAYOUTS } from './guests.js';
 import { COVER_STYLES } from './cover-art.js';
 import { NOTE_COLOURS, NOTE_STYLES, readMidiFile } from './midi-notes.js';
+import { MOVES } from './overlay-moves.js';
 import { qrCode } from './qr.js';
 
 const el = (tag, props = {}, ...kids) => {
@@ -37,7 +38,7 @@ export async function shrinkImage(file, largest = 1024) {
   }
 }
 
-export function mountOverlays({ host, getOverlays, change, notify = () => {}, links = () => [] }) {
+export function mountOverlays({ host, getOverlays, change, notify = () => {}, links = () => [], hit = () => {} }) {
   let editing = null;
   const kind = el('select', { id: 'overlay-kind', ariaLabel: 'Kind of overlay' });
   kind.append(...KINDS.map(([v, l]) => new Option(l, v)));
@@ -171,7 +172,12 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       number('size', o.kind === 'image' ? 'Width %' : 'Height %', o.size, 1, 100, 0.5, 100),
       number('opacity', 'Opacity %', o.opacity ?? 1, 0, 100, 1, 100),
       number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
+      pick('enter', 'Comes in', MOVES, o.enter || 'fade'),
+      pick('leave', 'Goes out', MOVES, o.leave || 'fade'),
+      number('stays', 'A hit shows it for, s', o.stays ?? 2, 0.2, 60, 0.1),
+      check('thrown', 'Thrown by the Logo hit key'),
     );
+    if (o.kind === 'image') box.append(check('burns', 'A hit burns it into MilkDrop presets'));
     if (['vote', 'wall', 'notes'].includes(o.kind)) box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
     if (o.kind === 'cover') {
       box.append(pick('style', 'Style', COVER_STYLES, o.style || 'square'), check('still', 'Stands still'));
@@ -226,6 +232,8 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
         on.setAttribute('aria-pressed', String(o.on));
         on.setAttribute('aria-label', o.name + ' on screen');
         on.onclick = () => set(o.id, { on: !o.on });
+        const throwIt = el('button', { type: 'button', className: 'secondary', textContent: 'Hit', title: 'Throw it on for a moment', ariaLabel: 'Hit ' + o.name });
+        throwIt.onclick = () => hit(o.id);
         const edit = el('button', { type: 'button', className: 'secondary', textContent: editing === o.id ? 'Close' : 'Edit' });
         edit.setAttribute('aria-label', (editing === o.id ? 'Close ' : 'Edit ') + o.name);
         edit.setAttribute('aria-expanded', String(editing === o.id));
@@ -255,7 +263,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
           change(items.filter((x) => x.id !== o.id));
           render();
         };
-        row.append(edit, up, remove);
+        row.append(throwIt, edit, up, remove);
         return editing === o.id ? [row, editor(o)] : [row];
       }),
     );

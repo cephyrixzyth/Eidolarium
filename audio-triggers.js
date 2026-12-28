@@ -13,6 +13,7 @@ export const TRIGGER_SOURCES = [
   ['hit', 'Any hit'],
   ['drop', 'Drop'],
   ['section', 'Section change'],
+  ['song', 'New song after a pause'],
   ['build', 'Build-up'],
   ['drums', 'Drums (estimate or stem)'],
   ['bassline', 'Bass line (estimate or stem)'],
@@ -20,6 +21,7 @@ export const TRIGGER_SOURCES = [
 ];
 export const TRIGGER_ACTIONS = [
   ['go', 'Next cue (Go)'],
+  ['look', 'New look, chosen like autopilot'],
   ['clip', 'Launch a clip'],
   ['stop-clips', 'Stop all clips'],
 ];
@@ -72,6 +74,35 @@ export function createTriggerWatch() {
       fired.push(t);
     });
     return fired;
+  };
+}
+
+/**
+ * Hears a new song: the music was there for a while, went quiet for a moment
+ * and starts again. Quiet is measured against the music itself, so the hum of a
+ * record player or a room does not hide the pause. Returns 1 for a short while.
+ */
+export function createSongWatch({ pause = 0.9, song = 20 } = {}) {
+  let loud = 0,
+    played = 0,
+    quietFrom = null,
+    before = null,
+    firedAt = -Infinity;
+  return function hear(level, now) {
+    const dt = before === null ? 0 : Math.min(0.25, Math.max(0, now - before));
+    before = now;
+    loud = Math.max(level, loud * Math.exp(-dt / 25));
+    const quiet = level < Math.max(0.012, loud * 0.08);
+    if (quiet) quietFrom ??= now;
+    else {
+      if (quietFrom !== null && now - quietFrom >= pause && played >= song) {
+        firedAt = now;
+        played = 0;
+      }
+      quietFrom = null;
+      played += dt;
+    }
+    return now - firedAt < 0.4 ? 1 : 0;
   };
 }
 

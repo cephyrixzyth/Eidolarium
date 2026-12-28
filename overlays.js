@@ -5,6 +5,7 @@ import { codeWindow } from './code-view.js';
 import { COVER_STYLES, drawCover } from './cover-art.js';
 import { WALL_LAYOUTS, drawGuests } from './guests.js';
 import { NOTE_COLOURS, NOTE_STYLES, cleanNotes, drawNotes, drawPresses } from './midi-notes.js';
+import { drawMoving, isMove } from './overlay-moves.js';
 import { qrCode } from './qr.js';
 
 export const MAX_OVERLAYS = 24;
@@ -58,6 +59,10 @@ export function validateOverlays(raw) {
     if (COLOR.test(o.back)) out.back = o.back.toLowerCase();
     if (FONTS.some(([f]) => f === o.font) && o.font !== FONTS[0][0]) out.font = o.font;
     if (o.light === true) out.light = true;
+    for (const way of ['enter', 'leave']) if (isMove(o[way]) && o[way] !== 'fade') out[way] = o[way];
+    if (num(o.stays, 0.2, 60, 2) !== 2) out.stays = num(o.stays, 0.2, 60, 2);
+    if (o.thrown === true) out.thrown = true;
+    if (o.kind === 'image' && o.burns === true) out.burns = true;
     if (o.kind === 'text') {
       out.text = str(o.text, 4000);
       if (num(o.every, 0, 3600, 0)) out.every = num(o.every, 0, 3600, 0);
@@ -166,11 +171,36 @@ export function wording(o, { now, since, data }) {
   return fillIn(lines[turn(lines.length, o.every, now - since, o.shuffle)] || '', data);
 }
 
+/** Roughly where an overlay lies on the picture, for the ways it comes in and goes out. */
+function boxOf(o, w, h, picture) {
+  const x = o.x * w,
+    y = o.y * h,
+    size = Math.max(6, o.size * h);
+  if (o.kind === 'image' && picture) {
+    const pw = o.size * w,
+      ph = (pw * picture.naturalHeight) / picture.naturalWidth;
+    return { x: x - pw / 2, y: y - ph / 2, w: pw, h: ph };
+  }
+  if (['qr', 'cover'].includes(o.kind)) return { x: x - size / 2, y: y - size / 2, w: size, h: size };
+  if (o.kind === 'lower') return { x, y, w: w - x, h: size * 2.6 };
+  if (o.kind === 'code') return { x, y: y - size, w: w - x, h: h - y + size };
+  const tall = ['notes', 'wall', 'vote'].includes(o.kind) ? size : size * 3;
+  const wide = (o.width || 1) * w;
+  return { x: x - wide / 2, y: y - tall / 2, w: wide, h: tall };
+}
+
 /** Draws the overlays. Returns true while something moves by itself. */
 export function createOverlayPainter({ onImage = () => {} } = {}) {
   const live = new Map(); // id -> { from, on, since }
   const pictures = new Map();
   const codes = new Map();
+  let sheet = null; // where an overlay is drawn first, when it comes in by pieces
+  function layer(w, h) {
+    sheet ||= document.createElement('canvas').getContext('2d');
+    if (sheet.canvas.width !== w || sheet.canvas.height !== h) Object.assign(sheet.canvas, { width: w, height: h });
+    else sheet.clearRect(0, 0, w, h);
+    return sheet;
+  }
   function picture(url) {
     let p = pictures.get(url);
     if (!p) {
@@ -347,28 +377,50 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
     lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * size * 1.2, w));
     return o.kind === 'countdown' || (o.kind === 'clock' && o.seconds) || !!o.every;
   }
-  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {}, code: view = null, guests = null, notes = null, presses = null, songTime = null, art = null } = {}) => {
+  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {}, code: view = null, guests = null, notes = null, presses = null, songTime = null, art = null, hits = null } = {}) => {
     let moving = false;
     for (const o of items) {
       let s = live.get(o.id);
       if (!s) live.set(o.id, (s = { on: false, from: -1e9, since: clock }));
-      if (s.on !== o.on) {
+      const hit = hits?.on(o.id, now) || 0,
+        on = o.on || hit > 0;
+      // Thrown again while it is still there: it comes in anew.
+      if (hit && hit !== s.hit && s.on && !o.on) Object.assign(s, { on: false, from: -1e9 });
+      s.hit = hit;
+      if (s.on !== on) {
         const fade = (o.fade ?? 0.4) * 1000;
         // A change in the middle of a fade carries on from where it was.
         const done = fade ? Math.min(1, (now - s.from) / fade) : 1;
         s.from = now - (1 - done) * fade;
-        s.on = o.on;
-        if (o.on && done >= 1) s.since = clock;
+        s.on = on;
+        if (on && done >= 1) s.since = clock;
       }
       const fade = (o.fade ?? 0.4) * 1000;
       const k = fade ? Math.min(1, (now - s.from) / fade) : 1;
-      const level = o.on ? k : 1 - k;
+      const level = on ? k : 1 - k,
+        move = (on ? o.enter : o.leave) || 'fade';
       if (level <= 0) continue;
       ctx.save();
-      ctx.globalAlpha = level * (o.opacity ?? 1);
-      const moves = draw(ctx, w, h, o, { now: clock, since: s.since, data, level, code: view, guests, notes, presses, songTime, art, stamp: now });
+      const info = { now: clock, since: s.since, data, level: move === 'fade' ? level : 1, code: view, guests, notes, presses, songTime, art, stamp: now };
+      let moves = false;
+      if (move === 'fade') {
+        ctx.globalAlpha = level * (o.opacity ?? 1);
+        moves = draw(ctx, w, h, o, info);
+      } else {
+        ctx.globalAlpha = o.opacity ?? 1;
+        const box = boxOf(o, w, h, o.kind === 'image' && o.images.length ? picture(o.images[turn(o.images.length, o.every ?? 8, clock - s.since)]) : null);
+        drawMoving(ctx, move, level, {
+          w, h, box,
+          layer: () => layer(w, h),
+          paint(to) {
+            to.save();
+            moves = draw(to, w, h, o, info);
+            to.restore();
+          },
+        });
+      }
       ctx.restore();
-      moving = moving || moves || k < 1;
+      moving = moving || moves || k < 1 || hit > 0;
     }
     for (const id of live.keys()) if (!items.some((o) => o.id === id)) live.delete(id);
     return moving;

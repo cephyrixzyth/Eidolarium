@@ -74,6 +74,7 @@ LFOs can also follow four fixed bands that do not move with the crossovers: **su
 - **Drums**, **bass line** and **voice and lead** are built from that split. They are estimates, not separated tracks: a synth lead in the vocal range counts as voice.
 - **Build-up** rises while the music gets brighter and busier and the low end thins out. Link it to scale or strobe rate to wind the picture up with the track.
 - **Drop** jumps to 1 when the low end comes back after a build-up or a break, then fades over a second or two. In *Audio triggers*, *Drop* with *Next cue* changes the scene on the drop.
+- **New song after a pause** (audio triggers only) fires when the music starts again after about a second of quiet, once at least 20 seconds have played. Quiet is measured against the music, so the hum of a room does not hide it. With *New look, chosen like autopilot* the picture changes with every song. Songs mixed into each other have no pause: use *Section change*, or the track titles in *Now playing*, which can do the same.
 - **Section change** jumps to 1 when the balance of the sound settles into something new, at most every 8 seconds.
 
 Build-ups are read from the last few seconds, so they need about 6 seconds of music first, and a quiet or unusual arrangement can be missed.
@@ -514,6 +515,10 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colours go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
 - **Cover art of the track**: the cover of the track in *Now playing*, as a square, a circle, a turning record or CD, a record half out of its sleeve, or blurred across the whole picture with the cover in front.
 - **Keys and controls being pressed**: keyboard shortcuts, notes and knobs as key caps, for lessons and streams. What you type into a field is never shown.
+
+**Comes in** and **Goes out** set how an overlay arrives and leaves: a fade, or flying in, bouncing, wiping, opening from the middle, growing, slamming down, spinning, turning like a card, switching on like an old television, flickering like neon, in slices, in tiles, in blinds, or melting. *Fade* sets how long that takes.
+
+**Hit** throws an overlay on for a moment and takes it off again by itself, on its own button, with the key **Shift+O** (*Throw the logo on for a moment*, which MIDI and the controller pages can use too), with the cue send `overlay Sponsor logo hit`, or over OSC with `/eidolarium/overlay/1/hit`. The key throws the first logo, or every overlay with **Thrown by the Logo hit key** on. For a logo, **A hit burns it into MilkDrop presets** also draws it into the preset that is running, which then pulls it apart. Presets that need the second MilkDrop player show only the overlay.
 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
 

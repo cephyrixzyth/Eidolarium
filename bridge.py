@@ -154,6 +154,8 @@ def clean_command(cmd):
         index, on, field, value = cmd.get("index"), cmd.get("on"), cmd.get("field"), cmd.get("value")
         if type(index) is not int or not 0 <= index < 24:
             return None
+        if cmd.get("hit") is True:
+            return {"type": "overlay", "index": index, "hit": True}
         if field in ("homeScore", "awayScore") and number(value) and 0 <= value <= 999:
             return {"type": "overlay", "index": index, "field": field, "value": int(value)}
         if field in ("text", "title", "subtitle", "home", "away") and isinstance(value, str) and len(value) <= 400:
@@ -469,6 +471,9 @@ def osc_to_command(address, args):
         index = int(parts[1]) - 1
         if len(parts) == 2:
             return clean_command({"type": "overlay", "index": index, "on": first > 0.5}) if isinstance(first, (int, float)) else None
+        if parts[2] == "hit":
+            # A button sends 1 when pressed and 0 when let go.
+            return clean_command({"type": "overlay", "index": index, "hit": True}) if first is None or num is not None and first > 0.5 else None
         return clean_command({"type": "overlay", "index": index, "field": parts[2], "value": first})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})

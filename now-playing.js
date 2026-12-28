@@ -14,11 +14,13 @@ export const TRACK_SOURCES = [
 export const TRACK_ACTIONS = [
   ['none', 'Do nothing'],
   ['go', 'Next cue (Go)'],
+  ['look', 'New look, chosen like autopilot'],
   ['match-cue', 'Cue named after the track'],
 ];
 export const RULE_ACTIONS = [
   ['cue', 'Take cue'],
   ['go', 'Next cue (Go)'],
+  ['look', 'New look, chosen like autopilot'],
   ['clip', 'Launch a clip'],
   ['stop-clips', 'Stop all clips'],
   ['none', 'Do nothing'],
@@ -170,7 +172,7 @@ export function trackAction(show, track, cueNames) {
     if (rule.action === 'none') return null;
     return { action: rule.action, cue: rule.action === 'cue' ? ruleCue(rule, cueNames) : null, layer: rule.layer, slot: rule.slot, rule };
   }
-  if (show.action === 'go') return { action: 'go' };
+  if (show.action === 'go' || show.action === 'look') return { action: show.action };
   if (show.action === 'match-cue') {
     const cue = cueForTrack(cueNames, track);
     return cue < 0 ? null : { action: 'cue', cue };

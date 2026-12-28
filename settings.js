@@ -65,6 +65,7 @@ export const ACTIONS = [
   ['textNext', 'Show next text or lyric line', 'KeyN'],
   ['textPrev', 'Show previous text line', 'Shift+KeyN'],
   ['textClear', 'Hide text overlay', 'KeyH'],
+  ['logoHit', 'Throw the logo on for a moment', 'Shift+KeyO'],
   ['fxReset', 'Turn master effects off', 'Shift+KeyX'],
   ['hud', 'Show or hide performance HUD', 'Shift+KeyH'],
   ['laserStop', 'Stop the laser', 'Shift+KeyL'],

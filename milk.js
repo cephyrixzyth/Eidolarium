@@ -9,6 +9,7 @@ import {
   initLoopLimit,
   frameLoopLimit,
 } from './milk-eel-budget.js';
+import { createBurner } from './milk-burn.js';
 import { attachSpriteFeedback } from './milk-sprite-feedback.js';
 import { hasClassicBody } from './milk-lab-format.js';
 import { createShaderSpectrum } from './milk-spectrum.js';
@@ -179,8 +180,10 @@ function createFirstPlayer(canvas, descriptor, sprite, shaderTextures) {
     );
   let visualizer,
     spriteRuntime,
+    burner,
     extraTextures = [];
   function dispose() {
+    burner?.dispose();
     spriteRuntime?.dispose();
     spriteRuntime = null;
     for (const tex of extraTextures) gl.deleteTexture(tex);
@@ -241,6 +244,7 @@ function createFirstPlayer(canvas, descriptor, sprite, shaderTextures) {
     setShaderTextureSizes(gl, visualizer.renderer, refs, shaderTextures);
     sendManyQ(gl, visualizer.renderer, descriptor);
     if (sprite) spriteRuntime = attachSpriteFeedback(gl, visualizer.renderer, sprite);
+    burner = createBurner(gl, visualizer.renderer);
   } catch (e) {
     dispose();
     throw e;
@@ -280,6 +284,7 @@ function createFirstPlayer(canvas, descriptor, sprite, shaderTextures) {
       const elapsed = frameTime(time, previous);
       previous = time;
       spriteRuntime?.begin(time, mix);
+      burner.begin(time);
       try {
         withLoopBudget(descriptor.budgetedLoops, frameLoopLimit, 'frame', () =>
           visualizer.render({
@@ -296,6 +301,7 @@ function createFirstPlayer(canvas, descriptor, sprite, shaderTextures) {
           loopFailure = error;
         throw error;
       } finally {
+        burner.end();
         spriteRuntime?.end();
       }
       present(context, gpu, canvas, controls);
