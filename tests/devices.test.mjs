@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { areaFixtures, runProjectors, sanitizeProjectors } from '../connections-ui.js';
+import { areaFixtures, lampFixtures, runProjectors, sanitizeProjectors } from '../connections-ui.js';
+import { sanitizeFixtures } from '../dmx.js';
 import { runDevice, sanitizeDevices } from '../devices-ui.js';
 import { parseSendText, projectorOrder, sendText } from '../show-control.js';
 
@@ -49,4 +50,15 @@ test('a device takes its named commands, or the text itself', async () => {
 test('the lamps of a Hue area stand on the picture as in the room', () => {
   const lights = areaFixtures({ name: 'Stage', channels: [{ id: 0, x: -1, y: 0, z: 1 }, { id: 1, x: 1, y: 0, z: -1 }] });
   assert.deepEqual(lights.map((l) => [l.address, l.x, l.y]), [[1, 0, 0], [4, 1, 1]]);
+});
+
+test('lamps found on the network follow each other through the universes', () => {
+  const lights = lampFixtures([
+    { name: 'Desk', pixels: 1, places: null },
+    { name: 'Shelf', pixels: 169, places: null },
+    { name: 'Wall', pixels: 3, places: [[0.1, 0.2], [0.5, 0.5], [0.9, 0.8]] },
+  ]);
+  assert.deepEqual(lights.map((l) => [l.name, l.type, l.universe, l.address]), [['Desk', 'rgb', 0, 1], ['Shelf', 'strip', 0, 4], ['Wall', 'strip', 1, 1]]);
+  assert.equal(lights[1].count, 169);
+  assert.deepEqual(sanitizeFixtures(lights)[2].points, [[0.1, 0.2], [0.5, 0.5], [0.9, 0.8]]);
 });

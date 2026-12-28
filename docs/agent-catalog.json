@@ -7732,10 +7732,22 @@
     [
      "hue-area",
      "Philips Hue entertainment area (fast)"
+    ],
+    [
+     "nanoleaf",
+     "Nanoleaf panels"
+    ],
+    [
+     "lifx",
+     "LIFX lights"
+    ],
+    [
+     "govee",
+     "Govee lights"
     ]
    ],
    "default": "artnet",
-   "help": "DDP sends pixels straight to a WLED or other DDP controller: set Send to address to its IP. Each universe is 170 LEDs, so universe 0 is LEDs 1-170, universe 1 is LEDs 171-340 and so on. OpenRGB and Hue count the same way: the first pixel is the first LED or bulb."
+   "help": "DDP sends pixels straight to a WLED or other DDP controller: set Send to address to its IP. Each universe is 170 LEDs, so universe 0 is LEDs 1-170, universe 1 is LEDs 171-340 and so on. OpenRGB, Hue, Nanoleaf, LIFX and Govee count the same way: the first pixel is the first LED, bulb or panel."
   },
   {
    "key": "dmx.host",
@@ -7856,6 +7868,24 @@
    "type": "hidden",
    "max": 36,
    "default": ""
+  },
+  {
+   "key": "dmx.nanoleafKeys",
+   "section": "Lights (DMX)",
+   "label": "Nanoleaf keys",
+   "type": "hidden",
+   "max": 8000,
+   "default": ""
+  },
+  {
+   "key": "dmx.goveeParts",
+   "section": "Lights (DMX)",
+   "label": "Pieces in each Govee lamp",
+   "type": "number",
+   "min": 1,
+   "max": 84,
+   "default": 1,
+   "help": "At 1 every Govee lamp shows one colour. For strips and light bars with several segments, set how many colours each one should show. Lamps without segments stay on their last colour then, so put this back to 1 for them."
   },
   {
    "key": "dmx.wledSound",

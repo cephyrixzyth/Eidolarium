@@ -51,6 +51,7 @@ from live_data import LiveData
 from timecode_out import TimecodeOut
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 from hue_stream import AREA, HueStream
+import room_lights
 import legacy
 import laser
 import power
@@ -778,7 +779,7 @@ class Hub:
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
         self.osc_allow, self.osc_allowed, self.osc_wrong = "", [], ""  # "Take OSC only from", as typed and as networks.
         self.remote = {"enabled": False, "port": 4864, "secure": False, "error": "", "addresses": []}
-        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "hueClientKey": "", "hueArea": "", "error": "", "frames": 0}
+        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "hueClientKey": "", "hueArea": "", "nanoleafKeys": "", "goveeParts": 1, "error": "", "frames": 0}
         self.dmx_lock = threading.Lock()
         # Art-Net timecode from desks on the network, passed on to the studio.
         self.timecode_in = {"enabled": False, "error": "", "last": ""}
@@ -797,6 +798,7 @@ class Hub:
         self.open_rgb = OpenRgb()
         self.hue = Hue()
         self.hue_stream = HueStream()
+        self.room_lights = room_lights.RoomLights()
         self.laser = laser.LaserOut()
         self.power = power.Power()
         self.citp = citp.Citp(self.ask_page, lambda: self.preview)
@@ -1168,7 +1170,7 @@ class Hub:
             except ValueError:
                 adapter = ""
             with self.dmx_lock:
-                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp", "openrgb", "hue", "hue-area") else "artnet",
+                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp", "openrgb", "hue", "hue-area", *room_lights.KINDS) else "artnet",
                                 host=host if host == "" or valid_host(host) else "", adapter=adapter)
                 self.dmx_release = dmx.get("release") is not False
                 priority = dmx.get("priority")
@@ -1180,6 +1182,9 @@ class Hub:
                 key, area = dmx.get("hueClientKey"), dmx.get("hueArea")
                 self.dmx["hueClientKey"] = key if isinstance(key, str) and re.fullmatch(r"[0-9A-Fa-f]{32}", key) else ""
                 self.dmx["hueArea"] = area if isinstance(area, str) and AREA.fullmatch(area) else ""
+                keys, parts = dmx.get("nanoleafKeys"), dmx.get("goveeParts")
+                self.dmx["nanoleafKeys"] = keys if isinstance(keys, str) and len(keys) <= 8000 else ""
+                self.dmx["goveeParts"] = parts if isinstance(parts, int) and 1 <= parts <= room_lights.GOVEE_MAX_PARTS else 1
                 if self.dmx["protocol"] != "openrgb":
                     self.open_rgb.close()
         sync = cfg.get("sync")
@@ -1363,6 +1368,11 @@ class Hub:
             self.dmx_sock, self.dmx_sock_for = sock, adapter
         return self.dmx_sock, ""
 
+    def room_target(self, host):
+        """Where to look for LIFX, Govee and Nanoleaf lamps, and what they need."""
+        adapter = self.dmx["adapter"]
+        return host, self.dmx["nanoleafKeys"], self.dmx["goveeParts"], [adapter] if adapter else [a for a in lan_addresses() if ":" not in a], adapter
+
     def send_dmx(self, universes):
         with self.dmx_lock:
             host, proto = self.dmx["host"], self.dmx["protocol"]
@@ -1372,11 +1382,13 @@ class Hub:
             sent, skipped, failures = [], set(), {}
             if self.dmx["merge"] != "off":
                 universes = [(u, self.desk.merge(u, data, self.dmx["merge"])) for u, data in universes]
-            if proto in ("openrgb", "hue", "hue-area"):
+            if proto in ("openrgb", "hue", "hue-area", *room_lights.KINDS):
                 if proto == "openrgb":
                     problem = self.open_rgb.send(host, universes)
                 elif proto == "hue":
                     problem = self.hue.send(host, self.dmx["hueKey"], universes)
+                elif proto in room_lights.KINDS:
+                    problem = self.room_lights.send(proto, *self.room_target(host), universes)
                 else:
                     problem = self.hue_stream.send(host, self.dmx["hueKey"], self.dmx["hueClientKey"], self.dmx["hueArea"], universes)
                 sent = [] if problem else [u for u, _ in universes]
@@ -1483,7 +1495,7 @@ class Hub:
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
             "guests": self.guests.info(),
-            "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey")},
+            "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey", "nanoleafKeys")},
             "laser": self.laser.info(),
             "power": self.power.info(),
             "tally": {"error": self.tally.error},
@@ -1545,6 +1557,7 @@ class Hub:
         self.open_rgb.close()
         self.hue.close()
         self.hue_stream.close()
+        self.room_lights.close()
         if self.dmx_sock:
             self.dmx_sock.close()
             self.dmx_sock = None
@@ -2029,6 +2042,23 @@ class StudioApi:
             data = read_json(self)
             host = data.get("host") if isinstance(data, dict) else None
             send_json(self, hub.hue.pair(host) if host and valid_host(host) else {"ok": False, "error": "Enter the Hue Bridge's address in Send to address first."})
+        elif method == "POST" and path == "/api/room-lights":
+            data = read_json(self)
+            data = data if isinstance(data, dict) else {}
+            kind, host = data.get("kind"), data.get("host") or ""
+            if kind not in room_lights.KINDS or host and not valid_host(host):
+                send_json(self, {"ok": False, "lamps": [], "error": "Choose LIFX, Govee or Nanoleaf as the protocol first."})
+            else:
+                send_json(self, hub.room_lights.find(kind, *hub.room_target(host)))
+        elif method == "POST" and path == "/api/nanoleaf-pair":
+            data = read_json(self)
+            host = data.get("host") if isinstance(data, dict) else None
+            if host and valid_host(host):
+                send_json(self, room_lights.pair_nanoleaf(host, hub.dmx["nanoleafKeys"]))
+            else:
+                found = room_lights.find_nanoleaf_hosts(hub.room_target("")[3])
+                send_json(self, room_lights.pair_nanoleaf(found[0], hub.dmx["nanoleafKeys"]) if len(found) == 1 else
+                          {"ok": False, "error": "Enter the address of the panels in Send to address first." + (" Found: %s." % ", ".join(found) if found else "")})
         elif method == "POST" and path == "/api/hue-areas":
             data = read_json(self)
             host = data.get("host") if isinstance(data, dict) else None

@@ -75,6 +75,19 @@ async function test() {
     await p.locator('#hue-area-row').waitFor();
     assert.equal(await p.locator('#hue-pair').isVisible(), true);
 
+    // Nanoleaf panels are paired, LIFX lamps only looked for. Nobody answers at this address.
+    await p.selectOption('#setting-dmx-protocol', 'nanoleaf');
+    const room = p.locator('#room-lights-row');
+    await room.getByRole('button', { name: 'Pair with the panels' }).waitFor();
+    assert.equal(await p.locator('#hue-area-row').isVisible(), false);
+    await p.selectOption('#setting-dmx-protocol', 'lifx');
+    assert.equal(await room.getByRole('button', { name: 'Pair with the panels' }).isVisible(), false);
+    await p.fill('#setting-dmx-host', '127.0.0.1');
+    await p.press('#setting-dmx-host', 'Tab');
+    await room.getByRole('button', { name: 'Find lamps' }).click();
+    await room.getByRole('status').filter({ hasText: 'no lamp answered' }).waitFor();
+    assert.equal(await room.getByRole('button', { name: 'Place them on the picture' }).isDisabled(), true);
+
     // Art-Net timecode of the clock goes out through the launcher.
     const told = p.waitForResponse((r) => r.url().endsWith('/api/timecode-out'));
     await p.evaluate(() => (document.getElementById('setting-timecode-outSource').closest('details') || {}).open = true);

@@ -272,11 +272,15 @@ For LEDs that hang any which way: fix a camera so it sees all of them, darken th
 
 **Record GIF** makes a small looping GIF of the picture for WLED's 2D matrices and other panels that play files.
 
-### OpenRGB, Philips Hue and WLED sound
+### OpenRGB, Philips Hue, Nanoleaf, LIFX, Govee and WLED sound
 
 - **OpenRGB** (*Protocol*) colours the keyboard, fans and strips of a PC. Start the SDK server in OpenRGB, and add an LED strip with as many pixels as there are LEDs: they fill the devices in OpenRGB's own order.
 - **Philips Hue**: enter the bridge's address in *Send to address*, press the round button on the bridge, then **Pair with the Hue Bridge**. Each light, or each pixel of a strip, colours one bulb. The bridge passes on about ten colours a second for all bulbs together, so use them for slow colours. For anything faster, use an entertainment area.
 - **Philips Hue entertainment area (fast)** streams to up to 20 lights at once, 50 times a second. Make the area in the Hue app first. Then enter the bridge's address, pair as above, press **Find areas** and choose it. **Place its lights** adds one light for each lamp, placed on the picture where the Hue app says it stands in the room. The first pixel colours the area's first lamp, and so on. While it streams, the Hue app cannot control those lights; two seconds after sending stops, it can again. If you paired before this was added, pair once more. This was tested against a stand-in, not a real bridge.
+- **Nanoleaf panels**: hold the panels' power button for 5 to 7 seconds until its light flashes, then press **Pair with the panels**. With more than one set, enter the address of each in *Send to address* and pair them one at a time, then empty the address to use them all. Every panel shows one colour, up to ten times a second. The effect that was playing comes back two seconds after sending stops.
+- **LIFX lights** need no pairing. Bulbs take one colour, strips one for each zone, and tiles, candles and ceiling lights one for each of their pixels, 20 times a second. Older strips without the newer zone messages follow four times a second.
+- **Govee lights** answer only after **LAN Control** is switched on for them in the Govee Home app, and only some models have it. Each lamp shows one colour. For strips and bars with segments, set *Pieces in each Govee lamp*: the colours then go out the way Govee's own desktop app sends them, which not every model accepts.
+- For all three, leave *Send to address* empty to use every lamp on the network, or enter one lamp's address. **Find lamps** lists them, and **Place them on the picture** adds a light or strip for each in the right order. Nanoleaf panels and LIFX tiles are laid out the way they hang. A lamp that stops answering is left out for ten seconds and does not hold up the others. These were tested against stand-ins, not real lamps.
 - **Send the music to WLED** lets controllers with WLED's audio reactive module follow the sound heard here. In WLED, set *Sync* to *Receive* on port 11988.
 
 ### WLED and other DDP controllers
