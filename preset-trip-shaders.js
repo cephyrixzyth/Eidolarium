@@ -69,16 +69,25 @@ export const TRIP_INPUTS = {
   ],
 };
 
+// Every loop starts at ZERO or START. They are always 0, but the compiler can't know
+// that, so it keeps the loop. Direct3D's compiler (Chrome and Edge on Windows)
+// otherwise writes out every turn of every loop, and the painted scrolls took it
+// 24 seconds before the first picture.
 const helpers = `
+#define ZERO min(FRAMEINDEX,0)
+#define START float(ZERO)
 #define PX (1.0/RENDERSIZE.y)
+// Line widths that are counted in pixels were chosen on a picture 720 high.
+#define LINES clamp(RENDERSIZE.y/720.0,0.3,3.0)
 #define T (travelTime+place)
-float h1(float n){return fract(sin(n*127.1+3.7)*43758.5453);}
+// No sine in the numbers: cards round it differently and would each paint another picture.
+float h1(float n){n=fract(n*0.1031+0.317);n*=n+33.33;n*=n+n;return fract(n);}
 float h2(vec2 p){p=fract(p*vec2(0.1031,0.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*37.0);}
 float noise(vec2 p){
   vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
   return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);
 }
-float fbm(vec2 p){float s=0.0,a=0.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=0.5;}return s;}
+float fbm(vec2 p){float s=0.0,a=0.5;for(int i=ZERO;i<5;i++){s+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=0.5;}return s;}
 vec3 wheel(float h){return clamp(0.52+0.5*cos(TAU*(h+vec3(0.0,0.34,0.67))),0.0,1.0);}
 // Turn a colour's hue without greying it.
 vec3 hueTurn(vec3 c,float a){
@@ -113,7 +122,7 @@ export const scrolls = trip(
 // Mountains of one layer: the ridge height at x.
 float peaks(float x,float seed,float rough){
   float c=floor(x),h=0.0;
-  for(float k=-1.0;k<=1.0;k+=1.0){
+  for(float k=START-1.0;k<=1.0;k+=1.0){
     float n=c+k,r=h1(n+seed*17.3);
     float d=(x-n-0.5-0.5*(h1(n*3.1+seed)-0.5))/(0.42+0.5*h1(n*5.7+seed));
     h=max(h,(0.3+0.7*r)*(exp(-d*d*3.2)*0.75+0.25*exp(-abs(d)*2.2)));
@@ -126,7 +135,7 @@ vec2 inkTree(vec2 q,float id){
   q.x-=lean*q.y*q.y;
   float trunk=max(abs(q.x)-0.035*(1.15-q.y),max(-q.y,q.y-0.95));
   float leaf=0.0;
-  for(float k=0.0;k<5.0;k+=1.0){
+  for(float k=START;k<5.0;k+=1.0){
     vec2 c=vec2((h1(id+k*7.1)-0.5)*(1.1-0.18*k),0.42+0.14*k);
     vec2 e=(q-c)/vec2(0.34-0.035*k,0.075);
     leaf=max(leaf,1.0-dot(e,e)+1.6*(noise(q*vec2(26.0,34.0)+id*9.0)-0.55));
@@ -140,12 +149,12 @@ vec3 inkScroll(vec2 p,float aspect,float bass){
   float sun=length(p-vec2(aspect*0.72+0.05*sin(T*0.05),0.8))-0.07;
   col=mix(col,signalInk.rgb,0.85*clamp(0.5-sun/PX,0.0,1.0)*(0.7+0.3*fbm(p*30.0)));
   // Birds, far away.
-  for(float k=0.0;k<5.0;k+=1.0){
+  for(float k=START;k<5.0;k+=1.0){
     vec2 b=p-vec2(mod(k*0.09+aspect*1.3-T*0.05-0.03*k*k,aspect*1.4)-0.2,0.86+0.03*sin(k*2.0+T*0.3));
     float wing=abs(b.y-0.35*abs(b.x)*(0.5+0.5*sin(T*5.0+k)));
     col=mix(col,dark,0.8*step(abs(b.x),0.013)*clamp(1.0-wing/(PX*1.6),0.0,1.0));
   }
-  for(int k=0;k<5;k++){
+  for(int k=ZERO;k<5;k++){
     float d=float(k)/4.0;
     float x=(p.x-0.5*aspect)*mix(1.7,1.0,d)+T*mix(0.035,0.16,d)+float(k)*31.7;
     float base=mix(0.56,-0.02,d);
@@ -168,7 +177,7 @@ vec3 inkScroll(vec2 p,float aspect,float bass){
     if(k>=2){
       // Trees stand on the slopes, a few to a clump.
       float s=mix(0.055,0.17,(d-0.5)*2.0),q=x/s/0.62,c=floor(q);
-      for(float j=-1.0;j<=1.0;j+=1.0){
+      for(float j=START-1.0;j<=1.0;j+=1.0){
         float n=c+j,r=h1(n*1.7+float(k)*9.0);
         if(noise(vec2(n*0.19,float(k)*7.0))<0.47||r<0.25)continue;
         float cx=(n+0.5+0.4*(r-0.5))*s*0.62;
@@ -237,28 +246,28 @@ vec3 valley(vec2 p,float aspect,float bass){
   float ray=sin(a*14.0+0.5*sin(r*9.0-T*0.7)+T*0.08);
   vec3 col=mix(ink(2.0),mix(ink(2.0),ink(0.0),0.55),clamp(0.5+ray*r/14.0/PX,0.0,1.0));
   float rings=r-0.05*lift*bass;
-  for(float k=4.0;k>=0.0;k-=1.0)shape(col,rings-0.055-0.036*k,ink(k+1.0));
+  for(float k=START+4.0;k>=0.0;k-=1.0)shape(col,rings-0.055-0.036*k,ink(k+1.0));
   // Clouds of overlapping puffs.
-  for(float k=0.0;k<2.0;k+=1.0){
+  for(float k=START;k<2.0;k+=1.0){
     float x=p.x+T*(0.03+0.03*k)+k*9.0,w=0.62,n=floor(x/w);
-    for(float j=-1.0;j<=1.0;j+=1.0){
+    for(float j=START-1.0;j<=1.0;j+=1.0){
       float id=n+j;
       vec2 c=vec2(x-(id+0.5)*w,p.y-0.83+0.13*h1(id*3.3+k)+0.1*k);
       float d=1e3;
-      for(float m=-2.0;m<=2.0;m+=1.0)d=min(d,length(c-vec2(m*0.052,0.018*cos(m*1.3)))-0.05+0.008*abs(m)-0.012*h1(id+m*2.0));
+      for(float m=START-2.0;m<=2.0;m+=1.0)d=min(d,length(c-vec2(m*0.052,0.018*cos(m*1.3)))-0.05+0.008*abs(m)-0.012*h1(id+m*2.0));
       d=max(d,-c.y-0.022);
       if(h1(id*5.1+k)>0.35){shape(col,d,ink(3.0));if(d<-0.012)stroke(col,mod(d,0.02)-0.01,0.6);}
     }
   }
   // Hills with contour stripes that follow their outline.
-  for(int k=0;k<4;k++){
+  for(int k=ZERO;k<4;k++){
     float d=float(k)/3.0;
     float x=(p.x-0.5*aspect)*mix(1.5,1.0,d)+T*mix(0.05,0.2,d)+float(k)*13.3;
     float f=mix(1.5,1.0,d);
     float hill=mix(0.46,0.16,d)+grow*(1.0+0.25*lift*bass)*(0.085*sin(x*2.3*f+float(k))+0.06*sin(x*3.9*f+1.0)+0.05*noise(vec2(x*1.7,float(k))));
     // Things growing on the hill stand behind its edge.
     float s=mix(0.13,0.30,d)*grow,w=s*0.95,n=floor(x/w);
-    for(float j=-1.0;j<=1.0;j+=1.0){
+    for(float j=START-1.0;j<=1.0;j+=1.0){
       float id=n+j+float(k)*40.0,rr=h1(id*2.3);
       if(rr<0.3)continue;
       float cx=(n+j+0.5+0.3*(rr-0.5))*w;
@@ -290,7 +299,7 @@ vec3 woodblock(vec2 p,float aspect,float bass){
   float x0=p.x+T*0.02;
   shape(col,length(p-vec2(aspect*0.3,0.74))-0.1,signalInk.rgb);
   // Bars of cloud.
-  for(float k=0.0;k<4.0;k+=1.0){
+  for(float k=START;k<4.0;k+=1.0){
     float y=0.66+k*0.075,x=x0*(1.0+0.25*k)+k*3.0+T*0.02,n=floor(x/0.9);
     float len=0.12+0.25*h1(n+k*7.0);
     float d=length(vec2(max(abs(x-(n+0.5)*0.9)-len,0.0),p.y-y))-0.014;
@@ -302,7 +311,7 @@ vec3 woodblock(vec2 p,float aspect,float bass){
   shape(col,slope*0.65,mix(shade.rgb,wheel(mn*0.3),rainbow*0.6));
   fill(col,max(slope*0.65,-(m.y-0.20*grow+0.025*abs(fract(m.x*16.0)-0.5)*4.0)),page);
   // Rows of sea, back to front. Each row is a crest with foam and nested arcs.
-  for(int k=0;k<7;k++){
+  for(int k=ZERO;k<7;k++){
     float d=float(k)/6.0,s=mix(0.05,0.15,d);
     float x=(p.x-0.5*aspect)+T*mix(0.07,0.32,d)+float(k)*5.31;
     float amp=mix(0.012,0.075,d)*grow*(1.0+0.7*lift*bass);
@@ -312,7 +321,7 @@ vec3 woodblock(vec2 p,float aspect,float bass){
     // Foam: scallops with curling fingers along the crest.
     float fw=s*0.42,fx=x+0.25*e,fn=floor(fx/fw);
     float foam=1e3;
-    for(float j=-1.0;j<=1.0;j+=1.0){
+    for(float j=START-1.0;j<=1.0;j+=1.0){
       float r=h1(fn+j+float(k)*31.0);
       vec2 c=vec2(fx-(fn+j+0.5)*fw,e-0.18*s*(r-0.3)-0.05*s*sin(T*1.2+r*9.0));
       foam=min(foam,length(c)-fw*(0.5+0.18*r));
@@ -328,7 +337,7 @@ vec3 woodblock(vec2 p,float aspect,float bass){
       // Seigaiha: overlapping fans of rings.
       vec2 g=vec2(x,p.y-y)/s;
       float best=1e3;
-      for(float row=0.0;row<3.0;row+=1.0){
+      for(float row=START;row<3.0;row+=1.0){
         float gy=floor(g.y*2.0)-row+1.0;
         float off=mod(abs(gy),2.0)*0.5;
         vec2 c=vec2(g.x-floor(g.x+off)-0.5+off,g.y-gy*0.5+0.5);
@@ -356,7 +365,7 @@ vec3 woodblock(vec2 p,float aspect,float bass){
 float coral(vec2 q,float id){
   float d=1e3,w=0.055;
   vec2 dir=vec2(0.0,1.0);
-  for(int i=0;i<5;i++){
+  for(int i=ZERO;i<5;i++){
     d=min(d,(seg(q,vec2(0.0),vec2(0.0,0.30))-w));
     q.y-=0.27;
     q.x=abs(q.x)-0.012;
@@ -369,7 +378,7 @@ vec3 reef(vec2 p,float aspect,float bass){
   float shaft=0.5+0.5*sin((p.x+0.35*p.y)*9.0+sin(T*0.2)*2.0)*sin((p.x+0.35*p.y)*4.3-T*0.13);
   vec3 col=mix(ground.rgb,mix(shade.rgb,bodyInk.rgb,0.5),p.y*0.75+0.25*shaft*p.y);
   col=mix(col,wheel(0.5+p.y*0.25+T*0.01)*(0.15+0.55*p.y),rainbow*0.7);
-  for(int k=0;k<5;k++){
+  for(int k=ZERO;k<5;k++){
     float d=float(k)/4.0;
     float x=(p.x-0.5*aspect)*mix(1.6,1.0,d)+T*mix(0.04,0.22,d)+float(k)*17.9;
     float s=mix(0.26,0.50,d)*grow,w=s*0.62,n=floor(x/w);
@@ -380,7 +389,7 @@ vec3 reef(vec2 p,float aspect,float bass){
       vec2 j=vec2(x+T*0.05-(jn+0.5)*jw,p.y-0.55-0.27*(h1(jn*9.0+float(k))-0.3)-0.03*sin(T*0.6+jr*9.0));
       float js=mix(0.05,0.10,d)*(1.0+0.3*lift*bass);j/=js;
       if(abs(j.x)<1.6&&j.y<1.3&&j.y>-3.6){
-        for(float m=-2.0;m<=2.0;m+=1.0){
+        for(float m=START-2.0;m<=2.0;m+=1.0){
           float tx=j.x-m*0.3-0.16*sin(j.y*2.6+T*2.0+m)*sway;
           fill(col,(abs(tx)-0.045+max(j.y,0.0)+max(-j.y-2.4-0.5*cos(m*3.0),0.0))*js,mix(ink(jn+1.0),col,0.25));
         }
@@ -406,7 +415,7 @@ vec3 reef(vec2 p,float aspect,float bass){
         fill(col,(length(f-vec2(0.58,0.1))-0.065)*fs,ground.rgb*0.4);
       }
     }
-    for(float j=-1.0;j<=1.0;j+=1.0){
+    for(float j=START-1.0;j<=1.0;j+=1.0){
       float id=n+j+float(k)*60.0,r=h1(id*3.7);
       float cx=(n+j+0.5+0.4*(r-0.5))*w;
       vec2 q=vec2(x-cx,p.y+0.03+0.05*(1.0-d)*-1.0)/s;
@@ -427,7 +436,7 @@ vec3 reef(vec2 p,float aspect,float bass){
         fill(col,(c+0.03)*s*0.8,ink(id+1.0));
       }else{
         // A sponge of tubes, opening on the bass.
-        for(float m=-1.0;m<=1.0;m+=1.0){
+        for(float m=START-1.0;m<=1.0;m+=1.0){
           float hh=0.34+0.28*h1(id+m*5.0);
           vec2 t=q-vec2(m*0.19+0.05*sway*sin(T*0.7+id+m)*q.y,0.0);
           float r0=0.085*(1.0+0.3*q.y);
@@ -505,7 +514,7 @@ void main(){
   float u=lg/lr-zoom,cell=floor(u);
   vec3 col=ground.rgb;
   // Units of picture height per unit of layer space, for edges and outlines.
-  for(float k=-1.0;k<=2.0;k+=1.0){
+  for(float k=START-1.0;k<=2.0;k+=1.0){
     float n=cell+k;
     float id=arm==0.0?n:mod(n,max(abs(arm),1.0)*2.0);
     if(abs(arm)>0.5)id=mod(n,abs(arm));
@@ -591,7 +600,7 @@ void main(){
       }
     }else if(form==2){
       // Three rings of leaves reaching in from the edge.
-      for(float m=2.0;m>=0.0;m-=1.0){
+      for(float m=START+2.0;m>=0.0;m-=1.0){
         float count=floor(reps*(0.55+0.2*m)+0.5);
         float an=a+0.35*sin(id*2.0+m)*0.0+m*0.4+id*0.7+0.07*sway*sin(T*0.6+m*2.0+id);
         float sector=TAU/count,ai=floor(an/sector),af=(fract(an/sector)-0.5)*sector;
@@ -666,7 +675,7 @@ vec2 h22(vec2 p){return vec2(h2(p),h2(p+17.7));}
 // Nearest and second nearest cell centre; z identifies the cell.
 vec3 cells(vec2 p,float t){
   vec2 i=floor(p),f=fract(p);float a=9.0,b=9.0,id=0.0;
-  for(float y=-1.0;y<=1.0;y+=1.0)for(float x=-1.0;x<=1.0;x+=1.0){
+  for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
     vec2 g=vec2(x,y),o=h22(i+g);
     float w=0.34*h2(i+g+5.0);
     vec2 r=g+0.5+0.42*sin(t*(0.5+o.yx)+TAU*o)-f;
@@ -692,7 +701,7 @@ vec3 dish(vec2 p,float bass){
   dye=mix(dye,highlight.rgb,0.55*smoothstep(0.60,0.75,pool2));
   vec3 col=dye;
   // Oil: big cells, then small beads crowding the gaps.
-  for(int k=0;k<3;k++){
+  for(int k=ZERO;k<3;k++){
     float f=k==0?1.5:k==1?4.2:9.5;
     vec3 c=cells(q*f+float(k)*7.3+0.3*vec2(sin(t*0.2),cos(t*0.17)),t*(k==0?0.6:0.9));
     float want=k==0?0.08:k==1?0.02:-0.02;
@@ -717,7 +726,7 @@ vec3 dish(vec2 p,float bass){
 vec3 marbled(vec2 p,float bass){
   float t=T*0.35;
   // Undo the last stroke first. The comb keeps moving, so the sheet never settles.
-  for(float k=0.0;k<9.0;k+=1.0){
+  for(float k=START;k<9.0;k+=1.0){
     float a=k*2.4+0.15*sin(t*0.5+k),ph=t*(0.3+0.05*k)+k*1.3;
     vec2 M=vec2(cos(a),sin(a)),N=vec2(-M.y,M.x);
     float spacing=(0.17+0.10*h1(k))*scale;
@@ -734,7 +743,7 @@ vec3 marbled(vec2 p,float bass){
   p+=0.012*vec2(sin(p.y*23.0+t),cos(p.x*19.0-t));
   // Under it all: rings of dropped paint on a grid, and a fine vein between them.
   vec2 g=p/(0.42*scale);vec2 i=floor(g);float best=9.0;vec2 who=i;
-  for(float y=-1.0;y<=1.0;y+=1.0)for(float x=-1.0;x<=1.0;x+=1.0){
+  for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
     vec2 c=i+vec2(x,y);float d=length(g-c-0.2-0.6*h22(c));if(d<best){best=d;who=c;}
   }
   float rr=best*7.0+2.0*noise(who*3.0),ring=floor(rr),fr=fract(rr);
@@ -750,7 +759,7 @@ vec3 drops(vec2 p,float aspect,float bass){
   p+=0.015*stir*vec2(sin(p.y*7.0+T*0.3),cos(p.x*6.0-T*0.25));
   // Newest drop first: inside it, that is the colour; outside, step the point back
   // to where it was before the drop pushed it away. Old drops shrink before they go.
-  for(float k=0.0;k<26.0;k+=1.0){
+  for(float k=START;k<26.0;k+=1.0){
     float n=now-k,age=t-n;
     float r1=h1(n*1.31),r2=h1(n*2.17),r3=h1(n*3.71);
     vec2 c=vec2((r1-0.5)*aspect*0.95,(r2-0.5)*0.95);
@@ -788,11 +797,11 @@ vec3 boil(vec2 p,float bass){
   vec3 col=mix(ink(0.0),ink(1.0),smoothstep(0.30,0.62,heat+0.12*(fbm(q*5.0)-0.5)));
   col=mix(col*0.55,col,smoothstep(0.15,0.55,heat));
   col=mix(col,highlight.rgb,smoothstep(0.62,0.82,heat)*0.8);
-  for(int k=0;k<4;k++){
+  for(int k=ZERO;k<4;k++){
     float f=2.2*pow(1.9,float(k));
     vec2 b=q*f+float(k)*5.1+vec2(0.0,-t*0.10*float(k));
     vec2 i=floor(b);float dd=9.0,rr=0.0,wh=0.0;
-    for(float y=-1.0;y<=1.0;y+=1.0)for(float x=-1.0;x<=1.0;x+=1.0){
+    for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
       vec2 c=i+vec2(x,y),o=h22(c);
       // Every bubble swells, pops and starts again somewhere else.
       float life=t*(0.13+0.2*o.x)+o.y*7.0,turn_=floor(life),ph=fract(life);
@@ -825,7 +834,7 @@ void main(){
   if(form==1||form==2){
     // Paint pulled into threads is finer than a pixel, so take four looks at each.
     col=vec3(0.0);
-    for(int i=0;i<4;i++){
+    for(int i=ZERO;i<4;i++){
       vec2 o=p+PX*(vec2(i==0||i==3?0.125:-0.375,i<2?0.375:-0.125)+vec2(i==1||i==3?0.25:0.0,i==0||i==3?0.0:-0.25));
       col+=0.25*(form==1?marbled(o,bass):drops(o,aspect,bass));
     }
@@ -846,12 +855,12 @@ vec3 curtains(vec2 p,float bass){
   float gap=0.30*scale,y=p.y+0.5+T*0.12,top=floor(y/gap);
   vec3 col=ink(top);
   // The lowest hem is the furthest back; higher ones hang in front of it.
-  for(float k=0.0;k<5.0;k+=1.0){
+  for(float k=START;k<5.0;k+=1.0){
     float n=top+k,w=(0.055+0.05*h1(n*3.1))*scale;
     float x=p.x+0.035*melt*sin(p.y*5.0+T*0.5+n)+h1(n)*3.0;
     float cx=floor(x/w),d=1e3;
     float base=n*gap;
-    for(float j=-1.0;j<=1.0;j+=1.0){
+    for(float j=START-1.0;j<=1.0;j+=1.0){
       float r=h1((cx+j)*1.9+n*7.0);
       float len=gap*(0.3+1.5*melt*r*(0.75+0.35*sin(T*0.6+r*40.0))+0.35*lift*bass*r);
       vec2 q=vec2(x-(cx+j+0.5)*w,y-base+len);
@@ -872,7 +881,7 @@ vec3 curtains(vec2 p,float bass){
 }
 float blobs(vec2 p,float bass){
   float d=1e3;
-  for(float k=0.0;k<6.0;k+=1.0){
+  for(float k=START;k<6.0;k+=1.0){
     vec2 c=vec2(0.62*sin(T*0.13*(1.0+0.21*k)+k*2.4),0.36*sin(T*0.17*(1.0+0.17*k)+k*1.7));
     vec2 q=turn(p-c,k+T*0.05);
     d=smin(d,length(q*vec2(1.0,1.6))-(0.10+0.04*sin(k*3.0+T*0.4)+0.05*lift*bass),0.16);
@@ -895,7 +904,7 @@ vec3 bandsArt(vec2 p,float bass){
   if(kind>2.5){vec2 c=vec2(fract(a*36.0/TAU)-0.5,f-0.5);col=mix(col,ink(n+2.0),calm*smoothstep(0.31,0.27,length(c)));}
   // A line of steady width, whatever the slope of the field.
   float e=min(f,1.0-f)*w/g;
-  col=mix(col,ground.rgb*0.55,clamp(outline*1.3+0.5-e*0.9,0.0,1.0)*step(0.05,outline));
+  col=mix(col,ground.rgb*0.55,clamp(outline*1.3*LINES+0.5-e*0.9,0.0,1.0)*step(0.05,outline));
   return col;
 }
 void eye(inout vec3 col,vec2 q,float s,float id,vec2 look,float bass){
@@ -929,7 +938,7 @@ vec3 eyes(vec2 p,float bass){
   vec3 col=ink(floor(p.x*3.0+4.0+0.6*sin(p.y*6.0+T*0.3))+2.0);
   vec2 cell=vec2(1.62,1.18);
   float row=floor(g.y/cell.y);
-  for(float y=1.0;y>=-1.0;y-=1.0)for(float x=-1.0;x<=1.0;x+=1.0){
+  for(float y=START+1.0;y>=-1.0;y-=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
     float ry=row+y,off=mod(ry,2.0)*0.5;
     float cx=floor(g.x/cell.x+off)+x;
     vec2 c=vec2((cx+0.5-off)*cell.x,(ry+0.5)*cell.y);
@@ -951,7 +960,7 @@ vec3 holes(vec2 p,float aspect,float bass){
   float v=abs(p.y-horizon);
   float z=0.22/max(v,0.002);
   // A few steps settle the height of the hills under this pixel.
-  for(int i=0;i<4;i++){
+  for(int i=ZERO;i<4;i++){
     float x=p.x*z*2.2;
     float hill=0.35*melt*sin(x*0.9+side)*sin(z*1.1+T*0.7)+0.10*lift*bass*sin(z*2.0+T);
     z=(0.22+0.10*hill)/max(v,0.002);
@@ -977,7 +986,7 @@ vec3 holes(vec2 p,float aspect,float bass){
   // The far edge is a printed sunset: a few flat stripes.
   float far=0.085+0.012*sin(p.x*5.0+T*0.4);
   col=mix(col,mix(ink(1.0),ground.rgb,0.25),smoothstep(0.15,far,v)*0.85);
-  for(float k=0.0;k<4.0;k+=1.0)shape(col,v-far*(1.0-0.24*k),mix(ink(n+1.0+k),highlight.rgb,0.22*k));
+  for(float k=START;k<4.0;k+=1.0)shape(col,v-far*(1.0-0.24*k),mix(ink(n+1.0+k),highlight.rgb,0.22*k));
   // A visitor: a ball rolling along the horizon.
   vec2 b=p-vec2(aspect*0.55*sin(T*0.17),horizon+0.02+0.05*abs(sin(T*0.9)));
   float rb=0.085*(1.0+0.35*lift*bass),d=length(b)-rb;
@@ -1015,8 +1024,8 @@ vec3 forms_(vec2 p,float bass){
   float n=floor(density+0.5)*2.0;
   // Whole numbers of waves round the circle, so every stage joins up.
   float at=morph*4.0+T*0.10,stage=floor(at),mixer=smoothstep(0.25,0.75,fract(at));
-  float field[2];
-  for(int k=0;k<2;k++){
+  float before=0.0,after=0.0;
+  for(int k=ZERO;k<2;k++){
     float s=mod(stage+float(k),4.0);
     float v;
     float rad=lr*n-T*3.0;
@@ -1026,9 +1035,9 @@ vec3 forms_(vec2 p,float bass){
       float m=n,q=lr*n*0.8660254-T*2.0;
       v=(cos(a*m)+cos(a*m*0.5+q)+cos(a*m*0.5-q))*0.6667+0.22;
     }else v=1.0-2.0*min(abs(sin(rad*0.5)),abs(sin(a*floor(folds+0.5))))*1.6; // cobweb
-    field[k]=v;
+    if(k==0)before=v;else after=v;
   }
-  float v=mix(field[0],field[1],mixer);
+  float v=mix(before,after,mixer);
   float e=energy(clamp(0.05+0.55*r,0.0,1.0));
   float hue=lr*0.35-T*0.08+0.12*floor(v*2.0);
   v+=0.55*lift*(e-0.35);
@@ -1040,7 +1049,7 @@ vec3 forms_(vec2 p,float bass){
   vec3 col=mix(mix(ground.rgb,two,0.16),one,smoothstep(-g,g,v)*(1.0-smoothstep(0.9,2.2,g)));
   col=mix(col,two,smoothstep(-g,g,v-0.5));
   col=mix(col,highlight.rgb,smoothstep(-g,g,v-0.88));
-  col=mix(col,ground.rgb*0.5,clamp(outline*1.2+0.5-abs(v)/g,0.0,1.0)*step(0.05,outline));
+  col=mix(col,ground.rgb*0.5,clamp(outline*1.2*LINES+0.5-abs(v)/g,0.0,1.0)*step(0.05,outline));
   col=mix(col,tone(0.8,hue),0.25*rainbow);
   col+=highlight.rgb*glow*(0.6+lift*bass)*0.016/(r+0.03);
   return mix(highlight.rgb,col,smoothstep(0.0,0.05,r));
@@ -1056,7 +1065,7 @@ vec3 vines(vec2 p,float bass){
   float unit=TAU/F*r/(rows*0.5);
   vec3 col=ground.rgb*0.45;
   col+=tone(0.55,log(r)*0.3-T*0.05)*0.10*glow;
-  for(int k=0;k<2;k++){
+  for(int k=ZERO;k<2;k++){
     vec2 q=g*(k==0?1.0:2.0)+float(k)*0.5;
     float un=unit/(k==0?1.0:2.0);
     vec2 i=floor(q),f=fract(q)-0.5;
@@ -1093,7 +1102,7 @@ vec3 quasi(vec2 p,float bass){
   float zoom=exp(0.35*breathe*sin(T*0.17));
   p=turn(p,T*0.03)*density*4.6*zoom;
   float s=0.0,s2=0.0;
-  for(float k=0.0;k<15.0;k+=1.0){
+  for(float k=START;k<15.0;k+=1.0){
     if(k>=n)break;
     float a=k*TAU*0.5/n;
     float w=dot(p,vec2(cos(a),sin(a)));
@@ -1105,7 +1114,7 @@ vec3 quasi(vec2 p,float bass){
   float g=max(fwidth(v),PX*density*zoom*2.2),n_=clamp(floor(v*1.5),-3.0,3.0),f=v*1.5-n_;
   vec3 col=n_<-2.5?ground.rgb:ink(n_+8.0);
   float e=min(n_<-2.5?9.0:abs(f),n_>2.5?9.0:abs(1.0-f))/1.5/g;
-  col=mix(col,ground.rgb*0.5,clamp(outline*0.9+0.5-e,0.0,1.0)*step(0.05,outline));
+  col=mix(col,ground.rgb*0.5,clamp(outline*0.9*LINES+0.5-e,0.0,1.0)*step(0.05,outline));
   col=mix(col,highlight.rgb,smoothstep(2.4-g,2.4+g,v));
   col+=tone(0.7,length(p)*0.02)*glow*0.12*smoothstep(1.0,3.0,v);
   return col;
@@ -1128,7 +1137,7 @@ vec3 hyper(vec2 p,float bass){
   float cc=cos(B)/sqrt(max(cos(B)*cos(B)-sin(A)*sin(A),1e-4));
   float R=sqrt(cc*cc-1.0);
   float flips=0.0,shrink=1.0;
-  for(int i=0;i<40;i++){
+  for(int i=ZERO;i<40;i++){
     float a=atan(z.y,z.x),k=floor(a/(2.0*A)+0.5);
     z=turn(z,k*2.0*A);
     if(z.y<0.0){z.y=-z.y;}
@@ -1182,7 +1191,7 @@ vec3 stargate(vec2 p,float bass){
   // Broad washes, then streaks, then thin bright wires.
   float broad=fbm(vec2(u*0.6+side*9.0,(z*0.35+t*0.35)));
   col+=tone(0.3+0.42*broad,u*0.06+z*0.05+0.25*side)*smoothstep(0.42,0.8,broad)*0.7;
-  for(float k=0.0;k<4.0;k+=1.0){
+  for(float k=START;k<4.0;k+=1.0){
     float f=4.0*pow(2.1,k);
     float cx=floor(u*f),fx=fract(u*f)-0.5;
     float r=h1(cx*1.7+k*31.0+side*7.0);
@@ -1214,14 +1223,14 @@ vec3 portals(vec2 p,float bass){
   vec2 eye_=path(cam);
   vec3 col=mix(ground.rgb*0.4,shade.rgb*0.35,smoothstep(0.5,0.0,length(p)));
   // Stars, or dust, rushing past.
-  for(float k=0.0;k<3.0;k+=1.0){
+  for(float k=START;k<3.0;k+=1.0){
     float zz=fract(k/3.0-cam*0.10),sc=mix(9.0,0.6,zz);
     vec2 q=turn(p,k*2.0)*sc+k*17.0+floor(k/3.0-cam*0.10)*-5.0;vec2 i=floor(q*3.0),f=fract(q*3.0)-0.5;
     float r=h2(i+k*7.0);
     col+=highlight.rgb*step(0.86,r)*smoothstep(0.10*r,0.0,length(f+0.6*(vec2(h2(i),h2(i+3.0))-0.5)))*zz*(1.0-zz)*2.6;
   }
   float first=floor(cam/1.0);
-  for(float k=18.0;k>=0.0;k-=1.0){
+  for(float k=START+18.0;k>=0.0;k-=1.0){
     float n=first+k+1.0,z=n-cam;
     if(z<0.06)continue;
     vec2 q=p*z*1.1-(path(n)-eye_)*0.35;
@@ -1286,7 +1295,7 @@ vec3 halls_(vec2 p,float bass){
   vec2 q=turn(p,0.3*sin(T*0.13));
   vec3 rd=normalize(f*0.62+q.x*rt+q.y*up);
   float d=0.05,steps=0.0;bool hit=false;
-  for(int i=0;i<90;i++){
+  for(int i=ZERO;i<90;i++){
     float h=vault(ro+rd*d,part,panel);
     if(h<0.0006+0.0010*d){hit=true;break;}
     d+=h*0.75;steps+=1.0;
@@ -1333,7 +1342,7 @@ vec3 scales_(vec2 p,float bass){
   // Follow a bending tube by stepping along it.
   float cam=T*0.9;
   vec2 off=vec2(0.0);float r=0.0,z=0.3;
-  for(int i=0;i<24;i++){
+  for(int i=ZERO;i<24;i++){
     vec2 c=(path(cam+z)-path(cam)-(path(cam+0.3)-path(cam))*z*1.2)*0.10;
     off=p*z*1.25-c;
     r=length(off);
@@ -1350,7 +1359,7 @@ vec3 scales_(vec2 p,float bass){
   // Overlapping scales, nearest row last.
   float gy=floor(g.y*2.0);
   bool done=false;
-  for(float k=-1.0;k<3.0;k+=1.0){
+  for(float k=START-1.0;k<3.0;k+=1.0){
     if(done)break;
     float ry=gy-k+1.0,sh=mod(abs(ry),2.0)*0.5;
     vec2 q=vec2(fract(g.x+sh)-0.5,g.y-ry*0.5-0.35);
