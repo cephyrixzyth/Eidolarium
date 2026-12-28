@@ -2,7 +2,7 @@
 // first picture takes (compiling) and how long each picture takes after that.
 // Start `python3 launch.py --no-browser` first, then for example
 //   node tools/measure-presets.cjs hyperspace deep-zooms effects:melt,brush
-// With no names it measures the six Trips collections and the Trip effects.
+// With no names it measures the seven Trips collections and the Trip effects.
 // Every collection gets a browser with an empty profile, because a stored shader
 // hides slow compiling. EIDOLARIUM_GPU=0 draws in software (no Chrome needed),
 // EIDOLARIUM_SHEET=folder also saves one picture of every form, and
@@ -18,7 +18,7 @@ const frames = Number(process.env.EIDOLARIUM_FRAMES) || (software ? 3 : 90);
 const named = process.argv.slice(2);
 const jobs = named.length
   ? named
-  : ['endless-scrolls', 'deep-zooms', 'liquid-light', 'melting-posters', 'inner-geometry', 'hyperspace', 'effects:breathe,flow,melt,bloomfold,brush,colourcycle'];
+  : ['endless-scrolls', 'deep-zooms', 'liquid-light', 'melting-posters', 'inner-geometry', 'hyperspace', 'living-canvas', 'effects:breathe,flow,melt,bloomfold,brush,colourcycle,journey'];
 
 // Runs in the page. Reading one pixel back waits until the card has finished; it
 // goes through a second canvas so the drawing canvas stays on the card.

@@ -1,4 +1,4 @@
-// Trips: every form of the six collections compiles, draws and moves, on a
+// Trips: every form of the seven collections compiles, draws and moves, on a
 // 16:9 output and a wide LED strip. Start `python3 launch.py --no-browser` first.
 // EIDOLARIUM_TRIP_SHEET=path also saves a contact sheet of the frames.
 const assert = require('node:assert/strict');
@@ -59,7 +59,7 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     if (process.env.EIDOLARIUM_TRIP_SHEET)
       fs.writeFileSync(process.env.EIDOLARIUM_TRIP_SHEET, Buffer.from(sheet.split(',')[1], 'base64'));
     console.log(JSON.stringify(results));
-    assert.equal(results.length, 48);
+    assert.equal(results.length, 56);
     for (const r of results) {
       assert.ok(r.lit > r.pixels * 0.02, r.bank + ' form ' + r.form + ' ' + r.size + ' is nearly black (' + r.lit + ' lit)');
       assert.ok(r.moving > r.pixels * 0.005, r.bank + ' form ' + r.form + ' ' + r.size + ' barely moves (' + r.moving + ')');

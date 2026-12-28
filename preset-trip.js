@@ -3,7 +3,7 @@
 // size, and each has a Place control for moving through it by hand.
 import { flowBank } from './preset-flow.js';
 import { TRIP_PALETTES } from './preset-recipe.js';
-import { TRIP_INPUTS, scrolls, zooms, liquid, posters, inner, hyperspace } from './preset-trip-shaders.js';
+import { TRIP_INPUTS, scrolls, zooms, liquid, posters, inner, hyperspace, living } from './preset-trip-shaders.js';
 
 const trip = (spec) => flowBank({ ...spec, inputs: TRIP_INPUTS[spec.kind], palettes: TRIP_PALETTES });
 
@@ -108,6 +108,23 @@ export const collections = [
       ['bend', 0.3, 'mid', 0.05],
       ['roll', 0.2, 'mid', 0.05],
       ['glow', 0.4, 'bass', 0.25],
+      ['rainbow', 0.35, 'level', 0.15],
+    ],
+  }),
+  trip({
+    slug: 'living-canvas',
+    title: 'Living Canvas',
+    description:
+      'Pictures that are alive: a night sky whose brush strokes crawl along the wind, chequered op-art hills rolling past, squares twisting inside squares and heads that sprout from heads for ever.',
+    tags: ['painting', 'brush strokes', 'op art', 'checks', 'faces', 'cartoon', 'psychedelic', 'endless', 'ISF'],
+    forms: ['Starry strokes', 'Chequered hills', 'Twisting squares', 'Sprouting heads'],
+    kind: 'living',
+    source: living,
+    ranges: { place: [0, 100], lift: [0.4, 1.1], rainbow: [0, 0.45], outline: [0.7, 1.5], scale: [0.75, 1.4], twist: [0.35, 1.2], swell: [0.5, 1.1], count: [4, 8], sway: [0.3, 1.1] },
+    animate: [
+      ['twist', 0.25, 'mid', 0.06],
+      ['sway', 0.35, 'mid', 0.1],
+      ['swell', 0.25, 'bass', 0.15],
       ['rainbow', 0.35, 'level', 0.15],
     ],
   }),

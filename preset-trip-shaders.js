@@ -59,6 +59,14 @@ export const TRIP_INPUTS = {
     scalar('breathe', 'Breathing', 0, 1.5, 0.5),
     scalar('glow', 'Glow', 0, 1.5, 0.6),
   ],
+  living: [
+    ...common(),
+    scalar('scale', 'Size', 0.4, 2.5, 1),
+    scalar('twist', 'Twist', 0, 1.5, 0.7),
+    scalar('swell', 'Hills and swells', 0, 1.5, 0.7),
+    scalar('count', 'How many', 3, 12, 6),
+    scalar('sway', 'Sway', 0, 1.5, 0.6),
+  ],
   hyperspace: [
     ...common(),
     scalar('bend', 'Bend', 0, 1.5, 0.5),
@@ -1422,6 +1430,211 @@ void main(){
   float aspect=RENDERSIZE.x/RENDERSIZE.y,bass=energy(0.06);
   vec2 p=(uv-0.5)*vec2(aspect,1.0);
   vec3 col=form==0?stargate(p,bass):form==1?portals(p,bass):form==2?halls_(p,bass):scales_(p,bass);
+  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
+}
+`,
+);
+
+// Pictures that are alive: brush strokes crawling along a night sky, checks bent over
+// hills, squares that turn inside squares, and heads that sprout from heads.
+export const living = trip(
+  'living',
+  'Living canvas: a painted night sky whose strokes crawl along the wind, chequered hills, squares twisting inside squares and heads sprouting from heads. Bass swells them.',
+  `
+// Whirls and stars of the painted sky, one to a cell: centre in xy, size in z.
+vec3 whirl(vec2 c){return vec3(c+0.5+0.5*(vec2(h2(c+1.3),h2(c+7.9))-0.5),0.55+0.45*h2(c+4.1));}
+float ridge(float x){return -0.24+0.10*swell*sin(x*1.9)+0.05*swell*sin(x*4.3+1.0);}
+float cypress(vec2 q){
+  float x=mod(q.x,2.6)-0.55,y=q.y+0.52;
+  float lick=0.02*sin(y*26.0+x*9.0)+0.014*sin(y*47.0);
+  return abs(x+0.03*sin(y*6.0)+lick)-0.115*sqrt(max(1.0-y/0.86,0.0))*(0.55+0.45*sin(min(y*3.4,1.5708)));
+}
+// Which way the paint runs at q, and in z how much light a star or whirl throws there.
+vec3 wind(vec2 q,float bass){
+  vec2 v=vec2(1.0,0.35*sin(q.x*1.7+T*0.05));float light_=0.0;
+  vec2 g=q/0.62,i=floor(g);
+  for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
+    vec2 c=i+vec2(x,y);vec3 w=whirl(c);vec2 d=g-w.xy;float r=length(d)/w.z;
+    float spin=h2(c+9.0)<0.5?-1.0:1.0;
+    v+=vec2(-d.y,d.x)/max(length(d),0.02)*spin*4.5*exp(-r*r*3.2);
+    float star=step(0.45,h2(c+2.2));
+    light_+=star*(exp(-r*r*26.0)*1.4+0.75*exp(-r*3.4)*(0.55+0.45*cos(r*21.0-T*0.7)))*(1.0+0.6*lift*bass);
+  }
+  return vec3(normalize(v+1e-4),light_);
+}
+vec3 night(vec2 q,vec3 w){
+  float hill=ridge(q.x);
+  if(cypress(q)<0.0)return mix(ground.rgb*0.5,shade.rgb,0.35*h2(floor(q*40.0)));
+  if(q.y<hill){
+    float deep=(hill-q.y)*7.0;
+    vec3 land=mix(mix(shade.rgb,bodyInk.rgb,0.3),ground.rgb,clamp(deep*0.35,0.0,0.8));
+    vec2 house=vec2(q.x/0.05,(q.y+0.36)/0.035),h=floor(house),in_=abs(fract(house)-0.5);
+    if(h.y>=0.0&&h.y<2.0&&h2(h)>0.70&&max(in_.x,in_.y)<0.36)land=mix(land,highlight.rgb,0.9);
+    return land;
+  }
+  vec3 sky=mix(bodyInk.rgb,shade.rgb,smoothstep(0.25,0.75,noise(q*vec2(2.0,5.0)+3.0)));
+  sky=mix(sky,ground.rgb,0.45*smoothstep(0.1,0.6,q.y-hill)*noise(q*3.0));
+  sky=mix(sky,signalInk.rgb,clamp(w.z*0.8,0.0,0.8));
+  return mix(sky,highlight.rgb,smoothstep(0.55,1.1,w.z));
+}
+vec3 starry(vec2 p,float bass){
+  p.x+=T*0.05;p/=scale;
+  vec3 col=mix(bodyInk.rgb,ground.rgb,0.4);
+  for(float k=START;k<3.0;k+=1.0){
+    float s=k<0.5?0.075:k<1.5?0.05:0.032;
+    vec2 g=p/s+k*5.7,i=floor(g);float best=-1.0;vec2 from=vec2(0.0),mark=vec2(0.0);
+    vec2 dir=wind(p,bass).xy;
+    for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
+      vec2 n=i+vec2(x,y);float h=h2(n+k*13.0);
+      // A stroke slides along the wind, dries, and is painted again where it began.
+      float at=fract(T*0.16*(0.6+0.8*sway)+h*7.0);
+      vec2 c=n+0.5+0.5*(vec2(h2(n+3.1),h2(n+5.7))-0.5)+dir*(at-0.5)*0.7;
+      vec2 d=g-c;d=vec2(dot(d,dir),dot(d,vec2(-dir.y,dir.x)));
+      d.y+=0.12*twist*d.x*d.x*(h-0.5);
+      float body=1.0-length(d/vec2(1.05,0.30));
+      body*=smoothstep(0.0,0.15,at)*smoothstep(1.0,0.85,at);
+      if(body+0.35*(noise(vec2(d.x*1.5+h*30.0,d.y*15.0))-0.6)>0.0&&h>best){best=h;from=(c-k*5.7)*s;mark=vec2(d.y,body);}
+    }
+    if(best>=0.0){
+      vec3 paint=night(from,wind(from,bass));
+      paint=mix(paint,hueTurn(paint,1.1*(fract(best*17.0)-0.5)),0.7)*(0.82+0.36*fract(best*31.0));
+      // The ridge of thick paint catches the light on one side.
+      paint*=1.0+0.55*(noise(vec2(mark.x*16.0,best*40.0))-0.5)-0.25*outline*smoothstep(0.22,0.0,mark.y);
+      col=clamp(paint,0.0,1.0);
+    }
+  }
+  return col;
+}
+float land(vec2 q,float bass){
+  return (0.42*sin(q.x*0.9)*sin(q.y*0.7+1.0)+0.24*sin(q.x*1.7+q.y*1.1)+0.13*sin(q.y*2.3-q.x*0.6))*swell*(1.0+0.35*lift*bass);
+}
+vec3 checks(vec2 p,float aspect,float bass){
+  p=turn(p,0.12*sway*sin(T*0.23));
+  vec3 eye_=vec3(0.7*sway*sin(T*0.19),1.35,T*0.9);
+  vec3 ray=normalize(vec3(p.x*1.15,p.y*1.15-0.42,1.0));
+  // Sky: rings round a sun that sinks behind the hills.
+  float r=length(p-vec2(0.22*aspect,0.24)),ring=r/0.055-T*0.6;
+  vec3 col=ink(floor(ring)+1.0);
+  stroke(col,(0.5-abs(fract(ring)-0.5))*0.055,0.9);
+  if(r<0.10){col=highlight.rgb;}
+  stroke(col,r-0.10,1.4);
+  float d=0.35,step_=0.0,gap=1.0,last=0.0;bool hit=false;
+  for(int i=ZERO;i<72;i++){
+    vec3 at=eye_+ray*d;gap=at.y-land(at.xz,bass);
+    if(gap<0.0){hit=true;break;}
+    last=d;step_=max(gap*0.45,0.012*d);d+=step_;
+    if(d>26.0)break;
+  }
+  if(hit){
+    for(int i=ZERO;i<6;i++){float m=0.5*(last+d);vec3 at=eye_+ray*m;if(at.y<land(at.xz,bass))d=m;else last=m;}
+    vec3 at=eye_+ray*d;float e=0.02;
+    vec2 slope=vec2(land(at.xz+vec2(e,0),bass)-land(at.xz-vec2(e,0),bass),land(at.xz+vec2(0,e),bass)-land(at.xz-vec2(0,e),bass))/(2.0*e);
+    vec3 n=normalize(vec3(-slope.x,1.0,-slope.y));
+    float size=0.36*scale;
+    // How wide one pixel is on the ground: checks finer than that melt into their mean.
+    float wide=PX*d*1.15/size,flat_=wide/max(abs(dot(n,ray)),0.05);
+    vec2 u=at.xz/size+twist*0.5*vec2(sin(at.z*0.6),0.0),t=abs(fract(u*0.5)-0.5)*2.0-0.5;
+    vec2 edge=clamp(t/vec2(wide*1.4,flat_)+0.0,-1.0,1.0);
+    float tone_=0.5+0.5*edge.x*edge.y*(1.0-smoothstep(0.5,1.6,flat_));
+    float row=floor(at.z/size/8.0);
+    vec3 light_=mix(highlight.rgb,ink(row+2.0),min(rainbow*1.6,1.0)),dark=mix(ground.rgb*0.45,ink(row+3.0)*0.35,rainbow);
+    vec3 c=mix(dark,light_,tone_);
+    c*=0.72+0.28*clamp(dot(n,normalize(vec3(-0.5,0.7,-0.3)))*1.3,0.0,1.0);
+    col=mix(c,ink(floor(ring)+1.0),0.55*smoothstep(12.0,26.0,d));
+  }
+  return col;
+}
+vec3 squares(vec2 p,float bass){
+  float s=0.25*scale;
+  p.y+=T*0.03;p.x+=0.04*sway*sin(T*0.3);
+  vec2 g=p/s,c=floor(g),q=(fract(g)-0.5)*2.0;
+  float id=mod(c.x+c.y,2.0),wave=sin(c.x*0.7+c.y*0.9-T*0.5);
+  // Neighbours turn opposite ways, so the corners of every ring meet.
+  float a=(0.10+0.24*twist*(0.55+0.45*wave)+0.10*lift*bass)*(id<0.5?1.0:-1.0);
+  float grow_=cos(a)+abs(sin(a)),size=s*0.5;
+  mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a))*grow_;
+  vec3 col=ink(id*2.0+floor(h2(c)*3.0));
+  float n=floor(count+0.5)*3.0;
+  for(float k=START;k<36.0;k+=1.0){
+    if(k>=n)break;
+    float d=(max(abs(q.x),abs(q.y))-1.0)*size;
+    vec3 paint=mod(k,2.0)<0.5?ink(id*2.0+floor(k*0.25)):mix(ground.rgb*0.4,ink(id*2.0+floor(k*0.25)+2.0),min(rainbow*1.5,1.0));
+    if(k>0.5)fill(col,d,paint);
+    stroke(col,d,0.45*smoothstep(0.0,0.03,size));
+    q=m*q;size/=grow_;
+    if(size<PX*1.5)break;
+  }
+  return col;
+}
+// A head on a stalk. q is centred on it, its radius is 1, s its size on the screen.
+void head(inout vec3 col,vec2 q,float s,float id,float bass){
+  float r=length(q),mood=h1(id*3.3);
+  shape(col,(r-1.0)*s,ink(id));
+  if(r>1.0)return;
+  if(mood<0.35){
+    // One big eye.
+    fill(col,(r-0.72)*s,vec3(0.98,0.96,0.90));stroke(col,(r-0.72)*s,1.0);
+    vec2 look=q-0.22*vec2(sin(T*0.6+id),cos(T*0.43+id*2.0));
+    fill(col,(length(look)-0.40)*s,ink(id+1.0));
+    fill(col,(length(look)-0.20*(1.0+0.4*lift*bass))*s,ground.rgb*0.35);
+    fill(col,(length(look-vec2(-0.12,0.14))-0.08)*s,vec3(1.0));
+  }else{
+    // A face: two eyes, and a mouth that opens on the bass.
+    vec2 e=vec2(abs(q.x)-0.36,q.y-0.22);
+    float shut=smoothstep(0.96,0.98,fract(T*0.11+mood*7.0));
+    fill(col,ellipse(e,vec2(0.27,mix(0.34,0.03,shut)))*s,vec3(0.98,0.96,0.90));
+    stroke(col,ellipse(e,vec2(0.27,mix(0.34,0.03,shut)))*s,0.9);
+    vec2 look=vec2(q.x-0.36*sign(q.x),q.y-0.22)-0.10*vec2(sin(T*0.6+id),cos(T*0.43+id*2.0));
+    if(shut<0.5)fill(col,(length(look)-0.13)*s,ground.rgb*0.35);
+    vec2 m=q+vec2(0.0,0.42);m.y-=0.35*m.x*m.x;
+    float open_=0.05+0.10*mood+0.22*lift*bass;
+    fill(col,ellipse(m,vec2(0.46,open_))*s,ground.rgb*0.4);
+    fill(col,max(ellipse(m,vec2(0.46,open_)),m.y+open_*0.45)*s,ink(id+1.0));
+    stroke(col,ellipse(m,vec2(0.46,open_))*s,0.9);
+  }
+}
+vec3 sprouts(vec2 p,float bass){
+  float zoom=T*0.32,now=floor(zoom),part=zoom-now,ratio=1.85;
+  float r=length(p),a=atan(p.y,p.x);
+  // Behind everything: rays that turn slowly.
+  float ray=sin(a*floor(count+0.5)*2.0+0.6*twist*sin(r*7.0-T*0.6));
+  vec3 col=mix(ink(now+1.0),ink(now+2.0),clamp(0.5+ray*r/(floor(count+0.5)*2.0)/PX,0.0,1.0));
+  // The oldest ring is the largest and lies furthest back. New ones come from the middle.
+  for(float k=START;k<8.0;k+=1.0){
+    float n=now-6.0+k,R=0.95*scale*pow(ratio,part+1.0-k);
+    if(R<0.012)break;
+    if(R*0.35>r+0.35*R)continue;
+    float many=floor(count+0.5)+floor(3.0*h1(n*2.1)),w=TAU/many;
+    float turn_=n*0.7+0.25*sway*sin(T*0.35+n)+twist*0.35*(r/R-0.6);
+    float at=a+turn_,c=floor(at/w);
+    // The two nearest stalks, so heads may overlap their neighbours.
+    for(float j=START;j<2.0;j+=1.0){
+      float m=c+(j<0.5?(fract(at/w)<0.5?-1.0:1.0):0.0),id=n*3.0+mod(m,many)*1.0;
+      float b=at-(m+0.5)*w;
+      vec2 q=vec2(r*cos(b),r*sin(b))/R;
+      float len=0.80+0.14*h1(id*1.7);
+      q.y+=0.05*sway*sin(q.x*7.0-T*1.5+id)*q.x;
+      float size=0.47*min(w,0.75)*(0.8+0.35*h1(id*2.9))*(1.0+0.15*lift*bass);
+      shape(col,max(abs(q.y)-0.055*(1.2-0.5*q.x),max(q.x-len,-q.x))*R,ink(id+2.0));
+      // Small heads sprout from the big one.
+      vec2 h=vec2(-q.y,q.x-len)/size;
+      float ha=atan(h.y,h.x)+0.2*sin(T*0.5+id),hw=TAU/5.0,hc=floor(ha/hw+0.5);
+      float hb=ha-hc*hw,hr=length(h);
+      vec2 bud=vec2(hr*sin(hb),hr*cos(hb)-1.34)/0.36;
+      if(hr>0.8&&hr<2.2&&hr*cos(ha+1.5708)<hr*0.75){
+        shape(col,max(abs(bud.x)-0.22,abs(bud.y+0.8)-0.8)*0.36*size*R,ink(id+2.0));
+        head(col,bud,0.36*size*R,id+mod(hc,5.0)*7.0+1.0,bass);
+      }
+      head(col,h,size*R,id,bass);
+    }
+  }
+  return col;
+}
+void main(){
+  vec2 uv=isf_FragNormCoord;
+  float aspect=RENDERSIZE.x/RENDERSIZE.y,bass=energy(0.06);
+  vec2 p=(uv-0.5)*vec2(aspect,1.0);
+  vec3 col=form==0?starry(p,bass):form==1?checks(p,aspect,bass):form==2?squares(p,bass):sprouts(p,bass);
   gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 `,
