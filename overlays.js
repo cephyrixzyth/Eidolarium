@@ -2,6 +2,7 @@
 // thirds and scoreboards that lie over any look. Saved with the show and drawn
 // on the finished picture. Everything but drawOverlays is pure.
 import { codeWindow } from './code-view.js';
+import { COVER_STYLES, drawCover } from './cover-art.js';
 import { WALL_LAYOUTS, drawGuests } from './guests.js';
 import { NOTE_COLOURS, NOTE_STYLES, cleanNotes, drawNotes, drawPresses } from './midi-notes.js';
 import { qrCode } from './qr.js';
@@ -22,6 +23,7 @@ export const KINDS = [
   ['wall', 'Photos and messages of guests'],
   ['notes', 'Notes being played'],
   ['keys', 'Keys and controls being pressed'],
+  ['cover', 'Cover art of the track'],
 ];
 export const FONTS = [
   ['system-ui, sans-serif', 'Sans serif'],
@@ -38,8 +40,8 @@ const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
 
 export const newId = () => 'o' + Math.random().toString(36).slice(2, 12).padEnd(8, '0');
 export function defaultOverlay(kind = 'text') {
-  const place = { text: [0.5, 0.85], clock: [0.9, 0.08], countdown: [0.5, 0.5], image: [0.88, 0.12], qr: [0.9, 0.82], lower: [0.05, 0.82], score: [0.5, 0.08], code: [0.04, 0.08], vote: [0.5, 0.7], wall: [0.5, 0.5], notes: [0.5, 0.5], keys: [0.5, 0.9] }[kind] || [0.5, 0.5];
-  const size = { text: 0.07, clock: 0.05, countdown: 0.2, image: 0.15, qr: 0.2, lower: 0.055, score: 0.05, code: 0.028, vote: 0.05, wall: 0.9, notes: 1, keys: 0.045 }[kind];
+  const place = { text: [0.5, 0.85], clock: [0.9, 0.08], countdown: [0.5, 0.5], image: [0.88, 0.12], qr: [0.9, 0.82], lower: [0.05, 0.82], score: [0.5, 0.08], code: [0.04, 0.08], vote: [0.5, 0.7], wall: [0.5, 0.5], notes: [0.5, 0.5], keys: [0.5, 0.9], cover: [0.12, 0.78] }[kind] || [0.5, 0.5];
+  const size = { text: 0.07, clock: 0.05, countdown: 0.2, image: 0.15, qr: 0.2, lower: 0.055, score: 0.05, code: 0.028, vote: 0.05, wall: 0.9, notes: 1, keys: 0.045, cover: 0.3 }[kind];
   return { id: newId(), kind, name: KINDS.find(([k]) => k === kind)?.[1] || 'Text', on: false, x: place[0], y: place[1], size };
 }
 
@@ -81,6 +83,10 @@ export function validateOverlays(raw) {
       if (num(o.offset, -60, 60, 0)) out.offset = num(o.offset, -60, 60, 0);
     }
     if (o.kind === 'keys' && num(o.seconds, 0.5, 12, 2) !== 2) out.seconds = num(o.seconds, 0.5, 12, 2);
+    if (o.kind === 'cover') {
+      out.style = COVER_STYLES.some(([v]) => v === o.style) ? o.style : 'square';
+      if (o.still === true) out.still = true;
+    }
     if (o.kind === 'image' || o.kind === 'notes') {
       out.images = (Array.isArray(o.images) ? o.images : []).filter((i) => typeof i === 'string' && i.length <= MAX_IMAGE_CHARS && IMAGE.test(i)).slice(0, MAX_IMAGES);
       if (o.kind === 'image' && num(o.every, 1, 3600, 8) !== 8) out.every = num(o.every, 1, 3600, 8);
@@ -203,6 +209,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
       const clock = o.follow === 'song' ? info.songTime : (info.now - info.since) / 1000;
       return drawNotes(ctx, o, { x, y, w: o.width * w, h: size, color, font, picture, played: o.live === false ? [] : info.notes?.recent(info.stamp, Math.max(6, o.seconds || 3)) || [], songTime: clock === null || clock === undefined ? null : clock + (o.offset || 0) });
     }
+    if (o.kind === 'cover') return drawCover(ctx, o, { x, y, w, h, size, art: info.art, stamp: info.stamp, still: o.still });
     if (o.kind === 'keys') return drawPresses(ctx, o, { x, y, size, color, back: o.back, font, presses: info.presses, stamp: info.stamp });
     if (o.kind === 'vote' || o.kind === 'wall') {
       const vote = o.kind === 'vote';
@@ -340,7 +347,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
     lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * size * 1.2, w));
     return o.kind === 'countdown' || (o.kind === 'clock' && o.seconds) || !!o.every;
   }
-  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {}, code: view = null, guests = null, notes = null, presses = null, songTime = null } = {}) => {
+  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {}, code: view = null, guests = null, notes = null, presses = null, songTime = null, art = null } = {}) => {
     let moving = false;
     for (const o of items) {
       let s = live.get(o.id);
@@ -359,7 +366,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
       if (level <= 0) continue;
       ctx.save();
       ctx.globalAlpha = level * (o.opacity ?? 1);
-      const moves = draw(ctx, w, h, o, { now: clock, since: s.since, data, level, code: view, guests, notes, presses, songTime, stamp: now });
+      const moves = draw(ctx, w, h, o, { now: clock, since: s.since, data, level, code: view, guests, notes, presses, songTime, art, stamp: now });
       ctx.restore();
       moving = moving || moves || k < 1;
     }

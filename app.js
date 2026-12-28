@@ -131,6 +131,7 @@ import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
+import { coverOfFile, createCoverArt } from './cover-art.js';
 import { STRUCTURE_KEYS } from './music-structure.js';
 import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
@@ -197,7 +198,7 @@ import { codeView } from './code-view.js';
 import { createLiveData, mountLiveData, watchList } from './live-data.js';
 import { createEventFinder, createScriptRunner, mountScripts } from './user-scripts.js';
 import { showImportReport } from './import-report-ui.js';
-import { createMasterFx } from './master-fx.js';
+import { createMasterFx, setCoverTheme } from './master-fx.js';
 import { mountFxLooks } from './fx-looks.js';
 import { cuesFromMarkers, readMarkerFile } from './marker-import.js';
 import { makeSeamlessLoop } from './loop-prep.js';
@@ -2835,6 +2836,16 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
 const notesPlayed = createNoteStore(),
   presses = createPressLog(),
   showsKeys = () => state.overlays.some((o) => o.on && o.kind === 'keys');
+// The cover of the track, for its overlay and its colour theme (cover-art.js).
+const coverArt = createCoverArt({
+  onChange(art) {
+    nowPlayingUi?.showCover(art?.picture || null);
+    dirty = true;
+    // Once more when the colours have faded over, for a picture that stands still.
+    setTimeout(() => (dirty = true), 1300);
+  },
+});
+setCoverTheme(coverArt.theme);
 // The words an overlay can fill in.
 const overlayData = () => ({
   title: nowPlayingUi?.track?.title || '',
@@ -4508,7 +4519,7 @@ function bind() {
       // A later source choice supersedes this file; only announce the track still selected.
       if (await signal.useTrack(f)) {
         notify('Playing ' + f.name + '.');
-        trackOfFile(f).then((track) => signal.mode === 'track' && nowPlayingUi?.announce(track));
+        Promise.all([trackOfFile(f), coverOfFile(f)]).then(([track, cover]) => signal.mode === 'track' && nowPlayingUi?.announce({ ...track, cover }));
       }
     } catch (e) {
       notify('Audio file: ' + e.message);
@@ -5072,6 +5083,7 @@ async function start() {
     act: (action) => runShowAction(action, 'Now playing'),
     onTrack: (track) => textUi?.newTrack(track),
     onPlayer: (reading) => textUi?.playerRead(reading),
+    onCover: (source) => coverArt.show(source),
     notify,
   });
   surfaceUi = mountControlSurface({
@@ -5333,7 +5345,7 @@ async function start() {
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art })) dirty = true;
     },
     invalidate: () => {
       dirty = true;

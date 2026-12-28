@@ -24,12 +24,19 @@ def loaded_packet(player=1, holds=LOADED):
     return bytes(p)
 
 
+PICTURE = b"\xff\xd8\xffcover"
+
+
+def blob(value):
+    return b"\x14" + len(value).to_bytes(4, "big") + value
+
+
 def text(value):
     return b"\x26" + (len(value) + 1).to_bytes(4, "big") + (value + "\0").encode("utf-16-be")
 
 
 def answer(transaction, kind, *args):
-    body = b"".join(text(a) if isinstance(a, str) else dt.number_field(a) for a in args)
+    body = b"".join(text(a) if isinstance(a, str) else blob(a) if isinstance(a, bytes) else dt.number_field(a) for a in args)
     return (dt.number_field(0x872349AE) + dt.number_field(transaction) + dt.number_field(kind, 2) + dt.number_field(len(args), 1)
             + b"\x14\0\0\0\x0c" + bytes(12) + body)
 
@@ -46,8 +53,8 @@ def until(test, seconds=3):
 class Player:
     """Answers the two connections a question takes, and keeps what it was asked."""
 
-    def __init__(self, count=4):
-        self.count, self.asked = count, []
+    def __init__(self, count=4, art=0):
+        self.count, self.asked, self.art = count, [], art
         self.doors = [socket.create_server(("127.0.0.1", 0)) for _ in range(2)]
         self.port = self.doors[0].getsockname()[1]
         threading.Thread(target=self.run, daemon=True).start()
@@ -67,8 +74,11 @@ class Player:
                 if not self.count:
                     return
                 self.asked.append(reader.message())
-                item = lambda label, kind: answer(2, 0x4101, 0, 0, 0, label, 0, "", kind, 0, 0, 0, 0, 0)
+                item = lambda label, kind: answer(2, 0x4101, 0, 0, 0, label, 0, "", kind, 0, self.art, 0, 0, 0)
                 c.sendall(answer(2, 0x4001, 1, 0) + item("Night Bus", 0x04) + item("Ada", 0x01000007) + item("Lines", 2) + item("Fm", 0x0F) + answer(2, 0x4201))
+                if self.art:
+                    self.asked.append(reader.message())
+                    c.sendall(answer(3, 0x4002, 0x2003, 0, len(PICTURE), PICTURE))
         except (OSError, ValueError):
             pass
 
@@ -78,8 +88,8 @@ class Player:
 
 
 class Questions(unittest.TestCase):
-    def ask(self, count=4, loaded=LOADED):
-        player = Player(count)
+    def ask(self, count=4, loaded=LOADED, art=0):
+        player = Player(count, art)
         self.addCleanup(player.close)
         with mock.patch.object(dt, "ASK_PORT", player.port):
             return dt.ask_track("127.0.0.1", 4, loaded), player.asked
@@ -89,6 +99,11 @@ class Questions(unittest.TestCase):
         self.assertEqual(words, WORDS)
         self.assertEqual(asked[0], b"\0\0\0\x0fRemoteDBServer\0")
         self.assertEqual(asked[1:], [(0, [4]), (0x2002, [0x04010301, 77]), (0x3000, [0x04010301, 0, 4, 0, 4, 0])])
+
+    def test_a_cover(self):
+        words, asked = self.ask(art=5)
+        self.assertEqual(words, dict(WORDS, picture=PICTURE))
+        self.assertEqual(asked[-1], (0x2003, [0x04080301, 5]))
 
     def test_a_track_rekordbox_never_saw(self):
         self.assertEqual(self.ask(loaded=(2, 3, 2, 9))[1][2], (0x2202, [0x04010302, 9]))
@@ -138,7 +153,7 @@ class Reader(unittest.TestCase):
             calls.append((host, me, loaded))
             if len(calls) == 1:
                 raise ConnectionResetError
-            return dict(WORDS)
+            return dict(WORDS, picture=PICTURE)
 
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.bind(("", 0))
@@ -155,7 +170,8 @@ class Reader(unittest.TestCase):
         self.assertEqual(calls, [("127.0.0.1", 4, LOADED)] * 2)
         for i in range(3):
             follower.handle(beat_packet(player=1, beat_in_bar=i + 1))
-        self.assertEqual([c for _, c in hub.commands], [dict(WORDS, type="track", source="djlink")])
+        cover = hub.covers.put(PICTURE)
+        self.assertEqual([c for _, c in hub.commands], [dict(WORDS, type="track", source="djlink", cover=cover)])
         follower.handle_status(status_packet(1))
         self.assertEqual(reader.tracks, {}, "an unloaded track is forgotten")
 
