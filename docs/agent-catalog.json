@@ -1133,10 +1133,14 @@
     [
      "teal",
      "Teal"
+    ],
+    [
+     "cover",
+     "Cover art of the track"
     ]
    ],
    "default": "off",
-   "help": "Recolours the program from shadows to highlights, so every scene shares one palette."
+   "help": "Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one."
   },
   {
    "key": "fx.themeMix",

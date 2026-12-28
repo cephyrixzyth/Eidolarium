@@ -44,7 +44,7 @@ from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from depth_in import DepthInput
 from share_in import share_inputs
-from now_playing import NowPlaying
+from now_playing import Covers, NowPlaying
 from desktop_audio import DesktopAudio
 from desk_input import DeskInput
 from live_data import LiveData
@@ -177,6 +177,9 @@ def clean_command(cmd):
         if any(v is not None and (not isinstance(v, str) or len(v) > 300) for v in fields.values()):
             return None
         fields = {k: (v or "").strip() for k, v in fields.items()}
+        cover = cmd.get("cover")
+        if isinstance(cover, str) and re.fullmatch(r"[0-9a-f]{16}", cover):
+            fields["cover"] = cover
         return dict(fields, type="track") if fields["title"] or fields["artist"] else None
     if kind == "tempo" and number(cmd.get("bpm")) and 20 <= cmd["bpm"] <= 300:
         return {"type": "tempo", "bpm": float(cmd["bpm"])}
@@ -838,7 +841,8 @@ class Hub:
         self.ai_video = AiVideo()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
-        self.now_playing = NowPlaying()
+        self.covers = Covers()
+        self.now_playing = NowPlaying(covers=self.covers)
 
     def set_tempo_report(self, report):
         with self.cond:
@@ -850,7 +854,9 @@ class Hub:
         name = (track.get("title") or "", track.get("artist") or "")
         if name[0] and name != self.told_track:
             self.told_track = name
-            self.push(dict({"album": ""}, **track, type="track"), report["source"])
+            picture = track.get("picture")
+            self.push({"type": "track", "title": name[0], "artist": name[1], "album": track.get("album") or "",
+                       "cover": self.covers.put(picture) if picture else ""}, report["source"])
 
     @property
     def leader(self):
@@ -1872,6 +1878,12 @@ class StudioApi:
         elif method == "GET" and path == "/api/now-playing":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             send_json(self, hub.now_playing.get((query.get("app") or [""])[0]))
+        elif method == "GET" and path.startswith("/api/now-playing/cover/"):
+            found = hub.covers.get(path.rsplit("/", 1)[1])
+            if found is None:
+                send_json(self, {"error": "That cover is gone."}, 404)
+            else:
+                machine.send_bytes(self, found[1], found[0])
         elif method == "GET" and path == "/api/share-in/sources":
             send_json(self, {kind: receiver.info() for kind, receiver in hub.share_in.items()})
         elif method == "GET" and path == "/api/share-in/frame":

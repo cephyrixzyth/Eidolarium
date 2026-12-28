@@ -61,7 +61,7 @@ class Answers:
 
     def __init__(self, sock):
         self.sock = sock
-        self.left = 1 << 20  # More than any answer about one track.
+        self.left = 4 << 20  # More than any answer about one track and its cover.
 
     def take(self, n):
         self.left -= n
@@ -97,7 +97,8 @@ class Answers:
 
 
 def ask_track(host, me, loaded, timeout=4.0):
-    """{"title", "artist", "album"} of a loaded track, from the player at `host`."""
+    """{"title", "artist", "album"} of a loaded track, and its cover as "picture" when it
+    has one, from the player at `host`."""
     _, slot, kind, number = loaded
     with socket.create_connection((host, ASK_PORT), timeout=timeout) as sock:
         sock.sendall(b"\0\0\0\x0fRemoteDBServer\0")
@@ -118,7 +119,7 @@ def ask_track(host, me, loaded, timeout=4.0):
         if not 0 < count < 256:
             return None
         sock.sendall(message(2, 0x3000, place, 0, count, 0, count, 0))
-        out = {"title": "", "artist": "", "album": ""}
+        out, art = {"title": "", "artist": "", "album": ""}, 0
         for _ in range(count + 2):
             found, args = answers.message()
             if found == 0x4201:
@@ -127,6 +128,15 @@ def ask_track(host, me, loaded, timeout=4.0):
                 word = WORDS.get(args[6] & 0xFFFF)
                 if word:
                     out[word] = args[3].strip()[:300]
+                if word == "title" and len(args) > 8 and isinstance(args[8], int):
+                    art = args[8]
+        if art:
+            try:
+                sock.sendall(message(3, 0x2003, me << 24 | 8 << 16 | slot << 8 | kind, art))
+                picture = next((a for a in answers.message()[1] if isinstance(a, bytes)), b"")
+                out.update({"picture": picture} if picture else {})
+            except (OSError, ValueError):
+                pass  # The words are worth having without the picture.
         return out if out["title"] else None
 
 

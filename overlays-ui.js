@@ -2,6 +2,7 @@
 // and off, and the settings of the one being edited.
 import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay } from './overlays.js';
 import { WALL_LAYOUTS } from './guests.js';
+import { COVER_STYLES } from './cover-art.js';
 import { NOTE_COLOURS, NOTE_STYLES, readMidiFile } from './midi-notes.js';
 import { qrCode } from './qr.js';
 
@@ -172,6 +173,10 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
     );
     if (['vote', 'wall', 'notes'].includes(o.kind)) box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
+    if (o.kind === 'cover') {
+      box.append(pick('style', 'Style', COVER_STYLES, o.style || 'square'), check('still', 'Stands still'));
+      box.append(el('p', { className: 'notes-empty', textContent: 'The cover comes with the track in Now playing: from this computer’s media player, an audio file or Pioneer players.' }));
+    }
     if (o.kind === 'keys') box.append(number('seconds', 'Shows for, s', o.seconds ?? 2, 0.5, 12, 0.5));
     if (o.kind === 'notes') {
       const live = el('input', { type: 'checkbox', checked: o.live !== false });
@@ -201,7 +206,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       if ((o.layout || 'grid') === 'grid') box.append(number('count', 'Most at once', o.count ?? 12, 1, 40, 1));
     }
     if (o.kind === 'code') box.append(number('rows', 'Lines', o.rows ?? 18, 3, 40, 1));
-    if (!['image', 'qr'].includes(o.kind)) {
+    if (!['image', 'qr', 'cover'].includes(o.kind)) {
       const font = el('select');
       font.append(...FONTS.map(([v, l]) => new Option(l, v)));
       font.value = o.font || FONTS[0][0];

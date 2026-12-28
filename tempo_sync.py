@@ -852,5 +852,5 @@ class TempoSync:
                 key=lambda d: d["player"])
             out["master"] = f.current_master(time.monotonic())
         if fresh and latest.get("track"):
-            out["track"] = latest["track"]
+            out["track"] = {k: latest["track"].get(k) or "" for k in ("title", "artist")}
         return out
