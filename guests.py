@@ -328,6 +328,8 @@ class Guests:
 
 
 class GuestServer(TlsServer):
+    # A whole room may open the page or vote at the same moment.
+    request_queue_size = 256
     guests = None
 
 
