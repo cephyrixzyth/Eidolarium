@@ -192,6 +192,8 @@ Opening windows, presenting fullscreen, Learn, Settings and the help panel need 
 | `hud` | Show or hide performance HUD |
 | `still` | Save program image |
 | `record` | Start or stop recording |
+| `replay` | Save the last seconds as a video |
+| `replayClip` | Put the last seconds in a clip slot |
 | `settings` | Open settings |
 | `help` | Show keyboard shortcuts |
 
@@ -326,6 +328,28 @@ A cue controls projectors with the send `projector Main: close shutter`: the pro
 ## Other devices
 
 *Settings › Other devices* sends typed commands over TCP or UDP to anything else with a text protocol: video switchers, screens, relays. Give each command a name and the text from the device's manual. `\r` and `\n` write the line endings, `\x02` any other byte. A cue sends one with `device Switcher: Input 2`, or sends text directly with `device Switcher: IN2\r`. Only devices saved on this computer are reached, so a show from somebody else cannot send to other addresses this way.
+
+## OBS Studio
+
+In OBS (28 or newer) open *Tools › WebSocket Server Settings*, turn on **Enable WebSocket server** and press **Show Connect Info**. Enter that address, port and password under *Settings › OBS Studio*. The panel below it then lists the OBS scenes and has buttons for its recording and stream.
+
+A cue tells OBS what to do with one of these under *Send on take*:
+
+| Send | What OBS does |
+| --- | --- |
+| `obs scene Main camera` | Switches to that scene. `obs preview …` loads it in Studio Mode and `obs transition` takes it. |
+| `obs record start` | Records. Also `stop`, `pause`, `resume` and `split`. |
+| `obs stream start` | Streams. Also `stop`. |
+| `obs replay save` | Saves its replay buffer. Also `start` and `stop`. |
+| `obs camera start` | Starts its virtual camera. Also `stop`. |
+| `obs show Logo`, `obs hide Logo` | Shows or hides a source in the scene that is on. |
+| `obs mute Mic`, `obs unmute Mic` | Mutes an audio input. |
+| `obs volume 60 Music` | Sets an input's fader, from 0 to 100. |
+| `obs request SetCurrentSceneTransition {"transitionName":"Fade"}` | Any other request from the [OBS protocol](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md). |
+
+The other way round, set **When OBS changes scene** to *Take the cue with the same name*. An OBS scene called `Cue 3` takes the third cue.
+
+The browser connects to OBS itself, without the launcher. A studio opened over HTTPS can only reach OBS on the same computer. A studio opened over plain HTTP from another computer cannot sign in with a password.
 
 ## Tempo sync and video sharing
 

@@ -2,6 +2,7 @@ import './legacy-names.js'; // First: moves this browser's saved settings to the
 import { studioId } from './studio-id.js';
 import { sceneToArtwork, validateArtworkDocument } from './artwork.js';
 import { createRecording } from './recording.js';
+import { createReplay } from './replay.js';
 import { createWorkshop } from './workshop.js';
 import { createEditor } from './editor.js';
 import { createProjection } from './projection.js';
@@ -138,6 +139,8 @@ import { mountDeskControl } from './desk-control.js';
 import { mountMonitor } from './lights-extras-ui.js';
 import { createSoundSender } from './sound-send.js';
 import { mountPtz, recallByName } from './ptz-ui.js';
+import { createObs, cueForScene } from './obs.js';
+import { mountObs } from './obs-ui.js';
 import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
 import { mountOverlays } from './overlays-ui.js';
@@ -890,7 +893,8 @@ let time = 0,
   noticeTimer = 0,
   storageWarning = false,
   savedElsewhereNoted = false;
-let projection, remote, editor, workshop, recording, midi, presetBrowser, browserTask, local, settingsPage, perf, clipUi;
+let saveReplay = () => {};
+let projection, remote, editor, workshop, recording, replay, midi, presetBrowser, browserTask, local, settingsPage, perf, clipUi;
 // Video loops played over the running scene (clip-layers.js), from the live stage's clip grid.
 const clipPlayer = createClipPlayer({
   async load(asset) {
@@ -2765,6 +2769,19 @@ function mountFlow() {
   });
 }
 // ── Show control: what a cue sends when it is taken, and the rehearsal log ──
+let obsUi = null;
+const obs = createObs({
+  getOptions: () => ({ host: settings.get('obs.host').trim(), port: settings.get('obs.port'), password: settings.get('obs.password') }),
+  onChange: () => obsUi?.render(),
+  onScene(name) {
+    if (settings.get('obs.follow') !== 'cue' || linked?.dark) return;
+    const k = cueForScene(name, state.cues.map(cueName));
+    if (k < 0 || k === cueIndex) return;
+    if (!state.playing) togglePlay();
+    takeCue(k);
+  },
+});
+settings.subscribe((keys) => keys.some((k) => /^obs\.(host|port|password)$/.test(k)) && obs.connect());
 let takeHow = 'go',
   rehearsing = false,
   midiOut = null;
@@ -2793,6 +2810,8 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     } else if (send.kind === 'camera') {
       const r = await recallByName(bridge, send.name, send.preset);
       if (!r.ok) notify(where + r.message);
+    } else if (send.kind === 'obs') {
+      await obs.order(send.command);
     } else if (send.kind === 'device') {
       const r = await runDevice(bridge, send.name, send.command);
       if (!r.ok) notify(where + r.message);
@@ -4475,6 +4494,8 @@ function bind() {
       remote?.dispose();
       workshop?.dispose();
       recording?.dispose();
+      replay?.dispose();
+      obs.close();
       streamOut?.dispose();
       presetBrowser?.dispose();
       midi?.dispose();
@@ -4579,6 +4600,7 @@ const sideParts = [
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
   ['Recording', () => recording?.render()],
+  ['The last seconds', () => replay?.render()],
   ['Live streaming', (stamp) => streamOut?.frame(stamp)],
   ['Video sharing', (stamp) => videoShare?.frame(stamp)],
   // A backup in waiting leaves the lights to the lead.
@@ -5078,6 +5100,40 @@ async function start() {
       size: settings.get('capture.recordSize'),
     }),
   });
+  const replaySeconds = () => Number(settings.get('capture.replaySeconds'));
+  replay = createReplay({
+    getCanvas: () => preview,
+    input: signal,
+    notify,
+    getOptions: () => ({
+      seconds: replaySeconds(),
+      sound: settings.get('capture.replaySound'),
+      fps: Number(settings.get('capture.recordFps')),
+      bitrate: Number(settings.get('capture.recordBitrate')) * 1e6,
+      size: settings.get('capture.recordSize'),
+    }),
+  });
+  saveReplay = async (toClip) => {
+    if (!replaySeconds()) {
+      settings.set('capture.replaySeconds', '30');
+      return notify('From now on the last 30 seconds are kept. Press again to save them.');
+    }
+    const blob = replay.save(replaySeconds());
+    if (!blob) return notify('Nothing is kept yet. Wait a few seconds while the picture runs.');
+    const name = captureName() + ' - last seconds.webm';
+    if (!toClip) return download(blob, name);
+    const at = await clipUi.place(new File([blob], name, { type: 'video/webm' }));
+    if (at) notify('The last seconds are in layer ' + (at[0] + 1) + ', slot ' + (at[1] + 1) + '.');
+  };
+  const nameReplay = () => {
+    const s = replaySeconds();
+    $('replay-save').textContent = s ? 'Save the last ' + (s < 120 ? s + ' s' : s / 60 + ' min') : 'Keep the last 30 s';
+    $('replay-clip').hidden = !s;
+  };
+  $('replay-save').onclick = () => saveReplay(false);
+  $('replay-clip').onclick = () => saveReplay(true);
+  settings.subscribe((keys) => keys.includes('capture.replaySeconds') && nameReplay());
+  nameReplay();
   perf = createPerformance({
     settings,
     getData: () => (state.dataSources.length ? liveData.units() : null),
@@ -5136,6 +5192,8 @@ async function start() {
     extraHandlers: {
       ...perf.handlers,
       nextLayer: () => clipUi?.chooseLayer(1),
+      replay: () => saveReplay(false),
+      replayClip: () => saveReplay(true),
       textNext: () => textUi?.next(),
       textPrev: () => textUi?.prev(),
       textClear: () => textUi?.clear(),
@@ -6122,6 +6180,14 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountDevices(devicesPanel.content, { bridge, notify });
+  const obsPanel = addSettingsPanel(host, {
+    id: 'obs-control',
+    title: 'OBS scenes and recording',
+    description: 'What OBS is doing. Press a scene to switch to it.',
+    before: 'mqtt',
+  });
+  obsUi = mountObs(obsPanel.content, { obs, notify });
+  if (settings.get('obs.host')) obs.connect();
   const depthPanel = addSettingsPanel(host, {
     id: 'depth-sensors',
     title: 'Depth sensors',

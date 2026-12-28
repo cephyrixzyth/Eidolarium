@@ -70,6 +70,8 @@ export const ACTIONS = [
   ['laserStop', 'Stop the laser', 'Shift+KeyL'],
   ['still', 'Save program image', 'KeyS'],
   ['record', 'Start or stop recording', 'Shift+KeyR'],
+  ['replay', 'Save the last seconds as a video', 'Shift+KeyS'],
+  ['replayClip', 'Put the last seconds in a clip slot', 'Shift+KeyG'],
   ['settings', 'Open settings', 'Shift+Comma'],
   ['help', 'Show keyboard shortcuts', 'Shift+Slash'],
 ];
@@ -90,10 +92,10 @@ const BODY_TARGETS = [
   ['strobe.rate', 'Strobe rate'],
 ];
 // Gestures cannot open windows, go fullscreen or enter Learn (they need a click).
-const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
+const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -510,6 +512,11 @@ export const SECTIONS = [
         options: [['24', '24 fps'], ['25', '25 fps'], ['30', '30 fps'], ['50', '50 fps'], ['60', '60 fps']] },
       { key: 'capture.recordBitrate', label: 'Recording quality', type: 'select', default: '0',
         options: [['0', 'Browser default'], ['4', '4 Mbit/s'], ['8', '8 Mbit/s'], ['16', '16 Mbit/s'], ['32', '32 Mbit/s'], ['64', '64 Mbit/s']] },
+      { key: 'capture.replaySeconds', label: 'Always keep the last', type: 'select', default: '0',
+        options: [['0', 'Off'], ['10', '10 seconds'], ['30', '30 seconds'], ['60', '1 minute'], ['120', '2 minutes'], ['300', '5 minutes']],
+        help: 'Lets you save what was just on screen although you were not recording. Uses the recording size, rate and quality above, and some computing power all the time.' },
+      { key: 'capture.replaySound', label: 'Keep the sound too', type: 'bool', default: true,
+        help: 'The selected audio input, for the seconds that are always kept.' },
     ],
   },
   {
@@ -830,6 +837,20 @@ export const SECTIONS = [
       { key: 'updates.mode', label: 'New versions', type: 'select', default: 'tell',
         options: [['tell', 'Tell me'], ['auto', 'Download, and use it at the next start'], ['off', 'Do not look']],
         help: 'Looks at the project’s releases on GitHub about once a day. Nothing about you or your show is sent. EIDOLARIUM_UPDATES=off turns it off for everyone on this computer.' },
+    ],
+  },
+  {
+    id: 'obs',
+    title: 'OBS Studio',
+    description: 'Lets cues switch scenes and start recordings and streams in OBS, and OBS scenes take cues. In OBS turn on Tools › WebSocket Server Settings › Enable WebSocket server. A cue sends “obs scene Main” or “obs record start”.',
+    items: [
+      { key: 'obs.host', label: 'Address of OBS', type: 'text', default: '', max: 120, pattern: /^([A-Za-z0-9.-]+)?$/, placeholder: 'Blank for off, 127.0.0.1 for this computer', invalid: 'Enter an IP address or host name.' },
+      { key: 'obs.port', label: 'Port', type: 'number', default: 4455, min: 1, max: 65535, step: 1 },
+      { key: 'obs.password', label: 'Password', type: 'text', default: '', max: 200, placeholder: 'From Show Connect Info in OBS',
+        help: 'Kept in this browser as plain text, and included when you export settings.' },
+      { key: 'obs.follow', label: 'When OBS changes scene', type: 'select', default: 'off',
+        options: [['off', 'Do nothing'], ['cue', 'Take the cue with the same name']],
+        help: 'An OBS scene called “Cue 3” takes the third cue. Scenes that a cue here asked for do not count.' },
     ],
   },
   {

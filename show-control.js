@@ -2,6 +2,7 @@
 // MIDI, a web request), trigger-only cues that keep the current look, jumps
 // to another cue when a cue ends, and the rehearsal log of late or missed
 // cues. Pure logic, so it is unit tested in Node; app.js does the sending.
+import { OBS_HELP, obsOrder } from './obs.js';
 
 export const SEND_KINDS = [
   ['osc', 'OSC message'],
@@ -10,6 +11,7 @@ export const SEND_KINDS = [
   ['camera', 'PTZ camera position'],
   ['projector', 'Projector command'],
   ['device', 'Command to another device'],
+  ['obs', 'OBS Studio'],
   ['overlay', 'Overlay on or off'],
   ['mqtt', 'MQTT message'],
   ['picture', 'AI picture'],
@@ -56,6 +58,11 @@ export function cleanSend(raw) {
     if (!name || !command) throw new Error('Type ' + raw.kind + ', its name, a colon and the command.');
     if (raw.kind === 'projector' && !projectorOrder(command)) throw new Error('Projectors take on, standby, close shutter, open shutter, input and its code, or light and a level from 0 to 100.');
     return { kind: raw.kind, name, command };
+  }
+  if (raw.kind === 'obs') {
+    const command = String(raw.command || '').trim().slice(0, 500);
+    if (!obsOrder(command)) throw new Error(OBS_HELP);
+    return { kind: 'obs', command };
   }
   if (raw.kind === 'overlay') {
     const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -197,6 +204,7 @@ const round = (x) => Math.round(x * 100) / 100;
 //   camera Stage left 3                          (a PTZ camera's name and position)
 //   projector Main: close shutter                (or all; on, standby, open shutter, input 31, light 60)
 //   device Switcher: Input 2                    (one of its commands by name, or the text to send)
+//   obs scene Main camera                       (or record start, stream stop, mute Mic, …; obs.js)
 //   overlay Sponsor logo on                     (or off)
 //   picture Night city                          (an AI picture prompt, or off)
 //   mqtt home/lamp ON                           (topic, then the message)
@@ -223,6 +231,8 @@ export function parseSendText(text) {
   if (camera) return cleanSend({ kind: 'camera', name: camera[1], preset: Number(camera[2]) });
   const named = /^(projector|device)\s+([^:]+):\s*(.+)$/i.exec(t);
   if (named) return cleanSend({ kind: named[1].toLowerCase(), name: named[2], command: named[3] });
+  const obs = /^obs\s+(.+)$/i.exec(t);
+  if (obs) return cleanSend({ kind: 'obs', command: obs[1] });
   const overlay = /^overlay\s+(.+?)\s+(on|off)$/i.exec(t);
   if (overlay) return cleanSend({ kind: 'overlay', name: overlay[1], on: overlay[2].toLowerCase() === 'on' });
   const picture = /^picture\s+(.+)$/i.exec(t);
@@ -231,11 +241,12 @@ export function parseSendText(text) {
   if (mqtt) return cleanSend({ kind: 'mqtt', topic: mqtt[1], value: mqtt[2] || '' });
   const http = /^(?:(GET|POST)\s+)?(https?:\/\/\S+)$/i.exec(t);
   if (http) return cleanSend({ kind: 'http', method: (http[1] || 'GET').toUpperCase(), url: http[2] });
-  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, projector, device, overlay for an overlay, picture for an AI picture, mqtt for an MQTT message, or http:// for a web request.');
+  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, projector, device, obs for OBS Studio, overlay for an overlay, picture for an AI picture, mqtt for an MQTT message, or http:// for a web request.');
 }
 export function sendText(send) {
   if (send.kind === 'osc')
     return [send.address, send.args, send.host ? '@' + send.host + (send.port ? ':' + send.port : '') : ''].filter(Boolean).join(' ');
+  if (send.kind === 'obs') return 'obs ' + send.command;
   if (send.kind === 'overlay') return ['overlay', send.name, send.on ? 'on' : 'off'].join(' ');
   if (send.kind === 'picture') return 'picture ' + send.name;
   if (send.kind === 'mqtt') return ['mqtt', send.topic, send.value].filter(Boolean).join(' ');
