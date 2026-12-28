@@ -89,6 +89,48 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       require('node:fs').writeFileSync(process.env.EIDOLARIUM_SHOTS + '/overlays.png', Buffer.from(png, 'base64'));
     }
 
+    // A MIDI file whose only note is a long C4: its key lights up on the keyboard.
+    await add('notes');
+    const bytes = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 13, 0, 0x90, 60, 127, 0x81, 0xfc, 0x00, 0x80, 60, 0, 0, 0xff, 0x2f];
+    await panel.locator('.overlay-edit input[accept*=".mid"]').setInputFiles({ name: 'c4.mid', mimeType: 'audio/midi', buffer: Buffer.from(bytes) });
+    await panel.getByText('Other MIDI file (now c4.mid)').waitFor();
+    assert.equal(await field('Style').inputValue(), 'fall', 'a file falls');
+    await field('Style').selectOption('keyboard');
+    await field('Colours').selectOption('one');
+    await field(/^Colour$/).fill('#ff00ff');
+    await panel.getByRole('button', { name: 'Notes being played on screen' }).click();
+    const [lit, dull] = await p.evaluate(async () => {
+      const keys = (await import('./midi-notes.js')).keyPlaces(36, 96);
+      return [60, 62].map((n) => keys.get(n).x + keys.get(n).w / 2);
+    });
+    await until(async () => { const [r, g, b] = await at(lit, 0.75); return r > 230 && g < 30 && b > 230; }, 'the key of the note is lit');
+    assert.ok((await at(dull, 0.75)).every((v) => v > 200), 'the next one is white');
+    await panel.getByRole('button', { name: 'Delete Notes being played' }).click();
+
+    // A key pressed in the studio shows as a key cap, what is typed into a field does not.
+    await add('keys');
+    await field('Fade').fill('0');
+    await field('Fade').press('Tab');
+    await panel.getByRole('button', { name: 'Keys and controls being pressed on screen' }).click();
+    await p.evaluate(() => document.activeElement.blur());
+    // How much of its middle has the colour of a key cap.
+    const cap = () => p.evaluate(() => {
+      const c = document.getElementById('program'), w = Math.round(c.width * 0.1);
+      const d = c.getContext('2d').getImageData(c.width / 2 - w / 2, c.height * 0.9 - 2, w, 4).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) n += d[i] === 16 && d[i + 1] === 20 && d[i + 2] === 24;
+      return n;
+    });
+    await panel.locator('#overlay-kind').focus();
+    await p.keyboard.press('KeyJ');
+    await p.waitForTimeout(300);
+    assert.ok((await cap()) < 40);
+    await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('Shift+KeyJ');
+    await until(async () => (await cap()) > 40, 'the key cap shows');
+    await until(async () => (await cap()) < 40, 'and goes away');
+    await panel.getByRole('button', { name: 'Delete Keys and controls being pressed' }).click();
+
     // Commands and a cue.
     await command({ type: 'overlay', index: 0, on: false });
     await until(async () => { const [r, g, b] = await at(0.88, 0.12); return !(r > 240 && g < 15 && b < 15); }, 'the logo goes away');
