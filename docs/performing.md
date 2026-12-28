@@ -286,6 +286,14 @@ Your words and pictures go to the service you chose, and its terms say what you 
 | Cut out | Colour key (green or blue screen, or any strong colour), Brightness key, Dark to clear, Round mask, Picture mask |
 | Pattern and distortion | Edges, Raised lines, Dots, Triangles, Pixelate, Wave, Push by brightness |
 | Blur and time | Blur, Motion blur, Zoom blur, Trails, Frame blend, Only what moves, Slit scan, Time tiles |
+| Paint and drawing | Oil paint, Cartoon, Pencil sketch (or chalk), Cross-hatching, Engraving, Watercolour, Pointillism, Stained glass |
+| Print and characters | Halftone print (four colours, black or its own), Ring print, Characters (ASCII, blocks, digits, letters, kana or dots, with optional rain) |
+| Light | Glow, Film halation, Light rays, Streaks and star glints, Dark corners, Light leak, Search light |
+| Colour looks | Heat camera, Night vision, Solarize, Two tones, Vibrance and warmth, Old colour film (six looks), Keep one colour, Rainbow by brightness, Colour table (LUT) |
+| Lens and shape | Twirl, Bulge or pinch, Lens curve, Water rings, Repeat in tiles, Insect eye, Rain on the glass, Endless zoom, Stretched edge, Miniature, Sharpen, Thicken or thin, Relief, Patterned glass, Shuffled tiles, Four sides (glass pyramid) |
+| Screens | LED wall, LCD pixels, Picture tube (three masks), Wall of TVs, TV signal |
+| Damage | Pixel sorting, Datamosh, Bad reception, Interlaced, Old film, Shifted lines, JPEG damage, Old computer (five palettes) |
+| Time | Colours at different times, Fewer frames, Echoes, Time from the middle |
 
 **Groups of layers.** Click **⋯** under a layer and choose *A new group*; the layers above and below can then join it. The group gets a row of its own above its layers:
 
@@ -297,6 +305,9 @@ Your words and pictures go to the service you chose, and its terms say what you 
 **Effects on everything below.** Set a layer's blend to *Effects on everything below* and add effects to it with **⋯**. The layer then needs no clip: its effects change the scene and all layers under it, and its fader mixes them in. In a group with effects or a blend of its own they change only the group. A mask layer right above it decides where they show. Clips on such a layer are not shown.
 
 *Slit scan* shows one side of the picture later than the other, and *Time tiles* repeats the picture in a grid where each tile is later than the one before. Both keep 24 earlier pictures of the clip on the graphics card, about 50 MB for a 16:9 clip.
+The four effects under *Time* do the same.
+
+*Colour table (LUT)* reads a `.cube` file, the format most video and photo editors export, or a 1024 x 32 picture with 32 slices side by side. The table is saved in the show. *Datamosh* pushes the last picture along with the movement in the new one, as a video does when its key frames are missing; **Clean picture every** sets how often it starts afresh, and 0 means never. *Pixel sorting* and *Oil paint* ask the most of the graphics card.
 
 The panel shows the playing time. Settings are saved with the show and apply at once to a playing clip.
 
