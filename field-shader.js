@@ -1,4 +1,10 @@
 // Distance estimates return both a conservative travel distance and an orbit trap.
+//
+// Direct3D's compiler (Chrome and Edge on Windows) copies field() into every place
+// that calls it and unrolls loops that read a texture. With all shapes in one
+// shader it needed one to three minutes, and the studio stood still for as long.
+// So only the shapes in use are compiled in (HAS_n), field() is called from few
+// places, and colours are read after the loops, never in them.
 const vertex = 'attribute vec2 pos; void main(){gl_Position=vec4(pos,0.,1.);}';
 const fragment = `
 precision highp float;
@@ -17,10 +23,19 @@ float safeDiv(float a,float b){return a/(abs(b)<1.e-6?(b<0.?-1.e-6:1.e-6):b);}
 float boxDistance(vec3 p,vec3 halfSide){vec3 q=abs(p)-halfSide;return length(max(q,0.))+min(max(max(q.x,q.y),q.z),0.);}
 float trapAt(vec3 p){if(trapMode==0)return abs(p.y)+.17*abs(p.z);if(trapMode==1)return abs(length(p)-.72);return min(length(p.xy),min(length(p.yz),length(p.xz)));}
 vec2 primitive(vec3 p,int kind) {
+#if HAS_6
   if(kind==6)return vec2(max((FIELD_CUSTOM_EXPR)*domain.y,boxDistance(p,vec3(1.5))),trapAt(p));
+#endif
+#if HAS_5
   if(kind==5)return vec2(length(vec2(length(p.xz)-.73,p.y))-.19,trapAt(p));
+#endif
+#if HAS_4
   if(kind==4)return vec2(boxDistance(p,vec3(.78)),trapAt(p));
+#endif
+#if HAS_3
   if(kind==3)return vec2(length(p)-.86,trapAt(p));
+#endif
+#if HAS_2
   if(kind==2){
     float d=boxDistance(p,vec3(1.)),s=1.,trap=2.;
     for(int i=0;i<12;i++){
@@ -32,6 +47,8 @@ vec2 primitive(vec3 p,int kind) {
     }
     return vec2(d,trap);
   }
+#endif
+#if HAS_1
   if(kind==1){
     vec3 q=p*2.8,z=q;float dr=1.,trap=2.;
     for(int i=0;i<12;i++){
@@ -44,6 +61,8 @@ vec2 primitive(vec3 p,int kind) {
     float d=length(z)/abs(dr)/2.8-.001;
     return vec2(max(d,boxDistance(p,vec3(1.04))),trap);
   }
+#endif
+#if HAS_0
   vec3 z=p;float radius=length(z),dr=1.,trap=2.;
   for(int i=0;i<12;i++){
     if(i>=iterations||radius>2.7)break;
@@ -55,23 +74,36 @@ vec2 primitive(vec3 p,int kind) {
     radius=length(z);
   }
   return vec2(.5*log(max(radius,1.e-7))*radius/dr,trap);
+#else
+  return vec2(1.e3,2.);
+#endif
 }
+#if OPERANDS
 vec2 field(vec3 p){
-  vec2 current=primitive(p,shape);
-  for(int i=0;i<4;i++){
-    if(i>=operandCount)break;
-    vec4 transform=operandPos[i];vec2 kindOp=operandKindOp[i];
+  vec2 current=vec2(0.);
+  for(int i=0;i<=OPERANDS;i++){
+    if(i>operandCount)break;
+    vec4 transform=vec4(0.,0.,0.,1.);vec2 kindOp=vec2(float(shape),3.);
+    if(i>0){transform=operandPos[i-1];kindOp=operandKindOp[i-1];}
     vec2 other=primitive((p-transform.xyz)/transform.w,int(kindOp.x));
     other.x*=transform.w;
-    if(kindOp.y<.5){if(other.x<current.x)current=other;}
+    if(kindOp.y>2.5)current=other;
+    else if(kindOp.y<.5){if(other.x<current.x)current=other;}
     else if(kindOp.y<1.5){other.x=-other.x;if(other.x>current.x)current=other;}
     else if(other.x>current.x)current=other;
   }
   return current;
 }
+#else
+vec2 field(vec3 p){return primitive(p,shape);}
+#endif
 vec3 normalAt(vec3 p,float e){
-  vec2 k=vec2(1.,-1.);
-  return normalize(k.xyy*field(p+k.xyy*e).x+k.yyx*field(p+k.yyx*e).x+k.yxy*field(p+k.yxy*e).x+k.xxx*field(p+k.xxx*e).x);
+  vec3 n=vec3(0.);
+  for(int i=0;i<4;i++){
+    vec3 k=i==0?vec3(1.,-1.,-1.):i==1?vec3(-1.,-1.,1.):i==2?vec3(-1.,1.,-1.):vec3(1.);
+    n+=k*field(p+k*e).x;
+  }
+  return normalize(n);
 }
 vec3 sky(vec3 ray){
   float horizon=pow(max(0.,1.-abs(ray.y)),5.);
@@ -101,14 +133,15 @@ vec3 tint(float trap,vec3 p){
   return texture2D(colors,vec2(value,.5)).rgb;
 }
 vec3 reflection(vec3 origin,vec3 ray,float eps){
-  float travel=.012;
+  float travel=.012,trap=-1.;vec3 p=origin;
   for(int i=0;i<20;i++){
-    vec3 p=origin+ray*travel;vec2 f=field(p);
-    if(f.x<eps)return tint(f.y,p)*(.25+.45*max(0.,dot(normalAt(p,eps),sun)));
+    p=origin+ray*travel;vec2 f=field(p);
+    if(f.x<eps){trap=f.y;break;}
     travel+=max(eps,.82*f.x);
     if(travel>3.5)break;
   }
-  return sky(ray);
+  if(trap<0.)return sky(ray);
+  return tint(trap,p)*(.25+.45*max(0.,dot(normalAt(p,eps),sun)));
 }
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*res)/res.y;
@@ -116,25 +149,26 @@ void main(){
   vec3 ray=normalize(optics.x*f+r*uv.x+u*uv.y),col=sky(ray);
   float proj=dot(eye,ray),disc=proj*proj-dot(eye,eye)+domain.x*domain.x;
   if(disc>0.){
-    float root=sqrt(disc),t=max(0.,-proj-root),end=-proj+root;
+    float root=sqrt(disc),t=max(0.,-proj-root),end=-proj+root,trap=-1.;
     float eps=clamp((fine==1?.33:.7)/res.y,.00032,.006);
+    vec3 p=eye;
     for(int i=0;i<145;i++){
       if(fine==0&&i>71)break;
-      vec3 p=eye+t*ray;vec2 estimate=field(p);
-      if(estimate.x<eps){
-        vec3 n=normalAt(p,eps*1.18),albedo=tint(estimate.y,p);
-        vec3 origin=p+n*eps*5.;
-        float visibility=1.,ao=1.;
-        if(optics.z>.001)visibility=mix(1.,shadow(origin,eps*.65),optics.z);
-        if(optics.w>.001)ao=mix(1.,ambientOcclusion(p,n),optics.w);
-        float dif=max(0.,dot(n,sun)),shine=pow(max(0.,dot(n,normalize(sun-ray))),mix(106.,5.,material.x));
-        float fres=pow(1.-max(0.,dot(n,-ray)),3.);
-        col=albedo*(.19+.16*max(n.y,0.)+.83*dif*visibility)*ao;
-        col+=mix(vec3(1.,.94,.85),albedo,material.z)*shine*(1.08-.73*material.x)*visibility;
-        if(material.y>.001)col=mix(col,reflection(origin,reflect(ray,n),eps*1.3),material.y*(.46+.48*fres));
-        break;
-      }
+      p=eye+t*ray;vec2 estimate=field(p);
+      if(estimate.x<eps){trap=estimate.y;break;}
       t+=max(.38*eps,.78*estimate.x);if(t>end)break;
+    }
+    if(trap>=0.){
+      vec3 n=normalAt(p,eps*1.18),albedo=tint(trap,p);
+      vec3 origin=p+n*eps*5.;
+      float visibility=1.,ao=1.;
+      if(optics.z>.001)visibility=mix(1.,shadow(origin,eps*.65),optics.z);
+      if(optics.w>.001)ao=mix(1.,ambientOcclusion(p,n),optics.w);
+      float dif=max(0.,dot(n,sun)),shine=pow(max(0.,dot(n,normalize(sun-ray))),mix(106.,5.,material.x));
+      float fres=pow(1.-max(0.,dot(n,-ray)),3.);
+      col=albedo*(.19+.16*max(n.y,0.)+.83*dif*visibility)*ao;
+      col+=mix(vec3(1.,.94,.85),albedo,material.z)*shine*(1.08-.73*material.x)*visibility;
+      if(material.y>.001)col=mix(col,reflection(origin,reflect(ray,n),eps*1.3),material.y*(.46+.48*fres));
     }
   }
   gl_FragColor=vec4(pow(clamp(col*optics.y,0.,1.),vec3(.82)),1.);
@@ -151,7 +185,18 @@ function compile(gl, type, source, program) {
   gl.attachShader(program, shader);
   gl.deleteShader(shader);
 }
-export function fieldGpu(surface, formula) {
+// What has to be compiled for these settings: the shapes in use (numbers as in
+// field-objects.js, 6 is the formula) and whether objects are combined.
+export function fieldVariant(shape, operands, formula) {
+  const kinds = [...new Set([shape, ...operands.map((o) => o.kind)])].sort();
+  const text = kinds.includes(6) ? formula.glsl : '1.';
+  return { kinds, combine: operands.length > 0, text, key: kinds.join() + (operands.length ? '+' : '') + text };
+}
+export function fieldSource({ kinds, combine, text }) {
+  const flags = [0, 1, 2, 3, 4, 5, 6].map((k) => '#define HAS_' + k + ' ' + (kinds.includes(k) ? 1 : 0) + '\n').join('');
+  return flags + '#define OPERANDS ' + (combine ? 4 : 0) + '\n' + fragment.replace('FIELD_CUSTOM_EXPR', () => text);
+}
+export function fieldGpu(surface, variant) {
   const gl = surface.getContext('webgl', {
     alpha: false,
     antialias: false,
@@ -163,7 +208,7 @@ export function fieldGpu(surface, formula) {
   const program = gl.createProgram();
   try {
     compile(gl, gl.VERTEX_SHADER, vertex, program);
-    compile(gl, gl.FRAGMENT_SHADER, fragment.replace('FIELD_CUSTOM_EXPR', formula.glsl), program);
+    compile(gl, gl.FRAGMENT_SHADER, fieldSource(variant), program);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS))
       throw new Error(gl.getProgramInfoLog(program));
