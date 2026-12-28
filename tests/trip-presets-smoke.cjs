@@ -81,6 +81,35 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       return seen;
     });
     assert.deepEqual(speed, [4, 5, 7, 7, 6, 3]);
+    // A SPLIT input has a program for each value. Live, the picture before it stays
+    // until the new one is ready; an export never shows the wrong one.
+    const split = await page.evaluate(async () => {
+      const { shaderLab } = await import('./shader-lab.js');
+      const { DEFAULTS } = await import('./project.js');
+      const source = '/*{"ISFVSN":"2","INPUTS":[{"NAME":"kind","TYPE":"long","MIN":0,"MAX":4,"DEFAULT":0,"SPLIT":true}]}*/\n#if kind==2\nvec4 paint(){return vec4(1.0,0.0,0.0,1.0);}\n#else\nvec4 paint(){return vec4(float(kind)/5.0,1.0,0.0,1.0);}\n#endif\nvoid main(){gl_FragColor=paint();}';
+      const see = async (offline) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 8;
+        const player = shaderLab.createPlayer(c, { source, values: { kind: 1 } }, undefined, { offline });
+        const at = (kind) => {
+          player.render(1, DEFAULTS, {}, { kind });
+          return [...c.getContext('2d').getImageData(4, 4, 1, 1).data].slice(0, 2).join();
+        };
+        const seen = [];
+        for (const [kind, want] of [[1, '51,255'], [2, '255,0'], [4, '204,255'], [1, '51,255']]) {
+          let now = at(kind);
+          for (let i = 0; !offline && now !== want && i < 200; i++) {
+            await new Promise((done) => setTimeout(done, 20));
+            now = at(kind);
+          }
+          seen.push(now);
+        }
+        player.dispose();
+        return seen;
+      };
+      return { live: await see(false), offline: await see(true) };
+    });
+    assert.deepEqual(split, { live: ['51,255', '255,0', '204,255', '51,255'], offline: ['51,255', '255,0', '204,255', '51,255'] });
     assert.deepEqual(errors, []);
     console.log('trip-presets smoke passed');
   } finally {

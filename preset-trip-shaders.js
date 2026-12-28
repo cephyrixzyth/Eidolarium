@@ -110,7 +110,9 @@ float ellipse(vec2 p,vec2 r){float k=length(p/r);return (k-1.0)*min(r.x,r.y)*mix
 float seg(vec2 p,vec2 a,vec2 b){vec2 e=b-a;return length(p-a-e*clamp(dot(p-a,e)/dot(e,e),0.0,1.0));}
 float smin(float a,float b,float k){float h=clamp(0.5+0.5*(b-a)/k,0.0,1.0);return mix(b,a,h)-k*h*(1.0-h);}
 `;
-const trip = (kind, description, body) => flowShader(TRIP_INPUTS[kind], description, null, body, helpers);
+// SPLIT compiles one structure at a time: all four together take Direct3D 25 seconds.
+const trip = (kind, description, body) =>
+  flowShader(TRIP_INPUTS[kind], description, null, body, helpers).replace('"NAME": "form",', '"NAME": "form",\n      "SPLIT": true,');
 
 // Endless painting scrolls. The world is cut into numbered cells and each cell
 // draws its own hills, trees and creatures from its number, so the scroll has no
@@ -456,6 +458,21 @@ vec3 reef(vec2 p,float aspect,float bass){
   if(r>0.86){float bd=(length(fract(g)-0.5-0.2*vec2(sin(T+r*50.0),0.0))-0.16*r)/9.0;fill(col,abs(bd)-0.0012,highlight.rgb);}
   return col;
 }
+// h2, noise and fbm at four places at once. Asking once compiles faster than asking four times.
+vec4 h24(vec4 x,vec4 y){
+  x=fract(x*0.1031);y=fract(y*0.1030);
+  vec4 d=x*(y+33.33)+y*(x+33.33);x+=d;y+=d;
+  return fract((x+y)*y*37.0);
+}
+vec4 fbm4(vec4 x,vec4 y){
+  vec4 s=vec4(0.0);float a=0.5;
+  for(int i=ZERO;i<5;i++){
+    vec4 u=floor(x),v=floor(y),f=x-u,g=y-v;f=f*f*(3.0-2.0*f);g=g*g*(3.0-2.0*g);
+    s+=a*mix(mix(h24(u,v),h24(u+1.0,v),f),mix(h24(u,v+1.0),h24(u+1.0,v+1.0),f),g);
+    vec4 n=1.6*x-1.2*y+3.1;y=1.2*x+1.6*y+3.1;x=n;a*=0.5;
+  }
+  return s;
+}
 void main(){
   vec2 uv=isf_FragNormCoord;
   float aspect=RENDERSIZE.x/RENDERSIZE.y,bass=energy(0.06);
@@ -465,7 +482,9 @@ void main(){
   vec3 page=mix(highlight.rgb,vec3(0.95,0.91,0.82),form==0?0.35:0.5);
   float X=p.x+T*(form==1?0.2:0.18);
   float from=travel<0.0?p.x:aspect-p.x;
-  float ragged=0.10*(fbm(vec2(X*5.0,p.y*7.0))-0.5)+0.03*(noise(vec2(X*60.0,p.y*9.0))-0.5);
+  // The edge, its two inner borders and the long fibres.
+  vec4 rough=fbm4(X*vec4(5.0,18.0,30.0,150.0),p.y*vec4(7.0,18.0,30.0,620.0));
+  float ragged=0.10*(rough.x-0.5)+0.03*(noise(vec2(X*60.0,p.y*9.0))-0.5);
   float edge=(from+ragged)/max(bare*aspect*0.8,0.001);
   if(bare>0.01&&edge<1.0){
     float l=dot(col,vec3(0.3,0.59,0.11));
@@ -473,11 +492,11 @@ void main(){
     vec3 sketch=mix(page,ground.rgb*0.6,drawn*0.8);
     vec3 wash=mix(page,col,0.45);
     vec3 made=mix(page,sketch,smoothstep(0.02,0.3,edge));
-    made=mix(made,wash,smoothstep(0.38,0.56,edge+0.10*(fbm(vec2(X,p.y)*18.0)-0.5)));
-    col=mix(made,col,smoothstep(0.72,0.9,edge+0.08*(fbm(vec2(X,p.y)*30.0)-0.5)));
+    made=mix(made,wash,smoothstep(0.38,0.56,edge+0.10*(rough.y-0.5)));
+    col=mix(made,col,smoothstep(0.72,0.9,edge+0.08*(rough.z-0.5)));
   }
   // Fibres belong to the paper, so they travel with it.
-  float fibre=fbm(vec2(X*150.0,p.y*620.0))*0.5+fbm(vec2(X,p.y)*300.0)*0.5;
+  float fibre=rough.w*0.5+fbm(vec2(X,p.y)*300.0)*0.5;
   col*=1.0-grain*0.30*(fibre-0.45);
   gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
@@ -746,7 +765,8 @@ vec3 marbled(vec2 p,float bass){
   for(float y=START-1.0;y<=1.0;y+=1.0)for(float x=START-1.0;x<=1.0;x+=1.0){
     vec2 c=i+vec2(x,y);float d=length(g-c-0.2-0.6*h22(c));if(d<best){best=d;who=c;}
   }
-  float rr=best*7.0+2.0*noise(who*3.0),ring=floor(rr),fr=fract(rr);
+  // Not fract(rr): Direct3D compiled that wrongly here and left dark patches.
+  float rr=best*7.0+2.0*noise(who*3.0),ring=floor(rr),fr=rr-ring;
   vec3 col=ink(ring+floor(h2(who)*4.0));
   col=mix(col,ground.rgb,0.85*smoothstep(0.07*outline,0.04*outline,min(fr,1.0-fr)));
   col*=0.92+0.16*fbm(p*9.0);
