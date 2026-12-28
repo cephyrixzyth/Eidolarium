@@ -6,6 +6,8 @@
 // The list is plain data in the show: { type, <settings>, mix, blend, off, anim }.
 // Defaults are left out. anim moves a setting: { setting: { from, to, seconds, mode, back } }.
 
+import { GLYPHS, MORE_FX, MORE_GROUPS, SORT_BODIES, glyphStrip, sortSteps } from './clip-fx-more.js';
+
 const slider = (label, value, min, max, step = 0.01) => ({ label, value, min, max, step });
 const toggle = (label, value = false) => ({ label, value, toggle: true });
 const colour = (label, value) => ({ label, value, colour: true });
@@ -91,6 +93,7 @@ export const CLIP_FX = {
     params: { seconds: slider('Seconds', 1, 0.1, 6, 0.1), across: toggle('Left to right'), reverse: toggle('From the other side') },
   },
   timetiles: { label: 'Time tiles', params: { seconds: slider('Seconds', 1, 0.1, 6, 0.1), tiles: slider('Tiles each way', 3, 2, 8, 1) } },
+  ...MORE_FX,
 };
 // The effects menu, in groups.
 export const FX_GROUPS = [
@@ -99,6 +102,7 @@ export const FX_GROUPS = [
   ['Cut out', ['colourkey', 'lumakey', 'automask', 'roundmask', 'mask']],
   ['Pattern and distortion', ['edges', 'ridges', 'polkadot', 'triangles', 'pixelate', 'wave', 'displace']],
   ['Blur and time', ['blur', 'dirblur', 'zoomblur', 'trails', 'frameblend', 'motion', 'slitscan', 'timetiles']],
+  ...MORE_GROUPS,
 ];
 export const FX_BLENDS = [
   ['normal', 'Normal'],
@@ -127,13 +131,13 @@ export function cleanClipFx(list) {
     const anim = {};
     for (const [name, p] of Object.entries(kind.params)) {
       const v = saved[name];
-      const ok = p.toggle ? typeof v === 'boolean' : p.colour ? /^#[0-9a-f]{6}$/i.test(v) : Number.isFinite(v);
+      const ok = p.toggle ? typeof v === 'boolean' : p.colour ? /^#[0-9a-f]{6}$/i.test(v) : p.choices ? p.choices.some(([id]) => id === v) : Number.isFinite(v);
       if (ok) {
-        const value = p.toggle || p.colour ? v : clamp(v, p.min, p.max);
+        const value = p.toggle || p.colour || p.choices ? v : clamp(v, p.min, p.max);
         if (value !== p.value) fx[name] = value;
       }
       const a = saved.anim?.[name];
-      if (a && !p.toggle && !p.colour && Number.isFinite(a.from) && Number.isFinite(a.to) && a.seconds > 0) {
+      if (a && !p.toggle && !p.colour && !p.choices && Number.isFinite(a.from) && Number.isFinite(a.to) && a.seconds > 0) {
         anim[name] = {
           from: clamp(a.from, p.min, p.max),
           to: clamp(a.to, p.min, p.max),
@@ -147,7 +151,7 @@ export function cleanClipFx(list) {
     if (Number.isFinite(saved.mix) && clamp(saved.mix, 0, 1) !== 1) fx.mix = clamp(saved.mix, 0, 1);
     if (saved.blend !== 'normal' && FX_BLENDS.some(([id]) => id === saved.blend)) fx.blend = saved.blend;
     if (saved.off === true) fx.off = true;
-    if (kind.image && typeof saved.image === 'string' && saved.image.length <= MAX_MASK_IMAGE && MASK_IMAGE.test(saved.image)) fx.image = saved.image;
+    if ((kind.image || kind.lut) && typeof saved.image === 'string' && saved.image.length <= MAX_MASK_IMAGE && MASK_IMAGE.test(saved.image)) fx.image = saved.image;
     out.push(fx);
   }
   return out;
@@ -434,16 +438,21 @@ const BODIES = {
   second: 'vec4 fx(vec2 p) { return texture(other, p); }',
   grey: 'vec4 fx(vec2 p) { return vec4(vec3(luma(texture(src, p).rgb)), 1.0); }',
 };
+for (const [type, { body, pastBody }] of Object.entries(MORE_FX)) if (body || pastBody) BODIES[type] = body || PAST + '\n  ' + pastBody;
+Object.assign(BODIES, SORT_BODIES);
 const FEEDBACK = { trails: 'feedback', frameblend: 'amount' };
-const LOOKS_BACK = new Set(['slitscan', 'timetiles']);
+const LOOKS_BACK = new Set(['slitscan', 'timetiles', ...Object.keys(MORE_FX).filter((type) => MORE_FX[type].past)]);
 // A distance across the frame in a direction: 0° is right, 90° is down.
 const along = (amount, degrees) => [amount * Math.cos((degrees * Math.PI) / 180), amount * Math.sin((degrees * Math.PI) / 180)];
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const four = (list = []) => [...list, 0, 0, 0, 0].slice(0, 4);
 // The shader's numbers for one effect at time t. dt keeps feedback the same at any frame rate.
 export function fxUniforms(fx, t = 0, dt = 1 / 60) {
   const v = (name) => fxValue(fx, name, t);
   const on = (name) => (v(name) ? 1 : 0);
   const perFrame = (x) => Math.pow(x, dt * 60);
+  const more = MORE_FX[fx.type];
+  if (more) return four(more.a?.(v, on, t));
   switch (fx.type) {
     case 'levels': {
       const r = v('ratio');
@@ -518,6 +527,8 @@ export function fxUniforms(fx, t = 0, dt = 1 / 60) {
 export function fxMore(fx, t = 0) {
   const v = (name) => fxValue(fx, name, t);
   const on = (name) => (v(name) ? 1 : 0);
+  const more = MORE_FX[fx.type];
+  if (more) return four(more.b?.(v, on, t));
   if (fx.type === 'colourkey') return [v('soft') * 0.4, on('spill'), 0, 0];
   if (fx.type === 'duotone') return [...rgb(v('light')), 0];
   if (fx.type === 'slitscan') return [0, on('across'), on('reverse'), 0];
@@ -535,7 +546,8 @@ export function createClipFx({ onImage = () => {} } = {}) {
   let programs = {},
     pool = [],
     layers = new Map(), // key → { video, history }
-    images = new Map(); // data URL → texture, or null while it loads
+    images = new Map(), // data URL → texture, or null while it loads
+    glyphs = {}; // set → texture
 
   function start() {
     if (gl && !gl.isContextLost()) return true;
@@ -544,6 +556,7 @@ export function createClipFx({ onImage = () => {} } = {}) {
     pool = [];
     layers = new Map();
     images = new Map();
+    glyphs = {};
     surface = document.createElement('canvas');
     gl = surface.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     if (!gl) {
@@ -660,8 +673,9 @@ export function createClipFx({ onImage = () => {} } = {}) {
     pass('copy', src, past);
   }
   // Lets go of what an effect remembered between frames.
-  function forget({ target, past }) {
+  function forget({ target, past, seen }) {
     drop(target);
+    drop(seen);
     if (past) free(past);
   }
   function upload(tex, source) {
@@ -686,6 +700,58 @@ export function createClipFx({ onImage = () => {} } = {}) {
     };
     img.src = url;
     return null;
+  }
+
+  function glyphTexture(set) {
+    if (!Object.hasOwn(GLYPHS, set)) set = 'classic';
+    if (!glyphs[set]) upload((glyphs[set] = texture()), glyphStrip(set));
+    return glyphs[set];
+  }
+  // Every line of the picture, its runs of middling brightness sorted. A sort of 256
+  // places takes 36 short passes. The caller drops the result.
+  function sortPixels(from, f, t) {
+    const v = (n) => fxValue(f, n, t);
+    const bits = Math.round(v('length')),
+      across = v('way') === 'across' ? 1 : 0,
+      b = [2 ** bits, 0, 0, 0];
+    let now = take(from.w, from.h),
+      spare = take(from.w, from.h);
+    pass('sortmark', from.tex, now, { a: [v('low'), v('high'), 0, across], b });
+    for (const partner of sortSteps(bits)) {
+      pass('sortswap', now.tex, spare, { a: [partner, 0, v('reverse') ? 1 : 0, across], b });
+      [now, spare] = [spare, now];
+    }
+    pass('sortdone', now.tex, spare, { other: from.tex });
+    drop(now);
+    return spare;
+  }
+  // The last picture pushed along by the movement in the new one, as when a video loses
+  // its key frames. Kept: target, the smeared picture, and seen, the picture before.
+  function mosh(old, now, f, t, dt) {
+    const v = (n) => fxValue(f, n, t);
+    const same = old?.type === 'datamosh' && old.target.w === now.w && old.target.h === now.h;
+    if (same && !dt) return old;
+    const clean = v('clean');
+    const age = same ? old.age + dt : 0;
+    const seen = take(now.w, now.h),
+      target = take(now.w, now.h);
+    pass('copy', now.tex, seen);
+    if (!same || (clean && age >= clean)) {
+      pass('copy', now.tex, target);
+      return { type: 'datamosh', target, seen, age: 0 };
+    }
+    const block = 0.01 + v('block') * 0.09;
+    const rows = Math.max(4, Math.round(1 / block)),
+      columns = Math.max(4, Math.round(now.w / now.h / block));
+    const moves = take(columns, rows),
+      pulled = take(now.w, now.h);
+    pass('moshmove', now.tex, moves, { other: old.seen.tex });
+    pass('moshpull', old.target.tex, pulled, { a: [v('push') / columns, v('push') / rows, 0, 0], other: moves.tex });
+    // A little of the new picture seeps in, the same at any frame rate.
+    pass('frameblend', now.tex, target, { a: [Math.pow(v('hold') ** 0.12, dt * 60), 0, 0, 0], other: pulled.tex });
+    drop(moves);
+    drop(pulled);
+    return { type: 'datamosh', target, seen, age };
   }
 
   // source: a video or canvas of w x h. rect: where it lands in a W x H frame, before its
@@ -756,7 +822,7 @@ export function createClipFx({ onImage = () => {} } = {}) {
         if (!old) layer.history.set(id, (old = { type: f.type, shape, past: createPast(current.w, current.h) }));
         kept.add(id);
         const { past } = old,
-          seconds = fxValue(f, 'seconds', t),
+          seconds = MORE_FX[f.type] ? MORE_FX[f.type].past((n) => fxValue(f, n, t)) : fxValue(f, 'seconds', t),
           every = seconds / (PAST_FRAMES - 1);
         keepPast(past, current.tex, dt, every);
         return step(f.type, { a: [seconds, past.age, every, past.count], b: [past.newest, ...b.slice(1)], past: past.tex, mix, blend });
@@ -786,7 +852,25 @@ export function createClipFx({ onImage = () => {} } = {}) {
         kept.add(id);
         return step('second', { other: out.tex, mix, blend });
       }
-      step(f.type, { a, b, mix, blend });
+      if (f.type === 'lut') {
+        const other = maskImage(f.image);
+        if (other) step('lut', { other, mix, blend });
+        return;
+      }
+      if (f.type === 'pixelsort') {
+        const sorted = sortPixels(current, f, t);
+        step('second', { other: sorted.tex, mix, blend });
+        return drop(sorted);
+      }
+      if (f.type === 'datamosh') {
+        const old = layer.history.get(id);
+        const next = mosh(old, current, f, t, dt);
+        if (old && old !== next) forget(old);
+        layer.history.set(id, next);
+        kept.add(id);
+        return step('second', { other: next.target.tex, mix, blend });
+      }
+      step(f.type, { a, b, mix, blend, other: f.type === 'ascii' ? glyphTexture(fxValue(f, 'set', t)) : null });
     });
     for (const [id, old] of layer.history) if (!kept.has(id)) forget(old), layer.history.delete(id);
     return current;
