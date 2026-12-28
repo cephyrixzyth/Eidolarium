@@ -2,6 +2,7 @@
 // and off, and the settings of the one being edited.
 import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay } from './overlays.js';
 import { WALL_LAYOUTS } from './guests.js';
+import { NOTE_COLOURS, NOTE_STYLES, readMidiFile } from './midi-notes.js';
 import { qrCode } from './qr.js';
 
 const el = (tag, props = {}, ...kids) => {
@@ -85,6 +86,13 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       i.oninput = () => set(o.id, { [key]: i.value }, false);
       return field(label, i);
     };
+    const pick = (key, label, options, value) => {
+      const s = el('select');
+      s.append(...options.map(([v, l]) => new Option(l, v)));
+      s.value = value;
+      s.onchange = () => set(o.id, { [key]: s.value });
+      return field(label, s);
+    };
     box.append(text('name', 'Name', { type: 'text', maxLength: 40 }));
     if (o.kind === 'text') {
       box.append(text('text', 'Text, one line per row', { rows: 3, maxLength: 4000, className: 'overlay-text' }), check('ticker', 'Run as a ticker'));
@@ -105,7 +113,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       at.onchange = () => at.value && set(o.id, { until: at.value.slice(0, daily ? 5 : 16) }, false);
       box.append(field('Counts to', which), field('When', at), text('done', 'Then says', { type: 'text', maxLength: 200, placeholder: '0:00' }));
     }
-    if (o.kind === 'image') {
+    if (o.kind === 'image' || (o.kind === 'notes' && o.style === 'pictures')) {
       const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml,.svg', multiple: true });
       file.onchange = async () => {
         const images = [...(o.images || [])];
@@ -123,7 +131,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
         set(o.id, { images });
       };
       box.append(field('Add pictures', file));
-      if ((o.images || []).length > 1) box.append(number('every', 'Next picture every, s', o.every ?? 8, 1, 3600, 1));
+      if (o.kind === 'image' && (o.images || []).length > 1) box.append(number('every', 'Next picture every, s', o.every ?? 8, 1, 3600, 1));
       const shown = el('div', { className: 'overlay-images' });
       (o.images || []).forEach((src, i) => {
         const b = el('button', { type: 'button', className: 'secondary', title: 'Remove picture ' + (i + 1) }, el('img', { src, alt: '' }), ' Remove');
@@ -163,15 +171,32 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       number('opacity', 'Opacity %', o.opacity ?? 1, 0, 100, 1, 100),
       number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
     );
-    if (o.kind === 'vote' || o.kind === 'wall') box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
-    if (o.kind === 'wall') {
-      const pick = (key, label, options, value) => {
-        const s = el('select');
-        s.append(...options.map(([v, l]) => new Option(l, v)));
-        s.value = value;
-        s.onchange = () => set(o.id, { [key]: s.value });
-        return field(label, s);
+    if (['vote', 'wall', 'notes'].includes(o.kind)) box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
+    if (o.kind === 'keys') box.append(number('seconds', 'Shows for, s', o.seconds ?? 2, 0.5, 12, 0.5));
+    if (o.kind === 'notes') {
+      const live = el('input', { type: 'checkbox', checked: o.live !== false });
+      live.onchange = () => set(o.id, { live: live.checked });
+      const file = el('input', { type: 'file', accept: '.mid,.midi,audio/midi' });
+      file.onchange = async () => {
+        try {
+          const f = file.files[0];
+          if (f) set(o.id, { notes: readMidiFile(new Uint8Array(await f.arrayBuffer())), file: f.name.slice(0, 80), follow: o.follow || 'shown', style: ['rise'].includes(o.style) ? 'fall' : o.style });
+        } catch (e) {
+          notify(e.message);
+        }
       };
+      box.append(
+        pick('style', 'Style', NOTE_STYLES, o.style || 'rise'), pick('colours', 'Colours', NOTE_COLOURS, o.colours || 'note'),
+        number('low', 'Lowest note', o.low ?? 36, 0, 115, 1), number('high', 'Highest note', o.high ?? 96, 12, 127, 1),
+        number('seconds', 'Seconds in view', o.seconds ?? 3, 0.5, 12, 0.5), check('labels', 'Note names'), field('What I play', live), field(o.notes ? 'Other MIDI file (now ' + o.file + ')' : 'MIDI file', file),
+      );
+      if (o.notes) {
+        const drop = el('button', { type: 'button', className: 'text-button', textContent: 'Remove the file' });
+        drop.onclick = () => set(o.id, { notes: undefined, file: undefined });
+        box.append(pick('follow', 'The file starts', [['shown', 'When this is switched on'], ['song', 'With the song that plays']], o.follow || 'shown'), number('offset', 'File ahead by, s', o.offset || 0, -60, 60, 0.05), drop);
+      }
+    }
+    if (o.kind === 'wall') {
       box.append(pick('layout', 'Layout', WALL_LAYOUTS, o.layout || 'grid'), pick('show', 'Show', [['all', 'Photos and messages'], ['photos', 'Photos'], ['messages', 'Messages']], o.show || 'all'), number('every', o.layout === 'row' ? 'Seconds for one card' : 'Next one every, s', o.every ?? 6, 1, 3600, 1));
       if ((o.layout || 'grid') === 'grid') box.append(number('count', 'Most at once', o.count ?? 12, 1, 40, 1));
     }

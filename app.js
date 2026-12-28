@@ -143,6 +143,7 @@ import { createObs, cueForScene } from './obs.js';
 import { mountObs } from './obs-ui.js';
 import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
+import { createNoteStore, createPressLog, midiPress } from './midi-notes.js';
 import { mountOverlays } from './overlays-ui.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
 import { mountGuests } from './guests-ui.js';
@@ -2830,6 +2831,10 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     notify(where + (e?.message || 'send failed'));
   }
 }
+// What is played and pressed, for the overlays that show it (midi-notes.js).
+const notesPlayed = createNoteStore(),
+  presses = createPressLog(),
+  showsKeys = () => state.overlays.some((o) => o.on && o.kind === 'keys');
 // The words an overlay can fill in.
 const overlayData = () => ({
   title: nowPlayingUi?.track?.title || '',
@@ -4871,6 +4876,12 @@ async function start() {
         previousCue: () => jump(-1),
         onActivity: () => noteActivity(),
         onMessage(bytes) {
+          if (notesPlayed.hear(bytes, performance.now()) && state.overlays.some((o) => o.on && o.kind === 'notes')) dirty = true;
+          const press = showsKeys() && midiPress(bytes);
+          if (press) {
+            presses.add(press[0], performance.now(), press[1]);
+            dirty = true;
+          }
           controlMoves.hear({ type: 'midi', bytes: [...bytes].slice(0, 3) });
           account?.live.heardMidi(bytes);
         },
@@ -5308,6 +5319,13 @@ async function start() {
       record: () => $('record-program').click(),
     },
   });
+  // Keys pressed in the studio, for the overlay that shows them. What is typed into a
+  // field is nobody's business, so it is left out.
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || typingTarget(e.target) || /^(Control|Shift|Alt|Meta)/.test(e.code) || !showsKeys()) return;
+    presses.add([e.ctrlKey && 'Ctrl', e.metaKey && '⌘', e.altKey && 'Alt', keyLabel(e.shiftKey ? 'Shift+' + e.code : e.code)].filter(Boolean).join(' '), performance.now());
+    dirty = true;
+  }, true);
   const paintOverlays = createOverlayPainter({ onImage: () => (dirty = true) });
   masterFx = createMasterFx({
     program: preview,
@@ -5315,7 +5333,7 @@ async function start() {
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null })) dirty = true;
     },
     invalidate: () => {
       dirty = true;

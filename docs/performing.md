@@ -508,6 +508,9 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
 - **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret, or [recorded typing](shaders-and-simulation.md#record-the-typing-and-play-it-back) played back with a scene.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
+- **Vote of the audience** and **Photos and messages of guests**: see [The audience joins in](#the-audience-joins-in).
+- **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colours go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
+- **Keys and controls being pressed**: keyboard shortcuts, notes and knobs as key caps, for lessons and streams. What you type into a field is never shown.
 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
 

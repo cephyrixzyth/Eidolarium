@@ -339,6 +339,8 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
       if (!reading) player.clear();
       else player.read(reading.position ?? NaN, !!reading.playing, performance.now(), reading.age || 0);
     },
+    /** Where the song is, in seconds, or null. */
+    songTime: () => rawTime(),
     // The line on screen and the one after it, for overlays and the stage display.
     get lyric() {
       if (!lines.length || (index < 0 && !following())) return { now: '', next: '' };
