@@ -23,7 +23,9 @@ import threading
 import time
 
 from djlink_titles import TitleReader
+from os2l import PORT as OS2L_PORT, Os2lServer
 from stagelinq import PORT as STAGELINQ_PORT, StagelinqFollower
+from tcnet import PORT as TCNET_PORT, TIME_PORT as TCNET_TIME_PORT, TcnetFollower
 
 CARABINER_PORT = 17000
 PRODJLINK_PORT = 50001
@@ -775,8 +777,12 @@ class TempoSync:
     """Owns whichever follower the studio asked for and keeps the latest report."""
 
     def __init__(self, on_report, link_module=None, carabiner_port=CARABINER_PORT, djlink_port=PRODJLINK_PORT,
-                 djlink_status_port=PRODJLINK_STATUS_PORT, link_port=LINK_PORT, stagelinq_port=STAGELINQ_PORT):
+                 djlink_status_port=PRODJLINK_STATUS_PORT, link_port=LINK_PORT, stagelinq_port=STAGELINQ_PORT, os2l_port=OS2L_PORT,
+                 tcnet_ports=(TCNET_PORT, TCNET_TIME_PORT), on_command=lambda cmd: None, on_clock=lambda code: None, addresses=lambda: []):
         self.on_report = on_report
+        self.os2l_port, self.tcnet_ports = os2l_port, tcnet_ports
+        self.on_command, self.on_clock, self.addresses = on_command, on_clock, addresses
+        self.clock = "off"
         self.link_module = link_module if link_module is not None else load_link_module()
         self.carabiner_port = carabiner_port
         self.link_port = link_port
@@ -793,15 +799,16 @@ class TempoSync:
         self.latest = data
         self.on_report(data)
 
-    def configure(self, mode, player=0, titles=False):
+    def configure(self, mode, player=0, titles=False, clock="off"):
         """Switches follower. Returns True when the follower changed."""
-        mode = mode if mode in ("off", "link", "djlink", "stagelinq") else "off"
-        player = player if isinstance(player, int) and 0 <= player <= 6 else 0
+        mode = mode if mode in ("off", "link", "djlink", "stagelinq", "os2l", "tcnet") else "off"
+        player = player if isinstance(player, int) and 0 <= player <= 8 else 0
         titles = titles is True and mode == "djlink"
-        if mode == self.mode and player == self.player and titles == self.titles and (self.follower or mode == "off"):
+        clock = clock if mode == "tcnet" and clock in ("layer", "track") else "off"
+        if mode == self.mode and player == self.player and titles == self.titles and clock == self.clock and (self.follower or mode == "off"):
             return False
         self.stop()
-        self.mode, self.player, self.titles = mode, player, titles
+        self.mode, self.player, self.titles, self.clock = mode, player, titles, clock
         if mode == "link":
             if self.link_module:
                 self.follower = LinkPythonClient(self._report, self.link_module)
@@ -814,6 +821,10 @@ class TempoSync:
                                               status_port=self.djlink_status_port, titles=TitleReader() if titles else None)
         elif mode == "stagelinq":
             self.follower = StagelinqFollower(self._report, player, port=self.stagelinq_port)
+        elif mode == "os2l":
+            self.follower = Os2lServer(self._report, self.on_command, self.addresses, port=self.os2l_port)
+        elif mode == "tcnet":
+            self.follower = TcnetFollower(self._report, player, clock, self.on_clock, *self.tcnet_ports)
         if self.follower:
             self.follower.start()
         return True
@@ -845,12 +856,14 @@ class TempoSync:
             "peers": latest["peers"] if fresh else 0,
             "player": latest.get("player") if fresh else None,
         }
-        if self.mode in ("djlink", "stagelinq") and f:
+        if self.mode in ("djlink", "stagelinq", "os2l", "tcnet") and f:
             now = time.monotonic()
             out["devices"] = sorted(
                 ({"player": d["player"], "name": d["name"], "bpm": d["bpm"]} for d in list(f.devices.values()) if now - d["seen"] < 5),
                 key=lambda d: d["player"])
             out["master"] = f.current_master(time.monotonic())
+        if self.mode == "os2l" and f:
+            out["port"], out["note"], out["devices"] = f.port, f.note, [{"player": n, "name": d["name"], "bpm": d["bpm"]} for n, d in f.devices.items()]
         if fresh and latest.get("track"):
             out["track"] = {k: latest["track"].get(k) or "" for k in ("title", "artist")}
         return out

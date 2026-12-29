@@ -148,6 +148,9 @@ def clean_command(cmd):
         return {"type": "macro", "index": cmd["index"], "value": float(cmd["value"])}
     if kind == "cue" and isinstance(cmd.get("index"), int) and 0 <= cmd["index"] < 10000:
         return {"type": "cue", "index": cmd["index"]}
+    if kind == "button" and isinstance(cmd.get("name"), str) and 0 < len(cmd["name"].strip()) <= 80:
+        # A button of DJ software, by its name.
+        return {"type": "button", "name": cmd["name"].strip(), "on": cmd.get("on") is True}
     if kind == "song" and isinstance(cmd.get("index"), int) and 0 <= cmd["index"] < 256:
         return {"type": "song", "index": cmd["index"]}
     if kind == "liveScene" and type(cmd.get("index")) is int and 0 <= cmd["index"] < 10000:
@@ -858,7 +861,7 @@ class Hub:
         self.tempo = None
         self.tempo_version = 0
         self.told_track = None
-        self.tempo_sync = TempoSync(self.set_tempo_report)
+        self.tempo_sync = TempoSync(self.set_tempo_report, on_command=lambda cmd: self.push(cmd, "os2l"), on_clock=self.receive_clock, addresses=lan_addresses)
         self.video = VideoOut()
         # The program, and the second (upright) picture.
         self.stream_outs = [stream_out.StreamOut(), stream_out.StreamOut()]
@@ -1245,7 +1248,7 @@ class Hub:
                     self.open_rgb.close()
         sync = cfg.get("sync")
         if isinstance(sync, dict):
-            changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0, sync.get("titles") is True)
+            changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0, sync.get("titles") is True, sync.get("clock"))
             if changed:
                 with self.cond:
                     self.tempo = None
@@ -1301,6 +1304,13 @@ class Hub:
             except OSError:
                 return False
         return True
+
+    def receive_clock(self, code):
+        """Timecode of a kind the desk input does not bring, as (hours, minutes, seconds, frames, type)."""
+        with self.cond:
+            self.timecode = code
+            self.timecode_version += 1
+            self.cond.notify_all()
 
     def timecode_event(self):
         hours, minutes, seconds, frames, kind = self.timecode

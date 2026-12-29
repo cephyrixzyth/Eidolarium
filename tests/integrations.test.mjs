@@ -76,9 +76,10 @@ test('OSC tempo and beat commands', () => {
 
 test('bridge configuration for tempo followers and video sharing', () => {
   const base = { 'tempo.source': 'tap', 'tempo.djPlayer': '0', 'video.ndi': false, 'video.spout': true, 'video.syphon': false, 'video.name': 'Main' };
-  assert.deepEqual(bridgeConfig(base).sync, { mode: 'off', player: 0, titles: false });
-  assert.deepEqual(bridgeConfig({ ...base, 'tempo.source': 'djlink', 'tempo.djPlayer': '3' }).sync, { mode: 'djlink', player: 3, titles: false });
+  assert.deepEqual(bridgeConfig(base).sync, { mode: 'off', player: 0, titles: false, clock: 'off' });
+  assert.deepEqual(bridgeConfig({ ...base, 'tempo.source': 'djlink', 'tempo.djPlayer': '3' }).sync, { mode: 'djlink', player: 3, titles: false, clock: 'off' });
   assert.equal(bridgeConfig({ ...base, 'tempo.source': 'link' }).sync.mode, 'link');
+  assert.deepEqual(bridgeConfig({ ...base, 'tempo.source': 'tcnet', 'tempo.tcnetClock': 'layer' }).sync, { mode: 'tcnet', player: 0, titles: false, clock: 'layer' });
   assert.deepEqual(bridgeConfig(base).video, { ndi: false, spout: true, syphon: false, webcam: false, overlay: false, overlayScreen: undefined, overlayOpacity: undefined, name: 'Main' });
 });
 
@@ -93,6 +94,8 @@ test('status lines for Link, Pro DJ Link and video sharing', () => {
   assert.match(syncParts({ mode: 'link', connected: true, peers: 2, bpm: 128 })[0], /2 other apps at 128 BPM/);
   assert.match(syncParts({ mode: 'link', connected: false, via: 'Carabiner' })[0], /waiting.*Carabiner/);
   assert.match(syncParts({ mode: 'djlink', connected: true, player: 2, bpm: 124.5 })[0], /player 2 at 124.5/);
+  assert.match(syncParts({ mode: 'os2l', connected: false, port: 9996, devices: [], note: '' })[0], /waiting for DJ software on port 9996/);
+  assert.match(syncParts({ mode: 'os2l', connected: true, bpm: 126, devices: [{}] })[0], /1 program connected at 126 BPM/);
   assert.match(videoParts({ name: 'Main', receiving: true, ndi: { enabled: true, error: '', receivers: 1 } })[0], /NDI "Main": 1 receiver/);
   assert.deepEqual(videoParts({ name: 'Main', ndi: { enabled: true, error: 'missing', receivers: 0 } }), []);
 });

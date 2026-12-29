@@ -2787,10 +2787,18 @@
     [
      "stagelinq",
      "Denon StagelinQ (Engine DJ players and mixers)"
+    ],
+    [
+     "os2l",
+     "OS2L (VirtualDJ and other DJ software)"
+    ],
+    [
+     "tcnet",
+     "TCNet (ProDJ Link Bridge and show control)"
     ]
    ],
    "default": "tap",
-   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players and StagelinQ follows Denon DJ and Numark players on the same network. Link, Pro DJ Link and StagelinQ need launch.py."
+   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players and StagelinQ follows Denon DJ and Numark players on the same network. With OS2L, DJ software sends its beats, buttons and faders here. TCNet follows a show control program that reads the players. All but MIDI need launch.py."
   },
   {
    "key": "tempo.djPlayer",
@@ -2825,10 +2833,18 @@
     [
      "6",
      "Player 6"
+    ],
+    [
+     "7",
+     "Player 7"
+    ],
+    [
+     "8",
+     "Player 8"
     ]
    ],
    "default": "0",
-   "help": "For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
+   "help": "For Pro DJ Link, StagelinQ and TCNet (where 5 to 8 are its layers A, B, M and C). On StagelinQ decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
   },
   {
    "key": "tempo.djTitles",
@@ -2837,6 +2853,63 @@
    "type": "bool",
    "default": false,
    "help": "For Pro DJ Link. The title, artist and album of the followed deck go to Now playing, where a track can start its own cue. For this the studio joins the players as one more device and takes a free number from 1 to 4, so it works with up to three players. Denon players send titles without this."
+  },
+  {
+   "key": "tempo.tcnetClock",
+   "section": "Tempo and autopilot",
+   "label": "Timecode from TCNet",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Do not use it"
+    ],
+    [
+     "layer",
+     "The timecode of the followed layer"
+    ],
+    [
+     "track",
+     "The place in the track it plays"
+    ]
+   ],
+   "default": "off",
+   "help": "With TCNet as the tempo source, cues with a clock start can follow it, as they follow MIDI timecode (Cue list › Show clock)."
+  },
+  {
+   "key": "tempo.clockOut",
+   "section": "Tempo and autopilot",
+   "label": "Send MIDI clock",
+   "type": "bool",
+   "default": false,
+   "help": "Drum machines, synths, effects and light controllers then run at the tempo of the studio, whatever sets it: 24 pulses to the beat. The browser asks once to use MIDI."
+  },
+  {
+   "key": "tempo.clockPort",
+   "section": "Tempo and autopilot",
+   "label": "Send the clock to",
+   "type": "text",
+   "default": "",
+   "help": "Part of the name of a MIDI output. Leave out the device the tempo comes from, or it hears its own clock."
+  },
+  {
+   "key": "tempo.clockTransport",
+   "section": "Tempo and autopilot",
+   "label": "Send Start and Stop too",
+   "type": "bool",
+   "default": true,
+   "help": "Start goes out on the first beat of a bar when the show plays and Stop when it pauses, so patterns begin together."
+  },
+  {
+   "key": "tempo.clockShift",
+   "section": "Tempo and autopilot",
+   "label": "Clock runs early by",
+   "type": "range",
+   "min": -100,
+   "max": 100,
+   "unit": "ms",
+   "default": 0,
+   "help": "Makes up for a device that answers late. Below zero the clock runs late."
   },
   {
    "key": "tempo.linkLead",

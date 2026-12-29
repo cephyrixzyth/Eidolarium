@@ -32,6 +32,7 @@ import {
 } from './project.js';
 import { icon, mountIcons } from './icons.js';
 import { clockFromArtnet, clockLabel, elapsedToFrame, mountShowClock, locateCue, readClockOrigin } from './show-clock.js';
+import { createMidiClockOut } from './midi-clock-out.js';
 import { createTimecodeOut, rateOf } from './timecode-out.js';
 import { defaultSchedule, findTarget, packSchedule } from './schedule.js';
 import { mountSchedule } from './schedule-ui.js';
@@ -2588,6 +2589,15 @@ function logPlay() {
 }
 // ── Timecode output ──
 const showSeconds = () => (cueIndex < 0 ? 0 : cueStarts(state.cues).starts[cueIndex] + Math.min(cueElapsed, state.cues[cueIndex]?.seconds || 0));
+const midiClockOut = createMidiClockOut({
+  options: () => ({ on: settings.get('tempo.clockOut'), port: settings.get('tempo.clockPort'), transport: settings.get('tempo.clockTransport'), shift: settings.get('tempo.clockShift') }),
+  // The beat as it is heard: the picture's own head start is left out.
+  beat: (at) => ({ ...local.beatInfo(at - (settings.get('tempo.lead') || 0)), beatsPerBar: settings.get('tempo.beatsPerBar') || 4 }),
+  playing: () => state.playing,
+  midiOutputs: async () => [...(await midiAccess()).outputs.values()],
+  notify,
+});
+settings.subscribe((keys) => keys.some((k) => k === 'tempo.clockOut' || k === 'tempo.clockPort') && midiClockOut.apply());
 const timecodeOut = createTimecodeOut({
   options: () => ({
     midi: settings.get('timecode.outMidi'), midiPort: settings.get('timecode.midiPort'), ltc: settings.get('timecode.outLtc'), device: settings.get('timecode.device'),
@@ -3192,6 +3202,7 @@ function mountFlow() {
   });
   mountNestedTimelines();
   mountTimecodeOut();
+  if (settings.get('tempo.clockOut')) midiClockOut.apply();
   mountSoundPanel();
   settings.subscribe((keys) => {
     if (!keys.includes('ui.cleanNames')) return;
@@ -3332,6 +3343,18 @@ function setOverlays(next) {
 }
 // ── The audience: votes, and what guests send (guests.js) ──
 let deedText = 0;
+// A button of DJ software, by its name: a cue, an overlay (on while the button is), else a task or an action.
+function pressNamed(name, on) {
+  const same = (x) => String(x || '').trim().toLowerCase() === name.trim().toLowerCase(),
+    overlay = state.overlays.findIndex((o) => same(o.name)),
+    cue = state.cues.findIndex((_, i) => same(cueTitle(i)));
+  if (cue < 0 && overlay >= 0) return changeOverlay(overlay, { on }) ?? '';
+  if (!on) return '';
+  if (cue >= 0) return doDeed('cue ' + (cue + 1));
+  const action = KEY_ACTIONS.find(([id, label]) => same(id) || same(label));
+  if (!action && !readDeed(name)) return 'No cue, overlay or action is called ' + name + '.';
+  return doDeed(action ? 'do ' + action[0] : name);
+}
 function doDeed(does) {
   const deed = readDeed(does);
   if (!deed) return '';
@@ -6836,6 +6859,7 @@ function mountConnections() {
       }).catch((e) => notify('Could not add ' + cmd.name + ' from the phone. ' + e.message));
       return '';
     },
+    button: pressNamed,
     follow: (cmd) => linked?.receive(cmd) ?? 'Not ready.',
     followShow(cmd) {
       linked?.receiveShow(cmd);

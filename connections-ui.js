@@ -233,7 +233,12 @@ export function syncParts(sync) {
     const peers = sync.peers === 1 ? '1 other app' : sync.peers + ' other apps';
     return ['Ableton Link: ' + peers + bpm];
   }
-  const [name, kind] = sync.mode === 'stagelinq' ? ['StagelinQ', 'Denon DJ'] : ['Pro DJ Link', 'Pioneer'];
+  if (sync.mode === 'os2l') {
+    const who = sync.devices?.length;
+    if (!who) return ['OS2L: waiting for DJ software on port ' + sync.port + (sync.note ? '. ' + sync.note : '')];
+    return ['OS2L: ' + (who === 1 ? '1 program' : who + ' programs') + ' connected' + (sync.connected ? bpm : ', no beat yet')];
+  }
+  const [name, kind] = { stagelinq: ['StagelinQ', 'Denon DJ'], tcnet: ['TCNet', 'the'] }[sync.mode] || ['Pro DJ Link', 'Pioneer'];
   if (!sync.connected) {
     const seen = sync.devices?.length ? sync.devices.length + ' players seen, none playing' : 'listening for ' + kind + ' players';
     return [name + ': ' + seen];
