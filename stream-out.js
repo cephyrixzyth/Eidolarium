@@ -15,7 +15,7 @@ const TYPES = ['video/x-matroska;codecs=h264,opus', 'video/webm;codecs=h264,opus
 
 export function streamProblem(v) {
   const url = String(v['stream.url'] || '').trim();
-  if (!url) return 'Enter the server address under Settings › Live streaming first.';
+  if (!url) return 'Enter the server address in Settings first.';
   const kind = v['stream.kind'];
   const wanted = { rtmp: /^rtmps?:\/\/[^\s/]/i, srt: /^srt:\/\/[^\s/]/i, whip: /^https?:\/\/[^\s/]/i }[kind];
   if (!wanted?.test(url)) return { rtmp: 'An RTMP address starts with rtmp:// or rtmps://.', srt: 'An SRT address starts with srt://.', whip: 'A WHIP address starts with https:// or http://.' }[kind] || 'Choose how to stream.';
@@ -50,7 +50,8 @@ export function gathered(peer, ms = 3000) {
   });
 }
 
-export function createStreamOut({ settings, bridge, getCanvas, input, notify = () => {}, onChange = () => {} }) {
+// value(k): kind, url, key, kbps, fps and size. `slot` tells the launcher's two streams apart.
+export function createStreamOut({ settings, bridge, getCanvas, input, notify = () => {}, onChange = () => {}, value = (k) => settings.get('stream.' + k), slot = 0 }) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { alpha: false });
   // 'off', 'starting', 'live' or 'waiting' (dropped, about to try again).
@@ -83,7 +84,7 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
 
   function openTracks(session) {
     const frame = getCanvas();
-    const size = shareSize(frame?.width, frame?.height, settings.get('stream.size'));
+    const size = shareSize(frame?.width, frame?.height, value('size'));
     canvas.width = size.width;
     canvas.height = size.height;
     draw();
@@ -131,7 +132,7 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
     openTracks(session);
     const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
     const { session: id } = await post('/api/stream-start', {
-      url: values['stream.url'], key: values['stream.key'], kbps: session.kbps, fps: session.fps, audio: session.audio,
+      url: values['stream.url'], key: values['stream.key'], kbps: session.kbps, fps: session.fps, audio: session.audio, slot,
     });
     if (session.closed) return;
     // The launcher encodes once more, so the browser's own copy is kept better than the stream.
@@ -142,7 +143,7 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
       if (!e.data.size || session.closed) return;
       order = order.then(async () => {
         if (session.closed) return;
-        const r = await bridge.post('/api/stream-data?session=' + id, e.data, 'application/octet-stream');
+        const r = await bridge.post('/api/stream-data?slot=' + slot + '&session=' + id, e.data, 'application/octet-stream');
         const answer = await r.json();
         if (!answer.ok) throw new Error(answer.error);
         if (!session.liveAt && answer.sent > 0) wentLive(session);
@@ -189,7 +190,7 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
   }
 
   async function begin() {
-    const values = Object.fromEntries(['kind', 'url', 'key', 'kbps', 'fps', 'size'].map((k) => ['stream.' + k, settings.get('stream.' + k)]));
+    const values = Object.fromEntries(['kind', 'url', 'key', 'kbps', 'fps', 'size'].map((k) => ['stream.' + k, value(k)]));
     const session = { fps: Number(values['stream.fps']) || 30, kbps: Number(values['stream.kbps']) || 4500, closed: false, liveAt: 0 };
     run = session;
     change('starting', '');
@@ -206,7 +207,7 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
   return {
     start() {
       if (state !== 'off') return '';
-      const why = bridge.available ? streamProblem({ 'stream.kind': settings.get('stream.kind'), 'stream.url': settings.get('stream.url'), 'stream.key': settings.get('stream.key') }) : 'Live streaming needs launch.py.';
+      const why = bridge.available ? streamProblem({ 'stream.kind': value('kind'), 'stream.url': value('url'), 'stream.key': value('key') }) : 'Live streaming needs launch.py.';
       if (why) return why;
       tries = 0;
       begin();
@@ -220,7 +221,7 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
       if (session) {
         closeSession(session);
         if (session.peer) session.end?.().catch(() => {});
-        else post('/api/stream-stop', {}).catch(() => {});
+        else post('/api/stream-stop', { slot }).catch(() => {});
       }
       if (state !== 'off') change('off', '');
     },
@@ -238,11 +239,11 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
 }
 
 // The Go live button and its line of status, next to Record program.
-export function mountStreamButton({ button, line, stream, notify, openSettings }) {
+export function mountStreamButton({ button, line, stream, notify, openSettings, label = 'Go live' }) {
   const show = () => {
     const { state, error, seconds } = stream.status();
     const on = state !== 'off';
-    button.textContent = on ? 'Stop streaming' : 'Go live';
+    button.textContent = on ? 'Stop streaming' : label;
     button.setAttribute('aria-pressed', String(on));
     line.dataset.state = state;
     line.textContent = {

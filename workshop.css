@@ -385,6 +385,27 @@
   flex-basis: 100%;
   margin: 0;
 }
+.capture-settings .second-picture {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.capture-settings .second-picture[hidden] {
+  display: none;
+}
+.second-picture-view {
+  border: 1px solid var(--line);
+  cursor: grab;
+  touch-action: none;
+}
+.capture-settings #second-picture-host {
+  display: block;
+}
+.capture-settings #record-parts-host {
+  display: block;
+}
+.capture-settings .record-parts-list {
+  gap: 4px 16px;
+}
 .capture-settings .stream-status:empty {
   display: none;
 }

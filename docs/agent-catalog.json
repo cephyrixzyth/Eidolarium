@@ -3132,6 +3132,182 @@
    "help": "Stay under two thirds of what your line can upload."
   },
   {
+   "key": "tall.on",
+   "section": "Second picture for phones",
+   "label": "Make a second picture",
+   "type": "bool",
+   "default": false,
+   "help": "Takes a little of the graphics card all the time."
+  },
+  {
+   "key": "tall.shape",
+   "section": "Second picture for phones",
+   "label": "Shape",
+   "type": "select",
+   "options": [
+    [
+     "9:16",
+     "Upright 9:16 (Reels, Shorts, TikTok)"
+    ],
+    [
+     "4:5",
+     "Upright 4:5 (feed posts)"
+    ],
+    [
+     "1:1",
+     "Square"
+    ],
+    [
+     "16:9",
+     "Wide 16:9"
+    ]
+   ],
+   "default": "9:16"
+  },
+  {
+   "key": "tall.size",
+   "section": "Second picture for phones",
+   "label": "Longer side",
+   "type": "select",
+   "options": [
+    [
+     "1280",
+     "1280"
+    ],
+    [
+     "1920",
+     "1920"
+    ],
+    [
+     "2560",
+     "2560"
+    ],
+    [
+     "3840",
+     "3840"
+    ]
+   ],
+   "default": "1920"
+  },
+  {
+   "key": "tall.framing",
+   "section": "Second picture for phones",
+   "label": "Framing",
+   "type": "select",
+   "options": [
+    [
+     "crop",
+     "Cut a part out of the picture"
+    ],
+    [
+     "blur",
+     "Whole picture over a blurred copy"
+    ],
+    [
+     "stack",
+     "Left half above the right half"
+    ]
+   ],
+   "default": "crop"
+  },
+  {
+   "key": "tall.follow",
+   "section": "Second picture for phones",
+   "label": "Follow what moves",
+   "type": "bool",
+   "default": false,
+   "help": "The cut glides to the busiest part of the picture. Left to right then takes no effect."
+  },
+  {
+   "key": "tall.x",
+   "section": "Second picture for phones",
+   "label": "Left to right",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.5
+  },
+  {
+   "key": "tall.y",
+   "section": "Second picture for phones",
+   "label": "Top to bottom",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.5
+  },
+  {
+   "key": "tall.zoom",
+   "section": "Second picture for phones",
+   "label": "Closer",
+   "type": "range",
+   "min": 1,
+   "max": 4,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "tall.text",
+   "section": "Second picture for phones",
+   "label": "Text and overlays",
+   "type": "select",
+   "options": [
+    [
+     "own",
+     "Laid out again for this shape"
+    ],
+    [
+     "wide",
+     "Cut out with the picture"
+    ],
+    [
+     "none",
+     "Leave them out"
+    ]
+   ],
+   "default": "own"
+  },
+  {
+   "key": "tall.kind",
+   "section": "Second picture for phones",
+   "label": "Stream it over",
+   "type": "select",
+   "options": [
+    [
+     "rtmp",
+     "RTMP"
+    ],
+    [
+     "srt",
+     "SRT"
+    ],
+    [
+     "whip",
+     "WHIP (WebRTC, under a second late)"
+    ]
+   ],
+   "default": "rtmp"
+  },
+  {
+   "key": "tall.url",
+   "section": "Second picture for phones",
+   "label": "Its server address",
+   "type": "text",
+   "max": 1000,
+   "default": ""
+  },
+  {
+   "key": "tall.key",
+   "section": "Second picture for phones",
+   "label": "Its stream key",
+   "type": "text",
+   "max": 500,
+   "default": "",
+   "help": "Kept in this browser, never in the show file. Frame rate and quality are those of Live streaming."
+  },
+  {
    "key": "gamepad.enabled",
    "section": "Gamepad",
    "label": "Use a connected gamepad",

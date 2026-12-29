@@ -1281,5 +1281,5 @@ export function createProjection({
   function stageNow() {
     return { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked, viewer: surfaces.viewer };
   }
-  return { renderFrame, stage: stageNow, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, addTraced, commitPoints: changed, selectOutput, setRaster, sending, dispose };
+  return { renderFrame, stage: stageNow, serialize, restore, getSummary: summary, outputs: () => conf.outputs.map((o, i) => ({ name: outputName(i), crop: o.crop })), sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, addTraced, commitPoints: changed, selectOutput, setRaster, sending, dispose };
 }

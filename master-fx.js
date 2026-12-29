@@ -249,8 +249,9 @@ export function wrapLines(ctx, text, maxWidth) {
   return out;
 }
 
-export function createMasterFx({ program, values, invalidate, drawOver = () => {}, beat = () => null }) {
-  const ctx = stageContext(program);
+export function createMasterFx({ program, values, invalidate, drawOver = () => {}, onClean = () => {}, beat = () => null }) {
+  let ctx = stageContext(program),
+    second = false; // drawing on the second picture
   let gl = null,
     surface = null,
     shader = null,
@@ -420,7 +421,9 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
   function placeText(v, shown, alpha = 1) {
     const w = program.width,
       h = program.height;
-    const size = Math.round(h * v['text.size']);
+    // An upright picture gets letters that suit its width, and keeps clear of the
+    // buttons that phone apps lay over its lower edge.
+    const size = Math.round((second ? Math.min(h, w) : h) * v['text.size']);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.font = (v['text.bold'] ? '700 ' : '400 ') + size + 'px ' + v['text.font'];
@@ -431,7 +434,7 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     const lh = size * 1.18;
     const block = lh * lines.length;
     const y0 =
-      v['text.position'] === 'top' ? margin + lh / 2 : v['text.position'] === 'middle' ? h / 2 - block / 2 + lh / 2 : h - margin - block + lh / 2;
+      v['text.position'] === 'top' ? margin + lh / 2 : v['text.position'] === 'middle' ? h / 2 - block / 2 + lh / 2 : h - (second && h > w ? h * 0.14 : margin) - block + lh / 2;
     const x = v['text.align'] === 'left' ? margin : v['text.align'] === 'right' ? w - margin : w / 2;
     if (v['text.box'] && !['scatter', 'single'].includes(v['text.moves'])) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -478,12 +481,26 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
   return {
     // Called after the program composite and before the master look.
     apply(black, time, audio, now = performance.now()) {
-      if (black) return;
+      if (black) return onClean(null);
       const v = values();
       if (fxActive(v)) effects(v, time, audio);
+      onClean(program);
       drawScope(v, audio);
       drawOver(ctx, program.width, program.height, now);
       drawText(v, now, audio);
+    },
+    /** The scope, overlays and text once more, on another picture. */
+    over(canvas, canvasCtx, audio, now = performance.now()) {
+      const [firstPicture, firstCtx] = [program, ctx];
+      [program, ctx, second] = [canvas, canvasCtx, true];
+      try {
+        const v = values();
+        drawScope(v, audio);
+        drawOver(ctx, canvas.width, canvas.height, now);
+        drawText(v, now, audio);
+      } finally {
+        [program, ctx, second] = [firstPicture, firstCtx, false];
+      }
     },
     // Shows a line of text (empty clears it) with the configured fade. With
     // `lit`, only that many of its words are at full strength.
