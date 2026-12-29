@@ -96,7 +96,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'chat', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -640,6 +640,28 @@ export const SECTIONS = [
       { key: 'guests.perAddress', label: 'Votes from one network address', type: 'number', min: 0, max: 10000, step: 1, default: 10,
         help: 'Stops one computer from voting many times. Use 0 for no limit when all phones reach you through one router or proxy.' },
       { key: 'guests.port', label: 'Port', type: 'number', min: 1024, max: 65535, step: 1, default: 4866 },
+    ],
+  },
+  {
+    id: 'chat',
+    title: 'Stream chat',
+    description: 'Lets the people watching your stream take part: vote, send words to the picture, and set things off with a word, channel points, bits or Super Chats. The rules are in Audience on the Live stage. Eidolarium only reads the chat and never writes in it.',
+    items: [
+      { key: 'chat.enabled', label: 'Read the chat', type: 'bool', default: false,
+        help: 'The computer that runs Eidolarium connects to Twitch or YouTube while this is on.' },
+      { key: 'chat.twitch', label: 'Twitch channel', type: 'text', default: '', max: 200, placeholder: 'yourchannel',
+        help: 'The name or the address of the channel. No sign-in is needed.' },
+      { key: 'chat.youtube', label: 'YouTube stream', type: 'text', default: '', max: 300, placeholder: 'https://www.youtube.com/watch?v=…',
+        help: 'The address of the live stream. Every stream has a new one.' },
+      { key: 'chat.youtubeKey', label: 'YouTube API key', type: 'text', default: '', max: 200, placeholder: 'Only for YouTube',
+        help: 'A free key from the Google Cloud console with YouTube Data API v3 turned on. Kept in this browser, never in the show file.' },
+      { key: 'chat.youtubeEvery', label: 'Ask YouTube every', type: 'number', unit: 's', min: 2, max: 120, step: 1, default: 8,
+        help: 'A key has an allowance for each day. Ask less often when a long stream uses it up.' },
+      { key: 'chat.vote', label: 'The chat may vote', type: 'bool', default: true,
+        help: 'People write the number of a choice, such as 2, or its name. Votes count together with those from the guest page.' },
+      { key: 'chat.say', label: 'Messages with !say', type: 'select', default: 'ask', options: [['off', 'Leave them in the chat'], ['ask', 'Wait for you in Audience'], ['show', 'Go straight to the picture']],
+        help: 'They appear in the overlay Photos and messages of guests.' },
+      { key: 'chat.songs', label: 'Song wishes with !song', type: 'bool', default: false },
     ],
   },
   {

@@ -1127,8 +1127,29 @@ export function createPerformance({
     syncMoods();
     invalidate();
   }
+  const passing = new Map();
+  /** Lays a mood over the cue for some seconds, by its number or its name. */
+  function passMood(which, seconds) {
+    const i = /^\d$/.test(which) ? which - 1 : store.moods.findIndex((o) => o?.name.toLowerCase() === which.toLowerCase());
+    if (!store.moods[i]) return 'There is no mood ' + which + '.';
+    clearTimeout(passing.get(i));
+    // One that was laid over by hand stays.
+    if (!fades.on[i] || passing.has(i))
+      passing.set(i, setTimeout(() => {
+        passing.delete(i);
+        fades.set(i, false);
+        syncMoods();
+        invalidate();
+      }, seconds * 1000));
+    fades.set(i, true);
+    syncMoods();
+    invalidate();
+    return '';
+  }
   function toggleMood(i) {
     if (!store.moods[i]) return notify('Mood ' + (i + 1) + ' is empty. Press Record, move some controls, then press this slot.');
+    clearTimeout(passing.get(i));
+    passing.delete(i);
     fades.set(i, !fades.on[i]);
     shownMood = i;
     syncMoods();
@@ -2069,6 +2090,7 @@ export function createPerformance({
     },
     // Remote control (OSC, REST, phone): the same paths the knobs use.
     setMacro,
+    passMood,
     applyTarget(target, value) {
       const t = TARGET.get(target);
       if (!t) return false;
@@ -2085,6 +2107,7 @@ export function createPerformance({
     strobing: () => strobeOn,
     dispose() {
       flush();
+      for (const t of passing.values()) clearTimeout(t);
       disposeB();
       midi?.inputs.forEach((input) => input.removeEventListener('midimessage', onMidi));
       for (const d of disposers) d();

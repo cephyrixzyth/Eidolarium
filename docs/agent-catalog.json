@@ -6552,6 +6552,89 @@
    "default": 4866
   },
   {
+   "key": "chat.enabled",
+   "section": "Stream chat",
+   "label": "Read the chat",
+   "type": "bool",
+   "default": false,
+   "help": "The computer that runs Eidolarium connects to Twitch or YouTube while this is on."
+  },
+  {
+   "key": "chat.twitch",
+   "section": "Stream chat",
+   "label": "Twitch channel",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "The name or the address of the channel. No sign-in is needed."
+  },
+  {
+   "key": "chat.youtube",
+   "section": "Stream chat",
+   "label": "YouTube stream",
+   "type": "text",
+   "max": 300,
+   "default": "",
+   "help": "The address of the live stream. Every stream has a new one."
+  },
+  {
+   "key": "chat.youtubeKey",
+   "section": "Stream chat",
+   "label": "YouTube API key",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "A free key from the Google Cloud console with YouTube Data API v3 turned on. Kept in this browser, never in the show file."
+  },
+  {
+   "key": "chat.youtubeEvery",
+   "section": "Stream chat",
+   "label": "Ask YouTube every",
+   "type": "number",
+   "min": 2,
+   "max": 120,
+   "unit": "s",
+   "default": 8,
+   "help": "A key has an allowance for each day. Ask less often when a long stream uses it up."
+  },
+  {
+   "key": "chat.vote",
+   "section": "Stream chat",
+   "label": "The chat may vote",
+   "type": "bool",
+   "default": true,
+   "help": "People write the number of a choice, such as 2, or its name. Votes count together with those from the guest page."
+  },
+  {
+   "key": "chat.say",
+   "section": "Stream chat",
+   "label": "Messages with !say",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Leave them in the chat"
+    ],
+    [
+     "ask",
+     "Wait for you in Audience"
+    ],
+    [
+     "show",
+     "Go straight to the picture"
+    ]
+   ],
+   "default": "ask",
+   "help": "They appear in the overlay Photos and messages of guests."
+  },
+  {
+   "key": "chat.songs",
+   "section": "Stream chat",
+   "label": "Song wishes with !song",
+   "type": "bool",
+   "default": false
+  },
+  {
    "key": "ai.control",
    "section": "AI assistants",
    "label": "An assistant may change the show",

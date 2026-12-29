@@ -74,6 +74,7 @@ from media_search import MediaSearch
 from accounts import AccountError, device_name
 from backups import MAX_RIG
 from guests import Guests, Refused
+from stream_chat import StreamChat
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
@@ -809,6 +810,7 @@ class Hub:
         self.live_data = LiveData(self.desk_changed)
         # Votes, photos, messages and song wishes from the audience.
         self.guests = Guests(legacy.data_folder() / "guests", lan_addresses)
+        self.chat = StreamChat(self.guests, self.desk_changed)
         self.wled_count = 0
         self.open_rgb = OpenRgb()
         self.hue = Hue()
@@ -1186,6 +1188,7 @@ class Hub:
                 self.remote["enabled"] = enabled
                 self.restart_remote()
         self.guests.configure(cfg.get("guests"), self.studio_port)
+        self.chat.configure(cfg.get("chat"))
         dmx = cfg.get("dmx")
         if isinstance(dmx, dict):
             host = dmx.get("host") or ""
@@ -1521,6 +1524,7 @@ class Hub:
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
             "guests": self.guests.info(),
+            "chat": self.chat.info(),
             "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey", "nanoleafKeys")},
             "laser": self.laser.info(),
             "power": self.power.info(),
@@ -1575,6 +1579,7 @@ class Hub:
         self.timecode_out.close()
         self.desk.close()
         self.live_data.close()
+        self.chat.close()
         self.guests.close()
         self.remote["enabled"] = False
         self.restart_remote()
@@ -1833,7 +1838,7 @@ class StudioApi:
             token = []
             def produce(cursor):
                 if cursor is None:
-                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0, -1)
+                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0, -1, 0)
                 lead = hub.leader == token[0]
                 items = []
                 if lead != cursor[2]:
@@ -1857,9 +1862,12 @@ class StudioApi:
                         items.append(event)
                 hub.guests.tick()
                 guests = hub.guests.version
-                if lead and guests != cursor[6] and hub.guests.options["enabled"]:
+                if lead and guests != cursor[6] and (hub.guests.options["enabled"] or hub.chat.on):
                     items.append({"kind": "guests", "state": hub.guests.state()})
-                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0, guests if lead else -1)
+                talk = hub.chat.version
+                if lead and talk != cursor[7]:
+                    items.append(hub.chat.event(cursor[7]))
+                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0, guests if lead else -1, talk if lead else cursor[7])
             def opened():
                 token.append(hub.open_studio())
             def closed():
