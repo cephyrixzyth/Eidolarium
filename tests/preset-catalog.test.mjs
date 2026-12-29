@@ -10,11 +10,11 @@ import { layoutConfig } from '../projection.js';
 import { DEFAULTS, readShow } from '../project.js';
 
 test('legacy collections and individually authored studies retain their published identities', () => {
-  assert.equal(PRESETS.length, 15022);
-  assert.equal(BANKS.length, 120);
-  assert.equal(new Set(PRESETS.map((p) => p.name)).size, 15022);
-  assert.equal(new Set(PRESETS.map((p) => p.id)).size, 15022);
-  const sizes = { studies: 30, flow: 640, hive: 384, trips: 896 };
+  assert.equal(PRESETS.length, 15150);
+  assert.equal(BANKS.length, 121);
+  assert.equal(new Set(PRESETS.map((p) => p.name)).size, 15150);
+  assert.equal(new Set(PRESETS.map((p) => p.id)).size, 15150);
+  const sizes = { studies: 30, flow: 768, hive: 384, trips: 896 };
   const atlas = new Set(ATLAS_SECTIONS.map((s) => s.id));
   for (const section of SECTIONS)
     assert.equal(PRESETS.filter((p) => p.section === section.id).length, sizes[section.id] ?? (atlas.has(section.id) ? 1250 : 1024));
