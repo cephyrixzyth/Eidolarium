@@ -1,0 +1,509 @@
+/* Compact and roomy spacing (Settings › Interface › Spacing). Normal is what the
+   other files say. Each rule here repeats one of theirs with its height and gaps
+   scaled; the space at the sides stays, so that things keep lining up. This file
+   comes last and :where() adds no weight, so a rule that beats the original beats
+   this too. tests/spacing-smoke.cjs checks that the numbers match the originals. */
+[data-spacing='compact'] {
+  --space: 0.55;
+  --space-row: -6px;
+}
+[data-spacing='roomy'] {
+  --space: 1.45;
+  --space-row: 8px;
+}
+/* Rows stay tall enough for a finger. */
+@media (pointer: coarse) {
+  [data-spacing='compact'] {
+    --space-row: 0px;
+  }
+}
+:where([data-spacing='compact'], [data-spacing='roomy']) {
+  .rail-group {
+    padding-bottom: calc(10px * var(--space));
+  }
+  .rail-group > div > * {
+    gap: calc(10px * var(--space));
+    padding: calc(4px * var(--space)) 10px;
+  }
+  .notice-log li {
+    gap: calc(2px * var(--space)) calc(10px * var(--space));
+    padding: calc(7px * var(--space)) 0;
+  }
+  :is([data-shown='stage'], [data-shown='workshop'], [data-shown='editor']) > .content > .view-header {
+    margin: calc(14px * var(--space)) 0 calc(12px * var(--space));
+  }
+  .panel-title {
+    min-height: calc(46px + var(--space-row));
+    padding: calc(9px * var(--space)) 15px;
+    gap: calc(10px * var(--space));
+  }
+  .transport {
+    min-height: calc(45px + var(--space-row));
+    padding: calc(6px * var(--space)) 12px;
+  }
+  .parameters {
+    padding: calc(15px * var(--space)) 17px;
+  }
+  .audio-block {
+    padding: calc(13px * var(--space)) 17px;
+  }
+  .library-title {
+    margin-bottom: calc(14px * var(--space));
+  }
+  .card-copy {
+    padding: calc(9px * var(--space)) 12px calc(10px * var(--space));
+  }
+  .cue-settings {
+    padding: calc(15px * var(--space)) 15px;
+  }
+  #cue-list {
+    margin: 0 0 calc(10px * var(--space));
+  }
+  .cue-row {
+    padding: calc(12px * var(--space)) 0;
+  }
+  .editor-layout {
+    gap: calc(16px * var(--space));
+  }
+  .edit-fields,
+  .edit-actions,
+  .edit-result {
+    padding: calc(14px * var(--space)) 14px;
+    gap: calc(12px * var(--space));
+  }
+  .cue-example {
+    gap: calc(10px * var(--space));
+    margin: calc(16px * var(--space)) 0 calc(4px * var(--space));
+  }
+  .mapping-history {
+    gap: calc(8px * var(--space));
+    margin-bottom: calc(10px * var(--space));
+  }
+  .quick-find li {
+    gap: calc(10px * var(--space));
+    padding: calc(8px * var(--space)) 10px;
+  }
+  #recent-looks {
+    margin: calc(8px * var(--space)) 12px;
+  }
+  .mp-layout {
+    gap: calc(16px * var(--space));
+  }
+  .mp-gutter {
+    margin-top: calc(16px * var(--space));
+    padding: calc(19px * var(--space)) 19px;
+  }
+  .mp-caption {
+    gap: calc(4px * var(--space)) calc(12px * var(--space));
+    margin-top: calc(10px * var(--space));
+  }
+  .mp-settings {
+    gap: calc(12px * var(--space));
+  }
+  .mp-crops,
+  .mp-pins {
+    gap: calc(9px * var(--space));
+    margin-top: calc(12px * var(--space));
+  }
+  .mp-faders {
+    gap: calc(9px * var(--space));
+    margin-top: calc(16px * var(--space));
+  }
+  .mp-adv-options,
+  .mp-extra-sub {
+    gap: calc(12px * var(--space));
+    margin-top: calc(12px * var(--space));
+  }
+  .mp-advanced details {
+    margin-top: calc(15px * var(--space));
+    padding-top: calc(12px * var(--space));
+  }
+  .mp-tone {
+    gap: calc(12px * var(--space));
+    margin: calc(12px * var(--space)) 0;
+  }
+  .mp-routing {
+    padding-block: calc(13px * var(--space));
+  }
+  .mp-routing .mp-heading {
+    gap: calc(8px * var(--space));
+    margin-bottom: calc(9px * var(--space));
+  }
+  .mp-options-row {
+    gap: calc(10px * var(--space));
+    margin-top: calc(10px * var(--space));
+  }
+  .mp-options h4 {
+    margin: calc(16px * var(--space)) 0 0;
+  }
+  .mp-surface-list,
+  .mp-surface-media {
+    gap: calc(6px * var(--space));
+    margin: calc(10px * var(--space)) 0 0;
+  }
+  .mp-surfaces h4 {
+    margin: calc(16px * var(--space)) 0 0;
+  }
+  .mp-surfaces details {
+    margin-top: calc(12px * var(--space));
+  }
+  .led-wall h4 {
+    margin: calc(18px * var(--space)) 0 calc(8px * var(--space));
+  }
+  .led-wall-fields {
+    gap: calc(10px * var(--space));
+    margin: calc(10px * var(--space)) 0;
+  }
+  .led-wall-lists {
+    gap: calc(14px * var(--space));
+    margin-top: calc(10px * var(--space));
+  }
+  .ws-toolbar {
+    margin-bottom: calc(16px * var(--space));
+  }
+  .ws-desk {
+    gap: calc(16px * var(--space)) calc(14px * var(--space));
+  }
+  .ws-transport {
+    padding: calc(10px * var(--space)) 10px;
+  }
+  .ws-stack-scroll {
+    padding: calc(10px * var(--space)) 10px;
+  }
+  .ws-insert,
+  .ws-stack-actions {
+    padding: calc(12px * var(--space)) 12px;
+  }
+  .ws-body > h3,
+  .ws-body section > h3 {
+    margin: 0 0 calc(12px * var(--space));
+  }
+  .ws-fields,
+  .lab-grid,
+  .ws-footer {
+    gap: calc(12px * var(--space));
+  }
+  .ws-fields {
+    margin-bottom: calc(14px * var(--space));
+  }
+  .ws-footer {
+    margin: calc(14px * var(--space)) 0;
+  }
+  .lab-grid section {
+    padding: calc(14px * var(--space)) 14px;
+  }
+  .lab-grid section > label,
+  .lab-grid section > div > label {
+    margin-bottom: calc(8px * var(--space));
+  }
+  .capture-settings,
+  .ws-export {
+    margin: calc(12px * var(--space)) 0;
+  }
+  .ws-export {
+    padding: calc(10px * var(--space)) 15px;
+  }
+  .ws-export li {
+    padding: calc(8px * var(--space)) 0;
+  }
+  .st-custom {
+    padding: calc(10px * var(--space)) 17px calc(14px * var(--space));
+    gap: calc(12px * var(--space));
+  }
+  .cx-lights {
+    gap: calc(14px * var(--space));
+  }
+  .cx-fixtures,
+  .cx-projectors {
+    gap: calc(8px * var(--space));
+  }
+  .cx-fixture,
+  .cx-projector {
+    padding: calc(8px * var(--space)) 10px;
+    gap: calc(6px * var(--space));
+  }
+  .cx-fixture-grid,
+  .cx-projector-fields,
+  .cx-projector-actions {
+    gap: calc(6px * var(--space)) calc(10px * var(--space));
+  }
+  .cue-timeline {
+    margin: calc(4px * var(--space)) 0 calc(12px * var(--space));
+    padding: calc(8px * var(--space)) 10px;
+    gap: calc(6px * var(--space));
+  }
+  .ls-master {
+    padding: calc(13px * var(--space)) 17px;
+    gap: calc(10px * var(--space));
+  }
+  .st-page {
+    gap: calc(16px * var(--space));
+    padding-bottom: calc(60px * var(--space));
+  }
+  .st-nav a {
+    padding: calc(5px * var(--space)) 9px;
+  }
+  .st-sections {
+    gap: calc(16px * var(--space));
+  }
+  .st-description {
+    padding: calc(10px * var(--space)) 17px 0;
+  }
+  .st-list {
+    padding: calc(6px * var(--space)) 17px calc(12px * var(--space));
+  }
+  .st-row {
+    padding: calc(9px * var(--space)) 0;
+  }
+  .perf-panel {
+    margin-top: calc(16px * var(--space));
+  }
+  .perf-card {
+    padding: calc(12px * var(--space)) 15px calc(14px * var(--space));
+    gap: calc(9px * var(--space));
+  }
+  .perf-row {
+    gap: calc(8px * var(--space));
+  }
+  .perf-map-row {
+    gap: calc(8px * var(--space));
+  }
+  .clip-panel {
+    margin-top: calc(16px * var(--space));
+  }
+  .clip-tools {
+    gap: calc(10px * var(--space));
+  }
+  .loop-maker {
+    margin: calc(10px * var(--space)) 15px calc(14px * var(--space));
+  }
+  .loop-fields {
+    gap: calc(8px * var(--space)) calc(14px * var(--space));
+  }
+  .clip-hint {
+    margin: calc(10px * var(--space)) 15px 0;
+  }
+  .clip-rows {
+    gap: calc(10px * var(--space));
+    padding: calc(10px * var(--space)) 15px calc(14px * var(--space));
+  }
+  .clip-row {
+    gap: calc(12px * var(--space));
+  }
+  .clip-group-row {
+    padding-top: calc(10px * var(--space));
+  }
+  .clip-inspector {
+    margin-top: calc(10px * var(--space));
+    padding: calc(10px * var(--space)) 10px;
+    gap: calc(8px * var(--space));
+  }
+  .clip-inspector-grid {
+    gap: calc(8px * var(--space)) calc(20px * var(--space));
+  }
+  .cue-note {
+    margin: 0 15px calc(10px * var(--space));
+    padding: calc(8px * var(--space)) 10px;
+  }
+  .cue-opts {
+    gap: calc(8px * var(--space)) calc(12px * var(--space));
+  }
+  .cue-panel > :is(#cue-timeline, #cue-list-block) {
+    margin: calc(10px * var(--space)) 15px;
+  }
+  .notes-empty {
+    margin: 0 15px calc(12px * var(--space));
+  }
+  .notes-list {
+    gap: calc(10px * var(--space));
+    padding: 0 15px calc(15px * var(--space));
+  }
+  .note-card {
+    gap: calc(6px * var(--space));
+    padding: calc(8px * var(--space)) 8px;
+  }
+  .scopes-body {
+    gap: calc(12px * var(--space));
+    padding: 0 15px calc(15px * var(--space));
+  }
+  .triggers-list {
+    gap: calc(6px * var(--space));
+    padding: 0 15px calc(15px * var(--space));
+  }
+  .trigger-row {
+    gap: calc(8px * var(--space));
+    padding: calc(4px * var(--space)) 6px;
+  }
+  .np-body {
+    gap: calc(10px * var(--space));
+    padding: 0 15px calc(12px * var(--space));
+  }
+  .np-row {
+    gap: calc(10px * var(--space));
+  }
+  .seq-tracks {
+    gap: calc(10px * var(--space));
+    padding: 0 15px calc(15px * var(--space));
+  }
+  .multiview-grid {
+    gap: calc(10px * var(--space));
+    padding: 0 15px calc(15px * var(--space));
+  }
+  .spatial-mix {
+    margin: 0 15px calc(12px * var(--space));
+  }
+  .setlist {
+    gap: calc(6px * var(--space));
+    padding: 0 15px calc(12px * var(--space));
+  }
+  :is(#show-flow-host, #cues-page, .popout-body) details.flow-section[open] {
+    padding-bottom: calc(14px * var(--space));
+  }
+  .timeline-bar {
+    gap: calc(8px * var(--space)) calc(14px * var(--space));
+    margin: 0 15px calc(12px * var(--space));
+    padding: calc(8px * var(--space)) 12px;
+  }
+  .nested-list {
+    margin: calc(8px * var(--space)) 0 0;
+    padding: 0 15px calc(12px * var(--space));
+    gap: calc(6px * var(--space));
+  }
+  .scene-params-panel {
+    margin-top: calc(16px * var(--space));
+  }
+  .sp-body {
+    gap: calc(10px * var(--space));
+    padding: calc(12px * var(--space)) 15px;
+  }
+  .sp-grid {
+    gap: calc(6px * var(--space)) calc(22px * var(--space));
+    padding-top: calc(4px * var(--space));
+  }
+  .sp-field {
+    gap: calc(10px * var(--space));
+    min-height: calc(34px + var(--space-row));
+  }
+  .sp-anims {
+    padding: 0 15px calc(12px * var(--space));
+  }
+  .sp-anim {
+    gap: calc(10px * var(--space));
+    min-height: calc(30px + var(--space-row));
+  }
+  .overlay-edit {
+    gap: calc(8px * var(--space)) calc(12px * var(--space));
+    padding: calc(10px * var(--space)) 10px;
+  }
+  .first-run {
+    margin-bottom: calc(14px * var(--space));
+    padding: calc(10px * var(--space)) 14px;
+  }
+  .start-window h3 {
+    margin: calc(20px * var(--space)) 0 calc(2px * var(--space));
+  }
+  .library-grid {
+    margin: 0 0 calc(12px * var(--space));
+  }
+  .breed-grid {
+    gap: calc(12px * var(--space));
+  }
+  .paint-panel > :is(.hint, .paint-body) {
+    margin: calc(12px * var(--space)) 14px;
+  }
+  .paint-body {
+    gap: calc(14px * var(--space));
+  }
+  .paint-canvas,
+  .paint-fields {
+    gap: calc(10px * var(--space));
+  }
+  .play-panel > :is(.hint, .play-body) {
+    margin: calc(12px * var(--space)) 14px;
+  }
+  .play-body {
+    gap: calc(16px * var(--space));
+  }
+  .play-stage,
+  .play-side {
+    gap: calc(10px * var(--space));
+  }
+  .play-fields {
+    gap: calc(10px * var(--space)) calc(16px * var(--space));
+    padding: calc(6px * var(--space)) 0 calc(8px * var(--space));
+  }
+  @media (min-width: 421px) {
+    .view-header {
+      gap: calc(18px * var(--space));
+    }
+  }
+  @media (min-width: 561px) {
+    .mp-routing th,
+    .mp-routing td {
+      padding: calc(5px * var(--space)) 9px;
+    }
+  }
+  @media (min-width: 601px) {
+    .mp-panel:where(:not(.mp-routing)) {
+      padding: calc(18px * var(--space)) 18px;
+    }
+  }
+  @media (min-width: 681px) {
+    .ws-inspect-head {
+      padding: calc(12px * var(--space)) 16px;
+    }
+  }
+  @media (min-width: 701px) {
+    .rail-group > div > * {
+      min-height: calc(31px + var(--space-row));
+    }
+    .view-header {
+      margin: calc(20px * var(--space)) 0 calc(18px * var(--space));
+      padding: calc(16px * var(--space)) 20px calc(16px * var(--space)) 26px;
+    }
+    .audio-heading {
+      margin-bottom: calc(9px * var(--space));
+    }
+    .library {
+      margin-top: calc(26px * var(--space));
+    }
+    #gallery {
+      gap: calc(13px * var(--space));
+    }
+    .cue-settings {
+      gap: calc(18px * var(--space));
+    }
+    .cue-row {
+      gap: calc(10px * var(--space));
+    }
+    .cue-opts {
+      padding: calc(8px * var(--space)) 0 calc(4px * var(--space)) 34px;
+    }
+  }
+  @media (min-width: 821px) {
+    .ws-body {
+      padding: calc(17px * var(--space)) 17px;
+    }
+  }
+  @media (min-width: 921px) {
+    .st-row {
+      gap: calc(16px * var(--space));
+    }
+  }
+  @media (min-width: 1001px) {
+    #stage-page.panel-grid {
+      gap: calc(16px * var(--space));
+    }
+  }
+  @media (min-width: 1121px) {
+    .workbench {
+      gap: calc(16px * var(--space));
+    }
+    .transport {
+      gap: calc(10px * var(--space));
+    }
+    .parameters {
+      gap: calc(12px * var(--space));
+    }
+  }
+}

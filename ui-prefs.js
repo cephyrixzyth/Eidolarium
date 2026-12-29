@@ -41,10 +41,11 @@ export function createUiPrefs(settings, root = globalThis.document?.documentElem
     root.classList.toggle('simple-ui', v['ui.depth'] === 'simple');
     root.dataset.theme = v['ui.theme'];
     root.dataset.labels = v['ui.labels'];
+    root.dataset.spacing = v['ui.spacing'];
   }
   for (const m of [reduce, more, forced]) m?.addEventListener?.('change', apply);
   settings.subscribe((keys) => {
-    if (keys.some((k) => k === 'ui.reduceMotion' || k === 'ui.contrast' || k === 'ui.scale' || k === 'ui.depth' || k === 'ui.theme' || k === 'ui.labels')) apply();
+    if (keys.some((k) => k === 'ui.reduceMotion' || k === 'ui.contrast' || k === 'ui.scale' || k === 'ui.depth' || k === 'ui.theme' || k === 'ui.labels' || k === 'ui.spacing')) apply();
   });
   apply();
   return { apply };
