@@ -1,6 +1,6 @@
 import { isNdiChoice, NDI_PREFIX, openNdiStream } from './ndi-input.js';
 import { isPhoneChoice, openPhoneStream, onPhones, PHONE, phoneLabel } from './phone-camera.js';
-import { isShareChoice, openShareStream } from './share-input.js';
+import { isShareChoice, openShareStream, shareLabel } from './share-input.js';
 import { isStreamChoice, openNetworkStream } from './stream-input.js';
 import { isDepthChoice, openDepthStream } from './depth-sensor.js';
 const subscribers = new Set();
@@ -197,7 +197,7 @@ export async function enableCamera(choice = liveVideoChoice()) {
     if (ticket !== generation) return;
     if (isNdiChoice(choice)) throw new Error(e.message || 'NDI input could not start.');
     if (isPhoneChoice(choice) || isDepthChoice(choice) || isStreamChoice(choice)) throw e;
-    if (isShareChoice(choice)) throw new Error(e.message || 'Spout or Syphon input could not start.');
+    if (isShareChoice(choice)) throw new Error(e.message || shareLabel(choice).split(':')[0] + ' input could not start.');
     const note =
       e.name === 'NotAllowedError' && choice === 'screen'
         ? 'Screen capture was cancelled or blocked.'

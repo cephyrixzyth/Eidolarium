@@ -25,6 +25,7 @@ export const SEND_KINDS = [
   ['sounds', 'Sounds from code, pictures and shaders'],
   ['drop', 'Drop effect'],
   ['say', 'Spoken cue'],
+  ['sequence', 'Light sequence file'],
 ];
 export const MAX_SENDS = 4;
 
@@ -73,6 +74,11 @@ export function cleanSend(raw) {
     const command = String(raw.command || '').trim().slice(0, 500);
     if (!obsOrder(command)) throw new Error(OBS_HELP);
     return { kind: 'obs', command };
+  }
+  if (raw.kind === 'sequence') {
+    const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+    if (!name) throw new Error('Type sequence and the name of a light sequence, or off.');
+    return { kind: 'sequence', name };
   }
   if (raw.kind === 'overlay') {
     const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -252,6 +258,7 @@ const round = (x) => Math.round(x * 100) / 100;
 //   prompter start                              (or stop, top, next, back, or a part of the script)
 //   sounds music Intro                          (a tune of the Sounds panel; or picture on, shader off, off)
 //   drop shatter                              (a drop effect; or drop, for the one in Settings)
+//   sequence Jingle bells                     (a light sequence file; or off, or with a time to start at: Jingle bells 1:30)
 //   say Doors open in five minutes            (spoken by this computer; {cue}, {time} and other words are filled in)
 //   mqtt home/lamp ON                           (topic, then the message)
 //   https://example.com/hook   or   POST https://example.com/hook
@@ -293,15 +300,18 @@ export function parseSendText(text) {
   if (sounds) return cleanSend({ kind: 'sounds', command: sounds[1] });
   const drop = /^drop(?:\s+(\S+))?$/i.exec(t);
   if (drop) return cleanSend({ kind: 'drop', name: drop[1] });
+  const sequence = /^sequence\s+(.+)$/i.exec(t);
+  if (sequence) return cleanSend({ kind: 'sequence', name: sequence[1] });
   const say = /^say\s+(.+)$/i.exec(t);
   if (say) return cleanSend({ kind: 'say', text: say[1] });
   const mqtt = /^mqtt\s+(\S+)(?:\s+(.*))?$/i.exec(t);
   if (mqtt) return cleanSend({ kind: 'mqtt', topic: mqtt[1], value: mqtt[2] || '' });
   const http = /^(?:(GET|POST)\s+)?(https?:\/\/\S+)$/i.exec(t);
   if (http) return cleanSend({ kind: 'http', method: (http[1] || 'GET').toUpperCase(), url: http[2] });
-  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, projector, device, obs for OBS Studio, overlay for an overlay, picture for an AI picture, phones for the phones of the audience, prompter for the teleprompter, timer for a stage timer, sounds for the Sounds panel, drop for a drop effect, say for a spoken cue, mqtt for an MQTT message, or http:// for a web request.');
+  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, projector, device, obs for OBS Studio, overlay for an overlay, picture for an AI picture, phones for the phones of the audience, prompter for the teleprompter, timer for a stage timer, sounds for the Sounds panel, drop for a drop effect, say for a spoken cue, sequence for a light sequence file, mqtt for an MQTT message, or http:// for a web request.');
 }
 export function sendText(send) {
+  if (send.kind === 'sequence') return 'sequence ' + send.name;
   if (send.kind === 'osc')
     return [send.address, send.args, send.host ? '@' + send.host + (send.port ? ':' + send.port : '') : ''].filter(Boolean).join(' ');
   if (send.kind === 'obs') return 'obs ' + send.command;

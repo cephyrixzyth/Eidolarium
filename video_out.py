@@ -434,7 +434,10 @@ class VideoOut:
     """Keeps the newest frame and hands it to every enabled output on one thread."""
 
     def __init__(self, outputs=None):
-        self.outputs = outputs or {"ndi": NdiOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput(), "webcam": WebcamOutput(), "overlay": OverlayOutput()}
+        if outputs is None:
+            from omt_link import OmtOutput  # It builds on this module.
+            outputs = {"ndi": NdiOutput(), "omt": OmtOutput(), "spout": SpoutOutput(), "syphon": SyphonOutput(), "webcam": WebcamOutput(), "overlay": OverlayOutput()}
+        self.outputs = outputs
         self.enabled = {k: False for k in self.outputs}
         self.name = "Eidolarium"
         self.cond = threading.Condition()

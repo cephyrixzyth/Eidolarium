@@ -18,6 +18,7 @@ import { mountXrStage } from './xr-stage.js';
 import { sceneTakes } from './ableton-scenes.js';
 import { LINK_PREFIX, linkChoice, listLinkChannels } from './link-audio.js';
 import { isNdiChoice, listNdiSources, ndiChoice, NDI_PREFIX } from './ndi-input.js';
+import { listShareSources } from './share-input.js';
 import { makeDeck, createMixer } from './deck.js';
 import {
   BUILTINS as PRESETS,
@@ -3304,6 +3305,9 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
         const error = spinDraw(state.overlays[k]);
         if (error) notify(where + error);
       } else changeOverlay(k, { on: send.on });
+    } else if (send.kind === 'sequence') {
+      const error = await lights?.sequence(send.name);
+      if (error) notify(where + error);
     } else if (send.kind === 'picture') {
       const error = aiPictures.cue(send.name);
       if (error) notify(where + error);
@@ -3482,13 +3486,15 @@ function phoneColours(from) {
   const found = coverColours(phoneSample.getImageData(0, 0, 24, 14).data);
   return found && [found[1], found[2]].map((c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''));
 }
+// How bright anything that follows the picture may be: lights, phones.
+const lightLevel = () => (state.blackout || linked?.dark ? 0 : (settings.get('look.dimmer') ?? 1) * (local?.fadeLevel?.() ?? 1));
 const phoneLights = createPhoneLights({
   design: () => state.phoneLights,
   beat(now) {
     const b = local?.beatInfo(now);
     return b && { beats: b.beats, bpm: b.bpm, perBar: settings.get('tempo.beatsPerBar') || 4 };
   },
-  level: () => (state.blackout || linked?.dark ? 0 : (settings.get('look.dimmer') ?? 1) * (local?.fadeLevel?.() ?? 1)),
+  level: lightLevel,
   coloursOf: phoneColours,
   usable: () => !!guests && bridge?.available && settings.get('guests.enabled') && settings.get('guests.lights') && !!bridge.status().info?.guests?.addresses?.length,
   order: (what) => guests.ask(what).catch(() => phoneLights.forget()),
@@ -5145,14 +5151,16 @@ function bind() {
   async function refreshNdiAudio() {
     if (refreshingNdi) return;
     refreshingNdi = true;
-    const names = await listNdiSources();
+    // OMT sources share the list; the launcher tells them apart by the word in front.
+    const [names, shared] = await Promise.all([listNdiSources(), listShareSources()]);
+    names.push(...shared.filter((s) => s.startsWith('omt:')));
     refreshingNdi = false;
     const selected = audioSource.value;
     if (isNdiChoice(selected)) names.push(selected.slice(NDI_PREFIX.length));
     const group = $('audio-ndi-sources');
     const unique = [...new Set(names)];
-    if (unique.join('\n') !== [...group.children].map((option) => option.text).join('\n'))
-      group.replaceChildren(...unique.map((name) => new Option(name, ndiChoice(name))));
+    if (unique.join('\n') !== [...group.children].map((option) => option.value.slice(NDI_PREFIX.length)).join('\n'))
+      group.replaceChildren(...unique.map((name) => new Option(name.replace(/^omt:/, 'OMT: '), ndiChoice(name))));
     group.hidden = !unique.length;
     audioSource.value = selected;
   }
@@ -7263,7 +7271,7 @@ function mountConnections() {
       'Each light takes the average colour of its square on the picture. A strip takes evenly spaced pixels between its two ends. Universe numbers are sent as entered (Art-Net usually starts at 0, sACN at 1).',
     before: 'lights',
   });
-  lights = mountLights(lightsPanel.content, { settings, bridge, program: preview, notify, download, getBeats: () => local.beatInfo().beats, getLevel: () => lastAudio?.level || 0 });
+  lights = mountLights(lightsPanel.content, { settings, bridge, program: preview, notify, download, getBeats: () => local.beatInfo().beats, getLevel: () => lastAudio?.level || 0, getMaster: lightLevel });
   const deskPanel = addSettingsPanel(host, {
     id: 'desk-control',
     title: 'Desk control',

@@ -78,11 +78,12 @@ For anything else, such as beat-link-trigger, Mixxx controller scripts, a DAW or
 
 ## Sharing the picture with other video software
 
-Open **Settings → Video sharing (NDI, Spout, Syphon)** and turn on the outputs you need. Each one shows up in other apps under the **Source name** (default *Eidolarium*).
+Open **Settings → Video sharing (NDI, OMT, Spout, Syphon)** and turn on the outputs you need. Each one shows up in other apps under the **Source name** (default *Eidolarium*).
 
 | Output | Works with | Install once |
 | --- | --- | --- |
 | NDI | OBS (with the NDI plugin), vMix, Resolume, TouchDesigner, MadMapper, Wirecast, NDI Studio Monitor, on this computer or another one on the network | NDI Tools from ndi.video/tools (includes the NDI runtime) |
+| OMT (Open Media Transport) | vMix, OBS (with the OMT plugin) and other OMT programs, on this computer or another one on the network | `py -3 -m pip install cyomtlib` (`python3 -m pip install cyomtlib` on macOS and Linux). Linux also needs `avahi-daemon` running to find sources |
 | Spout (Windows) | Resolume, TouchDesigner, MadMapper, OBS (with the Spout2 plugin), Notch | `py -3 -m pip install SpoutGL glfw` |
 | Virtual camera | Zoom, Teams, Meet, Discord, OBS and any browser page that asks for a camera | `py -3 -m pip install pyvirtualcam`, plus OBS Studio (Windows and macOS: its virtual camera must have been started once) or the `v4l2loopback` module (Linux) |
 | Syphon (macOS) | Resolume, MadMapper, VDMX, Millumin, OBS (Syphon Client source) | `python3 -m pip install syphon-python` |
@@ -94,7 +95,7 @@ The picture is the program after master effects, the dimmer and the flash limite
 
 ### Tally
 
-When the program goes out over NDI, the connection status says whether the switcher at the other end has it on air or in preview. **Send tally to** does the reverse: it tells a multiviewer, a tally light or Tally Arbiter whether the studio is live, with the cue's name (TSL UMD 3.1 over UDP). An NDI camera used as live video gets its red light while the studio is not in blackout.
+When the program goes out over NDI or OMT, the connection status says whether the switcher at the other end has it on air or in preview. **Send tally to** does the reverse: it tells a multiviewer, a tally light or Tally Arbiter whether the studio is live, with the cue's name (TSL UMD 3.1 over UDP). An NDI or OMT camera used as live video gets its red light while the studio is not in blackout.
 
 ## Bringing NDI video in
 
@@ -105,6 +106,14 @@ With NDI Tools installed, the launcher can receive any NDI source on the network
 3. Press **Start NDI input**. The picture behaves like a camera: fit, mirror, opacity and the person effects below all apply, and every camera layer in the show shares it.
 
 **Stop camera** ends it, and the launcher lets go of the source a few seconds later. Frames travel from the launcher to the browser uncompressed, so a 1080p source costs much more than a 720p one; for a background layer, sending a smaller picture from the other app keeps things smooth. This needs the launcher with its bridge (`launch.py` or the desktop app). The Docker image runs without the bridge, so it has no NDI input.
+
+## Bringing OMT video in
+
+OMT (Open Media Transport) is an open way to send video over a network, made for the same jobs as NDI. With its library installed (see the table above), the live video picker also lists **OMT: [source name]**; choose one and press **Start OMT input**. Everything said about NDI video above applies.
+
+- Its library is also found in a folder named `omt` in Eidolarium's data folder (`libomt` and `libvmx` side by side, from the makers' downloads), or where the environment variable `EIDOLARIUM_OMT_LIBRARY` points.
+- `launch.py --omt-discovery 10.0.0.5:6399` uses an OMT discovery server, for networks where sources can't find each other.
+- While nobody receives the program over OMT, nothing is encoded, so leaving it on costs little.
 
 ## Bringing network cameras and streams in
 
@@ -149,11 +158,11 @@ A depth sensor measures how far away everything is, so it sees people in the dar
 
 The sensors were tested with stand-in software only, not with real ones. The Docker image has no launcher bridge, so it has no depth sensors.
 
-## Bringing NDI audio in
+## Bringing NDI and OMT audio in
 
-Start Eidolarium with the launcher and choose a network source under **Stage → Audio input → NDI audio**. Open the menu again to refresh discovery. The source drives the audio meter, reactive visuals, beat analysis and audio-following LFOs. Eidolarium uses mono or the first stereo pair and can include it when recording the show with sound. The input is silent at the speakers. Choose another audio input or **Silent** to stop receiving.
+Start Eidolarium with the launcher and choose a network source under **Stage → Audio input → NDI and OMT audio**. Open the menu again to refresh discovery. The source drives the audio meter, reactive visuals, beat analysis and audio-following LFOs. Eidolarium uses mono or the first stereo pair and can include it when recording the show with sound. The input is silent at the speakers. Choose another audio input or **Silent** to stop receiving.
 
-The launcher receives one NDI audio source at a time, independently of any NDI video source. This uses NDI Tools just like NDI video input. The web-only Docker image has no launcher bridge.
+The launcher receives one NDI and one OMT audio source at a time, independently of any video source. This uses the same software as video input. The web-only Docker image has no launcher bridge.
 
 ## Hearing tracks from Ableton Live over Link
 

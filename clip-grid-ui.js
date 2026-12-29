@@ -5,6 +5,7 @@ import { verdict as flashVerdict } from './flash-scan.js';
 import { announce } from './announce.js';
 import { SAMPLE_LENGTHS, firstEmptySlot } from './live-sampler.js';
 import { mountLoopMaker } from './loop-maker-ui.js';
+import { mountStopMotion } from './stop-motion-ui.js';
 import { mountSpatialMix } from './spatial-mix.js';
 import { fxList } from './clip-fx-ui.js';
 import { kitPanel } from './video-kit.js';
@@ -107,6 +108,14 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
       hasRoom: () => Boolean(firstEmptySlot(getGrid())),
       place: (f) => fill(...firstEmptySlot(getGrid()), f),
     });
+  mountStopMotion(panel, {
+    notify,
+    use: (f) => {
+      const slot = firstEmptySlot(getGrid());
+      if (!slot) return notify('Every slot is full. Add a column or clear a slot first.');
+      return fill(...slot, f);
+    },
+  });
   const spatialHost = el('div', 'clip-spatial-host');
   panel.insertBefore(spatialHost, inspector);
   const spatial = mountSpatialMix(spatialHost, {

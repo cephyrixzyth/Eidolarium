@@ -16,6 +16,12 @@ test('frame URLs carry the kind, escape the sender and clamp the cursor', () => 
   assert.equal(shareFrameUrl('syphon', 'A', -1), '/api/share-in/frame?kind=syphon&source=A&after=0');
 });
 
+test('OMT sources from the network use the same picker', async () => {
+  assert.equal(shareLabel('omt:STUDIO (Cam)'), 'OMT: STUDIO (Cam)');
+  assert.equal(shareFrameUrl('omt', 'A', 2, true), '/api/share-in/frame?kind=omt&source=A&after=2&yuv=1');
+  assert.deepEqual(await listShareSources(async () => Response.json({ omt: { sources: ['STUDIO (Cam)'] } })), ['omt:STUDIO (Cam)']);
+});
+
 test('listShareSources returns picker values and is empty without the launcher', async () => {
   assert.deepEqual(await listShareSources(async () => new Response('', { status: 404 })), []);
   assert.deepEqual(

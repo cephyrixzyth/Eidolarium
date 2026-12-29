@@ -14,9 +14,9 @@ Eidolarium is a browser studio for audio-reactive visuals, live cue lists and pr
 - **Performance.** Cue lists with timing, transitions, nested timelines, video montages and undo, A/B decks with a preview monitor, macros and snapshots, audio-following LFOs, master effects, lyrics, an XY pad and a phone remote. **Show preflight** checks outputs, render health, cue timing and the tempo source before a show and reopens closed outputs.
 - **Together.** With sign-in on, share saved shows, edit one at the same time and write shaders together. A shared library passes looks and shows on, by link or through the [community library](library/README.md). See [`docs/together.md`](docs/together.md).
 - **Projection.** Output windows with projection mapping, a calibration grid and undo.
-- **Inputs.** Microphone, Windows computer audio, browser-tab audio, an Audiotheca feed, NDI video and audio, Spout (Windows) and Syphon (macOS) video, cameras with person segmentation, chroma key and body control.
+- **Inputs.** Microphone, Windows computer audio, browser-tab audio, an Audiotheca feed, NDI and OMT video and audio, Spout (Windows) and Syphon (macOS) video, cameras with person segmentation, chroma key and body control.
 - **Sync and control.** Ableton Link (follow a session with nothing extra installed), Pioneer Pro DJ Link, LTC and MTC timecode, MIDI, gamepads, OSC in and out, and an MCP server so AI assistants can run a show.
-- **Outputs.** NDI, Spout and Syphon video out, DMX pixel strips over Art-Net or sACN, PJ-Link and maker-specific projector control, Philips Hue, Nanoleaf, LIFX, Govee, and A/V recording.
+- **Outputs.** NDI, OMT, Spout and Syphon video out, DMX pixel strips over Art-Net or sACN, PJ-Link and maker-specific projector control, Philips Hue, Nanoleaf, LIFX, Govee, and A/V recording.
 - **VR and AR.** Run cues and looks from a WebXR panel with controllers or hands, place it in your room, and drag projection corners on the real wall (early: tried in an emulated headset only).
 
 ## Getting started

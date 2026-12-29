@@ -39,6 +39,8 @@ Choose **Live camera**, then **Enable camera**. The browser requests video acces
 
 Camera permission belongs to this browser session and device. Run the studio on localhost or HTTPS. If the operating system or browser denies the request, the editor displays the access error. Live shows can use the device as an input. For a repeatable offline export, use a saved clip or disable the camera layer. [Browser camera capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 
+**Stop motion and time-lapse**, under the camera's buttons, takes pictures from it one by one or at a steady pace, and makes a clip of them that then plays in this layer. [How it works](performing.md#clip-layers)
+
 ## 360, fisheye and letterboxed sources
 
 **360 and fisheye** tells the layer how the picture was taken: a 2:1 panorama, a 180° fisheye or a domemaster. The layer then shows a flat view into it. Pan, tilt, roll and angle of view can be animated or bound like the other media controls.

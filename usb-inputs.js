@@ -2,6 +2,8 @@
 // boards (Web Serial) and controllers that are no keyboard, mouse or standard
 // gamepad (WebHID). Every one of them becomes a named value from 0 to 1.
 
+import { knownDevice } from './hid-devices.js';
+
 export const USB_KEY = 'eidolarium.usb-inputs.v1';
 export const BOARD_KINDS = [
   ['firmata', 'Arduino with StandardFirmata', 57600],
@@ -231,8 +233,9 @@ export function createUsbInputs({ serial = globalThis.navigator?.serial, hid = g
   async function openHid(device) {
     if (devices.has(device)) return;
     if (!device.opened) await device.open();
-    const reports = hidFields(device.collections);
-    let label = (device.productName || 'Controller').trim().slice(0, 24);
+    const reports = hidFields(device.collections),
+      known = knownDevice(device);
+    let label = known?.label || (device.productName || 'Controller').trim().slice(0, 24);
     if ([...devices.values()].some((d) => d.label === label)) label += ' ' + (devices.size + 1);
     const entry = { label, names: new Set(), held: new Map() };
     const got = (name, value) => {
@@ -241,8 +244,13 @@ export function createUsbInputs({ serial = globalThis.navigator?.serial, hid = g
       put(full, value);
     };
     entry.listen = (e) => {
+      const own = known?.read?.(e.reportId, e.data);
+      if (own) {
+        for (const [name, value] of own) got(name, value);
+        return;
+      }
       const { values: list, held } = readHid(reports.get(e.reportId), e.data);
-      for (const [name, value] of list) got(name, value);
+      for (const [name, value] of list) got(known?.rename?.(name) || name, value);
       const before = entry.held.get(e.reportId) || new Set();
       for (const k of before) if (!held.has(k)) got(k, 0);
       for (const k of held) got(k, 1);
@@ -251,6 +259,8 @@ export function createUsbInputs({ serial = globalThis.navigator?.serial, hid = g
     device.addEventListener('inputreport', entry.listen);
     devices.set(device, entry);
     onState();
+    // Without it the buttons may still answer, so a refusal is no reason to give up.
+    await known?.start?.().catch(() => {});
   }
   function dropHid(device) {
     const entry = devices.get(device);
@@ -263,8 +273,17 @@ export function createUsbInputs({ serial = globalThis.navigator?.serial, hid = g
   hid?.addEventListener?.('disconnect', (e) => dropHid(e.device));
   hid?.addEventListener?.('connect', (e) => void openHid(e.device).catch(() => {}));
 
+  let near = new Set();
   return {
     values,
+    /** Values the launcher hears from sensors on this computer: {name: 0..1}. */
+    outside(list) {
+      const names = new Set(Object.keys(list).slice(0, 64));
+      const gone = [...near].filter((n) => !names.has(n));
+      near = names;
+      if (gone.length) forget(gone);
+      for (const n of names) if (Number.isFinite(list[n])) put(n, clamp(list[n]));
+    },
     serialSupported: !!serial,
     hidSupported: !!hid,
     get board() {

@@ -281,7 +281,7 @@ export function createInput(player, onEnded) {
       await init();
       if (token !== request) return false;
       const [label, path, said] = {
-        ndi: ['NDI source ' + name, '/api/audio-in/frame?source=' + encodeURIComponent(name), 'NDI audio stopped.'],
+        ndi: [name.startsWith('omt:') ? 'OMT source ' + name.slice(4) : 'NDI source ' + name, '/api/audio-in/frame?source=' + encodeURIComponent(name), name.startsWith('omt:') ? 'OMT audio stopped.' : 'NDI audio stopped.'],
         link: ['the Link channel ' + name, '/api/link-audio/frame?source=' + encodeURIComponent(name), 'Link audio stopped.'],
         desktop: ['the Windows default output', '/api/desktop-audio/frame?source=default', 'Computer audio stopped.'],
       }[kind];

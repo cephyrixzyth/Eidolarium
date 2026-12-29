@@ -1015,6 +1015,40 @@ html.learning .learn-pending {
   gap: 8px 14px;
   align-items: center;
 }
+.takes fieldset {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.takes-view {
+  width: 320px;
+}
+.takes-plan {
+  color: var(--muted);
+}
+.takes-strip {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+  overflow-x: auto;
+}
+.takes-strip button {
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #000;
+  cursor: pointer;
+  overflow: hidden;
+}
+.takes-strip button:hover {
+  border-color: var(--danger, #f66);
+}
+.takes-strip img {
+  display: block;
+  height: 44px;
+}
 .loop-fields label {
   display: flex;
   gap: 6px;
