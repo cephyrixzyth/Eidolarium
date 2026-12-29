@@ -1,6 +1,7 @@
 // Settings panels for the control bridge: connection status and the phone
 // remote address, DMX light fixtures, and PJ-Link projectors.
 import { mountLedFiles } from './led-files-ui.js';
+import { mountLightSequences } from './light-sequence-ui.js';
 import { describeOsc } from './signal-monitor.js';
 import {
   FIXTURES_KEY,
@@ -283,7 +284,7 @@ export function lampFixtures(lamps) {
 }
 
 // ── Lights ───────────────────────────────────────────────────────────────
-export function mountLights(content, { settings, bridge, program, notify, getBeats = () => 0, getLevel = () => 0, download = () => {} }) {
+export function mountLights(content, { settings, bridge, program, notify, getBeats = () => 0, getLevel = () => 0, getMaster = () => 1, download = () => {} }) {
   let fixtures = sanitizeFixtures(read(FIXTURES_KEY, []));
   let colours = [],
     aims = [],
@@ -752,6 +753,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   }
 
   const sentUniverses = new Set();
+  const sequences = mountLightSequences(content, { notify, protocol: () => settings.get('dmx.protocol') });
   mountLedFiles(content, {
     program,
     download,
@@ -769,7 +771,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     const v = settings.values();
     const visible = content.isConnected && content.offsetParent !== null;
     if (visible) drawMap();
-    if ((!fixtures.length && !sentUniverses.size) || !program?.width) return;
+    if ((!fixtures.length && !sentUniverses.size && !sequences.playing) || !program?.width) return;
     sctx.drawImage(program, 0, 0, sampler.width, sampler.height);
     const pixels = sctx.getImageData(0, 0, sampler.width, sampler.height).data;
     colours = smoothColours(colours, sampleFixtures(fixtures, pixels, sampler.width, sampler.height), v['dmx.smoothing']);
@@ -790,9 +792,10 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
       }
     const network = v['dmx.enabled'] && bridge.available && bridge.lead && !sending;
     let universes = null;
-    if (network || usb.connected || (visible && monitor.open)) {
+    if (network || usb.connected || sequences.playing || (visible && monitor.open)) {
       if (!v['dmx.dither']) dither.clear();
       universes = buildUniverses(fixtures, shown, mapping ? 0 : v['dmx.master'], mapping ? mapping.index : identify, aims, { testList: mapping?.list || null, test: testMode, testMs: performance.now() - identifyFrom, dither: v['dmx.dither'] ? dither : null });
+      if (!mapping) sequences.mix(universes, performance.now(), v['dmx.master'] * getMaster());
       if (visible && monitor.open) monitor.draw(new Map(universes));
       if (usb.connected) usb.send(new Map(universes), fixtures, v['dmx.fps']);
     }
@@ -900,6 +903,8 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     get universes() {
       return [...buildUniverses(fixtures, []).keys()];
     },
+    /** A cue's order: the name of a light sequence, or off. Resolves to what is wrong, or ''. */
+    sequence: (order) => sequences.order(order),
     reload() {
       fixtures = sanitizeFixtures(read(FIXTURES_KEY, []));
       patterns.reload();

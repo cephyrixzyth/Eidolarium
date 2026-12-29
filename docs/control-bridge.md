@@ -333,6 +333,17 @@ Eidolarium sends colour taken from the program picture to DMX lights through an 
 
 **Patterns** run chases, waves, sparkles, fire, a level meter and more over the colours from the picture, in time with the tempo. Choose which lights they run on (all, strips, single lights or a **Group** you typed on the fixtures), how they spread, and how they mix with the picture. Across the lights, a curve, ring or grid is lit by where its pixels lie on the picture. **On** latches a pattern and **Hold** runs it while you press. With the flash limiter on, strobe and breathe patterns slow down by whole beats to stay within the allowed flashes per second.
 
+### Light sequence files
+
+**Light sequences** plays finished light shows made in a sequencing program such as xLights, saved as `.fseq` (versions 1 and 2, packed or not). Press **Load light sequences**, then **Play**. The levels go out with the protocol, address and master level of *Settings › Lights*, also when no light has been added.
+
+- **First universe** is where the file's first channel goes, and **Channels in each universe** how many follow before the next universe starts: 510 for controllers that take DDP or whole RGB pixels, 512 where the sequencing program fills every universe. Up to 128 universes are sent.
+- Where the sequence and the studio's own lights share a channel, the higher level counts, so the two mix. **Instead of the studio's own colours** gives the sequence those channels alone.
+- **Lights ahead of the sound** shifts the lights if they come late or early. The line below the fields names the song the file was made for: give the cue that song as its sound.
+- To start one with a cue, give the cue the message `sequence Jingle bells` (the name in the list), or `sequence Jingle bells 1:30` to start further on. `sequence off` stops it.
+
+Blackout, the master dimmer and fades of the studio dim it too, but the flash limiter does not look into the file. The files stay in this browser; they are not part of a saved show.
+
 ### USB interfaces and controllers
 
 **USB output** sends lights down a cable from Chrome or Edge, without the launcher or a network: USB DMX interfaces (Enttec Pro and DMXKing), Open DMX cables, and LED controllers that read Adalight or TPM2 (WLED, Arduino sketches). A DMX interface carries one universe; an LED controller gets all pixels from the first universe on. The panel says when the cable is too slow for the strip. *Arduino pins* sends channels 2 to 13 to the pins with the same numbers on a board with StandardFirmata: dimmed on 3, 5, 6, 9, 10 and 11, on or off on the others, for relays and single-colour LEDs behind a driver.
