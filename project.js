@@ -18,6 +18,7 @@ import { validatePrompter } from './prompter.js';
 import { validateCaptions } from './captions.js';
 import { validateChatRules } from './stream-chat.js';
 import { validateLivePaint } from './live-paint.js';
+import { validatePlay } from './play-model.js';
 import { validateOutputLists } from './output-lists.js';
 import { validateAiPictures } from './ai-pictures.js';
 import { validateCredits } from './media-credits.js';
@@ -150,6 +151,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
   const chatRules = validateChatRules(data.chatRules);
   const phoneLights = validatePhoneLights(data.phoneLights);
   const outputLists = validateOutputLists(data.outputLists);
+  const play = { ...validatePlay(data.play), armed: false };
   const livePaint = { ...validateLivePaint(data.livePaint), armed: false };
   const aiPictures = validateAiPictures(data.aiPictures);
   const mediaCredits = validateCredits(data.mediaCredits);
@@ -213,6 +215,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
     phoneLights,
     outputLists,
     livePaint,
+    play,
     mediaCredits,
     aiPictures,
     dataSources,

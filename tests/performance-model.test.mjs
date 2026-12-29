@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  SHAPES,
   TARGET,
   applyOffset,
   createFlashGuard,
@@ -19,7 +20,7 @@ import {
 import { defaults } from '../settings.js';
 
 test('every LFO shape stays within -1..1', () => {
-  for (const shape of ['sine', 'triangle', 'saw', 'ramp', 'square', 'random', 'smooth'])
+  for (const shape of SHAPES.map(([id]) => id).filter((id) => !isAudioShape(id)))
     for (let c = 0; c < 8; c += 0.037) {
       const v = lfoValue(shape, c);
       assert.ok(v >= -1 - 1e-9 && v <= 1 + 1e-9, shape + ' ' + c + ' ' + v);
@@ -167,7 +168,7 @@ test('LFO and macro presets are valid and apply cleanly', async () => {
   }
   for (const [id, , raw] of m.MACRO_PRESETS) {
     const p = m.macroPreset(id);
-    assert.ok(p.targets.length >= 1 && p.targets.length <= 2, id);
+    assert.ok(p.targets.length >= 1 && p.targets.length <= 4, id);
     assert.deepEqual(p.targets, raw.targets, id + ' targets are in range');
   }
   assert.equal(m.lfoPreset('nope'), null);
@@ -227,4 +228,39 @@ test('a wave goes on from where it is when its rate changes', () => {
     was = on;
   }
   assert.ok(flashes >= 18 && flashes <= 22, String(flashes));
+});
+
+test('up to 16 LFOs are kept, and never fewer than four', () => {
+  const lfo = { on: true, target: 'fx.zoom', shape: 'heart', sync: '0', rate: 1, depth: 0.5, phase: 0.25, run: 'note', by: 'lfo:2' };
+  const many = sanitizePerformance({ lfos: Array(40).fill(lfo) });
+  assert.equal(many.lfos.length, 16);
+  assert.deepEqual(many.lfos[15], lfo);
+  assert.equal(sanitizePerformance({ lfos: [lfo] }).lfos.length, 4);
+  // An old show's LFO reads as it was written.
+  const old = { on: true, target: 'control.hue', shape: 'sine', sync: '0', rate: 1, depth: 0.5 };
+  assert.deepEqual(sanitizePerformance({ lfos: [old] }).lfos[0], old);
+  const bad = sanitizePerformance({ lfos: [{ ...old, phase: 'x', run: 'never', by: 'nothing' }] }).lfos[0];
+  assert.deepEqual(bad, old);
+});
+
+test('an LFO can wait for a note, run once for it, and be shaped by another', () => {
+  const played = { notes: 0, struck: [], levels: [], play: {} },
+    once = { on: true, target: 'control.hue', shape: 'saw', sync: '0', rate: 1, depth: 1, run: 'once' },
+    at = (seconds, lfos = [once]) => modulation(lfos, seconds, 120, null, null, played).get('control.hue');
+  assert.equal(at(3.3), undefined, 'nothing has been played');
+  played.notes = 1;
+  const first = at(5.25),
+    later = at(5.75);
+  assert.ok(first < later, first + ' ' + later);
+  assert.equal(at(6.5), undefined, 'it ran once');
+  played.notes = 2;
+  assert.equal(at(7.25), first, 'and again from its start');
+  // Without its own shaping it is twice as strong as with an LFO that rests in the middle.
+  const free = { on: true, target: 'control.hue', shape: 'square', sync: '0', rate: 1, depth: 1 },
+    shaper = { ...free, on: false, shape: 'sine', rate: 1e-9 },
+    state = () => ({ notes: 0, struck: [], levels: [], play: {} });
+  modulation([free, shaper], 0.1, 120, null, null, Object.assign(played, state()));
+  const whole = modulation([free, shaper], 0.1, 120, null, null, played).get('control.hue'),
+    half = modulation([{ ...free, by: 'lfo:2' }, shaper], 0.1, 120, null, null, played).get('control.hue');
+  assert.ok(Math.abs(half - whole / 2) < 0.01, whole + ' ' + half);
 });

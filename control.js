@@ -119,6 +119,7 @@
   let previewTurn = 0;
   function render() {
     showPaint();
+    showPlay();
     $('show').textContent = state.show || '';
     $('scene').textContent = state.scene || '—';
     $('cue').textContent = state.cue || '';
@@ -272,8 +273,8 @@
     };
     img.onerror = () => (img.hidden = true);
     previewTimer = setInterval(() => {
-      // Painters get to see more of the picture.
-      if (document.hidden || (++previewTurn % 2 && $('paint-box').hidden)) return;
+      // Painters and players get to see more of the picture.
+      if (document.hidden || (++previewTurn % 2 && $('paint-box').hidden && $('play-box').hidden)) return;
       img.src = '/api/preview.jpg?' + authQuery() + '&t=' + Date.now();
     }, 300);
   }
@@ -552,14 +553,16 @@
   });
 
   function showUnderPad(img) {
-    if ($('paint-box').hidden || !img.naturalWidth) return;
-    const view = $('paint-view');
-    if (view.width !== img.naturalWidth || view.height !== img.naturalHeight) {
-      view.width = img.naturalWidth;
-      view.height = img.naturalHeight;
-      $('paint-pad').style.aspectRatio = view.width + ' / ' + view.height;
+    for (const pad of ['paint', 'play']) {
+      if ($(pad + '-box').hidden || !img.naturalWidth) continue;
+      const view = $(pad + '-view');
+      if (view.width !== img.naturalWidth || view.height !== img.naturalHeight) {
+        view.width = img.naturalWidth;
+        view.height = img.naturalHeight;
+        $(pad + '-pad').style.aspectRatio = view.width + ' / ' + view.height;
+      }
+      view.getContext('2d').drawImage(img, 0, 0);
     }
-    view.getContext('2d').drawImage(img, 0, 0);
   }
   // Paint pad: strokes go out about 25 times a second, a few points at a time.
   let paintColour = 0,
@@ -630,18 +633,18 @@
   }, 80);
   $('paint-on').addEventListener('change', (e) => send({ type: 'paint', on: e.target.checked }));
   $('paint-clear').addEventListener('click', () => send({ type: 'paint', clear: true }));
-  function paintLarge(on) {
-    $('paint-box').classList.toggle('large', on);
-    $('paint-large').setAttribute('aria-pressed', String(on));
-    $('paint-large').textContent = on ? 'Close' : 'Large pad';
+  function padLarge(pad, on) {
+    $(pad + '-box').classList.toggle('large', on);
+    $(pad + '-large').setAttribute('aria-pressed', String(on));
+    $(pad + '-large').textContent = on ? 'Close' : 'Large pad';
   }
-  $('paint-large').addEventListener('click', () => paintLarge(!$('paint-box').classList.contains('large')));
+  for (const pad of ['paint', 'play']) $(pad + '-large').addEventListener('click', () => padLarge(pad, !$(pad + '-box').classList.contains('large')));
   function showPaint() {
     const paint = state?.paint;
     if (!paint) return;
     if (document.activeElement !== $('paint-on') || $('paint-on').checked === paint.on) $('paint-on').checked = paint.on;
     $('paint-box').hidden = !paint.on;
-    if (!paint.on) paintLarge(false);
+    if (!paint.on) padLarge('paint', false);
     const key = paint.colours.join() + paintColour,
       host = $('paint-colours');
     if (host.dataset.key === key) return;
@@ -660,6 +663,126 @@
         return b;
       }),
     );
+  }
+
+  // Play by hand: where each finger is goes out about 30 times a second, with 1
+  // where it lands and 2 where it lifts. The studio lets go of a finger it has not
+  // heard of for 3 seconds, so a finger that rests says so once a second.
+  const playPad = $('play-pad'),
+    touches = $('play-touches'),
+    fingers = new Map(), // pointer -> { x, y, force, moved, sent }
+    playQueue = [];
+  let playSending = false,
+    playTimer = 0;
+  const four = (v) => Math.round(v * 1e4) / 1e4;
+  const fingerPoint = (id, f, what) => [id % 1e6 | 0, four(f.x), four(f.y), four(f.force), 0, what];
+  async function sendFingers() {
+    playTimer = 0;
+    if (playSending) return;
+    playSending = true;
+    try {
+      for (;;) {
+        const now = performance.now();
+        for (const [id, f] of fingers)
+          if (f.moved || now - f.sent > 1000) {
+            playQueue.push(fingerPoint(id, f, 0));
+            f.moved = false;
+            f.sent = now;
+          }
+        if (!playQueue.length) break;
+        await send({ type: 'play', points: playQueue.splice(0, 64) });
+      }
+    } finally {
+      playSending = false;
+    }
+  }
+  const sendSoon = () => (playTimer ||= setTimeout(sendFingers, 33));
+  setInterval(() => fingers.size && sendSoon(), 500);
+  function drawFingers() {
+    const r = playPad.getBoundingClientRect(),
+      ratio = Math.min(2, devicePixelRatio || 1);
+    touches.width = Math.round(r.width * ratio);
+    touches.height = Math.round(r.height * ratio);
+    const g = touches.getContext('2d');
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 2 * ratio;
+    for (const f of fingers.values()) {
+      g.beginPath();
+      g.arc(f.x * touches.width, f.y * touches.height, (18 + 22 * f.force) * ratio, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+  function finger(e) {
+    const r = playPad.getBoundingClientRect();
+    return { x: unit((e.clientX - r.left) / r.width), y: unit((e.clientY - r.top) / r.height), force: e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5, moved: false, sent: performance.now() };
+  }
+  function lift(id) {
+    const f = fingers.get(id);
+    if (!f) return;
+    fingers.delete(id);
+    playQueue.push(fingerPoint(id, f, 2));
+    sendSoon();
+    drawFingers();
+  }
+  playPad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    playPad.setPointerCapture(e.pointerId);
+    const f = finger(e);
+    fingers.set(e.pointerId, f);
+    playQueue.push(fingerPoint(e.pointerId, f, 1));
+    // A touch is felt at once; what follows can wait a moment.
+    sendFingers();
+    drawFingers();
+  });
+  playPad.addEventListener('pointermove', (e) => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    Object.assign(f, finger(e), { moved: true, sent: f.sent });
+    sendSoon();
+    drawFingers();
+  });
+  for (const type of ['pointerup', 'pointercancel']) playPad.addEventListener(type, (e) => lift(e.pointerId));
+  playPad.addEventListener('contextmenu', (e) => e.preventDefault());
+  $('play-on').addEventListener('change', (e) => send({ type: 'play', on: e.target.checked }));
+  $('play-clear').addEventListener('click', () => send({ type: 'play', clear: true }));
+  $('play-record').addEventListener('click', () => send({ type: 'play', record: !state.play?.recording }));
+  $('play-hold').addEventListener('click', () => send({ type: 'play', hold: !state.play?.held }));
+  $('play-instrument').addEventListener('change', (e) => e.target.value && send({ type: 'play', instrument: Number(e.target.value) }));
+  const PLAY_SLIDERS = { length: 'Length', size: 'Size', count: 'How many', spread: 'Reach', speed: 'Speed', wobble: 'Wobble', hue: 'Colour', copies: 'Copies', driftX: 'Scroll', zoom: 'Pull in, push out', twist: 'Twist' };
+  for (const [key, name] of Object.entries(PLAY_SLIDERS)) {
+    const label = document.createElement('label'),
+      input = document.createElement('input');
+    Object.assign(input, { type: 'range', min: 0, max: 1, step: 0.01 });
+    input.dataset.play = 'play.' + key;
+    label.append(name, input);
+    fader(input, (value) => send({ type: 'set', target: 'play.' + key, value, normalized: true }));
+    $('play-sliders').append(label);
+  }
+  function showPlay() {
+    const now = state?.play;
+    if (!now) return;
+    $('play-on').checked = now.on;
+    $('play-box').hidden = !now.on;
+    if (!now.on) {
+      padLarge('play', false);
+      for (const id of [...fingers.keys()]) lift(id);
+    }
+    $('play-record').setAttribute('aria-pressed', String(now.recording));
+    $('play-record').textContent = now.recording ? 'Close the loop' : 'Record a loop';
+    $('play-hold').setAttribute('aria-pressed', String(now.held));
+    const pick = $('play-instrument'),
+      key = now.instruments.join('\n');
+    if (pick.dataset.key !== key) {
+      pick.dataset.key = key;
+      pick.replaceChildren(new Option('Your own settings', ''), ...now.instruments.map((name, i) => new Option(name, i)));
+    }
+    if (document.activeElement !== pick) pick.value = now.instrument >= 0 ? now.instrument : '';
+    for (const input of $('play-sliders').querySelectorAll('input')) {
+      const v = state.controls?.[input.dataset.play];
+      if (dragging.has(input) || typeof v !== 'number') continue;
+      input.value = v;
+      paint(input);
+    }
   }
 
   // Mapping nudge: each tap moves a corner by the chosen step, held taps repeat.

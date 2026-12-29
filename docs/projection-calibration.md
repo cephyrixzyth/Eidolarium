@@ -24,7 +24,7 @@ Preview, local projector windows and network receivers use the same triangular m
 
 Resolume’s output transformation documentation describes four-corner perspective, point-grid warping, masks and color correction for intensity matching. Its edge-blending guide explains the physical alignment and source-region overlap that precede feathering. [Output transformation](https://resolume.com/support/en/output-transformation) · [Edge blending](https://resolume.com/support/en/edge-blending)
 
-Isadora’s shipped IzzyMap Editor has independent horizontal and vertical grid divisions. Eidolarium exposes each axis as a node count so an operator can match the mesh density to the surface. [Local inspection](local-reference-lab.md) · [IzzyMap](https://support.troikatronix.com/support/solutions/articles/13000014931-getting-started-with-projection-mapping-in-isadora)
+Isadora’s shipped IzzyMap Editor has independent horizontal and vertical grid divisions. Eidolarium exposes each axis as a node count so an operator can match the mesh density to the surface. [IzzyMap](https://support.troikatronix.com/support/solutions/articles/13000014931-getting-started-with-projection-mapping-in-isadora)
 
 
 ## Walls of screens
