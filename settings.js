@@ -9,6 +9,7 @@ import { accentWarning } from './contrast.js';
 import { DEFAULT_THEME, THEMES } from './themes.js';
 import { XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { WEIGHTINGS } from './audio-weighting.js';
+import { AUTO_LEVELS } from './auto-level.js';
 import { PRIORITY_OPTIONS } from './control-priority.js';
 import { CLICK_PANS } from './metronome.js';
 import { PICTURE_SIZES } from './picture-sizes.js';
@@ -277,6 +278,8 @@ export const SECTIONS = [
     title: 'Audio response',
     description: 'Shapes how strongly the live input drives the visuals.',
     items: [
+      { key: 'audio.auto', label: 'Settle the levels', type: 'select', default: 'off', options: AUTO_LEVELS,
+        help: 'Learns each song in a few seconds, so nobody has to follow the sensitivity by hand. The sensitivity and weights below still count on top.' },
       { key: 'audio.gain', label: 'Input sensitivity', type: 'range', min: 0, max: 4, step: 0.05, default: 1, unit: '×' },
       { key: 'audio.gate', label: 'Noise gate', type: 'range', min: 0, max: 0.5, step: 0.01, default: 0, unit: '%',
         help: 'Ignore levels below this, so room noise does not move the picture.' },
