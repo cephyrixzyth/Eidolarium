@@ -68,5 +68,5 @@ test('the two overlays are kept, and the settings reach the launcher', () => {
   }
   assert.equal(validateOverlays([{ ...defaultOverlay('wall'), layout: 'pile' }])[0].layout, 'grid');
   const { guests } = bridgeConfig(createSettings({ storage: null }).values());
-  assert.deepEqual(guests, { enabled: false, port: 4866, title: '', photos: true, messages: true, songs: false, cheer: false, lights: false, perAddress: 10 });
+  assert.deepEqual(guests, { enabled: false, port: 4866, title: '', photos: true, messages: true, songs: false, cheer: false, lights: false, captions: false, perAddress: 10 });
 });

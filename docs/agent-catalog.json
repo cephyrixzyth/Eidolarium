@@ -137,6 +137,11 @@
    "osc": "/eidolarium/action/textClear"
   },
   {
+   "id": "prompter",
+   "label": "Start or stop the teleprompter",
+   "osc": "/eidolarium/action/prompter"
+  },
+  {
    "id": "logoHit",
    "label": "Throw the logo on for a moment",
    "osc": "/eidolarium/action/logoHit"
@@ -2316,6 +2321,97 @@
    "default": false
   },
   {
+   "key": "text.moves",
+   "section": "Text and lyrics overlay",
+   "label": "Words move",
+   "type": "select",
+   "options": [
+    [
+     "none",
+     "None"
+    ],
+    [
+     "pop",
+     "Pop up"
+    ],
+    [
+     "jump",
+     "Jump on the beat"
+    ],
+    [
+     "drop",
+     "Drop from above"
+    ],
+    [
+     "rise",
+     "Rise from below"
+    ],
+    [
+     "swing",
+     "Swing in"
+    ],
+    [
+     "stretch",
+     "Stretch"
+    ],
+    [
+     "type",
+     "Letter by letter"
+    ],
+    [
+     "wave",
+     "Wave through the letters"
+    ],
+    [
+     "shake",
+     "Shake with the loudness"
+    ],
+    [
+     "fill",
+     "Fill with colour"
+    ],
+    [
+     "neon",
+     "Flicker on like neon"
+    ],
+    [
+     "glitch",
+     "Glitch"
+    ],
+    [
+     "break",
+     "Fly together and break apart"
+    ],
+    [
+     "scatter",
+     "Anywhere on the picture"
+    ],
+    [
+     "single",
+     "One word at a time"
+    ]
+   ],
+   "default": "none",
+   "help": "Each word arrives as it is sung when Light up word by word is on, and on the beat otherwise."
+  },
+  {
+   "key": "text.movesAmount",
+   "section": "Text and lyrics overlay",
+   "label": "How far they move",
+   "type": "range",
+   "min": 0.1,
+   "max": 2,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "text.accent",
+   "section": "Text and lyrics overlay",
+   "label": "Colour of the newest word",
+   "type": "color",
+   "default": "#ffd54f"
+  },
+  {
    "key": "text.fade",
    "section": "Text and lyrics overlay",
    "label": "Fade in and out",
@@ -2324,6 +2420,28 @@
    "max": 5,
    "unit": "s",
    "default": 0.3
+  },
+  {
+   "key": "audio.auto",
+   "section": "Audio response",
+   "label": "Settle the levels",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "By hand"
+    ],
+    [
+     "even",
+     "Quiet songs as strong as loud ones"
+    ],
+    [
+     "full",
+     "The same, and more movement in songs that stay loud"
+    ]
+   ],
+   "default": "off",
+   "help": "Learns each song in a few seconds, so nobody has to follow the sensitivity by hand. The sensitivity and weights below still count on top."
   },
   {
    "key": "audio.gain",
@@ -2430,6 +2548,39 @@
    "unit": "ms",
    "default": 0,
    "help": "For a sound system heard later than the picture is seen (delay towers, a long wireless chain, a stream): visuals react this much later."
+  },
+  {
+   "key": "split.how",
+   "section": "Audio response",
+   "label": "Split a track into parts",
+   "type": "select",
+   "options": [
+    [
+     "quick",
+     "Quick and rough, in this browser"
+    ],
+    [
+     "4",
+     "Demucs: drums, bass, voice, rest"
+    ],
+    [
+     "6",
+     "Demucs: guitar and piano too"
+    ],
+    [
+     "fine",
+     "Demucs: finest, four times as slow"
+    ]
+   ],
+   "default": "quick",
+   "help": "For a local audio file. Demucs has to be installed on the computer that runs Eidolarium."
+  },
+  {
+   "key": "split.every",
+   "section": "Audio response",
+   "label": "Split every track by itself",
+   "type": "bool",
+   "default": false
   },
   {
    "key": "audio.fftSize",
@@ -4051,6 +4202,182 @@
    "help": "Stay under two thirds of what your line can upload."
   },
   {
+   "key": "tall.on",
+   "section": "Second picture for phones",
+   "label": "Make a second picture",
+   "type": "bool",
+   "default": false,
+   "help": "Takes a little of the graphics card all the time."
+  },
+  {
+   "key": "tall.shape",
+   "section": "Second picture for phones",
+   "label": "Shape",
+   "type": "select",
+   "options": [
+    [
+     "9:16",
+     "Upright 9:16 (Reels, Shorts, TikTok)"
+    ],
+    [
+     "4:5",
+     "Upright 4:5 (feed posts)"
+    ],
+    [
+     "1:1",
+     "Square"
+    ],
+    [
+     "16:9",
+     "Wide 16:9"
+    ]
+   ],
+   "default": "9:16"
+  },
+  {
+   "key": "tall.size",
+   "section": "Second picture for phones",
+   "label": "Longer side",
+   "type": "select",
+   "options": [
+    [
+     "1280",
+     "1280"
+    ],
+    [
+     "1920",
+     "1920"
+    ],
+    [
+     "2560",
+     "2560"
+    ],
+    [
+     "3840",
+     "3840"
+    ]
+   ],
+   "default": "1920"
+  },
+  {
+   "key": "tall.framing",
+   "section": "Second picture for phones",
+   "label": "Framing",
+   "type": "select",
+   "options": [
+    [
+     "crop",
+     "Cut a part out of the picture"
+    ],
+    [
+     "blur",
+     "Whole picture over a blurred copy"
+    ],
+    [
+     "stack",
+     "Left half above the right half"
+    ]
+   ],
+   "default": "crop"
+  },
+  {
+   "key": "tall.follow",
+   "section": "Second picture for phones",
+   "label": "Follow what moves",
+   "type": "bool",
+   "default": false,
+   "help": "The cut glides to the busiest part of the picture. Left to right then takes no effect."
+  },
+  {
+   "key": "tall.x",
+   "section": "Second picture for phones",
+   "label": "Left to right",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.5
+  },
+  {
+   "key": "tall.y",
+   "section": "Second picture for phones",
+   "label": "Top to bottom",
+   "type": "range",
+   "min": 0,
+   "max": 1,
+   "unit": "%",
+   "default": 0.5
+  },
+  {
+   "key": "tall.zoom",
+   "section": "Second picture for phones",
+   "label": "Closer",
+   "type": "range",
+   "min": 1,
+   "max": 4,
+   "unit": "×",
+   "default": 1
+  },
+  {
+   "key": "tall.text",
+   "section": "Second picture for phones",
+   "label": "Text and overlays",
+   "type": "select",
+   "options": [
+    [
+     "own",
+     "Laid out again for this shape"
+    ],
+    [
+     "wide",
+     "Cut out with the picture"
+    ],
+    [
+     "none",
+     "Leave them out"
+    ]
+   ],
+   "default": "own"
+  },
+  {
+   "key": "tall.kind",
+   "section": "Second picture for phones",
+   "label": "Stream it over",
+   "type": "select",
+   "options": [
+    [
+     "rtmp",
+     "RTMP"
+    ],
+    [
+     "srt",
+     "SRT"
+    ],
+    [
+     "whip",
+     "WHIP (WebRTC, under a second late)"
+    ]
+   ],
+   "default": "rtmp"
+  },
+  {
+   "key": "tall.url",
+   "section": "Second picture for phones",
+   "label": "Its server address",
+   "type": "text",
+   "max": 1000,
+   "default": ""
+  },
+  {
+   "key": "tall.key",
+   "section": "Second picture for phones",
+   "label": "Its stream key",
+   "type": "text",
+   "max": 500,
+   "default": "",
+   "help": "Kept in this browser, never in the show file. Frame rate and quality are those of Live streaming."
+  },
+  {
    "key": "gamepad.enabled",
    "section": "Gamepad",
    "label": "Use a connected gamepad",
@@ -4205,6 +4532,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -4388,6 +4719,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -4567,6 +4902,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -4750,6 +5089,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -4929,6 +5272,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -5112,6 +5459,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -5291,6 +5642,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -5474,6 +5829,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -5653,6 +6012,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -5836,6 +6199,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -6015,6 +6382,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -6198,6 +6569,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -6377,6 +6752,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -6560,6 +6939,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -6741,6 +7124,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -6920,6 +7307,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -7379,6 +7770,36 @@
    "help": "IP addresses separated by commas; 192.168.1.0/24 is a whole network. This computer is always allowed. Blank takes OSC from anybody on the network."
   },
   {
+   "key": "bridge.liveScenes",
+   "section": "Remote control and OSC",
+   "label": "A scene that starts in Ableton Live takes",
+   "type": "select",
+   "options": [
+    [
+     "both",
+     "The cue with the same name, or else the same number"
+    ],
+    [
+     "name",
+     "The cue with the same name"
+    ],
+    [
+     "number",
+     "The cue with the same number"
+    ],
+    [
+     "column",
+     "The clip column with the same number"
+    ],
+    [
+     "off",
+     "Nothing"
+    ]
+   ],
+   "default": "both",
+   "help": "Needs the script from the ableton folder in Live, and Listen for OSC. It happens on the beat on which Live starts the scene."
+  },
+  {
    "key": "bridge.oscOutHost",
    "section": "Remote control and OSC",
    "label": "Send OSC feedback to",
@@ -7548,6 +7969,14 @@
    "help": "Their screens then light up together, in the colours and the look chosen in Audience on the Live stage."
   },
   {
+   "key": "guests.captions",
+   "section": "Guest page",
+   "label": "Guests may read the captions on their phone",
+   "type": "bool",
+   "default": false,
+   "help": "In large print, and in the languages chosen under Captions on the Live stage."
+  },
+  {
    "key": "guests.perAddress",
    "section": "Guest page",
    "label": "Votes from one network address",
@@ -7565,6 +7994,106 @@
    "min": 1024,
    "max": 65535,
    "default": 4866
+  },
+  {
+   "key": "speech.lang",
+   "section": "Speech recognition",
+   "label": "Language spoken",
+   "type": "text",
+   "max": 12,
+   "default": "",
+   "help": "Empty takes the language of the browser."
+  },
+  {
+   "key": "speech.local",
+   "section": "Speech recognition",
+   "label": "Recognise on this computer",
+   "type": "bool",
+   "default": false,
+   "help": "The sound is not sent to Google or Microsoft. The browser fetches the language once, which needs the internet. Not every language is available."
+  },
+  {
+   "key": "chat.enabled",
+   "section": "Stream chat",
+   "label": "Read the chat",
+   "type": "bool",
+   "default": false,
+   "help": "The computer that runs Eidolarium connects to Twitch or YouTube while this is on."
+  },
+  {
+   "key": "chat.twitch",
+   "section": "Stream chat",
+   "label": "Twitch channel",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "The name or the address of the channel. No sign-in is needed."
+  },
+  {
+   "key": "chat.youtube",
+   "section": "Stream chat",
+   "label": "YouTube stream",
+   "type": "text",
+   "max": 300,
+   "default": "",
+   "help": "The address of the live stream. Every stream has a new one."
+  },
+  {
+   "key": "chat.youtubeKey",
+   "section": "Stream chat",
+   "label": "YouTube API key",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "A free key from the Google Cloud console with YouTube Data API v3 turned on. Kept in this browser, never in the show file."
+  },
+  {
+   "key": "chat.youtubeEvery",
+   "section": "Stream chat",
+   "label": "Ask YouTube every",
+   "type": "number",
+   "min": 2,
+   "max": 120,
+   "unit": "s",
+   "default": 8,
+   "help": "A key has an allowance for each day. Ask less often when a long stream uses it up."
+  },
+  {
+   "key": "chat.vote",
+   "section": "Stream chat",
+   "label": "The chat may vote",
+   "type": "bool",
+   "default": true,
+   "help": "People write the number of a choice, such as 2, or its name. Votes count together with those from the guest page."
+  },
+  {
+   "key": "chat.say",
+   "section": "Stream chat",
+   "label": "Messages with !say",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Leave them in the chat"
+    ],
+    [
+     "ask",
+     "Wait for you in Audience"
+    ],
+    [
+     "show",
+     "Go straight to the picture"
+    ]
+   ],
+   "default": "ask",
+   "help": "They appear in the overlay Photos and messages of guests."
+  },
+  {
+   "key": "chat.songs",
+   "section": "Stream chat",
+   "label": "Song wishes with !song",
+   "type": "bool",
+   "default": false
   },
   {
    "key": "ai.control",
@@ -8763,6 +9292,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",

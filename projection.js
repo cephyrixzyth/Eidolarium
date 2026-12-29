@@ -18,9 +18,11 @@ import { drawSurfaces } from './surface-gl.js';
 import { drawModel } from './model-gl.js';
 import { mountModel } from './model-ui.js';
 import { mountSurfaces } from './surfaces-ui.js';
-import { mountOutputTools, mountSourceView } from './output-tools.js';
+import { mountOutputTools, mountSourceView, save } from './output-tools.js';
 import { mountAutoCalibration } from './auto-calibrate.js';
 import { createClipboard, pickWarp, validWarp } from './clipboard.js';
+import { cleanWall } from './led-wall.js';
+import { mountLedWall } from './led-wall-ui.js';
 import { mappingTargets, movedPoint, tracedSurface } from './mapping-points.js';
 const clipboard = createClipboard();
 const LAYOUTS = [
@@ -78,18 +80,31 @@ function layoutShape(layoutId, custom) {
   return { columns: layout[2], rows: layout[3], count: layout[2] * layout[3] };
 }
 
-export function layoutConfig(layoutId = 'solo', overlap = 0.12, custom) {
+// A wall of screens with frames between their pictures, in millimetres:
+// { width, height } of one picture and the gap { across, down } to the next.
+export function validFrames(f) {
+  if (f == null) return null;
+  if (!within(f.width, 10, 20000) || !within(f.height, 10, 20000) || !within(f.across, 0, 2000) || !within(f.down, 0, 2000))
+    throw new Error('Enter the size of one picture and the gaps between screens in millimetres.');
+  return f.across || f.down ? { width: f.width, height: f.height, across: f.across, down: f.down } : null;
+}
+export function layoutConfig(layoutId = 'solo', overlap = 0.12, custom, frames) {
   if (!within(overlap, 0, 0.4)) throw new Error('Invalid projector overlap.');
   const shape = layoutShape(layoutId, custom),
     { columns: cols, rows, count } = shape;
-  const w = 1 / (cols - (cols - 1) * overlap),
-    h = 1 / (rows - (rows - 1) * overlap);
+  // The picture goes on behind the frames, so lines stay straight across them.
+  const room = validFrames(frames),
+    stepX = room ? 1 + room.across / room.width : 1 - overlap,
+    stepY = room ? 1 + room.down / room.height : 1 - overlap;
+  if (room) overlap = 0;
+  const w = 1 / (1 + (cols - 1) * stepX),
+    h = 1 / (1 + (rows - 1) * stepY);
   const outputs = Array.from({ length: count }, (_, i) => {
     const col = i % cols,
       row = Math.floor(i / cols);
     return {
       ...extras(),
-      crop: [col * w * (1 - overlap), row * h * (1 - overlap), w, h],
+      crop: [col * w * stepX, row * h * stepY, w, h],
       corners: fullQuad(),
       feather: {
         left: col ? overlap : 0,
@@ -103,6 +118,7 @@ export function layoutConfig(layoutId = 'solo', overlap = 0.12, custom) {
     version: 1,
     layout: layoutId,
     ...(layoutId === 'custom' ? { custom: shape } : {}),
+    ...(room ? { frames: room } : {}),
     overlap,
     selected: 0,
     grid: false,
@@ -135,6 +151,8 @@ export function validateProjection(config) {
     !within(config.selected, 0, config.outputs.length - 1)
   )
     throw new Error('Invalid projection layout.');
+  const frames = validFrames(config.frames),
+    wall = config.wall ? cleanWall(config.wall) : null;
   const outputs = config.outputs.map((o, i) => {
     if (
       !o ||
@@ -155,6 +173,8 @@ export function validateProjection(config) {
     version: 1,
     layout: config.layout,
     ...(config.layout === 'custom' ? { custom: shape } : {}),
+    ...(frames ? { frames } : {}),
+    ...(wall ? { wall } : {}),
     overlap: config.overlap,
     selected: config.selected,
     grid: config.grid,
@@ -498,6 +518,13 @@ function markup() {
     <label>Outputs<select data-role="custom-count"></select></label></div>
     <label>Tile overlap %<input data-role="overlap" type="number" min="0" max="40" step="0.1"></label>
     <button type="button" data-act="layout">Apply layout</button></div>
+    <details class="mp-frames" data-role="frames"><summary>Room for the frames between screens</summary>
+    <p>For a wall of screens. The picture goes on behind the frames, so lines stay straight across them. Leave the gaps at 0 for projectors.</p>
+    <div class="mp-custom-fields"><label>Picture width, mm<input type="number" data-frame="width" min="10" max="20000" step="any" value="1209.6"></label>
+    <label>Picture height, mm<input type="number" data-frame="height" min="10" max="20000" step="any" value="680.4"></label>
+    <label>Gap across, mm<input type="number" data-frame="across" min="0" max="2000" step="any" value="0"></label>
+    <label>Gap down, mm<input type="number" data-frame="down" min="0" max="2000" step="any" value="0"></label></div>
+    <p data-role="frames-note" aria-live="polite"></p></details>
     <div class="mp-custom-plan" data-role="custom-plan" hidden><div class="mp-custom-tiles" data-role="custom-tiles" aria-hidden="true"></div>
     <p data-role="custom-hint" aria-live="polite"></p></div></div>
     <section class="mp-panel mp-routing" aria-label="Output routing"><div class="mp-heading">
@@ -707,6 +734,36 @@ export function createProjection({
       renderFrame();
     },
   });
+  const ledHost = document.createElement('div');
+  root.querySelector('.mp-routing').after(ledHost);
+  const ledWall = mountLedWall(ledHost, {
+    getWall: () => conf.wall,
+    setWall(wall) {
+      conf.wall = wall;
+      changed();
+    },
+    outputs: () => ({ selected: conf.selected, count: conf.outputs.length }),
+    windowSize,
+    putStrips(first, lists) {
+      const next = serialize();
+      lists.forEach((surfaces, i) => {
+        const o = next.outputs[first + i];
+        Object.assign(o, { corners: fullQuad(), feather: { left: 0, right: 0, top: 0, bottom: 0 }, mesh: null, masks: [], surfaces });
+        delete o.model;
+        delete o.surfacesOver;
+        delete o.surfaceGroups;
+      });
+      restore(next);
+      changed();
+    },
+    show(canvas) {
+      overrides.clear();
+      if (canvas) overrides.set(conf.selected, canvas);
+      renderFrame();
+    },
+    onStatus,
+    save,
+  });
   const modelPanel = mountModel(root, stage, {
     output,
     changed,
@@ -850,7 +907,28 @@ export function createProjection({
     countField.value = String(chosen);
     showCustomPlan();
   }
+  const frameFields = [...root.querySelectorAll('[data-frame]')];
+  const frameValues = () => Object.fromEntries(frameFields.map((f) => [f.dataset.frame, f.valueAsNumber]));
+  function noteFrames() {
+    const { width, height, across, down } = frameValues();
+    let text = '';
+    try {
+      const { columns, rows } = layoutShape(role('layout').value, role('layout').value === 'custom' ? customInputs() : undefined);
+      if (across || down) {
+        const ratio = (columns * width + (columns - 1) * across) / (rows * height + (rows - 1) * down);
+        text = 'The whole wall is ' + ratio.toFixed(3) + ' : 1. A program of that shape, such as ' + Math.round(1080 * ratio) + ' × 1080, keeps circles round. Tile overlap does not apply.';
+      }
+    } catch {
+      /* The fields are half filled in. */
+    }
+    role('frames-note').textContent = text;
+  }
+  frameFields.forEach((f) => (f.oninput = noteFrames));
   function syncLayoutForm() {
+    if (conf.frames) {
+      for (const f of frameFields) f.value = conf.frames[f.dataset.frame];
+      role('frames').open = true;
+    } else for (const f of frameFields) if (['across', 'down'].includes(f.dataset.frame)) f.value = 0;
     role('layout').value = conf.layout;
     role('overlap').value = percent(conf.overlap);
     const shape = layoutShape(conf.layout, conf.custom);
@@ -858,6 +936,7 @@ export function createProjection({
     rowsField.value = shape.rows;
     countField.replaceChildren(new Option(String(shape.count), String(shape.count)));
     refreshCustom(shape.count);
+    noteFrames();
   }
   role('layout').onchange = () => refreshCustom();
   columnsField.oninput = rowsField.oninput = () => refreshCustom();
@@ -974,6 +1053,7 @@ export function createProjection({
     selectedCorner = 0;
     syncLayoutForm();
     syncForm();
+    ledWall.sync();
     return serialize();
   }
   function openSelected() {
@@ -1066,12 +1146,20 @@ export function createProjection({
         overlap.reportValidity();
         return;
       }
+      const badFrame = frameFields.find((f) => f.value === '' || !f.checkValidity());
+      if (badFrame) {
+        role('frames').open = true;
+        badFrame.reportValidity();
+        return;
+      }
       const id = role('layout').value;
       const next = layoutConfig(
         id,
         Number(overlap.value) / 100,
         id === 'custom' ? customInputs() : undefined,
+        frameValues(),
       );
+      if (conf.wall) next.wall = conf.wall;
       next.grid = conf.grid;
       next.selected = Math.min(conf.selected, next.outputs.length - 1);
       next.outputs.forEach((out, i) => {
@@ -1281,5 +1369,5 @@ export function createProjection({
   function stageNow() {
     return { beat: beat(), pictureOf: media ? (s) => media.pictureOf(s) : undefined, tracked: surfaces.tracked, viewer: surfaces.viewer };
   }
-  return { renderFrame, stage: stageNow, serialize, restore, getSummary: summary, sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, addTraced, commitPoints: changed, selectOutput, setRaster, sending, dispose };
+  return { renderFrame, stage: stageNow, serialize, restore, getSummary: summary, outputs: () => conf.outputs.map((o, i) => ({ name: outputName(i), crop: o.crop })), sourceRegion: (index = conf.selected) => conf.outputs[index]?.crop || null, openSelected, openOutput, setGrid, nudgeCorner, mappingView, movePoint, addTraced, commitPoints: changed, selectOutput, setRaster, sending, dispose };
 }

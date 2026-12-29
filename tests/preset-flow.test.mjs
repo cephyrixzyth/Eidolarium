@@ -5,7 +5,8 @@ import { buildPresetModel, presetId } from '../preset-recipe.js';
 import { prepareArtwork } from '../artwork.js';
 import { FLOW_INPUTS } from '../preset-flow-shaders.js';
 
-const flow = BANKS.filter((b) => b.section === 'flow');
+// The sixth, Living liquid, has an engine of its own (fluid-lab.test.mjs).
+const flow = BANKS.filter((b) => b.section === 'flow' && b.slug !== 'living-liquid');
 const header = (source) => JSON.parse(/^\/\*([\s\S]*?)\*\//.exec(source)[1]);
 
 test('Flow & form adds five collections with their own shader programs', async () => {
@@ -73,5 +74,5 @@ test('adding Flow & form leaves every published preset ID in place', () => {
   assert.equal(findPreset('factory-v1-iris-machines-001').bank, 'iris-machines');
   assert.equal(findPreset('factory-v1-spectral-traverse-128').bank, 'spectral-traverse');
   assert.equal(findPreset('factory-v1-ink-currents-001').name, 'Copper Twin vortices · Drift');
-  assert.equal(PRESETS.filter((p) => p.section === 'flow').length, 640);
+  assert.equal(PRESETS.filter((p) => p.section === 'flow' && p.bank !== 'living-liquid').length, 640);
 });

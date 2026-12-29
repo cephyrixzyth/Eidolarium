@@ -44,7 +44,7 @@ export function drawGuides(ctx, w, h, kind) {
   }
 }
 
-function save(blob, name) {
+export function save(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;

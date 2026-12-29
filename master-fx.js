@@ -4,6 +4,7 @@
 // an optional text or lyrics overlay drawn on top.
 
 import { stageContext } from './fine-colour.js';
+import { arrivals, drawMovingWords, isWordMove } from './word-moves.js';
 const VERTEX = `#version 300 es
 in vec2 pos;
 out vec2 uv;
@@ -248,8 +249,9 @@ export function wrapLines(ctx, text, maxWidth) {
   return out;
 }
 
-export function createMasterFx({ program, values, invalidate, drawOver = () => {} }) {
-  const ctx = stageContext(program);
+export function createMasterFx({ program, values, invalidate, drawOver = () => {}, onClean = () => {}, beat = () => null }) {
+  let ctx = stageContext(program),
+    second = false; // drawing on the second picture
   let gl = null,
     surface = null,
     shader = null,
@@ -267,7 +269,10 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     textFrom = 0,
     textShownText = '',
     // Words of the line reached so far, or null to draw them all alike.
-    textLit = null;
+    textLit = null,
+    // When each word arrived, for words that move (word-moves.js), and the line before this one.
+    wordAt = [],
+    leaving = null;
 
   function build() {
     surface = document.createElement('canvas');
@@ -382,7 +387,24 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     ctx.drawImage(surface, 0, 0);
   }
-  function drawText(v, now) {
+  const LEAVE = 450;
+  function drawMoving(v, now, audio) {
+    const info = beat(now),
+      phase = info?.beats === undefined || info?.beats === null ? 1 : info.beats - Math.floor(info.beats);
+    if (text && !wordAt.length) wordAt = arrivals(text.split(/\s+/).filter(Boolean).length, textFrom, info?.bpm);
+    let moves = false;
+    const line = (words, at, out) => {
+      const p = placeText(v, words);
+      moves = drawMovingWords(ctx, { ...p, at, now, style: v['text.moves'], amount: v['text.movesAmount'] ?? 1, w: program.width, h: program.height, color: v['text.color'], accent: v['text.accent'], beat: phase, level: audio?.level || 0, hit: audio?.hit || 0, leaving: out }) || moves;
+      ctx.restore();
+    };
+    if (leaving && now - leaving.from < LEAVE) line(leaving.text, leaving.at, Math.min(0.999, Math.max(0.001, (now - leaving.from) / LEAVE)));
+    else leaving = null;
+    if (text) line(text, wordAt, 0);
+    if (moves) invalidate();
+  }
+  function drawText(v, now, audio) {
+    if (isWordMove(v['text.moves'])) return drawMoving(v, now, audio);
     const fadeMs = v['text.fade'] * 1000;
     const k = fadeMs ? Math.min(1, (now - textFrom) / fadeMs) : 1;
     const alpha = text ? k : 1 - k;
@@ -390,9 +412,18 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     const lit = text ? textLit : null;
     if (!shown || alpha <= 0) return;
     if (k < 1) invalidate();
+    const { lines, x, y: y0, lh } = placeText(v, shown, alpha);
+    if (lit === null) lines.forEach((line, i) => ctx.fillText(line, x, y0 + i * lh));
+    else drawWords(lines, lit, x, y0, lh, alpha, v['text.align']);
+    ctx.restore();
+  }
+  /** Sets the context up for a text (the caller restores it) and says where its lines go. */
+  function placeText(v, shown, alpha = 1) {
     const w = program.width,
       h = program.height;
-    const size = Math.round(h * v['text.size']);
+    // An upright picture gets letters that suit its width, and keeps clear of the
+    // buttons that phone apps lay over its lower edge.
+    const size = Math.round((second ? Math.min(h, w) : h) * v['text.size']);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.font = (v['text.bold'] ? '700 ' : '400 ') + size + 'px ' + v['text.font'];
@@ -403,18 +434,16 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     const lh = size * 1.18;
     const block = lh * lines.length;
     const y0 =
-      v['text.position'] === 'top' ? margin + lh / 2 : v['text.position'] === 'middle' ? h / 2 - block / 2 + lh / 2 : h - margin - block + lh / 2;
+      v['text.position'] === 'top' ? margin + lh / 2 : v['text.position'] === 'middle' ? h / 2 - block / 2 + lh / 2 : h - (second && h > w ? h * 0.14 : margin) - block + lh / 2;
     const x = v['text.align'] === 'left' ? margin : v['text.align'] === 'right' ? w - margin : w / 2;
-    if (v['text.box']) {
+    if (v['text.box'] && !['scatter', 'single'].includes(v['text.moves'])) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.fillRect(0, y0 - lh / 2 - size * 0.25, w, block + size * 0.5);
     }
     ctx.fillStyle = v['text.color'];
     ctx.shadowColor = 'rgba(0,0,0,0.7)';
     ctx.shadowBlur = size * 0.15;
-    if (lit === null) lines.forEach((line, i) => ctx.fillText(line, x, y0 + i * lh));
-    else drawWords(lines, lit, x, y0, lh, alpha, v['text.align']);
-    ctx.restore();
+    return { lines, x, y: y0, lh, size, align: v['text.align'] };
   }
   // The words reached so far at full strength, the rest of the line dimmed.
   function drawWords(lines, lit, x, y0, lh, alpha, align) {
@@ -452,17 +481,41 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
   return {
     // Called after the program composite and before the master look.
     apply(black, time, audio, now = performance.now()) {
-      if (black) return;
+      if (black) return onClean(null);
       const v = values();
       if (fxActive(v)) effects(v, time, audio);
+      onClean(program);
       drawScope(v, audio);
       drawOver(ctx, program.width, program.height, now);
-      drawText(v, now);
+      drawText(v, now, audio);
+    },
+    /** The scope, overlays and text once more, on another picture. */
+    over(canvas, canvasCtx, audio, now = performance.now()) {
+      const [firstPicture, firstCtx] = [program, ctx];
+      [program, ctx, second] = [canvas, canvasCtx, true];
+      try {
+        const v = values();
+        drawScope(v, audio);
+        drawOver(ctx, canvas.width, canvas.height, now);
+        drawText(v, now, audio);
+      } finally {
+        [program, ctx, second] = [firstPicture, firstCtx, false];
+      }
     },
     // Shows a line of text (empty clears it) with the configured fade. With
     // `lit`, only that many of its words are at full strength.
     setText(next, lit = null) {
       const clean = String(next || '').slice(0, 400);
+      const stamp = performance.now();
+      if (clean !== text) {
+        leaving = text ? { text, at: wordAt, from: stamp } : leaving;
+        wordAt = [];
+      }
+      // Fewer words than before: somebody went back in the song.
+      if (lit !== null) {
+        wordAt.length = Math.min(wordAt.length, lit);
+        while (wordAt.length < lit) wordAt.push(stamp);
+      }
       if (lit !== textLit) {
         textLit = lit;
         invalidate();

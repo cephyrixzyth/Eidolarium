@@ -10,13 +10,17 @@
 // - build, drop and section: how far a build-up has come, a pulse when the
 //   bass comes back after one, and a pulse when the sound changes character.
 
-export const STRUCTURE_KEYS = ['percussive', 'harmonic', 'drums', 'bassline', 'voice', 'build', 'drop', 'section'];
+export const STRUCTURE_KEYS = ['percussive', 'harmonic', 'drums', 'bassline', 'voice', 'guitar', 'piano', 'rest', 'build', 'drop', 'section'];
 export const STRUCTURE_LABELS = {
   percussive: 'Percussive sound',
   harmonic: 'Held notes',
   drums: 'Drums (estimate or stem)',
   bassline: 'Bass line (estimate or stem)',
   voice: 'Voice and lead (estimate or stem)',
+  // No estimate for these three: 0 until the track has stems.
+  guitar: 'Guitar (stem only)',
+  piano: 'Piano (stem only)',
+  rest: 'Everything else (stem only)',
   build: 'Build-up',
   drop: 'Drop',
   section: 'Section change',

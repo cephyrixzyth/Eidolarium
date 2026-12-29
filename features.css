@@ -2003,6 +2003,26 @@ textarea {
 .guest-result meter {
   width: 40%;
 }
+.stream-chat-rule {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.stream-chat-log {
+  max-height: 14rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.stream-chat-log p {
+  margin: 0.25rem 0;
+}
 .guest-items {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
@@ -2977,6 +2997,32 @@ textarea {
   width: 34px;
   height: 18px;
   padding: 0;
+}
+
+/* Teleprompter (prompter-ui.js) */
+#prompter-script {
+  width: 100%;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.prompter-near {
+  min-height: 1.6em;
+  font-size: 1.15rem;
+}
+.prompter-near span {
+  opacity: 0.5;
+}
+
+/* Captions (captions-ui.js) */
+.captions-states {
+  margin: 0.5rem 0;
+  padding-left: 1.4rem;
+}
+.captions-own textarea {
+  width: 100%;
+}
+#captions-now p {
+  margin: 0.4rem 0;
 }
 
 /* Play by hand (play-ui.js) */

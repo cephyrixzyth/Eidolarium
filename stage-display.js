@@ -40,6 +40,79 @@
     if ($(id).textContent !== text) $(id).textContent = text;
   }
 
+  // ── The teleprompter: the script glides so that what is spoken now stays at one height ──
+  let scriptVersion = '',
+    spans = [],
+    reads = null,
+    y = 0,
+    glideAt = 0,
+    gliding = false;
+  async function fetchScript(version) {
+    scriptVersion = version;
+    if (!version) return $('script').replaceChildren();
+    try {
+      const [{ readScript }, r] = await Promise.all([import('./prompter.js'), fetch('/api/prompter', { headers: auth() })]);
+      if (!r.ok) throw new Error('refused');
+      const { script } = await r.json();
+      if (version !== scriptVersion) return;
+      spans = [];
+      $('script').replaceChildren(
+        ...readScript(script).lines.map((line) => {
+          const p = document.createElement(line.heading === undefined ? 'p' : 'h2');
+          p.dir = 'auto';
+          if (line.heading !== undefined) p.textContent = line.heading;
+          for (const part of line.parts) {
+            const s = document.createElement(part.note ? 'em' : 'span');
+            s.textContent = part.text;
+            if (part.word !== undefined) spans[part.word] = s;
+            p.append(s);
+          }
+          return p;
+        }),
+      );
+      mark(true);
+    } catch {
+      scriptVersion = ''; // asked for again with the next state
+    }
+  }
+  let marked = 0;
+  function mark(all) {
+    const at = reads?.at || 0;
+    for (let i = all ? 0 : Math.min(marked, at); i < (all ? spans.length : Math.max(marked, at)); i++) spans[i]?.classList.toggle('said', i < at);
+    marked = at;
+    if (!gliding && !$('prompter').hidden) {
+      gliding = true;
+      glideAt = performance.now();
+      requestAnimationFrame(glide);
+    }
+  }
+  function glide(now) {
+    const box = $('prompter'),
+      word = spans[Math.min(reads?.at || 0, spans.length - 1)];
+    const dt = Math.min(0.1, (now - glideAt) / 1000);
+    glideAt = now;
+    if (box.hidden || !word) return void (gliding = false);
+    const goal = word.offsetTop - box.clientHeight * 0.3;
+    y += (goal - y) * (1 - Math.exp(-dt * 3));
+    if (Math.abs(goal - y) < 0.3) y = goal;
+    $('script').style.transform = 'translateY(' + -y + 'px)';
+    if (y === goal) return void (gliding = false);
+    requestAnimationFrame(glide);
+  }
+  addEventListener('resize', () => mark(false));
+  function renderPrompter(state) {
+    reads = state.stage?.prompter || null;
+    $('read').hidden = !reads;
+    if (!reads && !$('prompter').hidden) view('stage');
+    if (!reads) return;
+    const box = $('prompter');
+    box.style.setProperty('--letters', reads.size + 'vmin');
+    box.classList.toggle('mirror', !!reads.mirror);
+    setText('reading', !reads.on ? 'Stopped' : reads.waits ? 'Waiting for you' : '');
+    if ((state.prompterVersion || '') !== scriptVersion) fetchScript(state.prompterVersion || '');
+    else mark(false);
+  }
+
   let rowsKey = '';
   function render(state) {
     stage = state.stage || null;
@@ -61,6 +134,7 @@
     setText('next', next ? next.name : 'End of the show');
     $('next').hidden = $('next-label').hidden = !list.length;
     setText('next-notes', next?.notes || '');
+    renderPrompter(state);
     setText('message', s.message || '');
     $('message').hidden = !s.message;
     const late = s.late;
@@ -114,13 +188,15 @@
     navigator.wakeLock?.request('screen').catch(() => {});
     return '';
   }
-  function view(rundown) {
-    $('rundown').hidden = !rundown;
-    $('stage').hidden = rundown;
-    $('view').textContent = rundown ? 'Stage' : 'Rundown';
-    store.set(VIEW_KEY, rundown ? 'rundown' : 'stage');
+  function view(which) {
+    for (const id of ['stage', 'rundown', 'prompter']) $(id).hidden = id !== which;
+    $('view').textContent = which === 'stage' ? 'Rundown' : 'Stage';
+    $('app').classList.toggle('reads', which === 'prompter');
+    store.set(VIEW_KEY, which);
+    mark(false);
   }
-  $('view').addEventListener('click', () => view($('rundown').hidden));
+  $('view').addEventListener('click', () => view($('stage').hidden ? 'stage' : 'rundown'));
+  $('read').addEventListener('click', () => view('prompter'));
   $('login').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (kind === 'pin') pin = $('pin').value.trim();
@@ -130,7 +206,8 @@
   tick();
   setInterval(tick, 250);
   (async () => {
-    view(store.get(VIEW_KEY) === 'rundown');
+    const kept = location.hash === '#prompter' ? 'prompter' : store.get(VIEW_KEY);
+    view(['rundown', 'prompter'].includes(kept) ? kept : 'stage');
     try {
       const r = await fetch('/api/sign-in-kind');
       if (r.ok) kind = (await r.json()).signIn === 'account' ? 'account' : 'pin';

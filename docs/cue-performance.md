@@ -76,7 +76,7 @@ The line above the times lists what comes next. If the studio opens in the middl
 
 ## Undo cue list changes
 
-**Undo** and **Redo** beside *Add current scene* step back and forward through the last 50 cue list changes: adding, removing, reordering, renaming, hold times, cue timing and transitions, and captured looks. On the Cue list page, **Ctrl+Z** (Cmd+Z on a Mac) undoes and **Ctrl+Shift+Z** or **Ctrl+Y** redoes. Inside a text box those keys undo your typing instead. Undo stops a running sequence, like any other change to the list. Opening a show starts a fresh history.
+**Undo** and **Redo** beside *Add current scene* step back and forward through the last 50 cue list changes: adding, removing, reordering, renaming, hold times, cue timing and transitions, and captured looks. On the Cue list page, **Ctrl+Z** (Cmd+Z on a Mac) undoes and **Ctrl+Shift+Z** or **Ctrl+Y** redoes. Inside a text box those keys undo your typing instead. Undo stops a running sequence, like any other change to the list. Opening a show starts a fresh history. The steps are kept when you close the studio, so you can still undo after opening it again on the same browser. The same goes for the projection mapping and for the controls and settings on the Live stage.
 
 ## Work on the timeline
 

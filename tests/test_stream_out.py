@@ -38,6 +38,17 @@ def until(check, seconds=5):
     return False
 
 
+class TwoStreams(unittest.TestCase):
+    def test_the_second_picture_has_a_stream_of_its_own(self):
+        hub = bridge.Hub(0)
+        self.addCleanup(hub.close)
+        program, second = hub.stream_outs
+        for slot in (0, "0", None, "2", [], "x"):
+            self.assertIs(hub.stream_slot(slot), program)
+        for slot in (1, "1"):
+            self.assertIs(hub.stream_slot(slot), second)
+
+
 class Addresses(unittest.TestCase):
     def test_key_goes_where_the_protocol_wants_it(self):
         self.assertEqual(stream_out.stream_address("rtmp://live.example/app/", "ab-cd"), ("rtmp://live.example/app/ab-cd", ""))

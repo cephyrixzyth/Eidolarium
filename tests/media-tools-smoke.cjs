@@ -50,6 +50,7 @@ async function test() {
     }
     const canvas = p.locator('.ct-canvas');
     await canvas.waitFor();
+    await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
     const k = await p.locator('.ct-zoom input').inputValue().then(Number);
     const first = await p.inputValue('[aria-label="Cue 1 duration in seconds"]').then(Number);

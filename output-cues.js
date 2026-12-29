@@ -126,6 +126,8 @@ export function createOutputCues({ getMaster, getCrop, create, sceneById, dim = 
           if (scene && c?.showing === 'program') c.mixer.take(programDeck(n), 0);
         }
     },
+    /** The picture of an output that does not follow the program, or null. */
+    picture: (n) => channels.get(n)?.canvas || null,
     /** No cue holds the output, so its playlist is on it. */
     following: (n) => lists.has(n) && (channels.get(n)?.showing || 'program') === 'program',
     /** The playlist has put a scene on it. */

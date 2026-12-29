@@ -47,6 +47,20 @@ Any screen on the network can show the performers or the crew where the show is.
 
 The big view has the running cue, its remaining time, its notes, the next cue with its notes, and a clock. While [lyrics](performing.md#text-and-lyrics) are used it also has the line that is sung and the one after it. **Rundown** lists every cue with its start time and length, marks the running one and says how late or early the show is against the plan. The remaining time turns red for the last ten seconds, and a cue that waits for Go says so. A message typed on the Cue list, or sent to `/eidolarium/stage` over OSC, appears across the top until you take it down. The page only reads: nothing on it can change the show.
 
+## Teleprompter
+
+The stage display can also show a script that moves along with the speaker. Write or paste it under **Cue list › Teleprompter**, then open the stage display and press **Prompter**.
+
+- Lines that start with `#` name a part, such as `# Welcome`. Text in square brackets, such as `[smile]`, is a note: it is shown, but not expected to be spoken.
+- **Follows the speaker** listens to the microphone and marks each word as it is said. When the speaker stops or says something else, the script waits. It finds the place again after a few words, also when a line was skipped. A jump to another part needs a whole phrase.
+- **Steady pace** moves at the words a minute you choose. **By hand** moves only when you ask.
+- **Back** and **Forward** move by one line in every mode, and the list beside them goes to a part.
+- **Mirrored** turns the text round for a teleprompter glass.
+
+**Shift+P** starts and stops it, and so can a controller, a pedal or the phone remote. A cue sends `prompter start`, `stop`, `top`, `next`, `back`, or the name of a part, such as `prompter Welcome`. The script is saved with the show.
+
+Listening works in Chrome and Edge. Chrome sends the sound to Google for it, unless you turn on *Settings › Speech recognition › Recognise on this computer*. Use a microphone close to the speaker, and set the language there or in the panel. It was tested with a pretend speaker, not yet on a stage.
+
 ## Cues and clips on a lighting desk (CITP)
 
 Turn on *Settings › Desk and tracking input › Show cues and clips on the desk*. A console that speaks CITP/MSEX (versions 1.0 to 1.2), such as grandMA, ChamSys, Avolites or Hog, then finds a media server called Eidolarium. It lists the cues and each clip layer with pictures, shows what plays, and can watch the program as a stream.
@@ -108,6 +122,7 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 | `/eidolarium/back` | Previous cue |
 | `/eidolarium/cue/3` or `/eidolarium/cue 3` | Take cue 3 |
 | `/eidolarium/song/2`, `/eidolarium/song/next`, `/eidolarium/song/prev` | Start a song of the cue list |
+| `/eidolarium/live/scene 3 "Chorus"` | Say which scene has started in Ableton Live, by number and name |
 | `/eidolarium/stage "Two minutes"` | Show a message on the stage display (an empty string takes it down) |
 | `/eidolarium/blackout`, `/eidolarium/play`, `/eidolarium/freeze`, `/eidolarium/fade`, `/eidolarium/strobe`, `/eidolarium/autopilot`, `/eidolarium/tap` | The matching button |
 | `/eidolarium/scene/next`, `/eidolarium/scene/prev`, `/eidolarium/scene/random` | Step through the library |

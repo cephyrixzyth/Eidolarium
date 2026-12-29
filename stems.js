@@ -8,6 +8,9 @@ export const STEMS = [
   ['drums', 'Drums'],
   ['bassline', 'Bass'],
   ['voice', 'Vocals'],
+  ['guitar', 'Guitar'],
+  ['piano', 'Piano'],
+  ['rest', 'Everything else'],
 ];
 export const STEM_RATE = 50; // level values per second
 
@@ -15,6 +18,9 @@ const NAMES = {
   drums: /drum|perc|beat|kick/i,
   bassline: /bass/i,
   voice: /vocal|voice|vox|acap|sing/i,
+  guitar: /guitar/i,
+  piano: /piano|keys/i,
+  rest: /other|rest|instrumental|synth|melody/i,
 };
 // Which stem a file name says it is, or ''. The last match wins, so
 // "Drum and Bass Anthem - vocals.wav" is the vocals.
@@ -36,16 +42,40 @@ export function stemOf(name) {
 // Loudness over time, 0..1, scaled so the loud parts of the stem reach 1.
 // `channels` are Float32Arrays.
 export function stemLevels(channels, sampleRate, rate = STEM_RATE) {
-  const length = channels[0]?.length || 0;
-  const hop = sampleRate / rate;
-  const out = new Float32Array(Math.ceil(length / hop));
-  for (let i = 0; i < out.length; i++) {
-    const from = Math.floor(i * hop),
-      to = Math.min(length, Math.floor((i + 1) * hop));
-    let sum = 0;
-    for (const data of channels) for (let k = from; k < to; k++) sum += data[k] * data[k];
-    out[i] = Math.sqrt(sum / Math.max(1, (to - from) * channels.length));
-  }
+  const meter = createLevelMeter(sampleRate, rate);
+  if (channels.length) meter.add(channels);
+  return meter.finish();
+}
+
+// The same for sound that comes in stretches: add([left, right]) in order.
+export function createLevelMeter(sampleRate, rate = STEM_RATE) {
+  const hop = sampleRate / rate,
+    out = [];
+  let at = 0,
+    sum = 0,
+    count = 0,
+    end = Math.floor(hop);
+  const close = () => {
+    out.push(Math.sqrt(sum / Math.max(1, count)));
+    sum = count = 0;
+    end = Math.floor((out.length + 1) * hop);
+  };
+  return {
+    add(channels) {
+      const n = channels[0].length;
+      for (let k = 0; k < n; k++, at++) {
+        if (at >= end) close();
+        for (const data of channels) sum += data[k] * data[k];
+        count += channels.length;
+      }
+    },
+    finish() {
+      if (count) close();
+      return scaled(Float32Array.from(out));
+    },
+  };
+}
+function scaled(out) {
   const sorted = Float32Array.from(out).sort();
   const loud = sorted[Math.floor(sorted.length * 0.98)] || 0;
   if (loud > 1e-4) for (let i = 0; i < out.length; i++) out[i] = Math.min(1, out[i] / loud);
@@ -72,6 +102,10 @@ export function createStems() {
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
       stems.set(stem, { name: file.name, levels: stemLevels(channels, buffer.sampleRate) });
       return stem;
+    },
+    /** Level curves that were made elsewhere, by stem. */
+    put(levels, name) {
+      for (const [stem, curve] of Object.entries(levels)) if (STEMS.some(([s]) => s === stem)) stems.set(stem, { name, levels: curve });
     },
     clear() {
       stems = new Map();

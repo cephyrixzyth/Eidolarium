@@ -76,3 +76,15 @@ Use Density to inspect the concentration, Contours to reveal repeating bands, an
 The ISF shader layer in the Workshop has **Write it with AI**. Describe a picture and press **Write a new shader**, or press **Change this shader** to have the present one altered. A shader that does not compile goes back to the model with the error, up to four tries, and only a working one replaces what you have. Undo in the Workshop brings the old one back.
 
 Choose the model under **Settings › AI assistants**: the address of any server with OpenAI-style chat, and the model's name. [Ollama](https://ollama.com) (`http://127.0.0.1:11434/v1`) and LM Studio (`http://127.0.0.1:1234/v1`) run models on this computer, so nothing leaves it. A service on the internet needs a key, and gets your description and the shader's code. This needs the launcher.
+
+## Fluid
+
+Choose **Fluid** under **Visual engine** for a real simulated fluid. Colour is carried along by it, curls up and thins out. The **Living Liquid** collection in the preset library is made with it.
+
+- **Looks like** draws it as ink, as oil with gloss, as smoke, as fire or as contour lines. The first colour is the background and the others are poured in. Fire goes through all of them, from the coolest to the hottest.
+- **Comes from** chooses where it is poured in: fountains, two jets that meet, a ring that turns, wandering brushes, drops, or a row in which each jet plays its own part of the spectrum. **Audio force** sets how much harder the music pushes.
+- **Thickness** goes from water to syrup. **Swirls** makes it curl, **Rises or sinks** gives it weight, **Fades away** sets how soon the colour goes, and **Own currents** keeps it moving in silence. **Flows out at the top and bottom** lets flames and jets leave the picture. Without it they turn back at the edge.
+- **Hand presses**, with **Hand, left to right** and **Hand, top to bottom**, is a brush that pours colour and drags the fluid along. Put the three on a pad, a knob or a phone, or automate them.
+- **Pushed by the layer below** lets movement in the layer under it take the fluid along and colour it. Put a camera below for people who stir it with their hands, and turn off **Fill the background** to see them through it. **Take the colours of the layer below** pours in what the camera sees.
+
+It needs a graphics card with WebGL 2. The simulation goes on from one moment to the next, so jumping back in time starts it again.

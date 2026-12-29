@@ -5,12 +5,17 @@
 export const MAX_CHOICES = 8;
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
-/** What a choice does when it wins, or null: "cue 3", "song 2", "column 4", "scene Name", "text Hello". Blank does nothing. */
+/** What a choice or a rule for the chat does, or null: "cue 3", "song 2", "column 4", "clip 2 5", "scene Name",
+ * "mood 2 for 5 s", "do Random scene", "text Hello" or "text Hello for 8 s". Blank does nothing. */
 export function readDeed(raw) {
-  const t = text(raw, 140);
+  const t = text(raw, 300);
   const place = /^(cue|song|column)\s+(\d{1,4})$/i.exec(t);
   if (place && Number(place[2]) > 0) return { kind: place[1].toLowerCase(), index: Number(place[2]) - 1 };
-  const named = /^(scene|text)\s+(.+)$/i.exec(t);
+  const clip = /^clip\s+(\d{1,2})[\s/]+(\d{1,2})$/i.exec(t);
+  if (clip && Number(clip[1]) > 0 && Number(clip[2]) > 0) return { kind: 'clip', layer: Number(clip[1]) - 1, slot: Number(clip[2]) - 1 };
+  const passing = /^(mood|text)\s+(.+?)\s+for\s+(\d{1,4}(?:\.\d+)?)\s*(?:s|sec|seconds)?$/i.exec(t);
+  if (passing && Number(passing[3]) > 0) return { kind: passing[1].toLowerCase(), name: passing[2], seconds: Number(passing[3]) };
+  const named = /^(scene|text|mood|do)\s+(.+)$/i.exec(t);
   return named ? { kind: named[1].toLowerCase(), name: named[2] } : null;
 }
 /** The vote as it is saved with the show. */

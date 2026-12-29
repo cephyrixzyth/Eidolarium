@@ -1,3 +1,7 @@
+import { SCENE_TAKES } from './ableton-scenes.js';
+import { WORD_MOVES } from './word-moves.js';
+import { FRAMINGS, SHAPES } from './second-picture.js';
+import { SPLITTERS } from './song-split-ui.js';
 import { OUT_RATES } from './timecode-out.js';
 import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
@@ -7,6 +11,7 @@ import { DEFAULT_THEME, THEMES } from './themes.js';
 import { TARGETS, XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { playItems } from './play-model.js';
 import { WEIGHTINGS } from './audio-weighting.js';
+import { AUTO_LEVELS } from './auto-level.js';
 import { PRIORITY_OPTIONS } from './control-priority.js';
 import { CLICK_PANS } from './metronome.js';
 import { PICTURE_SIZES } from './picture-sizes.js';
@@ -66,6 +71,7 @@ export const ACTIONS = [
   ['textNext', 'Show next text or lyric line', 'KeyN'],
   ['textPrev', 'Show previous text line', 'Shift+KeyN'],
   ['textClear', 'Hide text overlay', 'KeyH'],
+  ['prompter', 'Start or stop the teleprompter', 'Shift+KeyP'],
   ['logoHit', 'Throw the logo on for a moment', 'Shift+KeyO'],
   ['fxReset', 'Turn master effects off', 'Shift+KeyX'],
   ['hud', 'Show or hide performance HUD', 'Shift+KeyH'],
@@ -97,7 +103,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'tall', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -268,6 +274,10 @@ export const SECTIONS = [
       { key: 'text.align', label: 'Alignment', type: 'select', default: 'center',
         options: [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']] },
       { key: 'text.box', label: 'Dark band behind text', type: 'bool', default: false },
+      { key: 'text.moves', label: 'Words move', type: 'select', default: 'none', options: WORD_MOVES,
+        help: 'Each word arrives as it is sung when Light up word by word is on, and on the beat otherwise.' },
+      { key: 'text.movesAmount', label: 'How far they move', type: 'range', min: 0.1, max: 2, step: 0.05, default: 1, unit: '×' },
+      { key: 'text.accent', label: 'Colour of the newest word', type: 'color', default: '#ffd54f' },
       { key: 'text.fade', label: 'Fade in and out', type: 'number', unit: 's', min: 0, max: 5, step: 0.1, default: 0.3 },
     ],
   },
@@ -276,6 +286,8 @@ export const SECTIONS = [
     title: 'Audio response',
     description: 'Shapes how strongly the live input drives the visuals.',
     items: [
+      { key: 'audio.auto', label: 'Settle the levels', type: 'select', default: 'off', options: AUTO_LEVELS,
+        help: 'Learns each song in a few seconds, so nobody has to follow the sensitivity by hand. The sensitivity and weights below still count on top.' },
       { key: 'audio.gain', label: 'Input sensitivity', type: 'range', min: 0, max: 4, step: 0.05, default: 1, unit: '×' },
       { key: 'audio.gate', label: 'Noise gate', type: 'range', min: 0, max: 0.5, step: 0.01, default: 0, unit: '%',
         help: 'Ignore levels below this, so room noise does not move the picture.' },
@@ -292,6 +304,9 @@ export const SECTIONS = [
         help: 'How far above the recent average a sound must jump to count as a hit. Lower catches more hits.' },
       { key: 'audio.delay', label: 'Delay audio reactions', type: 'range', min: 0, max: 500, step: 5, default: 0, unit: 'ms',
         help: 'For a sound system heard later than the picture is seen (delay towers, a long wireless chain, a stream): visuals react this much later.' },
+      { key: 'split.how', label: 'Split a track into parts', type: 'select', default: 'quick', options: SPLITTERS,
+        help: 'For a local audio file. Demucs has to be installed on the computer that runs Eidolarium.' },
+      { key: 'split.every', label: 'Split every track by itself', type: 'bool', default: false },
     ],
   },
   {
@@ -580,6 +595,28 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'tall',
+    title: 'Second picture for phones',
+    description:
+      'An upright or square version of the show, made at the same time as the wide one and with a framing of its own. See it, record it and send it to a stream under Program recording on the Live stage.',
+    items: [
+      { key: 'tall.on', label: 'Make a second picture', type: 'bool', default: false, help: 'Takes a little of the graphics card all the time.' },
+      { key: 'tall.shape', label: 'Shape', type: 'select', default: '9:16', options: SHAPES },
+      { key: 'tall.size', label: 'Longer side', type: 'select', default: '1920', options: [['1280', '1280'], ['1920', '1920'], ['2560', '2560'], ['3840', '3840']] },
+      { key: 'tall.framing', label: 'Framing', type: 'select', default: 'crop', options: FRAMINGS },
+      { key: 'tall.follow', label: 'Follow what moves', type: 'bool', default: false, help: 'The cut glides to the busiest part of the picture. Left to right then takes no effect.' },
+      { key: 'tall.x', label: 'Left to right', type: 'range', min: 0, max: 1, step: 0.01, default: 0.5, unit: '%' },
+      { key: 'tall.y', label: 'Top to bottom', type: 'range', min: 0, max: 1, step: 0.01, default: 0.5, unit: '%' },
+      { key: 'tall.zoom', label: 'Closer', type: 'range', min: 1, max: 4, step: 0.05, default: 1, unit: '×' },
+      { key: 'tall.text', label: 'Text and overlays', type: 'select', default: 'own',
+        options: [['own', 'Laid out again for this shape'], ['wide', 'Cut out with the picture'], ['none', 'Leave them out']], },
+      { key: 'tall.kind', label: 'Stream it over', type: 'select', default: 'rtmp', options: [['rtmp', 'RTMP'], ['srt', 'SRT'], ['whip', 'WHIP (WebRTC, under a second late)']] },
+      { key: 'tall.url', label: 'Its server address', type: 'text', default: '', max: 1000, placeholder: 'rtmp://…' },
+      { key: 'tall.key', label: 'Its stream key', type: 'text', default: '', max: 500, placeholder: 'From your streaming service',
+        help: 'Kept in this browser, never in the show file. Frame rate and quality are those of Live streaming.' },
+    ],
+  },
+  {
     id: 'gamepad',
     title: 'Gamepad',
     description:
@@ -611,6 +648,8 @@ export const SECTIONS = [
       { key: 'bridge.oscAllow', label: 'Take OSC only from', type: 'text', default: '', max: 400, pattern: /^[0-9a-fA-F:./,\s]*$/,
         placeholder: 'any address', invalid: 'Enter IP addresses separated by commas, such as 192.168.1.20 or 192.168.1.0/24.',
         help: 'IP addresses separated by commas; 192.168.1.0/24 is a whole network. This computer is always allowed. Blank takes OSC from anybody on the network.' },
+      { key: 'bridge.liveScenes', label: 'A scene that starts in Ableton Live takes', type: 'select', default: 'both', options: SCENE_TAKES,
+        help: 'Needs the script from the ableton folder in Live, and Listen for OSC. It happens on the beat on which Live starts the scene.' },
       { key: 'bridge.oscOutHost', label: 'Send OSC feedback to', type: 'text', default: '', max: 120, pattern: HOST,
         placeholder: 'IP address, blank for none', invalid: 'Enter an IP address or host name.',
         help: 'Scene, cue, tempo, dimmer and macro values are sent here when they change.' },
@@ -644,9 +683,44 @@ export const SECTIONS = [
         help: 'A big button. Add Cheering of the audience in Live data to let it move the picture.' },
       { key: 'guests.lights', label: 'Guests may use their phone as a light', type: 'bool', default: false,
         help: 'Their screens then light up together, in the colours and the look chosen in Audience on the Live stage.' },
+      { key: 'guests.captions', label: 'Guests may read the captions on their phone', type: 'bool', default: false,
+        help: 'In large print, and in the languages chosen under Captions on the Live stage.' },
       { key: 'guests.perAddress', label: 'Votes from one network address', type: 'number', min: 0, max: 10000, step: 1, default: 10,
         help: 'Stops one computer from voting many times. Use 0 for no limit when all phones reach you through one router or proxy.' },
       { key: 'guests.port', label: 'Port', type: 'number', min: 1024, max: 65535, step: 1, default: 4866 },
+    ],
+  },
+  {
+    id: 'speech',
+    title: 'Speech recognition',
+    description: 'Used by captions, the teleprompter and live data that hears what is said. It works in Chrome and Edge and needs the microphone.',
+    items: [
+      { key: 'speech.lang', label: 'Language spoken', type: 'text', default: '', max: 12, placeholder: 'en-GB, nl-NL, …',
+        help: 'Empty takes the language of the browser.' },
+      { key: 'speech.local', label: 'Recognise on this computer', type: 'bool', default: false,
+        help: 'The sound is not sent to Google or Microsoft. The browser fetches the language once, which needs the internet. Not every language is available.' },
+    ],
+  },
+  {
+    id: 'chat',
+    title: 'Stream chat',
+    description: 'Lets the people watching your stream take part: vote, send words to the picture, and set things off with a word, channel points, bits or Super Chats. The rules are in Audience on the Live stage. Eidolarium only reads the chat and never writes in it.',
+    items: [
+      { key: 'chat.enabled', label: 'Read the chat', type: 'bool', default: false,
+        help: 'The computer that runs Eidolarium connects to Twitch or YouTube while this is on.' },
+      { key: 'chat.twitch', label: 'Twitch channel', type: 'text', default: '', max: 200, placeholder: 'yourchannel',
+        help: 'The name or the address of the channel. No sign-in is needed.' },
+      { key: 'chat.youtube', label: 'YouTube stream', type: 'text', default: '', max: 300, placeholder: 'https://www.youtube.com/watch?v=…',
+        help: 'The address of the live stream. Every stream has a new one.' },
+      { key: 'chat.youtubeKey', label: 'YouTube API key', type: 'text', default: '', max: 200, placeholder: 'Only for YouTube',
+        help: 'A free key from the Google Cloud console with YouTube Data API v3 turned on. Kept in this browser, never in the show file.' },
+      { key: 'chat.youtubeEvery', label: 'Ask YouTube every', type: 'number', unit: 's', min: 2, max: 120, step: 1, default: 8,
+        help: 'A key has an allowance for each day. Ask less often when a long stream uses it up.' },
+      { key: 'chat.vote', label: 'The chat may vote', type: 'bool', default: true,
+        help: 'People write the number of a choice, such as 2, or its name. Votes count together with those from the guest page.' },
+      { key: 'chat.say', label: 'Messages with !say', type: 'select', default: 'ask', options: [['off', 'Leave them in the chat'], ['ask', 'Wait for you in Audience'], ['show', 'Go straight to the picture']],
+        help: 'They appear in the overlay Photos and messages of guests.' },
+      { key: 'chat.songs', label: 'Song wishes with !song', type: 'bool', default: false },
     ],
   },
   {

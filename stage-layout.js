@@ -28,6 +28,7 @@ export const BLOCKS = [
   ['sequencer', 'Step sequencer', '#seq-host'],
   ['moves', 'Control recorder', '#moves-host'],
   ['overlays', 'Overlays', '#overlays-host'],
+  ['captions', 'Captions', '#captions-host'],
   ['guests', 'Audience', '#guests-host'],
   ['paint', 'Touch painting', '#paint-host'],
   ['ai-pictures', 'AI pictures', '#ai-pictures-host'],

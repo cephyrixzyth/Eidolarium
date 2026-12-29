@@ -76,6 +76,26 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.click('#lyrics-watch');
     await p.click('#lyrics-watch');
     await status('line 1 of 2');
+    // Words that move: the newest one in its own colour, alone on the picture.
+    const accents = () => p.locator('#program').evaluate((c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 245 && d[i + 1] < 12 && d[i + 2] > 245) n++;
+      return n;
+    });
+    await p.selectOption('#lyrics-clock', 'off');
+    await p.goto(url + '#settings');
+    await p.locator('#setting-text-moves').selectOption('single');
+    await p.locator('#setting-text-accent').fill('#ff00ff');
+    await p.goto(url + '#stage');
+    await p.fill('[data-t=line]', 'Hold the light');
+    await p.press('[data-t=line]', 'Enter');
+    await p.waitForTimeout(2500);
+    assert.ok((await accents()) > 300, 'the last word is on the picture');
+    if (process.env.SHOT) await p.locator('#program').screenshot({ path: process.env.SHOT });
+    await p.click('#text-clear');
+    await p.waitForTimeout(800);
+    assert.ok((await accents()) < 20, 'the word is gone');
     assert.deepEqual(errors, []);
     console.log('lyrics smoke passed');
   } finally {

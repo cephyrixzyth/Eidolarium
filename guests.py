@@ -25,6 +25,7 @@ FILES = {
     "guest.js": "text/javascript",
     "guest.css": "text/css",
     "crowd-lights.js": "text/javascript",
+    "languages.js": "text/javascript",
     "mark.svg": "image/svg+xml",
 }
 KINDS = ("photo", "message", "song")
@@ -70,19 +71,22 @@ class Guests:
         self.clock = clock
         self.lock = threading.RLock()
         self.version = 0
-        self.options = {"enabled": False, "port": PORT, "title": "", "photos": True, "messages": True, "songs": False, "cheer": False, "lights": False, "perAddress": 10}
+        self.options = {"enabled": False, "port": PORT, "title": "", "photos": True, "messages": True, "songs": False, "cheer": False, "lights": False, "captions": False, "perAddress": 10}
         self.error = ""
         self.server = None
         self.poll = None
         self.items = []
         self.loaded = False
         self.phones = {}         # (address, phone) -> when it last sent something
+        self.from_chat = {}      # message of a stream's chat -> what became of it here
         self.cheers = collections.deque()
         self.cheer_from = {}
         self.cheer_count = 0
         self.seen = {}           # (address, phone) -> when its page last asked
         self.lights = {"show": None, "beats": 0.0, "bpm": 120.0, "at": 0.0, "hit": None}
         self.live_version = 1
+        self.captions = {"on": False, "lines": [], "languages": []}
+        self.captions_version = 1
         self.live_changed = threading.Condition(self.lock)
         self.live_waiting = 0
         self.lit = {}            # (address, phone) -> when it last asked as a light
@@ -98,7 +102,7 @@ class Guests:
             "port": port if type(port) is int and 1024 <= port <= 65535 and port != studio_port else PORT,
             "title": clean_text(cfg.get("title"), 80),
             "perAddress": each if type(each) is int and 0 <= each <= 10000 else 10,
-            **{k: cfg.get(k) is True for k in ("photos", "messages", "songs", "cheer", "lights")},
+            **{k: cfg.get(k) is True for k in ("photos", "messages", "songs", "cheer", "lights", "captions")},
         }
         with self.lock:
             if want == self.options:
@@ -189,6 +193,9 @@ class Guests:
     def ask(self, data):
         """An order from the studio. Returns the new state."""
         what = data.get("do") if isinstance(data, dict) else None
+        if what == "captions":      # several times a second, and nothing the studio does not know
+            self.set_captions(data)
+            return {}
         with self.lock:
             if what == "open":
                 options = data.get("options")
@@ -247,6 +254,35 @@ class Guests:
         self.lights.update(show=show, beats=float(beats) if is_number(beats) else 0.0, bpm=min(400.0, max(20.0, float(bpm))) if is_number(bpm) else 120.0, at=now)
         self.live_news()
 
+    # ── Captions on people's phones (captions.js makes them) ──
+    def set_captions(self, data):
+        language = lambda v: isinstance(v, str) and re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}", v)
+        listed = lambda v, most: v[-most:] if isinstance(v, list) else []
+        lines = []
+        for line in listed(data.get("lines"), 6):
+            text = line.get("text") if isinstance(line, dict) else None
+            if isinstance(text, dict) and type(line.get("id")) is int:
+                lines.append({"id": line["id"], "text": {k: clean_text(v, 400) for k, v in list(text.items())[:8] if k == "" or language(k)}})
+        new = {"on": data.get("on") is True, "lines": lines, "languages": [v for v in listed(data.get("languages"), 7) if language(v)]}
+        with self.lock:
+            if new != self.captions:
+                self.captions = new
+                self.captions_version += 1
+                self.live_changed.notify_all()
+
+    def read_captions(self, since):
+        """The captions now, or the next ones when the phone has these."""
+        with self.lock:
+            crowded = self.live_waiting >= MAX_LIVE
+            if since == self.captions_version and not crowded:
+                self.live_waiting += 1
+                try:
+                    self.live_changed.wait_for(lambda: since != self.captions_version or not self.options["captions"], LIVE_WAIT)
+                finally:
+                    self.live_waiting -= 1
+            c = self.captions if self.options["captions"] else {"on": False, "lines": [], "languages": []}
+            return {"version": self.captions_version, "again": 1 if crowded else 0, **c}
+
     def live_news(self):
         self.live_version += 1
         self.live_changed.notify_all()
@@ -301,7 +337,7 @@ class Guests:
                 poll["mine"] = self.poll["votes"].get(who)
                 if not poll.pop("results") or poll["mine"] is None and poll["open"]:
                     poll["counts"] = None
-            return {"title": o["title"], "photos": o["photos"], "messages": o["messages"], "songs": o["songs"], "cheer": o["cheer"], "lights": o["lights"] and bool(self.lights["show"]), "poll": poll}
+            return {"title": o["title"], "photos": o["photos"], "messages": o["messages"], "songs": o["songs"], "cheer": o["cheer"], "lights": o["lights"] and bool(self.lights["show"]), "captions": o["captions"] and self.captions["on"], "poll": poll}
 
     def end_if_over(self):
         p = self.poll
@@ -316,7 +352,8 @@ class Guests:
             if self.cheers and self.clock() - self.cheers[-1][0] > 1:
                 self.version += 1
 
-    def vote(self, who, data):
+    def vote(self, who, data, own_name=False):
+        """`own_name`: the voter is signed in somewhere (a stream's chat), so many may share who[0]."""
         with self.lock:
             self.end_if_over()
             p = self.poll
@@ -328,7 +365,7 @@ class Guests:
             votes = p["votes"]
             if who not in votes:
                 each = self.options["perAddress"]
-                if len(votes) >= MAX_VOTERS or each and sum(1 for address, _ in votes if address == who[0]) >= each:
+                if len(votes) >= MAX_VOTERS or each and not own_name and sum(1 for address, _ in votes if address == who[0]) >= each:
                     raise Refused("Too many votes came from this network address.", 429)
             before = votes.get(who)
             if before != choice:
@@ -375,6 +412,36 @@ class Guests:
             self.items.append({"id": ident, "kind": kind, "text": text, "name": name, "at": round(time.time()), "ok": False})
             self.save()
             self.version += 1
+
+    # ── From the chat of a stream (stream_chat.py) ──
+    def put(self, kind, text, name, ok=False, source=""):
+        with self.lock:
+            text = clean_text(text, 200)
+            if not text or not ok and sum(1 for it in self.items if not it["ok"]) >= MAX_WAITING:
+                return
+            if ok:
+                allowed = [it for it in self.items if it["ok"]]
+                for old in allowed[: max(0, len(allowed) + 1 - MAX_KEPT)]:
+                    self.drop(old)
+            ident = secrets.token_hex(8)
+            self.items.append({"id": ident, "kind": kind, "text": text, "name": clean_text(name, 40), "at": round(time.time()), "ok": ok})
+            if source:
+                self.from_chat[source] = ident
+                while len(self.from_chat) > MAX_KEPT:
+                    self.from_chat.pop(next(iter(self.from_chat)))
+            self.save()
+            self.version += 1
+
+    def take_back(self, sources):
+        """Their moderators removed these messages, so they go here too."""
+        with self.lock:
+            idents = {self.from_chat.pop(s, None) for s in sources}
+            found = [it for it in self.items if it["id"] in idents]
+            for it in found:
+                self.drop(it)
+            if found:
+                self.save()
+                self.version += 1
 
     def cheer(self, who, data):
         if not self.options["cheer"]:
@@ -437,6 +504,9 @@ class GuestHandler(http.server.BaseHTTPRequestHandler):
         if path == "/api/live":
             since = self.path.partition("?since=")[2]
             return self.json(self.server.guests.live(self.who(), int(since) if since.isdecimal() and len(since) < 12 else -1))
+        if path == "/api/captions":
+            since = self.path.partition("?since=")[2]
+            return self.json(self.server.guests.read_captions(int(since) if since.isdecimal() and len(since) < 12 else -1))
         name = "guest.html" if path == "/" else path[1:]
         if name not in FILES:
             return self.send_error(404, "Not found")
