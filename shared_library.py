@@ -6,6 +6,7 @@ An item is the same JSON file the studio saves and the community library keeps
 rest on as it came; the studio checks an item before it uses it.
 """
 import json
+import re
 
 from account_error import AccountError
 
@@ -52,6 +53,15 @@ class SharedLibrary:
                 body TEXT NOT NULL,
                 created INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS library_rates (
+                key TEXT NOT NULL,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                stars INTEGER NOT NULL DEFAULT 0,
+                note TEXT NOT NULL DEFAULT '',
+                taken INTEGER NOT NULL DEFAULT 0,
+                at INTEGER NOT NULL,
+                PRIMARY KEY (key, user_id)
+            );
         """)
 
     def items(self, user):
@@ -59,6 +69,45 @@ class SharedLibrary:
                                 ORDER BY l.id DESC""")
         return [{**json.loads(meta), "id": item, "at": created, "by": name, "bytes": size,
                  "own": owner == user["id"] or user["admin"]} for item, meta, created, owner, name, size in rows]
+
+    # What people here think of an item: stars from 1 to 5 with a line of text, and who took it.
+    # Items of this server have the key s and their number, community items c and their name.
+    def rates(self, user):
+        out = {}
+        for key, person, stars, note, taken, name in self.store._q("""SELECT r.key, r.user_id, r.stars, r.note, r.taken, u.name FROM library_rates r
+                                                                       JOIN users u ON u.id = r.user_id ORDER BY r.at DESC"""):
+            one = out.setdefault(key, {"sum": 0, "votes": 0, "taken": 0, "mine": 0, "note": "", "notes": []})
+            one["taken"] += taken
+            if stars:
+                one["sum"] += stars
+                one["votes"] += 1
+            if person == user["id"]:
+                one["mine"], one["note"] = stars, note
+            elif note and len(one["notes"]) < 5:
+                one["notes"].append({"by": name, "stars": stars, "text": note})
+        return out
+
+    def _key(self, key):
+        if not isinstance(key, str) or not re.fullmatch(r"s[0-9]{1,18}|c[a-z0-9][a-z0-9-]{0,99}", key):
+            raise AccountError("Bad request.")
+        if key[0] == "s" and not self.store._q("SELECT 1 FROM library WHERE id = ?", (int(key[1:]),)):
+            raise AccountError("That is no longer in the library.", 404)
+        return key
+
+    def rate(self, user, key, stars, note=""):
+        if type(stars) is not int or not 0 <= stars <= 5:
+            raise AccountError("Give one to five stars.")
+        key, note = self._key(key), _text(note, 200) if stars else ""
+        with self.store.lock:
+            self.store.db.execute("""INSERT INTO library_rates (key, user_id, stars, note, at) VALUES (?, ?, ?, ?, ?)
+                                     ON CONFLICT (key, user_id) DO UPDATE SET stars = excluded.stars, note = excluded.note, at = excluded.at""",
+                                  (key, user["id"], stars, note, self.store.now()))
+
+    def took(self, user, key):
+        key = self._key(key)
+        with self.store.lock:
+            self.store.db.execute("""INSERT INTO library_rates (key, user_id, taken, at) VALUES (?, ?, 1, ?)
+                                     ON CONFLICT (key, user_id) DO UPDATE SET taken = 1""", (key, user["id"], self.store.now()))
 
     def text(self, item):
         rows = self.store._q("SELECT body FROM library WHERE id = ?", (item,))
@@ -87,6 +136,8 @@ class SharedLibrary:
                                          (item, user["id"], int(user["admin"]))).rowcount
         if not gone:
             raise AccountError("That is not in the library, or it is not yours to remove.", 404)
+        with self.store.lock:
+            self.store.db.execute("DELETE FROM library_rates WHERE key = ?", ("s%d" % item,))
 
     # Videos in an item come from the copy of whoever put it there.
     def clip_holders(self, digest):
@@ -102,7 +153,7 @@ def handle(api, method, path, user):
     library = api.accounts.library
     if method in ("GET", "HEAD"):
         if path == "/account/library":
-            api._send({"items": library.items(user)})
+            api._send({"items": library.items(user), "rates": library.rates(user)})
         elif path == "/account/library/open":
             wanted = api._query("id")
             api._send({"text": library.text(int(wanted) if wanted.isdecimal() else 0)})
@@ -112,6 +163,13 @@ def handle(api, method, path, user):
     if path == "/account/library/add":
         from accounts import MAX_SHOW_BODY
         api._send(library.add(user, api._body(MAX_SHOW_BODY).get("item")))
+    elif path == "/account/library/rate":
+        data = api._body()
+        library.rate(user, data.get("key"), data.get("stars"), data.get("note"))
+        api._send({"rates": library.rates(user)})
+    elif path == "/account/library/took":
+        library.took(user, api._body().get("key"))
+        api._send({"ok": True})
     elif path == "/account/library/remove":
         library.remove(user, api._body().get("id"))
         api._send({"ok": True})

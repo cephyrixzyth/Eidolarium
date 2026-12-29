@@ -4,6 +4,7 @@ import { targets, validateOptions } from './lab-form.js';
 
 export const figureDefaults = {
   file: null, sky: null, skyShown: false, move: '', pace: 'clock', beats: 4, speed: 1, change: 0, blend: 1, pingpong: false, still: false,
+  puppet: 'none', puppetBody: true, puppetLegs: false, puppetMirror: true, puppetTalk: 1, puppetSteady: 0.35,
   look: 'own', colorA: '#e8edf0', colorB: '#58d6c9', lightColor: '#ffffff', light: 1, lightTurn: 35, room: 0.6,
   view: 'fit', size: 0.9, lens: 35, turnX: 0, turnY: 0, turnZ: 0, spinY: 0, swing: false,
   arrange: 'one', copies: 5, spacing: 1.2, response: 0.2, morph: '', morphBand: 'mid', morphAmount: 1,
@@ -12,11 +13,13 @@ export const figureLimits = {
   beats: [1, 64, 1], speed: [-4, 4, 0.01], change: [0, 128, 1], blend: [0, 8, 0.1], light: [0, 4, 0.01], lightTurn: [-180, 180, 1], room: [0, 2, 0.01],
   size: [0.1, 4, 0.01], lens: [10, 100, 1], turnX: [-180, 180, 1], turnY: [-180, 180, 1], turnZ: [-180, 180, 1], spinY: [-360, 360, 1],
   copies: [2, 24, 1], spacing: [0.2, 4, 0.05], response: [0, 1, 0.01], morphAmount: [0, 1, 0.01],
+  puppetTalk: [0, 3, 0.01], puppetSteady: [0, 1, 0.01],
 };
+export const PUPPETS = { none: 'The animations in the file', camera: 'You, through the camera', voice: 'You, the mouth by the sound', sound: 'Itself: it looks about and speaks with the sound' };
 export const FIGURE_LOOKS = { own: 'The model’s own', clay: 'Matte', metal: 'Metal', wire: 'Glowing wires', picture: 'The layers below' };
 export const MORPH_BANDS = { none: 'Nothing', level: 'Loudness', bass: 'Bass', mid: 'Middle', treble: 'Treble' };
 const choices = {
-  pace: ['clock', 'beat'], look: Object.keys(FIGURE_LOOKS), view: ['fit', 'file'], arrange: ['one', 'ring', 'row', 'grid', 'tunnel'], morphBand: Object.keys(MORPH_BANDS),
+  pace: ['clock', 'beat'], look: Object.keys(FIGURE_LOOKS), view: ['fit', 'bust', 'file'], puppet: ['none', 'camera', 'voice', 'sound'], arrange: ['one', 'ring', 'row', 'grid', 'tunnel'], morphBand: Object.keys(MORPH_BANDS),
 };
 export const figureMotion = targets(
   { size: 'Size', turnX: 'Tilt', turnY: 'Turn', turnZ: 'Roll', speed: 'Speed', light: 'Light', lightTurn: 'Light direction', spacing: 'Spacing', morphAmount: 'Shape amount' },
@@ -35,7 +38,7 @@ export function cleanFile(file) {
   return { name: file.name, hash: file.hash, bytes: file.bytes };
 }
 export function validateFigure(value) {
-  const s = validateOptions(value, figureDefaults, figureLimits, choices, ['pingpong', 'still', 'swing', 'skyShown']);
+  const s = validateOptions(value, figureDefaults, figureLimits, choices, ['pingpong', 'still', 'swing', 'skyShown', 'puppetBody', 'puppetLegs', 'puppetMirror']);
   for (const k of ['colorA', 'colorB', 'lightColor']) if (!COLOR.test((s[k] = value[k] ?? figureDefaults[k]))) throw new Error('Choose a colour.');
   // moves and shapes: the names of its animations and of its morph targets.
   s.file = value.file ? { ...cleanFile(value.file), moves: names(value.file.moves ?? [], 400), shapes: names(value.file.shapes ?? [], 400) } : null;

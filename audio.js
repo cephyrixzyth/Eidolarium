@@ -283,7 +283,31 @@ export function createInput(player, onEnded) {
       if (activeNdi !== controller) controller.abort();
     }
   }
+  // The key and the voice of the track (key-shift-worklet.js). Unchanged, the track goes straight through.
+  let shaper = null,
+    shapeModule = null,
+    shape = { key: 0, voice: 1 };
+  function routeTrack() {
+    trackNode.disconnect();
+    shaper?.disconnect();
+    const plain = !shaper || (!shape.key && shape.voice >= 1);
+    if (!plain) trackNode.connect(shaper);
+    for (const to of [analyser, context.destination]) (plain ? trackNode : shaper).connect(to);
+  }
+  async function shapeTrack({ key = 0, voice = 1 }) {
+    shape = { key: Math.max(-12, Math.min(12, key)), voice: Math.max(0, Math.min(1, voice)) };
+    if (!context || !trackNode || mode !== 'track') return;
+    if (!shaper && (shape.key || shape.voice < 1)) {
+      if (!context.audioWorklet) throw new Error('Changing the key needs localhost or HTTPS.');
+      shapeModule ||= context.audioWorklet.addModule(new URL('./key-shift-worklet.js', import.meta.url));
+      await shapeModule;
+      shaper ||= new AudioWorkletNode(context, 'key-shift', { outputChannelCount: [2] });
+    }
+    shaper?.port.postMessage(shape);
+    if (mode === 'track') routeTrack();
+  }
   async function useTrack(file) {
+    shape = { key: 0, voice: 1 };
     const token = begin();
     try {
       await init();
@@ -297,8 +321,7 @@ export function createInput(player, onEnded) {
     url = URL.createObjectURL(file);
     trackNode ||= context.createMediaElementSource(player);
     source = trackNode;
-    source.connect(analyser);
-    source.connect(context.destination);
+    routeTrack();
     player.src = url;
     player.loop = true;
     mode = 'track';
@@ -437,6 +460,8 @@ export function createInput(player, onEnded) {
     useLink(name) { return useBridgeInput('link', name); },
     useDesktop() { return useBridgeInput('desktop'); },
     useTrack,
+    shapeTrack,
+    player,
     useUrl,
     get streamUrl() {
       return mode === 'url' ? streamUrl : '';

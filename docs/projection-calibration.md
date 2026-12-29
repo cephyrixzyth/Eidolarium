@@ -31,6 +31,17 @@ Isadora’s shipped IzzyMap Editor has independent horizontal and vertical grid 
 
 Screens in a wall have frames round their pictures. Open **Room for the frames between screens** under *Installation layout*, type the size of one screen's picture and the gaps to the next, in millimetres, and press **Apply layout**. The picture then goes on behind the frames, so a line that crosses the wall stays straight. The note under the fields gives the shape of the whole wall: set the program to it to keep circles round. There is no overlap in such a wall.
 
+## Find screens by a photo
+
+A group of laptops, tablets, monitors or TVs can show one picture together, however they stand or hang.
+
+1. Choose a layout with one output for each screen, for example **Custom** with the right count. Open every output full screen: in windows on this computer, or on other computers and tablets as network receivers.
+2. On the **Projection** page, open **Find screens by a photo** and press **Show the marks**. Each screen shows two squares and its number.
+3. Take one photo with all screens in it and open it with **Open the photo…**, or press **Look with a camera** and hold a webcam so that it sees all of them. A photo from the side is fine; avoid reflections and very short distances.
+4. The drawing shows where each screen lies on the picture. **Give each screen its part** applies it. Undo brings the old layout back.
+
+Screens may have different sizes and may be turned: a tilted tablet shows the picture upright. They should face roughly the same way. When they don't, the studio says that the sizes are a guess.
+
 ## LED walls
 
 **LED wall: cables, power and strips** plans a wall of LED panels, and fits the picture to the processor that feeds it. The plan is saved with the show.

@@ -470,14 +470,16 @@ export function createLocalStage({
   });
   // For kiosks: the program alone, without buttons. Holding Esc for two seconds ends it.
   let exhibiting = false,
+    filling = false,
     escTimer = 0;
-  async function exhibit() {
-    if (!presenting) await present();
+  async function exhibit(inWindow = false) {
+    if (!presenting) await present(inWindow);
     exhibiting = true;
+    filling = inWindow;
     layer.classList.add('ls-exhibit');
   }
   on(window, 'keyup', (e) => e.key === 'Escape' && clearTimeout(escTimer));
-  async function present() {
+  async function present(inWindow = false) {
     if (presenting) return stopPresent();
     presenting = true;
     layer.hidden = false;
@@ -486,7 +488,7 @@ export function createLocalStage({
     layer.focus({ preventScroll: true });
     wake();
     sync();
-    if (v()['present.fullscreen'] && document.fullscreenEnabled !== false) {
+    if (!inWindow && v()['present.fullscreen'] && document.fullscreenEnabled !== false) {
       try {
         await layer.requestFullscreen({ navigationUI: 'hide' });
         // Escape may have ended the presentation before fullscreen finished entering.
@@ -500,7 +502,7 @@ export function createLocalStage({
   function stopPresent() {
     if (!presenting) return;
     presenting = false;
-    exhibiting = false;
+    exhibiting = filling = false;
     layer.classList.remove('ls-exhibit');
     layer.hidden = true;
     document.documentElement.classList.remove('ls-presenting');
@@ -551,7 +553,7 @@ export function createLocalStage({
     }
     presentCtx.fillStyle = values['present.background'];
     presentCtx.fillRect(0, 0, pw, ph);
-    const [x, y, w, h] = fitRect(program.width, program.height, pw, ph, values['present.fit']);
+    const [x, y, w, h] = fitRect(program.width, program.height, pw, ph, filling ? 'cover' : values['present.fit']);
     presentCtx.drawImage(program, x, y, w, h);
     presentHdr(presentCanvas);
   }

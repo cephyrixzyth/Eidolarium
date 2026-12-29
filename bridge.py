@@ -93,6 +93,8 @@ REMOTE_FILES = {
     "stage-display.css": "text/css",
     "prompter.js": "text/javascript",
     "languages.js": "text/javascript",
+    "interface-language.js": "text/javascript",
+    "interface-words.js": "text/javascript",
     "control-surface.css": "text/css",
     "control-surface.js": "text/javascript",
     "surface-view.js": "text/javascript",

@@ -9,6 +9,7 @@ import { pickCueTiming } from './clipboard.js';
 import { cueOutputRows } from './output-cues.js';
 import { SONG_ENDS } from './show-flow.js';
 import { NEST_ENDS } from './nested-timelines.js';
+import { GLIDES, placesOf } from './overlay-glide.js';
 
 let ids = 0;
 function field(labelText, control) {
@@ -27,9 +28,9 @@ function select(options, value) {
 }
 
 const customised = (cue) =>
-  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined || cue.group || cue.skip || cue.song || cue.bpm || cue.sound || cue.nested || cue.from || cue.outputs;
+  cue.fade !== undefined || cue.curve || cue.transition || cue.advance || cue.preWait || cue.notes || cue.sends || cue.keepLook || cue.jump !== undefined || cue.group || cue.skip || cue.song || cue.bpm || cue.sound || cue.nested || cue.from || cue.outputs || cue.glide;
 
-export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null, onFlow = () => {}, onSound = null, nested = null, scenes = () => [] }) {
+export function cueOptionsEditor(cue, index, { showFade, onChange, count = () => 0, onSendTest = null, clipboard = null, onPaste = null, onFlow = () => {}, onSound = null, nested = null, scenes = () => [], overlays = () => [], onPlaces = () => {} }) {
   const panelId = 'cue-opts-' + ++ids;
   const button = document.createElement('button');
   button.type = 'button';
@@ -389,6 +390,61 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
       num('Fade out s', 'fadeOut', 0.5, 60, 0.1), check('Repeat', 'loop'), check('Play on under the next cues', 'carry'));
   };
   renderSound();
+  // Where the overlays stand in this cue; they glide there when it is taken.
+  const placesBox = document.createElement('div');
+  placesBox.className = 'cue-sound cue-places';
+  const renderPlaces = () => {
+    const g = cue.glide;
+    const button = (text, act, title = '') => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'text-button', textContent: text, title });
+      b.setAttribute('aria-label', 'Cue ' + (index + 1) + ': ' + text.toLowerCase());
+      b.onclick = act;
+      return b;
+    };
+    const keep = button(g ? 'Keep them as they are now' : 'Keep the overlays as they are now', () => {
+      if (!overlays().length) return onPlaces(null);
+      cue.glide = { ...cue.glide, places: placesOf(overlays()) };
+      renderPlaces();
+      done();
+    }, 'Place, size, colour, opacity, and which ones are on');
+    if (!g) return placesBox.replaceChildren(keep);
+    const seconds = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: 60, step: 0.1, value: g.seconds ?? '', placeholder: 'Fade', title: 'Empty takes as long as the fade of the cue' });
+    seconds.onchange = () => {
+      const v = Number(seconds.value);
+      if (seconds.value === '' || !Number.isFinite(v)) delete g.seconds;
+      else g.seconds = Math.min(60, Math.max(0, v));
+      seconds.value = g.seconds ?? '';
+      done();
+    };
+    const ease = select(Object.entries(GLIDES), g.ease || 'smooth');
+    ease.onchange = () => {
+      if (ease.value === 'smooth') delete g.ease;
+      else g.ease = ease.value;
+      done();
+    };
+    const wrap = (label, control) => {
+      const l = document.createElement('label');
+      l.append(label + ' ', control);
+      return l;
+    };
+    const n = Object.keys(g.places).length;
+    placesBox.replaceChildren(
+      Object.assign(document.createElement('span'), { textContent: n + (n === 1 ? ' overlay' : ' overlays') + ' kept' }),
+      keep,
+      button('Try it', () => onPlaces(cue)),
+      button('Let go', () => {
+        delete cue.glide;
+        renderPlaces();
+        done();
+      }),
+      wrap('Takes s', seconds),
+      wrap('Moves', ease),
+    );
+  };
+  renderPlaces();
+  const placesField = document.createElement('div');
+  placesField.className = 'cue-opt cue-places-field';
+  placesField.append(Object.assign(document.createElement('span'), { textContent: 'Overlays glide to' }), placesBox);
   // A div, not a label: a click between the rows must not open the first one.
   const outputsField = document.createElement('div');
   outputsField.className = 'cue-opt';
@@ -414,6 +470,7 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
     field('Trigger only', Object.assign(document.createElement('span'), { className: 'cue-opt-unit' })),
     field('Send on take', sends),
     field('Sound', soundBox),
+    placesField,
     outputsField,
   );
   const trig = panel.querySelectorAll('.cue-opt-unit');

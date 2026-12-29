@@ -9,6 +9,8 @@ export const patterns = {
   checker: 'Checkerboard',
   white: 'White field',
 };
+// The marks of one screen while a photo is taken of all of them (screen-photo.js).
+export const SCREEN_MARK = /^screen:([0-9]|[1-5][0-9]|6[0-3])$/;
 export const MIN_MESH_NODES = 2;
 export const MAX_MESH_NODES = 33;
 const defaultSize = Object.freeze([3, 3]);
@@ -253,7 +255,7 @@ export function normalizeExtras(o) {
     !numeric(tone.gamma, 0.25, 4) ||
     !['red', 'green', 'blue'].every((k) => numeric(tone[k], 0, 2)) ||
     typeof pattern !== 'string' ||
-    !Object.hasOwn(patterns, pattern)
+    !(Object.hasOwn(patterns, pattern) || SCREEN_MARK.test(pattern))
   )
     throw new Error('Invalid projector mesh, polygon, tone or test pattern.');
   return {

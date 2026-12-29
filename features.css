@@ -1242,6 +1242,30 @@ textarea {
   outline: 2px solid var(--accent);
 }
 
+/* Songs known by ear (song-ear-ui.js) */
+.ear-panel {
+  padding: 8px 0;
+}
+.ear-panel > * + * {
+  margin-top: 8px;
+}
+.ear-songs {
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.ear-songs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#ear-status:empty {
+  display: none;
+}
+
 /* Now playing (now-playing-ui.js) */
 .now-playing-panel .panel-title {
   display: flex;
@@ -1911,6 +1935,9 @@ textarea {
 .cue-sound input[type='number'] {
   width: 74px;
 }
+.cue-places-field {
+  grid-column: 1 / -1;
+}
 .ct-lanes input[type='text'] {
   width: 130px;
 }
@@ -2022,6 +2049,59 @@ textarea {
 }
 .stream-chat-log p {
   margin: 0.25rem 0;
+}
+.karaoke-songs,
+.karaoke-queue,
+.karaoke-folders {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0 0.75rem 0.75rem;
+  list-style: none;
+}
+.karaoke-songs {
+  max-height: 22rem;
+  overflow: auto;
+}
+.karaoke-songs li,
+.karaoke-queue li,
+.karaoke-folders li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+}
+.karaoke-songs li > span,
+.karaoke-queue li > span {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.karaoke-queue li input {
+  width: 4rem;
+}
+.karaoke-live {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+.karaoke-live[hidden] {
+  display: none;
+}
+.karaoke-live meter {
+  width: 100%;
+}
+.karaoke-key {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.karaoke-key output {
+  min-width: 2ch;
+  text-align: center;
+}
+#karaoke-panel h3 {
+  margin: 0.75rem 0.75rem 0.35rem;
 }
 .guest-items {
   display: grid;
@@ -2895,6 +2975,35 @@ textarea {
 .library-badges [data-source='mine'] {
   border-color: var(--accent);
 }
+.library-stars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2px;
+  align-items: center;
+}
+.library-star {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.library-stars small {
+  margin-left: 6px;
+}
+.library-note {
+  overflow-wrap: anywhere;
+}
+.library-grid .start-art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .library-acts {
   display: flex;
   flex-wrap: wrap;
@@ -2924,6 +3033,80 @@ textarea {
   .library-form > label:not(.library-check) {
     grid-template-columns: 1fr;
     gap: 2px;
+  }
+}
+
+/* Breed looks (breed-ui.js) */
+.breed-window {
+  width: min(1040px, 96vw);
+}
+.breed-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 10px;
+}
+.breed-parent {
+  display: grid;
+  gap: 4px;
+  width: 220px;
+  font-size: 13px;
+}
+.breed-window canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.breed-set {
+  display: grid;
+  flex: 1 1 320px;
+  align-content: start;
+  gap: 10px;
+}
+.breed-set > label {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.breed-set fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.breed-set fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.breed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.breed-child {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.breed-child:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+@media (max-width: 640px) {
+  .breed-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

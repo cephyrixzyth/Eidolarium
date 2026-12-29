@@ -112,6 +112,7 @@ The **Now playing** panel on Live stage knows which track is on. It can put the 
 - **An app's window title (Windows)** is for players and DJ software that do not report to Windows. Enter the program's name (`vlc`) and a pattern for its title, such as `{artist} - {title} - VLC media player`. `{any}` skips over text. Only the window of the program you name is read.
 - A **local audio file** you open under Audio input announces itself from its tags, or from its name.
 - **OSC and REST** can send a track: `/eidolarium/track "Title" "Artist"`, or `{"type": "track", "title": "…", "artist": "…"}` to `/api/command`.
+- **The sound itself** names songs by listening, from a microphone in the room, a line from the mixer or any other audio input. It knows the songs you add under **Songs it knows**: choose files or a whole folder, or play a song without a file, type its name and press **Learn what is playing**. A song is named after about five seconds, in noise and up to 8% faster or slower, and timed lyrics follow along from the right place. Other versions of a song, such as a cover or a live recording, are other songs to it. The patterns stay in this browser, and nothing is sent anywhere.
 - **Set track** takes *Artist - Title* typed by hand.
 
 The **cover** shows beside the title when the source has one: Windows' and Linux's media players, Spotify on a Mac, MP3 and FLAC files, and Pioneer players. Put it on the picture with the overlay *Cover art of the track*, or give the whole picture its colours with *Settings › Master effects › Colour theme › Cover art of the track*. The colours fade over when the track changes.
@@ -120,7 +121,7 @@ The **cover** shows beside the title when the source has one: Windows' and Linux
 
 **Arm** the panel to let tracks run the show. A rule matches any part of the artist and title, whatever the case and accents, and `*` stands for anything in between: `daft punk * live`. The first rule that matches takes a cue, launches a clip or does nothing. Without a match the panel can take the next cue, or the cue whose name contains the title. Rules are saved with the show, and opening a show always leaves the panel disarmed.
 
-Titles come from the player. The studio does not recognise music by listening to it, so a vinyl set needs its tracks typed or sent.
+For a vinyl set, choose **The sound itself** and add your records' songs beforehand.
 
 **Delay audio reactions** (*Settings › Audio response*, 0 to 500 ms) makes the visuals react later, for rooms where the sound is heard after the picture is seen (delay towers, a long wireless chain, a delayed stream). For the opposite case, a projector or LED processor that shows the picture late, use **Picture runs late by** under *Tempo*: beat-synced cue changes, the autopilot, clip launches on the beat and the beat ramps run that much early, so they land on the beat in the room.
 
@@ -315,7 +316,7 @@ Your words and pictures go to the service you chose, and its terms say what you 
 | Lens and shape | Twirl, Bulge or pinch, Lens curve, Water rings, Repeat in tiles, Insect eye, Rain on the glass, Endless zoom, Stretched edge, Miniature, Sharpen, Thicken or thin, Relief, Patterned glass, Shuffled tiles, Four sides (glass pyramid) |
 | Screens | LED wall, LCD pixels, Picture tube (three masks), Wall of TVs, TV signal |
 | Damage | Pixel sorting, Datamosh, Bad reception, Interlaced, Old film, Shifted lines, JPEG damage, Old computer (five palettes) |
-| Time | Colours at different times, Fewer frames, Echoes, Time from the middle |
+| Time | Colours at different times, Fewer frames, Echoes, Time from the middle, Freeze, Scanning line, Pile up |
 
 **Groups of layers.** Click **⋯** under a layer and choose *A new group*; the layers above and below can then join it. The group gets a row of its own above its layers:
 
@@ -554,10 +555,12 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Text**: one or more lines, all at once, one after the other, or running along as a ticker. Languages written from right to left run the other way.
 - **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero.
 - **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
+- **Vector animation (Lottie)**: a `.json` or `.lottie` file, over and over, there and back, or once. Its colours and words can be changed.
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
 - **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret, or [recorded typing](shaders-and-simulation.md#record-the-typing-and-play-it-back) played back with a scene.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
 - **Captions**: see [Captions](#captions).
+- **Karaoke**: the words, the notes and the points, see [Karaoke](#karaoke).
 - **Chat of the stream**: see [The chat of your stream takes part](#the-chat-of-your-stream-takes-part).
 - **Vote of the audience** and **Photos and messages of guests**: see [The audience joins in](#the-audience-joins-in).
 - **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colours go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
@@ -569,6 +572,8 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 **Hit** throws an overlay on for a moment and takes it off again by itself, on its own button, with the key **Shift+O** (*Throw the logo on for a moment*, which MIDI and the controller pages can use too), with the cue send `overlay Sponsor logo hit`, or over OSC with `/eidolarium/overlay/1/hit`. The key throws the first logo, or every overlay with **Thrown by the Logo hit key** on. For a logo, **A hit burns it into MilkDrop presets** also draws it into the preset that is running, which then pulls it apart. Presets that need the second MilkDrop player show only the overlay.
 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
+
+**Overlays that glide between looks.** Put the overlays where you want them, open the options of a cue and press **Keep the overlays as they are now** beside *Overlays glide to*. Do the same for another cue with the overlays somewhere else. When a cue is taken, each overlay that is on travels from where it is to its place in that cue, and changes its size, colour and opacity on the way; the others fade in or out. It takes as long as the fade of the cue, or the seconds you type, and moves smoothly, evenly, a little too far and back, springy or bouncing. **Try it** plays the move without taking the cue, and **Let go** makes the cue leave the overlays alone.
 
 A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).
 
@@ -639,6 +644,30 @@ The **Captions** panel on the Live stage puts what is said, sung or read on the 
 - **Only my own translations**: for a script or lyrics you can write each translation yourself, line for line. Your own lines always win, and the others fill the gaps.
 
 Speech recognition works in Chrome and Edge and makes mistakes, and so do translations. Use your own translation where every word matters. *Settings › Speech recognition* sets the language, and keeps the sound on this computer if you want that.
+
+## Karaoke
+
+The **Karaoke** panel on the Live stage holds a songbook, a queue of singers and the song that is on.
+
+1. Press **Open songs…** and choose songs of your own. Eidolarium brings none. Or press **Add a folder…** (Chrome and Edge) for a whole collection: the songs stay where they are, and only the list is kept.
+2. Press **Add the overlay**, so that the words are on the picture.
+3. Type who sings, look the song up and press **Add**. Then press **Start the next singer**.
+
+| Kind of song | Files |
+| --- | --- |
+| CD+G | A `.cdg` with an `.mp3` of the same name, or both in one `.zip` |
+| UltraStar | A `.txt` with the sound it names, and its video if you have it. Duets show both voices |
+| Words with times | An `.lrc` with the sound of the same name |
+
+**The queue.** With **Everyone once before anyone again**, a new singer comes before somebody's second song. **First** puts a singer at the front. **Announce the next** shows who is up before the song begins. After a song the picture says who is next, and with a number of seconds under *How it works* the next song starts by itself. The queue is kept in this browser.
+
+**While somebody sings**, change the **Key** in half steps, the **Speed** without the key, and **Voice on the record**. That last one takes away what is in the middle of the stereo picture, above the bass. It works well on many studio recordings, badly on some, and not at all in mono. [Splitting the song](#audio-input) gives a cleaner result.
+
+**Points.** Tick **Points for singing the right notes** and choose one or two microphones. This works for UltraStar songs, because only those have the notes. The octave does not matter. If the picture hears you too early or too late, change **Sound arrives late by**. The microphones are only listened to; send them to the speakers with your mixer.
+
+**From phones.** Turn on **Guests may ask for songs** under *Settings › Guest page*. While a guest types, the songs you have come up. A wish that names one of them goes straight into the queue; any other waits for you in **Audience**.
+
+Playing music for an audience usually needs a licence, for karaoke too.
 
 ## The chat of your stream takes part
 

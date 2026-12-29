@@ -455,6 +455,7 @@ function mountEditor(host, settings, onEdit) {
   ])
     form.range(placement, k, n, mediaLimits[k], u);
   form.check(placement, 'mirror', 'Mirror horizontally');
+  form.range(placement, 'freeze', 'Freeze the camera (1 holds it)', mediaLimits.freeze);
   form.select(placement, 'lens', '360 and fisheye', Object.fromEntries(LENSES));
   for (const [k, n] of [
     ['lookPan', 'Look: pan'],

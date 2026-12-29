@@ -620,7 +620,7 @@ export function fxUniforms(fx, t = 0, dt = 1 / 60) {
   const on = (name) => (v(name) ? 1 : 0);
   const perFrame = (x) => Math.pow(x, dt * 60);
   const more = MORE_FX[fx.type];
-  if (more) return four(more.a?.(v, on, t));
+  if (more) return four(more.a?.(v, on, t, dt));
   switch (fx.type) {
     case 'levels': {
       const r = v('ratio');
@@ -709,11 +709,11 @@ export function fxUniforms(fx, t = 0, dt = 1 / 60) {
 }
 
 // The second set of numbers, for the effects that need more than four.
-export function fxMore(fx, t = 0) {
+export function fxMore(fx, t = 0, dt = 1 / 60) {
   const v = (name) => fxValue(fx, name, t);
   const on = (name) => (v(name) ? 1 : 0);
   const more = MORE_FX[fx.type];
-  if (more) return four(more.b?.(v, on, t));
+  if (more) return four(more.b?.(v, on, t, dt));
   if (fx.type === 'colourkey') return [v('soft') * 0.4, on('spill'), 0, 0];
   if (fx.type === 'duotone') return [...rgb(v('light')), 0];
   if (fx.type === 'slitscan') return [0, on('across'), on('reverse'), 0];
@@ -978,7 +978,7 @@ export function createClipFx({ onImage = () => {} } = {}) {
         return step('transform', at, W, H);
       }
       const a = fxUniforms(f, t, dt),
-        b = fxMore(f, t);
+        b = fxMore(f, t, dt);
       if (f.type === 'blur') {
         const r = fxValue(f, 'amount', t) * 0.12 * current.h;
         const before = current;
@@ -1027,12 +1027,12 @@ export function createClipFx({ onImage = () => {} } = {}) {
         kept.add(id);
         return;
       }
-      if (FEEDBACK[f.type]) {
+      if (FEEDBACK[f.type] || MORE_FX[f.type]?.keeps) {
         const old = layer.history.get(id);
         const same = old && old.type === f.type && old.target.w === current.w && old.target.h === current.h;
         // The effect's own output is what the next frame fades from.
         const out = take(current.w, current.h);
-        pass(f.type, current.tex, out, { a: same ? a : [0, 0, 0, 0], other: same ? old.target.tex : null });
+        pass(f.type, current.tex, out, FEEDBACK[f.type] ? { a: same ? a : [0, 0, 0, 0], other: same ? old.target.tex : null } : { a, b: [b[0], b[1], b[2], same ? 1 : 0], other: same ? old.target.tex : null });
         if (old) forget(old);
         layer.history.set(id, { type: f.type, target: out });
         kept.add(id);

@@ -3,6 +3,8 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  // In the language of the phone, if Eidolarium has it.
+  import('./interface-language.js').then((m) => m.speakPhone()).catch(() => {});
   const PIN_KEY = 'eidolarium-remote-pin';
   const TOKEN_KEY = 'eidolarium-remote-token';
   const BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'miniMonitor', 'hud']);

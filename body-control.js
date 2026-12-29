@@ -2,6 +2,7 @@
 // position and movement move macros or live controls. Pose detection runs on
 // this computer (camera-ai.js) and only while Settings › Body control is on.
 import { createBodyTracker } from './camera-ai.js';
+import { MOVEMENTS } from './body-movement.js';
 import { cameraStatus, enableCamera, keepCamera } from './media-camera.js';
 
 export const BODY_INPUTS = [
@@ -10,7 +11,11 @@ export const BODY_INPUTS = [
   ['spread', 'spread', 'Hands apart'],
   ['position', 'position', 'Position'],
   ['energy', 'energy', 'Energy'],
+  ...MOVEMENTS.map(([id, label]) => [id, id, label]),
 ];
+const QUALITIES = MOVEMENTS.map(([id]) => id);
+// How long a person has to stand still for "Standing still" to act.
+const STILL = 3;
 
 // Applies one frame of measures. Returns the smoothed values it applied.
 export function applyBody(m, smoothed, values, { targets, setMacro, applyTarget }) {
@@ -43,7 +48,10 @@ export function createBodyControl({ settings, targets, setMacro, applyTarget, ru
     lost = true,
     handsUpSince = 0,
     gestureArmed = true,
-    statusText = '';
+    stillArmed = false,
+    suddenArmed = true,
+    statusText = '',
+    showing = false; // the meters are on screen
   const listeners = new Set();
 
   function start() {
@@ -83,7 +91,8 @@ export function createBodyControl({ settings, targets, setMacro, applyTarget, ru
   function tick(now) {
     if (!video) return;
     const values = settings.values();
-    const m = tracker.update(video, now, values['body.mirror']);
+    const often = QUALITIES.some((id) => values['body.' + id]) || Boolean(values['body.onSudden'] || values['body.onJump']);
+    const m = tracker.update(video, now, values['body.mirror'], often || showing);
     if (!m) return;
     if (m.lost) {
       lost = true;
@@ -91,6 +100,7 @@ export function createBodyControl({ settings, targets, setMacro, applyTarget, ru
       return;
     }
     lost = false;
+    if (m.movement) Object.assign(m, Object.fromEntries(QUALITIES.map((id) => [id, m.movement[id]])));
     measures = applyBody(m, smoothed, values, { targets, setMacro, applyTarget });
     const action = values['body.gesture'];
     if (m.handsUp) {
@@ -103,6 +113,20 @@ export function createBodyControl({ settings, targets, setMacro, applyTarget, ru
       handsUpSince = 0;
       gestureArmed = true;
     }
+    const how = m.movement;
+    if (!how) return;
+    if (how.jumped) act(values['body.onJump']);
+    if (how.sudden > 0.6 && suddenArmed) {
+      suddenArmed = false;
+      act(values['body.onSudden']);
+    } else if (how.sudden < 0.25) suddenArmed = true;
+    if (how.still > STILL && stillArmed) {
+      stillArmed = false;
+      act(values['body.onStill']);
+    } else if (how.still === 0) stillArmed = true;
+  }
+  function act(id) {
+    if (id) run(id);
   }
 
   function status() {
@@ -148,6 +172,7 @@ export function createBodyControl({ settings, targets, setMacro, applyTarget, ru
       line.dataset.tone = s.state === 'tracking' ? 'ok' : s.state === 'off' ? '' : 'warn';
       enable.hidden = s.state !== 'camera';
       meters.hidden = s.state !== 'tracking';
+      showing = !meters.hidden && meters.offsetParent != null;
       for (const [key, meter] of bars) meter.value = s.measures?.[key] ?? 0;
     };
     paint();

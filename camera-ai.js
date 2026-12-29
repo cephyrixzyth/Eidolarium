@@ -3,6 +3,8 @@
 // uploads. The runtime (about 10 MB) loads only when a person effect or body
 // control is used, and the model never runs on the thread that draws the show.
 
+import { createMovement } from './body-movement.js';
+
 const WORKER = new URL('./camera-ai-worker.js', import.meta.url);
 // A key for "this exact picture": the time of a video frame, or the image
 // itself for a still (which never changes, so the model runs on it once).
@@ -36,7 +38,7 @@ function shrinker(max = 320) {
 }
 
 const labelOf = (kind) =>
-  kind === 'pose' ? 'Body tracking' : kind === 'depth' ? 'Depth' : kind === 'face' ? 'Face detection' : kind === 'hands' ? 'Hand tracking' : kind === 'things' ? 'Object detection' : 'Person detection';
+  kind === 'pose' ? 'Body tracking' : kind === 'depth' ? 'Depth' : kind === 'face' ? 'Face detection' : kind === 'hands' ? 'Hand tracking' : kind === 'expression' ? 'Face tracking' : kind === 'things' ? 'Object detection' : 'Person detection';
 
 // One worker running one model. send() skips frames while the last one is busy.
 // load adds fields to the worker's load message (the depth model's location).
@@ -465,17 +467,22 @@ export function createBodyTracker({ rate = 15 } = {}) {
     lastFrame = NaN,
     latest = null,
     fresh = null,
-    mirror = true;
+    mirror = true,
+    aspect = 16 / 9;
+  const movement = createMovement();
   const runner = createModelRunner('pose', (msg) => {
     const m = bodyMeasures(msg.landmarks, latest, mirror);
     latest = m;
+    if (m) m.movement = movement.update(msg.landmarks, last / 1000, aspect);
     fresh = m || { lost: true };
   });
   return {
     // Starts a pose run on a new frame and returns the newest result once, else null.
-    update(video, now = performance.now(), mirrored = true) {
+    // `often` looks more often, for how a person moves.
+    update(video, now = performance.now(), mirrored = true, often = false) {
       mirror = mirrored;
-      if (video?.videoWidth && now - last >= 1000 / rate) {
+      if (video?.videoHeight) aspect = video.videoWidth / video.videoHeight;
+      if (video?.videoWidth && now - last >= 1000 / (often ? Math.max(rate, 28) : rate)) {
         const frame = frameOf(video);
         if (frame !== lastFrame && runner.send(video, now)) {
           last = now;

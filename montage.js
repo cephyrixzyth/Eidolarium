@@ -38,7 +38,7 @@ export function splitCue(cues, index, at) {
   b.from = round((cue.from || 0) + at);
   b.fade = 0;
   // What happens when a cue is taken stays with the first half, how it ends with the second.
-  for (const key of ['transition', 'curve', 'preWait', 'song', 'songEnd', 'songNote', 'songClock', 'bpm', 'sends', 'moves', 'sound', 'notes', 'group', 'marks', 'auto']) delete b[key];
+  for (const key of ['transition', 'curve', 'preWait', 'song', 'songEnd', 'songNote', 'songClock', 'bpm', 'sends', 'moves', 'glide', 'sound', 'notes', 'group', 'marks', 'auto']) delete b[key];
   for (const key of ['jump', 'jumpTimes', 'advance']) delete a[key];
   if (a.sound) a.sound.carry = true;
   const later = (cue.marks || []).filter((m) => m.t >= at).map((m) => ({ ...m, t: round(m.t - at) }));

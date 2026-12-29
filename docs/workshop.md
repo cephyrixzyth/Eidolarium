@@ -15,6 +15,17 @@ A composition contains up to twelve layers. Each has its own visual engine, sett
 
 Choose an engine next to **Add layer** and click **New** to start with that engine. **Add layer** adds it over the current stack using Screen by default. Choose Normal for opaque imagery or an ISF filter that fully replaces the image below it. Each engine supplies a different editor and set of numeric animation targets. The layer's rotation, position, size and opacity can be animated across engines. Guide travel and stamp size become visible in the image when the guide is enabled in Compositing.
 
+## Breed looks
+
+Press **Breed…** in the workshop, or **Breed looks** on the Live stage for the scene on screen. You get nine children of the look.
+
+- Point at a child to see it move. Click it to get nine children of that one; **Back** returns to the family before.
+- **How different** sets how far the children stray. Untick **Colours**, **Shape and movement**, **Kinds and styles** or **Layers** to keep that part as it is.
+- **Mix with it** makes the next nine from two parents: this child and the parent. **Mix with** takes another scene of the show as the second parent.
+- **Keep** puts a child among your scenes, **Take live** shows it at once, **Edit** opens it in the workshop.
+
+Pictures, words, camera places and hand controls are never changed. The built-in scenes have no settings to vary. In MilkDrop presets only the starting numbers and the colours change, not the code; mixing two takes whole parts from each.
+
 ## Reuse a layer as a template
 
 On a layer's **Compositing** tab, **Save as template** keeps that layer: its engine settings, blend, opacity, placement and animation. It then appears under **Visual engine** as *Your layer templates*; choose it and press **Add layer** to put a copy into any composition, or **New** to start one from it. **Forget template** removes the selected template. Templates are kept in this browser on this computer, up to 40, and a layer with a large embedded picture (over about 400 KB) is refused: export the artwork instead.
@@ -59,7 +70,7 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 
 ## Animated 3D models
 
-**Animated 3D model** shows a **GLB, glTF or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG, WebP or KTX2 textures.
+**Animated 3D model** shows a **GLB, glTF, VRM or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG, WebP or KTX2 textures.
 
 **Surrounding that lights it** takes an **.hdr or .exr** picture of a whole place, twice as wide as it is high (Poly Haven has free ones under CC0). The model is lit and mirrored by that place; **Light from** turns it round, and **Show the surrounding behind the model** makes it the backdrop too.
 
@@ -67,6 +78,30 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 - **Shapes:** a model with morph targets, such as a face, can move one of them with the loudness, bass, middle or treble.
 - **Look:** the model's own materials, matte, metal, glowing wires, or the layers below as its surface. Turn the light and its direction as you like.
 - **Place:** one figure or up to 24 in a ring, row, grid or tunnel, each a little behind the one before. **The camera in the file** uses the one saved in the model.
+- **Moved by** lets you move the character yourself instead of its animations: head, face, arms and fingers follow you through the camera, and **Legs too** adds the legs once your feet are in the picture. It works with VRM characters, with skeletons like those from Mixamo, Blender or Unreal, and with faces that have named shapes such as `jawOpen` or `viseme_aa`. A running animation keeps the parts the camera can't see; choose **None: stand still** to leave everything to you. Hair and clothes that swing in other VRM programs hang still here.
+
+## Vector animations (Lottie)
+
+**Vector animation (Lottie)** plays the small animations that designers export from After Effects for websites and phones: `.json` and `.lottie` files up to 20 MB. They stay sharp at any size. Eidolarium brings none. Look at the licence of a file before you show it.
+
+- **Runs with** the clock, the beat (one pass takes as many beats as you say), each hit of the music, how loud the music is, or a slider that you or a controller moves.
+- **At the end** it starts again, runs back or stays there. *Begins at*, *Ends at* and *Part* choose a piece of it. Parts come from the markers in the file.
+- **Its colours** and **Its words** change what the designer chose, without opening After Effects.
+- **How often** shows it once, in a row, in a ring, as tiles or mirrored, and each copy can run a little later than the one before.
+
+Expressions, and pictures kept in other files, are left out. The editor says so when a file has them. The same files work as an [overlay](performing.md#overlays), for a logo that draws itself.
+
+## An avatar that copies you
+
+Choose **Avatar that copies you** under **Visual engine** and press **Enable camera**. A drawn character then turns its head, blinks, looks about, smiles and talks as you do, and shows your shoulders, arms and fingers when they are in the picture.
+
+- **Character** has a monster, a cat, a rabbit, a robot, a ghost, a skull, an alien and a pumpkin, each painted, as lines or as glowing lines, in your colours. **Your own face** draws the points the camera finds as dots or threads.
+- **My own pictures** needs no drawing skills beyond four pictures of one size: mouth shut, mouth open, eyes shut, and both. Two are enough to begin.
+- **Moved by** can leave the mouth to the sound, for a singer whose microphone hides it. **Nobody** needs no camera: the character looks about by itself and speaks or sings with the music. It also takes over while nobody is in front of the camera.
+- **How many people it copies** gives up to four people a character each. Arms and hands follow the first one only.
+- **Shows what the face does** above 1 makes small expressions large. **Steadiness** smooths a shaky picture and makes the character a little later. **Opens the mouth** and **Smiles** can be animated or put on a knob.
+
+The picture of the camera is read on this computer and goes nowhere. Good light on the face matters most. A saved video or an exported clip has no camera, so there the character lives by itself.
 
 ## Gaussian splats
 

@@ -6,6 +6,8 @@ import { COVER_STYLES } from './cover-art.js';
 import { NOTE_COLOURS, NOTE_STYLES, readMidiFile } from './midi-notes.js';
 import { MOVES } from './overlay-moves.js';
 import { qrCode } from './qr.js';
+import { keepLottie } from './lottie-lab.js';
+import { ENDS } from './lottie-model.js';
 
 const el = (tag, props = {}, ...kids) => {
   const n = Object.assign(document.createElement(tag), props);
@@ -142,6 +144,31 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       });
       box.append(shown);
     }
+    if (o.kind === 'animation') {
+      const file = el('input', { type: 'file', accept: '.json,.lottie,application/json' });
+      file.onchange = async () => {
+        if (!file.files[0]) return;
+        try {
+          const kept = await keepLottie(file.files[0]);
+          if (kept.missing || kept.expressions) notify(kept.missing ? 'Pictures that this animation keeps in other files are left out.' : 'This animation uses expressions, which are not carried out, so some parts may stand still.');
+          set(o.id, { file: kept.file, colours: {}, words: {} });
+        } catch (e) {
+          notify(e.message);
+        }
+      };
+      box.append(field('Animation (.json, .lottie)', file), pick('ends', 'At the end', Object.entries(ENDS), o.ends || 'loop'), number('speed', 'Speed %', o.speed ?? 1, 5, 400, 5, 100));
+      if (!o.file) box.append(el('p', { className: 'notes-empty', textContent: 'Open an animation from After Effects or a Lottie library. Look at its licence before you show it.' }));
+      (o.file?.colours || []).forEach((c, i) => {
+        const input = el('input', { type: 'color', value: o.colours?.[c] || c });
+        input.onchange = () => set(o.id, { colours: { ...o.colours, [c]: input.value } });
+        box.append(field('Colour ' + (i + 1), input));
+      });
+      (o.file?.words || []).forEach((t, i) => {
+        const input = el('input', { type: 'text', maxLength: 500, value: o.words?.[t] ?? t });
+        input.onchange = () => set(o.id, { words: { ...o.words, [t]: input.value } });
+        box.append(field('Words ' + (i + 1), input));
+      });
+    }
     if (o.kind === 'qr') {
       const f = text('text', 'Link or text', { type: 'text', maxLength: 213 });
       const input = f.querySelector('input');
@@ -169,7 +196,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
     box.append(
       number('x', 'Across %', o.x, 0, 100, 0.5, 100),
       number('y', 'Down %', o.y, 0, 100, 0.5, 100),
-      number('size', o.kind === 'image' ? 'Width %' : 'Height %', o.size, 1, 100, 0.5, 100),
+      number('size', ['image', 'animation'].includes(o.kind) ? 'Width %' : 'Height %', o.size, 1, 100, 0.5, 100),
       number('opacity', 'Opacity %', o.opacity ?? 1, 0, 100, 1, 100),
       number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
       pick('enter', 'Comes in', MOVES, o.enter || 'fade'),
@@ -178,12 +205,21 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       check('thrown', 'Thrown by the Logo hit key'),
     );
     if (o.kind === 'image') box.append(check('burns', 'A hit burns it into MilkDrop presets'));
-    if (['vote', 'wall', 'notes', 'chat', 'captions'].includes(o.kind)) box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
+    if (['vote', 'wall', 'notes', 'chat', 'captions', 'karaoke'].includes(o.kind)) box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
     if (o.kind === 'cover') {
       box.append(pick('style', 'Style', COVER_STYLES, o.style || 'square'), check('still', 'Stands still'));
       box.append(el('p', { className: 'notes-empty', textContent: 'The cover comes with the track in Now playing: from this computer’s media player, an audio file or Pioneer players.' }));
     }
     if (o.kind === 'captions') box.append(text('lang', 'Language (empty for as spoken)', { type: 'text', maxLength: 12, placeholder: 'nl' }), number('lines', 'Lines', o.lines ?? 2, 1, 6, 1), number('seconds', 'A line stays for, s (0 for always)', o.seconds ?? 6, 0, 60, 0.5));
+    if (o.kind === 'karaoke') {
+      const shown = (key, label) => {
+        const c = el('input', { type: 'checkbox', checked: o[key] !== false });
+        c.onchange = () => set(o.id, { [key]: c.checked });
+        return field(label, c);
+      };
+      box.append(number('high', 'Height %', o.high ?? 0.85, 10, 100, 1, 100), colour('sung', 'Colour of what is sung', o.sung || '#ffd23f'), colour('sung2', 'Of the second voice', o.sung2 || '#6fd3ff'), shown('nextLine', 'The next line'), shown('notes', 'The notes'), shown('points', 'The points'), shown('queue', 'Who comes after the next singer'), shown('video', 'The song’s own video'), check('clear', 'See through the background of CD+G songs'));
+      box.append(el('p', { className: 'notes-empty', textContent: 'The Karaoke panel holds the songs and the queue. Height % sets the size of the words.' }));
+    }
     if (o.kind === 'chat') box.append(number('high', 'Height %', o.high ?? 0.6, 10, 100, 1, 100), number('seconds', 'Messages stay for, s (0 for always)', o.seconds ?? 30, 0, 600, 1), check('events', 'Only bits, points, Super Chats and subscriptions'));
     if (o.kind === 'keys') box.append(number('seconds', 'Shows for, s', o.seconds ?? 2, 0.5, 12, 0.5));
     if (o.kind === 'notes') {

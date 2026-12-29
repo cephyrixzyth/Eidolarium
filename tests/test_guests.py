@@ -149,6 +149,22 @@ class SendTests(Case):
         self.assertEqual(self.guests.state()["cheer"], [0, 14])
 
 
+class SongbookTests(Case):
+    def test_phones_look_songs_up_only_while_wishes_are_open(self):
+        g = self.guests
+        g.ask({"do": "songbook", "songs": ["Anna \u2013 \u00c9t\u00e9", "Bob \u2013 Winter\n", 7, ""]})
+        g.ask({"do": "songbook", "songs": ["Cy \u2013 Winter Sun"], "more": True})
+        self.assertEqual(g.find_songs("ETE anna"), ["Anna \u2013 \u00c9t\u00e9"])
+        self.assertEqual(g.find_songs("winter"), ["Bob \u2013 Winter", "Cy \u2013 Winter Sun"])
+        self.assertEqual(g.find_songs(" "), [])
+        self.assertTrue(g.public(("a", phone(1)))["songbook"])
+        g.configure(dict(ALL, songs=False))
+        self.assertEqual(g.find_songs("winter"), [])
+        self.assertFalse(g.public(("a", phone(1)))["songbook"])
+        g.ask({"do": "songbook", "songs": "nonsense"})
+        self.assertEqual(g.songbook, [])
+
+
 class CaptionTests(Case):
     def test_phones_hear_the_next_line(self):
         g = self.guests

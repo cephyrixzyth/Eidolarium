@@ -113,6 +113,17 @@ export function findItems(items, { words = '', kind = '', source = '', tag = '' 
     return wanted.every((w) => text.includes(w));
   });
 }
+/** Orders for the list. `rate`: { sum, votes, taken }; a few votes count less than many. */
+export const ORDERS = { new: 'Newest first', stars: 'Best rated', taken: 'Most used', title: 'By title' };
+export const scoreOf = (rate) => ((rate?.sum || 0) + 6) / ((rate?.votes || 0) + 2);
+export function sortItems(items, order) {
+  const by = {
+    stars: (a, b) => scoreOf(b.rate) - scoreOf(a.rate) || (b.rate?.votes || 0) - (a.rate?.votes || 0),
+    taken: (a, b) => (b.rate?.taken || 0) - (a.rate?.taken || 0),
+    title: (a, b) => a.title.localeCompare(b.title),
+  }[order];
+  return by ? [...items].sort(by) : items;
+}
 /** Tags by how often they are used: [tag, count]. */
 export function tagCounts(items) {
   const n = new Map();

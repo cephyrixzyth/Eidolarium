@@ -88,3 +88,50 @@ Choose **Fluid** under **Visual engine** for a real simulated fluid. Colour is c
 - **Pushed by the layer below** lets movement in the layer under it take the fluid along and colour it. Put a camera below for people who stir it with their hands, and turn off **Fill the background** to see them through it. **Take the colours of the layer below** pours in what the camera sees.
 
 It needs a graphics card with WebGL 2. The simulation goes on from one moment to the next, so jumping back in time starts it again.
+
+## Particle life
+
+Choose **Particle life** under **Visual engine**. Dots of up to six kinds like or dislike each other, not always in return, and small creatures come out of it: cells, chains, chasers.
+
+- **Rules** picks who likes whom: by chance, always in return, each after the next, snakes, cells with a core, or your own table. **Other rules by chance** gives another world. The table shows what each kind makes of the others, from 1 (follows) to −1 (flees); change a number and the table becomes your own.
+- **How far they see**, **Strength**, **Resistance** and **Room they keep** decide how lively and how dense it gets. **Friendlier or shyer** moves the whole table and is a good one to animate.
+- Bass makes the forces stronger and a beat shakes everything. **Hand draws in** pulls the dots to a point, and below 0 drives them away.
+
+The edges join, so what leaves on the right comes in on the left. 4,000 dots that see far need a fast computer.
+
+## A swarm that forms shapes
+
+Choose **Swarm that forms shapes** to let up to 4,000 lights fly from one shape to the next, like a drone show. Write one shape a line:
+
+- the name of a built-in shape, such as `heart`, `ball`, `galaxy`, `bird` or `ground`; **Add a shape** lists all of them,
+- `picture` for the logo or picture you chose,
+- anything else is written in lights, emoji too. Put a word in quotes when it is also the name of a shape: `"star"`.
+
+**Goes on** by itself after the set times, or with the control **Shape**, which you can animate, bind to a knob or drive from the music: 0 is the first shape and 0.5 is halfway to the second. **They fly** straight, in a swirl, in a burst, one after another, falling and rising, or through a cloud. This is a picture of a drone show, not a flight plan for real drones.
+
+## Games for floor and wall
+
+Choose **Games for floor and wall** under **Visual engine** to let people play with the picture by walking on it or touching it.
+
+| Game | What people do |
+| --- | --- |
+| Pond | Steps make ripples, and the fish flee |
+| Autumn leaves | Feet send the leaves flying |
+| Bubbles to pop | Touch a bubble, and it bursts |
+| Ball with two goals | Kick it into the other side's goal |
+| Flowers | They grow where someone stands, and wither when they leave |
+| Stars | They gather round each person |
+| Tiles | They light up underfoot and send out rings |
+| Catch the targets | Reach a target before its ring runs out. The first half counts double |
+| Wipe the picture free | Rub off the frost to see the layer below |
+
+**Who is there** sets how people are seen:
+
+- **The camera of the studio** compares its picture with the empty floor. Turn the camera on under *Live video* first, and leave the floor empty for the first ten seconds.
+- **The layer below** can hold any video. Put a depth sensor there, show it as *White shapes*, and choose **What is bright**.
+
+A camera also sees the projected picture and takes it for people. Use a depth sensor, or an infrared camera with a filter that keeps out visible light. A camera that sees people from the side against a plain wall works too.
+
+Set the four **corners of the floor** to where they lie in the camera's picture, so that a slanted view is straightened. **Show what it sees** draws the shapes and circles over the game while you do this, and **Smallest person or foot** leaves out small shadows.
+
+The hand control plays as one more person, from a pad, a knob or a phone. While nobody is there for six seconds, two pretend visitors play, unless you turn that off.

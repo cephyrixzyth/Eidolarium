@@ -22,7 +22,7 @@ let task = null,
   kind = '',
   lastStamp = 0;
 
-async function load(which) {
+async function load(which, count = 1) {
   const vision = await import('./vendor/mediapipe/vision_bundle.mjs');
   kind = which;
   if (which === 'segment')
@@ -37,6 +37,14 @@ async function load(which) {
       baseOptions: { modelAssetPath: BASE + 'blaze_face_short_range.tflite', delegate: 'CPU' },
       runningMode: 'VIDEO',
       minDetectionConfidence: 0.5,
+    });
+  else if (which === 'expression')
+    task = await vision.FaceLandmarker.createFromOptions(FILESET, {
+      baseOptions: { modelAssetPath: BASE + 'face_landmarker.task', delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      numFaces: count,
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
     });
   else if (which === 'hands')
     task = await vision.GestureRecognizer.createFromOptions(FILESET, {
@@ -63,7 +71,7 @@ self.onmessage = async (e) => {
   const msg = e.data;
   if (msg.type === 'load') {
     try {
-      await load(msg.kind);
+      await load(msg.kind, msg.count);
       self.postMessage({ type: 'ready' });
     } catch (err) {
       self.postMessage({ type: 'error', message: String(err?.message || err) });
@@ -103,11 +111,24 @@ self.onmessage = async (e) => {
         score: d.categories?.[0]?.score ?? 0,
       }));
       self.postMessage({ type: 'faces', id: msg.id, ms: performance.now() - started, faces });
+    } else if (kind === 'expression') {
+      const result = task.detectForVideo(msg.bitmap, stamp);
+      const faces = (result.faceLandmarks || []).map((points, i) => ({
+        points: Float32Array.from(points.flatMap(({ x, y, z }) => [x, y, z])),
+        shapes: Object.fromEntries((result.faceBlendshapes?.[i]?.categories || []).map((c) => [c.categoryName, c.score])),
+        matrix: [...(result.facialTransformationMatrixes?.[i]?.data || [])],
+      }));
+      self.postMessage({ type: 'expression', id: msg.id, ms: performance.now() - started, faces }, faces.map((f) => f.points.buffer));
     } else if (kind === 'hands') {
       const result = task.recognizeForVideo(msg.bitmap, stamp);
       const hands = (result.landmarks || []).map((points, i) => {
         const best = result.gestures?.[i]?.[0];
-        return { points: points.map(({ x, y }) => ({ x, y })), sign: best && best.score > 0.5 && best.categoryName !== 'None' ? best.categoryName : '' };
+        return {
+          points: points.map(({ x, y }) => ({ x, y })),
+          world: result.worldLandmarks?.[i]?.map(({ x, y, z }) => [x, y, z]) || null,
+          side: result.handedness?.[i]?.[0]?.categoryName === 'Left' ? 'left' : 'right', // the person's own
+          sign: best && best.score > 0.5 && best.categoryName !== 'None' ? best.categoryName : '',
+        };
       });
       self.postMessage({ type: 'hands', id: msg.id, ms: performance.now() - started, hands });
     } else if (kind === 'things') {
@@ -116,7 +137,7 @@ self.onmessage = async (e) => {
     } else {
       const result = task.detectForVideo(msg.bitmap, stamp);
       const landmarks = result.landmarks?.[0]?.map((l) => ({ x: l.x, y: l.y, z: l.z, visibility: l.visibility })) || null;
-      self.postMessage({ type: 'pose', id: msg.id, ms: performance.now() - started, landmarks });
+      self.postMessage({ type: 'pose', id: msg.id, ms: performance.now() - started, landmarks, world: result.worldLandmarks?.[0]?.map(({ x, y, z }) => [x, y, z]) || null });
     }
   } catch (err) {
     self.postMessage({ type: 'error', message: String(err?.message || err), id: msg.id });

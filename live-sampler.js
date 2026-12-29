@@ -3,6 +3,7 @@
 // browser's MediaRecorder on the program canvas (VP8/VP9 WebM).
 
 export const SAMPLE_LENGTHS = [
+  ['0', 'A still'],
   ['1', '1 bar'],
   ['2', '2 bars'],
   ['4', '4 bars'],
@@ -22,6 +23,17 @@ export function firstEmptySlot(grid) {
     if (slot >= 0) return [layer, slot];
   }
   return null;
+}
+
+/** A canvas that keeps the picture `canvas` shows now. It is painted again and again, as a recorder takes only new pictures. */
+export function heldCanvas(canvas) {
+  const still = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }),
+    copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }),
+    ctx = still.getContext('2d');
+  copy.getContext('2d').drawImage(canvas, 0, 0);
+  ctx.drawImage(copy, 0, 0);
+  const timer = setInterval(() => ctx.drawImage(copy, 0, 0), 40);
+  return { canvas: still, stop: () => clearInterval(timer) };
 }
 
 const TYPES = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];

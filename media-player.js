@@ -147,6 +147,7 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
   let loading = Promise.resolve(),
     lastTime = 0,
     person = null,
+    held = null, // the camera picture that is frozen
     offlinePerson = null,
     depth = null,
     offlineDepth = null,
@@ -275,6 +276,9 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     }
     if (p.source === 'camera' && live?.srcObject && live.readyState >= 2) source = live;
     if (source === KEEP) return KEEP;
+    const stop = p.source === 'camera' && p.freeze > 0.5;
+    if (!stop) held = null;
+    else if (held) return held;
     const raw = source instanceof HTMLVideoElement ? source : null;
     findBars(p, raw, performance.now());
     if (p.effect !== 'none' && (p.source === 'camera' || p.source === 'video')) {
@@ -312,6 +316,11 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     } else if (face) {
       face.dispose();
       face = null;
+    }
+    if (stop && source) {
+      held = Object.assign(document.createElement('canvas'), { width: source.videoWidth || source.width, height: source.videoHeight || source.height });
+      held.getContext('2d').drawImage(source, 0, 0);
+      return held;
     }
     return source;
   }

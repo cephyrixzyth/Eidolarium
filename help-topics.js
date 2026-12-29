@@ -28,6 +28,7 @@ export const TOPICS = [
   ['#prompter', 'control-bridge', 'Teleprompter'],
   ['#stream-chat', 'performing', 'The chat of your stream takes part'],
   ['#captions-host', 'performing', 'Captions'],
+  ['#karaoke-host', 'performing', 'Karaoke'],
   ['#play-host', 'performing', 'Play by hand'],
   ['#guests-host', 'performing', 'The audience joins in'],
   ['#paint-host', 'performing', 'Touch painting'],

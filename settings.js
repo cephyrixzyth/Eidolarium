@@ -1,5 +1,7 @@
 import { SCENE_TAKES } from './ableton-scenes.js';
+import { INTERFACE_LANGUAGES } from './interface-language.js';
 import { WORD_MOVES } from './word-moves.js';
+import { MOVEMENTS } from './body-movement.js';
 import { FRAMINGS, SHAPES } from './second-picture.js';
 import { SPLITTERS } from './song-split-ui.js';
 import { OUT_RATES } from './timecode-out.js';
@@ -101,6 +103,7 @@ const BODY_TARGETS = [
 ];
 // Gestures cannot open windows, go fullscreen or enter Learn (they need a click).
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
+const BODY_ACTIONS = [['', 'Does nothing'], ...ACTIONS.filter(([id]) => !BODY_BLOCKED.has(id)).map(([id, label]) => [id, label])];
 
 // Sections hidden in the Simple view (Settings › Interface › View).
 export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'tall', 'studios', 'body', 'lights'];
@@ -478,6 +481,10 @@ export const SECTIONS = [
       { key: 'ui.depth', label: 'View', type: 'select', default: 'full',
         options: [['full', 'Full: every page and setting'], ['simple', 'Simple: play, cue and present']],
         help: 'Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the menu.' },
+      { key: 'ui.language', label: 'Language of the studio', type: 'select', default: 'en', options: INTERFACE_LANGUAGES,
+        help: 'The five languages under English come with Eidolarium: menus, headings and the usual buttons. The rest stays English unless the browser translates it. The picture your audience sees does not change.' },
+      { key: 'ui.languageRest', label: 'Translate the rest with the browser', type: 'bool', default: false,
+        help: 'The translator of a recent Chrome or Edge fills in what is missing. The text stays on this computer. It works through the words little by little and remembers them.' },
       { key: 'ui.theme', label: 'Theme', type: 'select', default: DEFAULT_THEME,
         options: THEMES.map((t) => [t.id, t.name + ': ' + t.about]),
         help: 'Colours of the studio on this computer. It never changes the picture your audience sees. Also in the top bar.' },
@@ -859,8 +866,12 @@ export const SECTIONS = [
       { key: 'body.spread', label: 'Hands apart moves', type: 'select', default: '', options: BODY_TARGETS },
       { key: 'body.position', label: 'Left–right position moves', type: 'select', default: '', options: BODY_TARGETS },
       { key: 'body.energy', label: 'Movement energy moves', type: 'select', default: '', options: BODY_TARGETS },
+      ...MOVEMENTS.map(([id, label, help]) => ({ key: 'body.' + id, label: label + ' movement moves', type: 'select', default: '', options: BODY_TARGETS, help })),
       { key: 'body.gesture', label: 'Both hands up for half a second', type: 'select', default: '',
-        options: [['', 'Does nothing'], ...ACTIONS.filter(([id]) => !BODY_BLOCKED.has(id)).map(([id, label]) => [id, label])] },
+        options: BODY_ACTIONS },
+      { key: 'body.onSudden', label: 'A sudden move', type: 'select', default: '', options: BODY_ACTIONS },
+      { key: 'body.onJump', label: 'A jump', type: 'select', default: '', options: BODY_ACTIONS, help: 'The feet need to be in the picture.' },
+      { key: 'body.onStill', label: 'Standing still for three seconds', type: 'select', default: '', options: BODY_ACTIONS },
       { key: 'body.smoothing', label: 'Smoothing', type: 'range', min: 0, max: 0.95, step: 0.01, default: 0.6, unit: '%' },
       { key: 'body.mirror', label: 'Mirror (camera faces you)', type: 'bool', default: true },
     ],

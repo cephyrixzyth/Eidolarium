@@ -118,6 +118,13 @@
   display: grid;
   gap: 4px;
 }
+.rf-life td {
+  padding: 2px;
+  text-align: center;
+}
+.rf-life input {
+  width: 4.2em;
+}
 .rf-stop {
   display: grid;
   grid-template-columns: 34px 1fr 1em auto;

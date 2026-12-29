@@ -135,7 +135,7 @@ import { createMachineEdit } from './machine-edit.js';
 import { answerPhone } from './phone-camera.js';
 import { createStreamOut, mountStreamButton } from './stream-out.js';
 import { receivePhoneMedia, stillToVideo } from './phone-media.js';
-import { recordCanvas, sampleSeconds } from './live-sampler.js';
+import { heldCanvas, recordCanvas, sampleSeconds } from './live-sampler.js';
 import { mountControlSurface } from './control-surface-ui.js';
 import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
@@ -143,6 +143,7 @@ import { createAutoLevel } from './auto-level.js';
 import { mountSongSplit } from './song-split-ui.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
+import { createSongEar } from './song-ear-ui.js';
 import { coverColours, coverOfFile, createCoverArt } from './cover-art.js';
 import { STRUCTURE_KEYS } from './music-structure.js';
 import { createSongWatch, createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
@@ -161,7 +162,10 @@ import { mountOverlays } from './overlays-ui.js';
 import { createHits, thrownBy } from './overlay-moves.js';
 import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
+import { MAX_OVERLAYS, defaultOverlay } from './overlays.js';
 import { mountGuests } from './guests-ui.js';
+import { createInterfaceLanguage, isBuiltIn } from './interface-language.js';
+import { mountKaraoke } from './karaoke-ui.js';
 import { createChatLog, createChatRules, fillDeed } from './stream-chat.js';
 import { mountStreamChat } from './stream-chat-ui.js';
 import { cleanKit, noteToPiece } from './video-kit.js';
@@ -237,6 +241,7 @@ import { mountAccount } from './account.js';
 import { mountRail } from './rail.js';
 import { keepFocus } from './live-ui.js';
 import { merge3, mergeCues, same } from './show-merge.js';
+import { createGlide } from './overlay-glide.js';
 import { canNest, everyCue, frontOf, innerBlocks, lengthOf, locateNested, looksIn, nestCues, nestedLanes, newTimelineId, tangled, unpackCue, MAX_SECONDS, MAX_TIMELINES } from './nested-timelines.js';
 import { clipCue, clipModel, splitCue } from './montage.js';
 import { clock as shortClock, mountNested } from './nested-ui.js';
@@ -308,6 +313,7 @@ let notesUi = null;
 let triggersUi = null;
 let nowPlayingUi = null;
 let surfaceUi = null;
+let screenMaySleep = false; // The studio is the wallpaper or the screen saver.
 let studioApi = null; // what remote commands and the control surface may do
 const cueName = (c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
 const triggerWatch = createTriggerWatch(),
@@ -1449,7 +1455,19 @@ async function followLink(link) {
     if (!state.cues[link.cue - 1]) throw new Error('There is no cue ' + link.cue + '.');
     takeCue(link.cue - 1);
   }
-  if (link.exhibit) await local.exhibit();
+  if (link.sound) {
+    try {
+      if (link.sound === 'desktop') await signal.useDesktop();
+      else if (link.sound === 'mic') await signal.useMic(settings.get('audio.device'));
+      else signal.set(link.sound);
+      syncInput();
+    } catch (e) {
+      notify('Audio input: ' + e.message); // The looks go on with the built-in signal.
+    }
+  }
+  if (link.change) setInterval(() => state.playing && !document.hidden && studioApi?.run('randomScene'), link.change * 1000);
+  if (link.inWindow) screenMaySleep = true;
+  if (link.exhibit) await local.exhibit(link.inWindow);
 }
 async function openPackage(file, rev) {
   notify('Opening the show package…');
@@ -2131,6 +2149,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   }
   cueSounds.take(cue.sound);
   if (!returning) startMoves(cue);
+  glideOverlays(cue, fade);
   soundMark = nestMark = 0;
   nestAt = inner?.key || '';
   if (inner) innerExtras(inner);
@@ -2167,6 +2186,7 @@ function innerExtras({ timeline, index, cue }) {
     startMoves(cue);
   }
   if (cue.sound) cueSounds.also(cue.sound);
+  glideOverlays(cue, cueFade(cue, state.fade, state.fade));
   if (cue.bpm) settings.set('tempo.bpm', cue.bpm);
 }
 function nestTick() {
@@ -2907,7 +2927,56 @@ function runPrompter() {
 setInterval(runPrompter, 100);
 // ── Captions (captions.js) ──
 const translator = createBrowserTranslator();
-let captionsUi = null,
+// The studio in another language.
+let languageNote = () => {};
+const studioLanguage = createInterfaceLanguage({ translator: createBrowserTranslator(), onState: () => languageNote() });
+function speakLanguage() {
+  const code = settings.get('ui.language');
+  studioLanguage.set(code, settings.get('ui.languageRest') || (code !== 'en' && !isBuiltIn(code))).catch((e) => notify('The language could not be changed: ' + e.message));
+}
+settings.subscribe((keys) => keys.some((k) => k.startsWith('ui.language')) && speakLanguage());
+if (settings.get('ui.language') !== 'en') speakLanguage();
+function mountLanguagePanel(host) {
+  const panel = addSettingsPanel(host, {
+    id: 'language-words',
+    title: 'Words in your language',
+    description: 'Correct a translation, or add a whole language, in a file that you can also give to others.',
+    before: 'fixtures',
+  });
+  const note = Object.assign(document.createElement('p'), { className: 'muted', id: 'language-note' });
+  note.setAttribute('role', 'status');
+  const button = (text, run) => Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: text, onclick: run });
+  const file = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json', hidden: true, id: 'language-file' });
+  const get = button('Get the language', () => studioLanguage.fetch()),
+    save = button('Save the words…', () => download(new Blob([studioLanguage.file()], { type: 'application/json' }), 'eidolarium-' + studioLanguage.code + '.json')),
+    open = button('Open words…', () => file.click());
+  file.onchange = async () => {
+    const f = file.files[0];
+    file.value = '';
+    if (!f) return;
+    try {
+      const { language, count } = studioLanguage.add(await f.text());
+      if (settings.get('ui.language') === language) speakLanguage();
+      else settings.set('ui.language', language);
+      notify(count + ' words are in use now.');
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  const row = Object.assign(document.createElement('div'), { className: 'seq-tools' });
+  row.append(get, save, open);
+  panel.content.append(note, row, file);
+  languageNote = () => {
+    const s = studioLanguage.state,
+      english = studioLanguage.code === 'en';
+    get.hidden = !s.error;
+    save.hidden = english;
+    note.textContent = english ? 'Choose a language under Interface.' : s.error || (s.waiting ? 'The browser is still translating: ' + s.waiting + ' to go.' : s.unknown ? s.unknown + ' texts of this page are not in the word list. Save the words, fill them in and open the file again.' : 'Every text of this page has its words.');
+  };
+  languageNote();
+}
+let karaoke = null,
+  captionsUi = null,
   captionError = '',
   captionsDue = false,
   captionsTold = '',
@@ -2981,8 +3050,42 @@ function mountCaptionPanel() {
     openSettings: () => openSetting({ key: 'speech.lang', label: 'Language spoken' }),
   });
 }
+// Song wishes from phones that name a song of the songbook go into the queue at once.
+const wishesSeen = new Set();
+function takeWishes(items = []) {
+  for (const it of items) {
+    if (it.kind !== 'song' || it.ok || wishesSeen.has(it.id)) continue;
+    wishesSeen.add(it.id);
+    if (karaoke?.wish(it)) bridge.post('/api/guests', JSON.stringify({ do: 'remove', id: it.id })).catch(() => {});
+  }
+}
+function mountKaraokePanel() {
+  karaoke = mountKaraoke({
+    host: $('karaoke-host'),
+    audio: signal,
+    notify,
+    onSong({ title, artist }) {
+      syncInput();
+      nowPlayingUi?.announce({ title, artist });
+    },
+    onChange: () => (dirty = true),
+    hasOverlay: () => state.overlays.some((o) => o.kind === 'karaoke' && o.on),
+    addOverlay() {
+      const o = state.overlays.find((x) => x.kind === 'karaoke');
+      if (!o && state.overlays.length >= MAX_OVERLAYS) return notify('There is no room for another overlay.');
+      setOverlays(o ? state.overlays.map((x) => (x === o ? { ...x, on: true } : x)) : [...state.overlays, { ...defaultOverlay('karaoke'), on: true }]);
+      overlaysUi?.render();
+    },
+    guestsOpen: () => !!bridge?.available && settings.get('guests.enabled') && settings.get('guests.songs'),
+    async tellGuests(songs) {
+      const parts = Math.max(1, Math.ceil(songs.length / 4000));
+      for (let i = 0; i < parts; i++) await bridge.post('/api/guests', JSON.stringify({ do: 'songbook', songs: songs.slice(i * 4000, (i + 1) * 4000), more: i > 0 }));
+    },
+  });
+}
 function mountFlow() {
   mountCaptionPanel();
+  mountKaraokePanel();
   flowUi = mountShowFlow($('show-flow-host'), $('setlist'), {
     cues: () => state.cues,
     flow: () => state.flow,
@@ -3140,6 +3243,13 @@ const overlayData = () => ({
   ...Object.fromEntries(['', ...state.captions.to].map((l) => [captionName(l), captions.latest(l)])),
   ...liveData.texts(),
 });
+const overlayGlide = createGlide();
+// The overlays set off for their places in this cue.
+function glideOverlays(cue, seconds) {
+  if (!cue.glide) return;
+  setOverlays(overlayGlide.take(state.overlays, cue.glide, cue.glide.seconds ?? seconds, performance.now()));
+  overlaysUi?.render();
+}
 function setOverlays(next) {
   state.overlays = validateOverlays(next);
   dirty = true;
@@ -3234,6 +3344,7 @@ function mountAudience() {
     bridge,
     onState(next) {
       liveData.receive({ 'cheer:': next.cheer });
+      takeWishes(next.items);
       if (next.poll?.open) clearTimeout(again);
       dirty = true;
       guestsUi?.render();
@@ -3302,6 +3413,7 @@ function runCueSends(cue, index) {
   if (linked?.dark) return;
   for (const send of cue.sends || []) sendCueMessage(send, index);
   if (cue.sound && isGrouped(state.cues, index)) cueSounds.also(cue.sound);
+  if (isGrouped(state.cues, index)) glideOverlays(cue, cueFade(cue, state.fade, state.fade));
 }
 // Manual Go waits for the next beat or bar when Settings › Cues quantises Go;
 // a cue's pre-wait delays its take however it was triggered.
@@ -3551,6 +3663,8 @@ function renderCues() {
       onSendTest: (send) => send && sendCueMessage(send, i),
       showFade: () => state.fade,
       scenes: () => catalog().map((s) => [s.id, s.name]),
+      overlays: () => state.overlays,
+      onPlaces: (cue) => (cue ? glideOverlays(cue, cueFade(cue, state.fade, state.fade)) : notify('Add an overlay first, under Overlays on the Live stage.')),
       onChange: () => {
         outputCues.use(everyCue(rootCues(), timelinesNow()));
         changed();
@@ -3791,7 +3905,7 @@ function syncPlay() {
   $('run-state').innerHTML = '<b></b> ' + word;
   $('run-state').dataset.held = !state.playing || state.blackout;
   $('blackout').setAttribute('aria-pressed', String(state.blackout));
-  wake.set(settings.get('playback.wakeLock') && state.playing);
+  wake.set(settings.get('playback.wakeLock') && state.playing && !screenMaySleep);
 }
 function togglePlay() {
   state.playing = !state.playing;
@@ -3971,12 +4085,38 @@ function mountLibraryWindow(openText, room) {
       await loadPreset(new File([JSON.stringify({ ...item.doc, name: item.title })], 'look.eidolart'), showRevision);
       return state.assets.length > had;
     },
+    async preview(item) {
+      const doc = validateArtworkDocument({ ...item.doc, name: item.title.slice(0, 96) }),
+        scene = await imported({ kind: 'artwork', id: 'user-' + studioId(), name: doc.name, source: JSON.stringify(doc.model) }),
+        deck = makeDeck(scene, [480, 270], { ...DEFAULTS });
+      let frame = 0,
+        last = 0;
+      const draw = (now) => {
+        frame = requestAnimationFrame(draw);
+        if (now - last < 32) return;
+        last = now;
+        try {
+          deck.render(now / 1000, lastAudio || signal.sample(time));
+        } catch {
+          cancelAnimationFrame(frame);
+        }
+      };
+      frame = requestAnimationFrame(draw);
+      return {
+        canvas: deck.canvas,
+        stop() {
+          cancelAnimationFrame(frame);
+          deck.dispose();
+        },
+      };
+    },
     author: { get: () => localStorage.getItem(authorKey) || '', set: (name) => localStorage.setItem(authorKey, name) },
     openLink: (address) => window.open(address, '_blank', 'noopener'),
     download,
     notify,
   });
   $('library-open').onclick = () => libraryWindow.open();
+  $('breed-open').onclick = breedScene;
 }
 async function openItemLink() {
   const link = location.hash;
@@ -4393,6 +4533,29 @@ async function openLookLink() {
     const doc = await readLook(link);
     if (!(await askToAdd(doc))) return;
     await loadPreset(new File([JSON.stringify(doc)], 'look.eidolart'), showRevision);
+  } catch (e) {
+    notify(e.message);
+  }
+}
+// What the window "Breed looks" needs of the studio (breed-ui.js).
+const breeding = (edit) => ({
+  async keep(name, model, live) {
+    const rev = showRevision,
+      entry = await imported({ kind: 'artwork', id: 'user-' + studioId(), name: name.slice(0, 96), source: JSON.stringify(model) });
+    if (rev === showRevision) commitAsset(entry, { live });
+  },
+  edit,
+  partners: () => state.assets.filter((s) => s.kind !== 'library').map((s) => ({ name: s.name, model: () => sceneToArtwork(s) })),
+  notify,
+});
+async function breedScene() {
+  const scene = sceneById(state.scene);
+  if (!scene) return;
+  try {
+    const model = await sceneToArtwork(scene);
+    if (model.layers.every((l) => l.engine === 'library')) return notify('The built-in scenes have no settings to vary. Choose a preset or one of your own looks.');
+    const { openBreeder } = await import('./breed-ui.js');
+    openBreeder({ name: scene.name, model }, breeding(null));
   } catch (e) {
     notify(e.message);
   }
@@ -5307,6 +5470,7 @@ async function start() {
     sample: (t) => signal.sample(t),
     notify,
     // A Workshop edit of the scene on air, drawn from the next frame on without a restart.
+    breeding,
     updateLive(entry) {
       if (state.scene !== entry.id || !mixer.active?.update) return false;
       mixer.active.update(entry);
@@ -5536,6 +5700,7 @@ async function start() {
     onTrack: (track) => textUi?.newTrack(track),
     onPlayer: (reading) => textUi?.playerRead(reading),
     onCover: (source) => coverArt.show(source),
+    ear: createSongEar({ record: (onChunk) => signal.recordPcm(onChunk), notify }),
     notify,
   });
   surfaceUi = mountControlSurface({
@@ -5556,7 +5721,15 @@ async function start() {
   clipUi = mountClipGrid({
     onChoose: () => perf?.layerChosen(),
     host: $('clip-grid-host'),
-    sample(bars, onProgress) {
+    async sample(bars, onProgress) {
+      if (!bars) {
+        const held = heldCanvas(preview);
+        try {
+          return await recordCanvas(held.canvas, 0.6, { name: 'Still ' + new Date().toTimeString().slice(0, 8).replace(/:/g, '.'), onProgress });
+        } finally {
+          held.stop();
+        }
+      }
       const seconds = sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4);
       const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '.');
       notify('Sampling ' + bars + (bars === 1 ? ' bar' : ' bars') + ' of the program (' + seconds.toFixed(1) + ' s)…');
@@ -5849,7 +6022,8 @@ async function start() {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (play.paint(ctx, w, h, now, lastAudio)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
+      if (overlayGlide.moving) dirty = true;
+      if (paintOverlays(ctx, w, h, overlayGlide.now(state.overlays, now), { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
@@ -6842,6 +7016,7 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountPtz(ptzPanel.content, { bridge, notify });
+  mountLanguagePanel(host);
   const devicesPanel = addSettingsPanel(host, {
     id: 'other-devices',
     title: 'Other devices',

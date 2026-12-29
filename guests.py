@@ -14,6 +14,7 @@ import secrets
 import threading
 import time
 import unicodedata
+import urllib.parse
 
 from tls_server import TlsServer
 from web_guard import PLAIN_POLICY, send_security_headers
@@ -26,6 +27,8 @@ FILES = {
     "guest.css": "text/css",
     "crowd-lights.js": "text/javascript",
     "languages.js": "text/javascript",
+    "interface-language.js": "text/javascript",
+    "interface-words.js": "text/javascript",
     "mark.svg": "image/svg+xml",
 }
 KINDS = ("photo", "message", "song")
@@ -34,6 +37,7 @@ MAX_PHOTO = 3 << 20
 MAX_BODY = MAX_PHOTO * 4 // 3 + 4096
 MAX_WAITING = 200           # not looked at yet
 MAX_KEPT = 400              # let through
+MAX_SONGS = 40_000          # in the songbook of the karaoke panel
 MAX_VOTERS = 50_000
 SEND_EVERY = 8.0            # seconds between two things from one phone
 CHEERS_A_SECOND = 5         # from one phone
@@ -48,6 +52,12 @@ def clean_text(value, most):
         return ""
     kept = "".join(" " if ch.isspace() else ch for ch in value[: most * 4] if ch.isspace() or unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Co") or ch == "\u200d")
     return " ".join(kept.split())[:most]
+
+
+def plain_text(value):
+    """Small letters and figures only, for searching."""
+    kept = "".join(ch if ch.isalnum() else " " for ch in unicodedata.normalize("NFKD", value) if not unicodedata.combining(ch))
+    return " ".join(kept.casefold().split())
 
 
 def colour(value):
@@ -87,6 +97,7 @@ class Guests:
         self.live_version = 1
         self.captions = {"on": False, "lines": [], "languages": []}
         self.captions_version = 1
+        self.songbook = []       # [title, the same without accents and marks]
         self.live_changed = threading.Condition(self.lock)
         self.live_waiting = 0
         self.lit = {}            # (address, phone) -> when it last asked as a light
@@ -196,6 +207,9 @@ class Guests:
         if what == "captions":      # several times a second, and nothing the studio does not know
             self.set_captions(data)
             return {}
+        if what == "songbook":
+            self.set_songbook(data)
+            return {}
         with self.lock:
             if what == "open":
                 options = data.get("options")
@@ -253,6 +267,20 @@ class Guests:
             return
         self.lights.update(show=show, beats=float(beats) if is_number(beats) else 0.0, bpm=min(400.0, max(20.0, float(bpm))) if is_number(bpm) else 120.0, at=now)
         self.live_news()
+
+    # ── The songbook, so that a wish names a song that is there (karaoke-ui.js) ──
+    def set_songbook(self, data):
+        songs = data.get("songs")
+        fresh = [(t, plain_text(t)) for t in (clean_text(s, 160) for s in songs[:5000]) if t] if isinstance(songs, list) else []
+        with self.lock:
+            self.songbook = (self.songbook + fresh if data.get("more") is True else fresh)[:MAX_SONGS]
+            self.version += 1
+
+    def find_songs(self, query):
+        words = plain_text(query[:100]).split()
+        with self.lock:
+            book = self.songbook if self.options["songs"] else []
+        return [title for title, plain in book if all(w in plain for w in words)][:30] if words else []
 
     # ── Captions on people's phones (captions.js makes them) ──
     def set_captions(self, data):
@@ -337,7 +365,7 @@ class Guests:
                 poll["mine"] = self.poll["votes"].get(who)
                 if not poll.pop("results") or poll["mine"] is None and poll["open"]:
                     poll["counts"] = None
-            return {"title": o["title"], "photos": o["photos"], "messages": o["messages"], "songs": o["songs"], "cheer": o["cheer"], "lights": o["lights"] and bool(self.lights["show"]), "captions": o["captions"] and self.captions["on"], "poll": poll}
+            return {"title": o["title"], "photos": o["photos"], "messages": o["messages"], "songs": o["songs"], "songbook": o["songs"] and bool(self.songbook), "cheer": o["cheer"], "lights": o["lights"] and bool(self.lights["show"]), "captions": o["captions"] and self.captions["on"], "poll": poll}
 
     def end_if_over(self):
         p = self.poll
@@ -504,6 +532,9 @@ class GuestHandler(http.server.BaseHTTPRequestHandler):
         if path == "/api/live":
             since = self.path.partition("?since=")[2]
             return self.json(self.server.guests.live(self.who(), int(since) if since.isdecimal() and len(since) < 12 else -1))
+        if path == "/api/songbook":
+            query = urllib.parse.parse_qs(self.path.partition("?")[2]).get("q", [""])[0]
+            return self.json({"songs": self.server.guests.find_songs(query)})
         if path == "/api/captions":
             since = self.path.partition("?since=")[2]
             return self.json(self.server.guests.read_captions(int(since) if since.isdecimal() and len(since) < 12 else -1))
