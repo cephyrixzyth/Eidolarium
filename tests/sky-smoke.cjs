@@ -18,8 +18,8 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       const plain = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (...a) {
         if (!this.watched) this.addEventListener('contextlost', () => window.lost++);
+        if (window.drawing && !this.watched && a[0] === '2d' && !a[1]?.willReadFrequently) window.onChip++;
         this.watched = true;
-        if (window.drawing && a[0] === '2d' && !a[1]?.willReadFrequently) window.onChip++;
         return plain.apply(this, a);
       };
     });
