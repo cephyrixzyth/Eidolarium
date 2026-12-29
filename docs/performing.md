@@ -343,6 +343,7 @@ Your words and pictures go to the service you chose, and its terms say what you 
 | Colour looks | Heat camera, Night vision, Solarize, Two tones, Vibrance and warmth, Old colour film (six looks), Keep one colour, Rainbow by brightness, Colour table (LUT) |
 | Lens and shape | Twirl, Bulge or pinch, Lens curve, Water rings, Repeat in tiles, Insect eye, Rain on the glass, Endless zoom, Stretched edge, Miniature, Sharpen, Thicken or thin, Relief, Patterned glass, Shuffled tiles, Four sides (glass pyramid) |
 | Screens | LED wall, LCD pixels, Picture tube (three masks), Wall of TVs, TV signal |
+| Marks | Tracking marks |
 | Damage | Pixel sorting, Datamosh, Bad reception, Interlaced, Old film, Shifted lines, JPEG damage, Old computer (five palettes) |
 | Time | Colours at different times, Fewer frames, Echoes, Time from the middle, Freeze, Scanning line, Pile up |
 
@@ -361,6 +362,8 @@ The *Trip* effects keep a camera, photo or loop recognisable while its surface m
 The four effects under *Time* do the same.
 
 *Colour table (LUT)* reads a `.cube` file, the format most video and photo editors export, or a 1024 x 32 picture with 32 slices side by side. The table is saved in the show. *Datamosh* pushes the last picture along with the movement in the new one, as a video does when its key frames are missing; **Clean picture every** sets how often it starts afresh, and 0 means never. *Pixel sorting* and *Oil paint* ask the most of the graphics card.
+
+*Tracking marks* draws boxes, lines and numbers on what moves in the picture, or on its bright or dark parts, and each mark follows its part. It works on a camera, a video or a scene. Choose how a mark looks, which marks are joined, and whether its number, place (0 to 1 from the top left) or size stands beside it. **Smallest** leaves out specks, and **Darken the rest** shows only what is marked. *What moves* suits a camera that stands still: when the camera moves, everything does.
 
 The panel shows the playing time. Settings are saved with the show and apply at once to a playing clip.
 

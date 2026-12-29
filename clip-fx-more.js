@@ -1077,6 +1077,22 @@ export const MORE_FX = {
     }`,
   },
   // ── Drawn in several steps by clip-fx.js ──
+  marks: {
+    label: 'Tracking marks',
+    params: {
+      what: choice('Marks', [['moves', 'What moves'], ['bright', 'Bright parts'], ['dark', 'Dark parts']]),
+      level: slider('Sensitivity', 0.5, 0, 1),
+      least: slider('Smallest (% of the picture)', 0.5, 0.05, 20, 0.05),
+      most: slider('At most', 12, 1, 32, 1),
+      shape: choice('Drawn as', [['box', 'Box'], ['corners', 'Corners'], ['ring', 'Ring'], ['cross', 'Cross'], ['dot', 'Dot'], ['none', 'Nothing']]),
+      lines: choice('Lines between them', [['near', 'To the two nearest'], ['chain', 'One after another'], ['all', 'All to all'], ['none', 'None']]),
+      text: choice('Text', [['number', 'Number'], ['place', 'Place'], ['size', 'Size'], ['all', 'Number, place and size'], ['none', 'None']]),
+      width: slider('Line width', 0.003, 0.001, 0.02, 0.0005),
+      letters: slider('Text size', 0.022, 0.01, 0.1, 0.001),
+      color: colour('Colour', '#ffffff'),
+      rest: slider('Darken the rest', 0, 0, 1),
+    },
+  },
   pixelsort: {
     label: 'Pixel sorting',
     params: {
@@ -1104,6 +1120,7 @@ export const MORE_GROUPS = [
   ['Colour looks', ['thermal', 'night', 'solarize', 'threshold', 'vibrance', 'oldcolour', 'keepcolour', 'rainbow', 'lut']],
   ['Lens and shape', ['twirl', 'bulge', 'fisheye', 'ripple', 'tiles', 'flyeye', 'droplets', 'endless', 'stretch', 'tiltshift', 'sharpen', 'thicken', 'emboss', 'glass', 'shuffle', 'hologram']],
   ['Screens', ['ledwall', 'lcd', 'tube', 'tvwall', 'composite']],
+  ['Marks', ['marks']],
   ['Damage', ['pixelsort', 'datamosh', 'badtv', 'interlace', 'oldfilm', 'lineshift', 'jpeg', 'crush']],
   ['Time', ['colourdelay', 'stutter', 'echo', 'timering', 'freeze', 'scanline', 'pile']],
 ];
@@ -1119,6 +1136,13 @@ const LINE = `${NOISE}
   bool inside(ivec2 at) { return at.x >= 0 && at.y >= 0 && at.x < int(size.x) && at.y < int(size.y); }
 `;
 export const SORT_BODIES = {
+  // The picture as a few cells, each the mean of 16 spots.
+  cells: `vec4 fx(vec2 p) {
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 16; i++) sum += textureLod(src, p + (vec2(i % 4, i / 4) - 1.5) / 4.0 / size, 0.0);
+    return sum / 16.0;
+  }`,
+  over: 'vec4 fx(vec2 p) { vec4 top = texture(other, p); return top + texture(src, p) * (1.0 - top.a); }',
   // a: low, high, 0, across. b.x: how long a stretch is.
   sortmark: `${LINE}
   bool stays(ivec2 at) { float y = luma(texelFetch(src, at, 0).rgb); return y < a.x || y > a.y; }

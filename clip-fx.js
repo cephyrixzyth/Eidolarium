@@ -6,6 +6,7 @@
 // The list is plain data in the show: { type, <settings>, mix, blend, off, anim }.
 // Defaults are left out. anim moves a setting: { setting: { from, to, seconds, mode, back } }.
 
+import { GRID, createMarks, drawMarks } from './track-marks.js';
 import { GLYPHS, MORE_FX, MORE_GROUPS, SORT_BODIES, glyphStrip, sortSteps } from './clip-fx-more.js';
 
 const slider = (label, value, min, max, step = 0.01) => ({ label, value, min, max, step });
@@ -859,9 +860,11 @@ export function createClipFx({ onImage = () => {} } = {}) {
     pass('copy', src, past);
   }
   // Lets go of what an effect remembered between frames.
-  function forget({ target, past, seen }) {
+  function forget({ target, past, seen, sheet, buffer }) {
     drop(target);
     drop(seen);
+    if (sheet) gl.deleteTexture(sheet);
+    if (buffer) gl.deleteBuffer(buffer);
     if (past) free(past);
   }
   function upload(tex, source) {
@@ -938,6 +941,44 @@ export function createClipFx({ onImage = () => {} } = {}) {
     drop(moves);
     drop(pulled);
     return { type: 'datamosh', target, seen, age };
+  }
+
+  // Boxes, lines and numbers on what moves. The cells are read one frame late, so the
+  // graphics card is never waited for. Kept: the marks and the sheet they are drawn on.
+  function markMoves(old, now, f, t, dt) {
+    const v = (n) => fxValue(f, n, t);
+    const k = GRID / Math.max(now.w, now.h),
+      w = Math.max(1, Math.round(now.w * k)),
+      h = Math.max(1, Math.round(now.h * k)),
+      shape = w + 'x' + h;
+    if (old && (old.type !== 'marks' || old.shape !== shape)) forget(old), (old = null);
+    if (!old) {
+      old = { type: 'marks', shape, marks: createMarks(), found: [], sheet: texture(), buffer: gl.createBuffer(), waiting: 0, canvas: document.createElement('canvas') };
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, old.buffer);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ);
+    } else gl.bindBuffer(gl.PIXEL_PACK_BUFFER, old.buffer);
+    if (old.waiting) {
+      const cells = new Uint8Array(w * h * 4);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, cells);
+      old.found = old.marks.see(cells, w, h, { what: v('what'), level: v('level'), least: v('least') / 100, most: Math.round(v('most')), dt: old.waiting });
+      old.waiting = 0;
+    }
+    if (dt || !old.started) {
+      const small = take(w, h);
+      pass('cells', now.tex, small);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      drop(small);
+      old.waiting = dt || 1e-6;
+      old.started = true;
+    }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const size = Math.min(1, 1920 / Math.max(now.w, now.h)),
+      { canvas } = old;
+    const [W, H] = [now.w, now.h].map((x) => Math.max(1, Math.round(x * size)));
+    if (canvas.width !== W || canvas.height !== H) (canvas.width = W), (canvas.height = H);
+    drawMarks(canvas.getContext('2d'), W, H, old.found, Object.fromEntries(['shape', 'lines', 'text', 'width', 'letters', 'color', 'rest'].map((n) => [n, v(n)])));
+    upload(old.sheet, canvas);
+    return old;
   }
 
   // source: a video or canvas of w x h. rect: where it lands in a W x H frame, before its
@@ -1055,6 +1096,12 @@ export function createClipFx({ onImage = () => {} } = {}) {
         layer.history.set(id, next);
         kept.add(id);
         return step('second', { other: next.target.tex, mix, blend });
+      }
+      if (f.type === 'marks') {
+        const next = markMoves(layer.history.get(id), current, f, t, dt);
+        layer.history.set(id, next);
+        kept.add(id);
+        return step('over', { other: next.sheet, mix, blend });
       }
       step(f.type, { a, b, mix, blend, other: f.type === 'ascii' ? glyphTexture(fxValue(f, 'set', t)) : null });
     });
