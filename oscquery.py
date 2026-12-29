@@ -4,14 +4,16 @@ TouchDesigner, Chataigne, Vezér and Open Stage Control can list and browse
 Eidolarium's controls without typing addresses. Spec:
 https://github.com/Vidvox/OSCQueryProposal
 
-Optional: when the `zeroconf` package is installed, the service is also
-announced on the network as _oscjson._tcp so tools find it on their own.
+The service is also announced on the network as _oscjson._tcp (mdns.py), so tools
+find it on their own.
 """
 
 import http.server
 import json
 import threading
 import urllib.parse
+
+from mdns import Announcer
 
 # Mirrors TARGETS in performance-model.js; tests/test_oscquery.py keeps them in step.
 SET_TARGETS = (
@@ -239,9 +241,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 class OscQueryServer:
-    """Serves the tree on TCP `port`; `tree` is a function returning it fresh."""
+    """Serves the tree on TCP `port`; `tree` is a function returning it fresh. With `addresses`,
+    a function giving this computer's, the network is told where it is."""
 
-    def __init__(self, port, tree, osc_port=None):
+    def __init__(self, port, tree, osc_port=None, addresses=None):
         self.httpd = http.server.ThreadingHTTPServer(("0.0.0.0", port), _Handler)
         self.httpd.daemon_threads = True
         self.httpd.tree = tree
@@ -249,31 +252,12 @@ class OscQueryServer:
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
-        self.zeroconf = None
-        self._announce()
-
-    def _announce(self):
-        try:
-            import socket
-            from zeroconf import ServiceInfo, Zeroconf
-        except ImportError:
-            return
-        try:
-            address = socket.gethostbyname(socket.gethostname())
-            info = ServiceInfo("_oscjson._tcp.local.", "Eidolarium._oscjson._tcp.local.",
-                               addresses=[socket.inet_aton(address)], port=self.port)
-            self.zeroconf = Zeroconf()
-            self.zeroconf.register_service(info)
-            self.info = info
-        except Exception:
-            self.zeroconf = None
+        self.announcer = Announcer("_oscjson._tcp", "Eidolarium", self.port, addresses) if addresses else None
+        if self.announcer:
+            self.announcer.start()
 
     def close(self):
-        if self.zeroconf:
-            try:
-                self.zeroconf.unregister_service(self.info)
-                self.zeroconf.close()
-            except Exception:
-                pass
+        if self.announcer:
+            self.announcer.stop()
         self.httpd.shutdown()
         self.httpd.server_close()

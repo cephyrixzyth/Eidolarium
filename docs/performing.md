@@ -120,7 +120,7 @@ Pages are saved with the show and appear on the [phone remote](control-bridge.md
 
 The **Now playing** panel on Live stage knows which track is on. It can put the title on screen and start a cue or clip when the track changes. Choose where it reads from:
 
-- **This computer's media player** asks the computer the launcher runs on. On Windows that is the player the volume flyout and media keys show (Spotify, browsers, Windows Media Player and others). On Linux install `playerctl`. On a Mac it asks Music and Spotify, and macOS wants your permission the first time.
+- **This computer's media player** asks the computer the launcher runs on. On Windows that is the player the volume flyout and media keys show (Spotify, browsers, Windows Media Player and others). On Linux it is any player that shows itself on the desktop, such as Spotify, VLC and browsers. On a Mac it asks Music and Spotify, and macOS wants your permission the first time.
 - **An app's window title (Windows)** is for players and DJ software that do not report to Windows. Enter the program's name (`vlc`) and a pattern for its title, such as `{artist} - {title} - VLC media player`. `{any}` skips over text. Only the window of the program you name is read.
 - A **local audio file** you open under Audio input announces itself from its tags, or from its name.
 - **OSC and REST** can send a track: `/eidolarium/track "Title" "Artist"`, or `{"type": "track", "title": "…", "artist": "…"}` to `/api/command`.

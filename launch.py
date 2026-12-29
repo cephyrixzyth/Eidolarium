@@ -76,8 +76,6 @@ RUNTIME_FILES = frozenset((
     "vendor/lottie-light-canvas-5.13.0.min.js",
     # The stars, constellations and Messier objects of the real sky.
     "vendor/sky-0.7.35.json",
-    # Unpacks light sequence files.
-    "vendor/fzstd-0.1.1.mjs",
     # Compressed 3D models (three.js loads this decoder by itself).
     "vendor/draco/draco_wasm_wrapper.js",
     "vendor/draco/draco_decoder.wasm",

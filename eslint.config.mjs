@@ -20,7 +20,7 @@ const faults = {
 };
 
 export default [
-  { ignores: ['vendor/**', 'node_modules/**', 'docs/history/**', 'unraid/**'] },
+  { ignores: ['vendor/**', 'node_modules/**', 'docs/history/**', 'unraid/**', 'tests/fixtures/qrcode-generator-2.0.4.mjs'] },
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser } },

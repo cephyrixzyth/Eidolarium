@@ -83,16 +83,13 @@ const NOT_RUNNING =
 export function pairingUrl(address, pin) {
   return pin ? address.replace(/#.*$/, '') + '#pin=' + encodeURIComponent(pin) : address;
 }
-let qrModule = null;
 const qrCache = new Map();
 export async function qrSvg(text) {
   if (qrCache.has(text)) return qrCache.get(text);
-  qrModule ||= import('./vendor/qrcode-generator-2.0.4.js');
-  const { default: qrcode } = await qrModule;
-  const code = qrcode(0, 'M');
-  code.addData(text);
-  code.make();
-  const svg = code.createSvgTag({ cellSize: 3, margin: 3, scalable: true });
+  const rows = (await import('./qr.js')).qrCode(text),
+    size = rows.length + 8; // four light squares on each side, as the standard asks
+  const dark = rows.flatMap((row, y) => row.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : ''))).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${size}v${size}H0z"/><path d="${dark}"/></svg>`;
   if (qrCache.size > 8) qrCache.clear();
   qrCache.set(text, svg);
   return svg;

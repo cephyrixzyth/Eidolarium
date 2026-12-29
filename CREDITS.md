@@ -19,7 +19,7 @@ Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also 
 | [fflate](https://github.com/101arrowz/fflate), [meshoptimizer](https://github.com/zeux/meshoptimizer), [ktx-parse](https://github.com/donmccurdy/KTX-Parse) and [zstddec](https://github.com/donmccurdy/zstddec) with [Zstandard](https://github.com/facebook/zstd), inside three.js | Arjun Barrett; Arseny Kapoulkine; Don McCurdy; Meta | MIT and BSD, `vendor/three.LICENSE` |
 | [Draco](https://github.com/google/draco), for compressed 3D models | Google | Apache 2.0, `vendor/draco/LICENSE` |
 | [Basis Universal](https://github.com/BinomialLLC/basis_universal), for KTX2 textures of 3D models | Binomial LLC | Apache 2.0, `vendor/basis/LICENSE` |
-| [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | MIT, `vendor/qrcode-generator.LICENSE` |
+| [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator), only to check Eidolarium's own QR codes in the tests | Kazuhiko Arase | MIT, `tests/fixtures/qrcode-generator.LICENSE` |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Tasks Vision and its models | Google | Apache 2.0, `vendor/mediapipe/LICENSE` |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) with [Tesseract.js](https://github.com/naptha/tesseract.js) and its English data, for reading text from the camera | The Tesseract authors; Balearica, jeromewu and others | Apache 2.0, `vendor/tesseract/LICENSE` |
 | IBM Plex Sans and IBM Plex Mono | IBM Corp. | SIL Open Font License, `fonts/ibm-plex.OFL` |

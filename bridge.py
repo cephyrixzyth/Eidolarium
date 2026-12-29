@@ -1365,7 +1365,7 @@ class Hub:
         self.osc_thread.start()
         # OSCQuery on the same port number over TCP, so control apps can browse the addresses.
         try:
-            self.oscquery = OscQueryServer(self.osc["port"], lambda: build_tree(self.state))
+            self.oscquery = OscQueryServer(self.osc["port"], lambda: build_tree(self.state), addresses=lan_addresses)
         except OSError:
             self.oscquery = None
 

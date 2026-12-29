@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pairingUrl } from '../connections-ui.js';
+import { pairingUrl, qrSvg } from '../connections-ui.js';
+import { decodeGrid } from '../qr-read.js';
 
 test('the QR pairing address carries the PIN in the hash, never the query', () => {
   assert.equal(pairingUrl('http://192.168.1.5:4864/', '123456'), 'http://192.168.1.5:4864/#pin=123456');
@@ -20,7 +21,11 @@ test('the phone remote reads the PIN from the hash and clears it', () => {
   assert.match(src, /history\.replaceState\(null, '', location\.pathname \+ location\.search\)/);
 });
 
-test('the QR library is vendored with its licence', () => {
-  assert.match(readFileSync(new URL('../vendor/qrcode-generator.LICENSE', import.meta.url), 'utf8'), /MIT License/);
-  assert.match(readFileSync(new URL('../vendor/SOURCES.md', import.meta.url), 'utf8'), /qrcode-generator-2\.0\.4\.js/);
+test('the pairing picture holds the address', async () => {
+  const url = 'http://192.168.100.250:4864/stage.html#pin=12345678&timers',
+    svg = await qrSvg(url);
+  const size = Number(/viewBox="0 0 (\d+) /.exec(svg)[1]) - 8,
+    rows = Array.from({ length: size }, () => Array(size).fill(false));
+  for (const [, x, y] of svg.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) rows[y - 4][x - 4] = true;
+  assert.equal(decodeGrid(rows), url);
 });
