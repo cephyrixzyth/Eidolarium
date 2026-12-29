@@ -70,6 +70,7 @@ export function mixDown(buffer) {
   return out;
 }
 
+/** `options.sides` = [left, right] samples, for displays that show stereo. */
 export function createOfflineAnalyser(samples, sampleRate, options = {}) {
   const fftSize = options.fftSize || 1024,
     smoothing = options.smoothing ?? 0.68,
@@ -86,7 +87,9 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     im = new Float32Array(fftSize),
     smoothed = new Float32Array(half);
   const spectrum = new Uint8Array(half),
-    waveform = new Uint8Array(fftSize);
+    waveform = new Uint8Array(fftSize),
+    stereo = { left: new Uint8Array(1024), right: new Uint8Array(1024) },
+    sides = options.sides || [samples, samples];
   const ranges = bandRanges(crossovers(...edges, sampleRate / 2), fftSize, sampleRate);
   const onset = createOnsetDetector();
   const drums = createDrumDetector();
@@ -128,6 +131,7 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     tones: null,
     spectrum,
     waveform,
+    stereo,
     sampleRate,
     logSpectrum: new Uint8Array(LOG_BANDS),
     history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
@@ -148,6 +152,9 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
       re[i] = x * window[i];
       im[i] = 0;
     }
+    [stereo.left, stereo.right].forEach((out, side) => {
+      for (let i = 0; i < 1024; i++) out[i] = Math.max(0, Math.min(255, Math.round(128 + 128 * (sides[side][end - 1024 + i] || 0))));
+    });
     fft(re, im);
     for (let i = 0; i < half; i++) {
       const mag = Math.hypot(re[i], im[i]) / fftSize;

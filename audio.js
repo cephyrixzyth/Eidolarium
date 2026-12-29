@@ -79,7 +79,9 @@ export function createInput(player, onEnded) {
   const structure = createMusicStructure();
   const hearTones = createMusicTones(),
     toneBins = new Float32Array(TONE_FFT / 2);
-  let toneAnalyser = null;
+  let toneAnalyser = null,
+    sides = null; // left and right by themselves
+  const stereo = { left: new Uint8Array(1024).fill(128), right: new Uint8Array(1024).fill(128) };
   const stems = createStems();
   let lastSampleT = NaN;
   function applyAnalyser() {
@@ -136,6 +138,18 @@ export function createInput(player, onEnded) {
       toneAnalyser.fftSize = TONE_FFT;
       toneAnalyser.smoothingTimeConstant = 0;
       analyser.connect(toneAnalyser);
+      if (context.createChannelSplitter) {
+        // One channel only sounds on both sides, so it is made two before it is split.
+        const both = Object.assign(context.createGain(), { channelCount: 2, channelCountMode: 'explicit' }),
+          split = context.createChannelSplitter(2);
+        analyser.connect(both).connect(split);
+        sides = [0, 1].map((i) => {
+          const a = context.createAnalyser();
+          a.fftSize = 1024;
+          split.connect(a, i);
+          return a;
+        });
+      }
     }
     // Play-through: live inputs (microphone, tab, NDI, computer audio) to the speakers.
     if (!monitor && context.createGain) {
@@ -461,6 +475,15 @@ export function createInput(player, onEnded) {
       else toneBins.fill(-Infinity);
       signal.tones = hearTones(toneBins, signal.sampleRate, signal, t);
       for (const k of TONE_KEYS) signal[k] = signal.tones[k];
+      if (sides && !['pulse', 'test', 'off'].includes(mode)) {
+        sides[0].getByteTimeDomainData(stereo.left);
+        sides[1].getByteTimeDomainData(stereo.right);
+      } else {
+        // The made-up signals are a little wide, to try a stereo display with.
+        const n = waveform.length;
+        for (let i = 0; i < 1024; i++) (stereo.left[i] = waveform[i % n]), (stereo.right[i] = waveform[(i + 9) % n]);
+      }
+      signal.stereo = stereo;
       if (mode === 'track') stems.apply(signal, player.currentTime);
     }
     return signal;

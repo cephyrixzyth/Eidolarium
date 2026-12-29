@@ -139,6 +139,17 @@ F -> FF
 
 **Growing** lets it grow once, again and again with another chance each time, anew on loud beats, or as far as the music is loud. Bass strengthens the wind. **How far it has grown** can be animated too.
 
+## Displays of the sound
+
+Choose **Displays of the sound** under **Visual engine** to show the music as an instrument does. It works as a picture of its own or as a small display on top of another layer.
+
+- **Columns**, small lamps, a curve, or columns in a ring show low to high notes. **Peaks stay** keeps the highest point for a moment; **From the low notes** and **Up to the high notes** choose the part of the sound.
+- **Mountains** and the **Spectrogram** show the last seconds as well as this moment.
+- **Stereo scope** draws left against right. A sound in the middle stands upright, a wide one opens up. The bar below shows how alike the two sides are: near -1 they cancel each other out on one speaker.
+- **Needle meters** and **Level meters** show left and right in decibels, **Display of a hi-fi** adds the key and the chord, and **Names of the notes** lights up what is being played.
+
+Stereo works with every live source and in a video export with a song.
+
 ## Spotlight patterns
 
 Choose **Spotlight patterns (gobos)** under **Visual engine** to use a projector as a row of moving spotlights that throw a pattern: leaves, window blinds, a church window, water, stars, snowflakes and more.
