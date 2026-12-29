@@ -5655,6 +5655,7 @@ async function start() {
   const paintOverlays = createOverlayPainter({ onImage: () => (dirty = true) });
   masterFx = createMasterFx({
     program: preview,
+    beat: (now) => local?.beatInfo(now),
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;

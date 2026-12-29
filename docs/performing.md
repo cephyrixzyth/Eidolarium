@@ -340,6 +340,10 @@ Lyrics with times, as in an `.lrc` file, can show themselves. Get them in one of
 
 Then choose what the **Lines follow**: the audio file that plays, this computer's media player (choose it under *Now playing* too), the cue list, or a stopwatch you start by hand. In a cue list with songs the time counts from the first cue of the song, so it also follows timecode and jumps. Players report their place more or less exactly, so **Shift** moves the words: a higher number shows them later. **Light up word by word** dims the words that are still to come; without word times the pace is an estimate.
 
+### Words that move
+
+*Settings › Text and lyrics overlay › Words move* lets every word come in by itself: pop, jump, drop, rise, swing, stretch, letter by letter, a wave, shaking with the loudness, filling with colour, flickering like neon, a glitch, letters that fly together and break apart, words anywhere on the picture, or one large word at a time. With **Light up word by word** on, a word arrives when it is sung. For any other text the words arrive on the beat. The newest word can have its own colour.
+
 You can always take over: **Hide**, a line you click or a typed line stays until the next line is due. The stage display shows the line and the one after it, and text overlays can use `{lyric}` and `{nextlyric}`.
 
 Lyrics and their shift are kept per track in this browser, not in the show file, because most lyrics belong to someone. Showing them in public can need a licence.
