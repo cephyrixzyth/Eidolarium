@@ -29,6 +29,7 @@ export const TOPICS = [
   ['#stream-chat', 'performing', 'The chat of your stream takes part'],
   ['#captions-host', 'performing', 'Captions'],
   ['#karaoke-host', 'performing', 'Karaoke'],
+  ['#sounds-host', 'performing', 'Sounds from code and pictures'],
   ['#play-host', 'performing', 'Play by hand'],
   ['#guests-host', 'performing', 'The audience joins in'],
   ['#paint-host', 'performing', 'Touch painting'],

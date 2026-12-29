@@ -166,6 +166,8 @@ import { MAX_OVERLAYS, defaultOverlay } from './overlays.js';
 import { mountGuests } from './guests-ui.js';
 import { createInterfaceLanguage, isBuiltIn } from './interface-language.js';
 import { mountKaraoke } from './karaoke-ui.js';
+import { soundsOrder, usesSounds, validateSounds } from './sounds.js';
+import { mountSounds } from './sounds-ui.js';
 import { createChatLog, createChatRules, fillDeed } from './stream-chat.js';
 import { mountStreamChat } from './stream-chat-ui.js';
 import { cleanKit, noteToPiece } from './video-kit.js';
@@ -283,6 +285,7 @@ const state = {
   phoneLights: validatePhoneLights(null),
   chatRules: [],
   prompter: validatePrompter(null),
+  sounds: validateSounds(null),
   captions: validateCaptions(null),
   outputLists: [],
   livePaint: validateLivePaint(null),
@@ -1239,6 +1242,7 @@ function showObject() {
     ...(usesPlay(state.play) && { play: { ...state.play, armed: undefined } }),
     ...(usesVote(state.vote) && { vote: state.vote }),
     ...(usesPrompter(state.prompter) && { prompter: state.prompter }),
+    ...(usesSounds(state.sounds) && { sounds: state.sounds }),
     ...(usesCaptions(state.captions) && { captions: { ...state.captions, on: undefined } }),
     ...(state.chatRules.length && { chatRules: state.chatRules }),
     ...(usesPhoneLights(state.phoneLights) && { phoneLights: state.phoneLights }),
@@ -3059,6 +3063,44 @@ function takeWishes(items = []) {
     if (karaoke?.wish(it)) bridge.post('/api/guests', JSON.stringify({ do: 'remove', id: it.id })).catch(() => {});
   }
 }
+// ── Sounds: music as code, pictures you can hear, sound shaders (sounds-ui.js) ──
+let soundsUi = null;
+function mountSoundsPanel() {
+  soundsUi = mountSounds({
+    host: $('sounds-host'),
+    get: () => state.sounds,
+    change(next) {
+      state.sounds = next;
+      changed();
+    },
+    notify,
+    settings,
+    program: () => preview,
+    beat: (now) => local?.beatInfo(now),
+    notes: (now) => notesPlayed.recent(now, 0).filter((n) => n.to === null).map((n) => n.n),
+    // What the code plays moves the note overlays, as if it were played on a keyboard.
+    onNote({ seconds, value }) {
+      if (!Number.isFinite(value.note)) return;
+      const note = Math.round(value.note);
+      if (note < 0 || note > 127) return;
+      codeNotes.hear([0x90, note, Math.max(1, Math.min(127, Math.round((value.gain ?? 1) * 100)))], performance.now());
+      setTimeout(() => codeNotes.hear([0x80, note, 0], performance.now()), Math.min(20, seconds) * 1000);
+      if (state.overlays.some((o) => o.on && o.kind === 'notes')) dirty = true;
+    },
+    onCode: (text, caret) => Object.assign(codeView, { text, caret, at: performance.now(), owner: 'sounds' }),
+    async listen(stream) {
+      if (!(await signal.useShared(stream))) return;
+      syncInput();
+      notify('The visuals listen to the Sounds panel.');
+    },
+    storeSound,
+    soundBlob,
+    storePicture: async (file) => storeMedia(file),
+    pictureBlob: (hash) => storedBlob({ hash }),
+    download,
+    outputs: audioOutputs,
+  });
+}
 function mountKaraokePanel() {
   karaoke = mountKaraoke({
     host: $('karaoke-host'),
@@ -3086,6 +3128,7 @@ function mountKaraokePanel() {
 function mountFlow() {
   mountCaptionPanel();
   mountKaraokePanel();
+  mountSoundsPanel();
   flowUi = mountShowFlow($('show-flow-host'), $('setlist'), {
     cues: () => state.cues,
     flow: () => state.flow,
@@ -3191,6 +3234,9 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     } else if (send.kind === 'prompter') {
       const error = prompter.order(send.command);
       if (error) notify(where + error);
+    } else if (send.kind === 'sounds') {
+      const error = soundsUi?.order(soundsOrder(send.command));
+      if (error) notify(where + error);
     } else if (send.kind === 'mqtt') {
       const r = await bridge?.publish(send.topic, send.value);
       if (!r?.ok) notify(where + (r?.error || 'MQTT needs the launcher.'));
@@ -3214,6 +3260,7 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
   }
 }
 // What is played and pressed, for the overlays that show it (midi-notes.js).
+const codeNotes = createNoteStore();
 const notesPlayed = createNoteStore(),
   presses = createPressLog(),
   showsKeys = () => state.overlays.some((o) => o.on && o.kind === 'keys');
@@ -4306,6 +4353,7 @@ function applyShow(show) {
     phoneLights: show.phoneLights || validatePhoneLights(null),
     chatRules: show.chatRules || [],
     prompter: show.prompter || validatePrompter(null),
+    sounds: show.sounds || validateSounds(null),
     captions: show.captions || validateCaptions(null),
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
@@ -4402,6 +4450,7 @@ const SHARED_PARTS = {
   phoneLights: () => guestsUi?.renderLights(),
   chatRules: () => chatUi?.renderRules(),
   prompter: () => syncPrompter(),
+  sounds: () => soundsUi?.render(),
   captions: () => syncCaptions(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
@@ -5367,6 +5416,7 @@ function animate(stamp) {
     runLiveData(a, stamp);
     perf.hear(a);
     textUi?.tick();
+    if (soundsUi?.tick(performance.now())) dirty = true;
     followTempo(stamp, a);
     if ((state.playing || dirty) && local.shouldRender(stamp)) {
       // Freeze holds the last composite; blackout and the master look still apply to it.
@@ -5960,6 +6010,8 @@ async function start() {
         notify('Master effects off.');
       },
       prompter: () => (usesPrompter(state.prompter) ? prompter.run() : notify('Write a script under Cue list › Teleprompter first.')),
+      toneCode: () => soundsUi?.toggle('music'),
+      pictureSound: () => soundsUi?.toggle('picture'),
       hud: () => settings.set('ui.hud', !settings.get('ui.hud')),
       laserStop: () => laser?.stop(),
     },
@@ -6022,8 +6074,9 @@ async function start() {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (play.paint(ctx, w, h, now, lastAudio)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
+      soundsUi?.paint(ctx, w, h);
       if (overlayGlide.moving) dirty = true;
-      if (paintOverlays(ctx, w, h, overlayGlide.now(state.overlays, now), { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
+      if (paintOverlays(ctx, w, h, overlayGlide.now(state.overlays, now), { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: { recent: (...a) => [...notesPlayed.recent(...a), ...codeNotes.recent(...a)] }, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;

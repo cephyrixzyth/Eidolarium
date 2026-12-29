@@ -669,6 +669,43 @@ The **Karaoke** panel on the Live stage holds a songbook, a queue of singers and
 
 Playing music for an audience usually needs a licence, for karaoke too.
 
+## Sounds from code and pictures
+
+The **Sounds** panel on the Live stage makes sound itself, in three ways that can play together. They share one **Level** and one output (**Play through**). **Let the visuals listen** makes them the audio input, so that every look moves to them. Nothing starts by itself when a show opens.
+
+**Music written as code.** Write patterns, press **Play** or **Ctrl+Enter**, and change them while they play: the new version takes over without a gap, and a mistake leaves the old one playing and names its line. **Ctrl+.** stops. A show keeps up to 24 tunes, and *An example…* adds one to learn from.
+
+```
+setcpm(30)
+$: s("bd*4, [~ cp]*2, hh*8")
+$: note("<c2 eb2>*8").sound("sawtooth").lpf(sine.range(200, 1800).slow(4))
+$: n("0 [2 4] <7 5>").scale("C4:minor").sound("sine").delay(.4)
+```
+
+| In a pattern | Means |
+| --- | --- |
+| `a b c` | Steps that share one cycle, a bar of four beats |
+| `[a b]` | Steps that share one step |
+| `<a b c>` | One of them each cycle, in turn |
+| `a*2`, `a/2` | Twice as fast, half as fast |
+| `a!3`, `a@3`, `a _` | Three times, three steps long, one step longer |
+| `~` or `-` | A rest |
+| `a, b` | Both at once |
+| `a?`, `a \| b` | Only sometimes, one of them by chance |
+| `bd(3,8)` | Three hits spread evenly over eight steps |
+| `{a b c}%4` | Four steps of the list in each cycle |
+| `0 .. 7` | All the numbers from 0 to 7 |
+
+Each line that starts with `$:` is a voice, and `_$:` makes it silent. Start a sound with `s`, `note`, `n` with `scale`, or `chord`. Change a pattern with `fast`, `slow`, `rev`, `ply`, `iter`, `every`, `lastOf`, `off`, `jux`, `echo`, `chunk`, `struct`, `mask`, `euclid`, `sometimes`, `degradeBy`, `add` and `transpose`. Shape the sound with `gain`, `pan`, `attack`, `decay`, `sustain`, `release`, `lpf`, `lpq`, `lpenv`, `hpf`, `bpf`, `fm`, `fmh`, `vib`, `detune`, `penv`, `shape`, `crush`, `delay`, `delaytime`, `delayfeedback`, `room` and `size`. Any setting can be a pattern, or move with `sine`, `saw`, `tri`, `square`, `rand` or `perlin` and `.range(low, high)`. The notation follows the one live coders know from Tidal and Strudel, but this is a smaller language of its own: code from there may need changes.
+
+**Add sound files…** gives your own sounds a name to use, such as `s("mykick")`. With **Follow the tempo of the show** a cycle is four beats of the tempo row; `setcpm(30)` gives a tune a tempo of its own. The notes show in the **Notes being played** overlay, and the code in the **Live code** overlay. **Save as a sound file** writes as many cycles as you choose to a WAV file.
+
+**Pictures you can hear.** A line crosses the picture and plays it: up is high, bright is loud, red sounds left and blue right. It reads what is on the screen now, or a picture you choose. The line can go across, down, there and back or round like a radar, in seconds or in beats. Notes can keep to a scale. *Plucks what it meets* plays notes that die away, *The whole picture at once* makes a chord that changes with the picture, and *A line of the picture is the wave* uses the brightness along the line as the shape of the sound. **Only while I hold keys** turns the picture into an instrument for a MIDI keyboard or the keys in the panel. **Dark parts sound** suits drawings on white paper. **Save as a sound file** writes one crossing as a WAV file; its spectrogram shows the picture again.
+
+**Sound from a shader.** Write `vec2 mainSound(int samp, float time)` in GLSL, as in the Sound tab of Shadertoy. `iNote` holds the pitch in Hz and `iBpm` the tempo.
+
+Cues start and stop them with the sends `sounds music Intro` (the name of a tune), `sounds music off`, `sounds picture on`, `sounds shader on` and `sounds off`. Shortcuts for the music and the picture can be set under **Settings › Keyboard**.
+
 ## The chat of your stream takes part
 
 People who watch your stream at home can vote, send words to the picture and set things off from the Twitch or YouTube chat. Turn on **Read the chat** under *Settings › Stream chat*.

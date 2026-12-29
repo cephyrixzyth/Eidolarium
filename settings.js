@@ -74,6 +74,8 @@ export const ACTIONS = [
   ['textPrev', 'Show previous text line', 'Shift+KeyN'],
   ['textClear', 'Hide text overlay', 'KeyH'],
   ['prompter', 'Start or stop the teleprompter', 'Shift+KeyP'],
+  ['toneCode', 'Start or stop the music written as code', ''],
+  ['pictureSound', 'Start or stop the sound of the picture', ''],
   ['logoHit', 'Throw the logo on for a moment', 'Shift+KeyO'],
   ['fxReset', 'Turn master effects off', 'Shift+KeyX'],
   ['hud', 'Show or hide performance HUD', 'Shift+KeyH'],
@@ -413,6 +415,9 @@ export const SECTIONS = [
       { key: 'cues.soundVisuals', label: 'Visuals listen to cue sounds', type: 'bool', default: false,
         help: 'Switches the audio input to the cue sounds when one starts.' },
       { key: 'cues.soundDevice', label: 'Cue sounds output', type: 'hidden', default: '' },
+      { key: 'sounds.level', label: 'Level of the Sounds panel', type: 'range', min: 0, max: 1.5, step: 0.01, default: 0.8, unit: '%',
+        help: 'For music written as code, pictures you can hear and sound from a shader.' },
+      { key: 'sounds.device', label: 'Output of the Sounds panel', type: 'hidden', default: '' },
     ],
   },
   {

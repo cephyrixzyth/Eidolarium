@@ -15,6 +15,7 @@ import { validateMoves } from './control-moves.js';
 import { validateOverlays } from './overlays.js';
 import { validateVote } from './guests.js';
 import { validatePrompter } from './prompter.js';
+import { validateSounds } from './sounds.js';
 import { validateCaptions } from './captions.js';
 import { validateChatRules } from './stream-chat.js';
 import { validateLivePaint } from './live-paint.js';
@@ -147,6 +148,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
   const overlays = validateOverlays(data.overlays);
   const vote = validateVote(data.vote);
   const prompter = validatePrompter(data.prompter);
+  const sounds = validateSounds(data.sounds);
   const captions = validateCaptions(data.captions);
   const chatRules = validateChatRules(data.chatRules);
   const phoneLights = validatePhoneLights(data.phoneLights);
@@ -211,6 +213,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
     vote,
     chatRules,
     prompter,
+    sounds,
     captions,
     phoneLights,
     outputLists,

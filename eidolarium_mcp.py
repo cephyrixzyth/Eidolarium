@@ -35,7 +35,7 @@ ACTIONS = [
     "togglePlay", "blackout", "fadeBlack", "freeze", "nextCue", "cutCue", "prevCue", "nextSong", "prevSong",
     "nextScene", "prevScene", "randomScene", "speedUp", "speedDown", "speedReset",
     "dimUp", "dimDown", "tap", "autopilot", "strobe", "xfadeAuto", "swapAB",
-    "knobPage", "nextLayer", "textNext", "textPrev", "textClear", "prompter", "logoHit", "fxReset", "laserStop", "still", "record", "replay", "replayClip",
+    "knobPage", "nextLayer", "textNext", "textPrev", "textClear", "prompter", "toneCode", "pictureSound", "logoHit", "fxReset", "laserStop", "still", "record", "replay", "replayClip",
 ]
 # [id, label, min, max], matching TARGETS in performance-model.js.
 CONTROLS = [

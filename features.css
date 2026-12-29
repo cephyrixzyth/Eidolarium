@@ -3326,3 +3326,53 @@ textarea {
   font-size: 11px;
   cursor: pointer;
 }
+
+/* Sounds from code and pictures (sounds-ui.js) */
+.sounds-part {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line, #30362f);
+}
+.sounds-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+}
+.sounds-code {
+  width: 100%;
+  font: 13px/1.5 ui-monospace, monospace;
+  tab-size: 2;
+}
+.sounds-wrong {
+  color: var(--danger, #ff8a7a);
+}
+.sounds-view {
+  width: 256px;
+  max-width: 100%;
+  border-radius: 6px;
+  background: #000;
+}
+.sounds-keys {
+  display: flex;
+  gap: 2px;
+  touch-action: none;
+}
+.sounds-key {
+  width: 38px;
+  height: 62px;
+  padding: 36px 0 0;
+  color: #222;
+  background: #f1efe8;
+  border: 1px solid #888;
+  border-radius: 0 0 5px 5px;
+}
+.sounds-key.sounds-black {
+  height: 46px;
+  padding-top: 22px;
+  color: #eee;
+  background: #222;
+}
+.sounds-key.sounds-held {
+  background: #e9a34f;
+}

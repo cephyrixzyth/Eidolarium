@@ -2,6 +2,7 @@
 // MIDI, a web request), trigger-only cues that keep the current look, jumps
 // to another cue when a cue ends, and the rehearsal log of late or missed
 // cues. Pure logic, so it is unit tested in Node; app.js does the sending.
+import { soundsOrder } from './sounds.js';
 import { phoneOrder } from './crowd-lights.js';
 import { OBS_HELP, obsOrder } from './obs.js';
 
@@ -18,6 +19,7 @@ export const SEND_KINDS = [
   ['picture', 'AI picture'],
   ['phones', 'Phones of the audience as lights'],
   ['prompter', 'Teleprompter'],
+  ['sounds', 'Sounds from code, pictures and shaders'],
 ];
 export const MAX_SENDS = 4;
 
@@ -76,6 +78,11 @@ export function cleanSend(raw) {
     const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (!name) throw new Error('Type picture and the name of an AI picture prompt, or picture off.');
     return { kind: 'picture', name };
+  }
+  if (raw.kind === 'sounds') {
+    const command = String(raw.command || '').replace(/\s+/g, ' ').trim().slice(0, 50);
+    if (!soundsOrder(command)) throw new Error('Type sounds, then music and the name of a tune, or music, picture or shader with on or off.');
+    return { kind: 'sounds', command };
   }
   if (raw.kind === 'phones') {
     const command = String(raw.command || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 60);
@@ -222,6 +229,7 @@ const round = (x) => Math.round(x * 100) / 100;
 //   picture Night city                          (an AI picture prompt, or off)
 //   phones wave #ff2d55 #2d7dff                 (the audience's phones; or on, off, hit #ffffff)
 //   prompter start                              (or stop, top, next, back, or a part of the script)
+//   sounds music Intro                          (a tune of the Sounds panel; or picture on, shader off, off)
 //   mqtt home/lamp ON                           (topic, then the message)
 //   https://example.com/hook   or   POST https://example.com/hook
 export function parseSendText(text) {
@@ -256,11 +264,13 @@ export function parseSendText(text) {
   if (phones) return cleanSend({ kind: 'phones', command: phones[1] });
   const words = /^prompter\s+(.+)$/i.exec(t);
   if (words) return cleanSend({ kind: 'prompter', command: words[1] });
+  const sounds = /^sounds\s+(.+)$/i.exec(t);
+  if (sounds) return cleanSend({ kind: 'sounds', command: sounds[1] });
   const mqtt = /^mqtt\s+(\S+)(?:\s+(.*))?$/i.exec(t);
   if (mqtt) return cleanSend({ kind: 'mqtt', topic: mqtt[1], value: mqtt[2] || '' });
   const http = /^(?:(GET|POST)\s+)?(https?:\/\/\S+)$/i.exec(t);
   if (http) return cleanSend({ kind: 'http', method: (http[1] || 'GET').toUpperCase(), url: http[2] });
-  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, projector, device, obs for OBS Studio, overlay for an overlay, picture for an AI picture, phones for the phones of the audience, prompter for the teleprompter, mqtt for an MQTT message, or http:// for a web request.');
+  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, projector, device, obs for OBS Studio, overlay for an overlay, picture for an AI picture, phones for the phones of the audience, prompter for the teleprompter, sounds for the Sounds panel, mqtt for an MQTT message, or http:// for a web request.');
 }
 export function sendText(send) {
   if (send.kind === 'osc')
@@ -270,6 +280,7 @@ export function sendText(send) {
   if (send.kind === 'picture') return 'picture ' + send.name;
   if (send.kind === 'phones') return 'phones ' + send.command;
   if (send.kind === 'prompter') return 'prompter ' + send.command;
+  if (send.kind === 'sounds') return 'sounds ' + send.command;
   if (send.kind === 'mqtt') return ['mqtt', send.topic, send.value].filter(Boolean).join(' ');
   if (send.kind === 'projector' || send.kind === 'device') return send.kind + ' ' + send.name + ': ' + send.command;
   if (send.kind === 'camera') return ['camera', send.name, send.preset].join(' ');
