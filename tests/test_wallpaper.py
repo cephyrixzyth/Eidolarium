@@ -81,6 +81,44 @@ class Wallpaper(unittest.TestCase):
         self.assertEqual(wallpaper.kind_of("linux", {"WAYLAND_DISPLAY": "wayland-0"}), "wayland")
         self.assertEqual(wallpaper.kind_of("linux", {}), "x11")
 
+    def test_the_browsers_own_title_bar_lies_outside_the_display(self):
+        class User:
+            """A browser window whose page starts 7 in and 30 down, and takes its size late."""
+            window, page, region, late = (0, 0, 800, 600), (7, 30, 793, 593), "none", 2
+
+            def FindWindowExW(self, *_a):
+                return 5
+
+            def GetWindowRect(self, which, into):
+                r = into._obj
+                r.left, r.top, r.right, r.bottom = self.page if which == 5 else self.window
+                if which == 5:
+                    self.late -= 1
+                    if self.late <= 0:
+                        a = self.window
+                        self.page = (a[0] + 7, a[1] + 30, a[2] - 7, a[3] - 7)
+                return 1
+
+            def SetWindowPos(self, _window, _after, x, y, w, h, _flags):
+                self.window, self.late = (x, y, x + w, y + h), 2
+
+            def SetWindowRgn(self, _window, region, _draw):
+                self.region = region
+
+        class Gdi:
+            def CreateRectRgn(self, *edges):
+                return edges
+
+        desk = wallpaper.WindowsDesk.__new__(wallpaper.WindowsDesk)
+        desk.user, desk.gdi, desk.moment = User(), Gdi(), 0
+        for _ in range(2):  # Also when it is put in place again.
+            desk._fill(1, None, -3440, 0, (-3440, 0, 3440, 1440), 0)
+            self.assertEqual(desk.user.window, (-3447, -30, 7, 1447))
+            self.assertEqual(desk.user.region, (7, 30, 3447, 1470))
+        desk.user.FindWindowExW = lambda *_a: None
+        desk._fill(1, None, 0, 0, (0, 0, 1920, 1080), 0)
+        self.assertEqual((desk.user.window, desk.user.region), ((0, 0, 1920, 1080), None))
+
     def test_the_wallpaper_rests_moves_and_comes_back(self):
         desk = Desk()
         desk.places = [(0, 0, 100, 50), (100, 0, 60, 50)]

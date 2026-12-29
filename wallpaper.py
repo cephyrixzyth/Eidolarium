@@ -54,10 +54,13 @@ def window_command(browser, url, profile):
 class WindowsDesk:
     """user32 on Windows."""
 
+    moment = 0.1
+
     def __init__(self):
         pointer, integer = ctypes.c_void_p, ctypes.c_int
         self.user = ctypes.WinDLL("user32", use_last_error=True)
         self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.gdi = ctypes.WinDLL("gdi32")
         self.shell = ctypes.WinDLL("shell32")
         self.each = ctypes.WINFUNCTYPE(integer, pointer, pointer)
         self.each_screen = ctypes.WINFUNCTYPE(integer, pointer, pointer, ctypes.POINTER(Rect), pointer)
@@ -68,6 +71,7 @@ class WindowsDesk:
                 (self.user, "EnumWindows", integer, [self.each, pointer]), (self.user, "EnumDisplayMonitors", integer, [pointer, pointer, self.each_screen, pointer]),
                 (self.user, "GetWindowThreadProcessId", ctypes.c_uint, [pointer, pointer]), (self.user, "GetClassNameW", integer, [pointer, ctypes.c_wchar_p, integer]),
                 (self.user, "GetWindowTextW", integer, [pointer, ctypes.c_wchar_p, integer]), (self.user, "IsWindow", integer, [pointer]), (self.user, "IsWindowVisible", integer, [pointer]), (self.user, "IsZoomed", integer, [pointer]),
+                (self.user, "SetWindowRgn", integer, [pointer, pointer, integer]), (self.gdi, "CreateRectRgn", pointer, [integer] * 4),
                 (self.user, "SetParent", pointer, [pointer, pointer]), (self.user, "GetForegroundWindow", pointer, []),
                 (self.user, "SetWindowPos", integer, [pointer, pointer, integer, integer, integer, integer, ctypes.c_uint]),
                 (self.user, "ScreenToClient", integer, [pointer, pointer]), (self.user, "ShowWindow", integer, [pointer, integer]),
@@ -135,6 +139,34 @@ class WindowsDesk:
         more = self.user.GetWindowLongPtrW(window, -20) & ~0x40000
         self.user.SetWindowLongPtrW(window, -20, more | 0x80 | 0x08000000)
 
+    def _rim(self, window):
+        """How far the page starts inside the window, left, top, right and below. The browser
+        draws a title bar and border of its own, which no window style takes away."""
+        page = self.user.FindWindowExW(window, None, "Chrome_RenderWidgetHostHWND", None)
+        outer, inner = Rect(), Rect()
+        if not page or not self.user.GetWindowRect(window, ctypes.byref(outer)) or not self.user.GetWindowRect(page, ctypes.byref(inner)):
+            return None
+        rim = inner.left - outer.left, inner.top - outer.top, outer.right - inner.right, outer.bottom - inner.bottom
+        return rim if all(0 <= side <= 200 for side in rim) else None
+
+    def _fill(self, window, after, x, y, place, flags):
+        """The page itself fills `place`; the browser's own rim lies outside it and is cut off."""
+        width, height = place[2:]
+        self.user.SetWindowRgn(window, None, 0)
+        self.user.SetWindowPos(window, after, x, y, width, height, flags)
+        rim = last = None
+        for _ in range(20):  # The page takes its new size a moment later.
+            time.sleep(self.moment)
+            last, rim = rim, self._rim(window)
+            if rim and rim == last:
+                break
+        if not rim or not any(rim):
+            return
+        left, top, right, below = rim
+        self.user.SetWindowPos(window, after, x - left, y - top, width + left + right, height + top + below, flags)
+        # The window owns the region from here on.
+        self.user.SetWindowRgn(window, self.gdi.CreateRectRgn(left, top, left + width, top + height), 1)
+
     def put_behind(self, window, place):
         parent, icons = self._behind()
         if not parent:
@@ -143,11 +175,11 @@ class WindowsDesk:
         self.user.SetParent(window, parent)
         at = Point(place[0], place[1])
         self.user.ScreenToClient(parent, ctypes.byref(at))
-        self.user.SetWindowPos(window, icons, at.x, at.y, place[2], place[3], 0x10 | 0x20 | 0x40)
+        self._fill(window, icons, at.x, at.y, place, 0x10 | 0x20 | 0x40)
 
     def put_over(self, window, place):
         self._bare(window, False)
-        self.user.SetWindowPos(window, ctypes.c_void_p(-1), *place, 0x20 | 0x40)
+        self._fill(window, ctypes.c_void_p(-1), place[0], place[1], place, 0x20 | 0x40)
 
     def there(self, window):
         return bool(self.user.IsWindow(window))
