@@ -1242,6 +1242,30 @@ textarea {
   outline: 2px solid var(--accent);
 }
 
+/* Songs known by ear (song-ear-ui.js) */
+.ear-panel {
+  padding: 8px 0;
+}
+.ear-panel > * + * {
+  margin-top: 8px;
+}
+.ear-songs {
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.ear-songs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#ear-status:empty {
+  display: none;
+}
+
 /* Now playing (now-playing-ui.js) */
 .now-playing-panel .panel-title {
   display: flex;

@@ -10,6 +10,7 @@ export const TRACK_SOURCES = [
   ['off', 'Only what is typed or sent'],
   ['system', 'This computer’s media player'],
   ['window', 'An app’s window title (Windows)'],
+  ['listen', 'The sound itself, for songs it knows'],
 ];
 export const TRACK_ACTIONS = [
   ['none', 'Do nothing'],

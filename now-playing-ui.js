@@ -32,7 +32,7 @@ const options = (list) => list.map(([v, label]) => new Option(label, v));
 // getShow()/change(next) read and save the show's settings; cueNames() lists
 // the cues; showText(text) drives the overlay and shownText() reads it back;
 // act(action) runs a cue or clip.
-export function mountNowPlaying({ host, getShow, change, cueNames, showText, shownText, act, notify, onTrack = () => {}, onPlayer = () => {}, onCover = () => {}, fetchImpl = (...a) => fetch(...a) }) {
+export function mountNowPlaying({ host, getShow, change, cueNames, showText, shownText, act, notify, onTrack = () => {}, onPlayer = () => {}, onCover = () => {}, ear = null, fetchImpl = (...a) => fetch(...a) }) {
   const watch = createTrackWatch();
   let source = { source: 'off', app: '', pattern: '{artist} - {title}' };
   try {
@@ -75,6 +75,7 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
       el('div', { className: 'np-row' }, el('label', {}, 'Read from', pick), appLabel, patternLabel),
       form,
       status,
+      ...(ear ? [ear.panel] : []),
       el('div', { className: 'np-row' }, el('label', { className: 'np-check' }, show, ' Show each new track on screen'), el('label', {}, 'For (seconds)', seconds), showNow),
       el('label', { title: 'Use {title}, {artist} and {album}. A line with nothing to show is left out.' }, 'Text', template),
       el('div', { className: 'np-row' }, el('label', {}, 'When armed, a new track', action)),
@@ -180,7 +181,28 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
     clearTimeout(timer);
     const mine = ++asking;
     const { source: from, app: name, pattern: shape } = source;
+    ear?.stop();
     if (from === 'off') return onPlayer(null);
+    if (from === 'listen') {
+      if (!ear) return onPlayer(null);
+      let known = false;
+      return ear.listen(
+        (song) => {
+          known = true;
+          onPlayer(song);
+          // A track typed or sent since stays until the next song.
+          const name = trackKey(cleanTrack(song));
+          if (name !== taken) offer(song, 0);
+          taken = name;
+        },
+        (state) => {
+          status.textContent = state;
+          // The words of the last song stop when another one, or none, is on.
+          if (state && known) onPlayer(null);
+          known &&= !state;
+        },
+      );
+    }
     if (from === 'window' && !name) {
       status.textContent = 'Enter the program’s name, such as vlc or foobar2000.';
       return;
@@ -217,6 +239,7 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
     if (document.activeElement !== app) app.value = source.app;
     if (document.activeElement !== pattern) pattern.value = source.pattern;
     appLabel.hidden = patternLabel.hidden = source.source !== 'window';
+    if (ear && source.source === 'listen') ear.panel.open = true;
   }
   function row(rule, i) {
     const label = (what) => 'Track rule ' + (i + 1) + ' ' + what;

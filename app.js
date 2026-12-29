@@ -143,6 +143,7 @@ import { createAutoLevel } from './auto-level.js';
 import { mountSongSplit } from './song-split-ui.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
+import { createSongEar } from './song-ear-ui.js';
 import { coverColours, coverOfFile, createCoverArt } from './cover-art.js';
 import { STRUCTURE_KEYS } from './music-structure.js';
 import { createSongWatch, createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
@@ -5549,6 +5550,7 @@ async function start() {
     onTrack: (track) => textUi?.newTrack(track),
     onPlayer: (reading) => textUi?.playerRead(reading),
     onCover: (source) => coverArt.show(source),
+    ear: createSongEar({ record: (onChunk) => signal.recordPcm(onChunk), notify }),
     notify,
   });
   surfaceUi = mountControlSurface({

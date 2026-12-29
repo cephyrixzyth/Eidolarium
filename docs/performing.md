@@ -112,6 +112,7 @@ The **Now playing** panel on Live stage knows which track is on. It can put the 
 - **An app's window title (Windows)** is for players and DJ software that do not report to Windows. Enter the program's name (`vlc`) and a pattern for its title, such as `{artist} - {title} - VLC media player`. `{any}` skips over text. Only the window of the program you name is read.
 - A **local audio file** you open under Audio input announces itself from its tags, or from its name.
 - **OSC and REST** can send a track: `/eidolarium/track "Title" "Artist"`, or `{"type": "track", "title": "…", "artist": "…"}` to `/api/command`.
+- **The sound itself** names songs by listening, from a microphone in the room, a line from the mixer or any other audio input. It knows the songs you add under **Songs it knows**: choose files or a whole folder, or play a song without a file, type its name and press **Learn what is playing**. A song is named after about five seconds, in noise and up to 8% faster or slower, and timed lyrics follow along from the right place. Other versions of a song, such as a cover or a live recording, are other songs to it. The patterns stay in this browser, and nothing is sent anywhere.
 - **Set track** takes *Artist - Title* typed by hand.
 
 The **cover** shows beside the title when the source has one: Windows' and Linux's media players, Spotify on a Mac, MP3 and FLAC files, and Pioneer players. Put it on the picture with the overlay *Cover art of the track*, or give the whole picture its colours with *Settings › Master effects › Colour theme › Cover art of the track*. The colours fade over when the track changes.
@@ -120,7 +121,7 @@ The **cover** shows beside the title when the source has one: Windows' and Linux
 
 **Arm** the panel to let tracks run the show. A rule matches any part of the artist and title, whatever the case and accents, and `*` stands for anything in between: `daft punk * live`. The first rule that matches takes a cue, launches a clip or does nothing. Without a match the panel can take the next cue, or the cue whose name contains the title. Rules are saved with the show, and opening a show always leaves the panel disarmed.
 
-Titles come from the player. The studio does not recognise music by listening to it, so a vinyl set needs its tracks typed or sent.
+For a vinyl set, choose **The sound itself** and add your records' songs beforehand.
 
 **Delay audio reactions** (*Settings › Audio response*, 0 to 500 ms) makes the visuals react later, for rooms where the sound is heard after the picture is seen (delay towers, a long wireless chain, a delayed stream). For the opposite case, a projector or LED processor that shows the picture late, use **Picture runs late by** under *Tempo*: beat-synced cue changes, the autopilot, clip launches on the beat and the beat ramps run that much early, so they land on the beat in the room.
 
