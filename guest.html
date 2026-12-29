@@ -35,7 +35,8 @@
         <div id="kinds" role="radiogroup" aria-label="What to send"></div>
         <label id="photo-field" hidden><span>Photo</span><input id="photo" type="file" accept="image/*" /></label>
         <img id="shown" alt="Your photo" hidden />
-        <label><span id="text-label">Message</span><input id="text" maxlength="200" autocomplete="off" /></label>
+        <label><span id="text-label">Message</span><input id="text" maxlength="200" autocomplete="off" list="songbook" /></label>
+        <datalist id="songbook"></datalist>
         <label><span>Your name, if you like</span><input id="name" maxlength="40" autocomplete="nickname" /></label>
         <button type="submit">Send</button>
         <p id="send-note" role="status"></p>

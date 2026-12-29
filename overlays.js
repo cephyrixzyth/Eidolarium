@@ -9,6 +9,7 @@ import { drawMoving, isMove } from './overlay-moves.js';
 import { qrCode } from './qr.js';
 import { drawChat } from './stream-chat.js';
 import { drawCaptions } from './captions.js';
+import { drawKaraoke } from './karaoke-draw.js';
 import { validateLang } from './languages.js';
 
 export const MAX_OVERLAYS = 24;
@@ -30,6 +31,7 @@ export const KINDS = [
   ['cover', 'Cover art of the track'],
   ['chat', 'Chat of the stream'],
   ['captions', 'Captions'],
+  ['karaoke', 'Karaoke'],
 ];
 export const FONTS = [
   ['system-ui, sans-serif', 'Sans serif'],
@@ -46,8 +48,8 @@ const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
 
 export const newId = () => 'o' + Math.random().toString(36).slice(2, 12).padEnd(8, '0');
 export function defaultOverlay(kind = 'text') {
-  const place = { text: [0.5, 0.85], clock: [0.9, 0.08], countdown: [0.5, 0.5], image: [0.88, 0.12], qr: [0.9, 0.82], lower: [0.05, 0.82], score: [0.5, 0.08], code: [0.04, 0.08], vote: [0.5, 0.7], wall: [0.5, 0.5], notes: [0.5, 0.5], keys: [0.5, 0.9], cover: [0.12, 0.78], chat: [0.18, 0.55], captions: [0.5, 0.85] }[kind] || [0.5, 0.5];
-  const size = { text: 0.07, clock: 0.05, countdown: 0.2, image: 0.15, qr: 0.2, lower: 0.055, score: 0.05, code: 0.028, vote: 0.05, wall: 0.9, notes: 1, keys: 0.045, cover: 0.3, chat: 0.032, captions: 0.055 }[kind];
+  const place = { text: [0.5, 0.85], clock: [0.9, 0.08], countdown: [0.5, 0.5], image: [0.88, 0.12], qr: [0.9, 0.82], lower: [0.05, 0.82], score: [0.5, 0.08], code: [0.04, 0.08], vote: [0.5, 0.7], wall: [0.5, 0.5], notes: [0.5, 0.5], keys: [0.5, 0.9], cover: [0.12, 0.78], chat: [0.18, 0.55], captions: [0.5, 0.85], karaoke: [0.5, 0.5] }[kind] || [0.5, 0.5];
+  const size = { text: 0.07, clock: 0.05, countdown: 0.2, image: 0.15, qr: 0.2, lower: 0.055, score: 0.05, code: 0.028, vote: 0.05, wall: 0.9, notes: 1, keys: 0.045, cover: 0.3, chat: 0.032, captions: 0.055, karaoke: 0.09 }[kind];
   return { id: newId(), kind, name: KINDS.find(([k]) => k === kind)?.[1] || 'Text', on: false, x: place[0], y: place[1], size };
 }
 
@@ -108,6 +110,13 @@ export function validateOverlays(raw) {
       if (validateLang(o.lang)) out.lang = validateLang(o.lang);
       if (Math.round(num(o.lines, 1, 6, 2)) !== 2) out.lines = Math.round(num(o.lines, 1, 6, 2));
       if (num(o.seconds, 0, 60, 6) !== 6) out.seconds = num(o.seconds, 0, 60, 6);
+    }
+    if (o.kind === 'karaoke') {
+      out.width = num(o.width, 0.1, 1, 0.9);
+      out.high = num(o.high, 0.1, 1, 0.85);
+      for (const key of ['sung', 'sung2']) if (COLOR.test(o[key])) out[key] = o[key].toLowerCase();
+      if (o.clear === true) out.clear = true;
+      for (const key of ['notes', 'nextLine', 'points', 'queue', 'video']) if (o[key] === false) out[key] = false;
     }
     if (o.kind === 'chat') {
       out.width = num(o.width, 0.1, 1, 0.32);
@@ -201,7 +210,7 @@ function boxOf(o, w, h, picture) {
   if (['qr', 'cover'].includes(o.kind)) return { x: x - size / 2, y: y - size / 2, w: size, h: size };
   if (o.kind === 'lower') return { x, y, w: w - x, h: size * 2.6 };
   if (o.kind === 'code') return { x, y: y - size, w: w - x, h: h - y + size };
-  const tall = o.kind === 'chat' ? o.high * h : ['notes', 'wall', 'vote'].includes(o.kind) ? size : size * 3;
+  const tall = ['chat', 'karaoke'].includes(o.kind) ? o.high * h : ['notes', 'wall', 'vote'].includes(o.kind) ? size : size * 3;
   const wide = (o.width || 1) * w;
   return { x: x - wide / 2, y: y - tall / 2, w: wide, h: tall };
 }
@@ -258,6 +267,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
     }
     if (o.kind === 'cover') return drawCover(ctx, o, { x, y, w, h, size, art: info.art, stamp: info.stamp, still: o.still });
     if (o.kind === 'captions') return drawCaptions(ctx, o, { x, y, w: o.width * w, h: (o.lines || 2) * size * 1.3, size, color, back: o.back, font, now: info.now, lines: info.captions || [], rtl: direction });
+    if (o.kind === 'karaoke') return drawKaraoke(ctx, o, { x, y, w: o.width * w, h: o.high * h, size, color, font, view: info.karaoke });
     if (o.kind === 'chat') return drawChat(ctx, o, { x, y, w: o.width * w, h: o.high * h, size, color, back: o.back, font, now: info.now, messages: info.chat || [] });
     if (o.kind === 'keys') return drawPresses(ctx, o, { x, y, size, color, back: o.back, font, presses: info.presses, stamp: info.stamp });
     if (o.kind === 'vote' || o.kind === 'wall') {
@@ -396,7 +406,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
     lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * size * 1.2, w));
     return o.kind === 'countdown' || (o.kind === 'clock' && o.seconds) || !!o.every;
   }
-  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {}, code: view = null, guests = null, notes = null, presses = null, songTime = null, art = null, hits = null, chat = null, captions = null } = {}) => {
+  return (ctx, w, h, items, { now = performance.now(), clock = Date.now(), data = {}, code: view = null, guests = null, notes = null, presses = null, songTime = null, art = null, hits = null, chat = null, captions = null, karaoke = null } = {}) => {
     let moving = false;
     for (const o of items) {
       let s = live.get(o.id);
@@ -420,7 +430,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
         move = (on ? o.enter : o.leave) || 'fade';
       if (level <= 0) continue;
       ctx.save();
-      const info = { now: clock, since: s.since, data, level: move === 'fade' ? level : 1, code: view, guests, notes, presses, songTime, art, chat, captions, stamp: now };
+      const info = { now: clock, since: s.since, data, level: move === 'fade' ? level : 1, code: view, guests, notes, presses, songTime, art, chat, captions, karaoke, stamp: now };
       let moves = false;
       if (move === 'fade') {
         ctx.globalAlpha = level * (o.opacity ?? 1);

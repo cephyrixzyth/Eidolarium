@@ -162,7 +162,9 @@ import { mountOverlays } from './overlays-ui.js';
 import { createHits, thrownBy } from './overlay-moves.js';
 import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
+import { MAX_OVERLAYS, defaultOverlay } from './overlays.js';
 import { mountGuests } from './guests-ui.js';
+import { mountKaraoke } from './karaoke-ui.js';
 import { createChatLog, createChatRules, fillDeed } from './stream-chat.js';
 import { mountStreamChat } from './stream-chat-ui.js';
 import { cleanKit, noteToPiece } from './video-kit.js';
@@ -2921,7 +2923,8 @@ function runPrompter() {
 setInterval(runPrompter, 100);
 // ── Captions (captions.js) ──
 const translator = createBrowserTranslator();
-let captionsUi = null,
+let karaoke = null,
+  captionsUi = null,
   captionError = '',
   captionsDue = false,
   captionsTold = '',
@@ -2995,8 +2998,42 @@ function mountCaptionPanel() {
     openSettings: () => openSetting({ key: 'speech.lang', label: 'Language spoken' }),
   });
 }
+// Song wishes from phones that name a song of the songbook go into the queue at once.
+const wishesSeen = new Set();
+function takeWishes(items = []) {
+  for (const it of items) {
+    if (it.kind !== 'song' || it.ok || wishesSeen.has(it.id)) continue;
+    wishesSeen.add(it.id);
+    if (karaoke?.wish(it)) bridge.post('/api/guests', JSON.stringify({ do: 'remove', id: it.id })).catch(() => {});
+  }
+}
+function mountKaraokePanel() {
+  karaoke = mountKaraoke({
+    host: $('karaoke-host'),
+    audio: signal,
+    notify,
+    onSong({ title, artist }) {
+      syncInput();
+      nowPlayingUi?.announce({ title, artist });
+    },
+    onChange: () => (dirty = true),
+    hasOverlay: () => state.overlays.some((o) => o.kind === 'karaoke' && o.on),
+    addOverlay() {
+      const o = state.overlays.find((x) => x.kind === 'karaoke');
+      if (!o && state.overlays.length >= MAX_OVERLAYS) return notify('There is no room for another overlay.');
+      setOverlays(o ? state.overlays.map((x) => (x === o ? { ...x, on: true } : x)) : [...state.overlays, { ...defaultOverlay('karaoke'), on: true }]);
+      overlaysUi?.render();
+    },
+    guestsOpen: () => !!bridge?.available && settings.get('guests.enabled') && settings.get('guests.songs'),
+    async tellGuests(songs) {
+      const parts = Math.max(1, Math.ceil(songs.length / 4000));
+      for (let i = 0; i < parts; i++) await bridge.post('/api/guests', JSON.stringify({ do: 'songbook', songs: songs.slice(i * 4000, (i + 1) * 4000), more: i > 0 }));
+    },
+  });
+}
 function mountFlow() {
   mountCaptionPanel();
+  mountKaraokePanel();
   flowUi = mountShowFlow($('show-flow-host'), $('setlist'), {
     cues: () => state.cues,
     flow: () => state.flow,
@@ -3248,6 +3285,7 @@ function mountAudience() {
     bridge,
     onState(next) {
       liveData.receive({ 'cheer:': next.cheer });
+      takeWishes(next.items);
       if (next.poll?.open) clearTimeout(again);
       dirty = true;
       guestsUi?.render();
@@ -5897,7 +5935,7 @@ async function start() {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (play.paint(ctx, w, h, now, lastAudio)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;

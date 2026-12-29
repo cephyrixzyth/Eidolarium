@@ -559,6 +559,7 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret, or [recorded typing](shaders-and-simulation.md#record-the-typing-and-play-it-back) played back with a scene.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
 - **Captions**: see [Captions](#captions).
+- **Karaoke**: the words, the notes and the points, see [Karaoke](#karaoke).
 - **Chat of the stream**: see [The chat of your stream takes part](#the-chat-of-your-stream-takes-part).
 - **Vote of the audience** and **Photos and messages of guests**: see [The audience joins in](#the-audience-joins-in).
 - **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colours go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
@@ -640,6 +641,30 @@ The **Captions** panel on the Live stage puts what is said, sung or read on the 
 - **Only my own translations**: for a script or lyrics you can write each translation yourself, line for line. Your own lines always win, and the others fill the gaps.
 
 Speech recognition works in Chrome and Edge and makes mistakes, and so do translations. Use your own translation where every word matters. *Settings › Speech recognition* sets the language, and keeps the sound on this computer if you want that.
+
+## Karaoke
+
+The **Karaoke** panel on the Live stage holds a songbook, a queue of singers and the song that is on.
+
+1. Press **Open songs…** and choose songs of your own. Eidolarium brings none. Or press **Add a folder…** (Chrome and Edge) for a whole collection: the songs stay where they are, and only the list is kept.
+2. Press **Add the overlay**, so that the words are on the picture.
+3. Type who sings, look the song up and press **Add**. Then press **Start the next singer**.
+
+| Kind of song | Files |
+| --- | --- |
+| CD+G | A `.cdg` with an `.mp3` of the same name, or both in one `.zip` |
+| UltraStar | A `.txt` with the sound it names, and its video if you have it. Duets show both voices |
+| Words with times | An `.lrc` with the sound of the same name |
+
+**The queue.** With **Everyone once before anyone again**, a new singer comes before somebody's second song. **First** puts a singer at the front. **Announce the next** shows who is up before the song begins. After a song the picture says who is next, and with a number of seconds under *How it works* the next song starts by itself. The queue is kept in this browser.
+
+**While somebody sings**, change the **Key** in half steps, the **Speed** without the key, and **Voice on the record**. That last one takes away what is in the middle of the stereo picture, above the bass. It works well on many studio recordings, badly on some, and not at all in mono. [Splitting the song](#audio-input) gives a cleaner result.
+
+**Points.** Tick **Points for singing the right notes** and choose one or two microphones. This works for UltraStar songs, because only those have the notes. The octave does not matter. If the picture hears you too early or too late, change **Sound arrives late by**. The microphones are only listened to; send them to the speakers with your mixer.
+
+**From phones.** Turn on **Guests may ask for songs** under *Settings › Guest page*. While a guest types, the songs you have come up. A wish that names one of them goes straight into the queue; any other waits for you in **Audience**.
+
+Playing music for an audience usually needs a licence, for karaoke too.
 
 ## The chat of your stream takes part
 

@@ -78,6 +78,7 @@ function choose(next) {
   for (const b of $('kinds').children) b.setAttribute('aria-checked', String(b.dataset.kind === kind));
   const [, , , label] = KINDS.find(([k]) => k === kind) || KINDS[1];
   $('text-label').textContent = label;
+  $('songbook').replaceChildren();
   $('photo-field').hidden = kind !== 'photo';
   $('shown').hidden = kind !== 'photo' || !picture;
 }
@@ -140,6 +141,16 @@ $('photo').onchange = async () => {
   $('shown').hidden = !picture;
   if (picture) $('shown').src = picture;
 };
+// Song wishes: the songs that are there come up while you type.
+let looking = 0;
+$('text').addEventListener('input', () => {
+  clearTimeout(looking);
+  if (kind !== 'song' || !state.songbook) return $('songbook').replaceChildren();
+  looking = setTimeout(async () => {
+    const { songs } = await ask('/api/songbook?q=' + encodeURIComponent($('text').value)).catch(() => ({ songs: [] }));
+    if (kind === 'song') $('songbook').replaceChildren(...songs.map((s) => new Option(s, s)));
+  }, 250);
+});
 $('send').onsubmit = async (e) => {
   e.preventDefault();
   const note = $('send-note'),

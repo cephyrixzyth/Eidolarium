@@ -178,12 +178,21 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       check('thrown', 'Thrown by the Logo hit key'),
     );
     if (o.kind === 'image') box.append(check('burns', 'A hit burns it into MilkDrop presets'));
-    if (['vote', 'wall', 'notes', 'chat', 'captions'].includes(o.kind)) box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
+    if (['vote', 'wall', 'notes', 'chat', 'captions', 'karaoke'].includes(o.kind)) box.append(number('width', 'Width %', o.width ?? 0.9, 10, 100, 1, 100));
     if (o.kind === 'cover') {
       box.append(pick('style', 'Style', COVER_STYLES, o.style || 'square'), check('still', 'Stands still'));
       box.append(el('p', { className: 'notes-empty', textContent: 'The cover comes with the track in Now playing: from this computer’s media player, an audio file or Pioneer players.' }));
     }
     if (o.kind === 'captions') box.append(text('lang', 'Language (empty for as spoken)', { type: 'text', maxLength: 12, placeholder: 'nl' }), number('lines', 'Lines', o.lines ?? 2, 1, 6, 1), number('seconds', 'A line stays for, s (0 for always)', o.seconds ?? 6, 0, 60, 0.5));
+    if (o.kind === 'karaoke') {
+      const shown = (key, label) => {
+        const c = el('input', { type: 'checkbox', checked: o[key] !== false });
+        c.onchange = () => set(o.id, { [key]: c.checked });
+        return field(label, c);
+      };
+      box.append(number('high', 'Height %', o.high ?? 0.85, 10, 100, 1, 100), colour('sung', 'Colour of what is sung', o.sung || '#ffd23f'), colour('sung2', 'Of the second voice', o.sung2 || '#6fd3ff'), shown('nextLine', 'The next line'), shown('notes', 'The notes'), shown('points', 'The points'), shown('queue', 'Who comes after the next singer'), shown('video', 'The song’s own video'), check('clear', 'See through the background of CD+G songs'));
+      box.append(el('p', { className: 'notes-empty', textContent: 'The Karaoke panel holds the songs and the queue. Height % sets the size of the words.' }));
+    }
     if (o.kind === 'chat') box.append(number('high', 'Height %', o.high ?? 0.6, 10, 100, 1, 100), number('seconds', 'Messages stay for, s (0 for always)', o.seconds ?? 30, 0, 600, 1), check('events', 'Only bits, points, Super Chats and subscriptions'));
     if (o.kind === 'keys') box.append(number('seconds', 'Shows for, s', o.seconds ?? 2, 0.5, 12, 0.5));
     if (o.kind === 'notes') {
