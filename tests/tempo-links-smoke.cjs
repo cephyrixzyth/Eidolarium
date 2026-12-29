@@ -45,10 +45,16 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.waitForFunction(() => /^\D*0?2\b/.test(document.getElementById('cue-status').textContent));
     say({ evt: 'btn', name: 'No such thing', state: 'on' });
     await p.getByText('is called No such thing').first().waitFor();
-    const pulses = await p.evaluate(() => window.sentMidi.filter(([b]) => b === 0xf8).slice(-48).map(([, at]) => at));
-    // The gap in the middle: a page that was busy for a moment sends what it missed at once.
-    const gap = pulses.slice(1).map((at, i) => at - pulses[i]).sort((a, b) => a - b)[23];
-    assert.ok(Math.abs(60000 / (gap * 24) - 133) < 3, 'the clock runs at ' + 60000 / (gap * 24));
+    // The gap in the middle of the last two beats. A page that was busy for a moment, as when a
+    // cue starts, sends what it missed at once, so give it time to run evenly again.
+    const clock = () =>
+      p.evaluate(() => {
+        const at = window.sentMidi.filter(([b]) => b === 0xf8).slice(-48).map(([, t]) => t);
+        return 60000 / (at.slice(1).map((t, i) => t - at[i]).sort((a, b) => a - b)[23] * 24);
+      });
+    let tempo;
+    for (let i = 0; i < 40 && !(Math.abs((tempo = await clock()) - 133) < 3); i++) await p.waitForTimeout(250);
+    assert.ok(Math.abs(tempo - 133) < 3, 'the clock runs at ' + tempo);
     if (process.env.SHOT) {
       await p.goto(url + '#settings');
       await p.locator('#settings-search').fill('MIDI clock');
