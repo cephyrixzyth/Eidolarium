@@ -256,6 +256,7 @@
                   <option value="url">Internet radio or stream address…</option>
                   <option value="off">Silent</option>
                   <optgroup id="audio-ndi-sources" label="NDI audio" hidden></optgroup>
+                  <optgroup id="audio-link-sources" label="Link audio" hidden></optgroup>
                 </select>
                 <details id="audiotheca-input">
                   <summary>Pair Audiotheca master</summary>
@@ -284,6 +285,7 @@
                   ><button type="button" class="text-button" id="clear-stems" hidden>Remove stems</button
                   ><input id="stem-files" type="file" accept="audio/*" multiple hidden aria-label="Stem files" />
                   <small id="stems-status" role="status"></small>
+                  <div id="song-split-host" class="song-split"></div>
                 </div>
               </div>
             </section>
@@ -307,6 +309,7 @@
           <div data-advanced="true" id="seq-host"></div>
           <div data-advanced="true" id="moves-host"></div>
           <div data-advanced="true" id="overlays-host"></div>
+          <div data-advanced="true" id="captions-host"></div>
           <div data-advanced="true" id="guests-host"></div>
           <div data-advanced="true" id="paint-host"></div>
           <div data-advanced="true" id="data-host"></div>
@@ -330,6 +333,8 @@
               <button id="stream-live" type="button" class="secondary" aria-pressed="false">Go live</button>
               <p id="stream-status" class="stream-status" role="status"></p>
             </div>
+            <div id="second-picture-host"></div>
+            <div id="record-parts-host"></div>
           </details>
           <section class="library">
             <div class="library-title">

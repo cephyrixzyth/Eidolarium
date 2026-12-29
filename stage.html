@@ -20,6 +20,7 @@
       <header>
         <span id="song"></span>
         <time id="clock"></time>
+        <button id="read" type="button" hidden>Prompter</button>
         <button id="view" type="button">Rundown</button>
       </header>
       <p id="message" role="status" hidden></p>
@@ -41,6 +42,11 @@
           <thead><tr><th>Cue</th><th>Name</th><th>Starts</th><th>Length</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
+      </section>
+      <section id="prompter" hidden aria-label="Teleprompter">
+        <div id="script"></div>
+        <i id="reading-line" aria-hidden="true"></i>
+        <p id="reading" role="status"></p>
       </section>
       <p id="lost" role="alert" hidden>No connection to Eidolarium. This may be out of date.</p>
     </main>

@@ -673,7 +673,18 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
 
   // Puts the playing clips on the canvas, bottom layer first. A clip with no effects
   // and no mask is drawn straight from its video.
+  // Pictures of single layers, for recording each to a file of its own.
+  const taps = new Map();
+  function tap(i, on = true) {
+    if (!on) return void taps.delete(i);
+    if (!taps.has(i)) taps.set(i, surface(2, 2));
+    return taps.get(i);
+  }
   function compose(canvas, grid, shown) {
+    for (const own of taps.values()) {
+      if (own.width !== canvas.width || own.height !== canvas.height) Object.assign(own, { width: canvas.width, height: canvas.height });
+      else own.getContext('2d').clearRect(0, 0, own.width, own.height);
+    }
     let drew = false,
       ctx = canvas.getContext('2d'),
       open = null; // the group being put together
@@ -802,7 +813,9 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
       ctx.globalAlpha = alpha;
       ctx.globalCompositeOperation = all ? 'multiply' : o.blend === 'layer' ? layer.blend : o.blend;
       if (done) {
-        ctx.drawImage(effects.show(done, { grey: all }), bx, by, bw, bh);
+        const picture = effects.show(done, { grey: all });
+        ctx.drawImage(picture, bx, by, bw, bh);
+        taps.get(i)?.getContext('2d').drawImage(picture, bx, by, bw, bh);
         effects.drop(done);
       } else {
         const [fx, fy, fw, fh] = rectOf(s, bw, bh);
@@ -812,6 +825,7 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
           ctx.clip();
         }
         ctx.drawImage(video, bx + fx, by + fy, fw, fh);
+        taps.get(i)?.getContext('2d').drawImage(video, bx + fx, by + fy, fw, fh);
       }
       ctx.restore();
       if (before) {
@@ -868,6 +882,8 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
     draw,
     sync,
     setFrozen,
+    /** A canvas that holds only what this layer draws, or stops keeping one. */
+    tap,
     // The video element a layer is showing, for monitors (null when idle).
     layerVideo: (layer) => (playing[layer]?.started ? playing[layer].clip.video : leaving[layer]?.clip.video || null),
     // { slot, waiting } per layer, or null when the layer is empty.

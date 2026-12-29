@@ -56,6 +56,8 @@ Choose the source under **Audio input** on the Live stage:
 
 *Settings › Audio response* has sensitivity, gate, band weights, smoothing, and now separate **attack** and **release** (fast rise, slow fall gives a glow after each hit) and the **hit detection** threshold.
 
+**Settle the levels** (*Settings › Audio response*) follows each song by itself, so a quiet song moves the picture as much as a loud one. It takes about two seconds to begin with, keeps adjusting over the last half minute, and starts fresh after the pause between two songs. The second choice also takes away what never changes, which gives more movement in songs that are loud all the time. When *Now playing* knows the track, its levels are remembered in this browser and the song starts settled the next time. Silence is left alone and is never made louder.
+
 *Settings › Audio analysis* sets the **FFT size** (512 to 8192), the analyser's own smoothing, and the **crossover frequencies** between bass, mid and treble. The defaults match earlier versions (250 Hz, 2.5 kHz, 12 kHz).
 
 Every scene receives two new values: `hit`, a pulse that jumps to 1 on each detected onset and decays, and `presence`, a slow average of how loud the music has been.
@@ -79,7 +81,14 @@ LFOs can also follow four fixed bands that do not move with the crossovers: **su
 
 Build-ups are read from the last few seconds, so they need about 6 seconds of music first, and a quiet or unusual arrangement can be missed.
 
-**Stems:** when you play a *Local audio file* and have its stems, press **Add stems…** under the player and pick the files. The names say which is which (*drums*, *bass*, *vocals* or *vox*). Their real levels then replace the three estimates and follow the play position. The stems themselves are not played, and they are forgotten when you choose another track.
+**Stems:** when you play a *Local audio file* and have its stems, press **Add stems…** under the player and pick the files. The names say which is which (*drums*, *bass*, *vocals* or *vox*). Their real levels then replace the three estimates and follow the play position. The stems themselves are not played, and they are forgotten when you choose another track. *Guitar*, *piano* and *other* files work too: their sources stay at 0 until the track has them.
+
+**Split into parts** under the player makes the stems from the track itself, so drums, bass, voice and the rest can each drive a visual of their own:
+
+- **Quick and rough, in this browser** needs nothing and takes about 4 seconds for each minute of music. It goes by the kind of sound (hits or held notes), the pitch and the middle of the stereo picture, so a guitar in the middle counts as voice. That is good enough to move a picture, not to remix.
+- **Demucs** splits far better. It is a separate free program: run `pip install demucs` on the computer that runs `launch.py`, and restart it. Demucs fetches its model the first time. Count on about the length of the song without a graphics card, and far less with one. One choice adds guitar and piano. `EIDOLARIUM_DEMUCS` can point to the program when it is not on the path.
+
+**Split every track** does it whenever you choose another file. The level curves of the last 60 songs are kept in this browser, so a song you play again is ready at once. **Save the parts as files** also downloads each part as WAV. The song goes to the computer that runs Eidolarium for Demucs and nowhere else.
 
 ## Control surface
 
@@ -340,6 +349,10 @@ Lyrics with times, as in an `.lrc` file, can show themselves. Get them in one of
 
 Then choose what the **Lines follow**: the audio file that plays, this computer's media player (choose it under *Now playing* too), the cue list, or a stopwatch you start by hand. In a cue list with songs the time counts from the first cue of the song, so it also follows timecode and jumps. Players report their place more or less exactly, so **Shift** moves the words: a higher number shows them later. **Light up word by word** dims the words that are still to come; without word times the pace is an estimate.
 
+### Words that move
+
+*Settings › Text and lyrics overlay › Words move* lets every word come in by itself: pop, jump, drop, rise, swing, stretch, letter by letter, a wave, shaking with the loudness, filling with colour, flickering like neon, a glitch, letters that fly together and break apart, words anywhere on the picture, or one large word at a time. With **Light up word by word** on, a word arrives when it is sung. For any other text the words arrive on the beat. The newest word can have its own colour.
+
 You can always take over: **Hide**, a line you click or a typed line stays until the next line is due. The stage display shows the line and the one after it, and text overlays can use `{lyric}` and `{nextlyric}`.
 
 Lyrics and their shift are kept per track in this browser, not in the show file, because most lyrics belong to someone. Showing them in public can need a licence.
@@ -449,6 +462,27 @@ To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Sen
 
 **Save what just happened.** Press **Shift S**, or **Keep the last 30 s** under *Program recording* on the Live stage. From then on the last seconds are always kept in memory, and the same key saves them as a WebM video, although you were not recording. **Shift G** or **To a clip slot** puts them in the first empty slot of the clip grid instead, ready to play again. *Settings › Stills and recording › Always keep the last* sets 10 seconds to 5 minutes, with or without sound. It encodes the program all the time, so leave it off on a computer that is already busy. Closing the studio forgets the kept seconds.
 
+### Files of their own
+
+*Program recording › Files of their own* records several pictures at once, each to its own file, for cutting together later: the program with and without text and overlays, the [second picture](#a-second-picture-for-phones), single clip layers with their effects, outputs, the live camera, and the sound alone as WAV. All files begin at the same moment, so they line up when you put them all at the start of the timeline. With **Include selected audio input** ticked, every video carries the sound as well.
+
+- **Choose a folder** (Chrome and Edge) writes the files there. Otherwise they are downloaded, and the browser may ask once whether this page may save several files.
+- A layer is recorded as it looks before its opacity and blend, on black. An output is recorded as the picture it gets, before corners and masks.
+- The program without text is not softened by the flash limiter. Check it before you publish it.
+- A file ends at 512 MB and the next one follows by itself. Each file is one more video to encode, so try your number of files before the show. This needs Chrome or Edge and saves WebM.
+
+### A second picture for phones
+
+Tick **Second picture for phones** under *Program recording* to make an upright 9:16 version of the show (or 4:5, or square) at the same time as the wide one. Drag the small view, or use the arrow keys, to choose what it shows; the wheel goes closer. *Settings › Second picture for phones* has the rest:
+
+- **Framing** cuts a part out, puts the whole picture over a blurred copy of itself, or stacks the left half on the right half.
+- **Follow what moves** glides the cut to the busiest part of the picture.
+- **Text and overlays** are laid out again for the shape, at a size that fits its width and clear of the lower edge, where phone apps put their buttons. They can also be cut out with the picture, or left out.
+- **Open in a window** shows it full screen on another display (double-click), or for another program to capture.
+- **Go live with it** streams it to an address of its own, also while the wide program is live.
+
+It has the master look and a flash limiter of its own. Record it under *Files of their own*.
+
 **Render PNG** in the Workshop has a **Still quality**: *Smooth* draws at twice the size and averages it down, and *16-bit PNG* keeps the finer steps for grading in Photoshop or Affinity. *EXR* saves the same picture as light in half floats, for compositing in Resolve, Nuke, After Effects or Blender. Both put the layers of a composition together in finer steps than a screen has.
 
 ## HDR screens
@@ -523,6 +557,8 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
 - **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret, or [recorded typing](shaders-and-simulation.md#record-the-typing-and-play-it-back) played back with a scene.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
+- **Captions**: see [Captions](#captions).
+- **Chat of the stream**: see [The chat of your stream takes part](#the-chat-of-your-stream-takes-part).
 - **Vote of the audience** and **Photos and messages of guests**: see [The audience joins in](#the-audience-joins-in).
 - **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colours go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
 - **Cover art of the track**: the cover of the track in *Now playing*, as a square, a circle, a turning record or CD, a record half out of its sleeve, or blurred across the whole picture with the cover in front.
@@ -553,8 +589,11 @@ The guest page has an address of its own and cannot run the show, open the phone
 | `cue 3` | Cue 3 is taken |
 | `song 2` | The second song starts |
 | `column 4` | Clip column 4 starts |
+| `clip 2 5` | The clip in layer 2, slot 5 starts |
+| `mood 2 for 5 s` | Mood 2 from the Performance panel lies over the picture for five seconds. Its name works too |
+| `do` and an action | An action runs, such as `do Random scene` or `do Throw the logo on for a moment`. The names are those under *Settings › Keyboard shortcuts* |
 | `scene` and a name | That look comes on |
-| `text` and some words | The words appear on the picture |
+| `text` and some words | The words appear on the picture. Add `for 8 s` to take them away again |
 
 *Next four cues* and *Songs* fill in the choices for you. A vote ends after the seconds you set, or by hand. If two choices have the same number of votes, chance decides. If nobody votes, nothing happens. **Ask again after 10 s** starts the same vote once more, so the audience can keep steering. Turn off **Show the count while it runs** to keep the result a surprise. The vote is saved with the show. Every phone has one vote and can change it until the end.
 
@@ -580,6 +619,58 @@ No look flashes more than three times a second. The page tells guests that it ma
 What guests send is kept in the `guests` folder of Eidolarium's data folder, so it survives a restart. **Delete everything guests sent** removes it all. Phones make photos smaller before they send them, which also removes the place and time stored in the file. Tell your guests that photos may be shown, and ask before you use them elsewhere.
 
 If all phones reach this computer through one router or proxy, set **Votes from one network address** to 0. Otherwise only the first ten can vote.
+
+## Captions
+
+The **Captions** panel on the Live stage puts what is said, sung or read on the picture and on people's phones, also in other languages.
+
+1. Choose what to caption: **What is said into the microphone**, **The teleprompter's script** (a line appears as the speaker reaches it), or **Lyrics and text lines**, which also suits surtitles.
+2. Under *Also in*, type up to six languages, such as `nl, de, fr`.
+3. Tick **Captions**. They never start by themselves when you open a show.
+
+**On the picture.** Add a **Captions** overlay. Each one has its own language, so two languages can stand side by side. In a text overlay, `{caption}` is the latest line and `{caption_nl}` its translation.
+
+**On phones.** Turn on **Guests may read the captions on their phone** under *Settings › Guest page*. The guest page then has a button *Read the captions*: large white letters on black, with a choice of language and size. The phone's own language is chosen first.
+
+**Translations** come from one of these:
+
+- **The browser, on this computer**: the translator of a recent Chrome or Edge. Press **Get the languages** once; the browser then fetches them, and the text stays on this computer.
+- **The language model in Settings**: any server you set up under *AI assistants*. The text is sent to it.
+- **Only my own translations**: for a script or lyrics you can write each translation yourself, line for line. Your own lines always win, and the others fill the gaps.
+
+Speech recognition works in Chrome and Edge and makes mistakes, and so do translations. Use your own translation where every word matters. *Settings › Speech recognition* sets the language, and keeps the sound on this computer if you want that.
+
+## The chat of your stream takes part
+
+People who watch your stream at home can vote, send words to the picture and set things off from the Twitch or YouTube chat. Turn on **Read the chat** under *Settings › Stream chat*.
+
+- **Twitch**: enter the name of your channel. You need no sign-in.
+- **YouTube**: enter the address of the live stream and an API key. The key is free: make one in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) and turn on *YouTube Data API v3* for it. The stream must be public. A key has an allowance for each day; if a long stream uses it up, raise **Ask YouTube every**.
+
+Then open **Stream chat** in **Audience** on the Live stage. It says whether the chat is being read and shows the latest messages.
+
+**Votes.** While a vote runs, people write the number of a choice (`2`) or its name. Everybody has one vote and can change it. Votes from the chat and from the guest page count together. The guest page does not have to be on.
+
+**Words on the picture.** `!say Hello from home` sends a message to **Audience**, where it waits until you press **Show**. You can also let messages go straight to the picture. They appear in the overlay *Photos and messages of guests*. `!song` and a title sends a song wish, when you allow it. Everybody can send one every 20 seconds.
+
+**Rules.** Press **Add a rule** and choose what sets it off: a word at the start of a message, channel points, bits, a Super Chat, a subscription or a raid. Beside *Does*, write any of the things in the table of votes above. You can use `{name}`, `{text}` (what follows the word) and `{amount}`:
+
+| When | Does | What people see |
+| --- | --- | --- |
+| Somebody writes `!look` | `scene {text}` | `!look Orbital Loom` brings that look on |
+| At least 100 bits are cheered | `mood 1 for 8 s` | The picture changes for eight seconds |
+| A raid arrives | `text Welcome, {name}! for 10 s` | A greeting |
+
+- A rule rests for the seconds you set before it runs again, so the chat cannot flood the show. **Who** limits it to subscribers or moderators.
+- **Try** runs a rule once without the chat.
+- Twitch only tells about a reward for channel points when the reward asks for text. Switch on *Require Viewer to Enter Text* for it. Spend points on it once, then press **Use the last one** to tie the rule to that reward.
+- The chat can never choose an action by itself: `do {text}` is refused.
+
+**On the picture.** The overlay **Chat of the stream** shows the messages with each name in its colour, or only bits, points, Super Chats and subscriptions. Messages that your moderators remove disappear here as well.
+
+**As a control.** Add *How busy the stream's chat is* under *Live data* to let the picture move with it, in messages a minute.
+
+Eidolarium only reads the chat. It never writes in it.
 
 ## Touch painting
 
@@ -661,4 +752,4 @@ Two kinds of live data watch and listen. Add **What the camera sees** under Live
 
 Link a source to a button, such as Next cue, and it presses the button as the value passes halfway. All of this runs on your computer and nothing is sent away. Hands and things are heavier than the rest.
 
-**What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers, and it does not work in Firefox.
+**What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers unless **Recognise on this computer** is on under *Settings › Speech recognition*. It does not work in Firefox.

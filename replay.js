@@ -46,7 +46,7 @@ export function createReplaySink(keepMs, tracks) {
   };
 }
 
-const HEARD = new Set(['mic', 'track', 'url', 'system', 'ndi', 'desktop', 'audiotheca']);
+const HEARD = new Set(['mic', 'track', 'url', 'system', 'ndi', 'link', 'desktop', 'audiotheca']);
 
 // getOptions() gives { seconds, sound, fps, bitrate, size }; seconds 0 is off.
 export function createReplay({ getCanvas, input, getOptions, notify, start = startLiveRecording }) {

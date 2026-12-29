@@ -58,6 +58,15 @@ export function createHistoryList(limit = 100) {
       if (e) done.push(e);
       return e || null;
     },
+    dump: () => ({ done, undone }),
+    adopt(kept) {
+      const whole = (e) => e && [e.id, e.label, e.fromText, e.toText].every((v) => typeof v === 'string') && [e.from, e.to].every((v) => typeof v === 'string' || typeof v === 'boolean');
+      const steps = (raw) => (Array.isArray(raw) ? raw : []).filter(whole).slice(-limit);
+      if (done.length || undone.length) return false;
+      done = steps(kept?.done);
+      undone = steps(kept?.undone);
+      return done.length + undone.length > 0;
+    },
     get canUndo() {
       return done.length > 0;
     },
@@ -161,5 +170,7 @@ export function createControlHistory({
       return list.canRedo;
     },
     clear: list.clear,
+    dump: list.dump,
+    adopt: list.adopt,
   };
 }

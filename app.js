@@ -2,17 +2,21 @@ import './legacy-names.js'; // First: moves this browser's saved settings to the
 import { studioId } from './studio-id.js';
 import { sceneToArtwork, validateArtworkDocument } from './artwork.js';
 import { createRecording } from './recording.js';
+import { createPartRecorder, createSaveFolder, mountRecordParts } from './record-parts.js';
+import { createSecondPicture, mountSecondPicture } from './second-picture.js';
 import { createReplay } from './replay.js';
 import { createWorkshop } from './workshop.js';
 import { createEditor } from './editor.js';
 import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
-import { onSharedAudio, setVideoFailoverSeconds, onVideoFailover } from './media-camera.js';
+import { cameraStatus, onSharedAudio, setVideoFailoverSeconds, onVideoFailover } from './media-camera.js';
 import { createSilenceWatch } from './input-failover.js';
 import { mountAudiothecaInput } from './audiotheca-input.js';
 import { clipReferences, runShowPreflight } from './show-preflight.js';
 import { createFrameHealth } from './frame-health.js';
 import { mountXrStage } from './xr-stage.js';
+import { sceneTakes } from './ableton-scenes.js';
+import { LINK_PREFIX, linkChoice, listLinkChannels } from './link-audio.js';
 import { isNdiChoice, listNdiSources, ndiChoice, NDI_PREFIX } from './ndi-input.js';
 import { makeDeck, createMixer } from './deck.js';
 import {
@@ -44,6 +48,11 @@ import {
   packFlow, runDelay, skipper, songAt, songsOf,
 } from './show-flow.js';
 import { mountShowFlow } from './show-flow-ui.js';
+import { createPrompter, usesPrompter, validatePrompter } from './prompter.js';
+import { mountPrompter } from './prompter-ui.js';
+import { createSpeech } from './speech.js';
+import { captionName, cleanTranslation, createBrowserTranslator, createCaptions, ownLine, translationRequest, usesCaptions, validateCaptions } from './captions.js';
+import { mountCaptions } from './captions-ui.js';
 import { cueCsv, cuesFromCsv, isCueSheet } from './cue-csv.js';
 import { cleanSend, createRehearsal, followTarget, midiBytes, oscArgs, parseSendText } from './show-control.js';
 import { defaultNetworkSettings } from './network-stream.js';
@@ -94,6 +103,7 @@ import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
 import { createAutosave } from './autosave.js';
+import { createUndoStore } from './undo-store.js';
 import { createSettings, createAudioShaper, ITEMS as SETTING_ITEMS, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
 import { createAudioDelay } from './drum-triggers.js';
 import {
@@ -129,6 +139,8 @@ import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { mountControlSurface } from './control-surface-ui.js';
 import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
+import { createAutoLevel } from './auto-level.js';
+import { mountSongSplit } from './song-split-ui.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
 import { coverColours, coverOfFile, createCoverArt } from './cover-art.js';
@@ -150,6 +162,8 @@ import { createHits, thrownBy } from './overlay-moves.js';
 import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
 import { mountGuests } from './guests-ui.js';
+import { createChatLog, createChatRules, fillDeed } from './stream-chat.js';
+import { mountStreamChat } from './stream-chat-ui.js';
 import { cleanKit, noteToPiece } from './video-kit.js';
 import { createPhoneLights, phoneOrder, usesPhoneLights, validatePhoneLights } from './crowd-lights.js';
 import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
@@ -184,7 +198,7 @@ import { createEnergy, suited } from './feel.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
 import { createAskCard, createAssistant, createGate } from './ai-assistant.js';
-import { setModelService } from './ai-shader.js';
+import { askModel, modelReady, setModelService } from './ai-shader.js';
 import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
 import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
@@ -262,6 +276,9 @@ const state = {
   overlays: [],
   vote: validateVote(null),
   phoneLights: validatePhoneLights(null),
+  chatRules: [],
+  prompter: validatePrompter(null),
+  captions: validateCaptions(null),
   outputLists: [],
   livePaint: validateLivePaint(null),
   play: validatePlay(null),
@@ -338,7 +355,10 @@ function runShowAction(t, who) {
   }
 }
 // ── Live data and scripts ─────────────────────────────────────────────────
+// One recogniser for live data, the teleprompter and captions (speech.js).
+const speech = createSpeech({ local: () => settings.get('speech.local'), language: () => settings.get('speech.lang') });
 const liveData = createLiveData({
+  listener: speech.source('data'),
   getSources: () => state.dataSources,
   onValue: (name, value) => scripts.any && scriptEvents.push({ event: 'data', name, value }),
 });
@@ -830,11 +850,22 @@ const signal = createInput($('audio-player'), (message) => {
 });
 // Sensitivity, gate and band weights from Settings apply to every consumer of the input.
 const rawSample = signal.sample,
+  autoLevel = createAutoLevel(),
+  songPause = createSongWatch(),
   shapeAudio = createAudioShaper(),
   delayAudio = createAudioDelay();
 signal.sample = (t) => {
   const v = perf ? perf.values() : settings.values();
-  const shaped = delayAudio(shapeAudio(rawSample(t), v, t), performance.now(), v['audio.delay'], t);
+  const raw = rawSample(t),
+    auto = v['audio.auto'];
+  if (auto !== 'off') {
+    // One moment for everything that reads the sound in this frame.
+    const now = Math.floor(performance.now() / 8) / 125;
+    if (songPause(raw.level, now)) autoLevel.pause();
+    autoLevel.song([nowPlayingUi?.track?.artist, nowPlayingUi?.track?.title].filter(Boolean).join(' - '));
+    autoLevel.apply(raw, auto, now);
+  }
+  const shaped = delayAudio(shapeAudio(raw, v, t), performance.now(), v['audio.delay'], t);
   // Tempo position for scenes and shaders (eidolariumBeat): beat and bar phase, BPM.
   if (local) {
     const b = local.beatInfo();
@@ -925,12 +956,22 @@ function syncUndo() {
   $('cue-undo').disabled = !cueHistory.canUndo || showLocked;
   $('cue-redo').disabled = !cueHistory.canRedo || showLocked;
 }
-function stepCueHistory(direction) {
+let cueStep = 0;
+async function stepCueHistory(direction) {
   if (showLocked) return notify('The show is locked. Unlock it to change the cue list.');
   const doc = direction < 0 ? cueHistory.undo() : cueHistory.redo();
   if (!doc) return;
+  const step = ++cueStep;
+  syncUndo();
   for (const id of cueScenes(everyCue(doc.cues, doc.timelines)))
     if (!sceneById(id) && retiredScenes.has(id)) factoryScenes.set(id, retiredScenes.get(id));
+  // A preset that was last used before the restart is loaded again.
+  const missing = [...new Set(cueScenes(everyCue(doc.cues, doc.timelines)))].filter((id) => !sceneById(id) && id.startsWith('factory-v1-'));
+  if (missing.length) {
+    const { findPreset, loadPresetScene } = await import('./preset-catalog.js');
+    for (const id of missing) if (findPreset(id)) factoryScenes.set(id, await loadPresetScene(id));
+    if (step !== cueStep) return; // pressed again meanwhile
+  }
   stopSequence();
   const drawable = (cues) => cues.filter((c) => sceneById(c.scene));
   useCueDoc({ cues: drawable(doc.cues), timelines: doc.timelines.map((t) => ({ ...t, cues: drawable(t.cues) })) });
@@ -973,7 +1014,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, guests, guestsUi, dataUi, scriptsUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, guests, guestsUi, chatUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -1191,6 +1232,9 @@ function showObject() {
     ...(state.overlays.length && { overlays: state.overlays }),
     ...(usesPlay(state.play) && { play: { ...state.play, armed: undefined } }),
     ...(usesVote(state.vote) && { vote: state.vote }),
+    ...(usesPrompter(state.prompter) && { prompter: state.prompter }),
+    ...(usesCaptions(state.captions) && { captions: { ...state.captions, on: undefined } }),
+    ...(state.chatRules.length && { chatRules: state.chatRules }),
     ...(usesPhoneLights(state.phoneLights) && { phoneLights: state.phoneLights }),
     ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
     ...(state.outputLists.length && { outputLists: state.outputLists }),
@@ -1235,6 +1279,7 @@ function persist(options, { quiet = false } = {}) {
     if (result === 'saved-kept' && !quiet) {
       notify('The previous saved version was kept. Use Restore previous to switch back.');
     }
+    undoStore.touch();
     if (result !== 'clean') {
       savedElsewhereNoted = false;
       syncRecovery();
@@ -1714,6 +1759,14 @@ projection = createProjection({
   },
 });
 mappingHistory.reset(mappingState(projection.serialize()));
+// The undo steps come back with the show after a restart (undo-store.js).
+const undoStore = createUndoStore({
+  store: snapshotStore,
+  key: storageKey + '.undo',
+  histories: { cues: cueHistory, mapping: mappingHistory, controls: controlHistory },
+  saved: () => autosave.saved,
+  storage: localStorage,
+});
 outputSummary();
 import('./remote.js')
   .then(({ createRemote }) => {
@@ -1778,6 +1831,58 @@ function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 // Recordings and stills follow Settings › Stills and recording › File name pattern.
+// ── The second picture, and recording parts to files of their own ──
+let second, secondUi, partRecorder, partsUi, tallOut,
+  cleanWanted = false; // the program without text is being recorded
+const secondWanted = () => !!second && !!settings.get('tall.on');
+let cameraView = null; // plays the live camera for recording it
+function recordCamera(on) {
+  if (!on) {
+    if (cameraView) cameraView.srcObject = null;
+    cameraView = null;
+    return;
+  }
+  cameraView = document.createElement('video');
+  cameraView.muted = cameraView.playsInline = true;
+  cameraView.srcObject = cameraStatus().stream;
+  cameraView.play().catch(() => {});
+}
+function recordSources() {
+  const layers = state.clipGrid.layers.map((layer, i) => ({
+    id: 'layer:' + i,
+    label: 'Clip layer ' + (i + 1) + (layer.name ? ' ' + layer.name : ''),
+    image: () => clipPlayer.tap(i),
+    use: (on) => clipPlayer.tap(i, on),
+  }));
+  const outs = projection?.outputs() || [];
+  const outputs = outs.map(({ name, crop }, n) => {
+    const own = document.createElement('canvas');
+    return {
+      id: 'output:' + n,
+      label: 'Output ' + (n + 1) + (name && name !== 'Output ' + (n + 1) ? ' ' + name : ''),
+      image() {
+        const routed = outputCues.picture(n);
+        if (routed) return routed;
+        const [x, y, w, h] = crop || [0, 0, 1, 1],
+          W = Math.max(2, Math.round((preview.width * w) / 2) * 2),
+          H = Math.max(2, Math.round((preview.height * h) / 2) * 2);
+        if (own.width !== W || own.height !== H) Object.assign(own, { width: W, height: H });
+        own.getContext('2d', { alpha: false }).drawImage(preview, x * preview.width, y * preview.height, w * preview.width, h * preview.height, 0, 0, W, H);
+        return own;
+      },
+    };
+  });
+  return [
+    { id: 'program', label: 'Program', image: () => preview },
+    { id: 'clean', label: 'Program without text and overlays', image: () => second.clean, use: (on) => (cleanWanted = on) },
+    ...(settings.get('tall.on') ? [{ id: 'second', label: 'Second picture', image: () => second.canvas }] : []),
+    ...layers,
+    // One output that shows everything is the program once more.
+    ...(outs.length > 1 ? outputs : []),
+    ...(cameraStatus().stream ? [{ id: 'camera', label: 'Live camera', image: () => cameraView, use: recordCamera }] : []),
+    { id: 'sound', label: 'Sound alone (WAV)' },
+  ];
+}
 function captureName() {
   const pattern = settings.get('capture.filename');
   const d = new Date(),
@@ -2340,6 +2445,7 @@ function stageState() {
         ? runDelay(state.cues, runStart.index, cueIndex, cueElapsed, (performance.now() - runStart.at) / 1000)
         : null,
     message: stageMessage,
+    prompter: prompter.state(),
     lyric: textUi?.lyric.now || '',
     nextLyric: textUi?.lyric.next || '',
     rundown: state.cues.map((c, i) => ({
@@ -2778,7 +2884,105 @@ function mountNestedTimelines() {
   });
   nestedUi.render();
 }
+// ── The teleprompter on the stage display (prompter.js) ──
+const prompter = createPrompter({ onChange: () => prompterUi?.tick() });
+let prompterUi = null,
+  prompterTime = 0;
+speech.hear(() => prompter.hear(speech.read() || ''));
+function syncPrompter() {
+  prompter.set(state.prompter);
+  prompterUi?.render();
+}
+function runPrompter() {
+  prompter.tick();
+  runCaptions();
+  speech.want('prompter', prompter.on && state.prompter.mode === 'listen' ? state.prompter.lang : null);
+  const now = performance.now();
+  if (now - prompterTime < 500) return;
+  prompterTime = now;
+  prompterUi?.tick();
+  captionsUi?.tick();
+}
+// A clock of its own: the speaker goes on when the studio's window is hidden.
+setInterval(runPrompter, 100);
+// ── Captions (captions.js) ──
+const translator = createBrowserTranslator();
+let captionsUi = null,
+  captionError = '',
+  captionsDue = false,
+  captionsTold = '',
+  asked = 0; // questions the language model has not answered
+const spokenLanguage = () => state.captions.lang || settings.get('speech.lang') || navigator.language || 'en';
+const captions = createCaptions({
+  async translate(text, lang, index) {
+    const c = state.captions,
+      mine = c.from === 'speech' ? '' : ownLine(c.own, lang, index);
+    if (mine || c.by === 'own') return mine;
+    if (c.by === 'browser') return translator.translate(text, spokenLanguage(), lang);
+    if (!modelReady()) throw new Error((captionError = 'Enter a language model in Settings, AI assistants.'));
+    if (asked > 6) return ''; // a slow model must not fall further and further behind
+    asked++;
+    try {
+      const r = await askModel(translationRequest(text, spokenLanguage(), lang));
+      captionError = r.ok ? '' : r.error;
+      return r.ok ? cleanTranslation(r.text) : '';
+    } finally {
+      asked--;
+    }
+  },
+  onChange() {
+    dirty = captionsDue = true;
+  },
+});
+speech.hear((news) => state.captions.on && state.captions.from === 'speech' && captions.hear(news));
+function syncCaptions() {
+  captions.speak(state.captions.to);
+  captionsUi?.render();
+}
+function turnCaptions(on) {
+  state.captions = { ...state.captions, on };
+  if (!on) captions.clear();
+  syncCaptions();
+}
+function runCaptions() {
+  const c = state.captions;
+  speech.want('captions', c.on && c.from === 'speech' ? c.lang : null);
+  if (c.on && c.from === 'lyrics') captions.show(textUi?.lyric.now || '', textUi?.place ?? null);
+  else if (c.on && c.from === 'script') {
+    const lines = prompter.script.lines.filter((l) => l.parts.some((x) => x.word !== undefined)),
+      k = prompter.on ? lines.findLastIndex((l) => l.at < prompter.at) : -1;
+    if (k >= 0) captions.show(lines[k].parts.filter((x) => !x.note).map((x) => x.text).join('').trim(), k);
+  }
+  if (!settings.get('guests.captions') || !bridge?.available || (!captionsDue && captionsTold === String(c.on) + c.to)) return;
+  captionsDue = false;
+  captionsTold = String(c.on) + c.to;
+  bridge.post('/api/guests', JSON.stringify({ do: 'captions', on: c.on, languages: c.to, lines: captions.lines.slice(-6).map(({ id, text }) => ({ id, text })) })).catch(() => (captionsTold = ''));
+}
+function mountCaptionPanel() {
+  captionsUi = mountCaptions({
+    host: $('captions-host'),
+    get: () => state.captions,
+    change(next) {
+      const on = state.captions.on;
+      if (next.from !== state.captions.from) captions.clear();
+      state.captions = { ...next, on };
+      captions.speak(next.to);
+      changed();
+    },
+    turn: turnCaptions,
+    captions,
+    problem: speech.problem,
+    language: spokenLanguage,
+    status(from, to, c) {
+      if (c.by === 'own') return { state: 'own', error: '' };
+      return c.by === 'browser' ? translator.status(from, to) : { state: 'ready', error: captionError || (modelReady() ? '' : 'Enter a language model in Settings, AI assistants.') };
+    },
+    fetchLanguages: () => translator.get(spokenLanguage(), state.captions.to).then(() => captionsUi.render()),
+    openSettings: () => openSetting({ key: 'speech.lang', label: 'Language spoken' }),
+  });
+}
 function mountFlow() {
+  mountCaptionPanel();
   flowUi = mountShowFlow($('show-flow-host'), $('setlist'), {
     cues: () => state.cues,
     flow: () => state.flow,
@@ -2801,6 +3005,19 @@ function mountFlow() {
     showName: () => $('show-name').value.trim(),
   });
   flowUi.render();
+  prompterUi = mountPrompter({
+    host: $('show-flow-host'),
+    get: () => state.prompter,
+    change(next) {
+      state.prompter = next;
+      prompter.set(next);
+      changed();
+    },
+    prompter,
+    problem: speech.problem,
+    heard: speech.read,
+    stageAddress: () => bridge?.status().info?.remote?.addresses?.[0] || '',
+  });
   scheduleUi = mountSchedule($('show-flow-host'), {
     get: () => state.schedule,
     changed,
@@ -2868,6 +3085,9 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
       if (error) notify(where + error);
     } else if (send.kind === 'phones') {
       orderPhones(send.command);
+    } else if (send.kind === 'prompter') {
+      const error = prompter.order(send.command);
+      if (error) notify(where + error);
     } else if (send.kind === 'mqtt') {
       const r = await bridge?.publish(send.topic, send.value);
       if (!r?.ok) notify(where + (r?.error || 'MQTT needs the launcher.'));
@@ -2917,6 +3137,7 @@ const overlayData = () => ({
   show: $('show-name').value,
   bpm: String(Math.round(perf?.values()['tempo.bpm'] || 0)),
   time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  ...Object.fromEntries(['', ...state.captions.to].map((l) => [captionName(l), captions.latest(l)])),
   ...liveData.texts(),
 });
 function setOverlays(next) {
@@ -2925,6 +3146,7 @@ function setOverlays(next) {
   changed();
 }
 // ── The audience: votes, and what guests send (guests.js) ──
+let deedText = 0;
 function doDeed(does) {
   const deed = readDeed(does);
   if (!deed) return '';
@@ -2934,7 +3156,20 @@ function doDeed(does) {
     takeCue(deed.index);
   } else if (deed.kind === 'song') return takeSong(deed.index) ? '' : 'There is no song ' + (deed.index + 1) + '.';
   else if (deed.kind === 'column') clipPlayer.triggerColumn(state.clipGrid, deed.index);
-  else if (deed.kind === 'text') masterFx.setText(deed.name);
+  else if (deed.kind === 'clip') {
+    if (!state.clipGrid.layers[deed.layer]?.slots[deed.slot]) return 'There is no clip in slot ' + (deed.slot + 1) + ' of layer ' + (deed.layer + 1) + '.';
+    clipPlayer.trigger(state.clipGrid, deed.layer, deed.slot);
+  } else if (deed.kind === 'mood') return perf?.passMood(deed.name, deed.seconds || 10) ?? '';
+  else if (deed.kind === 'do') {
+    const wanted = deed.name.toLowerCase(),
+      action = KEY_ACTIONS.find(([id, label]) => id.toLowerCase() === wanted || label.toLowerCase() === wanted);
+    if (!action) return 'There is no action called ' + deed.name + '.';
+    return studioApi ? routeCommand({ type: 'action', id: action[0] }, studioApi) : 'The studio is still starting.';
+  } else if (deed.kind === 'text') {
+    clearTimeout(deedText);
+    masterFx.setText(deed.name);
+    if (deed.seconds) deedText = setTimeout(() => masterFx.setText(''), deed.seconds * 1000);
+  }
   else {
     const scene = catalog().find((s) => s.name.toLowerCase() === deed.name.toLowerCase());
     if (!scene) return 'There is no scene called ' + deed.name + '.';
@@ -2975,6 +3210,24 @@ function orderPhones(words) {
     guestsUi?.renderLights();
   }
 }
+// The chat of the stream (stream-chat.js). The launcher counts votes and !say itself.
+const chatLog = createChatLog(),
+  chatDeeds = createChatRules();
+let chatPace = 0;
+function receiveChat({ messages, gone }) {
+  chatLog.add(messages);
+  chatLog.drop(gone);
+  dirty = true;
+  chatUi?.render();
+  if (linked?.dark) return;
+  for (const m of messages) for (const does of chatDeeds(state.chatRules, m)) {
+    const error = doDeed(does);
+    if (error) notify('Stream chat: ' + error);
+  }
+}
+setInterval(() => {
+  if (settings.get('chat.enabled')) liveData.receive({ 'chat:': [chatLog.pace(), ++chatPace] });
+}, 1000);
 function mountAudience() {
   let again = 0;
   guests = createGuests({
@@ -3012,11 +3265,27 @@ function mountAudience() {
       what === 'songs' ? songsOf(state.cues).slice(0, 8).map((s, i) => ({ label: s.name, does: 'song ' + (i + 1) })) : cueChoices(state.cues.map((_, i) => cueTitle(i)), cueIndex + 1),
     openSettings: () => openSetting({ key: 'guests.enabled', label: 'Guest' }),
     info: () => bridge.status().info?.guests,
-    enabled: () => settings.get('guests.enabled'),
+    enabled: () => settings.get('guests.enabled') || settings.get('chat.enabled'),
     notify,
   });
-  bridge.subscribe(() => guestsUi.render());
-  settings.subscribe((keys) => keys.some((k) => k.startsWith('guests.')) && guestsUi.render());
+  chatUi = mountStreamChat({
+    host: guestsUi.panel,
+    getRules: () => state.chatRules,
+    change(next) {
+      state.chatRules = next;
+      changed();
+    },
+    messages: () => chatLog.list,
+    status: () => bridge.status().info?.chat,
+    enabled: () => settings.get('chat.enabled'),
+    openSettings: () => openSetting({ key: 'chat.enabled', label: 'Read the chat' }),
+    test(rule) {
+      const error = doDeed(fillDeed(rule.does, { name: 'Somebody', amount: rule.least ?? 1 }, 'Hello from the chat'));
+      if (error) notify(error);
+    },
+  });
+  bridge.subscribe(() => (guestsUi.render(), chatUi.render()));
+  settings.subscribe((keys) => keys.some((k) => /^(guests|chat)\./.test(k)) && (guestsUi.render(), chatUi.render()));
 }
 function changeOverlay(index, patch) {
   setOverlays(state.overlays.map((o, k) => (k === index ? { ...o, ...patch } : o)));
@@ -3576,6 +3845,7 @@ function stepScene(direction, fade) {
   selectScene(next, DEFAULTS, fade);
   stopSequence();
 }
+let songSplit = null;
 function syncStems() {
   const labels = Object.fromEntries(STEMS);
   const names = signal.stems.map((s) => labels[s.stem]);
@@ -3583,7 +3853,7 @@ function syncStems() {
   $('clear-stems').hidden = !names.length;
 }
 function syncInput() {
-  $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode;
+  $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode === 'link' ? linkChoice(signal.ndiName) : signal.mode;
   $('track-tools').hidden = signal.mode !== 'track';
   syncStems();
   if (signal.mode !== 'url' && $('audio-source').value !== 'url') $('audio-url-input').hidden = true;
@@ -3894,6 +4164,9 @@ function applyShow(show) {
     overlays: show.overlays || [],
     vote: show.vote || validateVote(null),
     phoneLights: show.phoneLights || validatePhoneLights(null),
+    chatRules: show.chatRules || [],
+    prompter: show.prompter || validatePrompter(null),
+    captions: show.captions || validateCaptions(null),
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
     play: show.play || validatePlay(null),
@@ -3918,6 +4191,9 @@ function applyShow(show) {
   overlaysUi?.render();
   guestsUi?.renderVote();
   guestsUi?.renderLights();
+  chatUi?.renderRules();
+  syncPrompter();
+  syncCaptions();
   syncOutputLists();
   livePaint.clear();
   livePaintUi?.sync();
@@ -3984,6 +4260,9 @@ const SHARED_PARTS = {
   overlays: () => overlaysUi?.render(),
   vote: () => guestsUi?.renderVote(),
   phoneLights: () => guestsUi?.renderLights(),
+  chatRules: () => chatUi?.renderRules(),
+  prompter: () => syncPrompter(),
+  captions: () => syncCaptions(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
   play: () => (play.load(), playUi?.sync()),
@@ -4519,6 +4798,28 @@ function bind() {
     group.hidden = !unique.length;
     audioSource.value = selected;
   }
+  // Asking joins the Link session, and the first channels take a moment to arrive.
+  let refreshingLink = false;
+  async function refreshLinkAudio() {
+    if (refreshingLink) return;
+    refreshingLink = true;
+    for (let i = 0; i < 6; i++) {
+      const names = await listLinkChannels();
+      if (!names) break; // No launcher.
+      const selected = audioSource.value;
+      if (selected.startsWith(LINK_PREFIX)) names.push(selected.slice(LINK_PREFIX.length));
+      const group = $('audio-link-sources'),
+        unique = [...new Set(names)];
+      if (unique.join('\n') !== [...group.children].map((option) => option.text).join('\n'))
+        group.replaceChildren(...unique.map((name) => new Option(name, linkChoice(name))));
+      group.hidden = !unique.length;
+      audioSource.value = selected;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    refreshingLink = false;
+  }
+  audioSource.addEventListener('focus', refreshLinkAudio);
+  audioSource.addEventListener('pointerdown', refreshLinkAudio);
   audioSource.addEventListener('focus', refreshNdiAudio);
   audioSource.addEventListener('pointerdown', refreshNdiAudio);
   refreshNdiAudio();
@@ -4579,6 +4880,7 @@ function bind() {
     }
     try {
       if (isNdiChoice(next)) await signal.useNdi(next.slice(NDI_PREFIX.length));
+      else if (next.startsWith(LINK_PREFIX)) await signal.useLink(next.slice(LINK_PREFIX.length));
       else if (next === 'mic') await signal.useMic(settings.get('audio.device'));
       else if (next === 'desktop') await signal.useDesktop();
       else if (next === 'system') {
@@ -4638,6 +4940,7 @@ function bind() {
       // A later source choice supersedes this file; only announce the track still selected.
       if (await signal.useTrack(f)) {
         notify('Playing ' + f.name + '.');
+        void songSplit?.track(f);
         Promise.all([trackOfFile(f), coverOfFile(f)]).then(([track, cover]) => signal.mode === 'track' && nowPlayingUi?.announce({ ...track, cover }));
       }
     } catch (e) {
@@ -4646,6 +4949,21 @@ function bind() {
     syncInput();
     dirty = true;
   };
+  songSplit = mountSongSplit({
+    host: $('song-split-host'),
+    settings,
+    bridge: { post: (...args) => bridge.post(...args) },
+    decode: (data) => signal.decode(data),
+    give(levels, name) {
+      signal.putStems(levels, name);
+      syncStems();
+    },
+    async save(blob, name) {
+      download(blob, name);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    },
+    notify,
+  });
   $('add-stems').onclick = () => $('stem-files').click();
   $('clear-stems').onclick = () => {
     signal.clearStems();
@@ -4679,12 +4997,15 @@ function bind() {
     if (e.key === SETTINGS_KEY && e.newValue) settings.adopt(e.newValue);
     if (e.key === MARKS_KEY && e.newValue) marks.adopt(e.newValue);
   });
+  // Settings are kept apart from the show, but undone with it.
+  document.addEventListener('change', () => undoStore.touch());
   window.addEventListener('pagehide', (e) => {
     saveLive(true);
     if (!e.persisted) {
       lights?.dispose();
       laser?.stop();
       persist();
+      undoStore.close();
       ltcInput?.stop();
       timecodeOut.dispose();
       cueSounds.dispose();
@@ -4800,9 +5121,18 @@ const sideParts = [
   ['The paint pad', () => state.livePaint.armed && livePaintUi?.frame()],
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
+  ['The second picture', (stamp) => {
+    if (secondWanted()) second.draw(stamp);
+    second?.finishClean();
+    secondUi?.paint(stamp);
+  }],
   ['Recording', () => recording?.render()],
+  ['Files of their own', (stamp) => partRecorder?.frame(stamp)],
   ['The last seconds', () => replay?.render()],
-  ['Live streaming', (stamp) => streamOut?.frame(stamp)],
+  ['Live streaming', (stamp) => {
+    streamOut?.frame(stamp);
+    tallOut?.frame(stamp);
+  }],
   ['Video sharing', (stamp) => videoShare?.frame(stamp)],
   // A backup in waiting leaves the lights to the lead.
   ['The laser', (stamp) => laser?.frame(stamp)],
@@ -5317,6 +5647,36 @@ async function start() {
     }),
   });
   const replaySeconds = () => Number(settings.get('capture.replaySeconds'));
+  second = createSecondPicture({
+    values: () => (perf ? perf.values() : settings.values()),
+    finished: () => preview,
+    drawOver: (canvas, ctx, now) => masterFx?.over(canvas, ctx, lastAudio, now),
+    look: (canvas, ctx) => local?.postProcess(false, canvas, ctx),
+  });
+  const saveFolder = createSaveFolder({ download });
+  partRecorder = createPartRecorder({
+    sources: recordSources,
+    fallback: () => preview,
+    input: signal,
+    save: (blob, filename) => saveFolder.save(blob, filename),
+    name: captureName,
+    notify,
+    getOptions: () => ({
+      fps: Number(settings.get('capture.recordFps')),
+      bitrate: Number(settings.get('capture.recordBitrate')) * 1e6,
+      format: settings.get('capture.recordFormat'),
+      size: settings.get('capture.recordSize'),
+    }),
+    onChange: () => partsUi?.render(),
+  });
+  partsUi = mountRecordParts({
+    host: $('record-parts-host'),
+    recorder: partRecorder,
+    sources: recordSources,
+    withSound: () => $('record-audio').checked,
+    notify,
+    folder: saveFolder,
+  });
   replay = createReplay({
     getCanvas: () => preview,
     input: signal,
@@ -5349,6 +5709,7 @@ async function start() {
   $('replay-save').onclick = () => saveReplay(false);
   $('replay-clip').onclick = () => saveReplay(true);
   settings.subscribe((keys) => keys.includes('capture.replaySeconds') && nameReplay());
+  settings.subscribe((keys) => keys.some((k) => k.startsWith('tall.')) && (dirty = true));
   nameReplay();
   perf = createPerformance({
     settings,
@@ -5425,6 +5786,7 @@ async function start() {
           settings.set(k, v);
         notify('Master effects off.');
       },
+      prompter: () => (usesPrompter(state.prompter) ? prompter.run() : notify('Write a script under Cue list › Teleprompter first.')),
       hud: () => settings.set('ui.hud', !settings.get('ui.hud')),
       laserStop: () => laser?.stop(),
     },
@@ -5476,12 +5838,18 @@ async function start() {
   const paintOverlays = createOverlayPainter({ onImage: () => (dirty = true) });
   masterFx = createMasterFx({
     program: preview,
+    beat: (now) => local?.beatInfo(now),
+    onClean(picture) {
+      if (!cleanWanted && !secondWanted()) return;
+      if (picture) second.keep(picture);
+      else second.black();
+    },
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (play.paint(ctx, w, h, now, lastAudio)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
@@ -5757,9 +6125,15 @@ async function start() {
   }
   clearTimeout(saveTimer);
   autosave.settle(JSON.stringify(showObject()));
+  if (await undoStore.restore(boot.safe ? null : stored)) {
+    syncUndo();
+    syncMappingUndo();
+  }
   syncRecovery();
   freshStudio = !stored && !link && !boot.safe;
   bind();
+  // Someone may have gone to another page while the show was being opened.
+  if ((location.hash.slice(1) || 'stage') !== $('main').dataset.shown) navigate();
   mountBackups({
     addPanel: (panel) => addSettingsPanel($('settings-page'), panel),
     account: accountReady.then(() => account),
@@ -5874,6 +6248,7 @@ function bridgeState() {
       : null,
     track: nowPlayingUi?.track || null,
     surfaces: state.surfaces.pages.length ? state.surfaces : null,
+    prompter: state.prompter.script,
     paint: { on: state.livePaint.armed, colours: state.livePaint.colours },
     play: { on: state.play.armed, instruments: playUi?.names() || [], instrument: playUi?.chosen() ?? -1, recording: play.loops.recording, loops: play.loops.list.length, held: play.voices.sustained },
     controls: Object.fromEntries([...PERF_TARGET.values()].map((t) => [t.id, level4((studioControl(t.id).value - t.min) / (t.max - t.min))])),
@@ -6133,6 +6508,12 @@ function mountConnections() {
       return true;
     },
     takeSong,
+    liveScene(index, name) {
+      const take = sceneTakes(settings.get('bridge.liveScenes'), { index, name }, state.cues.map(cueName));
+      if (take?.column >= 0) return this.clipColumn(take.column);
+      if (take && this.takeCue(take.cue)) return '';
+      return settings.get('bridge.liveScenes') === 'off' ? '' : 'No cue belongs to the Live scene ' + (name || index + 1) + '.';
+    },
     stageMessage(text) {
       stageMessage = String(text || '').slice(0, 200);
       flowUi?.render();
@@ -6264,6 +6645,7 @@ function mountConnections() {
     onCommand: runBridgeCommand,
     onData: (values) => liveData.receive(values),
     onGuests: (next) => guests.receive(next),
+    onChat: receiveChat,
     watch: () => watchList(state.dataSources),
     onDesk: (msg) => deskControl?.receive(msg),
     onAsk(question) {
@@ -6369,6 +6751,26 @@ function mountConnections() {
     line: $('stream-status'),
     stream: streamOut,
     notify,
+    openSettings: () => (location.hash = '#settings'),
+  });
+  tallOut = createStreamOut({
+    settings,
+    bridge,
+    getCanvas: () => second.canvas,
+    input: signal,
+    notify,
+    onChange: () => tallButton?.show(),
+    // Rate and quality are shared with the wide stream; the size is that of the picture.
+    value: (k) => (k === 'size' ? second.canvas.width : settings.get((['kind', 'url', 'key'].includes(k) ? 'tall.' : 'stream.') + k)),
+    slot: 1,
+  });
+  secondUi = mountSecondPicture({ host: $('second-picture-host'), settings, second, notify });
+  const tallButton = mountStreamButton({
+    button: secondUi.live,
+    line: secondUi.line,
+    stream: tallOut,
+    notify,
+    label: 'Go live with it',
     openSettings: () => (location.hash = '#settings'),
   });
   const status = addSettingsPanel(host, {

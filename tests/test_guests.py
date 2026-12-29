@@ -149,6 +149,31 @@ class SendTests(Case):
         self.assertEqual(self.guests.state()["cheer"], [0, 14])
 
 
+class CaptionTests(Case):
+    def test_phones_hear_the_next_line(self):
+        g = self.guests
+        order = {"do": "captions", "on": True, "languages": ["nl", "no way"], "lines": [{"id": 1, "text": {"": "Hello\u202e", "nl": "Hallo", "<b>": "x"}}, "junk", {"id": "2"}]}
+        before = g.version
+        g.ask(order)
+        self.assertEqual(g.version, before)
+        self.assertFalse(g.read_captions(-1)["on"])     # guests may not read them yet
+        g.options["captions"] = True
+        now = g.read_captions(-1)
+        self.assertEqual((now["on"], now["languages"], now["lines"]), (True, ["nl"], [{"id": 1, "text": {"": "Hello", "nl": "Hallo"}}]))
+        self.assertTrue(g.public(("a", phone(1)))["captions"])
+        got = []
+        waiting = threading.Thread(target=lambda: got.append(g.read_captions(now["version"])))
+        waiting.start()
+        time.sleep(0.05)
+        self.assertEqual(got, [])
+        g.ask(order)            # the same again is no news
+        time.sleep(0.05)
+        self.assertEqual(got, [])
+        g.ask({**order, "lines": []})
+        waiting.join(5)
+        self.assertEqual(got[0]["lines"], [])
+
+
 class LightTests(Case):
     SHOW = {"look": "wave", "colours": ["#FF0000", "red"], "blocks": ["Left", "Right"], "level": 0.5, "perBar": 3}
 

@@ -46,6 +46,7 @@ from depth_in import DepthInput
 from share_in import share_inputs
 from now_playing import Covers, NowPlaying
 from desktop_audio import DesktopAudio
+from link_audio import LinkAudio
 from desk_input import DeskInput
 from live_data import LiveData
 from timecode_out import TimecodeOut
@@ -62,6 +63,7 @@ import citp
 import tally
 import watch
 from ai_bridge import Budget, chat
+import stem_split
 import stream_out
 import machine
 import studios
@@ -74,6 +76,7 @@ from media_search import MediaSearch
 from accounts import AccountError, device_name
 from backups import MAX_RIG
 from guests import Guests, Refused
+from stream_chat import StreamChat
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
@@ -88,6 +91,8 @@ REMOTE_FILES = {
     "stage.html": "text/html; charset=utf-8",
     "stage-display.js": "text/javascript",
     "stage-display.css": "text/css",
+    "prompter.js": "text/javascript",
+    "languages.js": "text/javascript",
     "control-surface.css": "text/css",
     "control-surface.js": "text/javascript",
     "surface-view.js": "text/javascript",
@@ -143,6 +148,8 @@ def clean_command(cmd):
         return {"type": "cue", "index": cmd["index"]}
     if kind == "song" and isinstance(cmd.get("index"), int) and 0 <= cmd["index"] < 256:
         return {"type": "song", "index": cmd["index"]}
+    if kind == "liveScene" and type(cmd.get("index")) is int and 0 <= cmd["index"] < 10000:
+        return {"type": "liveScene", "index": cmd["index"], "name": str(cmd.get("name") or "")[:200]}
     if kind == "stage" and isinstance(cmd.get("text"), str):
         return {"type": "stage", "text": cmd["text"][:200]}
     if kind == "scene" and isinstance(cmd.get("id"), str) and 0 < len(cmd["id"]) <= 200:
@@ -454,6 +461,9 @@ def osc_to_command(address, args):
         if len(parts) == 1 and num is not None and num >= 1:
             return clean_command({"type": "cue", "index": int(num) - 1})
         return None
+    # A scene that starts in Ableton Live: /eidolarium/live/scene 3 "Chorus".
+    if parts == ["live", "scene"] and isinstance(first, int) and first >= 1:
+        return clean_command({"type": "liveScene", "index": first - 1, "name": args[1] if len(args) > 1 and isinstance(args[1], str) else ""})
     # Songs in the cue list: /eidolarium/song/2, /eidolarium/song/next and /prev.
     if len(parts) == 2 and parts[0] == "song" and pressed:
         if parts[1].isdigit():
@@ -563,7 +573,7 @@ MAX_CLIP_PIECES = 64
 MAX_TRACED = 64  # corners of a surface traced from a headset, as in xr-map-board.js
 MAX_CLIP_SLOTS = 32
 AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
-                  "percussive", "harmonic", "drums", "bassline", "voice", "build", "drop", "section")
+                  "percussive", "harmonic", "drums", "bassline", "voice", "guitar", "piano", "rest", "build", "drop", "section")
 # Keys that change many times a second; a change in only these does not wake state readers.
 LIVE_KEYS = ("audio", "beat", "health")
 
@@ -761,6 +771,8 @@ class Hub:
         self.phone_media = collections.OrderedDict()
         self.surfaces = {"pages": []}
         self.surfaces_version = ""
+        self.prompter = ""
+        self.prompter_version = ""
         self.seq = 0
         self.state = {}
         self.state_version = 0
@@ -813,6 +825,7 @@ class Hub:
         self.live_data = LiveData(self.desk_changed)
         # Votes, photos, messages and song wishes from the audience.
         self.guests = Guests(legacy.data_folder() / "guests", lan_addresses)
+        self.chat = StreamChat(self.guests, self.desk_changed)
         self.wled_count = 0
         self.open_rgb = OpenRgb()
         self.hue = Hue()
@@ -845,7 +858,10 @@ class Hub:
         self.told_track = None
         self.tempo_sync = TempoSync(self.set_tempo_report)
         self.video = VideoOut()
-        self.stream_out = stream_out.StreamOut()
+        # The program, and the second (upright) picture.
+        self.stream_outs = [stream_out.StreamOut(), stream_out.StreamOut()]
+        self.stream_out = self.stream_outs[0]
+        self.stem_split = stem_split.StemSplit()
         self.studios = studios.Studios(self.remote, self.push_internal)
         self.machine = machine.Machine(legacy.data_folder() / "machine-files", self.push_internal, lambda: bool(self.studio_streams))
         # Phones that offer their camera, and the studio's answers.
@@ -857,6 +873,7 @@ class Hub:
         self.ai_video = AiVideo()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
+        self.link_audio = LinkAudio()
         self.covers = Covers()
         self.now_playing = NowPlaying(covers=self.covers)
 
@@ -1084,6 +1101,13 @@ class Hub:
             self.surfaces = surfaces
             self.surfaces_version = secrets.token_hex(6)
         state["surfacesVersion"] = self.surfaces_version if surfaces.get("pages") else ""
+        # The script of the teleprompter in the same way, from /api/prompter.
+        script = state.pop("prompter", None)
+        script = script if isinstance(script, str) else ""
+        if script != self.prompter:
+            self.prompter = script
+            self.prompter_version = secrets.token_hex(6)
+        state["prompterVersion"] = self.prompter_version if script else ""
         with self.cond:
             previous = self.state
             self.state = state
@@ -1190,6 +1214,7 @@ class Hub:
                 self.remote["enabled"] = enabled
                 self.restart_remote()
         self.guests.configure(cfg.get("guests"), self.studio_port)
+        self.chat.configure(cfg.get("chat"))
         dmx = cfg.get("dmx")
         if isinstance(dmx, dict):
             host = dmx.get("host") or ""
@@ -1512,6 +1537,10 @@ class Hub:
         stream = self.citp.stream
         return self.remote_streams > 0 or self.machine.wants_preview() or bool(stream and stream["form"] == b"JPEG")
 
+    def stream_slot(self, slot):
+        """The outgoing stream a request means: 1 is the second picture, anything else the program."""
+        return self.stream_outs[1 if str(slot) == "1" else 0]
+
     def info(self):
         return {
             "bridge": 1,
@@ -1525,6 +1554,7 @@ class Hub:
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
             "guests": self.guests.info(),
+            "chat": self.chat.info(),
             "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey", "nanoleafKeys")},
             "laser": self.laser.info(),
             "power": self.power.info(),
@@ -1561,7 +1591,9 @@ class Hub:
         self.citp.close()
         self.tempo_sync.stop()
         self.video.close()
-        self.stream_out.close()
+        for out in self.stream_outs:
+            out.close()
+        self.stem_split.cancel()
         self.studios.close()
         self.machine.close()
         self.video_in.close()
@@ -1573,12 +1605,14 @@ class Hub:
         self.audio_in.close()
         self.now_playing.close()
         self.desktop_audio.close()
+        self.link_audio.close()
         self.osc["enabled"] = False
         self.restart_osc()
         self.timecode_in["enabled"] = False
         self.timecode_out.close()
         self.desk.close()
         self.live_data.close()
+        self.chat.close()
         self.guests.close()
         self.remote["enabled"] = False
         self.restart_remote()
@@ -1837,7 +1871,7 @@ class StudioApi:
             token = []
             def produce(cursor):
                 if cursor is None:
-                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0, -1)
+                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0, -1, 0)
                 lead = hub.leader == token[0]
                 items = []
                 if lead != cursor[2]:
@@ -1861,9 +1895,12 @@ class StudioApi:
                         items.append(event)
                 hub.guests.tick()
                 guests = hub.guests.version
-                if lead and guests != cursor[6] and hub.guests.options["enabled"]:
+                if lead and guests != cursor[6] and (hub.guests.options["enabled"] or hub.chat.on):
                     items.append({"kind": "guests", "state": hub.guests.state()})
-                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0, guests if lead else -1)
+                talk = hub.chat.version
+                if lead and talk != cursor[7]:
+                    items.append(hub.chat.event(cursor[7]))
+                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0, guests if lead else -1, talk if lead else cursor[7])
             def opened():
                 token.append(hub.open_studio())
             def closed():
@@ -1911,6 +1948,14 @@ class StudioApi:
                 self.send_ndi_input(receiver)
         elif method == "GET" and path == "/api/audio-in/frame":
             self.send_ndi_input(hub.audio_in)
+        elif method == "GET" and path in ("/api/link-audio/sources", "/api/link-audio/frame"):
+            # Asking joins the Link session, so another page can't do it.
+            if legacy.header(self.headers, "Bridge") != "1":
+                send_json(self, {"error": "Link audio requires a studio request."}, 403)
+            elif path.endswith("sources"):
+                send_json(self, hub.link_audio.info())
+            else:
+                self.send_ndi_input(hub.link_audio)
         elif method == "GET" and path == "/api/desktop-audio/frame":
             if legacy.header(self.headers, "Bridge") != "1":
                 send_json(self, {"error": "Desktop audio requires a studio request."}, 403)
@@ -2106,7 +2151,8 @@ class StudioApi:
         elif method == "POST" and path == "/api/mqtt":
             send_json(self, hub.live_data.publish(read_json(self)))
         elif method == "POST" and path == "/api/stream-start":
-            send_json(self, hub.stream_out.start(read_json(self)))
+            cfg = read_json(self)
+            send_json(self, hub.stream_slot(cfg.get("slot") if isinstance(cfg, dict) else 0).start(cfg))
         elif method == "POST" and path == "/api/stream-data":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             data = read_body(self, stream_out.CHUNK_LIMIT)
@@ -2114,10 +2160,37 @@ class StudioApi:
             if data is None or not session.isdigit():
                 send_json(self, {"ok": False, "error": "Expected a piece of the stream."}, 400)
             else:
-                send_json(self, hub.stream_out.feed(int(session), data))
+                send_json(self, hub.stream_slot((query.get("slot") or ["0"])[0]).feed(int(session), data))
         elif method == "POST" and path == "/api/stream-stop":
+            cfg = read_json(self)
+            send_json(self, hub.stream_slot(cfg.get("slot") if isinstance(cfg, dict) else 0).stop())
+        elif method == "GET" and path == "/api/song-split":
+            send_json(self, hub.stem_split.info())
+        elif method == "POST" and path == "/api/song-split":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            data = read_body(self, stem_split.SONG_LIMIT)
+            if data is None:
+                send_json(self, {"ok": False, "error": "The song is larger than 400 MB."}, 413)
+            else:
+                send_json(self, hub.stem_split.start((query.get("name") or [""])[0], data, (query.get("model") or [""])[0]))
+        elif method == "GET" and path == "/api/song-split/part":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            job = (query.get("job") or [""])[0]
+            data = hub.stem_split.read(int(job), (query.get("part") or [""])[0]) if job.isdigit() else None
+            if legacy.header(self.headers, "Bridge") != "1":
+                send_json(self, {"error": "The parts of a song require a studio request."}, 403)
+            elif data is None:
+                send_json(self, {"error": "That part is gone. Split the song again."}, 404)
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+        elif method == "POST" and path == "/api/song-split/stop":
             read_json(self)
-            send_json(self, hub.stream_out.stop())
+            send_json(self, hub.stem_split.cancel())
         elif method == "POST" and path == "/api/studios-find":
             read_json(self)
             targets = {"255.255.255.255"} | {broadcast_for(ip) for ip in lan_addresses()}
@@ -2507,6 +2580,8 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return send_json(self, hub.state)
         if path == "/api/surfaces":
             return send_json(self, dict(hub.surfaces, version=hub.surfaces_version))
+        if path == "/api/prompter":
+            return send_json(self, {"script": hub.prompter, "version": hub.prompter_version})
         if path == "/api/stream":
             server, pin, store = self.server, hub.pin, hub.accounts
             token = self.credential("Token", "token")

@@ -85,7 +85,8 @@ test('stems are told apart by file name', () => {
   assert.equal(stemOf('Drum and Bass Anthem - vox.flac'), 'voice');
   assert.equal(stemOf('song_drums.mp3'), 'drums');
   assert.equal(stemOf('03 BASS.wav'), 'bassline');
-  assert.equal(stemOf('song_other.wav'), '');
+  assert.equal(stemOf('song_other.wav'), 'rest');
+  assert.equal(stemOf('song.wav'), '');
 });
 
 test('stem levels follow the track position', async () => {

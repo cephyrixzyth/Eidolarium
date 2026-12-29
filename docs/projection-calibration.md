@@ -27,6 +27,22 @@ Resolume’s output transformation documentation describes four-corner perspecti
 Isadora’s shipped IzzyMap Editor has independent horizontal and vertical grid divisions. Eidolarium exposes each axis as a node count so an operator can match the mesh density to the surface. [IzzyMap](https://support.troikatronix.com/support/solutions/articles/13000014931-getting-started-with-projection-mapping-in-isadora)
 
 
+## Walls of screens
+
+Screens in a wall have frames round their pictures. Open **Room for the frames between screens** under *Installation layout*, type the size of one screen's picture and the gaps to the next, in millimetres, and press **Apply layout**. The picture then goes on behind the frames, so a line that crosses the wall stays straight. The note under the fields gives the shape of the whole wall: set the program to it to keep circles round. There is no overlap in such a wall.
+
+## LED walls
+
+**LED wall: cables, power and strips** plans a wall of LED panels, and fits the picture to the processor that feeds it. The plan is saved with the show.
+
+1. Type how many panels there are and how many pixels each one has. Choose the corner where the cable starts, seen from the front, and which way it runs.
+2. The drawing shows each panel with its port and its place on the cable: `2.5` is the fifth panel on port 2. A port takes 650,000 pixels, the usual figure for 8 bits at 60 frames a second. Type what your processor's manual says if it is less.
+3. The line below gives the ports, the power, the breakers and the weight. **Use of a breaker** keeps a reserve. **Ports and breakers** lists each one. The figures are a sum of what you typed, so let an electrician check the supply.
+4. **Show the wiring on the selected output** puts the drawing on the real wall. A panel in the wrong place, or turned round, shows at once.
+5. A long wall is often wider than the picture the processor takes. Type that picture's size and press **Put the strips on the selected output**: the wall is cut into strips that lie under each other in the picture, with nothing between them. **One strip for each line of panels on a port** suits processors that place each port by itself. Set the processor to the same places. They are in the panel list, and as **Surfaces** of the output.
+
+Set the program to the size of the wall and open the output full screen at the processor's size, so that pixels are not scaled.
+
 ## Fine warp editing
 
 - **Smooth curves** draws the mesh as a smooth surface through its nodes instead of flat triangles, so a curved wall needs fewer nodes.
