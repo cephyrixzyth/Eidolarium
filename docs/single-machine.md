@@ -140,7 +140,15 @@ If the studio closes unexpectedly during a show, reopening it within 15 minutes 
 
 Tick **Choose monitors** to pick the monitors yourself: each tile gets a source picker (program, deck B or one clip layer), ⧉ duplicates it and × removes it, **+ Monitor** adds one (up to 12), and the background can be black or checkered, which shows where a clip layer is see-through. The layout is kept on this computer.
 
-**Live sampler.** In *Clip layers*, pick a length (1, 2, 4 or 8 bars at the current tempo, up to two minutes) and press *Sample*: the program is recorded and lands in the first empty slot as a looping clip, ready to launch, re-trigger or loop-prep like any other.
+**Live sampler.** In *Clip layers*, pick a length (1, 2, 4 or 8 bars at the current tempo, up to two minutes) and press *Sample*: the program is recorded and lands in the first empty slot as a looping clip, ready to launch, re-trigger or loop-prep like any other. **A still** takes a single picture.
+
+**Freeze a picture and build on it.** Three effects under *Time* in the [clip effects](performing.md#clip-layers) keep what they have shown:
+
+- **Freeze** holds one clip, layer or group while everything else moves. It can also take a new picture every so many seconds. On a layer set to *Effects on everything below*, it holds the scene and lets the layers above go on.
+- **Scanning line** lets a line cross the picture and freezes what it has passed, so someone who moves in front of the camera is stretched and bent. The finished picture stays for a moment, and you can save it with *Still*.
+- **Pile up** never clears: whatever is bright enough is stamped on what was there. **Grow** and **Turn** carry the pile along, and **Fade** thins it out.
+
+Take **A still** of the result, and use it as a new clip under the next pile. In the Workshop, a camera layer has **Freeze the camera** of its own. The same camera can be in several layers, each with other effects, and one of them frozen.
 
 **Revisions** (in the sidebar) keeps versions of the show in this browser. Type a name and choose *Save revision* before a risky change; while the show changes, a checkpoint is also kept every 10 minutes (*Settings → Revisions* sets the interval and how many checkpoints to keep; named revisions are never pruned). *Restore* opens a version as the current show, and the show it replaces goes under *Restore previous*, so a restore can be undone. *Keep* names a checkpoint so it stays. Clips used by a revision are kept while the revision exists.
 

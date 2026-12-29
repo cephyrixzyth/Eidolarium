@@ -316,7 +316,7 @@ Your words and pictures go to the service you chose, and its terms say what you 
 | Lens and shape | Twirl, Bulge or pinch, Lens curve, Water rings, Repeat in tiles, Insect eye, Rain on the glass, Endless zoom, Stretched edge, Miniature, Sharpen, Thicken or thin, Relief, Patterned glass, Shuffled tiles, Four sides (glass pyramid) |
 | Screens | LED wall, LCD pixels, Picture tube (three masks), Wall of TVs, TV signal |
 | Damage | Pixel sorting, Datamosh, Bad reception, Interlaced, Old film, Shifted lines, JPEG damage, Old computer (five palettes) |
-| Time | Colours at different times, Fewer frames, Echoes, Time from the middle |
+| Time | Colours at different times, Fewer frames, Echoes, Time from the middle, Freeze, Scanning line, Pile up |
 
 **Groups of layers.** Click **⋯** under a layer and choose *A new group*; the layers above and below can then join it. The group gets a row of its own above its layers:
 

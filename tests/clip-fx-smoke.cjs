@@ -123,6 +123,24 @@ async function test() {
       r.before = draw({ fx: [{ type: 'slide', x: 0.5 }, { type: 'transform', scaleX: 0.5, scaleY: 0.5 }] }, [[30, 20], [70, 20]]);
       r.after = draw({ fx: [{ type: 'transform', scaleX: 0.5, scaleY: 0.5 }, { type: 'slide', x: 0.5 }] }, [[10, 20], [50, 20]]);
       r.layer = draw({ layerFx: [{ type: 'mirror' }] }, at);
+      // Freeze holds the first picture; the line freezes what it has passed; bright things pile up.
+      const keeps = (key, more) => ({ key, dt: 0.1, fx: [more] });
+      const freeze = keeps(21, { type: 'freeze' }), scan = keeps(22, { type: 'scanline', seconds: 1, rest: 1, width: 0 }), pile = keeps(23, { type: 'pile', low: 0.2 });
+      const three = [[10, 25], [50, 25], [90, 25]];
+      paint('#f00', 0, 0, 100, 50);
+      draw({ ...freeze, t: 0 }, three);
+      draw({ ...scan, t: 0 }, three);
+      paint('#0f0', 0, 0, 100, 50);
+      r.frozen = draw({ ...freeze, t: 0.1 }, three);
+      r.thawed = draw({ ...freeze, fx: [{ type: 'freeze', hold: false }], t: 0.2 }, three);
+      for (let t = 0.1; t < 0.55; t += 0.1) draw({ ...scan, t }, three);
+      paint('#00f', 0, 0, 100, 50);
+      r.scanned = draw({ ...scan, t: 0.6 }, three);
+      for (const x of [0, 40, 80]) {
+        paint('#000', 0, 0, 100, 50);
+        paint('#fff', x, 20, 20, 10);
+        r.piled = draw({ ...pile, t: x / 100 }, three);
+      }
       // Left to right, every line sorted from bright to dark; the brightest part is not touched.
       // A line may hold the end of one stretch and the start of the next.
       ['#888', '#444', '#666', '#fff'].forEach((c, i) => paint(c, i * 25, 0, 25, 50));
@@ -210,6 +228,10 @@ async function test() {
     assert.deepEqual(seen.slit, ['5555', red]);
     assert.deepEqual(seen.tiles, ['5555', red]);
     assert.deepEqual(seen.slitDone, ['5555', '5555']);
+    assert.deepEqual(seen.frozen, ['5005', '5005', '5005']);
+    assert.deepEqual(seen.thawed, ['0505', '0505', '0505']);
+    assert.deepEqual(seen.scanned, ['0505', '0055', '0055']);
+    assert.deepEqual(seen.piled, ['5555', '5555', '5555']);
     assert.deepEqual(seen.before, [green, red]);
     assert.deepEqual(seen.after, [green, clear]);
     assert.deepEqual(seen.layer, seen.mirror);

@@ -135,7 +135,7 @@ import { createMachineEdit } from './machine-edit.js';
 import { answerPhone } from './phone-camera.js';
 import { createStreamOut, mountStreamButton } from './stream-out.js';
 import { receivePhoneMedia, stillToVideo } from './phone-media.js';
-import { recordCanvas, sampleSeconds } from './live-sampler.js';
+import { heldCanvas, recordCanvas, sampleSeconds } from './live-sampler.js';
 import { mountControlSurface } from './control-surface-ui.js';
 import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
@@ -5571,7 +5571,15 @@ async function start() {
   clipUi = mountClipGrid({
     onChoose: () => perf?.layerChosen(),
     host: $('clip-grid-host'),
-    sample(bars, onProgress) {
+    async sample(bars, onProgress) {
+      if (!bars) {
+        const held = heldCanvas(preview);
+        try {
+          return await recordCanvas(held.canvas, 0.6, { name: 'Still ' + new Date().toTimeString().slice(0, 8).replace(/:/g, '.'), onProgress });
+        } finally {
+          held.stop();
+        }
+      }
       const seconds = sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4);
       const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '.');
       notify('Sampling ' + bars + (bars === 1 ? ' bar' : ' bars') + ' of the program (' + seconds.toFixed(1) + ' s)…');

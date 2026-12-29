@@ -10,6 +10,8 @@ const slider = (label, value, min, max, step = 0.01) => ({ label, value, min, ma
 const toggle = (label, value = false) => ({ label, value, toggle: true });
 const colour = (label, value) => ({ label, value, colour: true });
 const choice = (label, choices) => ({ label, value: choices[0][0], choices });
+// True in the frame in which another `every` seconds are over.
+const turned = (t, dt, every) => every > 0 && Math.floor(t / every) !== Math.floor((t - dt) / every);
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const rad = (degrees) => (degrees * Math.PI) / 180;
 
@@ -1018,6 +1020,62 @@ export const MORE_FX = {
       return before(p, (b.y > 0.5 ? 1.0 - d : d) * a.x);
     }`,
   },
+  // keeps: `other` holds this effect's own last picture, and b.w is 1 once there is one.
+  freeze: {
+    label: 'Freeze',
+    params: { hold: toggle('Frozen', true), every: slider('New picture every (s), 0 never', 0, 0, 10, 0.05) },
+    keeps: true,
+    a: (v, on, t, dt) => [on('hold') && !turned(t, dt, v('every')) ? 1 : 0, 0, 0, 0],
+    body: 'vec4 fx(vec2 p) { return a.x * b.w > 0.5 ? texture(other, p) : texture(src, p); }',
+  },
+  scanline: {
+    label: 'Scanning line',
+    params: {
+      seconds: slider('Seconds to cross', 6, 0.5, 60, 0.5),
+      rest: slider('Then hold it for (s)', 2, 0, 30, 0.5),
+      way: choice('Goes', [['right', 'Right'], ['left', 'Left'], ['down', 'Down'], ['up', 'Up']]),
+      width: slider('Line width', 0.004, 0, 0.03, 0.001),
+      color: colour('Line colour', '#7de3ff'),
+    },
+    keeps: true,
+    // a: where the line is and was, the direction, and its width. b: its colour.
+    a: (v, on, t, dt) => {
+      const round = v('seconds') + v('rest'),
+        now = t % round,
+        way = ['right', 'left', 'down', 'up'].indexOf(v('way'));
+      return [Math.min(1.1, now / v('seconds')), Math.min(1.1, Math.max(0, now - dt) / v('seconds')), way, v('width')];
+    },
+    b: (v) => rgb(v('color')),
+    body: `vec4 fx(vec2 p) {
+      float s = a.z < 0.5 ? p.x : a.z < 1.5 ? 1.0 - p.x : a.z < 2.5 ? p.y : 1.0 - p.y;
+      if (s < a.y && b.w > 0.5) return texture(other, p);
+      vec4 c = texture(src, p);
+      // The line is drawn on the part that still moves, so it never stays in the picture.
+      return s > a.x && s < a.x + a.w ? vec4(b.rgb, 1.0) : c;
+    }`,
+  },
+  pile: {
+    label: 'Pile up',
+    params: {
+      low: slider('Keep what is brighter than', 0.25, 0, 1),
+      soft: slider('Soft edge', 0.1, 0, 1),
+      grow: slider('Grow', 0, -0.5, 0.5),
+      turn: slider('Turn °', 0, -45, 45, 0.5),
+      fade: slider('Fade', 0, 0, 1),
+      clear: slider('Start again every (s), 0 never', 0, 0, 120, 1),
+    },
+    keeps: true,
+    a: (v, on, t, dt) => [v('low'), v('soft') * 0.5 + 0.004, 1 + v('grow') * dt, turned(t, dt, v('clear')) ? 0 : Math.exp(-dt * 3 * v('fade') * v('fade'))],
+    b: (v, on, t, dt) => [(v('turn') * Math.PI * dt) / 180, 0, 0, 0],
+    body: `vec4 fx(vec2 p) {
+      vec2 q = (p - 0.5) * size;
+      float s = sin(b.x), k = cos(b.x);
+      q = vec2(k * q.x + s * q.y, -s * q.x + k * q.y) / a.z / size + 0.5;
+      vec4 c = texture(src, p), old = b.w < 0.5 || q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 ? vec4(0.0) : texture(other, q) * a.w;
+      float on = smoothstep(a.x - a.y, a.x + a.y, luma(straight(c).rgb)) * c.a;
+      return mix(old, c, on);
+    }`,
+  },
   // ── Drawn in several steps by clip-fx.js ──
   pixelsort: {
     label: 'Pixel sorting',
@@ -1047,7 +1105,7 @@ export const MORE_GROUPS = [
   ['Lens and shape', ['twirl', 'bulge', 'fisheye', 'ripple', 'tiles', 'flyeye', 'droplets', 'endless', 'stretch', 'tiltshift', 'sharpen', 'thicken', 'emboss', 'glass', 'shuffle', 'hologram']],
   ['Screens', ['ledwall', 'lcd', 'tube', 'tvwall', 'composite']],
   ['Damage', ['pixelsort', 'datamosh', 'badtv', 'interlace', 'oldfilm', 'lineshift', 'jpeg', 'crush']],
-  ['Time', ['colourdelay', 'stutter', 'echo', 'timering']],
+  ['Time', ['colourdelay', 'stutter', 'echo', 'timering', 'freeze', 'scanline', 'pile']],
 ];
 
 // The steps of pixel sorting. In "mark" the alpha of a pixel becomes the number of its run
