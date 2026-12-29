@@ -44,6 +44,9 @@ import {
   packFlow, runDelay, skipper, songAt, songsOf,
 } from './show-flow.js';
 import { mountShowFlow } from './show-flow-ui.js';
+import { createPrompter, usesPrompter, validatePrompter } from './prompter.js';
+import { mountPrompter } from './prompter-ui.js';
+import { createSpeech } from './speech.js';
 import { cueCsv, cuesFromCsv, isCueSheet } from './cue-csv.js';
 import { cleanSend, createRehearsal, followTarget, midiBytes, oscArgs, parseSendText } from './show-control.js';
 import { defaultNetworkSettings } from './network-stream.js';
@@ -263,6 +266,7 @@ const state = {
   vote: validateVote(null),
   phoneLights: validatePhoneLights(null),
   chatRules: [],
+  prompter: validatePrompter(null),
   outputLists: [],
   livePaint: validateLivePaint(null),
   mediaCredits: [],
@@ -338,7 +342,10 @@ function runShowAction(t, who) {
   }
 }
 // ── Live data and scripts ─────────────────────────────────────────────────
+// One recogniser for live data, the teleprompter and captions (speech.js).
+const speech = createSpeech({ local: () => settings.get('speech.local'), language: () => settings.get('speech.lang') });
 const liveData = createLiveData({
+  listener: speech.source('data'),
   getSources: () => state.dataSources,
   onValue: (name, value) => scripts.any && scriptEvents.push({ event: 'data', name, value }),
 });
@@ -1179,6 +1186,7 @@ function showObject() {
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
     ...(usesVote(state.vote) && { vote: state.vote }),
+    ...(usesPrompter(state.prompter) && { prompter: state.prompter }),
     ...(state.chatRules.length && { chatRules: state.chatRules }),
     ...(usesPhoneLights(state.phoneLights) && { phoneLights: state.phoneLights }),
     ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
@@ -2338,6 +2346,7 @@ function stageState() {
         ? runDelay(state.cues, runStart.index, cueIndex, cueElapsed, (performance.now() - runStart.at) / 1000)
         : null,
     message: stageMessage,
+    prompter: prompter.state(),
     lyric: textUi?.lyric.now || '',
     nextLyric: textUi?.lyric.next || '',
     rundown: state.cues.map((c, i) => ({
@@ -2776,6 +2785,25 @@ function mountNestedTimelines() {
   });
   nestedUi.render();
 }
+// ── The teleprompter on the stage display (prompter.js) ──
+const prompter = createPrompter({ onChange: () => prompterUi?.tick() });
+let prompterUi = null,
+  prompterTime = 0;
+speech.hear(() => prompter.hear(speech.read() || ''));
+function syncPrompter() {
+  prompter.set(state.prompter);
+  prompterUi?.render();
+}
+function runPrompter() {
+  prompter.tick();
+  speech.want('prompter', prompter.on && state.prompter.mode === 'listen' ? state.prompter.lang : null);
+  const now = performance.now();
+  if (now - prompterTime < 500) return;
+  prompterTime = now;
+  prompterUi?.tick();
+}
+// A clock of its own: the speaker goes on when the studio's window is hidden.
+setInterval(runPrompter, 100);
 function mountFlow() {
   flowUi = mountShowFlow($('show-flow-host'), $('setlist'), {
     cues: () => state.cues,
@@ -2799,6 +2827,19 @@ function mountFlow() {
     showName: () => $('show-name').value.trim(),
   });
   flowUi.render();
+  prompterUi = mountPrompter({
+    host: $('show-flow-host'),
+    get: () => state.prompter,
+    change(next) {
+      state.prompter = next;
+      prompter.set(next);
+      changed();
+    },
+    prompter,
+    problem: speech.problem,
+    heard: speech.read,
+    stageAddress: () => bridge?.status().info?.remote?.addresses?.[0] || '',
+  });
   scheduleUi = mountSchedule($('show-flow-host'), {
     get: () => state.schedule,
     changed,
@@ -2866,6 +2907,9 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
       if (error) notify(where + error);
     } else if (send.kind === 'phones') {
       orderPhones(send.command);
+    } else if (send.kind === 'prompter') {
+      const error = prompter.order(send.command);
+      if (error) notify(where + error);
     } else if (send.kind === 'mqtt') {
       const r = await bridge?.publish(send.topic, send.value);
       if (!r?.ok) notify(where + (r?.error || 'MQTT needs the launcher.'));
@@ -3941,6 +3985,7 @@ function applyShow(show) {
     vote: show.vote || validateVote(null),
     phoneLights: show.phoneLights || validatePhoneLights(null),
     chatRules: show.chatRules || [],
+    prompter: show.prompter || validatePrompter(null),
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
     mediaCredits: show.mediaCredits || [],
@@ -3965,6 +4010,7 @@ function applyShow(show) {
   guestsUi?.renderVote();
   guestsUi?.renderLights();
   chatUi?.renderRules();
+  syncPrompter();
   syncOutputLists();
   livePaint.clear();
   livePaintUi?.sync();
@@ -4029,6 +4075,7 @@ const SHARED_PARTS = {
   vote: () => guestsUi?.renderVote(),
   phoneLights: () => guestsUi?.renderLights(),
   chatRules: () => chatUi?.renderRules(),
+  prompter: () => syncPrompter(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
   mediaCredits: () => creditsUi?.render(),
@@ -5469,6 +5516,7 @@ async function start() {
           settings.set(k, v);
         notify('Master effects off.');
       },
+      prompter: () => (usesPrompter(state.prompter) ? prompter.run() : notify('Write a script under Cue list › Teleprompter first.')),
       hud: () => settings.set('ui.hud', !settings.get('ui.hud')),
       laserStop: () => laser?.stop(),
     },
@@ -5907,6 +5955,7 @@ function bridgeState() {
       : null,
     track: nowPlayingUi?.track || null,
     surfaces: state.surfaces.pages.length ? state.surfaces : null,
+    prompter: state.prompter.script,
     paint: { on: state.livePaint.armed, colours: state.livePaint.colours },
     controls: Object.fromEntries([...PERF_TARGET.values()].map((t) => [t.id, level4((studioControl(t.id).value - t.min) / (t.max - t.min))])),
     colors: Object.fromEntries(Object.entries(SURFACE_COLORS).map(([k, key]) => [k, v[key]])),

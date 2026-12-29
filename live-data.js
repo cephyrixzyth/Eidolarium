@@ -4,7 +4,8 @@
 // overlays; scripts read both. Saved with the show. Fetching happens here,
 // MQTT and OSC in the launcher (live_data.py).
 
-import { SEES, SIGNS, THINGS, createCameraWatch, createListener, usesZone } from './camera-watch.js';
+import { SEES, SIGNS, THINGS, createCameraWatch, usesZone } from './camera-watch.js';
+import { createSpeech } from './speech.js';
 import { enableCamera } from './media-camera.js';
 
 export const MAX_DATA = 24;
@@ -152,7 +153,7 @@ export const watchList = (sources) => ({
 });
 
 /** Keeps the sources running. getSources() is the show's list; onValue(name, raw, count) hears every arrival. */
-export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), watch = createCameraWatch(), listener = createListener() }) {
+export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), watch = createCameraWatch(), listener = createSpeech().source('data') }) {
   const values = new Map(); // name: { raw, number, unit, error, at, count, of }
   const pages = new Map(); // address: { at, busy, body, error, every }
   const heard = new Map(); // "mqtt:topic": [value, count]
@@ -374,7 +375,7 @@ export function mountLiveData({ host, live, getSources, change, notify = () => {
       on.onclick = () => enableCamera().catch((e) => notify(e.message));
       box.append(field('Mirror (camera faces you)', mirror), on);
     }
-    if (s.kind === 'speech') box.append(text('lang', 'Language', { placeholder: 'e.g. en-GB or nl-NL', maxLength: 12 }), el('p', { className: 'notes-empty', textContent: 'Uses the microphone and the speech recognition of the browser. Chrome sends the sound to Google for this. Put {' + s.name + '} in a text overlay for live captions.' }));
+    if (s.kind === 'speech') box.append(text('lang', 'Language', { placeholder: 'e.g. en-GB or nl-NL', maxLength: 12 }), el('p', { className: 'notes-empty', textContent: 'Uses the microphone and the speech recognition of the browser. Chrome sends the sound to Google for this, unless Recognise on this computer is on in Settings. Put {' + s.name + '} in a text overlay for live captions.' }));
     if (s.kind === 'weather' || s.kind === 'air') box.append(el('p', { className: 'notes-empty', textContent: 'From Open-Meteo.com, read every 15 minutes. The place, rounded to about 1 km, is sent there. Free for non-commercial use; a commercial show needs their paid plan.' }));
     return box;
   }

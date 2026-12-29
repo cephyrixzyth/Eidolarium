@@ -2998,3 +2998,17 @@ textarea {
   height: 18px;
   padding: 0;
 }
+
+/* Teleprompter (prompter-ui.js) */
+#prompter-script {
+  width: 100%;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.prompter-near {
+  min-height: 1.6em;
+  font-size: 1.15rem;
+}
+.prompter-near span {
+  opacity: 0.5;
+}
