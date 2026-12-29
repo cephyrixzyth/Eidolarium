@@ -131,7 +131,7 @@ import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
-import { coverOfFile, createCoverArt } from './cover-art.js';
+import { coverColours, coverOfFile, createCoverArt } from './cover-art.js';
 import { STRUCTURE_KEYS } from './music-structure.js';
 import { createSongWatch, createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
@@ -150,6 +150,7 @@ import { createHits, thrownBy } from './overlay-moves.js';
 import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
 import { mountGuests } from './guests-ui.js';
+import { createPhoneLights, phoneOrder, usesPhoneLights, validatePhoneLights } from './crowd-lights.js';
 import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
 import { mountLivePaint } from './live-paint-ui.js';
 import { createOutputLists, mountOutputLists, validateOutputLists } from './output-lists.js';
@@ -175,6 +176,7 @@ import { cueFade, createTakeScheduler, readSeconds, quantizeDelay, shouldAdvance
 import { createOutputCues } from './output-cues.js';
 import { cueScenes, withOutputs } from './cue-outputs.js';
 import { cueOptionsEditor } from './cue-options.js';
+import { createEnergy, suited } from './feel.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
 import { createAskCard, createAssistant, createGate } from './ai-assistant.js';
@@ -255,6 +257,7 @@ const state = {
   moves: [],
   overlays: [],
   vote: validateVote(null),
+  phoneLights: validatePhoneLights(null),
   outputLists: [],
   livePaint: validateLivePaint(null),
   mediaCredits: [],
@@ -286,10 +289,17 @@ let surfaceUi = null;
 let studioApi = null; // what remote commands and the control surface may do
 const cueName = (c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
 const triggerWatch = createTriggerWatch(),
-  hearSong = createSongWatch();
+  hearSong = createSongWatch(),
+  energy = createEnergy();
+// Scenes the autopilot and random picks may use now (feel.js, scene-marks.js).
+function autoScenes() {
+  const pool = autoPool(catalog(), marks, settings.get('tempo.pool'));
+  return settings.get('tempo.matchEnergy') ? suited(pool, energy.value) : pool;
+}
 // Audio threshold triggers (audio-triggers.js) acting on the show.
 function runAudioTriggers(audio, stamp) {
   triggersUi?.paint(stamp);
+  energy.push(audio, stamp / 1000);
   audio.song = hearSong(audio.level, stamp / 1000);
   for (const t of triggerWatch(state.audioTriggers, audio, stamp / 1000)) {
     triggersUi?.flash(t);
@@ -1142,6 +1152,7 @@ function showObject() {
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
     ...(usesVote(state.vote) && { vote: state.vote }),
+    ...(usesPhoneLights(state.phoneLights) && { phoneLights: state.phoneLights }),
     ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
     ...(state.outputLists.length && { outputLists: state.outputLists }),
     ...(usesAiPictures(state.aiPictures) && { aiPictures: state.aiPictures }),
@@ -2816,6 +2827,8 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     } else if (send.kind === 'picture') {
       const error = aiPictures.cue(send.name);
       if (error) notify(where + error);
+    } else if (send.kind === 'phones') {
+      orderPhones(send.command);
     } else if (send.kind === 'mqtt') {
       const r = await bridge?.publish(send.topic, send.value);
       if (!r?.ok) notify(where + (r?.error || 'MQTT needs the launcher.'));
@@ -2891,6 +2904,38 @@ function doDeed(does) {
   }
   return '';
 }
+// Three colours of the picture or the cover, for the phones of the audience.
+const phoneSample = Object.assign(document.createElement('canvas'), { width: 24, height: 14 }).getContext('2d', { alpha: false, willReadFrequently: true });
+function phoneColours(from) {
+  const art = coverArt.art;
+  if (from === 'cover' && !art?.picture) return null;
+  phoneSample.drawImage(from === 'cover' ? art.picture : preview, 0, 0, 24, 14);
+  const found = coverColours(phoneSample.getImageData(0, 0, 24, 14).data);
+  return found && [found[1], found[2]].map((c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''));
+}
+const phoneLights = createPhoneLights({
+  design: () => state.phoneLights,
+  beat(now) {
+    const b = local?.beatInfo(now);
+    return b && { beats: b.beats, bpm: b.bpm, perBar: settings.get('tempo.beatsPerBar') || 4 };
+  },
+  level: () => (state.blackout || linked?.dark ? 0 : (settings.get('look.dimmer') ?? 1) * (local?.fadeLevel?.() ?? 1)),
+  coloursOf: phoneColours,
+  usable: () => !!guests && bridge?.available && settings.get('guests.enabled') && settings.get('guests.lights') && !!bridge.status().info?.guests?.addresses?.length,
+  order: (what) => guests.ask(what).catch(() => phoneLights.forget()),
+});
+function setPhoneLights(patch) {
+  state.phoneLights = validatePhoneLights({ ...state.phoneLights, ...patch });
+  changed();
+}
+function orderPhones(words) {
+  const what = phoneOrder(words);
+  if (what?.hit) phoneLights.hit(what.hit, performance.now());
+  else if (what) {
+    setPhoneLights(what.set);
+    guestsUi?.renderLights();
+  }
+}
 function mountAudience() {
   let again = 0;
   guests = createGuests({
@@ -2916,6 +2961,10 @@ function mountAudience() {
     host: $('guests-host'),
     guests,
     getVote: () => state.vote,
+    getLights: () => state.phoneLights,
+    changeLights: setPhoneLights,
+    hitLights: (colour) => phoneLights.hit(colour, performance.now()),
+    lightsOpen: () => settings.get('guests.lights'),
     change(next) {
       state.vote = next;
       changed();
@@ -3472,10 +3521,19 @@ function cueAction(direction, fade, immediate = false) {
 function stepScene(direction, fade) {
   const auto = fade !== undefined;
   if (!auto) fade = state.fade;
-  const all = auto ? autoPool(catalog(), marks, settings.get('tempo.pool')) : catalog();
+  const all = auto ? autoScenes() : catalog();
   if (!all.length) return;
-  const at = all.findIndex((p) => p.id === state.scene);
-  const next = all[(at < 0 ? 0 : at + direction + all.length) % all.length];
+  let next = null;
+  if (auto) {
+    // The scene on air may be outside the pool: go on from its place in the library.
+    const pool = new Set(all),
+      library = catalog(),
+      at = library.findIndex((p) => p.id === state.scene);
+    next = [...library.slice(at + 1), ...library.slice(0, at + 1)].find((p) => pool.has(p));
+  } else {
+    const at = all.findIndex((p) => p.id === state.scene);
+    next = all[(at < 0 ? 0 : at + direction + all.length) % all.length];
+  }
   selectScene(next, DEFAULTS, fade);
   stopSequence();
 }
@@ -3796,6 +3854,7 @@ function applyShow(show) {
     moves: show.moves || [],
     overlays: show.overlays || [],
     vote: show.vote || validateVote(null),
+    phoneLights: show.phoneLights || validatePhoneLights(null),
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
     mediaCredits: show.mediaCredits || [],
@@ -3818,6 +3877,7 @@ function applyShow(show) {
   movesUi?.render();
   overlaysUi?.render();
   guestsUi?.renderVote();
+  guestsUi?.renderLights();
   syncOutputLists();
   livePaint.clear();
   livePaintUi?.sync();
@@ -3880,6 +3940,7 @@ const SHARED_PARTS = {
   moves: () => movesUi?.render(),
   overlays: () => overlaysUi?.render(),
   vote: () => guestsUi?.renderVote(),
+  phoneLights: () => guestsUi?.renderLights(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
   mediaCredits: () => creditsUi?.render(),
@@ -4764,6 +4825,7 @@ function animate(stamp) {
     soundSender?.tick(a, stamp);
     controlMoves.tick();
     runAudioTriggers(a, stamp);
+    phoneLights.tick(performance.now());
     runLiveData(a, stamp);
     perf.hear(a);
     textUi?.tick();
@@ -5341,7 +5403,7 @@ async function start() {
       },
       stepScene,
       randomScene(fade = state.fade) {
-        const all = autoPool(catalog(), marks, settings.get('tempo.pool')).filter((p) => p.id !== state.scene);
+        const all = autoScenes().filter((p) => p.id !== state.scene);
         if (!all.length) return;
         selectScene(all[Math.floor(Math.random() * all.length)], DEFAULTS, fade);
         stopSequence();

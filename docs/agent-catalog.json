@@ -1810,6 +1810,14 @@
    "help": "Mark scenes with the stars, labels and playlist buttons under the program monitor."
   },
   {
+   "key": "tempo.matchEnergy",
+   "section": "Tempo and autopilot",
+   "label": "Autopilot matches the energy of the music",
+   "type": "bool",
+   "default": false,
+   "help": "Calm looks while the music is quiet, busy ones when it is loud, judged against the last few minutes. Works for the next and the random scene."
+  },
+  {
    "key": "tempo.fade",
    "section": "Tempo and autopilot",
    "label": "Autopilot crossfade",
@@ -6515,6 +6523,14 @@
    "type": "bool",
    "default": false,
    "help": "A big button. Add Cheering of the audience in Live data to let it move the picture."
+  },
+  {
+   "key": "guests.lights",
+   "section": "Guest page",
+   "label": "Guests may use their phone as a light",
+   "type": "bool",
+   "default": false,
+   "help": "Their screens then light up together, in the colours and the look chosen in Audience on the Live stage."
   },
   {
    "key": "guests.perAddress",

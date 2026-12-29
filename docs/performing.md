@@ -130,6 +130,7 @@ Tap tempo, the BPM readout and the autopilot are on the Live stage. In *Settings
 - **Beats per bar** sets the bar length for bar-synced features.
 - **Autopilot crossfades finish on the beat** starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat (a one-bar fade starts four beats before the change). Without it the crossfade starts on the change beat.
 - **Autopilot and random choose from** limits automatic picks to every scene not marked *never auto-pick*, 3-star scenes, 5-star scenes, or the playlist chosen on the Live stage.
+- **Autopilot matches the energy of the music** picks calm looks while the music is quiet and busy ones when it is loud. Loud and quiet are judged against the last few minutes, and the choice stays within the pool above. It uses measured ratings that come with the preset library; your own imports count as medium. In a fresh show it takes about half a minute of music before it tells parts apart.
 - **Save ratings and playlists** and **Read a ratings file**, at the end of the playlist menu under the program monitor, move stars, colour labels and playlists between computers. Imported presets are matched by name.
 - *Settings › Interface › Mask strong words in scene names* hides rude preset names on screen. The show file keeps the real name.
 
@@ -554,6 +555,16 @@ The guest page has an address of its own and cannot run the show, open the phone
 - **Photos and messages of guests**: a grid, one at a time, or a moving row.
 
 **Cheering.** With **Guests may cheer** on, the page has a big button. Add *Cheering of the audience* under *Live data* and link any control to it: the harder the room taps, the further the control moves.
+
+**Phones as lights.** With **Guests may use their phone as a light** on, the page offers *Light up my phone*. The whole screen then takes part in one light show, in step on every phone. Open *Phones as lights* in **Audience**, choose a look and up to four colours, and tick **Light up the phones**.
+
+- The looks are one colour, a pulse or a flash on the beat, groups that swap colours, a wave through the room, a sparkle and a rainbow. They follow the tempo of the Live stage, and blackout and the master dimmer.
+- The colours can also come from the picture or from the cover art.
+- Name the blocks of the room in order, such as *Left, Middle, Right*, and guests choose where they stand. The wave then runs from the first block to the last. Without blocks every phone takes a place by chance.
+- **Flash once** lights every phone for a moment.
+- A cue sends `phones wave #ff2d55 #2d7dff`, `phones hit`, `phones picture`, `phones on` or `phones off`.
+
+No look flashes more than three times a second. The page tells guests that it may flash; say so in the room as well. Phones switch their screens off after a while unless the page is opened over https, so ask guests to set a longer screen timeout. The page uses the screen, not the camera light.
 
 What guests send is kept in the `guests` folder of Eidolarium's data folder, so it survives a restart. **Delete everything guests sent** removes it all. Phones make photos smaller before they send them, which also removes the place and time stored in the file. Tell your guests that photos may be shown, and ask before you use them elsewhere.
 

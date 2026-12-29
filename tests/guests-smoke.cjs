@@ -16,7 +16,7 @@ const PORT = 4877;
     await p.goto(url + '#stage');
     await p.evaluate((port) => {
       localStorage.clear();
-      localStorage.setItem('eidolarium.settings.v1', JSON.stringify({ 'guests.enabled': true, 'guests.port': port, 'guests.title': 'Night at the Dome', 'guests.cheer': true, 'guests.songs': true }));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify({ 'guests.enabled': true, 'guests.port': port, 'guests.title': 'Night at the Dome', 'guests.cheer': true, 'guests.songs': true, 'guests.lights': true }));
     }, PORT);
     await p.reload();
     await waitForStudio(p);
@@ -60,6 +60,32 @@ const PORT = 4877;
     await phone.getByText('This vote is over.').waitFor();
     await panel.locator('#guests-forget').click();
     await phone.locator('#vote').waitFor({ state: 'hidden' });
+
+    // The phone becomes a light: a colour, then a flash, then dark with the blackout.
+    await panel.locator('#guests-lights summary').click();
+    await panel.locator('#guests-lights-look').selectOption('steady');
+    await panel.locator('#guests-lights input[type=color]').first().fill('#0000ff');
+    await panel.getByRole('button', { name: 'Remove the last' }).click();
+    await panel.locator('#guests-lights-blocks').fill('Left, Right');
+    await panel.locator('#guests-lights-blocks').blur();
+    await panel.locator('#guests-lights-on').check();
+    await phone.locator('#glow').waitFor();
+    await phone.waitForFunction(() => document.querySelectorAll('#block option').length === 2);
+    await phone.locator('#block').selectOption('Right');
+    await phone.locator('#glow-start').click();
+    const light = (want) => phone.waitForFunction((c) => getComputedStyle(document.getElementById('light')).backgroundColor === c, want);
+    await light('rgb(0, 0, 255)');
+    await panel.locator('#guests-lit', { hasText: '1 phone lights up.' }).waitFor();
+    if (process.env.SHOT) await phone.screenshot({ path: process.env.SHOT + '-light.png' });
+    await panel.locator('#guests-lights-hit').click();
+    await phone.waitForFunction(() => getComputedStyle(document.getElementById('light')).backgroundColor.match(/\d+/g)[0] > 100);
+    await p.locator('#blackout').click();
+    await light('rgb(0, 0, 0)');
+    await p.locator('#blackout').click();
+    await light('rgb(0, 0, 255)');
+    await phone.locator('#light').click();
+    await panel.locator('#guests-lights-on').uncheck();
+    await phone.locator('#glow').waitFor({ state: 'hidden' });
 
     // A photo and a message wait until they are let through.
     const photo = await phone.evaluate(() => {
