@@ -38,7 +38,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     },
     studios: { role: v['studios.role'] || 'off', addresses: v['studios.addresses'] || '', pin: v['studios.pin'] || '' },
     machine: { role: v['machine.role'] || 'off', address: v['machine.address'] || '', pin: v['machine.pin'] || '' },
-    video: { ndi: !!v['video.ndi'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], webcam: !!v['video.webcam'], overlay: !!v['video.overlay'], overlayScreen: v['video.overlayScreen'], overlayOpacity: v['video.overlayOpacity'], name: v['video.name'] || 'Eidolarium' },
+    video: { ndi: !!v['video.ndi'], omt: !!v['video.omt'], alpha: !!v['video.alpha'], spout: !!v['video.spout'], syphon: !!v['video.syphon'], webcam: !!v['video.webcam'], overlay: !!v['video.overlay'], overlayScreen: v['video.overlayScreen'], overlayOpacity: v['video.overlayOpacity'], name: v['video.name'] || 'Eidolarium' },
   };
 }
 

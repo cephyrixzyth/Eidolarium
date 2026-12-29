@@ -18,6 +18,7 @@ import { mountXrStage } from './xr-stage.js';
 import { sceneTakes } from './ableton-scenes.js';
 import { LINK_PREFIX, linkChoice, listLinkChannels } from './link-audio.js';
 import { isNdiChoice, listNdiSources, ndiChoice, NDI_PREFIX } from './ndi-input.js';
+import { listShareSources } from './share-input.js';
 import { makeDeck, createMixer } from './deck.js';
 import {
   BUILTINS as PRESETS,
@@ -5150,14 +5151,16 @@ function bind() {
   async function refreshNdiAudio() {
     if (refreshingNdi) return;
     refreshingNdi = true;
-    const names = await listNdiSources();
+    // OMT sources share the list; the launcher tells them apart by the word in front.
+    const [names, shared] = await Promise.all([listNdiSources(), listShareSources()]);
+    names.push(...shared.filter((s) => s.startsWith('omt:')));
     refreshingNdi = false;
     const selected = audioSource.value;
     if (isNdiChoice(selected)) names.push(selected.slice(NDI_PREFIX.length));
     const group = $('audio-ndi-sources');
     const unique = [...new Set(names)];
-    if (unique.join('\n') !== [...group.children].map((option) => option.text).join('\n'))
-      group.replaceChildren(...unique.map((name) => new Option(name, ndiChoice(name))));
+    if (unique.join('\n') !== [...group.children].map((option) => option.value.slice(NDI_PREFIX.length)).join('\n'))
+      group.replaceChildren(...unique.map((name) => new Option(name.replace(/^omt:/, 'OMT: '), ndiChoice(name))));
     group.hidden = !unique.length;
     audioSource.value = selected;
   }

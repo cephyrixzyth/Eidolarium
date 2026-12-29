@@ -31,6 +31,7 @@ import autostart
 import backups
 from bridge import Hub, StudioApi
 import legacy
+import omt_link
 import player_check
 import tls_cert
 from tls_server import TlsServer
@@ -241,6 +242,8 @@ def main():
         help="Open this show file or show package and run it from its first cue. The show saved in the browser is left alone.")
     parser.add_argument("--ndi-discovery", default=env("NDI_DISCOVERY", ""), metavar="ADDRESS",
         help="An NDI discovery server, for networks where NDI devices can't find each other. Env EIDOLARIUM_NDI_DISCOVERY.")
+    parser.add_argument("--omt-discovery", default=env("OMT_DISCOVERY", ""), metavar="ADDRESS",
+        help="An OMT discovery server, such as 10.0.0.5:6399, instead of the network's own way of finding sources. Env EIDOLARIUM_OMT_DISCOVERY.")
     parser.add_argument("--kiosk", action="store_true",
         help="Show only the program, full screen, in a Chrome, Edge or Chromium window that is opened again when it closes. EIDOLARIUM_BROWSER names another browser.")
     parser.add_argument("--app", action="store_true",
@@ -286,6 +289,11 @@ def main():
             video_out.use_discovery_server(args.ndi_discovery, pathlib.Path(env("DATA", "") or pathlib.Path.home() / ".eidolarium") / "ndi")
         except (ValueError, OSError) as exc:
             parser.error("--ndi-discovery: %s" % exc)
+    if args.omt_discovery:
+        try:
+            omt_link.LIBRARY.use_discovery_server(args.omt_discovery)
+        except ValueError as exc:
+            parser.error("--omt-discovery: %s" % exc)
     boot_show = None
     if args.show:
         boot_show = pathlib.Path(args.show).expanduser()

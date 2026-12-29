@@ -11,6 +11,7 @@ The studio page stays in charge of the show. This module relays:
   * tempo from Ableton Link or Pioneer Pro DJ Link to the studio (tempo_sync.py),
   * the program picture from the studio to NDI, Spout or Syphon (video_out.py),
   * NDI video from the network to the studio's live video layers (video_in.py),
+  * the same in both directions over Open Media Transport (omt_link.py),
   * Spout and Syphon video from other apps on this machine (share_in.py).
 
 Only the studio page on this computer (loopback, same origin) may change the
@@ -44,6 +45,7 @@ from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from depth_in import DepthInput
 from share_in import share_inputs
+from omt_link import OmtInput
 from now_playing import Covers, NowPlaying
 from desktop_audio import DesktopAudio
 from link_audio import LinkAudio
@@ -892,10 +894,11 @@ class Hub:
         self.video_in = NdiInput()
         self.stream_in = stream_in.StreamInputs()
         self.depth_in = DepthInput()
-        self.share_in = share_inputs()
+        self.share_in = {**share_inputs(), "omt": OmtInput()}
         self.web_pages = WebPages()
         self.ai_video = AiVideo()
         self.audio_in = NdiInput(audio=True)
+        self.omt_audio = OmtInput(audio=True)
         self.desktop_audio = DesktopAudio()
         self.link_audio = LinkAudio()
         self.covers = Covers()
@@ -1142,7 +1145,7 @@ class Hub:
         self.studios.changed(state)
         self.tally.update(state)
         self.citp.update(state)
-        self.video_in.on_air = not state.get("blackout") and not state.get("standby")
+        self.video_in.on_air = self.share_in["omt"].on_air = not state.get("blackout") and not state.get("standby")
         target = self.osc_target()
         if target:
             for msg in state_messages(state, self.last_sent_state):
@@ -1652,6 +1655,7 @@ class Hub:
         self.web_pages.close()
         self.ai_video.close()
         self.audio_in.close()
+        self.omt_audio.close()
         self.now_playing.close()
         self.desktop_audio.close()
         self.link_audio.close()
@@ -2006,11 +2010,15 @@ class StudioApi:
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             receiver = hub.share_in.get((query.get("kind") or [""])[0])
             if receiver is None:
-                send_json(self, {"error": "Expected kind=spout or kind=syphon."}, 400)
+                send_json(self, {"error": "Expected kind=spout, kind=syphon or kind=omt."}, 400)
             else:
                 self.send_ndi_input(receiver)
         elif method == "GET" and path == "/api/audio-in/frame":
-            self.send_ndi_input(hub.audio_in)
+            source = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("source") or [""])[0]
+            if source.startswith("omt:"):
+                self.send_ndi_input(hub.omt_audio, source[4:])
+            else:
+                self.send_ndi_input(hub.audio_in)
         elif method == "GET" and path in ("/api/link-audio/sources", "/api/link-audio/frame"):
             # Asking joins the Link session, so another page can't do it.
             if legacy.header(self.headers, "Bridge") != "1":
@@ -2413,16 +2421,16 @@ class StudioApi:
                 self.wfile.write(data)
                 left -= len(data)
 
-    def send_ndi_input(self, receiver):
+    def send_ndi_input(self, receiver, name=None):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-        source = (query.get("source") or [""])[0][:256]
+        source = (name if name is not None else (query.get("source") or [""])[0])[:256]
         try:
             after = int((query.get("after") or ["0"])[0])
         except ValueError:
             after = 0
         preview = not receiver.audio and (query.get("preview") or [""])[0] == "1"
-        # A page that can show YUV 4:2:2 gets NDI pictures at half the size.
-        yuv = {"yuv": True} if (receiver is self.hub.video_in or isinstance(receiver, stream_in.StreamInput)) and (query.get("yuv") or [""])[0] == "1" else {}
+        # A page that can show YUV 4:2:2 gets NDI and OMT pictures at half the size.
+        yuv = {"yuv": True} if (receiver is self.hub.video_in or isinstance(receiver, (stream_in.StreamInput, OmtInput))) and (query.get("yuv") or [""])[0] == "1" else {}
         got = receiver.latest(source, after, preview, wait=0.25, **yuv)
         if got is None:
             self.send_response(204)

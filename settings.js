@@ -458,7 +458,7 @@ export const SECTIONS = [
         options: [['off', 'Nothing (stay on it)'], ['pulse', 'Internal pulse'], ['mic', 'Microphone / line in'], ['desktop', 'Computer audio (Windows launcher)']],
         help: 'Applies to live inputs: microphone, tab or system audio, computer audio, NDI audio and Audiotheca.' },
       { key: 'failover.audioSeconds', label: 'Silent for', type: 'number', unit: 's', min: 2, max: 300, step: 1, default: 15 },
-      { key: 'failover.videoSeconds', label: 'Switch live video when NDI, Spout or Syphon stops sending for', type: 'number', unit: 's',
+      { key: 'failover.videoSeconds', label: 'Switch live video when NDI, OMT, Spout or Syphon stops sending for', type: 'number', unit: 's',
         min: 0, max: 30, step: 0.5, default: 3, help: 'Plus one second to notice. An unplugged camera switches at once.' },
     ],
   },
@@ -857,11 +857,13 @@ export const SECTIONS = [
   },
   {
     id: 'video',
-    title: 'Video sharing (NDI, Spout, Syphon)',
+    title: 'Video sharing (NDI, OMT, Spout, Syphon)',
     description:
-      'Send the program to Resolume, TouchDesigner, OBS, vMix, MadMapper and other video software, on this computer (Spout on Windows, Syphon on macOS) or across the network (NDI). Needs launch.py, plus NDI Tools for NDI, the SpoutGL module for Spout or the syphon-python module for Syphon.',
+      'Send the program to Resolume, TouchDesigner, OBS, vMix, MadMapper and other video software, on this computer (Spout on Windows, Syphon on macOS) or across the network (NDI and OMT). Needs launch.py, plus NDI Tools for NDI, the cyomtlib module for OMT, the SpoutGL module for Spout or the syphon-python module for Syphon.',
     items: [
       { key: 'video.ndi', label: 'Share over NDI', type: 'bool', default: false },
+      { key: 'video.omt', label: 'Share over OMT', type: 'bool', default: false,
+        help: 'Open Media Transport: an open way to send video over the network, which OBS (with its plugin) and vMix take.' },
       { key: 'video.spout', label: 'Share over Spout (Windows)', type: 'bool', default: false },
       { key: 'video.syphon', label: 'Share over Syphon (macOS)', type: 'bool', default: false },
       { key: 'video.webcam', label: 'Virtual camera', type: 'bool', default: false,

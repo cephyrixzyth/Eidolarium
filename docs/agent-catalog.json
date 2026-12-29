@@ -3473,7 +3473,7 @@
   {
    "key": "failover.videoSeconds",
    "section": "Input failover",
-   "label": "Switch live video when NDI, Spout or Syphon stops sending for",
+   "label": "Switch live video when NDI, OMT, Spout or Syphon stops sending for",
    "type": "number",
    "min": 0,
    "max": 30,
@@ -9073,28 +9073,36 @@
   },
   {
    "key": "video.ndi",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Share over NDI",
    "type": "bool",
    "default": false
   },
   {
+   "key": "video.omt",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
+   "label": "Share over OMT",
+   "type": "bool",
+   "default": false,
+   "help": "Open Media Transport: an open way to send video over the network, which OBS (with its plugin) and vMix take."
+  },
+  {
    "key": "video.spout",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Share over Spout (Windows)",
    "type": "bool",
    "default": false
   },
   {
    "key": "video.syphon",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Share over Syphon (macOS)",
    "type": "bool",
    "default": false
   },
   {
    "key": "video.webcam",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Virtual camera",
    "type": "bool",
    "default": false,
@@ -9102,7 +9110,7 @@
   },
   {
    "key": "video.overlay",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Over the desktop (Windows)",
    "type": "bool",
    "default": false,
@@ -9110,7 +9118,7 @@
   },
   {
    "key": "video.overlayScreen",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Overlay: screen",
    "type": "select",
    "options": [
@@ -9139,7 +9147,7 @@
   },
   {
    "key": "video.overlayOpacity",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Overlay: strength",
    "type": "range",
    "min": 0.05,
@@ -9149,7 +9157,7 @@
   },
   {
    "key": "video.name",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Source name",
    "type": "text",
    "max": 63,
@@ -9158,7 +9166,7 @@
   },
   {
    "key": "video.size",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Picture size",
    "type": "select",
    "options": [
@@ -9184,7 +9192,7 @@
   },
   {
    "key": "video.fps",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Frames per second",
    "type": "select",
    "options": [
@@ -9209,7 +9217,7 @@
   },
   {
    "key": "video.region",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Part to share",
    "type": "select",
    "options": [
@@ -9291,7 +9299,7 @@
   },
   {
    "key": "video.alpha",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Make black transparent",
    "type": "bool",
    "default": false,
@@ -9299,7 +9307,7 @@
   },
   {
    "key": "video.tallyHost",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Send tally to (IP address)",
    "type": "text",
    "max": 120,
@@ -9308,7 +9316,7 @@
   },
   {
    "key": "video.tallyPort",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Tally port",
    "type": "number",
    "min": 1,
@@ -9317,7 +9325,7 @@
   },
   {
    "key": "video.tallyAddress",
-   "section": "Video sharing (NDI, Spout, Syphon)",
+   "section": "Video sharing (NDI, OMT, Spout, Syphon)",
    "label": "Tally display number",
    "type": "number",
    "min": 0,

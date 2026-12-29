@@ -1,9 +1,10 @@
-// Spout (Windows) and Syphon (macOS) input through the launcher (share_in.py).
-// Picker values are "spout:<sender>" or "syphon:<server>"; frames arrive as raw
-// RGBA exactly like NDI input, so camera layers treat them as live video.
-import { openFrameStream } from './ndi-input.js';
+// Spout (Windows) and Syphon (macOS) input through the launcher (share_in.py), and
+// OMT from the network (omt_link.py). Picker values are "spout:<sender>",
+// "syphon:<server>" or "omt:<source>"; frames arrive exactly like NDI input (OMT also
+// as YUV), so camera layers treat them as live video.
+import { drawsYuv, openFrameStream } from './ndi-input.js';
 
-export const SHARE_KINDS = { spout: 'Spout', syphon: 'Syphon' };
+export const SHARE_KINDS = { spout: 'Spout', syphon: 'Syphon', omt: 'OMT' };
 
 export function shareChoice(kind, name) {
   return kind + ':' + name;
@@ -27,14 +28,15 @@ export function shareLabel(choice) {
   return parsed ? SHARE_KINDS[parsed.kind] + ': ' + parsed.name : '';
 }
 
-export function shareFrameUrl(kind, name, after = 0) {
+export function shareFrameUrl(kind, name, after = 0, yuv = false) {
   return (
     '/api/share-in/frame?kind=' +
     encodeURIComponent(kind) +
     '&source=' +
     encodeURIComponent(name) +
     '&after=' +
-    Math.max(0, after | 0)
+    Math.max(0, after | 0) +
+    (yuv ? '&yuv=1' : '')
   );
 }
 
@@ -59,10 +61,11 @@ export async function listShareSources(fetcher = globalThis.fetch) {
 
 export function openShareStream(choice, options) {
   const parsed = parseShareChoice(choice);
-  if (!parsed) throw new Error('Choose a Spout or Syphon sender.');
+  if (!parsed) throw new Error('Choose a Spout, Syphon or OMT sender.');
   const { kind, name } = parsed;
+  const yuv = kind === 'omt' && drawsYuv(options?.doc);
   return openFrameStream(
-    (after) => shareFrameUrl(kind, name, after),
+    (after) => shareFrameUrl(kind, name, after, yuv),
     'the ' + SHARE_KINDS[kind] + ' sender ' + name,
     options,
   );

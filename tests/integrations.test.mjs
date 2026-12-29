@@ -80,7 +80,7 @@ test('bridge configuration for tempo followers and video sharing', () => {
   assert.deepEqual(bridgeConfig({ ...base, 'tempo.source': 'djlink', 'tempo.djPlayer': '3' }).sync, { mode: 'djlink', player: 3, titles: false, clock: 'off' });
   assert.equal(bridgeConfig({ ...base, 'tempo.source': 'link' }).sync.mode, 'link');
   assert.deepEqual(bridgeConfig({ ...base, 'tempo.source': 'tcnet', 'tempo.tcnetClock': 'layer' }).sync, { mode: 'tcnet', player: 0, titles: false, clock: 'layer' });
-  assert.deepEqual(bridgeConfig(base).video, { ndi: false, spout: true, syphon: false, webcam: false, overlay: false, overlayScreen: undefined, overlayOpacity: undefined, name: 'Main' });
+  assert.deepEqual(bridgeConfig(base).video, { ndi: false, omt: false, alpha: false, spout: true, syphon: false, webcam: false, overlay: false, overlayScreen: undefined, overlayOpacity: undefined, name: 'Main' });
 });
 
 test('video sharing size follows the program shape', () => {

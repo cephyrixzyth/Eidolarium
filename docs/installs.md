@@ -167,4 +167,4 @@ The `companion/` folder is a Companion module with actions, button colours and v
 
 **Settings › Interface › Keep a copy for offline use** keeps the studio's files in this browser, so it opens when the server can't be reached. Chrome and Edge can also install the studio as an app from the address bar.
 
-`launch.py --ndi-discovery 10.0.0.5` uses an NDI discovery server, for venue networks where NDI devices can't find each other. Your other NDI settings are kept.
+`launch.py --ndi-discovery 10.0.0.5` uses an NDI discovery server, for venue networks where NDI devices can't find each other. Your other NDI settings are kept. `launch.py --omt-discovery 10.0.0.5:6399` does the same for OMT.

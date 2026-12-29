@@ -121,16 +121,18 @@ def copy_planes(data, width, height, stride):
 
 def copy_audio(audio):
     """Return tightly packed float32 planes for the first stereo pair, or mono."""
-    size = audio.no_samples * ctypes.sizeof(ctypes.c_float)
-    stride = audio.channel_stride_in_bytes or size
-    channels = min(audio.no_channels, 2)
-    if (not audio.p_data or channels < 1 or not 8000 <= audio.sample_rate <= 192000
-            or not 0 < audio.no_samples <= audio.sample_rate // 2
+    return copy_sound(audio.p_data, audio.sample_rate, audio.no_channels, audio.no_samples, audio.channel_stride_in_bytes)
+
+
+def copy_sound(data, rate, channels, samples, stride=0):
+    size = samples * ctypes.sizeof(ctypes.c_float)
+    stride = stride or size
+    channels = min(channels, 2)
+    if (not data or channels < 1 or not 8000 <= rate <= 192000 or not 0 < samples <= rate // 2
             or not size <= stride <= 1024 * 1024):
         return None
-    base = ctypes.cast(audio.p_data, ctypes.c_void_p).value
-    pcm = b"".join(ctypes.string_at(base + channel * stride, size) for channel in range(channels))
-    return audio.sample_rate, channels, pcm
+    base = ctypes.cast(data, ctypes.c_void_p).value
+    return rate, channels, b"".join(ctypes.string_at(base + channel * stride, size) for channel in range(channels))
 
 
 class NdiInput:
@@ -161,11 +163,37 @@ class NdiInput:
                 return False
             if self.lib is None and not self.error:
                 self.lib, self.error = self.loader()
-                if self.lib is not None and not self.lib.NDIlib_initialize():
-                    self.lib, self.error = None, "This processor cannot run NDI."
-                if self.audio and self.lib is not None and not hasattr(self.lib, "NDIlib_recv_free_audio_v2"):
-                    self.lib, self.error = None, "This NDI runtime does not support audio input."
+                if self.lib is not None:
+                    self.error = self._refused(self.lib)
+                    if self.error:
+                        self.lib = None
             return self.lib is not None
+
+    # What differs between NDI and other senders (omt_link.py): starting the library,
+    # listing sources, and one receiver's life.
+
+    label = "NDI"
+
+    def _refused(self, lib):
+        if not lib.NDIlib_initialize():
+            return "This processor cannot run NDI."
+        if self.audio and not hasattr(lib, "NDIlib_recv_free_audio_v2"):
+            return "This NDI runtime does not support audio input."
+        return ""
+
+    def _connect(self, lib, source, preview, compact):
+        bandwidth = NDI_BANDWIDTH_AUDIO_ONLY if self.audio else NDI_BANDWIDTH_LOWEST if preview else NDI_BANDWIDTH_HIGHEST
+        return lib.NDIlib_recv_create_v3(ctypes.byref(NdiRecvCreate(
+            NdiSource(source.encode("utf-8"), None), NDI_COLOR_UYVY_RGBA if compact else NDI_COLOR_RGBX_RGBA,
+            bandwidth, False, b"Eidolarium")))
+
+    def _disconnect(self, lib, recv):
+        lib.NDIlib_recv_destroy(recv)
+
+    def _tell(self, lib, recv, on_air):
+        set_tally = getattr(lib, "NDIlib_recv_set_tally", None)
+        if set_tally:
+            set_tally(recv, ctypes.byref(NdiTally(on_air, False)))
 
     def sources(self):
         if not self.available():
@@ -276,7 +304,6 @@ class NdiInput:
     def _loop(self):
         lib, recv, watching = self.lib, None, None
         told = None
-        set_tally = None if self.audio else getattr(lib, "NDIlib_recv_set_tally", None)
         try:
             while not self.closed:
                 with self.lock:
@@ -285,26 +312,20 @@ class NdiInput:
                     want = (self.source, self.preview, self.compact())
                 if want != watching:
                     if recv:
-                        lib.NDIlib_recv_destroy(recv)
-                    bandwidth = NDI_BANDWIDTH_LOWEST if want[1] else NDI_BANDWIDTH_HIGHEST
-                    if self.audio:
-                        bandwidth = NDI_BANDWIDTH_AUDIO_ONLY
-                    create = NdiRecvCreate(NdiSource(want[0].encode("utf-8"), None),
-                                           NDI_COLOR_UYVY_RGBA if want[2] else NDI_COLOR_RGBX_RGBA,
-                                           bandwidth, False, b"Eidolarium")
-                    recv = lib.NDIlib_recv_create_v3(ctypes.byref(create))
+                        self._disconnect(lib, recv)
+                    recv = self._connect(lib, *want)
                     watching, told = want, None
                     if not recv:
-                        self.error = "NDI could not receive " + want[0] + "."
+                        self.error = self.label + " could not receive " + want[0] + "."
                         with self.lock:
                             self.lock.wait_for(lambda: self.closed or want[:2] != (self.source, self.preview), 1)
                         watching = None
                         continue
                     self.error = ""
                 on_air = self.on_air and not want[1]
-                if set_tally and on_air != told:
+                if not self.audio and on_air != told:
                     told = on_air
-                    set_tally(recv, ctypes.byref(NdiTally(on_air, False)))
+                    self._tell(lib, recv, on_air)
                 frame = self._capture(lib, recv)
                 if frame is None:
                     continue
@@ -315,7 +336,7 @@ class NdiInput:
                         self.lock.notify_all()
         finally:
             if recv:
-                lib.NDIlib_recv_destroy(recv)
+                self._disconnect(lib, recv)
             with self.lock:
                 self.thread = None
                 self.frames.clear()

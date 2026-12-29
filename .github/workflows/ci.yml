@@ -131,6 +131,13 @@ jobs:
           EIDOLARIUM_NDI_LIBRARY="$RUNNER_TEMP/libfakendi.so" python launch.py --no-browser --port 4864 > ndi-launcher.log 2>&1 &
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:4864/ -o /dev/null
           EIDOLARIUM_URL=http://127.0.0.1:4864/ node tests/ndi-audio-smoke.cjs
+      - name: Verify OMT video and audio with the fake library
+        if: matrix.part == 1
+        run: |
+          gcc -shared -fPIC -o "$RUNNER_TEMP/libfakeomt.so" tests/fixtures/fake-omt.c
+          EIDOLARIUM_OMT_LIBRARY="$RUNNER_TEMP/libfakeomt.so" python launch.py --no-browser --port 4867 --omt-discovery 127.0.0.1:6399 > omt-launcher.log 2>&1 &
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:4867/ -o /dev/null
+          EIDOLARIUM_URL=http://127.0.0.1:4867/ node tests/omt-smoke.cjs
       - name: Verify LAN bridge mode with sign-in
         if: matrix.part == 1
         env:
@@ -146,4 +153,5 @@ jobs:
         run: |
           cat launcher.log
           if [[ -f ndi-launcher.log ]]; then cat ndi-launcher.log; fi
+          if [[ -f omt-launcher.log ]]; then cat omt-launcher.log; fi
           if [[ -f lan-launcher.log ]]; then cat lan-launcher.log; fi
