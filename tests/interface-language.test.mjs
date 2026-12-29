@@ -26,6 +26,7 @@ test('Every language has all the words, with their numbers', () => {
     for (const [from, to] of Object.entries(words)) {
       assert.ok(to.trim(), code + ': ' + from);
       assert.equal(numbers(to), numbers(from), code + ': ' + from);
+      assert.equal(to.includes('{}'), from.includes('{}'), code + ': ' + from);
     }
   }
   for (const code of ['es-MX', 'fr-CA', 'de-CH', 'pt-BR', 'en-GB'])
@@ -63,6 +64,12 @@ test('A country has its own words, and the rest from its language', () => {
   assert.equal(gb('Watercolors, centered'), 'Watercolours, centred');
   assert.equal(gb('Gray–Scott'), 'Gray–Scott');
   assert.equal(gb('Show 3 layers'), 'Show 3 layers');
+});
+test('A text around a known name is known too', () => {
+  const de = finder('de');
+  assert.equal(de('Reset Interface to its default'), 'Oberfläche auf Standard zurücksetzen');
+  assert.equal(de('Reset Tidal Knot to its default'), null);
+  assert.equal(finder('es-MX')('Open the manual at Settings'), 'Abrir el manual en Configuración');
 });
 test('Rules look at whole words and keep capitals', () => {
   const r = createRules([['cat', 'dog'], ['tall*', 'long*']]);

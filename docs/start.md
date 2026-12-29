@@ -62,13 +62,29 @@ A new studio shows five steps above the Live stage: pick what it listens to, ope
 
 ## The studio in your language
 
-*Settings › Interface › Language of the studio* changes the menus, headings and usual buttons to German, Dutch, French, Spanish or Portuguese. What is not in that list stays English.
+*Settings › Interface › Language of the studio* changes the words, dates and numbers of the studio on this computer. Eleven languages come with Eidolarium, and six of them in two versions:
 
-**Translate the rest with the browser** fills it in, with the translator that recent versions of Chrome and Edge have built in. The text stays on this computer. If the browser has to fetch the language first, press **Get the language** under *Words in your language*. Twenty more languages work this way alone. Names of looks, cues, songs and people are left as they are.
+| Language | Versions |
+| --- | --- |
+| English | United States, United Kingdom |
+| Spanish | Spain, Mexico |
+| French | France, Canada |
+| German | Germany, Switzerland |
+| Portuguese | Portugal, Brazil |
+| Chinese | Simplified, Traditional |
+| Italian, Dutch, Polish, Japanese, Korean | |
+
+The menus, headings, usual buttons, the sign-in page and the page for guests are translated. Most explanations and the less common labels are still in English.
+
+**Translate the rest with the browser** fills those in, with the translator that recent versions of Chrome and Edge have built in. The text stays on this computer. If the browser has to fetch the language first, press **Get the language** under *Words in your language*. Fourteen more languages work this way alone. Names of looks, cues, songs and people are left as they are.
+
+**Language for everyone**, further down in Settings, is what the studio, the sign-in page and the phone pages start in. With sign-in on, an administrator chooses it for the whole server. Without, whoever sits at the studio's own computer does. *The language of each browser* follows what each person's browser asks for. Somebody's own choice under *Interface* always comes first. To set it before anybody opens the studio, start it with `--language es-MX`, or set `EIDOLARIUM_LANGUAGE`.
 
 **Words in your language**, further down in Settings, saves all words of the page to a file. Correct them, or fill in the empty ones, and open the file again. Your words come before all others, and you can give the file to somebody else.
 
-The phone remote and the page for guests follow the language of the phone by themselves, in the same five languages. This guide is in English.
+The phone remote and the page for guests follow the language of the phone by themselves, and use the language for everyone when Eidolarium does not have it. This guide is in English.
+
+The words are in the `words` folder, one file for each language. A version such as `es-MX.json` only holds what differs from its language: `rules` replace a word everywhere, and `words` replace a whole text.
 
 ## Help while you work
 

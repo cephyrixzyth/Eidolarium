@@ -167,7 +167,22 @@ export function createFinder(list, own = [], base = null) {
       return more === null ? null : rules(more);
     };
   }
-  return (raw) => mine(raw) ?? find(raw);
+  // "Reset {} to its default" is every such text whose {} is known too.
+  const shapes = [...new Set(list.flatMap((file) => Object.keys(file.words || {})))]
+    .filter((k) => k.includes('{}'))
+    .map((key) => ({ key, start: key.slice(0, key.indexOf('{}')), end: key.slice(key.indexOf('{}') + 2) }));
+  const known = (raw) => mine(raw) ?? find(raw);
+  return (raw) => {
+    const found = known(raw);
+    if (found !== null || !shapes.length) return found;
+    const text = raw.replace(/\s+/g, ' ').trim();
+    for (const { key, start, end } of shapes) {
+      if (text.length <= start.length + end.length || !text.startsWith(start) || !text.endsWith(end)) continue;
+      const inner = known(text.slice(start.length, text.length - end.length));
+      if (inner !== null) return known(key).replace('{}', () => inner);
+    }
+    return null;
+  };
 }
 const readBook = (key) => {
   try {

@@ -86,6 +86,12 @@
   "That did not work. Try again.": "Não funcionou. Tente de novo.",
   "Where are you?": "Onde você está?",
   "Too many people joined from this network address.": "Muitas pessoas participam a partir deste endereço de rede.",
-  "Enter the PIN shown in Eidolarium under Settings › Connection status.": "Digite o PIN mostrado no Eidolarium em Configurações › Estado da conexão."
+  "Enter the PIN shown in Eidolarium under Settings › Connection status.": "Digite o PIN mostrado no Eidolarium em Configurações › Estado da conexão.",
+  "Sign in": "Entrar",
+  "Sign out": "Sair",
+  "Sign in to open the studio and your saved shows.": "Entre para abrir o estúdio e seus espetáculos salvos.",
+  "Choose a name and a password of at least 8 characters. An administrator lets you in after that.": "Escolha um nome e uma senha com pelo menos 8 caracteres. Depois, um administrador libera seu acesso.",
+  "Your account is made. You can sign in as soon as an administrator has let you in.": "Sua conta foi criada. Você poderá entrar assim que um administrador liberar seu acesso.",
+  "Slow down": "Desacelerar"
  }
 }

@@ -49,6 +49,7 @@ Sign-in is off by default. Turn it on when several people use one server, or whe
 | `EIDOLARIUM_ACCOUNTS=on` | Ask everyone to sign in, and keep each person's shows on the server. |
 | `EIDOLARIUM_ADMIN_USER` and `EIDOLARIUM_ADMIN_PASSWORD` | Create the first administrator at startup, when nobody has an account yet. Ignored after that, so you can remove them once you have signed in. |
 | `EIDOLARIUM_SIGNUP` | Whether people can make their own account on the sign-in page. `off` (the default), `approve` (an administrator lets each one in) or `on`. See below. |
+| `EIDOLARIUM_LANGUAGE` | The language for everyone until an administrator chooses one in Settings, such as `es-MX` or `de`. `auto` follows each browser. The default is American English. |
 | `EIDOLARIUM_TRUSTED_PROXIES` | Behind a reverse proxy: its address or network as the container sees it, for example `172.17.0.1` or `172.16.0.0/12` (comma separated for several). See below. |
 
 Accounts and saved shows are kept in `/config/accounts.db`, and video clips in `/config/clips`, so map `/config` to a host folder (see above) or they are lost when the container is updated. Back them up with your appdata.
