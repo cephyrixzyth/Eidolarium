@@ -1,3 +1,4 @@
+import { WORD_MOVES } from './word-moves.js';
 import { OUT_RATES } from './timecode-out.js';
 import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
@@ -262,6 +263,10 @@ export const SECTIONS = [
       { key: 'text.align', label: 'Alignment', type: 'select', default: 'center',
         options: [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']] },
       { key: 'text.box', label: 'Dark band behind text', type: 'bool', default: false },
+      { key: 'text.moves', label: 'Words move', type: 'select', default: 'none', options: WORD_MOVES,
+        help: 'Each word arrives as it is sung when Light up word by word is on, and on the beat otherwise.' },
+      { key: 'text.movesAmount', label: 'How far they move', type: 'range', min: 0.1, max: 2, step: 0.05, default: 1, unit: '×' },
+      { key: 'text.accent', label: 'Colour of the newest word', type: 'color', default: '#ffd54f' },
       { key: 'text.fade', label: 'Fade in and out', type: 'number', unit: 's', min: 0, max: 5, step: 0.1, default: 0.3 },
     ],
   },
