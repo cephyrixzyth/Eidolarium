@@ -80,6 +80,7 @@ export function isfOf(source) {
   if (chained.text !== source) Object.assign(chained, { isf: chainToIsf(source), text: source });
   return chained.isf;
 }
+const speedName = (i) => i.NAME + 'Time';
 function schema(text) {
   const source = isfOf(text);
   if (typeof source !== 'string' || source.length > 128000)
@@ -128,6 +129,13 @@ function schema(text) {
       throw new Error('Unsupported shader input type ' + i?.TYPE + '.');
     addName(i.NAME);
   }
+  // A float marked SPEED also gives the shader its distance travelled, as <name>Time.
+  for (const i of inputs)
+    if (i.SPEED) {
+      if (i.TYPE !== 'float') throw new Error('Only a float input can be a SPEED.');
+      addName(speedName(i));
+    }
+  if (inputs.some((i) => i.SPLIT && i.TYPE !== 'long')) throw new Error('Only a long input can be a SPLIT.');
   for (let k = 0; k < passes.length; k++) {
     const p = passes[k];
     if (
@@ -152,15 +160,28 @@ function schema(text) {
 // The WebGL 2 shaders for a checked ISF source.
 const vertex =
   '#version 300 es\nin vec2 pos;out vec2 isf_FragNormCoord;void main(){isf_FragNormCoord=(pos+1.)*.5;gl_Position=vec4(pos,0.,1.);}';
-function fragmentText(next) {
+// A long input marked SPLIT is compiled in, one program for each value in use.
+// Direct3D's compiler (Chrome and Edge on Windows) needs far more than four times as
+// long for four pictures in one program as for one of them.
+const picked = (next, values, anim = {}) =>
+  next.inputs
+    .filter((i) => i.SPLIT)
+    .map((i) => '\n#define ' + i.NAME + ' (' + Math.round(Number(anim[i.NAME] ?? values?.[i.NAME] ?? i.DEFAULT ?? 0)) + ')')
+    .join('');
+// alone: the page runs without the studio, so distance is speed times time.
+function fragmentText(next, picks = '', alone = false) {
   const uniforms = [
     ...next.inputs.map((i) => 'uniform ' + types[i.TYPE] + ' ' + i.NAME + ';'),
+    ...next.inputs
+      .filter((i) => i.SPEED)
+      .map((i) => (alone ? '#define ' + speedName(i) + ' (TIME*' + i.NAME + ')' : 'uniform float ' + speedName(i) + ';')),
     ...next.passes.filter((p) => p.TARGET).map((p) => 'uniform sampler2D ' + p.TARGET + ';'),
   ].join('\n');
   return (
     '#version 300 es\nprecision highp float;precision highp int;in vec2 isf_FragNormCoord;out vec4 outColor;uniform vec2 RENDERSIZE;uniform float TIME,TIMEDELTA;uniform int FRAMEINDEX,PASSINDEX;uniform vec4 DATE,eidolariumAudio,eidolariumControls,eidolariumBeat;uniform sampler2D eidolariumSpectrum,eidolariumSpectrumHistory,eidolariumBlack;\n#define gl_FragColor outColor\n#define IMG_NORM_PIXEL(s,p) texture(s,p)\n#define IMG_THIS_NORM_PIXEL(s) texture(s,isf_FragNormCoord)\n#define IMG_PIXEL(s,p) texture(s,(p)/vec2(textureSize(s,0)))\n#define IMG_SIZE(s) vec2(textureSize(s,0))\n' +
     OLD_SHADER_DEFINES +
     uniforms +
+    picks +
     '\n#line ' + next.line + '\n' +
     next.body
   );
@@ -233,6 +254,8 @@ function player(canvas, s, prepared, options = {}) {
   let inputs,
     passes,
     program,
+    current,
+    coming = null,
     fresh = null,
     buffer,
     framebuffer,
@@ -245,22 +268,11 @@ function player(canvas, s, prepared, options = {}) {
   function dispose() {
     sharpness?.dispose();
     for (const t of textures) gl.deleteTexture(t);
-    if (fresh) gl.deleteProgram(fresh.program);
+    forget(fresh);
     gl.deleteBuffer(buffer);
     gl.deleteFramebuffer(framebuffer);
-    gl.deleteProgram(program);
+    forget(current);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-  }
-  function shader(type, src) {
-    const sh = gl.createShader(type);
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      const problem = String(gl.getShaderInfoLog(sh)).slice(0, 900);
-      gl.deleteShader(sh);
-      throw new Error(problem);
-    }
-    return sh;
   }
   // FLOAT passes keep values outside 0..1 (simulations, Shadertoy buffers) where
   // the GPU can render to half floats, and fall back to RGBA8 elsewhere.
@@ -278,25 +290,71 @@ function player(canvas, s, prepared, options = {}) {
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     return t;
   }
-  function build(source) {
-    const next = schema(source);
-    const frag = fragmentText(next);
-    const made = gl.createProgram();
-    let vs, fs;
-    try {
-      gl.attachShader(made, (vs = shader(gl.VERTEX_SHADER, vertex)));
-      gl.attachShader(made, (fs = shader(gl.FRAGMENT_SHADER, frag)));
-      gl.bindAttribLocation(made, 0, 'pos');
-      gl.linkProgram(made);
-      if (!gl.getProgramParameter(made, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(made));
-    } catch (e) {
-      gl.deleteProgram(made);
-      throw e;
-    } finally {
-      if (vs) gl.deleteShader(vs);
-      if (fs) gl.deleteShader(fs);
+  function build(source, start) {
+    const next = schema(source),
+      picks = picked(next, start);
+    return { ...next, picks, programs: new Map([[picks, finish(begin(next, picks))]]), source };
+  }
+  function forget(made) {
+    if (coming && made && made === current) {
+      for (const sh of coming.shaders) gl.deleteShader(sh);
+      gl.deleteProgram(coming.program);
+      coming = null;
     }
-    return { ...next, program: made, source };
+    made?.programs.forEach((p) => gl.deleteProgram(p));
+  }
+  // Compiling and linking are only asked for here. finish() waits for the answer.
+  function begin(next, picks) {
+    const made = { picks, program: gl.createProgram(), shaders: [] };
+    for (const [type, src] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragmentText(next, picks)],
+    ]) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      gl.attachShader(made.program, sh);
+      made.shaders.push(sh);
+    }
+    gl.bindAttribLocation(made.program, 0, 'pos');
+    gl.linkProgram(made.program);
+    return made;
+  }
+  function finish(made) {
+    let problem = '';
+    if (!gl.getProgramParameter(made.program, gl.LINK_STATUS)) {
+      const bad = made.shaders.find((sh) => !gl.getShaderParameter(sh, gl.COMPILE_STATUS));
+      problem = String(bad ? gl.getShaderInfoLog(bad) : gl.getProgramInfoLog(made.program)).slice(0, 900) || 'This shader does not compile.';
+    }
+    for (const sh of made.shaders) gl.deleteShader(sh);
+    if (!problem) return made.program;
+    gl.deleteProgram(made.program);
+    throw new Error(problem);
+  }
+  // Another value of a SPLIT input needs another program. Live, the picture before it
+  // stays and keeps moving until the new one is ready; an export waits for it.
+  const parallel = options.offline ? null : gl.getExtension('KHR_parallel_shader_compile');
+  function pick(picks) {
+    if (coming && (!parallel || gl.getProgramParameter(coming.program, parallel.COMPLETION_STATUS_KHR))) {
+      const { picks: name } = coming;
+      let made = program;
+      try {
+        made = finish(coming);
+      } catch {}
+      coming = null;
+      current.programs.set(name, made);
+    }
+    if (picks === current.picks) return;
+    if (!current.programs.has(picks)) {
+      if (parallel) {
+        coming ??= begin(current, picks);
+        return;
+      }
+      current.programs.set(picks, finish(begin(current, picks)));
+    }
+    current.picks = picks;
+    program = current.programs.get(picks);
+    locations.clear();
   }
   // Puts a compiled shader to work. Buffers and input textures of the same name
   // are kept, so feedback, time and simulations carry on through an edit.
@@ -325,13 +383,17 @@ function player(canvas, s, prepared, options = {}) {
         sources.delete(name);
       }
     for (const name of images) if (!sources.has(name)) sources.set(name, texture(1, 1));
-    if (program) gl.deleteProgram(program);
-    ({ inputs, passes, program } = next);
+    forget(current);
+    current = next;
+    ({ inputs, passes } = next);
+    program = next.programs.get(next.picks);
     locations.clear();
   }
   const locations = new Map();
+  // How far each SPEED input has travelled. Turning the speed changes the pace, never the place.
+  const travelled = new Map();
   try {
-    use(build(s.source));
+    use(build(s.source, s.values));
     buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -362,7 +424,7 @@ function player(canvas, s, prepared, options = {}) {
     const wanted = view ? view.applied : s.source;
     if (wanted !== shown && wanted !== refused) {
       try {
-        use(build(wanted));
+        use(build(wanted, keptValues(wanted, s)));
         shown = wanted;
         refused = values = null;
       } catch {
@@ -393,9 +455,9 @@ function player(canvas, s, prepared, options = {}) {
     // A changed source is compiled here; one that fails throws and leaves the
     // running shader as it was.
     canSetSettings(next) {
-      if (fresh) gl.deleteProgram(fresh.program);
+      forget(fresh);
       fresh = null;
-      if (next.source !== s.source) fresh = build(next.source);
+      if (next.source !== s.source) fresh = build(next.source, next.values);
       return true;
     },
     setSettings(next) {
@@ -412,12 +474,16 @@ function player(canvas, s, prepared, options = {}) {
     },
     render(time, c, a, anim = {}, environment = {}) {
       follow(time);
+      pick(picked(current, values, anim));
       const timed = clock && passes.length === 1;
       if (timed) sharpen();
       const dt = lastTime === null ? 0 : Math.max(0, time - lastTime),
         rewind = lastTime !== null && time < lastTime;
       lastTime = time;
-      if (rewind) frame = 0;
+      if (rewind) {
+        frame = 0;
+        travelled.clear();
+      }
       for (const tgt of targets.values()) if (rewind || !tgt.persistent) clearTarget(tgt.read);
       gl.useProgram(program);
       gl.viewport(0, 0, w, h);
@@ -472,6 +538,11 @@ function player(canvas, s, prepared, options = {}) {
         else if (i.TYPE === 'point2D') gl.uniform2fv(loc, v);
         else if (i.TYPE === 'bool' || i.TYPE === 'long') gl.uniform1i(loc, Number(v));
         else gl.uniform1f(loc, v);
+        if (i.SPEED) {
+          const at = travelled.has(i.NAME) ? travelled.get(i.NAME) + v * dt : v * time;
+          travelled.set(i.NAME, at);
+          gl.uniform1f(u(speedName(i)), at);
+        }
       }
       // Log-frequency spectrum (64 x 1) and its last 64 frames (64 x 64, newest
       // row at the bottom, y = 0), bound only when the shader reads them.
@@ -546,7 +617,7 @@ export function webPage(settings, name) {
   return shaderPage({
     name,
     vertex,
-    fragment: fragmentText(parts),
+    fragment: fragmentText(parts, picked(parts, checked.values), true),
     passes: parts.passes,
     values: parts.inputs.filter((i) => types[i.TYPE] !== 'sampler2D').map((i) => ({ name: i.NAME, type: i.TYPE, value: checked.values[i.NAME] })),
     textures: [
