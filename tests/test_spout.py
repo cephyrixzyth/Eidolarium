@@ -78,6 +78,23 @@ class SpoutTest(unittest.TestCase):
         sender.close()
         self.assertNotIn(sender.name, spout.sender_names(kernel))
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_a_sender_with_blue_first(self):
+        """As most other programs send: the picture is drawn over into red first."""
+        try:
+            sender = spout.Sender("Eidolarium blue")
+        except OSError as exc:
+            self.skipTest("no graphics: %s" % exc)
+        self.addCleanup(sender.close)
+        sender.form = 87
+        sender.send(bytes((10, 90, 200, 255)) * (64 * 32), 64, 32)
+        receiver = spout.Receiver(sender.name)
+        self.addCleanup(receiver.close)
+        end, got = time.monotonic() + 3, None
+        while time.monotonic() < end and got is None:
+            got = receiver.receive()
+        self.assertEqual(got[:3], (64, 32, bytes((200, 90, 10, 255)) * (64 * 32)))
+
 
 if __name__ == "__main__":
     unittest.main()

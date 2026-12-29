@@ -1,5 +1,6 @@
 """Calls Windows components (COM) with ctypes alone, for computer sound and Spout."""
 import ctypes
+import functools
 import uuid
 
 FUNCTION = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)
@@ -12,6 +13,7 @@ class ComError(OSError):
         super().__init__("Windows answered 0x%08X" % self.code)
 
 
+@functools.cache  # Callers pass on its address alone, so it has to stay alive.
 def guid(text):
     return (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(text).bytes_le)
 

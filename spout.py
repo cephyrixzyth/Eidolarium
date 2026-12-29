@@ -18,7 +18,7 @@ P, U32, SIZE = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_size_t
 WAIT_MS = 67  # about four pictures; Spout itself waits this long
 # Draws a texture of any format into one that is read as RGBA.
 SHADER = b"""Texture2D picture : register(t0);
-float4 corner(uint i : SV_VertexID) : SV_Position { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1); }
+float4 corner(uint i : SV_VertexID) : SV_Position { return float4(i == 2 ? 3 : -1, i == 1 ? 3 : -1, 0, 1); }
 float4 color(float4 at : SV_Position) : SV_Target { return saturate(picture.Load(int3(at.xy, 0))); }
 """
 
@@ -49,7 +49,7 @@ def read_info(raw):
 
 
 def write_info(handle, width, height, form):
-    about = sys.executable[:127].encode("utf-16-le").ljust(256, b"\0")[:256]
+    about = name_bytes(sys.executable).ljust(256, b"\0")
     return struct.pack("<iIIII", ctypes.c_int32(handle).value, width, height, form, 0) + about + struct.pack("<I", 0)
 
 
@@ -211,6 +211,8 @@ class Graphics:
 class Sender:
     """One picture shared under a name. Use it on one thread."""
 
+    form = RGBA8
+
     def __init__(self, name):
         self.kernel, self.parts = Kernel(), []
         self.memory = self.graphics = self.surface = self.count = self.access = None
@@ -257,13 +259,13 @@ class Sender:
             self.surface.release()
             self.surface, self.size = None, (0, 0)
         # To be drawn from and into, and open to other programs.
-        self.surface = self.graphics.texture(width, height, RGBA8, bind=0x8 | 0x20, misc=0x2)
+        self.surface = self.graphics.texture(width, height, self.form, bind=0x8 | 0x20, misc=0x2)
         resource, handle = self.surface.ask(I_RESOURCE), P()
         try:
             resource.call(8, (P,), ctypes.addressof(handle))
         finally:
             resource.release()
-        info = write_info(handle.value or 0, width, height, RGBA8)
+        info = write_info(handle.value or 0, width, height, self.form)
         fresh = not self.memory
         if fresh:
             self.memory = self.keep(Memory(self.kernel, self.name, INFO_SIZE))
