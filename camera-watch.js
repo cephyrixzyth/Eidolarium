@@ -21,6 +21,15 @@ export const SEES = [
   ['handX', 'Hand, left to right', 0, 1],
   ['handY', 'Hand, bottom to top', 0, 1],
   ['pinch', 'Thumb and finger apart', 0, 1],
+  ['lookX', 'Eyes, left to right', 0.2, 0.8],
+  ['lookY', 'Eyes, down to up', 0.3, 0.7],
+  ['shut', 'Eyes shut', 0, 1],
+  ['headX', 'Head turned, left to right', 0.1, 0.9],
+  ['headY', 'Head, down to up', 0.2, 0.8],
+  ['headTilt', 'Head tilted to the side', 0.2, 0.8],
+  ['mouth', 'Mouth open', 0, 0.7],
+  ['smile', 'Smile', 0, 1],
+  ['brows', 'Eyebrows up', 0, 1],
   ['things', 'Number of things', 0, 5],
   ['qr', 'QR code', 0, 1],
   ['text', 'Printed text', 0, 1],
@@ -40,6 +49,8 @@ const W = 80,
   H = 45;
 export const usesZone = (see) => ['movement', 'cover', 'text'].includes(see);
 export const usesHands = (see) => ['sign', 'hands', 'handX', 'handY', 'pinch'].includes(see);
+
+export const usesFace = (see) => ['lookX', 'lookY', 'shut', 'headX', 'headY', 'headTilt', 'mouth', 'smile', 'brows'].includes(see);
 
 /** Which cells differ from the background, which learns slowly what stays. */
 export function createScene(learn = 0.02) {
@@ -94,12 +105,38 @@ export function handMeasures(hands) {
   return { hands: hands.length, sign: hands.map((x) => x.sign).find(Boolean) || '', handX: (p[0].x + p[9].x) / 2, handY: 1 - (p[0].y + p[9].y) / 2, pinch: Math.min(1, Math.hypot(p[4].x - p[8].x, p[4].y - p[8].y) / palm / 1.4) };
 }
 
+/** The measures of the first face MediaPipe found, or null. Left and right are as in the picture. */
+export function faceMeasures(faces) {
+  const face = faces?.[0];
+  if (!face) return null;
+  const s = (name) => face.shapes?.[name] || 0,
+    m = face.matrix || [],
+    share = (v) => Math.min(1, Math.max(0, v));
+  const mean = (name) => (s(name + 'Left') + s(name + 'Right')) / 2;
+  const out = {
+    // The person's left eye looks outwards to the right of the picture.
+    lookX: share(0.5 + (s('eyeLookOutLeft') + s('eyeLookInRight') - s('eyeLookInLeft') - s('eyeLookOutRight')) / 4),
+    lookY: share(0.5 + (mean('eyeLookUp') - mean('eyeLookDown')) / 2),
+    shut: mean('eyeBlink'),
+    mouth: s('jawOpen'),
+    smile: mean('mouthSmile'),
+    brows: s('browInnerUp'),
+  };
+  // The third column of the head's matrix is where the nose points, the second is up.
+  if (m.length === 16) {
+    const angle = (v) => share(0.5 + Math.asin(Math.min(1, Math.max(-1, v))) / (Math.PI / 2));
+    Object.assign(out, { headX: angle(m[8]), headY: angle(m[9]), headTilt: angle(m[4]) });
+  }
+  return out;
+}
+
 /** Watches the camera for the sources that need it; read(source) gives its value, undefined until there is one. */
 export function createCameraWatch({ camera = keepCamera, textReader = createTextReader } = {}) {
   let release = null,
     video = null,
     hands = null,
     things = null,
+    face = null,
     reader = null,
     small = null,
     large = null,
@@ -112,7 +149,7 @@ export function createCameraWatch({ camera = keepCamera, textReader = createText
     sawAt = qrAt = 0;
     qrBusy = false;
     needs = '';
-    last = { front: null, moved: null, shapes: [], hand: null, things: null, qr: '', qrSeen: 0, texts: new Map() };
+    last = { front: null, moved: null, shapes: [], hand: null, face: null, things: null, qr: '', qrSeen: 0, texts: new Map() };
   };
   reset();
   const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
@@ -131,8 +168,9 @@ export function createCameraWatch({ camera = keepCamera, textReader = createText
     video = null;
     hands?.dispose();
     things?.dispose();
+    face?.dispose();
     reader?.dispose();
-    hands = things = reader = reading = null;
+    hands = things = face = reader = reading = null;
     reset();
   }
   function start() {
@@ -200,6 +238,11 @@ export function createCameraWatch({ camera = keepCamera, textReader = createText
         hands ||= createModelRunner('hands', (m) => (last.hand = handMeasures(m.hands)), { size: 320 });
         if (now - (last.handAt || 0) >= 66 && hands.send(video, now)) last.handAt = now;
       }
+      if (needs.some(usesFace)) {
+        // A blink of the finder does not take the face away; the last look stays.
+        face ||= createModelRunner('expression', (m) => (last.face = faceMeasures(m.faces) || last.face), { size: 480, load: { count: 1 } });
+        if (now - (last.faceAt || 0) >= 40 && face.send(video, now)) last.faceAt = now;
+      }
       if (needs.includes('things')) {
         things ||= createModelRunner('things', (m) => (last.things = m.things), { size: 320 });
         if (now - (last.thingsAt || 0) >= 200 && things.send(video, now)) last.thingsAt = now;
@@ -228,6 +271,10 @@ export function createCameraWatch({ camera = keepCamera, textReader = createText
         return found === undefined || !s.want ? found : hasText(found, s.want);
       }
       if (s.see === 'qr') return s.want ? last.qr === s.want : last.qr;
+      if (usesFace(s.see)) {
+        const v = last.face?.[s.see];
+        return v === undefined ? undefined : ['lookX', 'headX', 'headTilt'].includes(s.see) ? across(v) : v;
+      }
       if (!last.hand) return undefined;
       if (s.see === 'sign') return s.want ? last.hand.sign === s.want : (SIGNS.find(([v]) => v && v === last.hand.sign)?.[1] ?? '');
       const v = last.hand[s.see];
@@ -236,7 +283,7 @@ export function createCameraWatch({ camera = keepCamera, textReader = createText
     /** What stands in the way, or ''. */
     problem(s) {
       if (!video?.srcObject) return 'The camera is off. Press Turn on the camera.';
-      return (usesHands(s.see) && hands?.error) || (s.see === 'things' && things?.error) || (s.see === 'text' && reader?.error) || '';
+      return (usesHands(s.see) && hands?.error) || (usesFace(s.see) && face?.error) || (s.see === 'things' && things?.error) || (s.see === 'text' && reader?.error) || '';
     },
     dispose: stop,
   };

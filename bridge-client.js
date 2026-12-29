@@ -25,7 +25,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     chat: { enabled: !!v['chat.enabled'], twitch: v['chat.twitch'] || '', youtube: v['chat.youtube'] || '', key: v['chat.youtubeKey'] || '', every: Number(v['chat.youtubeEvery']) || 8, vote: v['chat.vote'] !== false, say: v['chat.say'] || 'ask', songs: !!v['chat.songs'] },
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '', nanoleafKeys: v['dmx.nanoleafKeys'] || '', goveeParts: v['dmx.goveeParts'] || 1 },
-    desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off', citp: !!v['desk.citp'] },
+    desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off', citp: !!v['desk.citp'], hands: !!v['desk.hands'], eyes: !!v['desk.eyes'] },
     data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], tls: v['mqtt.tls'] || 'off', user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
     tally: { host: v['video.tallyHost'] || '', port: Number(v['video.tallyPort']) || 8900, address: Number(v['video.tallyAddress']) || 0 },
     timecode: { artnet: !!v['timecode.artnet'], outHost: v['timecode.outHost'] || '' },

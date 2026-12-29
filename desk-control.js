@@ -131,7 +131,7 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
   const list = el('div', { className: 'cx-list', id: 'desk-rows' });
   const add = el('button', { type: 'button', className: 'secondary', id: 'desk-add', textContent: 'Add a channel' });
   const addTracker = el('button', { type: 'button', className: 'secondary', id: 'desk-add-tracker', textContent: 'Add a tracker' });
-  const addUsb = el('button', { type: 'button', className: 'secondary', id: 'desk-add-usb', textContent: 'Add a USB control' });
+  const addUsb = el('button', { type: 'button', className: 'secondary', id: 'desk-add-usb', textContent: 'Add a USB or sensor control' });
   const universe = el('input', { type: 'number', min: 0, max: 63999, value: 1, id: 'desk-universe' });
   const start = el('input', { type: 'number', min: 1, max: 512, value: 1, id: 'desk-start' });
   const standard = el('button', { type: 'button', className: 'secondary', id: 'desk-standard', textContent: 'Add the 16-channel layout' });
@@ -233,7 +233,7 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
             before = new Map(usb.values);
             render();
           };
-          line.append(field('USB control', input), learn);
+          line.append(field('Control', input), learn);
         } else {
           const name = el('input', { type: 'text', value: row.tracker, maxLength: 40 });
           name.onchange = () => set({ tracker: name.value });
@@ -278,9 +278,10 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
     const d = info?.desk;
     const on = settings.get('desk.protocol') !== 'off',
       citp = settings.get('desk.citp'),
-      tracking = settings.get('desk.tracking') !== 'off';
+      tracking = settings.get('desk.tracking') !== 'off',
+      near = [['hands', 'Hand sensor', 'the hand tracking service'], ['eyes', 'Eye tracker', 'the eye tracker’s own program']].filter(([k]) => settings.get('desk.' + k));
     let text = '';
-    if (!on && !tracking && !citp) text = 'Off. Choose Listen to a lighting desk or Tracking in Desk and tracking input.';
+    if (!on && !tracking && !citp && !near.length) text = 'Off. Choose Listen to a lighting desk or Tracking in Desk and tracking input.';
     else if (!available) text = 'The launcher is not running, so nothing can be heard.';
     else if (lead === false) text = 'Another studio tab is using the control bridge.';
     else {
@@ -292,6 +293,7 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
       if (d?.citp?.on) parts.push(d.citp.desks.length ? 'Cues and clips are shown on ' + d.citp.desks.join(', ') + '.' : 'No desk has asked for cues and clips yet.');
       if (d?.citp?.error) parts.push(d.citp.error);
       if (tracking) parts.push(d?.trackers?.length ? 'Trackers: ' + d.trackers.map((t) => t.id + (t.name ? ' (' + t.name + ')' : '')).join(', ') + '.' : 'No tracker has been heard yet.');
+      for (const [k, label, program] of near) parts.push(label + (d?.near?.[k] === 'ready' ? ' connected.' : ': waiting for ' + program + ' on this computer.'));
       text = parts.join(' ');
     }
     if (status.textContent !== text) status.textContent = text;
@@ -308,6 +310,7 @@ export function mountDeskControl(host, { settings, bridge, send, notify = () => 
     },
     receive(msg) {
       desk = { ...readDeskEvent(msg), inputs: usb.values };
+      usb.outside(msg.near || {});
       if (rows[learning]?.from === 'dmx') {
         // The channel that moved furthest since Learn was pressed.
         let best = null;

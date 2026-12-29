@@ -48,6 +48,7 @@ from now_playing import Covers, NowPlaying
 from desktop_audio import DesktopAudio
 from link_audio import LinkAudio
 from desk_input import DeskInput
+from near_sensors import NearSensors
 from live_data import LiveData
 from timecode_out import TimecodeOut
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
@@ -840,6 +841,7 @@ class Hub:
         self.desk = DeskInput(self.desk_changed, self.receive_artnet, lambda cmd: self.push(cmd, "artnet"),
                               osc_parse, self.own_socket, SACN_CID.hex())
         # MQTT topics and OSC addresses the show watches.
+        self.near = NearSensors(self.desk_changed)
         self.live_data = LiveData(self.desk_changed)
         # Votes, photos, messages and song wishes from the audience.
         self.guests = Guests(legacy.data_folder() / "guests", lan_addresses)
@@ -1224,6 +1226,7 @@ class Hub:
             self.desk.configure(cfg.get("desk"), listen=self.timecode_in["enabled"])
         if isinstance(cfg.get("desk"), dict):
             self.citp.configure(cfg["desk"].get("citp"))
+            self.near.configure(cfg["desk"])
             self.timecode_in["error"] = self.desk.errors.get("artnet", "") if self.timecode_in["enabled"] else ""
         remote = cfg.get("remote")
         if isinstance(remote, dict):
@@ -1604,7 +1607,7 @@ class Hub:
             "laser": self.laser.info(),
             "power": self.power.info(),
             "tally": {"error": self.tally.error},
-            "desk": dict(self.desk.info(), citp=self.citp.info()),
+            "desk": dict(self.desk.info(), citp=self.citp.info(), near=self.near.info()),
             "timecode": dict(self.timecode_in),
             "data": self.live_data.info(),
             "addresses": lan_addresses(),
@@ -1657,6 +1660,7 @@ class Hub:
         self.timecode_in["enabled"] = False
         self.timecode_out.close()
         self.desk.close()
+        self.near.close()
         self.live_data.close()
         self.chat.close()
         self.guests.close()
@@ -1934,9 +1938,9 @@ class StudioApi:
                         items.append(tempo)
                 if lead and hub.timecode_version != cursor[3]:
                     items.append(hub.timecode_event())
-                desk = hub.desk.version
-                if lead and desk != cursor[4] and hub.desk.active:
-                    items.append(hub.desk.event())
+                desk = hub.desk.version + hub.near.version
+                if lead and desk != cursor[4] and (hub.desk.active or hub.near.version):
+                    items.append(dict(hub.desk.event(), near=hub.near.event()))
                 data = hub.live_data.version
                 if lead and data != cursor[5]:
                     event = hub.live_data.event(cursor[5])

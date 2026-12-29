@@ -899,10 +899,11 @@ Two kinds of live data watch and listen. Add **What the camera sees** under Live
 - **movement** in a zone, or **how much of the zone is covered**: a hand on a wall, someone in a doorway. The zone is set in % of the picture;
 - **moving shapes**: how many, and where the first one is. A shape keeps its place in line while it moves;
 - **hands**: how many, where, how far thumb and finger are apart, and **hand signs** such as an open hand, a fist, a thumb up or a V;
+- **the face**: where the eyes look, eyes shut, the way the head turns, nods or tilts, mouth open, a smile, and raised eyebrows. The camera tells roughly where someone looks, not the exact spot; set the lowest and highest value to how far you look;
 - **things**, such as cups, bottles, people or balls: how many are in view;
 - **QR codes**: the text of the code, or on and off for one particular code;
 - **printed text**: what a sign, a ticket or a held-up sheet says, inside a zone you choose, or on and off for a word. Put `{name}` in a text overlay to show it. It reads Latin letters without most accents, once or twice a second; large, straight, well-lit text works best and handwriting does not.
 
-Link a source to a button, such as Next cue, and it presses the button as the value passes halfway. All of this runs on your computer and nothing is sent away. Hands and things are heavier than the rest.
+Link a source to a button, such as Next cue, and it presses the button as the value passes halfway. All of this runs on your computer and nothing is sent away. Hands, faces and things are heavier than the rest.
 
 **What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers unless **Recognise on this computer** is on under *Settings › Speech recognition*. It does not work in Firefox.

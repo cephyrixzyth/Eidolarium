@@ -11201,6 +11201,22 @@
    "default": "off"
   },
   {
+   "key": "desk.hands",
+   "section": "Desk and tracking input",
+   "label": "Hands over a Leap Motion controller",
+   "type": "bool",
+   "default": false,
+   "help": "Reads the hand tracking service on the computer that runs the launcher. Each hand gives its place, height, fist, pinch and turn, to choose in Desk control."
+  },
+  {
+   "key": "desk.eyes",
+   "section": "Desk and tracking input",
+   "label": "Eye tracker (Gazepoint)",
+   "type": "bool",
+   "default": false,
+   "help": "Reads where you look on the screen from Gazepoint Control on the same computer. Without an eye tracker, a camera can watch your eyes: see Live data."
+  },
+  {
    "key": "alerts.kind",
    "section": "Alerts",
    "label": "Send through",

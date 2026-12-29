@@ -968,6 +968,10 @@ export const SECTIONS = [
         help: 'Desks that speak CITP/MSEX list the cues and clips with pictures and can watch the program. They pick them with the channels set in Desk control.' },
       { key: 'desk.tracking', label: 'Tracking', type: 'select', default: 'off',
         options: [['off', 'Off'], ['psn', 'PosiStageNet (stage trackers)'], ['tuio', 'TUIO (touch tables, reacTIVision)']] },
+      { key: 'desk.hands', label: 'Hands over a Leap Motion controller', type: 'bool', default: false,
+        help: 'Reads the hand tracking service on the computer that runs the launcher. Each hand gives its place, height, fist, pinch and turn, to choose in Desk control.' },
+      { key: 'desk.eyes', label: 'Eye tracker (Gazepoint)', type: 'bool', default: false,
+        help: 'Reads where you look on the screen from Gazepoint Control on the same computer. Without an eye tracker, a camera can watch your eyes: see Live data.' },
     ],
   },
   {

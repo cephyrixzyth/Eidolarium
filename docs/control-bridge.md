@@ -98,6 +98,7 @@ When the studio starts, faders set their controls at once, but a channel that is
 - **Take cues from ArtTrigger**: macro and show numbers take the cue with that number.
 - **Tracking**: PosiStageNet positions (in metres) or TUIO markers and fingers (0 to 1) move controls too. Add a tracker, and set the positions for the lowest and highest value.
 - **Merge with the lighting desk** (*Settings › Lights*) combines the desk's levels with the studio's own lights: highest level first, or the desk alone with the studio as a backup when it goes silent. Send the desk here, and only the studio to the lights.
+- **Hands over a Leap Motion controller** and **Eye tracker (Gazepoint)** read those sensors through their makers' own programs on the computer that runs the launcher. See [Hands, eyes and tilting controllers](#hands-eyes-and-tilting-controllers).
 - **Find Art-Net devices** lists the nodes on the network and their universes.
 
 ### Arduino boards and USB controllers
@@ -107,7 +108,19 @@ Knobs, buttons and sensors you built yourself can move the same controls. This w
 - **Arduino board:** load *File › Examples › Firmata › StandardFirmata* from the Arduino program onto the board, close that program, then press **Connect an Arduino board** in *Desk control* and choose its port. Knobs and sensors on A0 to A5 give 0 to 1. A button between D2 to D13 and ground gives 1 while pressed; no resistor is needed. With a sketch of your own, choose *Own sketch* and print one line per change at 115200 baud: a name and a value from 0 to 1, such as `knob 0.5`.
 - **USB controller:** press **Connect a USB controller** for joysticks, pedals, button boxes and knobs that are not a standard gamepad. Every axis and button the device describes gets a name. Keyboards and mice are kept back by the browser. A MakeyMakey is a keyboard, so use *Settings › Shortcuts*; for Xbox and PlayStation controllers use *Settings › Gamepad*.
 
-Then press **Add a USB control**, press **Learn**, move the control, and choose what it moves. A device that was allowed once connects by itself at the next start. This was tested with stand-in devices, not with a real board or controller.
+Then press **Add a USB or sensor control**, press **Learn**, move the control, and choose what it moves. A device that was allowed once connects by itself at the next start. This was tested with stand-in devices, not with a real board or controller.
+
+### Hands, eyes and tilting controllers
+
+These join the same list under **Add a USB or sensor control**. Controls that never rest, such as a tilt, are easier to choose from the list than with **Learn**.
+
+- **Joy-Cons and the Pro Controller:** pair one with the computer over Bluetooth, then press **Connect a USB controller**. Besides its buttons and sticks it tells how it is held: *Tilt along*, *Tilt across* and *Shake*. Half way is level.
+- **3D mouse** (3Dconnexion SpaceMouse and the like): press **Connect a USB controller**. Each way of pushing, tipping and twisting the cap is a control of its own, half way at rest. If nothing moves, close the maker's own program.
+- **Leap Motion:** start its tracking service, which has to offer its data to other programs over WebSocket: Orion and older do by themselves (*Allow Web Apps* in its settings), and for newer versions Ultraleap has a separate WebSocket program. Then turn on *Hands over a Leap Motion controller*. Each hand gives its place across, height, nearness, fist, pinch and turn, and whether it is there. A hand that leaves keeps its last place.
+- **Eye tracker:** start Gazepoint Control and calibrate, then turn on *Eye tracker (Gazepoint)*. It gives where you look on the screen. Other trackers can send OSC instead.
+- **Without a sensor:** a camera can watch your hands, eyes and head. See [The camera and the microphone as live data](performing.md#the-camera-and-the-microphone-as-live-data).
+
+None of these has been tried with the real device yet.
 
 ## Control recorder
 
