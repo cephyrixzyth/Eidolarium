@@ -847,7 +847,9 @@ class Hub:
         self.told_track = None
         self.tempo_sync = TempoSync(self.set_tempo_report)
         self.video = VideoOut()
-        self.stream_out = stream_out.StreamOut()
+        # The program, and the second (upright) picture.
+        self.stream_outs = [stream_out.StreamOut(), stream_out.StreamOut()]
+        self.stream_out = self.stream_outs[0]
         self.studios = studios.Studios(self.remote, self.push_internal)
         self.machine = machine.Machine(legacy.data_folder() / "machine-files", self.push_internal, lambda: bool(self.studio_streams))
         # Phones that offer their camera, and the studio's answers.
@@ -1522,6 +1524,10 @@ class Hub:
         stream = self.citp.stream
         return self.remote_streams > 0 or self.machine.wants_preview() or bool(stream and stream["form"] == b"JPEG")
 
+    def stream_slot(self, slot):
+        """The outgoing stream a request means: 1 is the second picture, anything else the program."""
+        return self.stream_outs[1 if str(slot) == "1" else 0]
+
     def info(self):
         return {
             "bridge": 1,
@@ -1572,7 +1578,8 @@ class Hub:
         self.citp.close()
         self.tempo_sync.stop()
         self.video.close()
-        self.stream_out.close()
+        for out in self.stream_outs:
+            out.close()
         self.studios.close()
         self.machine.close()
         self.video_in.close()
@@ -2121,7 +2128,8 @@ class StudioApi:
         elif method == "POST" and path == "/api/mqtt":
             send_json(self, hub.live_data.publish(read_json(self)))
         elif method == "POST" and path == "/api/stream-start":
-            send_json(self, hub.stream_out.start(read_json(self)))
+            cfg = read_json(self)
+            send_json(self, hub.stream_slot(cfg.get("slot") if isinstance(cfg, dict) else 0).start(cfg))
         elif method == "POST" and path == "/api/stream-data":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             data = read_body(self, stream_out.CHUNK_LIMIT)
@@ -2129,10 +2137,10 @@ class StudioApi:
             if data is None or not session.isdigit():
                 send_json(self, {"ok": False, "error": "Expected a piece of the stream."}, 400)
             else:
-                send_json(self, hub.stream_out.feed(int(session), data))
+                send_json(self, hub.stream_slot((query.get("slot") or ["0"])[0]).feed(int(session), data))
         elif method == "POST" and path == "/api/stream-stop":
-            read_json(self)
-            send_json(self, hub.stream_out.stop())
+            cfg = read_json(self)
+            send_json(self, hub.stream_slot(cfg.get("slot") if isinstance(cfg, dict) else 0).stop())
         elif method == "POST" and path == "/api/studios-find":
             read_json(self)
             targets = {"255.255.255.255"} | {broadcast_for(ip) for ip in lan_addresses()}

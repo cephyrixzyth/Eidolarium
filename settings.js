@@ -1,4 +1,5 @@
 import { WORD_MOVES } from './word-moves.js';
+import { FRAMINGS, SHAPES } from './second-picture.js';
 import { OUT_RATES } from './timecode-out.js';
 import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
@@ -98,7 +99,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'tall', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -576,6 +577,28 @@ export const SECTIONS = [
       { key: 'stream.kbps', label: 'Stream quality', type: 'select', default: '4500',
         options: [['1500', '1.5 Mbit/s'], ['3000', '3 Mbit/s'], ['4500', '4.5 Mbit/s'], ['6000', '6 Mbit/s'], ['9000', '9 Mbit/s'], ['15000', '15 Mbit/s']],
         help: 'Stay under two thirds of what your line can upload.' },
+    ],
+  },
+  {
+    id: 'tall',
+    title: 'Second picture for phones',
+    description:
+      'An upright or square version of the show, made at the same time as the wide one and with a framing of its own. See it, record it and send it to a stream under Program recording on the Live stage.',
+    items: [
+      { key: 'tall.on', label: 'Make a second picture', type: 'bool', default: false, help: 'Takes a little of the graphics card all the time.' },
+      { key: 'tall.shape', label: 'Shape', type: 'select', default: '9:16', options: SHAPES },
+      { key: 'tall.size', label: 'Longer side', type: 'select', default: '1920', options: [['1280', '1280'], ['1920', '1920'], ['2560', '2560'], ['3840', '3840']] },
+      { key: 'tall.framing', label: 'Framing', type: 'select', default: 'crop', options: FRAMINGS },
+      { key: 'tall.follow', label: 'Follow what moves', type: 'bool', default: false, help: 'The cut glides to the busiest part of the picture. Left to right then takes no effect.' },
+      { key: 'tall.x', label: 'Left to right', type: 'range', min: 0, max: 1, step: 0.01, default: 0.5, unit: '%' },
+      { key: 'tall.y', label: 'Top to bottom', type: 'range', min: 0, max: 1, step: 0.01, default: 0.5, unit: '%' },
+      { key: 'tall.zoom', label: 'Closer', type: 'range', min: 1, max: 4, step: 0.05, default: 1, unit: '×' },
+      { key: 'tall.text', label: 'Text and overlays', type: 'select', default: 'own',
+        options: [['own', 'Laid out again for this shape'], ['wide', 'Cut out with the picture'], ['none', 'Leave them out']], },
+      { key: 'tall.kind', label: 'Stream it over', type: 'select', default: 'rtmp', options: [['rtmp', 'RTMP'], ['srt', 'SRT'], ['whip', 'WHIP (WebRTC, under a second late)']] },
+      { key: 'tall.url', label: 'Its server address', type: 'text', default: '', max: 1000, placeholder: 'rtmp://…' },
+      { key: 'tall.key', label: 'Its stream key', type: 'text', default: '', max: 500, placeholder: 'From your streaming service',
+        help: 'Kept in this browser, never in the show file. Frame rate and quality are those of Live streaming.' },
     ],
   },
   {

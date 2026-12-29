@@ -100,7 +100,7 @@ export function contextClock(context, pageNow = () => performance.now()) {
 // and each audio block with its context frame, both on the context's processing
 // clock, so neither encoder delays nor output latency shift one track against
 // the other.
-export async function startLiveRecording({ canvas, fps, bitrate, format, input, withAudio, onLimit, onError, timing = {}, limit = LIMIT_BYTES, createMuxer = createWebmMuxer }) {
+export async function startLiveRecording({ canvas, fps, bitrate, format, input, withAudio, onLimit, onError, timing = {}, limit = LIMIT_BYTES, hold = false, createMuxer = createWebmMuxer }) {
   if (!liveEncoderSupported()) return null;
   const { width, height } = canvas;
   let mark = performance.now();
@@ -140,7 +140,7 @@ export async function startLiveRecording({ canvas, fps, bitrate, format, input, 
   };
   if (withAudio) {
     pcm = await input.recordPcm((planes, frame) => {
-      if (stopped || !audioEncoder || audioEncoder.state !== 'configured') return;
+      if (stopped || hold || !audioEncoder || audioEncoder.state !== 'configured') return;
       const offset = Math.max(0, startFrame - frame);
       const n = planes[0].length - offset;
       if (n <= 0) return;
@@ -204,16 +204,22 @@ export async function startLiveRecording({ canvas, fps, bitrate, format, input, 
   // page clock. Both start at zero when recording starts.
   const startedAt = performance.now();
   const seconds = pcm ? contextClock(pcm.context) : (now) => now / 1000;
-  const origin = seconds(startedAt);
+  let origin = seconds(startedAt);
   if (pcm) startFrame = Math.round(origin * pcm.sampleRate);
   return {
     get state() {
       return stopped ? 'inactive' : 'recording';
     },
+    /** Starts a recording made with `hold`, so that several begin at the same moment. */
+    begin(now) {
+      origin = seconds(now);
+      if (pcm) startFrame = Math.round(origin * pcm.sampleRate);
+      hold = false;
+    },
     // Encodes the recording canvas as it is now. Frames are dropped, never
     // delayed, while the encoder catches up.
     frame(now) {
-      if (stopped || failure || videoEncoder.state !== 'configured') return;
+      if (stopped || hold || failure || videoEncoder.state !== 'configured') return;
       if (videoEncoder.encodeQueueSize > 2) return;
       const t = Math.round((seconds(now) - origin) * 1e6);
       if (t <= lastVideo) return;

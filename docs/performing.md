@@ -453,6 +453,27 @@ To run other gear from Eidolarium, open *Cue list › Show clock* and tick **Sen
 
 **Save what just happened.** Press **Shift S**, or **Keep the last 30 s** under *Program recording* on the Live stage. From then on the last seconds are always kept in memory, and the same key saves them as a WebM video, although you were not recording. **Shift G** or **To a clip slot** puts them in the first empty slot of the clip grid instead, ready to play again. *Settings › Stills and recording › Always keep the last* sets 10 seconds to 5 minutes, with or without sound. It encodes the program all the time, so leave it off on a computer that is already busy. Closing the studio forgets the kept seconds.
 
+### Files of their own
+
+*Program recording › Files of their own* records several pictures at once, each to its own file, for cutting together later: the program with and without text and overlays, the [second picture](#a-second-picture-for-phones), single clip layers with their effects, outputs, the live camera, and the sound alone as WAV. All files begin at the same moment, so they line up when you put them all at the start of the timeline. With **Include selected audio input** ticked, every video carries the sound as well.
+
+- **Choose a folder** (Chrome and Edge) writes the files there. Otherwise they are downloaded, and the browser may ask once whether this page may save several files.
+- A layer is recorded as it looks before its opacity and blend, on black. An output is recorded as the picture it gets, before corners and masks.
+- The program without text is not softened by the flash limiter. Check it before you publish it.
+- A file ends at 512 MB and the next one follows by itself. Each file is one more video to encode, so try your number of files before the show. This needs Chrome or Edge and saves WebM.
+
+### A second picture for phones
+
+Tick **Second picture for phones** under *Program recording* to make an upright 9:16 version of the show (or 4:5, or square) at the same time as the wide one. Drag the small view, or use the arrow keys, to choose what it shows; the wheel goes closer. *Settings › Second picture for phones* has the rest:
+
+- **Framing** cuts a part out, puts the whole picture over a blurred copy of itself, or stacks the left half on the right half.
+- **Follow what moves** glides the cut to the busiest part of the picture.
+- **Text and overlays** are laid out again for the shape, at a size that fits its width and clear of the lower edge, where phone apps put their buttons. They can also be cut out with the picture, or left out.
+- **Open in a window** shows it full screen on another display (double-click), or for another program to capture.
+- **Go live with it** streams it to an address of its own, also while the wide program is live.
+
+It has the master look and a flash limiter of its own. Record it under *Files of their own*.
+
 **Render PNG** in the Workshop has a **Still quality**: *Smooth* draws at twice the size and averages it down, and *16-bit PNG* keeps the finer steps for grading in Photoshop or Affinity. *EXR* saves the same picture as light in half floats, for compositing in Resolve, Nuke, After Effects or Blender. Both put the layers of a composition together in finer steps than a screen has.
 
 ## HDR screens

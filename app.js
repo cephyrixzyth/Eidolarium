@@ -2,12 +2,14 @@ import './legacy-names.js'; // First: moves this browser's saved settings to the
 import { studioId } from './studio-id.js';
 import { sceneToArtwork, validateArtworkDocument } from './artwork.js';
 import { createRecording } from './recording.js';
+import { createPartRecorder, createSaveFolder, mountRecordParts } from './record-parts.js';
+import { createSecondPicture, mountSecondPicture } from './second-picture.js';
 import { createReplay } from './replay.js';
 import { createWorkshop } from './workshop.js';
 import { createEditor } from './editor.js';
 import { createProjection } from './projection.js';
 import { createInput } from './audio.js';
-import { onSharedAudio, setVideoFailoverSeconds, onVideoFailover } from './media-camera.js';
+import { cameraStatus, onSharedAudio, setVideoFailoverSeconds, onVideoFailover } from './media-camera.js';
 import { createSilenceWatch } from './input-failover.js';
 import { mountAudiothecaInput } from './audiotheca-input.js';
 import { clipReferences, runShowPreflight } from './show-preflight.js';
@@ -1788,6 +1790,58 @@ function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 // Recordings and stills follow Settings › Stills and recording › File name pattern.
+// ── The second picture, and recording parts to files of their own ──
+let second, secondUi, partRecorder, partsUi, tallOut,
+  cleanWanted = false; // the program without text is being recorded
+const secondWanted = () => !!second && !!settings.get('tall.on');
+let cameraView = null; // plays the live camera for recording it
+function recordCamera(on) {
+  if (!on) {
+    if (cameraView) cameraView.srcObject = null;
+    cameraView = null;
+    return;
+  }
+  cameraView = document.createElement('video');
+  cameraView.muted = cameraView.playsInline = true;
+  cameraView.srcObject = cameraStatus().stream;
+  cameraView.play().catch(() => {});
+}
+function recordSources() {
+  const layers = state.clipGrid.layers.map((layer, i) => ({
+    id: 'layer:' + i,
+    label: 'Clip layer ' + (i + 1) + (layer.name ? ' ' + layer.name : ''),
+    image: () => clipPlayer.tap(i),
+    use: (on) => clipPlayer.tap(i, on),
+  }));
+  const outs = projection?.outputs() || [];
+  const outputs = outs.map(({ name, crop }, n) => {
+    const own = document.createElement('canvas');
+    return {
+      id: 'output:' + n,
+      label: 'Output ' + (n + 1) + (name && name !== 'Output ' + (n + 1) ? ' ' + name : ''),
+      image() {
+        const routed = outputCues.picture(n);
+        if (routed) return routed;
+        const [x, y, w, h] = crop || [0, 0, 1, 1],
+          W = Math.max(2, Math.round((preview.width * w) / 2) * 2),
+          H = Math.max(2, Math.round((preview.height * h) / 2) * 2);
+        if (own.width !== W || own.height !== H) Object.assign(own, { width: W, height: H });
+        own.getContext('2d', { alpha: false }).drawImage(preview, x * preview.width, y * preview.height, w * preview.width, h * preview.height, 0, 0, W, H);
+        return own;
+      },
+    };
+  });
+  return [
+    { id: 'program', label: 'Program', image: () => preview },
+    { id: 'clean', label: 'Program without text and overlays', image: () => second.clean, use: (on) => (cleanWanted = on) },
+    ...(settings.get('tall.on') ? [{ id: 'second', label: 'Second picture', image: () => second.canvas }] : []),
+    ...layers,
+    // One output that shows everything is the program once more.
+    ...(outs.length > 1 ? outputs : []),
+    ...(cameraStatus().stream ? [{ id: 'camera', label: 'Live camera', image: () => cameraView, use: recordCamera }] : []),
+    { id: 'sound', label: 'Sound alone (WAV)' },
+  ];
+}
 function captureName() {
   const pattern = settings.get('capture.filename');
   const d = new Date(),
@@ -4980,9 +5034,18 @@ const sideParts = [
   ['The paint pad', () => state.livePaint.armed && livePaintUi?.frame()],
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
+  ['The second picture', (stamp) => {
+    if (secondWanted()) second.draw(stamp);
+    second?.finishClean();
+    secondUi?.paint(stamp);
+  }],
   ['Recording', () => recording?.render()],
+  ['Files of their own', (stamp) => partRecorder?.frame(stamp)],
   ['The last seconds', () => replay?.render()],
-  ['Live streaming', (stamp) => streamOut?.frame(stamp)],
+  ['Live streaming', (stamp) => {
+    streamOut?.frame(stamp);
+    tallOut?.frame(stamp);
+  }],
   ['Video sharing', (stamp) => videoShare?.frame(stamp)],
   // A backup in waiting leaves the lights to the lead.
   ['The laser', (stamp) => laser?.frame(stamp)],
@@ -5497,6 +5560,36 @@ async function start() {
     }),
   });
   const replaySeconds = () => Number(settings.get('capture.replaySeconds'));
+  second = createSecondPicture({
+    values: () => (perf ? perf.values() : settings.values()),
+    finished: () => preview,
+    drawOver: (canvas, ctx, now) => masterFx?.over(canvas, ctx, lastAudio, now),
+    look: (canvas, ctx) => local?.postProcess(false, canvas, ctx),
+  });
+  const saveFolder = createSaveFolder({ download });
+  partRecorder = createPartRecorder({
+    sources: recordSources,
+    fallback: () => preview,
+    input: signal,
+    save: (blob, filename) => saveFolder.save(blob, filename),
+    name: captureName,
+    notify,
+    getOptions: () => ({
+      fps: Number(settings.get('capture.recordFps')),
+      bitrate: Number(settings.get('capture.recordBitrate')) * 1e6,
+      format: settings.get('capture.recordFormat'),
+      size: settings.get('capture.recordSize'),
+    }),
+    onChange: () => partsUi?.render(),
+  });
+  partsUi = mountRecordParts({
+    host: $('record-parts-host'),
+    recorder: partRecorder,
+    sources: recordSources,
+    withSound: () => $('record-audio').checked,
+    notify,
+    folder: saveFolder,
+  });
   replay = createReplay({
     getCanvas: () => preview,
     input: signal,
@@ -5529,6 +5622,7 @@ async function start() {
   $('replay-save').onclick = () => saveReplay(false);
   $('replay-clip').onclick = () => saveReplay(true);
   settings.subscribe((keys) => keys.includes('capture.replaySeconds') && nameReplay());
+  settings.subscribe((keys) => keys.some((k) => k.startsWith('tall.')) && (dirty = true));
   nameReplay();
   perf = createPerformance({
     settings,
@@ -5656,6 +5750,11 @@ async function start() {
   masterFx = createMasterFx({
     program: preview,
     beat: (now) => local?.beatInfo(now),
+    onClean(picture) {
+      if (!cleanWanted && !secondWanted()) return;
+      if (picture) second.keep(picture);
+      else second.black();
+    },
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
@@ -6528,6 +6627,26 @@ function mountConnections() {
     line: $('stream-status'),
     stream: streamOut,
     notify,
+    openSettings: () => (location.hash = '#settings'),
+  });
+  tallOut = createStreamOut({
+    settings,
+    bridge,
+    getCanvas: () => second.canvas,
+    input: signal,
+    notify,
+    onChange: () => tallButton?.show(),
+    // Rate and quality are shared with the wide stream; the size is that of the picture.
+    value: (k) => (k === 'size' ? second.canvas.width : settings.get((['kind', 'url', 'key'].includes(k) ? 'tall.' : 'stream.') + k)),
+    slot: 1,
+  });
+  secondUi = mountSecondPicture({ host: $('second-picture-host'), settings, second, notify });
+  const tallButton = mountStreamButton({
+    button: secondUi.live,
+    line: secondUi.line,
+    stream: tallOut,
+    notify,
+    label: 'Go live with it',
     openSettings: () => (location.hash = '#settings'),
   });
   const status = addSettingsPanel(host, {

@@ -57,8 +57,6 @@ export function createLocalStage({
   };
 
   // ── Master look ────────────────────────────────────────────────────────
-  const scratch = document.createElement('canvas');
-  const scratchCtx = stageContext(scratch);
   const programCtx = stageContext(program);
   let fade = { level: 1, from: 1, to: 1, start: 0, seconds: 0 };
   let frozen = false;
@@ -71,7 +69,8 @@ export function createLocalStage({
     return fade.level;
   }
   // Called after each program composite. Blackout stays pure black.
-  function postProcess(black) {
+  const scratches = new WeakMap();
+  function postProcess(black, target = program, targetCtx = programCtx) {
     if (black) return;
     const values = v();
     const level = fadeLevel();
@@ -80,20 +79,26 @@ export function createLocalStage({
     const flipH = values['look.flipH'],
       flipV = values['look.flipV'];
     if (!filter && !flipH && !flipV) return;
-    const { width, height } = program;
+    const { width, height } = target;
+    // Each picture keeps a copy of its own size: resizing one every frame is slow.
+    if (!scratches.has(target)) {
+      const canvas = document.createElement('canvas');
+      scratches.set(target, { canvas, ctx: stageContext(canvas) });
+    }
+    const { canvas: scratch, ctx: scratchCtx } = scratches.get(target);
     if (scratch.width !== width || scratch.height !== height) {
       scratch.width = width;
       scratch.height = height;
     }
-    scratchCtx.drawImage(program, 0, 0);
-    programCtx.save();
-    programCtx.fillStyle = '#000';
-    programCtx.fillRect(0, 0, width, height);
-    programCtx.filter = filter || 'none';
-    programCtx.translate(flipH ? width : 0, flipV ? height : 0);
-    programCtx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-    programCtx.drawImage(scratch, 0, 0);
-    programCtx.restore();
+    scratchCtx.drawImage(target, 0, 0);
+    targetCtx.save();
+    targetCtx.fillStyle = '#000';
+    targetCtx.fillRect(0, 0, width, height);
+    targetCtx.filter = filter || 'none';
+    targetCtx.translate(flipH ? width : 0, flipV ? height : 0);
+    targetCtx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+    targetCtx.drawImage(scratch, 0, 0);
+    targetCtx.restore();
   }
   function toggleFadeBlack() {
     const target = fade.to > 0.5 ? 0 : 1;
