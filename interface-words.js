@@ -262,6 +262,7 @@ Accent colour|Akzentfarbe|Accentkleur|Couleur d’accent|Color de acento|Cor de 
 Help line|Hilfezeile|Hulpregel|Ligne d’aide|Línea de ayuda|Linha de ajuda
 Contrast|Kontrast|Contrast|Contraste|Contraste|Contraste
 Interface size|Größe der Oberfläche|Grootte van de weergave|Taille de l’interface|Tamaño de la interfaz|Tamanho da interface
+Spacing|Abstände|Tussenruimte|Espacement|Espaciado|Espaçamento
 Language of the studio|Sprache des Studios|Taal van de studio|Langue du studio|Idioma del estudio|Idioma do estúdio
 Translate the rest with the browser|Den Rest vom Browser übersetzen lassen|De rest door de browser laten vertalen|Traduire le reste avec le navigateur|Traducir el resto con el navegador|Traduzir o resto com o navegador
 Connect|Verbinden|Verbinden|Connecter|Conectar|Ligar
