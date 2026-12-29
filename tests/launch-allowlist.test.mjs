@@ -51,7 +51,7 @@ test('launcher serves runtime assets and refuses everything else', { skip: !pyth
       '/vendor/mediapipe/vision_wasm_internal.wasm',
       '/vendor/mediapipe/selfie_segmenter.tflite',
       '/vendor/tesseract/eng.traineddata.gz',
-      '/evidence/ember-arc-renderers.png',
+      '/evidence/factory-library-v1.json',
       '/index.html?v=1',
     ];
     const refused = [

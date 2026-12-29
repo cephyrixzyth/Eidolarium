@@ -48,7 +48,7 @@ The [CI workflow](.github/workflows/ci.yml) runs the unit tests and a core set o
 The portable release folder holds `START HERE.html`, `SHA256SUMS.txt`, `Documentation/`, `Reference Apps/`, the editable `eidolarium/` folder and `Eidolarium.zip`. From an up-to-date, clean checkout, rebuild and verify it with:
 
 ```sh
-python3 tools/build-portable.py "/path/to/Eidolarium"      # Windows: py -3 tools\build-portable.py "C:\Apps\Eidolarium"
+python3 tools/build-portable.py "/path/to/Eidolarium"      # Windows: py -3 tools\build-portable.py "C:\path\to\Eidolarium"
 ```
 
 This replaces `eidolarium/` with the committed files (without `docs/history/`), writes `Eidolarium.zip`, regenerates `SHA256SUMS.txt` (skipping macOS `._*` files and any Git working copy inside the folder) and checks every checksum and every local link in `START HERE.html`. Add `--check` to verify an existing copy without changing it; the shipped `eidolarium/tools/build-portable.py` can verify the release it sits in.
@@ -60,5 +60,3 @@ The [Microsoft Store package](docs/microsoft-store.md) is built by the Windows a
 ## Third-party materials and licensing
 
 [CREDITS.md](CREDITS.md) lists whose work is included and how to ask for something to be removed. Original Eidolarium code and artwork are available under the [MIT License](LICENSE). Third-party material retains its own terms. This repository includes bundled playback libraries with their upstream MIT notices in `vendor/`, and the MediaPipe Tasks Vision runtime and two models (Apache License 2.0) in `vendor/mediapipe/`. Factory artwork, example presets, fonts, and imported format samples may have separate authorship or license terms. Review `RESEARCH.md`, `docs/`, and source attribution before redistribution. No blanket license is granted for third-party materials by this project README.
-
-The comparison with the earlier Zonefire project and its preserved scaffold are kept in local copies under `docs/history/zonefire/`, which Git ignores and this repository does not publish.

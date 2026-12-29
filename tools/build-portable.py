@@ -4,7 +4,7 @@
 The release folder holds START HERE.html, SHA256SUMS.txt, Documentation/,
 Reference Apps/, the editable eidolarium/ folder and Eidolarium.zip.
 
-    py -3 tools/build-portable.py "C:\\Apps\\Eidolarium"          (Windows)
+    py -3 tools/build-portable.py "C:\\path\\to\\Eidolarium"      (Windows)
     python3 tools/build-portable.py "/Volumes/USB/Eidolarium"    (macOS, Linux)
 
 A build copies the committed files of this Git checkout into eidolarium/,
