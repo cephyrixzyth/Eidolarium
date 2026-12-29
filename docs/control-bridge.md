@@ -230,6 +230,7 @@ Opening windows, presenting fullscreen, Learn, Settings and the help panel need 
 | `textNext` | Show next text or lyric line |
 | `textPrev` | Show previous text line |
 | `textClear` | Hide text overlay |
+| `drop` | Throw a drop effect over the picture |
 | `fxReset` | Turn master effects off |
 | `hud` | Show or hide performance HUD |
 | `still` | Save program image |

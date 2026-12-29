@@ -40,6 +40,7 @@ import { createPlayLog } from './play-log.js';
 import { tidyNames } from './clean-names.js';
 import { carryLanes, createMarkWatch, findMark, laneValue, layoutLanes } from './show-lanes.js';
 import { createCueSounds } from './cue-sounds.js';
+import { createSpeaker, speakerRow } from './spoken-cues.js';
 import { audioOutputs } from './metronome.js';
 import { cueStarts, mountCueTimeline } from './cue-timeline.js';
 import { moveNavigation, jumpNavigation, nextNavigation, startNavigation } from './cue-navigation.js';
@@ -156,7 +157,7 @@ import { mountPtz, recallByName } from './ptz-ui.js';
 import { createObs, cueForScene } from './obs.js';
 import { mountObs } from './obs-ui.js';
 import { mountDevices, runDevice } from './devices-ui.js';
-import { createOverlayPainter, validateOverlays } from './overlays.js';
+import { createOverlayPainter, fillIn, validateOverlays } from './overlays.js';
 import { createNoteStore, createPressLog, midiPress } from './midi-notes.js';
 import { mountOverlays } from './overlays-ui.js';
 import { createHits, thrownBy } from './overlay-moves.js';
@@ -2626,6 +2627,7 @@ function mountSoundPanel() {
   hear.onclick = hearCueSounds;
   row.append(label, hear);
   box.append(node('summary', null, 'Cue sounds'), node('p', 'cue-note', 'Choose a sound file for a cue under its gear button. A sound follows its cue: it pauses, holds and jumps with it.'), row);
+  box.append(speakerRow(speaker));
   $('show-flow-host').append(box);
   const fill = async () => {
     const list = await audioOutputs().catch(() => []);
@@ -3216,6 +3218,7 @@ let takeHow = 'go',
   midiOut = null;
 const midiAccess = () => (midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess() : Promise.reject(new Error('MIDI is unavailable in this browser.')));
 const rehearsal = createRehearsal();
+const speaker = createSpeaker({ notify });
 async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') {
   try {
     if (send.kind === 'osc') {
@@ -3241,6 +3244,11 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
       if (error) notify(where + error);
     } else if (send.kind === 'sounds') {
       const error = soundsUi?.order(soundsOrder(send.command));
+      if (error) notify(where + error);
+    } else if (send.kind === 'drop') {
+      masterFx.drop(send.name);
+    } else if (send.kind === 'say') {
+      const error = speaker.say(fillIn(send.text, overlayData()));
       if (error) notify(where + error);
     } else if (send.kind === 'mqtt') {
       const r = await bridge?.publish(send.topic, send.value);
@@ -6032,6 +6040,7 @@ async function start() {
         if (thrown.length) thrown.forEach(throwOverlay);
         else throwOverlay(null);
       },
+      drop: () => masterFx.drop(),
       fxReset: () => {
         for (const [k, v] of Object.entries({ 'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1, 'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.vhs': 0, 'fx.scope': 'off', 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.dome': 'off' }))
           settings.set(k, v);

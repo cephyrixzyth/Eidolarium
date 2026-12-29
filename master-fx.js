@@ -3,6 +3,7 @@
 // colour theme and CRT (one WebGL pass), then
 // an optional text or lyrics overlay drawn on top.
 
+import { createDropPass, createDrops } from './drops.js';
 import { stageContext } from './fine-colour.js';
 import { arrivals, drawMovingWords, isWordMove } from './word-moves.js';
 const VERTEX = `#version 300 es
@@ -266,7 +267,10 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     w = 0,
     h = 0,
     flip = 0,
-    builtAt = -Infinity;
+    builtAt = -Infinity,
+    dropPass = null,
+    makeDropPass = null;
+  const drops = createDrops();
   const locs = {};
   // Text overlay state: the line on screen and its fade.
   let text = '',
@@ -279,6 +283,7 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     leaving = null;
 
   function build() {
+    dropPass = null;
     surface = document.createElement('canvas');
     gl = surface.getContext('webgl2', { premultipliedAlpha: false, preserveDrawingBuffer: false, antialias: false });
     if (!gl) throw new Error('Master effects need WebGL 2.');
@@ -292,6 +297,7 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     shader = gl.createProgram();
     gl.attachShader(shader, compile(gl.VERTEX_SHADER, VERTEX));
     gl.attachShader(shader, compile(gl.FRAGMENT_SHADER, FRAGMENT));
+    gl.bindAttribLocation(shader, 0, 'pos');
     gl.linkProgram(shader);
     if (!gl.getProgramParameter(shader, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(shader));
     gl.useProgram(shader);
@@ -315,6 +321,7 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     tex = texture();
     feedback = [texture(), texture()];
     fbo = gl.createFramebuffer();
+    makeDropPass = () => createDropPass(gl, { compile, texture, vertex: VERTEX });
   }
   function resize() {
     w = program.width;
@@ -326,12 +333,13 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     }
   }
-  function effects(v, time, audio) {
-    if (failed) return;
+  // Everything the effects draw with is there, and as large as the picture.
+  function ready() {
+    if (failed) return false;
     // The browser takes a context away after a graphics reset, or when a page has
     // too many. Build a new one, but not every frame when it keeps being taken.
     if (gl?.isContextLost()) {
-      if (performance.now() - builtAt < 500) return;
+      if (performance.now() - builtAt < 500) return false;
       gl = null;
       w = h = 0;
     }
@@ -341,13 +349,29 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
         build();
       }
     } catch (e) {
-      if (gl?.isContextLost()) return;
+      if (gl?.isContextLost()) return false;
       failed = true;
       console.warn('Master effects unavailable:', e.message);
-      return;
+      return false;
     }
     if (w !== program.width || h !== program.height) resize();
     gl.viewport(0, 0, w, h);
+    return true;
+  }
+  function throwDrop(drop) {
+    invalidate();
+    if (!ready()) return;
+    try {
+      dropPass ||= makeDropPass();
+    } catch (e) {
+      if (!gl.isContextLost()) console.warn('Drop effects unavailable:', e.message);
+      return drops.clear();
+    }
+    dropPass(program, tex, drop, w, h);
+    ctx.drawImage(surface, 0, 0);
+  }
+  function effects(v, time, audio) {
+    if (!ready()) return;
     gl.useProgram(shader);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -488,6 +512,8 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
       if (black) return onClean(null);
       const v = values();
       if (fxActive(v)) effects(v, time, audio);
+      const drop = drops.step(now, v, audio, beat(now)?.beats);
+      if (drop) throwDrop(drop);
       onClean(program);
       drawScope(v, audio);
       drawOver(ctx, program.width, program.height, now);
@@ -529,6 +555,11 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
       text = clean;
       if (clean) textShownText = clean;
       textFrom = performance.now();
+      invalidate();
+    },
+    /** Throws the chosen drop effect over the picture now. */
+    drop(kind) {
+      drops.fire(performance.now(), kind ? { ...values(), 'drops.kind': kind } : values());
       invalidate();
     },
     get text() {

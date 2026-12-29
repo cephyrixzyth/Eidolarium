@@ -157,6 +157,11 @@
    "osc": "/eidolarium/action/logoHit"
   },
   {
+   "id": "drop",
+   "label": "Throw a drop effect over the picture",
+   "osc": "/eidolarium/action/drop"
+  },
+  {
    "id": "fxReset",
    "label": "Turn master effects off",
    "osc": "/eidolarium/action/fxReset"
@@ -3065,6 +3070,112 @@
    "help": "Starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat instead of starting there."
   },
   {
+   "key": "drops.kind",
+   "section": "Drop effects",
+   "label": "Effect",
+   "type": "select",
+   "options": [
+    [
+     "mix",
+     "A different one each time"
+    ],
+    [
+     "wave",
+     "Shockwave"
+    ],
+    [
+     "punch",
+     "Zoom punch"
+    ],
+    [
+     "shatter",
+     "Shattered glass"
+    ],
+    [
+     "blinder",
+     "Blinder"
+    ],
+    [
+     "negative",
+     "Negative"
+    ],
+    [
+     "shake",
+     "Screen shake"
+    ],
+    [
+     "echo",
+     "Echo of the picture"
+    ],
+    [
+     "twist",
+     "Whirl"
+    ],
+    [
+     "slices",
+     "Slices pulled apart"
+    ],
+    [
+     "prism",
+     "Colours thrown apart"
+    ]
+   ],
+   "default": "mix"
+  },
+  {
+   "key": "drops.when",
+   "section": "Drop effects",
+   "label": "Comes by itself",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Only with the key"
+    ],
+    [
+     "drop",
+     "On the drop of the music"
+    ],
+    [
+     "section",
+     "On drops and new parts of the song"
+    ],
+    [
+     "16",
+     "Every 16 beats"
+    ],
+    [
+     "32",
+     "Every 32 beats"
+    ],
+    [
+     "64",
+     "Every 64 beats"
+    ]
+   ],
+   "default": "off"
+  },
+  {
+   "key": "drops.strength",
+   "section": "Drop effects",
+   "label": "Strength",
+   "type": "range",
+   "min": 0.1,
+   "max": 1,
+   "unit": "%",
+   "default": 0.8
+  },
+  {
+   "key": "drops.length",
+   "section": "Drop effects",
+   "label": "Length",
+   "type": "range",
+   "min": 0.3,
+   "max": 4,
+   "unit": "×",
+   "default": 1
+  },
+  {
    "key": "safety.limiter",
    "section": "Strobe, flash safety and crossfader",
    "label": "Flash limiter",
@@ -4738,6 +4849,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -4929,6 +5044,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5124,6 +5243,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -5315,6 +5438,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5510,6 +5637,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -5701,6 +5832,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5896,6 +6031,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -6087,6 +6226,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -6282,6 +6425,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -6473,6 +6620,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -6668,6 +6819,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -6859,6 +7014,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -7054,6 +7213,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -7245,6 +7408,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -7440,6 +7607,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -7631,6 +7802,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -10142,6 +10317,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -10297,6 +10476,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -10456,6 +10639,10 @@
      "Throw the logo on for a moment"
     ],
     [
+     "drop",
+     "Throw a drop effect over the picture"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -10612,6 +10799,10 @@
     [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",

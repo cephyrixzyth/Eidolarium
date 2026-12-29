@@ -170,7 +170,7 @@ Each row in the **Cue list** has a gear button. Open it to set:
 | Notes | Operator notes, shown under the cue controls while the cue runs. |
 | Then | Where the show goes when this cue ends: the next cue, or **Jump to cue N** (a loop back to a chorus, or a skip ahead). Go follows the jump too; **Back** returns along the path actually taken. |
 | Trigger only | **Keep the current look (only send)**: taking the cue sends its messages and leaves the picture alone, so a cue can fire lights or a sound cue between looks. Its hold time still runs. |
-| Send on take | Up to four messages sent when the cue is taken, one per line: an OSC message (`/qlab/go`, `/lights/scene 3 0.5 "intro" @192.168.1.20:53000`; without `@host:port` it goes to *Send OSC feedback to* in Settings, and OSC needs the launcher), a MIDI note or CC to every connected MIDI output (`note 10 36 127`, `cc 1 20 64`: channel, number, value), an order for [OBS](control-bridge.md#obs-studio) (`obs scene Main`, `obs record start`), or a web request (`https://…`, or `POST https://…`; the answer is not read). **Test** sends one straight away. |
+| Send on take | Up to four messages sent when the cue is taken, one per line: an OSC message (`/qlab/go`, `/lights/scene 3 0.5 "intro" @192.168.1.20:53000`; without `@host:port` it goes to *Send OSC feedback to* in Settings, and OSC needs the launcher), a MIDI note or CC to every connected MIDI output (`note 10 36 127`, `cc 1 20 64`: channel, number, value), an order for [OBS](control-bridge.md#obs-studio) (`obs scene Main`, `obs record start`), a [drop effect](#drop-effects) (`drop shatter`), a sentence spoken aloud (`say Doors open at {time}`, or `say stop`; choose the voice under *Cue list › Cue sounds*), or a web request (`https://…`, or `POST https://…`; the answer is not read). **Test** sends one straight away. |
 
 **Lock show** (top of the cue list) keeps the list safe during a show: cues still run, Go and Back still work, but cues cannot be added, removed, reordered, renamed, retimed or undone until you unlock it.
 
@@ -242,6 +242,12 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 ### Data Looper
 
 The **Data Looper** card on the Performance panel records a slider move and repeats it, locked to the bar. Pick a length (1, 2, 4 or 8 bars), press **Record a move**, then grab any slider in the studio (a macro, a Settings slider, a master effect) and move it. Recording runs for one loop length from that moment; after that the move repeats every loop at the same place in the bar, following the tempo. Grab the slider again to take it back (the loop stops), or use **Play** and **Stop** on the card. Up to four loops run at once, one per slider, and they are kept with the Performance panel.
+
+## Drop effects
+
+Press **D** to throw a short effect over the finished picture: a shockwave, a zoom punch, shattered glass, a blinder, a negative, a screen shake, echoes, a whirl, slices or colours thrown apart. Choose one, or a different one each time, under *Settings › Drop effects*, with its strength and length.
+
+**Comes by itself** throws it on the drop of the music, on new parts of the song as well, or every 16, 32 or 64 beats. MIDI, a gamepad, a phone and the control API can throw it too: the action is called `drop`. The flash limiter still softens the bright ones.
 
 ## AI pictures
 

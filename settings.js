@@ -1,3 +1,4 @@
+import { DROP_CHOICES, DROP_WHEN } from './drops.js';
 import { SCENE_TAKES } from './ableton-scenes.js';
 import { INTERFACE_LANGUAGES } from './interface-language.js';
 import { WORD_MOVES } from './word-moves.js';
@@ -78,6 +79,7 @@ export const ACTIONS = [
   ['toneCode', 'Start or stop the music written as code', ''],
   ['pictureSound', 'Start or stop the sound of the picture', ''],
   ['logoHit', 'Throw the logo on for a moment', 'Shift+KeyO'],
+  ['drop', 'Throw a drop effect over the picture', 'KeyD'],
   ['fxReset', 'Turn master effects off', 'Shift+KeyX'],
   ['hud', 'Show or hide performance HUD', 'Shift+KeyH'],
   ['laserStop', 'Stop the laser', 'Shift+KeyL'],
@@ -109,7 +111,7 @@ const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings
 const BODY_ACTIONS = [['', 'Does nothing'], ...ACTIONS.filter(([id]) => !BODY_BLOCKED.has(id)).map(([id, label]) => [id, label])];
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'tall', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'drops', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'tall', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -381,6 +383,18 @@ export const SECTIONS = [
         options: [['show', 'Show crossfade'], ['0', 'Cut'], ['beat', 'One beat'], ['bar', 'One bar']] },
       { key: 'tempo.land', label: 'Autopilot crossfades finish on the beat', type: 'bool', default: false,
         help: 'Starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat instead of starting there.' },
+    ],
+  },
+  {
+    id: 'drops',
+    title: 'Drop effects',
+    description:
+      'A short effect over the finished program, thrown with the key D, a controller, a cue or the drop of the music: a shockwave, a zoom punch, shattered glass, a blinder and more. The flash limiter still softens the bright ones.',
+    items: [
+      { key: 'drops.kind', label: 'Effect', type: 'select', default: 'mix', options: DROP_CHOICES },
+      { key: 'drops.when', label: 'Comes by itself', type: 'select', default: 'off', options: DROP_WHEN },
+      { key: 'drops.strength', label: 'Strength', type: 'range', min: 0.1, max: 1, step: 0.01, default: 0.8, unit: '%' },
+      { key: 'drops.length', label: 'Length', type: 'range', min: 0.3, max: 4, step: 0.05, default: 1, unit: '×' },
     ],
   },
   {
