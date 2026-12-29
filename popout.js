@@ -24,12 +24,12 @@ function patchLookups(doc) {
   };
 }
 
-// Copies stylesheets, theme, label choice, classes and CSS variables (accent, zoom) across.
+// Copies stylesheets, theme, label and spacing choice, classes and CSS variables (accent, zoom) across.
 function syncLook(from, to) {
   to.documentElement.className = from.documentElement.className;
   to.documentElement.style.cssText = from.documentElement.style.cssText;
-  const { uiScale = '1', theme, labels } = from.documentElement.dataset;
-  Object.assign(to.documentElement.dataset, { uiScale, ...(theme && { theme }), ...(labels && { labels }) });
+  const { uiScale = '1', theme, labels, spacing } = from.documentElement.dataset;
+  Object.assign(to.documentElement.dataset, { uiScale, ...(theme && { theme }), ...(labels && { labels }), ...(spacing && { spacing }) });
 }
 function copyStyles(from, to) {
   for (const s of from.querySelectorAll('link[rel="stylesheet"], style')) {
@@ -63,7 +63,7 @@ export function popOut(el, { title, width = 900, height = 640, doc = document, o
   copyStyles(doc, pd);
   syncLook(doc, pd);
   const watch = new MutationObserver(() => syncLook(doc, pd));
-  watch.observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-ui-scale', 'data-theme', 'data-labels'] });
+  watch.observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-ui-scale', 'data-theme', 'data-labels', 'data-spacing'] });
 
   const placeholder = doc.createElement('div');
   placeholder.className = 'popout-placeholder';

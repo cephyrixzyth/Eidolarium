@@ -24,6 +24,8 @@ The Scene workshop and the Cue list have a **Layout** button of their own, which
 
 **Less text.** *Settings › Interface › Panel names* shows the names on the panels always, only while you point at a panel, or never. A folded panel keeps its name, and screen readers always hear it.
 
+**More on screen, or more room.** *Settings › Interface › Spacing* sets the space around rows, panels and controls: *Compact*, *Normal* or *Roomy*. Text and pictures keep their size; *Interface size* in the same place changes those.
+
 ## Scene parameters
 
 **Scene parameters**, under the program monitor, shows the running scene's own parameters: an ISF shader's inputs, the settings of each layer in a composition, a flame's or field's variables, or a MilkDrop preset's main values (zoom, warp, decay, wave colours) and any `q` variables it sets to a plain number at the start. Each has the control that suits it: a slider, a switch, a menu, a colour or an XY pad. Opacity, position, scale and rotation sit under *placement* for each layer.

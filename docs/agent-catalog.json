@@ -3886,6 +3886,28 @@
    "help": "Scales the studio without changing browser zoom. Output windows are not affected."
   },
   {
+   "key": "ui.spacing",
+   "section": "Interface",
+   "label": "Spacing",
+   "type": "select",
+   "options": [
+    [
+     "compact",
+     "Compact: more on screen"
+    ],
+    [
+     "normal",
+     "Normal"
+    ],
+    [
+     "roomy",
+     "Roomy: more space between things"
+    ]
+   ],
+   "default": "normal",
+   "help": "The space around rows, panels and controls. The size of text and pictures stays the same."
+  },
+  {
    "key": "ui.titleStatus",
    "section": "Interface",
    "label": "Save status in the tab title",
