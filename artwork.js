@@ -15,6 +15,7 @@ export const ENGINES = {
   },
   kinetics: { title: 'Kinetic systems', load: () => import('./kinetic-lab.js').then((m) => m.kineticLab) },
   fluid: { title: 'Fluid', load: () => import('./fluid-lab.js').then((m) => m.fluidLab) },
+  floor: { title: 'Games for floor and wall', load: () => import('./floor-lab.js').then((m) => m.floorLab) },
   shader: { title: 'ISF shader', load: () => import('./shader-lab.js').then((m) => m.shaderLab) },
   patch: { title: 'Patch (blocks and wires)', load: () => import('./patch-lab.js').then((m) => m.patchLab) },
   media: { title: 'Media & sprites', load: () => import('./media-lab.js').then((m) => m.mediaLab) },

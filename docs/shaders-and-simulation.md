@@ -88,3 +88,30 @@ Choose **Fluid** under **Visual engine** for a real simulated fluid. Colour is c
 - **Pushed by the layer below** lets movement in the layer under it take the fluid along and colour it. Put a camera below for people who stir it with their hands, and turn off **Fill the background** to see them through it. **Take the colours of the layer below** pours in what the camera sees.
 
 It needs a graphics card with WebGL 2. The simulation goes on from one moment to the next, so jumping back in time starts it again.
+
+## Games for floor and wall
+
+Choose **Games for floor and wall** under **Visual engine** to let people play with the picture by walking on it or touching it.
+
+| Game | What people do |
+| --- | --- |
+| Pond | Steps make ripples, and the fish flee |
+| Autumn leaves | Feet send the leaves flying |
+| Bubbles to pop | Touch a bubble, and it bursts |
+| Ball with two goals | Kick it into the other side's goal |
+| Flowers | They grow where someone stands, and wither when they leave |
+| Stars | They gather round each person |
+| Tiles | They light up underfoot and send out rings |
+| Catch the targets | Reach a target before its ring runs out. The first half counts double |
+| Wipe the picture free | Rub off the frost to see the layer below |
+
+**Who is there** sets how people are seen:
+
+- **The camera of the studio** compares its picture with the empty floor. Turn the camera on under *Live video* first, and leave the floor empty for the first ten seconds.
+- **The layer below** can hold any video. Put a depth sensor there, show it as *White shapes*, and choose **What is bright**.
+
+A camera also sees the projected picture and takes it for people. Use a depth sensor, or an infrared camera with a filter that keeps out visible light. A camera that sees people from the side against a plain wall works too.
+
+Set the four **corners of the floor** to where they lie in the camera's picture, so that a slanted view is straightened. **Show what it sees** draws the shapes and circles over the game while you do this, and **Smallest person or foot** leaves out small shadows.
+
+The hand control plays as one more person, from a pad, a knob or a phone. While nobody is there for six seconds, two pretend visitors play, unless you turn that off.
