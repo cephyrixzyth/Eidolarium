@@ -523,7 +523,7 @@ export const SECTIONS = [
         help: 'Colours of the studio on this computer. It never changes the picture your audience sees. Also in the top bar.' },
       { key: 'ui.rail', label: 'Menu', type: 'select', default: 'full',
         options: [['full', 'Icons and names'], ['icons', 'Icons only'], ['hidden', 'Hidden']],
-        help: 'Ctrl+\\ switches the names on and off, and Ctrl+Shift+\\ hides the menu.' },
+        help: 'Ctrl+\\ switches the names on and off, and Ctrl+Shift+\\ hides the menu. In a window up to 900 pixels wide, the menu opens from a button in the top bar instead.' },
       { key: 'ui.labels', label: 'Panel names', type: 'select', default: 'shown',
         options: [['shown', 'Shown'], ['hover', 'When you point at the panel'], ['hidden', 'Hidden']],
         help: 'A quieter studio with less text. A folded panel keeps its name, and screen readers always hear it.' },

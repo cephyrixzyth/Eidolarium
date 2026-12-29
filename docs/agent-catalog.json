@@ -3939,7 +3939,7 @@
     ]
    ],
    "default": "full",
-   "help": "Ctrl+\\ switches the names on and off, and Ctrl+Shift+\\ hides the menu."
+   "help": "Ctrl+\\ switches the names on and off, and Ctrl+Shift+\\ hides the menu. In a window up to 900 pixels wide, the menu opens from a button in the top bar instead."
   },
   {
    "key": "ui.labels",

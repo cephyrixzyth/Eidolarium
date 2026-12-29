@@ -1,13 +1,12 @@
 // The side menu and the theme picker in the top bar. The menu folds by group,
-// shrinks to icons, hides, and opens as a drawer on a phone. Which look it has
+// shrinks to icons, hides, and opens as a drawer on a phone or tablet. Which look it has
 // is the ui.rail setting; ui-boot.js applies it before the page is drawn.
 import { THEMES, themeById, themePicture } from './themes.js';
 
 export const GROUPS_KEY = 'eidolarium.rail-groups.v1';
 // Whether the menu had its labels before it was hidden.
 export const LAST_KEY = 'eidolarium.rail-last.v1';
-const PHONE = '(max-width: 700px)';
-const NARROW = '(max-width: 920px)';
+const DRAWER = '(max-width: 900px)';
 
 /** The next look for the labels button and the hide button. `last` is the look before hiding. */
 export function nextRail(mode, button, last = 'full') {
@@ -27,7 +26,7 @@ function closedGroups(storage) {
 export function mountRail({ settings, storage = localStorage }) {
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement, rail = $('rail'), main = $('main'), labels = $('rail-labels'), hide = $('rail-hide'), menu = $('rail-menu');
-  const phone = matchMedia(PHONE), narrow = matchMedia(NARROW);
+  const small = matchMedia(DRAWER);
   const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
   let last = 'full';
   try {
@@ -67,36 +66,36 @@ export function mountRail({ settings, storage = localStorage }) {
       }
     }
     root.dataset.rail = mode;
-    const small = !phone.matches && (mode === 'icons' || narrow.matches);
+    const icons = !small.matches && mode === 'icons';
     // Without its label a button is known by its tooltip.
     for (const item of rail.querySelectorAll('.rail-group > div > *')) {
       const name = item.querySelector('span')?.textContent;
-      if (small && !item.title) item.title = item.dataset.tip = name;
-      else if (!small && item.dataset.tip) {
+      if (icons && !item.title) item.title = item.dataset.tip = name;
+      else if (!icons && item.dataset.tip) {
         item.removeAttribute('title');
         delete item.dataset.tip;
       }
     }
-    labels.hidden = mode === 'hidden' || narrow.matches;
+    labels.hidden = mode === 'hidden' || small.matches;
     labels.setAttribute('aria-label', mode === 'full' ? 'Shrink the menu to icons' : 'Show the menu labels');
     labels.setAttribute('aria-expanded', String(mode === 'full'));
     labels.title = (mode === 'full' ? 'Icons only' : 'Show labels') + ' (' + key + '\\)';
     hide.setAttribute('aria-label', mode === 'hidden' ? 'Show the menu' : 'Hide the menu');
     hide.setAttribute('aria-expanded', String(mode !== 'hidden'));
     hide.title = (mode === 'hidden' ? 'Show the menu' : 'Hide the menu for more room') + ' (' + key + 'Shift+\\)';
-    if (!phone.matches) drawer(false);
+    if (!small.matches) drawer(false);
   }
   const press = (button) => settings.set('ui.rail', nextRail(settings.get('ui.rail'), button, last));
   labels.onclick = () => press('labels');
   hide.onclick = () => press('hide');
   addEventListener('keydown', (e) => {
     // The code, because Shift turns the backslash into another character.
-    if (e.code !== 'Backslash' || !(e.ctrlKey || e.metaKey) || e.altKey || phone.matches) return;
+    if (e.code !== 'Backslash' || !(e.ctrlKey || e.metaKey) || e.altKey || small.matches) return;
     e.preventDefault();
     press(e.shiftKey ? 'hide' : 'labels');
   });
 
-  // The drawer on a phone.
+  // The drawer on a small window.
   function drawer(open, focus = false) {
     if (root.classList.contains('rail-open') === open) return;
     root.classList.toggle('rail-open', open);
@@ -148,8 +147,7 @@ export function mountRail({ settings, storage = localStorage }) {
     list.querySelector('input[value="' + theme.id + '"]').checked = true;
   }
 
-  phone.addEventListener('change', sync);
-  narrow.addEventListener('change', sync);
+  small.addEventListener('change', sync);
   settings.subscribe((keys) => {
     if (keys.some((k) => k === 'ui.rail' || k === 'ui.depth')) sync();
     if (keys.includes('ui.theme')) syncTheme();
