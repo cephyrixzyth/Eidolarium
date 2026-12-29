@@ -89,6 +89,8 @@ REMOTE_FILES = {
     "stage.html": "text/html; charset=utf-8",
     "stage-display.js": "text/javascript",
     "stage-display.css": "text/css",
+    "prompter.js": "text/javascript",
+    "languages.js": "text/javascript",
     "control-surface.css": "text/css",
     "control-surface.js": "text/javascript",
     "surface-view.js": "text/javascript",
@@ -758,6 +760,8 @@ class Hub:
         self.phone_media = collections.OrderedDict()
         self.surfaces = {"pages": []}
         self.surfaces_version = ""
+        self.prompter = ""
+        self.prompter_version = ""
         self.seq = 0
         self.state = {}
         self.state_version = 0
@@ -1082,6 +1086,13 @@ class Hub:
             self.surfaces = surfaces
             self.surfaces_version = secrets.token_hex(6)
         state["surfacesVersion"] = self.surfaces_version if surfaces.get("pages") else ""
+        # The script of the teleprompter in the same way, from /api/prompter.
+        script = state.pop("prompter", None)
+        script = script if isinstance(script, str) else ""
+        if script != self.prompter:
+            self.prompter = script
+            self.prompter_version = secrets.token_hex(6)
+        state["prompterVersion"] = self.prompter_version if script else ""
         with self.cond:
             previous = self.state
             self.state = state
@@ -2511,6 +2522,8 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return send_json(self, hub.state)
         if path == "/api/surfaces":
             return send_json(self, dict(hub.surfaces, version=hub.surfaces_version))
+        if path == "/api/prompter":
+            return send_json(self, {"script": hub.prompter, "version": hub.prompter_version})
         if path == "/api/stream":
             server, pin, store = self.server, hub.pin, hub.accounts
             token = self.credential("Token", "token")

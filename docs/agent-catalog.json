@@ -137,6 +137,11 @@
    "osc": "/eidolarium/action/textClear"
   },
   {
+   "id": "prompter",
+   "label": "Start or stop the teleprompter",
+   "osc": "/eidolarium/action/prompter"
+  },
+  {
    "id": "logoHit",
    "label": "Throw the logo on for a moment",
    "osc": "/eidolarium/action/logoHit"
@@ -3192,6 +3197,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -3371,6 +3380,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -3554,6 +3567,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -3733,6 +3750,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -3916,6 +3937,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -4095,6 +4120,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -4278,6 +4307,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -4457,6 +4490,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -4640,6 +4677,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -4819,6 +4860,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -5002,6 +5047,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -5181,6 +5230,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -5364,6 +5417,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -5543,6 +5600,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -5726,6 +5787,10 @@
      "Hide text overlay"
     ],
     [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
     ],
@@ -5905,6 +5970,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",
@@ -6550,6 +6619,23 @@
    "min": 1024,
    "max": 65535,
    "default": 4866
+  },
+  {
+   "key": "speech.lang",
+   "section": "Speech recognition",
+   "label": "Language spoken",
+   "type": "text",
+   "max": 12,
+   "default": "",
+   "help": "Empty takes the language of the browser."
+  },
+  {
+   "key": "speech.local",
+   "section": "Speech recognition",
+   "label": "Recognise on this computer",
+   "type": "bool",
+   "default": false,
+   "help": "The sound is not sent to Google or Microsoft. The browser fetches the language once, which needs the internet. Not every language is available."
   },
   {
    "key": "chat.enabled",
@@ -7831,6 +7917,10 @@
     [
      "textClear",
      "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
     ],
     [
      "logoHit",

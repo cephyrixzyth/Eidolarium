@@ -668,4 +668,4 @@ Two kinds of live data watch and listen. Add **What the camera sees** under Live
 
 Link a source to a button, such as Next cue, and it presses the button as the value passes halfway. All of this runs on your computer and nothing is sent away. Hands and things are heavier than the rest.
 
-**What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers, and it does not work in Firefox.
+**What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers unless **Recognise on this computer** is on under *Settings › Speech recognition*. It does not work in Firefox.

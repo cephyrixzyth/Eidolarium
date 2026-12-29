@@ -65,6 +65,7 @@ export const ACTIONS = [
   ['textNext', 'Show next text or lyric line', 'KeyN'],
   ['textPrev', 'Show previous text line', 'Shift+KeyN'],
   ['textClear', 'Hide text overlay', 'KeyH'],
+  ['prompter', 'Start or stop the teleprompter', 'Shift+KeyP'],
   ['logoHit', 'Throw the logo on for a moment', 'Shift+KeyO'],
   ['fxReset', 'Turn master effects off', 'Shift+KeyX'],
   ['hud', 'Show or hide performance HUD', 'Shift+KeyH'],
@@ -96,7 +97,7 @@ const BODY_TARGETS = [
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'chat', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -640,6 +641,17 @@ export const SECTIONS = [
       { key: 'guests.perAddress', label: 'Votes from one network address', type: 'number', min: 0, max: 10000, step: 1, default: 10,
         help: 'Stops one computer from voting many times. Use 0 for no limit when all phones reach you through one router or proxy.' },
       { key: 'guests.port', label: 'Port', type: 'number', min: 1024, max: 65535, step: 1, default: 4866 },
+    ],
+  },
+  {
+    id: 'speech',
+    title: 'Speech recognition',
+    description: 'Used by captions, the teleprompter and live data that hears what is said. It works in Chrome and Edge and needs the microphone.',
+    items: [
+      { key: 'speech.lang', label: 'Language spoken', type: 'text', default: '', max: 12, placeholder: 'en-GB, nl-NL, …',
+        help: 'Empty takes the language of the browser.' },
+      { key: 'speech.local', label: 'Recognise on this computer', type: 'bool', default: false,
+        help: 'The sound is not sent to Google or Microsoft. The browser fetches the language once, which needs the internet. Not every language is available.' },
     ],
   },
   {
