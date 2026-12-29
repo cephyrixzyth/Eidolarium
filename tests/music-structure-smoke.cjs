@@ -48,8 +48,9 @@ function wav(name, seconds, loud) {
     // A silent track with a vocals stem that sings for its second half.
     await p.setInputFiles('#audio-file', wav('song.wav', 6, () => false));
     await p.locator('#track-tools').waitFor();
-    await p.setInputFiles('#stem-files', [wav('song (vocals).wav', 6, (t) => t >= 3), wav('song other.wav', 1, () => true)]);
-    await p.waitForFunction(() => document.getElementById('stems-status').textContent === 'Following stems: vocals.');
+    await p.setInputFiles('#stem-files', [wav('song (vocals).wav', 6, (t) => t >= 3), wav('song other.wav', 1, () => true), wav('song take 2.wav', 1, () => true)]);
+    // The last file names no part, so it is left out.
+    await p.waitForFunction(() => document.getElementById('stems-status').textContent === 'Following stems: vocals, everything else.');
     const meter = () => p.locator('#triggers-panel meter').first().evaluate((m) => m.value);
     const seek = (t) => p.evaluate((t) => (document.getElementById('audio-player').currentTime = t), t);
     await seek(0.5);
