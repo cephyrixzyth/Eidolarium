@@ -84,7 +84,7 @@ Open **Settings → Video sharing (NDI, OMT, Spout, Syphon)** and turn on the ou
 | --- | --- | --- |
 | NDI | OBS (with the NDI plugin), vMix, Resolume, TouchDesigner, MadMapper, Wirecast, NDI Studio Monitor, on this computer or another one on the network | NDI Tools from ndi.video/tools (includes the NDI runtime) |
 | OMT (Open Media Transport) | vMix, OBS (with the OMT plugin) and other OMT programs, on this computer or another one on the network | `py -3 -m pip install cyomtlib` (`python3 -m pip install cyomtlib` on macOS and Linux). Linux also needs `avahi-daemon` running to find sources |
-| Spout (Windows) | Resolume, TouchDesigner, MadMapper, OBS (with the Spout2 plugin), Notch | `py -3 -m pip install SpoutGL glfw` |
+| Spout (Windows) | Resolume, TouchDesigner, MadMapper, OBS (with the Spout2 plugin), Notch | Nothing to install |
 | Virtual camera | Zoom, Teams, Meet, Discord, OBS and any browser page that asks for a camera | `py -3 -m pip install pyvirtualcam`, plus OBS Studio (Windows and macOS: its virtual camera must have been started once) or the `v4l2loopback` module (Linux) |
 | Syphon (macOS) | Resolume, MadMapper, VDMX, Millumin, OBS (Syphon Client source) | `python3 -m pip install syphon-python` |
 | Over the desktop (Windows) | Nothing else: the show lies over every window of a screen, black is see-through and clicks go through it. For streams (capture the screen), parties and shop windows. Games in exclusive full screen hide it; choose borderless there | Nothing |
@@ -132,7 +132,7 @@ For SRT, `srt://192.168.1.30:9000` calls an encoder that waits, and `srt://:9000
 
 ## Bringing Spout and Syphon video in
 
-The launcher can also receive video that another app on the same computer shares through Spout (Windows) or Syphon (macOS), such as Resolume, TouchDesigner, MadMapper or OBS. It uses the same modules as the outputs above, so install them once and restart Eidolarium.
+The launcher can also receive video that another app on the same computer shares through Spout (Windows) or Syphon (macOS), such as Resolume, TouchDesigner, MadMapper or OBS. Spout needs nothing installed; Syphon uses the same module as the output above.
 
 1. In the **Workshop**, add a media layer and choose **Camera** as its source.
 2. In the live video picker, choose **Spout: [sender name]** or **Syphon: [app - server name]**. Reopen the layer to refresh the list.
@@ -178,7 +178,7 @@ The menu and a chosen track make Eidolarium join the Link session, so other apps
 
 For a single Chrome tab, open **Stage → Audio input → Tab or system audio**, choose the tab, and enable the audio checkbox in the share picker. Browser controls can stop the share. Firefox may return a picture without an audio track.
 
-In either browser on Windows, install **PyAudioWPatch** using the Python that starts Eidolarium (`python -m pip install PyAudioWPatch`). Open the local launcher and choose **Computer audio (Windows launcher)**. This follows the default Windows playback device selected when capture starts. To switch devices, change the default in Windows and reselect Computer audio. You can play Audiotheca Studio or DJ through that device to use its audible output. The loopback includes other apps playing to the same device. A dedicated Audiotheca master feed requires output routing or an app integration.
+In either browser on Windows, open the local launcher and choose **Computer audio (Windows launcher)**. Nothing has to be installed. This follows the default Windows playback device, also when you change it. You can play Audiotheca Studio or DJ through that device to use its audible output. The loopback includes other apps playing to the same device. A dedicated Audiotheca master feed requires output routing or an app integration.
 
 ## Audiotheca master feed
 

@@ -859,7 +859,7 @@ export const SECTIONS = [
     id: 'video',
     title: 'Video sharing (NDI, OMT, Spout, Syphon)',
     description:
-      'Send the program to Resolume, TouchDesigner, OBS, vMix, MadMapper and other video software, on this computer (Spout on Windows, Syphon on macOS) or across the network (NDI and OMT). Needs launch.py, plus NDI Tools for NDI, the cyomtlib module for OMT, the SpoutGL module for Spout or the syphon-python module for Syphon.',
+      'Send the program to Resolume, TouchDesigner, OBS, vMix, MadMapper and other video software, on this computer (Spout on Windows, Syphon on macOS) or across the network (NDI and OMT). Needs launch.py, plus NDI Tools for NDI, the cyomtlib module for OMT or the syphon-python module for Syphon.',
     items: [
       { key: 'video.ndi', label: 'Share over NDI', type: 'bool', default: false },
       { key: 'video.omt', label: 'Share over OMT', type: 'bool', default: false,

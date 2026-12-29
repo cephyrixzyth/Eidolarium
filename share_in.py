@@ -1,8 +1,7 @@
 """Bring Spout (Windows) and Syphon (macOS) video from other apps into the studio.
 
-The launcher receives the chosen sender through the same Python modules the
-outputs use (video_out.py): SpoutGL with glfw on Windows, syphon-python on
-macOS. The studio page pulls raw RGBA from /api/share-in/frame exactly like NDI
+The launcher receives the chosen sender with spout.py on Windows and with the
+syphon-python module on macOS. The studio page pulls raw RGBA from /api/share-in/frame exactly like NDI
 input, so camera layers and person effects treat it as live video.
 
 Each receiver starts when the studio asks for frames and stops by itself a few
@@ -15,137 +14,61 @@ import threading
 import time
 from collections import deque
 
-from video_out import GL_RGBA
+import spout
 
 IDLE_SECONDS = 5.0
 MAX_SOURCES = 64
 FRAME_WAIT_SECONDS = 0.05
-SPOUT_POLL_SECONDS = 0.002
 MAX_SPOUT_FPS = 120
 
 
 class SpoutReceive:
-    """Spout senders on this Windows machine, read into memory with SpoutGL."""
+    """Spout senders on this Windows machine (spout.py)."""
 
     kind = "spout"
     label = "Spout"
 
-    def __init__(self, module=None, window=None):
-        self.module = module
-        self.make_window = window
+    def __init__(self, names=None, receiver=None):
+        self.list, self.receiver = names, receiver or spout.Receiver
+        self.kernel = None
         self.error = ""
 
     def load(self):
-        if self.module is not None:
+        if self.list:
             return True
-        if not sys.platform.startswith("win"):
-            self.error = "Spout works on Windows only."
-            return False
         try:
-            import SpoutGL  # type: ignore
-        except Exception:
-            self.error = "Spout input needs the SpoutGL module: run  py -3 -m pip install SpoutGL glfw  and restart Eidolarium."
+            self.kernel = spout.Kernel()
+        except OSError as exc:
+            self.error = str(exc)
             return False
-        self.module = SpoutGL
+        self.list = lambda: spout.sender_names(self.kernel)
         return True
 
     def names(self):
-        receiver = self.module.SpoutReceiver()
-        try:
-            for attr in ("getSenderList", "GetSenderList"):
-                listed = getattr(receiver, attr, None)
-                if listed:
-                    return [str(n) for n in listed() or [] if n]
-            count = receiver.getSenderCount()
-            out = []
-            for i in range(min(count, MAX_SOURCES)):
-                name = receiver.getSender(i)
-                if isinstance(name, tuple):
-                    name = name[-1] if name and name[0] is not False else ""
-                if name:
-                    out.append(str(name))
-            return out
-        finally:
-            release = getattr(receiver, "releaseReceiver", None)
-            if release:
-                release()
+        return self.list()
 
     def open(self, name):
-        receiver = self.module.SpoutReceiver()
-        window = None
-        make = getattr(receiver, "createOpenGL", None) or getattr(receiver, "CreateOpenGL", None)
-        if make:
-            make()
-        else:
-            window = (self.make_window or _hidden_gl_window)()
-        receiver.setReceiverName(name)
-        return {"receiver": receiver, "window": window, "buffer": None, "size": (0, 0)}
+        return {"receiver": self.receiver(name), "previous": None}
 
     def grab(self, handle):
-        receiver = handle["receiver"]
-        buffer = handle["buffer"]
-        ok = receiver.receiveImage(buffer, GL_RGBA, False, 0)
-        if receiver.isUpdated() or buffer is None:
-            width, height = receiver.getSenderWidth(), receiver.getSenderHeight()
-            if width <= 0 or height <= 0:
+        got = handle["receiver"].receive()
+        if got is None:
+            return None
+        width, height, frame, counted = got
+        if not counted:
+            # Some senders do not count their pictures: the same one again is known by its content.
+            if frame == handle["previous"]:
                 return None
-            handle["buffer"] = bytearray(width * height * 4)
-            handle["size"] = (width, height)
-            # SpoutGL can report success on a receive into a new buffer
-            # before the picture is copied in, so reads stay dropped until
-            # the buffer holds something other than zeros.
-            handle["filled"] = False
-            handle["previous"] = None
-            return None  # The next receive fills the resized buffer.
-        if not ok:
-            return None
-        # Spout answers true without touching the buffer when the sender has
-        # not drawn since the last receive, so only a new frame is passed on.
-        is_new = getattr(receiver, "isFrameNew", None)
-        if is_new is not None and not is_new():
-            time.sleep(SPOUT_POLL_SECONDS)
-            return None
-        if not handle.get("filled"):
-            if buffer.count(0) == len(buffer):
-                time.sleep(SPOUT_POLL_SECONDS)
-                return None
-            handle["filled"] = True
-        # With frame counting off (as on the Windows PC this was tested on) isFrameNew
-        # is always true, so an unchanged picture is recognised by content.
-        frame = bytes(buffer)
-        if frame == handle.get("previous"):
-            time.sleep(SPOUT_POLL_SECONDS)
-            return None
-        handle["previous"] = frame
-        # Read senders without frame counting no faster than MAX_SPOUT_FPS.
+            handle["previous"] = frame
+        # Read no faster than MAX_SPOUT_FPS.
         wait = handle.get("last", 0.0) + 1 / MAX_SPOUT_FPS - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         handle["last"] = time.monotonic()
-        width, height = handle["size"]
         return width, height, frame
 
     def close(self, handle):
-        try:
-            handle["receiver"].releaseReceiver()
-        except Exception:
-            pass
-        if handle.get("window") is not None:
-            try:
-                import glfw  # type: ignore
-                glfw.destroy_window(handle["window"])
-            except Exception:
-                pass
-
-
-def _hidden_gl_window():
-    import glfw  # type: ignore
-    if not glfw.init():
-        raise RuntimeError("OpenGL is not available")
-    glfw.window_hint(glfw.VISIBLE, False)
-    window = glfw.create_window(16, 16, "Eidolarium Spout input", None, None)
-    glfw.make_context_current(window)
-    return window
+        handle["receiver"].close()
 
 
 class SyphonReceive:

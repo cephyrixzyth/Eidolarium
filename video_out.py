@@ -5,7 +5,7 @@ one to each output that is switched on:
 
   * NDI, over the network, through the NDI runtime library that NDI Tools
     installs (loaded with ctypes, so no Python packages are needed).
-  * Spout, on Windows, through the SpoutGL module (``pip install SpoutGL``).
+  * Spout, on Windows (spout.py).
   * Syphon, on macOS, through the syphon-python module
     (``pip install syphon-python``).
 
@@ -23,11 +23,11 @@ import threading
 import time
 
 import legacy
+import spout
 from desktop_overlay import OverlayOutput
 
 MAX_WIDTH = 3840
 MAX_HEIGHT = 2160
-GL_RGBA = 0x1908
 
 
 def fourcc(code):
@@ -219,25 +219,19 @@ class NdiOutput:
 class SpoutOutput:
     label = "Spout"
 
-    def __init__(self, module=None):
-        self.module = module
+    def __init__(self, make=None):
+        self.make = make
         self.sender = None
-        self.window = None
         self.name = ""
         self.error = ""
         self.receivers = 0
 
     def available(self):
-        if not sys.platform.startswith("win") and self.module is None:
-            self.error = "Spout works on Windows only."
-            return False
-        if self.module is None:
-            try:
-                import SpoutGL  # type: ignore
-                self.module = SpoutGL
-            except Exception:
-                self.error = "Spout needs the SpoutGL module: run  py -3 -m pip install SpoutGL glfw  and restart Eidolarium."
+        if self.make is None:
+            if not sys.platform.startswith("win"):
+                self.error = "Spout works on Windows only."
                 return False
+            self.make = spout.Sender
         return True
 
     def open(self, name):
@@ -246,59 +240,33 @@ class SpoutOutput:
         if self.sender and self.name == name:
             return True
         self.close()
+        self.name = name
         try:
-            sender = self.module.SpoutSender()
-            # Spout shares an OpenGL texture, so it needs a (hidden) OpenGL context on this thread.
-            make = getattr(sender, "createOpenGL", None) or getattr(sender, "CreateOpenGL", None)
-            if make:
-                make()
-            else:
-                try:
-                    import glfw  # type: ignore  # noqa: F401
-                except ImportError:
-                    self.error = ("Spout needs an OpenGL window from the glfw module: run  "
-                                  "py -3 -m pip install glfw  and restart Eidolarium.")
-                    return False
-                self.window = hidden_gl_window()
-            sender.setSenderName(name)
-        except Exception as exc:
+            self.sender = self.make(name)
+        except OSError as exc:
             self.error = "Spout could not start: %s" % exc
             return False
-        self.sender, self.name, self.error = sender, name, ""
+        self.error = ""
         return True
 
     def send(self, frame, width, height, fps):
-        if not self.sender:
+        if not self.sender and not (time.monotonic() - self.tried > 2 and self.open(self.name)):
             return
-        if not self.sender.sendImage(frame, width, height, GL_RGBA, False, 0):
-            self.error = "Spout did not accept the frame."
-        else:
+        try:
+            self.sender.send(frame, width, height)
             self.error = ""
+        except OSError as exc:
+            # The graphics card may have started over: begin again soon.
+            self.tried = time.monotonic()
+            self.close()
+            self.error = "Spout did not accept the frame: %s" % exc
+
+    tried = 0.0
 
     def close(self):
         if self.sender:
-            try:
-                self.sender.releaseSender()
-            except Exception:
-                pass
+            self.sender.close()
         self.sender = None
-        if self.window is not None:
-            try:
-                import glfw  # type: ignore
-                glfw.destroy_window(self.window)
-            except Exception:
-                pass
-            self.window = None
-
-
-def hidden_gl_window():
-    import glfw  # type: ignore
-    if not glfw.init():
-        raise RuntimeError("OpenGL is not available")
-    glfw.window_hint(glfw.VISIBLE, False)
-    window = glfw.create_window(16, 16, "Eidolarium Spout", None, None)
-    glfw.make_context_current(window)
-    return window
 
 
 class SyphonOutput:
