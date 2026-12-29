@@ -220,18 +220,18 @@ async function main() {
       assert.deepEqual(example, { layout, cues: count, scenes: count });
     }
     // A Git copy on Windows serves the chapters with Windows line endings.
-    await page.route('**/docs/projection-app-review.md', async (route) => {
+    await page.route('**/docs/projection-calibration.md', async (route) => {
       const response = await route.fetch();
       await route.fulfill({ response, body: (await response.text()).replaceAll('\n', '\r\n') });
     });
-    await page.goto(new URL('manual.html#projection-app-review', base).href);
+    await page.goto(new URL('manual.html#projection-calibration', base).href);
     await page
-      .getByRole('heading', { name: 'Choosing a projection and visual-performance workflow' })
+      .getByRole('heading', { name: 'Calibrate an irregular surface' })
       .waitFor();
-    assert.equal(await page.locator('article table').count(), 2);
+    assert.equal(await page.locator('article table').count(), 3);
     assert.deepEqual(errors, []);
     console.log(
-      'PASS: browse, filter, favorites, audition, editable download, cue recall, live output pixels, show restore, workshop copy/import, complete pack, mobile layout and research manual.',
+      'PASS: browse, filter, favorites, audition, editable download, cue recall, live output pixels, show restore, workshop copy/import, complete pack, mobile layout and manual.',
     );
   } finally {
     await browser.close();

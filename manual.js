@@ -4,8 +4,6 @@ const topics = [
   ['workshop', 'Scene workshop'],
   ['preset-library', 'Preset library'],
   ['kinetic-studies', 'Kinetic studies'],
-  ['projection-app-review', 'Projection & AV app review'],
-  ['local-reference-lab', 'Mac trials & local findings'],
   ['cue-performance', 'Running a cue list'],
   ['feedback-lantern', 'Feedback Lantern'],
   ['flame-lab', 'Flame fractals'],
