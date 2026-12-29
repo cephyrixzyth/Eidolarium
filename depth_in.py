@@ -8,6 +8,7 @@ them into a picture. A sensor runs while the studio asks for it and stops soon a
 import ctypes
 import importlib
 import os
+import queue
 import sys
 import threading
 import time
@@ -121,11 +122,41 @@ def openni_candidates():
     return [os.path.join(f, name) for f in folders if f] + [name] + ([name + ".0"] if name.endswith(".so") else [])
 
 
+class OneThread:
+    """Runs everything it is given on one thread that never ends. OpenNI remembers each thread
+    that called it and asks about it later, which crashes the program once that thread is gone."""
+
+    def __init__(self):
+        self.jobs = queue.SimpleQueue()
+        threading.Thread(target=self._work, daemon=True).start()
+
+    def _work(self):
+        while True:
+            job, answer = self.jobs.get()
+            try:
+                answer.put((job(), None))
+            except BaseException as exc:
+                answer.put((None, exc))
+            del job, answer
+
+    def __call__(self, job, *args):
+        answer = queue.SimpleQueue()
+        self.jobs.put((lambda: job(*args), answer))
+        value, wrong = answer.get()
+        if wrong is not None:
+            raise wrong
+        return value
+
+
 class OpenNi:
     label = "OpenNI"
     need = "OpenNI 2 and the sensor's driver"
 
     def __init__(self):
+        self.run = OneThread()
+        self.run(self._load)
+
+    def _load(self):
         for name in openni_candidates():
             try:
                 self.lib = lib = ctypes.CDLL(name)
@@ -154,6 +185,9 @@ class OpenNi:
             raise OSError((self.lib.oniGetExtendedError() or b"").decode("utf-8", "replace").strip() or "OpenNI error %d" % status)
 
     def list(self):
+        return self.run(self._list)
+
+    def _list(self):
         devices, count = ctypes.POINTER(OniDeviceInfo)(), ctypes.c_int()
         self.check(self.lib.oniGetDeviceList(ctypes.byref(devices), ctypes.byref(count)))
         try:
@@ -162,7 +196,7 @@ class OpenNi:
             self.lib.oniReleaseDeviceList(devices)
 
     def open(self, uri):
-        return OpenNiStream(self, uri)
+        return self.run(OpenNiStream, self, uri)
 
 
 class OpenNiStream:
@@ -176,10 +210,13 @@ class OpenNiStream:
             api.check(self.lib.oniDeviceCreateStream(self.device, ONI_DEPTH, ctypes.byref(self.stream)))
             api.check(self.lib.oniStreamStart(self.stream))
         except OSError:
-            self.close()
+            self._close()
             raise
 
     def read(self):
+        return self.api.run(self._read)
+
+    def _read(self):
         ready = ctypes.c_int()
         if self.lib.oniWaitForAnyStream(ctypes.byref(self.stream), 1, ctypes.byref(ready), 200):
             time.sleep(0.005)
@@ -194,6 +231,9 @@ class OpenNiStream:
             self.lib.oniFrameRelease(frame)
 
     def close(self):
+        self.api.run(self._close)
+
+    def _close(self):
         if self.stream:
             self.lib.oniStreamStop(self.stream)
             self.lib.oniStreamDestroy(self.stream)

@@ -227,6 +227,12 @@
   font-size: 11px;
   color: var(--muted);
 }
+#text-overlay-host .to-pick input[type='number'] {
+  width: 56px;
+}
+.to-bible > summary {
+  cursor: pointer;
+}
 .to-list {
   max-height: 180px;
   overflow: auto;
@@ -1986,6 +1992,75 @@ textarea {
   border-radius: 6px;
 }
 
+/* Time left and Signals sent (time-left.js, sent-log.js) */
+.time-left-list,
+.sent-list {
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  list-style: none;
+}
+.time-left-list {
+  display: grid;
+  gap: 0.75rem;
+  container-type: inline-size;
+}
+.time-left-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+.time-left-kind {
+  color: var(--muted);
+  font-size: 12px;
+}
+.time-left-name {
+  grid-row: 2;
+  overflow-wrap: anywhere;
+}
+.time-left-list strong {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  font-size: clamp(1.75rem, 12cqi, 6rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.time-left-list small {
+  grid-column: 2;
+  justify-self: end;
+  min-height: 1.4em;
+  color: var(--muted);
+}
+.time-left-list progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.time-left-list .near strong {
+  color: var(--danger, #ff7a6b);
+}
+.sent-list {
+  max-height: 22rem;
+  overflow: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sent-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.sent-list span {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.sent-list :is(time, small) {
+  color: var(--muted);
+}
+
 /* Overlays (overlays-ui.js) */
 .overlay-edit {
   display: flex;
@@ -2126,6 +2201,19 @@ textarea {
 .overlay-edit .overlay-text {
   width: 320px;
   max-width: 100%;
+}
+.draw-people {
+  width: 100%;
+  max-height: 12rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.draw-people li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
 }
 .overlay-edit textarea,
 .overlay-edit select,
@@ -3325,4 +3413,103 @@ textarea {
   color: var(--muted);
   font-size: 11px;
   cursor: pointer;
+}
+
+/* Sounds from code and pictures (sounds-ui.js) */
+.sounds-part {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line, #30362f);
+}
+.sounds-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+}
+.sounds-code {
+  width: 100%;
+  font: 13px/1.5 ui-monospace, monospace;
+  tab-size: 2;
+}
+.sounds-wrong {
+  color: var(--danger, #ff8a7a);
+}
+.sounds-view {
+  width: 256px;
+  max-width: 100%;
+  border-radius: 6px;
+  background: #000;
+}
+.sounds-keys {
+  display: flex;
+  gap: 2px;
+  touch-action: none;
+}
+.sounds-key {
+  width: 38px;
+  height: 62px;
+  padding: 36px 0 0;
+  color: #222;
+  background: #f1efe8;
+  border: 1px solid #888;
+  border-radius: 0 0 5px 5px;
+}
+.sounds-key.sounds-black {
+  height: 46px;
+  padding-top: 22px;
+  color: #eee;
+  background: #222;
+}
+.sounds-key.sounds-held {
+  background: #e9a34f;
+}
+
+/* Stage timers on the Cue list page (stage-timers-ui.js). */
+.timer-row {
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line);
+}
+.timer-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.flow-section .timer-row input.timer-name {
+  width: 200px;
+}
+.timer-row .cue-settings {
+  padding-inline: 0;
+}
+.timer-face {
+  min-width: 5.5ch;
+  font-size: 28px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.timer-row[data-tone='warn'] .timer-face {
+  color: var(--accent);
+}
+.timer-row[data-tone='over'] .timer-face {
+  color: var(--danger);
+}
+.timer-bar {
+  height: 3px;
+  margin: 6px 0;
+  background: var(--line);
+}
+.timer-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Network cameras and streams in the settings (stream-input.js). */
+.cx-projector-actions input.stream-address {
+  flex: 1 1 320px;
+}
+.stream-view {
+  width: min(480px, 100%);
+  background: #000;
 }

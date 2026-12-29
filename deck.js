@@ -46,6 +46,7 @@ export function makeDeck(scene, size, controls, liveMacros, liveParams) {
           }
         : null,
     controls: { ...controls },
+    clips: () => player.clips?.() || [],
     locate(t, elapsed) {
       locatedAt = t - elapsed;
     },
@@ -148,6 +149,7 @@ export function createMixer(program, { onSceneError } = {}) {
     get active() {
       return active;
     },
+    clips: () => active?.clips?.() || [],
     // Seconds left in the running transition (0 when none).
     get fadeRemaining() {
       return outgoing ? Math.max(0, fadeLength - elapsed) : 0;

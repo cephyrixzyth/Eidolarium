@@ -4,8 +4,11 @@
 // while the show has a camera source.
 import { createModelRunner } from './camera-ai.js';
 import { keepCamera } from './media-camera.js';
+import { createFollower, findShapes } from './moving-shapes.js';
 import { readQr } from './qr-read.js';
 import { createTextReader, hasText } from './text-read.js';
+
+export { createFollower, findShapes };
 
 export const SEES = [
   ['movement', 'Movement in the zone', 0, 0.2],
@@ -66,61 +69,6 @@ export function createScene(learn = 0.02) {
       last[i] = gray[i];
     }
     return { front, moved };
-  };
-}
-
-/** Joined areas of at least `least` cells: their middle (0..1, up is up) and size. */
-export function findShapes(front, w, h, least = 24) {
-  const seen = new Uint8Array(front.length),
-    shapes = [];
-  for (let i = 0; i < front.length; i++) {
-    if (!front[i] || seen[i]) continue;
-    const list = [i];
-    seen[i] = 1;
-    let sx = 0,
-      sy = 0;
-    for (let k = 0; k < list.length; k++) {
-      const x = list[k] % w,
-        y = (list[k] / w) | 0;
-      sx += x;
-      sy += y;
-      // Two cells of reach, so a thin gap does not split a person.
-      for (let dy = -2; dy <= 2; dy++)
-        for (let dx = -2; dx <= 2; dx++) {
-          const nx = x + dx,
-            ny = y + dy,
-            j = ny * w + nx;
-          if (nx >= 0 && ny >= 0 && nx < w && ny < h && front[j] && !seen[j]) {
-            seen[j] = 1;
-            list.push(j);
-          }
-        }
-    }
-    if (list.length >= least) shapes.push({ x: (sx / list.length + 0.5) / w, y: 1 - (sy / list.length + 0.5) / h, size: list.length / front.length });
-  }
-  return shapes.sort((a, b) => b.size - a.size).slice(0, 12);
-}
-
-/** Gives shapes numbers that stay with them while they move. Oldest first. */
-export function createFollower({ reach = 0.2, patience = 0.6 } = {}) {
-  let known = [],
-    next = 1;
-  return (shapes, now) => {
-    const pairs = [];
-    known.forEach((k, a) => shapes.forEach((s, b) => pairs.push([Math.hypot(k.x - s.x, k.y - s.y), a, b])));
-    pairs.sort((p, q) => p[0] - q[0]);
-    const usedA = new Set(),
-      usedB = new Set();
-    for (const [d, a, b] of pairs) {
-      if (d > reach || usedA.has(a) || usedB.has(b)) continue;
-      usedA.add(a);
-      usedB.add(b);
-      Object.assign(known[a], shapes[b], { at: now });
-    }
-    known = known.filter((k) => now - k.at < patience);
-    shapes.forEach((s, b) => usedB.has(b) || known.push({ ...s, id: next++, at: now, since: now }));
-    // Noise comes and goes; a shape counts once it has stayed a moment.
-    return known.filter((k) => now - k.since >= 0.2);
   };
 }
 

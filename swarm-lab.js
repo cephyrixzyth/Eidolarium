@@ -206,7 +206,7 @@ function imagePoints(image, count) {
 
 function player(canvas, initial, prepared, options = {}) {
   const g = canvas.getContext('2d'),
-    dots = createDots(),
+    dots = createDots({ steady: !!options.offline }),
     ready = new Map(); // the places of every shape, by its text
   let s = initial,
     image = prepared || null,

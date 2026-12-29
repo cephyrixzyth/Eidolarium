@@ -58,7 +58,7 @@ export function mountSurfaces(root, stage, { output, changed, onStatus, redraw, 
     <ul class="mp-surface-list" data-sf="list" aria-label="Surfaces, bottom layer first"></ul>
     <div data-sf="edit" hidden>
       <div class="mp-options-row"><label>Name<input type="text" data-sf="name" maxlength="60"></label><label>Shape<select data-sf="shape">${options(SHAPES)}</select></label>${numbers('opacity')}
-      <label class="mp-check"><input type="checkbox" data-flag="additive">Add light</label><label class="mp-check"><input type="checkbox" data-flag="hidden">Hidden</label><label class="mp-check"><input type="checkbox" data-flag="locked">Locked</label></div>
+      <label class="mp-check"><input type="checkbox" data-flag="additive">Add light</label><label class="mp-check" title="Left and right change places, as for a screen seen from behind or in glass"><input type="checkbox" data-flag="mirror">Mirror the picture</label><label class="mp-check"><input type="checkbox" data-flag="hidden">Hidden</label><label class="mp-check"><input type="checkbox" data-flag="locked">Locked</label></div>
       <h4>Picture</h4><div class="mp-options-row"><label>Shows<select data-sf="source"><option value="program">The program</option><option value="colour">A colour</option><option value="media">Its own media</option></select></label>
       <label data-source="colour">Colour<input type="color" data-sf="colour"></label><button type="button" data-source="media" data-sf="media">Add media…</button>
       <label data-source="media" title="0 stays on the first item">Change every (s)<input type="number" data-sf="seconds" min="0" max="86400" step="1"></label><label class="mp-check" data-source="media"><input type="checkbox" data-sf="shuffle">Shuffle</label>

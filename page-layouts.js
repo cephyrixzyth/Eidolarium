@@ -30,6 +30,7 @@ const CUE_BLOCKS = [
   ['flow-order', 'Running order', '#flow-order'],
   ['stage-display', 'Stage display', '#stage-display'],
   ['prompter', 'Teleprompter', '#prompter'],
+  ['timers', 'Stage timers', '#stage-timers'],
   ['run-through', 'Run-through check', '#run-through'],
   ['schedule', 'Schedule', '#schedule'],
   ['play-log', 'Play log', '#play-log-panel'],

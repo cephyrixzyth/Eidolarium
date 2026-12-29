@@ -99,6 +99,113 @@ Choose **Particle life** under **Visual engine**. Dots of up to six kinds like o
 
 The edges join, so what leaves on the right comes in on the left. 4,000 dots that see far need a fast computer.
 
+## Shapes that grow from rules
+
+Choose **Shapes that grow from rules** under **Visual engine** for trees, ferns, spirals, ornaments and curves that grow from a few lines of text. Start from an **Example** and change it: the picture follows as soon as the rules make sense, and a message says what is wrong until then.
+
+**Drawing rules** say what a shape is made of. This is a tree that ends by itself, because every copy is smaller:
+
+```
+start TREE
+rule TREE 10 {
+  LINE { s 0.2 1 }
+  TREE { y 1 s 0.96 r 3 }
+}
+rule TREE 3 {
+  LINE { s 0.2 1 }
+  TREE { y 1 r 25 s 0.8 }
+  TREE { y 1 r -25 s 0.8 }
+}
+```
+
+- The shapes are `SQUARE`, `CIRCLE`, `TRIANGLE`, `HEXAGON`, `STAR`, `RING`, `LEAF` and `LINE`. A line and a leaf stand on their foot; the others lie around their middle.
+- Two rules with one name are alternatives. The number after the name says how often each is taken.
+- Between the brackets: `x` and `y` move, `r` turns in degrees, `s` sizes (one number, or width and height), `skew`, `flip` mirrors along an angle, `hue`, `sat`, `b` (brightness) and `a` (see-through) change the colour, and `z` puts it in front or behind. Sums need round brackets: `r (360/7)`, `x (rand(-1, 1))`.
+- `6* { r 60 } PETAL { y 1 }` draws six petals, each turned 60 degrees further. `background { b -1 }` sets the paper.
+- Files ending in `.cfdg` that use only such plain rules can be pasted in.
+
+**Letter rules** rewrite a line of letters again and again; then a pen walks along it. They are recognised by the arrow:
+
+```
+start X
+angle 24
+steps 6
+X 3 -> F[+X]F[-X]+XO
+X 1 -> F[-X]FXL
+F -> FF
+```
+
+`F` and `G` draw a step, `f` steps without drawing, `+` and `-` turn, `|` turns back, `[` and `]` remember a place and return to it, `L` puts a leaf, `O` a blossom, `!` makes the line thinner and `'` moves the colour on. Other letters only stand for something in a rule. `thin 0.7` and `short 0.9` make each branch thinner and shorter.
+
+**Growing** lets it grow once, again and again with another chance each time, anew on loud beats, or as far as the music is loud. Bass strengthens the wind. **How far it has grown** can be animated too.
+
+## Displays of the sound
+
+Choose **Displays of the sound** under **Visual engine** to show the music as an instrument does. It works as a picture of its own or as a small display on top of another layer.
+
+- **Columns**, small lamps, a curve, or columns in a ring show low to high notes. **Peaks stay** keeps the highest point for a moment; **From the low notes** and **Up to the high notes** choose the part of the sound.
+- **Mountains** and the **Spectrogram** show the last seconds as well as this moment.
+- **Stereo scope** draws left against right. A sound in the middle stands upright, a wide one opens up. The bar below shows how alike the two sides are: near -1 they cancel each other out on one speaker.
+- **Needle meters** and **Level meters** show left and right in decibels, **Display of a hi-fi** adds the key and the chord, and **Names of the notes** lights up what is being played.
+
+Stereo works with every live source and in a video export with a song.
+
+## Weather and sky
+
+Choose **Weather and sky** under **Visual engine** for fireworks, snow, rain, lightning, northern lights, clouds, a sea at the horizon, embers, falling leaves, fog, or star trails. Each starts with colours that suit it.
+
+- **Height of the ground or horizon** says where rain splashes, where lightning strikes, where the sea begins, and round which point the stars turn. Line it up with a ledge or a roof of the building.
+- **Sky behind it** at 0% leaves the background empty, so that snow or fireworks fall over another layer.
+- **Audio response:** a beat fires a firework or a bolt right on the hit; the loudness feeds the rain, the embers and the lights in the sky.
+
+For the sky as it really stands over a place, see [The real sky](#the-real-sky).
+
+## Mathematical shapes
+
+Choose **Mathematical shapes** under **Visual engine**:
+
+- **Strange attractor:** nine systems drawn with up to 150,000 points that keep flowing. **First shape number** bends the system itself, so animate it slowly.
+- **Wallpaper pattern:** all 17 ways a pattern can repeat over a plane, from footsteps to snowflakes. **Chance** draws another one of the same kind.
+- **Sand on a singing plate:** sand gathers where the plate stands still, and one figure melts into the next.
+- **Electron round an atom:** the cloud of a hydrogen atom. **First shape number** mixes in a second state, and the cloud swings between the two.
+- **Complex function in colour:** the colour is the direction and the steps are the size of a function whose zeros and poles wander.
+- **Pendulum drawing:** the figure a pen draws on a swinging table.
+
+## Games of cells
+
+Choose **Games of cells** under **Visual engine**:
+
+- **Game of Life and its rules:** twelve rules, or your own written as `B3/S23` (born with three neighbours, stays with two or three). A third number, as in `B2/S345/4`, lets cells fade through that many states. A beat throws new cells in.
+- **Rules on a line:** the 256 simplest rules, one new line at a time. Try 30, 90 and 110.
+- **Falling sand and water** pours from the place you choose. Link **Where it pours** to a hand or a fader.
+- **Slime mould:** up to 40,000 walkers that follow their own trail and build a net of paths.
+
+**Words in it** become walls for the sand, the first cells of the Game of Life, or the start of the slime mould. When nothing much happens any more, the world begins again.
+
+## Spotlight patterns
+
+Choose **Spotlight patterns (gobos)** under **Visual engine** to use a projector as a row of moving spotlights that throw a pattern: leaves, window blinds, a church window, water, stars, snowflakes and more.
+
+- **Your own pattern:** draw on the round picture; copies around the middle and a mirror turn a few lines into a pattern. Or type words, or choose a picture whose bright parts let the light through. **Save as a picture** gives a black and white PNG, 2048 points wide, for a gobo made of glass or steel.
+- **Light:** turning, focus, iris, a soft edge, and the coloured edges of a simple lens. **Stretched** makes the light fall at an angle, as on a floor.
+- **A second wheel** in front of the first gives water, fire and moving leaves when the two turn against each other and one is out of focus.
+- **Prism** shows up to nine copies in a ring or a line, and turns them.
+- **Lights** stand in a row, in a circle or in rows, up to twelve, and swing in circles, eights, from side to side, or to another place on loud beats. **One after the other** makes the swing run along the row.
+- **Changes** puts in the next pattern on loud beats or every 8 seconds.
+
+Project on a dark wall or into haze. Black stays black, so only the pattern lights the room.
+
+## A face that sings
+
+Choose **A face that sings** under **Visual engine** to give a wall, a pumpkin or a whole house a mouth that forms the words of the song.
+
+- **The mouth follows** the words when they are known: timed lyrics under *Text and lyrics* that follow the song, a karaoke song, or a line you show by hand. Without words it follows the sound. With **The lines below** it says its own text again and again; that also works in a video export.
+- **It sings** every line, one voice of a duet, or every other line. With two layers, two faces take turns.
+- **Drawn as** a cartoon, a carved pumpkin, a snowman, a skull, a robot, lines, or strings of lights. Switch off the head, eyes, nose or mouth to put each on its own window: one layer for the eyes, one for the mouth.
+- **My own pictures:** with one picture, the part below **Where the jaw is cut** moves down when it sings. With a picture for each mouth, choose them all at once when their names end in the mouth: `rest`, `AI`, `E`, `O`, `U`, `WQ`, `MBP`, `FV`, `L`, `ETC`, and `shut` for a picture with the eyes shut. Missing ones use the nearest.
+
+The mouths are worked out from how a word is written, so names and rare words can be off. English and most languages in Latin, Cyrillic or Greek letters work; for other scripts the mouth opens for every sign.
+
 ## A swarm that forms shapes
 
 Choose **Swarm that forms shapes** to let up to 4,000 lights fly from one shape to the next, like a drone show. Write one shape a line:
@@ -108,6 +215,19 @@ Choose **Swarm that forms shapes** to let up to 4,000 lights fly from one shape 
 - anything else is written in lights, emoji too. Put a word in quotes when it is also the name of a shape: `"star"`.
 
 **Goes on** by itself after the set times, or with the control **Shape**, which you can animate, bind to a knob or drive from the music: 0 is the first shape and 0.5 is halfway to the second. **They fly** straight, in a swirl, in a burst, one after another, falling and rising, or through a cloud. This is a picture of a drone show, not a flight plan for real drones.
+
+## The real sky
+
+**Scene workshop › The real sky** shows the stars as they stand over a place, now or at a moment you choose: 5,044 stars in their own colours, the 88 constellations and well-known figures, the planets, the moon with its phase, the Milky Way, and clusters and nebulae. Choose a city, press **Where this computer is**, or type degrees north and east.
+
+- **View**: looking one way, with a direction, a height and a width, or the whole sky as a circle for a dome.
+- **The sky runs** turns the sky faster than life, in hours a second. At 0 it keeps to the clock.
+- **Daylight and dusk** follows the height of the sun. At 0 it is always night.
+- **Star trails** leaves the way of the stars behind, like a photo with a long exposure. At 1 nothing fades.
+- **Shooting stars** come more often on the nights of the real showers, from where they come in the sky, and on loud hits.
+- **On the horizon** puts hills, trees or a town in front.
+
+Positions are good to about half a degree between 1900 and 2100. The times you type are those of this computer's clock, also for a place with another time.
 
 ## Games for floor and wall
 

@@ -4,7 +4,7 @@
 // file URL) it reports itself unavailable and does nothing else.
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
-const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt|studios|machine|guests|chat)\.|^timecode\.(artnet|outHost)$|^tempo\.(source|djPlayer)$/;
+const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt|studios|machine|guests|chat)\.|^timecode\.(artnet|outHost)$|^tempo\.(source|djPlayer|djTitles|tcnetClock)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
 // The launcher notices a closed studio page within half a second.
@@ -31,9 +31,10 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     timecode: { artnet: !!v['timecode.artnet'], outHost: v['timecode.outHost'] || '' },
     alerts: { url: v['alerts.url'] || '', kind: v['alerts.kind'] || 'json', chat: v['alerts.chat'] || '', name: v['alerts.name'] || '', fps: Number(v['alerts.fps']) || 0, silence: Number(v['alerts.silence']) || 0 },
     sync: {
-      mode: ['link', 'djlink', 'stagelinq'].includes(v['tempo.source']) ? v['tempo.source'] : 'off',
+      mode: ['link', 'djlink', 'stagelinq', 'os2l', 'tcnet'].includes(v['tempo.source']) ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
       titles: !!v['tempo.djTitles'],
+      clock: v['tempo.tcnetClock'] || 'off',
     },
     studios: { role: v['studios.role'] || 'off', addresses: v['studios.addresses'] || '', pin: v['studios.pin'] || '' },
     machine: { role: v['machine.role'] || 'off', address: v['machine.address'] || '', pin: v['machine.pin'] || '' },
@@ -51,6 +52,8 @@ export function routeCommand(cmd, api) {
       return '';
     case 'cue':
       return api.takeCue(cmd.index) ? '' : 'There is no cue ' + (cmd.index + 1) + '.';
+    case 'button':
+      return api.button && typeof cmd.name === 'string' ? api.button(cmd.name, cmd.on === true) : 'Unknown command.';
     case 'song':
       return api.takeSong?.(cmd.index) ? '' : 'There is no song ' + (cmd.index + 1) + '.';
     case 'liveScene':
@@ -59,6 +62,8 @@ export function routeCommand(cmd, api) {
       if (!api.stageMessage) return 'Unknown command.';
       api.stageMessage(cmd.text);
       return '';
+    case 'timer':
+      return api.timer && typeof cmd.text === 'string' ? api.timer(cmd.text) : 'Unknown command.';
     case 'scene':
       return api.takeScene(cmd.id) ? '' : 'That scene is not in this show.';
     case 'macro':

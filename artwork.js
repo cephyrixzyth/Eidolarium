@@ -18,6 +18,14 @@ export const ENGINES = {
   floor: { title: 'Games for floor and wall', load: () => import('./floor-lab.js').then((m) => m.floorLab) },
   life: { title: 'Particle life', load: () => import('./life-lab.js').then((m) => m.lifeLab) },
   swarm: { title: 'Swarm that forms shapes', load: () => import('./swarm-lab.js').then((m) => m.swarmLab) },
+  sky: { title: 'The real sky', load: () => import('./sky-lab.js').then((m) => m.skyLab) },
+  cells: { title: 'Games of cells', load: () => import('./cell-lab.js').then((m) => m.cellLab) },
+  math: { title: 'Mathematical shapes', load: () => import('./math-lab.js').then((m) => m.mathLab) },
+  weather: { title: 'Weather and sky', load: () => import('./weather-lab.js').then((m) => m.weatherLab) },
+  meters: { title: 'Displays of the sound', load: () => import('./meter-lab.js').then((m) => m.meterLab) },
+  gobo: { title: 'Spotlight patterns (gobos)', load: () => import('./gobo-lab.js').then((m) => m.goboLab) },
+  rules: { title: 'Shapes that grow from rules', load: () => import('./rule-lab.js').then((m) => m.ruleLab) },
+  face: { title: 'A face that sings', load: () => import('./face-lab.js').then((m) => m.faceLab) },
   avatar: { title: 'Avatar that copies you', load: () => import('./avatar-lab.js').then((m) => m.avatarLab) },
   shader: { title: 'ISF shader', load: () => import('./shader-lab.js').then((m) => m.shaderLab) },
   patch: { title: 'Patch (blocks and wires)', load: () => import('./patch-lab.js').then((m) => m.patchLab) },
@@ -446,6 +454,8 @@ export function createArtworkPlayer(canvas, descriptor, options = {}) {
     clearHistory(id) {
       return slots.get(id)?.player.clearHistory?.() ?? false;
     },
+    /** The videos that play in it, for the time they have left. */
+    clips: () => [...slots.values()].map((slot) => slot.player.getTelemetry?.().clip).filter(Boolean),
     telemetry(id) {
       return slots.get(id)?.player.getTelemetry?.();
     },

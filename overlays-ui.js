@@ -1,9 +1,14 @@
 // Live stage panel for the overlays (overlays.js): a list to switch each one on
 // and off, and the settings of the one being edited.
-import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay } from './overlays.js';
-import { WALL_LAYOUTS } from './guests.js';
+import { BOARDS } from './flip-board.js';
+import { SHADOWS, STYLED } from './letter-style.js';
+import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay, goodZone } from './overlays.js';
+import { WALL_LAYOUTS, readDeed } from './guests.js';
 import { COVER_STYLES } from './cover-art.js';
 import { NOTE_COLOURS, NOTE_STYLES, readMidiFile } from './midi-notes.js';
+import { DEED_HELP } from './stream-chat-ui.js';
+import { BREATHS, BREATH_STYLES, BREATH_WORDS, stepsOf } from './breath-guide.js';
+import { DRAW_STYLES, MAX_LIST, entriesOf, guestEntries } from './prize-draw.js';
 import { MOVES } from './overlay-moves.js';
 import { qrCode } from './qr.js';
 import { keepLottie } from './lottie-lab.js';
@@ -40,8 +45,9 @@ export async function shrinkImage(file, largest = 1024) {
   }
 }
 
-export function mountOverlays({ host, getOverlays, change, notify = () => {}, links = () => [], hit = () => {} }) {
+export function mountOverlays({ host, getOverlays, change, notify = () => {}, links = () => [], hit = () => {}, spin = () => {}, guests = { raffle: () => null, open: () => false, ask: () => {} } }) {
   let editing = null;
+  const winners = new Map(); // of the prize draws, since the studio was opened
   const kind = el('select', { id: 'overlay-kind', ariaLabel: 'Kind of overlay' });
   kind.append(...KINDS.map(([v, l]) => new Option(l, v)));
   const add = el('button', { type: 'button', className: 'secondary', id: 'overlay-add', textContent: 'Add' });
@@ -77,7 +83,12 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
     };
     const number = (key, label, value, min, max, step, scale = 1) => {
       const i = el('input', { type: 'number', min, max, step, value: Math.round(value * scale * 100) / 100 });
-      i.onchange = () => i.checkValidity() && i.value !== '' && set(o.id, { [key]: i.valueAsNumber / scale }, false);
+      i.onchange = () => {
+        if (!i.checkValidity() || i.value === '') return;
+        // An outline or a glow that appears brings its colour with it.
+        const appears = ['outline', 'glow'].includes(key) && !i.valueAsNumber !== !getOverlays().find((e) => e.id === o.id)?.[key];
+        set(o.id, { [key]: i.valueAsNumber / scale }, appears);
+      };
       return field(label, i);
     };
     const check = (key, label) => {
@@ -103,7 +114,19 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       if (o.ticker) box.append(number('speed', 'Speed, % of the picture a second', o.speed ?? 0.15, 2, 200, 1, 100));
       else box.append(number('every', 'Next line every, s (0 shows all)', o.every || 0, 0, 3600, 1), check('shuffle', 'Mixed order'));
     }
-    if (o.kind === 'clock') box.append(check('seconds', 'Seconds'));
+    if (['text', 'clock', 'countdown'].includes(o.kind) && !o.ticker) box.append(pick('board', 'Shown on', BOARDS.filter(([v]) => v !== 'hands' || o.kind === 'clock'), o.board || ''));
+    if (o.kind === 'clock') {
+      const zone = el('input', { type: 'text', value: o.zone || '', placeholder: 'e.g. Asia/Tokyo', maxLength: 40 });
+      zone.setAttribute('list', 'overlay-zones');
+      zone.onchange = () => {
+        if (zone.value.trim() && !goodZone(zone.value.trim())) return notify('Choose a place from the list, such as Asia/Tokyo.');
+        set(o.id, { zone: zone.value.trim() || undefined });
+      };
+      const zones = el('datalist', { id: 'overlay-zones' });
+      zones.append(...(Intl.supportedValuesOf?.('timeZone') || []).map((z) => new Option(z, z)));
+      box.append(check('seconds', 'Seconds'), pick('hours', 'Hours', [['', 'As this computer shows them'], ['24', '24 hours'], ['12', '12 hours']], o.hours || ''), field('The time in (blank: here)', zone), zones);
+      if (o.board === 'hands' && o.seconds) box.append(check('sweeps', 'The second hand glides'));
+    }
     if (o.kind === 'countdown') {
       const daily = !o.until?.includes('T');
       const which = el('select');
@@ -169,6 +192,66 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
         box.append(field('Words ' + (i + 1), input));
       });
     }
+    if (o.kind === 'breath') {
+      box.append(pick('pace', 'Pace', Object.entries(BREATHS).map(([k, [label]]) => [k, label]), o.pace), pick('style', 'Looks like', BREATH_STYLES, o.style));
+      if (o.pace === 'own')
+        ['In, s', 'Hold, s', 'Out, s', 'Hold after, s'].forEach((label, i) => {
+          const s = el('input', { type: 'number', min: i % 2 ? 0 : 1, max: 30, step: 0.5, value: stepsOf(o)[i] });
+          s.onchange = () => {
+            if (!s.checkValidity() || s.value === '') return;
+            const steps = [...stepsOf(getOverlays().find((e) => e.id === o.id) || o)];
+            steps[i] = s.valueAsNumber;
+            set(o.id, { steps }, false);
+          };
+          box.append(field(label, s));
+        });
+      BREATH_WORDS.forEach((word, i) => {
+        if (!stepsOf(o)[i] || o.silent) return;
+        const w = el('input', { type: 'text', maxLength: 40, value: (o.words || BREATH_WORDS)[i] });
+        w.oninput = () => {
+          const words = [...(getOverlays().find((e) => e.id === o.id)?.words || BREATH_WORDS)];
+          words[i] = w.value;
+          set(o.id, { words }, false);
+        };
+        box.append(field('Says: ' + word.toLowerCase() + (i === 3 ? ' after' : ''), w));
+      });
+      box.append(check('silent', 'No words'), check('counts', 'Count the seconds'));
+    }
+    if (o.kind === 'prize') {
+      box.append(pick('style', 'Looks like', DRAW_STYLES, o.style), pick('from', 'Who takes part', [['', 'A list of names'], ['guests', 'Guests, from their phones']], o.from || ''));
+      if (o.from === 'guests') {
+        const raffle = guests.raffle(),
+          can = guests.open();
+        const prize = el('input', { type: 'text', maxLength: 120, placeholder: 'What can be won?', value: raffle?.text || '' });
+        const open = el('button', { type: 'button', className: 'secondary', textContent: !raffle ? 'Let guests join' : raffle.open ? 'Close the list' : 'Open the list again', disabled: !can });
+        open.onclick = () => guests.ask(!raffle ? { do: 'raffle', text: prize.value } : { do: 'raffle-open', open: !raffle.open });
+        const away = el('button', { type: 'button', className: 'text-button', textContent: 'Empty the list', hidden: !raffle });
+        away.onclick = () => guests.ask({ do: 'raffle-forget' });
+        prize.disabled = !!raffle;
+        box.append(field('Text on the phones', prize), el('div', { className: 'seq-tools' }, open, away), el('p', { className: 'notes-empty', textContent: can ? 'Guests join on the guest page and get a number. The names are what they typed, so look through them before you show them.' : 'Turn on the guest page in Settings first.' }), check('names', 'Show their names, not only numbers'));
+        const people = el('ul', { className: 'draw-people' });
+        for (const e of guestEntries(raffle, true).slice(-200).reverse()) {
+          const out = el('button', { type: 'button', className: 'text-button', textContent: 'Remove', ariaLabel: 'Remove ' + e.name });
+          out.onclick = () => guests.ask({ do: 'raffle-remove', number: e.guest });
+          people.append(el('li', {}, el('span', { textContent: e.name + (raffle.won.includes(e.guest) ? ' (won)' : ''), dir: 'auto' }), out));
+        }
+        box.append(people);
+      } else box.append(text('entries', 'Names or prizes, one per line', { rows: 6, maxLength: MAX_LIST, className: 'overlay-text', placeholder: 'Ada\nBen x 3 (three chances)' }));
+      const then = el('input', { type: 'text', value: o.then || '', maxLength: 140, placeholder: 'does nothing' });
+      then.onchange = () => {
+        then.setCustomValidity(then.value.trim() && !readDeed(then.value) ? DEED_HELP : '');
+        if (then.reportValidity()) set(o.id, { then: then.value.trim() || undefined }, false);
+      };
+      box.append(number('spins', 'Turns for, s', o.spins, 1, 60, 1), check('takeOut', 'Whoever wins leaves the list'));
+      const confetti = el('input', { type: 'checkbox', checked: o.confetti !== false });
+      confetti.onchange = () => set(o.id, { confetti: confetti.checked });
+      box.append(field('Confetti for the winner', confetti), field('And then', then));
+      if (o.gone?.length) {
+        const back = el('button', { type: 'button', className: 'secondary', textContent: 'Put the winners back (' + o.gone.length + ')' });
+        back.onclick = () => set(o.id, { gone: undefined });
+        box.append(back);
+      }
+    }
     if (o.kind === 'qr') {
       const f = text('text', 'Link or text', { type: 'text', maxLength: 213 });
       const input = f.querySelector('input');
@@ -198,6 +281,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       number('y', 'Down %', o.y, 0, 100, 0.5, 100),
       number('size', ['image', 'animation'].includes(o.kind) ? 'Width %' : 'Height %', o.size, 1, 100, 0.5, 100),
       number('opacity', 'Opacity %', o.opacity ?? 1, 0, 100, 1, 100),
+      number('turned', 'Turned °', o.turned ?? 0, -180, 180, 1),
       number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
       pick('enter', 'Comes in', MOVES, o.enter || 'fade'),
       pick('leave', 'Goes out', MOVES, o.leave || 'fade'),
@@ -259,6 +343,21 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       band.onchange = () => set(o.id, { back: band.checked ? '#101418' : undefined });
       box.append(field('Typeface', font), check('light', 'Light weight'), colour('color', 'Colour', o.color || '#ffffff'), field('Band behind', band));
       if (o.back) box.append(colour('back', 'Band colour', o.back));
+      if (STYLED.has(o.kind)) {
+        // Changing one of these shows or hides the fields that belong to it.
+        box.append(number('outline', 'Outline, % of the letters', o.outline ?? 0, 0, 30, 0.5, 100));
+        if (o.outline) box.append(colour('outlineColor', 'Outline colour', o.outlineColor || '#000000'));
+        box.append(number('glow', 'Glow %', o.glow ?? 0, 0, 100, 1, 100));
+        if (o.glow) box.append(colour('glowColor', 'Glow colour', o.glowColor || '#ffffff'));
+        box.append(pick('shadow', 'Shadow', SHADOWS, o.shadow || ''));
+        if (o.shadow === 'drop')
+          box.append(
+            colour('shadowColor', 'Shadow colour', o.shadowColor || '#000000'),
+            number('shadowAngle', 'Shadow falls towards °', o.shadowAngle ?? 45, -180, 180, 1),
+            number('shadowAway', 'Shadow away, %', o.shadowAway ?? 0.08, 0, 100, 1, 100),
+            number('shadowSoft', 'Shadow softness %', o.shadowSoft ?? 0.05, 0, 100, 1, 100)
+          );
+      }
     }
     return box;
   }
@@ -288,6 +387,12 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
             more.onclick = () => set(o.id, { [key]: Math.min(999, (o[key] || 0) + 1) });
             row.append(el('span', { textContent: name + ' ' + (o[key] || 0) }), less, more);
           }
+        if (o.kind === 'prize') {
+          const turn = el('button', { type: 'button', className: 'secondary', textContent: 'Spin', ariaLabel: 'Spin ' + o.name });
+          turn.onclick = () => spin(o.id);
+          const left = entriesOf(o, guests.raffle()).length;
+          row.append(turn, el('span', { textContent: (winners.has(o.id) ? winners.get(o.id) + ' won. ' : '') + left + (left === 1 ? ' entry' : ' entries'), role: 'status' }));
+        }
         const up = el('button', { type: 'button', className: 'text-button', textContent: 'Behind', title: 'Move behind the one before it', disabled: !i });
         up.onclick = () => {
           const next = [...items];
@@ -307,5 +412,26 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
     );
   }
   render();
-  return { render };
+  let people = '',
+    late = false;
+  // Not while somebody types in the panel: the field would be gone.
+  const soon = () => {
+    late = list.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
+    if (!late) render();
+  };
+  list.addEventListener('focusout', () => late && setTimeout(soon));
+  return {
+    render,
+    won(id, name) {
+      winners.set(id, name);
+      soon();
+    },
+    /** Guests joined or left the draw. */
+    joined() {
+      const next = JSON.stringify(guests.raffle() || null);
+      if (next === people || !getOverlays().some((o) => o.kind === 'prize')) return;
+      people = next;
+      soon();
+    },
+  };
 }

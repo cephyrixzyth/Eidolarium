@@ -96,7 +96,7 @@ export async function renderMusicVideo({
   let player;
   try {
     player = makePlayer(canvas, descriptor, { offline: true });
-    const sample = createOfflineAnalyser(mixDown(song), song.sampleRate, analysis);
+    const sample = createOfflineAnalyser(mixDown(song), song.sampleRate, { ...analysis, sides: [song.getChannelData(0), song.getChannelData(Math.min(1, song.numberOfChannels - 1))] });
     const composition = descriptor.model;
     const count = Math.max(1, Math.round((to - from) * fps));
     let held = false;

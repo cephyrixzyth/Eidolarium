@@ -142,9 +142,24 @@
    "osc": "/eidolarium/action/prompter"
   },
   {
+   "id": "toneCode",
+   "label": "Start or stop the music written as code",
+   "osc": "/eidolarium/action/toneCode"
+  },
+  {
+   "id": "pictureSound",
+   "label": "Start or stop the sound of the picture",
+   "osc": "/eidolarium/action/pictureSound"
+  },
+  {
    "id": "logoHit",
    "label": "Throw the logo on for a moment",
    "osc": "/eidolarium/action/logoHit"
+  },
+  {
+   "id": "drop",
+   "label": "Throw a drop effect over the picture",
+   "osc": "/eidolarium/action/drop"
   },
   {
    "id": "fxReset",
@@ -1336,10 +1351,48 @@
     [
      "cover",
      "Cover art of the track"
+    ],
+    [
+     "chord",
+     "The chord that is heard"
+    ],
+    [
+     "key",
+     "The key of the song"
+    ],
+    [
+     "mood",
+     "The mood of the music"
     ]
    ],
    "default": "off",
-   "help": "Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one."
+   "help": "Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one. Chord, key and mood are heard in the audio input and are guesses."
+  },
+  {
+   "key": "fx.noteColours",
+   "section": "Master effects",
+   "label": "Colours of the notes",
+   "type": "select",
+   "options": [
+    [
+     "fifths",
+     "Neighbours in harmony get neighbouring colours"
+    ],
+    [
+     "rainbow",
+     "From red at C up the keyboard"
+    ],
+    [
+     "scriabin",
+     "As the composer Scriabin saw them"
+    ],
+    [
+     "newton",
+     "As Newton painted them"
+    ]
+   ],
+   "default": "fifths",
+   "help": "For the colour themes of the chord and the key: which colour belongs to which note."
   },
   {
    "key": "fx.themeMix",
@@ -2734,10 +2787,18 @@
     [
      "stagelinq",
      "Denon StagelinQ (Engine DJ players and mixers)"
+    ],
+    [
+     "os2l",
+     "OS2L (VirtualDJ and other DJ software)"
+    ],
+    [
+     "tcnet",
+     "TCNet (ProDJ Link Bridge and show control)"
     ]
    ],
    "default": "tap",
-   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players and StagelinQ follows Denon DJ and Numark players on the same network. Link, Pro DJ Link and StagelinQ need launch.py."
+   "help": "MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players and StagelinQ follows Denon DJ and Numark players on the same network. With OS2L, DJ software sends its beats, buttons and faders here. TCNet follows a show control program that reads the players. All but MIDI need launch.py."
   },
   {
    "key": "tempo.djPlayer",
@@ -2772,10 +2833,18 @@
     [
      "6",
      "Player 6"
+    ],
+    [
+     "7",
+     "Player 7"
+    ],
+    [
+     "8",
+     "Player 8"
     ]
    ],
    "default": "0",
-   "help": "For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
+   "help": "For Pro DJ Link, StagelinQ and TCNet (where 5 to 8 are its layers A, B, M and C). On StagelinQ decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
   },
   {
    "key": "tempo.djTitles",
@@ -2784,6 +2853,63 @@
    "type": "bool",
    "default": false,
    "help": "For Pro DJ Link. The title, artist and album of the followed deck go to Now playing, where a track can start its own cue. For this the studio joins the players as one more device and takes a free number from 1 to 4, so it works with up to three players. Denon players send titles without this."
+  },
+  {
+   "key": "tempo.tcnetClock",
+   "section": "Tempo and autopilot",
+   "label": "Timecode from TCNet",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Do not use it"
+    ],
+    [
+     "layer",
+     "The timecode of the followed layer"
+    ],
+    [
+     "track",
+     "The place in the track it plays"
+    ]
+   ],
+   "default": "off",
+   "help": "With TCNet as the tempo source, cues with a clock start can follow it, as they follow MIDI timecode (Cue list › Show clock)."
+  },
+  {
+   "key": "tempo.clockOut",
+   "section": "Tempo and autopilot",
+   "label": "Send MIDI clock",
+   "type": "bool",
+   "default": false,
+   "help": "Drum machines, synths, effects and light controllers then run at the tempo of the studio, whatever sets it: 24 pulses to the beat. The browser asks once to use MIDI."
+  },
+  {
+   "key": "tempo.clockPort",
+   "section": "Tempo and autopilot",
+   "label": "Send the clock to",
+   "type": "text",
+   "default": "",
+   "help": "Part of the name of a MIDI output. Leave out the device the tempo comes from, or it hears its own clock."
+  },
+  {
+   "key": "tempo.clockTransport",
+   "section": "Tempo and autopilot",
+   "label": "Send Start and Stop too",
+   "type": "bool",
+   "default": true,
+   "help": "Start goes out on the first beat of a bar when the show plays and Stop when it pauses, so patterns begin together."
+  },
+  {
+   "key": "tempo.clockShift",
+   "section": "Tempo and autopilot",
+   "label": "Clock runs early by",
+   "type": "range",
+   "min": -100,
+   "max": 100,
+   "unit": "ms",
+   "default": 0,
+   "help": "Makes up for a device that answers late. Below zero the clock runs late."
   },
   {
    "key": "tempo.linkLead",
@@ -3017,6 +3143,112 @@
    "help": "Starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat instead of starting there."
   },
   {
+   "key": "drops.kind",
+   "section": "Drop effects",
+   "label": "Effect",
+   "type": "select",
+   "options": [
+    [
+     "mix",
+     "A different one each time"
+    ],
+    [
+     "wave",
+     "Shockwave"
+    ],
+    [
+     "punch",
+     "Zoom punch"
+    ],
+    [
+     "shatter",
+     "Shattered glass"
+    ],
+    [
+     "blinder",
+     "Blinder"
+    ],
+    [
+     "negative",
+     "Negative"
+    ],
+    [
+     "shake",
+     "Screen shake"
+    ],
+    [
+     "echo",
+     "Echo of the picture"
+    ],
+    [
+     "twist",
+     "Whirl"
+    ],
+    [
+     "slices",
+     "Slices pulled apart"
+    ],
+    [
+     "prism",
+     "Colours thrown apart"
+    ]
+   ],
+   "default": "mix"
+  },
+  {
+   "key": "drops.when",
+   "section": "Drop effects",
+   "label": "Comes by itself",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Only with the key"
+    ],
+    [
+     "drop",
+     "On the drop of the music"
+    ],
+    [
+     "section",
+     "On drops and new parts of the song"
+    ],
+    [
+     "16",
+     "Every 16 beats"
+    ],
+    [
+     "32",
+     "Every 32 beats"
+    ],
+    [
+     "64",
+     "Every 64 beats"
+    ]
+   ],
+   "default": "off"
+  },
+  {
+   "key": "drops.strength",
+   "section": "Drop effects",
+   "label": "Strength",
+   "type": "range",
+   "min": 0.1,
+   "max": 1,
+   "unit": "%",
+   "default": 0.8
+  },
+  {
+   "key": "drops.length",
+   "section": "Drop effects",
+   "label": "Length",
+   "type": "range",
+   "min": 0.3,
+   "max": 4,
+   "unit": "×",
+   "default": 1
+  },
+  {
    "key": "safety.limiter",
    "section": "Strobe, flash safety and crossfader",
    "label": "Flash limiter",
@@ -3181,6 +3413,24 @@
    "key": "cues.soundDevice",
    "section": "Cues",
    "label": "Cue sounds output",
+   "type": "hidden",
+   "default": ""
+  },
+  {
+   "key": "sounds.level",
+   "section": "Cues",
+   "label": "Level of the Sounds panel",
+   "type": "range",
+   "min": 0,
+   "max": 1.5,
+   "unit": "%",
+   "default": 0.8,
+   "help": "For music written as code, pictures you can hear and sound from a shader."
+  },
+  {
+   "key": "sounds.device",
+   "section": "Cues",
+   "label": "Output of the Sounds panel",
    "type": "hidden",
    "default": ""
   },
@@ -4682,8 +4932,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -4867,8 +5129,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5052,8 +5326,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5237,8 +5523,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5422,8 +5720,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5607,8 +5917,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5792,8 +6114,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -5977,8 +6311,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -6162,8 +6508,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -6347,8 +6705,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -6532,8 +6902,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -6717,8 +7099,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -6902,8 +7296,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -7087,8 +7493,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -7272,8 +7690,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -7457,8 +7887,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -9958,8 +10400,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -10107,8 +10561,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -10256,8 +10722,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",
@@ -10406,8 +10884,20 @@
      "Start or stop the teleprompter"
     ],
     [
+     "toneCode",
+     "Start or stop the music written as code"
+    ],
+    [
+     "pictureSound",
+     "Start or stop the sound of the picture"
+    ],
+    [
      "logoHit",
      "Throw the logo on for a moment"
+    ],
+    [
+     "drop",
+     "Throw a drop effect over the picture"
     ],
     [
      "fxReset",

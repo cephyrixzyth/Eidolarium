@@ -3,8 +3,8 @@
 // text-overlay-ui.js.
 import { trackKey } from './now-playing.js';
 
-export const MAX_LYRIC_LINES = 1000;
-export const MAX_LYRICS = 60000; // characters of one song
+export const MAX_LYRIC_LINES = 6000;
+export const MAX_LYRICS = 400000; // characters of one song, or of the subtitles of a film
 export const LYRIC_CLOCKS = [
   ['off', 'By hand'],
   ['track', 'The audio file that plays'],
@@ -18,7 +18,8 @@ const seconds = (m, s, f = '') => Number(m) * 60 + Number(s) + (f ? Number(f) / 
 const wordsOf = (text) => text.split(/\s+/).filter(Boolean);
 
 // Reads .lrc text: several stamps before one line, [offset:] in ms, and word
-// stamps such as <00:12.50>. Returns { lines, title, artist }. A line is
+// stamps such as <00:12.50>. \N starts a second row, as in subtitle files.
+// Returns { lines, title, artist }. A line is
 // { time, text, words } where words holds the start of each word, or is null.
 export function parseLrc(source) {
   const out = { lines: [], title: '', artist: '' };
@@ -42,8 +43,8 @@ export function parseLrc(source) {
     }
     if (!times.length) continue;
     const rest = line.slice(at);
-    const text = rest.replace(WORD, ' ').replace(/\s+/g, ' ').trim().slice(0, 400);
-    const words = wordTimes(rest, times[0]);
+    const text = rest.replace(WORD, ' ').replace(/\s+/g, ' ').replace(/ ?\\N ?/g, '\n').trim().slice(0, 400);
+    const words = wordTimes(rest.replaceAll('\\N', ' '), times[0]);
     for (const time of times) {
       if (out.lines.length >= MAX_LYRIC_LINES) break;
       // Word stamps are absolute, so a repeated line moves them along with it.
@@ -87,7 +88,7 @@ export function writeLrc(lines, { title = '', artist = '' } = {}) {
     ...lines.map((l) => {
       const parts = wordsOf(l.text);
       const text = l.words?.length === parts.length ? parts.map((w, i) => '<' + stamp(l.words[i]) + '>' + w).join(' ') : l.text;
-      return '[' + stamp(l.time) + ']' + text;
+      return '[' + stamp(l.time) + ']' + text.replaceAll('\n', '\\N');
     }),
   ].join('\n');
 }

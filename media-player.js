@@ -5,6 +5,7 @@ import { createClipFollower } from './clip-follow.js';
 import { keepCamera } from './media-camera.js';
 import { createLetterbox } from './letterbox.js';
 import { sphereView } from './sphere-view.js';
+import { stereoView } from './stereo-view.js';
 import { requestFrame } from './frame-request.js';
 import { createOfflinePersonMask, createPersonMask, personEffect } from './camera-ai.js';
 import { createDepthMap, createOfflineDepthMap, depthEffect } from './depth.js';
@@ -344,9 +345,15 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
     const w = canvas.width,
       h = canvas.height;
     let crop = part;
-    if (p.lens !== 'flat' && source && ['image', 'video', 'camera'].includes(p.source)) {
+    const look = p.lens !== 'flat' && ((picture, lw, lh) => sphereView(picture, p, lw, lh));
+    if (p.packing !== 'mono' && source && ['image', 'video', 'camera'].includes(p.source)) {
+      const seen = stereoView(source, p, w, h, look || null);
+      if (seen.whole) p = { ...p, fit: 'stretch' };
+      source = seen.picture;
+      crop = undefined;
+    } else if (look && source && ['image', 'video', 'camera'].includes(p.source)) {
       // The view is worked out for the whole layer, so it fills it.
-      const seen = sphereView(source, p, w, h);
+      const seen = look(source, w, h);
       if (seen !== source) {
         p = { ...p, fit: 'stretch' };
         source = seen;
@@ -446,6 +453,10 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
         person: person ? person.status : null,
         depth: depth ? depth.status : null,
         clipTime: s.source === 'video' ? videoTime(s, lastTime) : null,
+        clip:
+          s.source === 'video' && s.clip
+            ? { name: s.clip.name, time: videoTime(s, lastTime), start: s.trimIn, end: Math.min(s.clip.duration, s.trimOut || s.clip.duration), rate: s.speed, ends: s.loop ? 'loop' : 'hold' }
+            : null,
       };
     },
     dispose() {

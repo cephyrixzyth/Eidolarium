@@ -132,6 +132,7 @@ export function cleanSurface(s) {
   if (v.hidden) out.hidden = true;
   if (v.locked) out.locked = true;
   if (v.additive) out.additive = true;
+  if (v.mirror) out.mirror = true;
   for (const [key, low, high, def] of [
     ['radius', 0, 0.5, 0.15],
     ['soft', 0, 0.5, 0],

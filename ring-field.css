@@ -194,3 +194,20 @@
 .web-page-pad:focus-visible {
   outline: 2px solid var(--accent);
 }
+.rf-rules {
+  width: 100%;
+  font: 12px/1.45 var(--mono, ui-monospace, monospace);
+  tab-size: 2;
+  white-space: pre;
+  resize: vertical;
+}
+.gobo-pad {
+  display: block;
+  width: min(100%, 300px);
+  margin: 8px auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #000;
+  cursor: crosshair;
+  touch-action: none;
+}

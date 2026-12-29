@@ -3,6 +3,7 @@ import {
   CONTROLS_HALF_HEIGHT, CONTROLS_HALF_WIDTH, CONTROLS_SIZE, controlsKey, controlsTarget, cueSlotAt, drawControls,
   scrollTo, sliderValue,
 } from './xr-controls.js';
+import { eyePart } from './stereo-view.js';
 import { createGripPinch, fingertips, jointPoints } from './xr-hands.js';
 import {
   boardPoint, draggedPoint, drawMapBoard, MAP_HALF_HEIGHT, MAP_HALF_WIDTH, MAP_SIZE, mapKey, mapTarget, stepShape, tracePoint,
@@ -198,12 +199,13 @@ function startRenderer(gl, tools) {
     uniform float hoverTool, toolCount;
     uniform float grabbed;
     uniform float barHeight;
+    uniform vec4 part;
     varying vec2 uv;
     void main() {
       bool bar = uv.y < barHeight;
       vec4 color = bar
         ? texture2D(toolbar, vec2(uv.x, 1. - uv.y / max(barHeight, .001)))
-        : texture2D(artwork, vec2(uv.x, (1. - uv.y) / (1. - barHeight)));
+        : texture2D(artwork, part.xy + part.zw * vec2(uv.x, (1. - uv.y) / (1. - barHeight)));
       if (bar && floor(uv.x * toolCount) == hoverTool) color.rgb = mix(color.rgb, vec3(.42, .6, .82), .45);
       for (int i = 0; i < 2; i++) {
         float radius = cursors[i].z > .5 ? .014 : .008;
@@ -266,6 +268,8 @@ function startRenderer(gl, tools) {
   const hoverTool = gl.getUniformLocation(program, 'hoverTool');
   const grabbed = gl.getUniformLocation(program, 'grabbed');
   const barHeight = gl.getUniformLocation(program, 'barHeight');
+  const part = gl.getUniformLocation(program, 'part');
+  let around = null; // made when it is asked for
   gl.uniform1f(gl.getUniformLocation(program, 'toolCount'), tools.length);
   gl.uniform3fv(cursorColors, HANDS.flatMap((hand) => HAND_COLORS[hand]));
   const marks = startMarks(gl);
@@ -274,10 +278,20 @@ function startRenderer(gl, tools) {
     // quads: [{ key, source, fresh, panel, width, height, toolbar, cursors, grabbed }]
     // The program quad (key 'program') shows the toolbar; any other quad is a
     // plain textured panel whose texture is only re-sent when fresh is set.
-    render(layer, pose, quads, transparent, behind = [], front = []) {
+    // look: how the program is shown (xrView).
+    render(layer, pose, quads, transparent, behind = [], front = [], look = xrView('')) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.clearColor(0, 0, 0, transparent ? 0 : 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const all = look.round && quads.find((quad) => quad.key === 'program');
+      if (all) {
+        around ||= startRound(gl);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, all.source);
+        all.fresh = false;
+        around.draw(layer, pose, look, corners);
+      }
       marks.draw(layer, pose, behind);
       gl.useProgram(program);
       gl.bindBuffer(gl.ARRAY_BUFFER, corners);
@@ -317,6 +331,7 @@ function startRenderer(gl, tools) {
           gl.viewport(area.x, area.y, area.width, area.height);
           gl.uniformMatrix4fv(projection, false, eye.projectionMatrix);
           gl.uniformMatrix4fv(view, false, eye.transform.inverse.matrix);
+          gl.uniform4f(part, ...eyePart(quad.key === 'program' ? look.packing : 'mono', eye.eye === 'right' ? 1 : 0));
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
       }
@@ -324,12 +339,91 @@ function startRenderer(gl, tools) {
     },
     dispose() {
       marks.dispose();
+      around?.dispose();
       gl.deleteTexture(texture);
       gl.deleteTexture(toolbar);
       for (const own of textures.values()) gl.deleteTexture(own);
       gl.deleteBuffer(corners);
       gl.deleteProgram(program);
     },
+  };
+}
+
+const XR_VIEW_KEY = 'eidolarium.xr-view.v1';
+// How the program is shown in a headset: [id, label, how both eyes are packed, how far round it goes].
+export const XR_VIEWS = [
+  ['panel', 'On a screen in front of you', 'mono', 0],
+  ['panel-sbs', 'On a 3D screen, eyes side by side', 'sbs', 0],
+  ['panel-tb', 'On a 3D screen, eyes over and under', 'tb', 0],
+  ['360', 'All around you (360 panorama)', 'mono', 1],
+  ['360-sbs', 'All around you in 3D, side by side', 'sbs', 1],
+  ['360-tb', 'All around you in 3D, over and under', 'tb', 1],
+  ['180', 'Half around you (180)', 'mono', 0.5],
+  ['180-sbs', 'Half around you in 3D, side by side', 'sbs', 0.5],
+];
+export const xrView = (id) => {
+  const [, , packing, round] = XR_VIEWS.find(([v]) => v === id) || XR_VIEWS[0];
+  return { packing, round };
+};
+/** Where a viewing direction lands in a panorama that goes `round` (1 all, 0.5 half) the viewer, or null. */
+export function roundPlace([x, y, z], round) {
+  const n = Math.hypot(x, y, z),
+    u = Math.atan2(x, -z) / (2 * Math.PI * round) + 0.5;
+  return u < 0 || u > 1 ? null : [u, 0.5 - Math.asin(y / n) / Math.PI];
+}
+// Draws the program all around the viewer: for each pixel, which way it looks.
+function startRound(gl) {
+  const program = gl.createProgram();
+  const vertex = compile(gl, gl.VERTEX_SHADER, `
+    attribute vec2 corner;
+    uniform vec4 lens;
+    uniform mat3 turn;
+    varying vec3 way;
+    void main() {
+      way = turn * vec3((corner + lens.zw) / lens.xy, -1.);
+      gl_Position = vec4(corner, 0., 1.);
+    }`);
+  const fragment = compile(gl, gl.FRAGMENT_SHADER, `
+    precision highp float;
+    uniform sampler2D artwork;
+    uniform vec4 part;
+    uniform float round;
+    varying vec3 way;
+    void main() {
+      vec3 d = normalize(way);
+      vec2 at = vec2(atan(d.x, -d.z) / (6.2831853 * round) + .5, .5 - asin(clamp(d.y, -1., 1.)) / 3.14159265);
+      if (at.x < 0. || at.x > 1.) discard;
+      gl_FragColor = vec4(texture2D(artwork, part.xy + at * part.zw).rgb, 1.);
+    }`);
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  const at = Object.fromEntries(['lens', 'turn', 'part', 'round', 'artwork'].map((name) => [name, gl.getUniformLocation(program, name)])),
+    corner = gl.getAttribLocation(program, 'corner');
+  return {
+    draw(layer, pose, { packing, round }, corners) {
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+      gl.enableVertexAttribArray(corner);
+      gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform1i(at.artwork, 0);
+      gl.uniform1f(at.round, round);
+      for (const eye of pose.views) {
+        const area = layer.getViewport(eye),
+          p = eye.projectionMatrix,
+          m = eye.transform.matrix;
+        gl.viewport(area.x, area.y, area.width, area.height);
+        gl.uniform4f(at.lens, p[0], p[5], p[8], p[9]);
+        // Only where the head turns counts: a panorama has no nearer and farther.
+        gl.uniformMatrix3fv(at.turn, false, [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]);
+        gl.uniform4f(at.part, ...eyePart(packing, eye.eye === 'right' ? 1 : 0));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    },
+    dispose: () => gl.deleteProgram(program),
   };
 }
 
@@ -986,7 +1080,7 @@ async function renderSession(session, mode, options) {
       if (map && !view) mapTool('Done'); // the studio went away
       const side = sidePanel(on('controls'), grabbed('controls'), view);
       if (side) quads.push(side);
-      renderer.render(layer, pose, quads, ar, map ? wallMarks(view, cursors) : [], handMarks(current, rays));
+      renderer.render(layer, pose, quads, ar, map ? wallMarks(view, cursors) : [], handMarks(current, rays), xrView(ar ? options.look().replace(/^(360|180)/, 'panel') : options.look()));
     } catch (error) {
       notify('XR view stopped. ' + error.message);
       session.end().catch(() => {});
@@ -1033,7 +1127,7 @@ export async function mountXrStage(host, { getCanvas, setMacro, getMacro, takeCu
           const session = await xr.requestSession(mode, { optionalFeatures: FEATURES[mode] });
           active = { mode, session };
           session.addEventListener('end', () => { active = null; sync(); }, { once: true });
-          await renderSession(session, mode, { getCanvas, setMacro, getMacro, takeCue, notify, cues, mapping, keepDrawing });
+          await renderSession(session, mode, { getCanvas, setMacro, getMacro, takeCue, notify, cues, mapping, keepDrawing, look: () => view.value });
         }
       } catch (error) {
         if (active) await active.session.end().catch(() => {});
@@ -1045,6 +1139,24 @@ export async function mountXrStage(host, { getCanvas, setMacro, getMacro, takeCu
     });
     host.append(button);
   }
+  // Which way round the program lies, kept in this browser. It can change while the headset is on.
+  const view = document.createElement('select');
+  view.setAttribute('aria-label', 'How the headset shows the program');
+  view.append(...XR_VIEWS.map(([id, label]) => new Option(label, id)));
+  try {
+    view.value = localStorage.getItem(XR_VIEW_KEY) || 'panel';
+  } catch {
+    /* It starts on the screen in front. */
+  }
+  if (!view.value) view.value = 'panel';
+  view.onchange = () => {
+    try {
+      localStorage.setItem(XR_VIEW_KEY, view.value);
+    } catch {
+      /* It still counts for now. */
+    }
+  };
+  if (buttons.length) host.append(view);
   host.hidden = !buttons.length;
   sync();
 }

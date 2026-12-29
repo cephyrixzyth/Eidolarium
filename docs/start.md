@@ -48,6 +48,9 @@ A layout fills in the **Projection** page for a kind of venue, with named surfac
 | Immersive room | 5 | One picture around four walls, and the floor |
 | Stacked cubes | 1 | Six cubes with a top and two sides each |
 | Building front | 1 | Wall, ten windows, door and cornice |
+| Hologram pyramid | 1 | Four pictures around the middle of a flat 16:9 screen, for a glass pyramid seen from all sides |
+| Hologram showcase | 1 | Three pictures on a flat 16:9 screen, for glass seen from the front and both sides |
+| Pepper’s ghost | 1 | One mirrored picture, for a flat screen in front of a large leaning glass |
 
 They are starting points, not measurements. A layout replaces the current mapping; **Undo** on the Projection page brings that back. To work out where projectors go, use the [Plan page](plan.md).
 

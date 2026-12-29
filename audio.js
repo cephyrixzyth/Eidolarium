@@ -13,6 +13,7 @@ import {
   HISTORY_ROWS,
 } from './audio-analysis.js';
 import { createDrumDetector } from './drum-triggers.js';
+import { TONE_FFT, TONE_KEYS, createMusicTones } from './music-tones.js';
 import { createMusicStructure, STRUCTURE_KEYS } from './music-structure.js';
 import { createStems } from './stems.js';
 import { openBridgeAudio } from './ndi-audio.js';
@@ -65,6 +66,9 @@ export function createInput(player, onEnded) {
     hat: 0,
     // What the music is made of and where it is going (music-structure.js).
     ...Object.fromEntries(STRUCTURE_KEYS.map((k) => [k, 0])),
+    // The chord, the key and the mood (music-tones.js).
+    ...Object.fromEntries(TONE_KEYS.map((k) => [k, 0])),
+    tones: null,
     logSpectrum: new Uint8Array(LOG_BANDS),
     history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
   };
@@ -73,6 +77,11 @@ export function createInput(player, onEnded) {
   const onset = createOnsetDetector();
   const drums = createDrumDetector();
   const structure = createMusicStructure();
+  const hearTones = createMusicTones(),
+    toneBins = new Float32Array(TONE_FFT / 2);
+  let toneAnalyser = null,
+    sides = null; // left and right by themselves
+  const stereo = { left: new Uint8Array(1024).fill(128), right: new Uint8Array(1024).fill(128) };
   const stems = createStems();
   let lastSampleT = NaN;
   function applyAnalyser() {
@@ -124,6 +133,23 @@ export function createInput(player, onEnded) {
     if (!analyser) {
       analyser = context.createAnalyser();
       applyAnalyser();
+      // Chords need a finer look than the beat does.
+      toneAnalyser = context.createAnalyser();
+      toneAnalyser.fftSize = TONE_FFT;
+      toneAnalyser.smoothingTimeConstant = 0;
+      analyser.connect(toneAnalyser);
+      if (context.createChannelSplitter) {
+        // One channel only sounds on both sides, so it is made two before it is split.
+        const both = Object.assign(context.createGain(), { channelCount: 2, channelCountMode: 'explicit' }),
+          split = context.createChannelSplitter(2);
+        analyser.connect(both).connect(split);
+        sides = [0, 1].map((i) => {
+          const a = context.createAnalyser();
+          a.fftSize = 1024;
+          split.connect(a, i);
+          return a;
+        });
+      }
     }
     // Play-through: live inputs (microphone, tab, NDI, computer audio) to the speakers.
     if (!monitor && context.createGain) {
@@ -445,6 +471,19 @@ export function createInput(player, onEnded) {
       signal.hat = d.hat;
       const s = structure(signal.logSpectrum, t);
       for (const k of STRUCTURE_KEYS) signal[k] = s[k];
+      if (toneAnalyser && !['pulse', 'test', 'off'].includes(mode)) toneAnalyser.getFloatFrequencyData(toneBins);
+      else toneBins.fill(-Infinity);
+      signal.tones = hearTones(toneBins, signal.sampleRate, signal, t);
+      for (const k of TONE_KEYS) signal[k] = signal.tones[k];
+      if (sides && !['pulse', 'test', 'off'].includes(mode)) {
+        sides[0].getByteTimeDomainData(stereo.left);
+        sides[1].getByteTimeDomainData(stereo.right);
+      } else {
+        // The made-up signals are a little wide, to try a stereo display with.
+        const n = waveform.length;
+        for (let i = 0; i < 1024; i++) (stereo.left[i] = waveform[i % n]), (stereo.right[i] = waveform[(i + 9) % n]);
+      }
+      signal.stereo = stereo;
       if (mode === 'track') stems.apply(signal, player.currentTime);
     }
     return signal;

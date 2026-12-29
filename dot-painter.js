@@ -24,11 +24,15 @@ export function turnHue([r, g, b], hue) {
 // 64 packed colours along a palette.
 export const along = (palette, hue = 0) => Uint16Array.from({ length: 64 }, (_, i) => pack(...turnHue(colorAt(palette, i / 63), hue)));
 
-export function createDots() {
+// steady keeps the sheet in plain memory, where a hiccup of the graphics chip can't blank
+// it: for pictures that are drawn once and kept, such as an export.
+export function createDots({ steady = false } = {}) {
   const sheet = document.createElement('canvas'),
-    g = sheet.getContext('2d'),
+    g = sheet.getContext('2d', { willReadFrequently: steady }),
     drawn = new Uint8Array(SIDE * SIDE);
   let look = null;
+  // After a reset of the graphics chip the sheet comes back blank.
+  sheet.addEventListener?.('contextrestored', () => drawn.fill(0));
   sheet.width = sheet.height = CELL * SIDE;
   function make(n) {
     const x = (n % SIDE) * CELL + CELL / 2,

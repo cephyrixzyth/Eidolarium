@@ -86,6 +86,35 @@ function facade() {
   return conf;
 }
 
+// A see-through figure in glass that leans at 45 degrees over a flat screen: a point of
+// the screen seems to stand as high as it lies away from the foot of the glass. So each
+// picture has its feet towards the middle, and is a mirror image, because glass turns it
+// round once more. `side` is where the viewer stands; lengths are parts of the height of a 16:9 screen.
+const SCREEN = 16 / 9;
+function ghost(name, side, cy, gap, size) {
+  const [ox, oy] = { Front: [0, 1], Left: [-1, 0], Right: [1, 0], Back: [0, -1] }[side];
+  // To the right of somebody who stands there and looks at the middle.
+  const [rx, ry] = [oy, -ox];
+  const at = (out, right) => [0.5 + (ox * out + rx * right) / SCREEN, cy + oy * out + ry * right];
+  const h = size / 2;
+  return face(name, [at(gap + size, h), at(gap + size, -h), at(gap, -h), at(gap, h)], { mirror: true, crop: [(1 - 1 / SCREEN) / 2, 0, 1 / SCREEN, 1] });
+}
+function pyramid() {
+  const conf = layoutConfig('solo');
+  put(conf.outputs[0], ['Front', 'Right', 'Back', 'Left'].map((side) => ghost(side, side, 0.5, 1 / 6, 1 / 3)));
+  return conf;
+}
+function showcase() {
+  const conf = layoutConfig('solo');
+  put(conf.outputs[0], ['Front', 'Right', 'Left'].map((side) => ghost(side, side, 0.25, 0.25, 0.5)));
+  return conf;
+}
+function pepper() {
+  const conf = layoutConfig('solo');
+  put(conf.outputs[0], [face('Mirrored picture', [[1, 1], [0, 1], [0, 0], [1, 0]], { mirror: true })]);
+  return conf;
+}
+
 export const VENUE_TEMPLATES = [
   { id: 'festival', name: 'Festival stage', detail: '3 outputs: main wall with header and risers, two side screens', build: festival },
   { id: 'club', name: 'Club', detail: '2 outputs: folded wall and DJ booth, six ceiling strips', build: club },
@@ -93,6 +122,9 @@ export const VENUE_TEMPLATES = [
   { id: 'immersive', name: 'Immersive room', detail: '5 outputs: one picture around four walls, and the floor', build: immersive },
   { id: 'cubes', name: 'Stacked cubes', detail: '1 output: six cubes with a top and two sides each', build: cubes },
   { id: 'facade', name: 'Building front', detail: '1 output: wall, ten windows, door and cornice', build: facade },
+  { id: 'pyramid', name: 'Hologram pyramid', detail: '1 output: a glass pyramid, small end down, in the middle of a flat 16:9 screen, seen from all four sides', build: pyramid },
+  { id: 'showcase', name: 'Hologram showcase', detail: '1 output: three glass sides over a flat 16:9 screen, seen from the front and both sides', build: showcase },
+  { id: 'pepper', name: 'Pepper’s ghost', detail: '1 output: a mirrored picture for a flat screen in front of one large leaning glass', build: pepper },
 ];
 
 export function venueTemplate(id) {

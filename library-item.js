@@ -48,7 +48,7 @@ export function readItem(raw) {
 // The parts of a show that are about the show, not about the room, the people or
 // the equipment of whoever made it.
 const SHOW_KEYS = ['format', 'version', 'name', 'resolution', 'fade', 'cueOrder', 'scene', 'controls', 'cues', 'timelines', 'assets', 'clipGrid', 'sequencer', 'moves', 'overlays', 'sceneParams', 'animations', 'mediaCredits', 'flow'];
-const SENDS = new Set(['overlay', 'picture', 'phones', 'prompter']); // messages that stay inside the studio
+const SENDS = new Set(['overlay', 'picture', 'phones', 'prompter', 'timer', 'sounds', 'drop', 'say']); // messages that stay inside the studio
 /** A show without its projector set-up, network addresses, messages to other
  * equipment, scripts, schedule and notes. */
 export function shareableShow(show) {

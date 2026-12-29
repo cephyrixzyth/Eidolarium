@@ -47,6 +47,20 @@ Any screen on the network can show the performers or the crew where the show is.
 
 The big view has the running cue, its remaining time, its notes, the next cue with its notes, and a clock. While [lyrics](performing.md#text-and-lyrics) are used it also has the line that is sung and the one after it. **Rundown** lists every cue with its start time and length, marks the running one and says how late or early the show is against the plan. The remaining time turns red for the last ten seconds, and a cue that waits for Go says so. A message typed on the Cue list, or sent to `/eidolarium/stage` over OSC, appears across the top until you take it down. The page only reads: nothing on it can change the show.
 
+## Stage timers
+
+**Cue list › Stage timers** holds up to eight clocks for speakers and crew. Each one:
+
+- counts down a length, ends at a time of day, or counts up as a stopwatch
+- turns yellow for the last minute, or for as long as you set
+- goes on in red below zero, stops there, or starts the next timer
+
+**−1 min** and **+1 min** change a timer while it runs. The timers go by this computer's clock, so they keep going while the studio is closed or reloaded. Their names and lengths are saved with the show.
+
+The stage display shows them under the running cue, and **Timers** fills the screen with them. **Show QR code** lets a phone open that view with one scan. The code carries the PIN of the remote, which can also run the show, so show it to the crew and not to the audience. For the audience, put `{timer}` in a text overlay: it is the first timer that runs, and `{timer1}` to `{timer8}` go by number.
+
+A cue starts one with `timer Talk start`. Other words are `pause`, `reset`, `restart`, `+1:00`, `-1:00`, and a new length such as `timer Talk 5:00`, which also starts it. Without a name it is the first timer. The OSC message `/eidolarium/timer "Talk start"` and the REST command `{"type":"timer","text":"Talk start"}` do the same.
+
 ## Teleprompter
 
 The stage display can also show a script that moves along with the speaker. Write or paste it under **Cue list › Teleprompter**, then open the stage display and press **Prompter**.
@@ -115,6 +129,12 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 
 **Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /eidolarium address or a button value of 0.5 or less), *not a /eidolarium address*, or that the sender is not allowed. The same list is in `GET /api/info` as `osc.recent`.
 
+### What is sent out
+
+The panel **Signals sent** on the Live stage lists everything that leaves the studio by MIDI and OSC, and the orders of cues to projectors, switchers, cameras, OBS and MQTT, with the time and where it went. Use it to see what a cue really sent, or why a light on a controller stays dark. Repeats within a second become one line with a count. The MIDI clock and timecode are left out until you turn them on, and **Pause** holds the list still. It shows what was sent, not whether it arrived. DMX and sound over the network are not listed.
+
+### Addresses
+
 | Address | What it does |
 | --- | --- |
 | `/eidolarium/go` | Next cue with the crossfade |
@@ -123,6 +143,7 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 | `/eidolarium/cue/3` or `/eidolarium/cue 3` | Take cue 3 |
 | `/eidolarium/song/2`, `/eidolarium/song/next`, `/eidolarium/song/prev` | Start a song of the cue list |
 | `/eidolarium/live/scene 3 "Chorus"` | Say which scene has started in Ableton Live, by number and name |
+| `/eidolarium/timer "Talk start"` | Start, `pause`, `reset` or `restart` a [stage timer](#stage-timers), give it `+1:00` or a length such as `5:00` |
 | `/eidolarium/stage "Two minutes"` | Show a message on the stage display (an empty string takes it down) |
 | `/eidolarium/blackout`, `/eidolarium/play`, `/eidolarium/freeze`, `/eidolarium/fade`, `/eidolarium/strobe`, `/eidolarium/autopilot`, `/eidolarium/tap` | The matching button |
 | `/eidolarium/scene/next`, `/eidolarium/scene/prev`, `/eidolarium/scene/random` | Step through the library |
@@ -230,6 +251,7 @@ Opening windows, presenting fullscreen, Learn, Settings and the help panel need 
 | `textNext` | Show next text or lyric line |
 | `textPrev` | Show previous text line |
 | `textClear` | Hide text overlay |
+| `drop` | Throw a drop effect over the picture |
 | `fxReset` | Turn master effects off |
 | `hud` | Show or hide performance HUD |
 | `still` | Save program image |
@@ -373,7 +395,18 @@ A cue controls projectors with the send `projector Main: close shutter`: the pro
 
 ## Other devices
 
-*Settings › Other devices* sends typed commands over TCP or UDP to anything else with a text protocol: video switchers, screens, relays. Give each command a name and the text from the device's manual. `\r` and `\n` write the line endings, `\x02` any other byte. A cue sends one with `device Switcher: Input 2`, or sends text directly with `device Switcher: IN2\r`. Only devices saved on this computer are reached, so a show from somebody else cannot send to other addresses this way.
+*Settings › Other devices* controls video switchers, recorders and media servers, and anything else that takes text. Choose the kind of device, enter its address, and give each command a name. A cue sends one with `device Switcher: Cut`, or with the command itself, such as `device Switcher: program 2`.
+
+| Kind | Commands |
+| --- | --- |
+| ATEM switcher | `program 2`, `preview Camera 3` (number or name of the input), `cut`, `auto`, `black` (fade to black), `rate 25` (length of the mix in frames), `key 1 on`, `dsk 1 on`, `dsk 1 auto`, `aux 1 3`, `still 4`, `still 4 player 2`, `macro 5`, `macro stop`, `record start`, `stream start`. `me 2` at the end is for the second mix effect. |
+| vMix | `program 2`, `preview 3`, `cut`, `fade 1000` (milliseconds), `black`, `overlay 1 4`, `overlay 1 off`, `play 5`, `pause 5`, `restart 5`, `text 3 / Headline: Hello`, `record start`, `stream start`, or any function of vMix, such as `SetVolumeFade Input=2&Value=50,2000` |
+| HyperDeck recorder | `play`, `loop`, `stop`, `record`, `record My show`, `next`, `back`, `first`, `last`, `clip 3`, `slot 2`, `speed 50`, `preview on`. Turn on **REM** on the recorder. |
+| CasparCG server | Its own commands (AMCP), such as `PLAY 1-10 "INTRO" MIX 25` or `CG 1-20 ADD 1 "TITLE" 1` |
+
+The answer of the device shows under the commands, and a cue says when something went wrong. The connection to an ATEM stays open for five minutes, so later commands arrive without delay. This follows the published protocols and was tested with stand-ins, not with the real devices.
+
+**Text over TCP** and **Text over UDP** send typed commands to anything else with a text protocol, such as screens and relays. Give each command a name and the text from the device's manual. `\r` and `\n` write the line endings, `\x02` any other byte. A cue sends one with `device Switcher: Input 2`, or sends text directly with `device Switcher: IN2\r`. Only devices saved on this computer are reached, so a show from somebody else cannot send to other addresses this way.
 
 ## OBS Studio
 

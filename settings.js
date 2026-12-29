@@ -1,3 +1,4 @@
+import { DROP_CHOICES, DROP_WHEN } from './drops.js';
 import { SCENE_TAKES } from './ableton-scenes.js';
 import { INTERFACE_LANGUAGES } from './interface-language.js';
 import { WORD_MOVES } from './word-moves.js';
@@ -9,6 +10,7 @@ import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
+import { SCHEMES as NOTE_SCHEMES } from './music-tones.js';
 import { DEFAULT_THEME, THEMES } from './themes.js';
 import { TARGETS, XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { playItems } from './play-model.js';
@@ -74,7 +76,10 @@ export const ACTIONS = [
   ['textPrev', 'Show previous text line', 'Shift+KeyN'],
   ['textClear', 'Hide text overlay', 'KeyH'],
   ['prompter', 'Start or stop the teleprompter', 'Shift+KeyP'],
+  ['toneCode', 'Start or stop the music written as code', ''],
+  ['pictureSound', 'Start or stop the sound of the picture', ''],
   ['logoHit', 'Throw the logo on for a moment', 'Shift+KeyO'],
+  ['drop', 'Throw a drop effect over the picture', 'KeyD'],
   ['fxReset', 'Turn master effects off', 'Shift+KeyX'],
   ['hud', 'Show or hide performance HUD', 'Shift+KeyH'],
   ['laserStop', 'Stop the laser', 'Shift+KeyL'],
@@ -106,7 +111,7 @@ const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings
 const BODY_ACTIONS = [['', 'Does nothing'], ...ACTIONS.filter(([id]) => !BODY_BLOCKED.has(id)).map(([id, label]) => [id, label])];
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'tall', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'drops', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'tall', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -243,8 +248,10 @@ export const SECTIONS = [
       { key: 'fx.scopeWidth', label: 'Oscilloscope line', type: 'range', min: 1, max: 12, step: 0.5, default: 2, unit: 'px' },
       { key: 'fx.scopeColor', label: 'Oscilloscope colour', type: 'color', default: '#ffffff' },
       { key: 'fx.theme', label: 'Colour theme', type: 'select', default: 'off',
-        options: [['off', 'Off'], ['ember', 'Ember'], ['ice', 'Ice'], ['acid', 'Acid'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['ultraviolet', 'Ultraviolet'], ['teal', 'Teal'], ['cover', 'Cover art of the track']],
-        help: 'Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one.' },
+        options: [['off', 'Off'], ['ember', 'Ember'], ['ice', 'Ice'], ['acid', 'Acid'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['ultraviolet', 'Ultraviolet'], ['teal', 'Teal'], ['cover', 'Cover art of the track'], ['chord', 'The chord that is heard'], ['key', 'The key of the song'], ['mood', 'The mood of the music']],
+        help: 'Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one. Chord, key and mood are heard in the audio input and are guesses.' },
+      { key: 'fx.noteColours', label: 'Colours of the notes', type: 'select', default: 'fifths', options: Object.entries(NOTE_SCHEMES),
+        help: 'For the colour themes of the chord and the key: which colour belongs to which note.' },
       { key: 'fx.themeMix', label: 'Colour theme amount', type: 'range', min: 0, max: 1, step: 0.01, default: 1, unit: '%' },
       { key: 'fx.dome', label: 'Fulldome output', type: 'select', default: 'off',
         options: [['off', 'Off'], ['wrap', 'Wrap round the dome'], ['front', 'Front screen']],
@@ -339,13 +346,24 @@ export const SECTIONS = [
     items: [
       { key: 'tempo.bpm', label: 'Tempo', type: 'number', unit: 'BPM', min: 20, max: 300, step: 0.1, default: 120 },
       { key: 'tempo.source', label: 'Tempo source', type: 'select', default: 'tap',
-        options: [['tap', 'Tap or typed tempo'], ['midi', 'MIDI clock from the selected MIDI input'], ['link', 'Ableton Link (DJ apps, Live, Bitwig)'], ['djlink', 'Pioneer Pro DJ Link (CDJ and XDJ players)'], ['stagelinq', 'Denon StagelinQ (Engine DJ players and mixers)']],
-        help: 'MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players and StagelinQ follows Denon DJ and Numark players on the same network. Link, Pro DJ Link and StagelinQ need launch.py.' },
+        options: [['tap', 'Tap or typed tempo'], ['midi', 'MIDI clock from the selected MIDI input'], ['link', 'Ableton Link (DJ apps, Live, Bitwig)'], ['djlink', 'Pioneer Pro DJ Link (CDJ and XDJ players)'], ['stagelinq', 'Denon StagelinQ (Engine DJ players and mixers)'], ['os2l', 'OS2L (VirtualDJ and other DJ software)'], ['tcnet', 'TCNet (ProDJ Link Bridge and show control)']],
+        help: 'MIDI clock follows a drum machine, DAW or DJ app that sends clock to the MIDI input chosen under MIDI controls. Ableton Link joins rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Live and Bitwig on this network. Pro DJ Link follows Pioneer players and StagelinQ follows Denon DJ and Numark players on the same network. With OS2L, DJ software sends its beats, buttons and faders here. TCNet follows a show control program that reads the players. All but MIDI need launch.py.' },
       { key: 'tempo.djPlayer', label: 'Follow player', type: 'select', default: '0',
-        options: [['0', 'The tempo master, or whichever player is playing'], ['1', 'Player 1'], ['2', 'Player 2'], ['3', 'Player 3'], ['4', 'Player 4'], ['5', 'Player 5'], ['6', 'Player 6']],
-        help: 'For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest.' },
+        options: [['0', 'The tempo master, or whichever player is playing'], ['1', 'Player 1'], ['2', 'Player 2'], ['3', 'Player 3'], ['4', 'Player 4'], ['5', 'Player 5'], ['6', 'Player 6'], ['7', 'Player 7'], ['8', 'Player 8']],
+        help: 'For Pro DJ Link, StagelinQ and TCNet (where 5 to 8 are its layers A, B, M and C). On StagelinQ decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest.' },
       { key: 'tempo.djTitles', label: 'Ask Pioneer players for track titles', type: 'bool', default: false,
         help: 'For Pro DJ Link. The title, artist and album of the followed deck go to Now playing, where a track can start its own cue. For this the studio joins the players as one more device and takes a free number from 1 to 4, so it works with up to three players. Denon players send titles without this.' },
+      { key: 'tempo.tcnetClock', label: 'Timecode from TCNet', type: 'select', default: 'off',
+        options: [['off', 'Do not use it'], ['layer', 'The timecode of the followed layer'], ['track', 'The place in the track it plays']],
+        help: 'With TCNet as the tempo source, cues with a clock start can follow it, as they follow MIDI timecode (Cue list › Show clock).' },
+      { key: 'tempo.clockOut', label: 'Send MIDI clock', type: 'bool', default: false,
+        help: 'Drum machines, synths, effects and light controllers then run at the tempo of the studio, whatever sets it: 24 pulses to the beat. The browser asks once to use MIDI.' },
+      { key: 'tempo.clockPort', label: 'Send the clock to', type: 'text', default: '', placeholder: 'every MIDI output',
+        help: 'Part of the name of a MIDI output. Leave out the device the tempo comes from, or it hears its own clock.' },
+      { key: 'tempo.clockTransport', label: 'Send Start and Stop too', type: 'bool', default: true,
+        help: 'Start goes out on the first beat of a bar when the show plays and Stop when it pauses, so patterns begin together.' },
+      { key: 'tempo.clockShift', label: 'Clock runs early by', type: 'range', min: -100, max: 100, step: 1, default: 0, unit: 'ms',
+        help: 'Makes up for a device that answers late. Below zero the clock runs late.' },
       { key: 'tempo.linkLead', label: 'Send my tempo changes to Link', type: 'bool', default: true,
         help: 'Tapping or typing a tempo changes it for every app in the Link session.' },
       { key: 'tempo.detect', label: 'Follow the audio tempo automatically', type: 'bool', default: false,
@@ -376,6 +394,18 @@ export const SECTIONS = [
         options: [['show', 'Show crossfade'], ['0', 'Cut'], ['beat', 'One beat'], ['bar', 'One bar']] },
       { key: 'tempo.land', label: 'Autopilot crossfades finish on the beat', type: 'bool', default: false,
         help: 'Starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat instead of starting there.' },
+    ],
+  },
+  {
+    id: 'drops',
+    title: 'Drop effects',
+    description:
+      'A short effect over the finished program, thrown with the key D, a controller, a cue or the drop of the music: a shockwave, a zoom punch, shattered glass, a blinder and more. The flash limiter still softens the bright ones.',
+    items: [
+      { key: 'drops.kind', label: 'Effect', type: 'select', default: 'mix', options: DROP_CHOICES },
+      { key: 'drops.when', label: 'Comes by itself', type: 'select', default: 'off', options: DROP_WHEN },
+      { key: 'drops.strength', label: 'Strength', type: 'range', min: 0.1, max: 1, step: 0.01, default: 0.8, unit: '%' },
+      { key: 'drops.length', label: 'Length', type: 'range', min: 0.3, max: 4, step: 0.05, default: 1, unit: '×' },
     ],
   },
   {
@@ -413,6 +443,9 @@ export const SECTIONS = [
       { key: 'cues.soundVisuals', label: 'Visuals listen to cue sounds', type: 'bool', default: false,
         help: 'Switches the audio input to the cue sounds when one starts.' },
       { key: 'cues.soundDevice', label: 'Cue sounds output', type: 'hidden', default: '' },
+      { key: 'sounds.level', label: 'Level of the Sounds panel', type: 'range', min: 0, max: 1.5, step: 0.01, default: 0.8, unit: '%',
+        help: 'For music written as code, pictures you can hear and sound from a shader.' },
+      { key: 'sounds.device', label: 'Output of the Sounds panel', type: 'hidden', default: '' },
     ],
   },
   {

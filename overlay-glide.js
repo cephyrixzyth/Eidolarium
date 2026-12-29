@@ -1,6 +1,7 @@
 // Overlays that travel: a cue remembers where each overlay stands, and taking the
 // cue lets them glide, grow and change colour from where they are to there.
-const NUMBERS = { x: [0, 1], y: [0, 1], size: [0.01, 1], opacity: [0, 1], width: [0.02, 1], high: [0.05, 1] };
+const NUMBERS = { x: [0, 1], y: [0, 1], size: [0.01, 1], opacity: [0, 1], width: [0.02, 1], high: [0.05, 1], turned: [-180, 180] };
+const PLAIN = { opacity: 1, turned: 0 }; // what an overlay has when it says nothing
 const COLOURS = ['color', 'back'];
 const COLOR = /^#[0-9a-f]{6}$/;
 export const GLIDES = {
@@ -56,8 +57,8 @@ export function createGlide() {
     const k = EASE[g.ease](Math.max(0, t)),
       out = { ...o };
     for (const key of Object.keys(NUMBERS)) {
-      const to = key === 'high' && o.kind === 'notes' ? undefined : o[key] ?? (key === 'opacity' ? 1 : undefined),
-        from = g.from[key] ?? (key === 'opacity' ? 1 : undefined);
+      const to = key === 'high' && o.kind === 'notes' ? undefined : o[key] ?? PLAIN[key],
+        from = g.from[key] ?? PLAIN[key];
       if (to !== undefined && from !== undefined && to !== from) out[key] = key === 'opacity' || key === 'size' ? Math.max(0.001, from + (to - from) * k) : from + (to - from) * k;
     }
     const to = o.color || '#ffffff';
@@ -72,7 +73,7 @@ export function createGlide() {
         const p = glide.places[o.id];
         if (!p) return o;
         const next = { ...o, ...p };
-        for (const k of [...COLOURS, 'opacity', 'width']) if (o[k] !== undefined && p[k] === undefined) delete next[k];
+        for (const k of [...COLOURS, 'opacity', 'width', 'turned']) if (o[k] !== undefined && p[k] === undefined) delete next[k];
         if (o.on && p.on && seconds > 0) going.set(o.id, { from: { color: '#ffffff', ...at(o, now) }, start: now, seconds, ease: EASE[glide.ease] ? glide.ease : 'smooth' });
         else going.delete(o.id);
         return next;

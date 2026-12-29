@@ -62,3 +62,8 @@ test('lamps found on the network follow each other through the universes', () =>
   assert.equal(lights[1].count, 169);
   assert.deepEqual(sanitizeFixtures(lights)[2].points, [[0.1, 0.2], [0.5, 0.5], [0.9, 0.8]]);
 });
+
+test('a kind of device brings its usual port and keeps to the known ones', () => {
+  const [a, b] = sanitizeDevices([{ name: 'A', transport: 'atem' }, { name: 'B', transport: 'fax', port: 70000 }]);
+  assert.deepEqual([a.transport, a.port, b.transport, b.port], ['atem', 9910, 'tcp', 23]);
+});

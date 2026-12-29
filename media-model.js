@@ -1,5 +1,6 @@
 import { MOST_CHARS, MOST_EDGE } from './picture-sizes.js';
 import { LENSES } from './sphere-view.js';
+import { EYES, PACKINGS } from './stereo-view.js';
 import { clamp, copy, targets, validateOptions } from './lab-form.js';
 function regular(n, inner = 1) {
   return Array.from({ length: n }, (_, i) => {
@@ -38,6 +39,10 @@ export const mediaDefaults = {
   mirror: false,
   freeze: 0,
   autoCrop: false,
+  packing: 'mono',
+  eyes: 'left',
+  eyeShift: 0,
+  eyeSwap: false,
   lens: 'flat',
   lookPan: 0,
   lookTilt: 0,
@@ -70,6 +75,7 @@ export const mediaLimits = {
   spin: [-90, 90, 0.1],
   opacity: [0, 1, 0.01],
   freeze: [0, 1, 1],
+  eyeShift: [-0.1, 0.1, 0.001],
   lookPan: [-180, 180, 0.1],
   lookTilt: [-90, 90, 0.1],
   lookRoll: [-180, 180, 0.1],
@@ -91,6 +97,9 @@ const choices = {
   fit: ['contain', 'cover', 'stretch'],
   // How an image, video or camera picture was taken (sphere-view.js).
   lens: LENSES.map(([id]) => id),
+  // How it holds a picture for each eye, and how both are shown (stereo-view.js).
+  packing: PACKINGS.map(([id]) => id),
+  eyes: EYES.map(([id]) => id),
   // Person effects for camera and video layers (camera-ai.js).
   effect: ['none', 'cutout', 'silhouette', 'glow', 'outline', 'trails'],
   // Depth effects for camera and video layers (depth.js).
@@ -105,6 +114,7 @@ export const mediaTargets = targets(
     spin: 'Media rotation rate',
     opacity: 'Media opacity',
     freeze: 'Freeze the camera',
+    eyeShift: '3D depth',
     lookPan: 'Look around: pan',
     lookTilt: 'Look around: tilt',
     lookRoll: 'Look around: roll',
@@ -145,7 +155,7 @@ export function validatePicture(raw) {
   return { name: assetName(name), data, width, height };
 }
 export function validateMedia(raw) {
-  const s = validateOptions(raw, mediaDefaults, mediaLimits, choices, ['mirror', 'autoCrop', 'chroma', 'loop']);
+  const s = validateOptions(raw, mediaDefaults, mediaLimits, choices, ['mirror', 'autoCrop', 'chroma', 'loop', 'eyeSwap']);
   s.points = copy(raw.points ?? mediaDefaults.points);
   if (
     !Array.isArray(s.points) ||

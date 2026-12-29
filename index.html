@@ -259,6 +259,7 @@
                   <optgroup id="audio-ndi-sources" label="NDI audio" hidden></optgroup>
                   <optgroup id="audio-link-sources" label="Link audio" hidden></optgroup>
                 </select>
+                <small id="tones-heard" hidden></small>
                 <details id="audiotheca-input">
                   <summary>Pair Audiotheca master</summary>
                   <label>Offer from Audiotheca
@@ -305,6 +306,8 @@
           <div data-advanced="true" id="ai-video-host"></div>
           <div data-advanced="true" id="scopes-host"></div>
           <div data-advanced="true" id="multiview-host"></div>
+          <div data-advanced="true" id="time-left-host"></div>
+          <div data-advanced="true" id="sent-host"></div>
           <div data-advanced="true" id="triggers-host"></div>
           <div data-advanced="true" id="now-playing-host"></div>
           <div data-advanced="true" id="seq-host"></div>
@@ -312,6 +315,7 @@
           <div data-advanced="true" id="overlays-host"></div>
           <div data-advanced="true" id="captions-host"></div>
           <div data-advanced="true" id="karaoke-host"></div>
+          <div data-advanced="true" id="sounds-host"></div>
           <div data-advanced="true" id="guests-host"></div>
           <div data-advanced="true" id="paint-host"></div>
           <div data-advanced="true" id="data-host"></div>
@@ -424,6 +428,8 @@
                 <button id="cue-redo" class="secondary" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
                 <button id="add-cue" class="secondary"><i data-icon="plus"></i>Add current scene</button>
                 <button id="import-markers" class="secondary" title="Make cues from song markers (CSV, Audacity labels, Ableton Live set or rekordbox XML), or read back an edited cue sheet">Import markers</button>
+                <button id="import-slides" class="secondary" title="Turn a PowerPoint file (.pptx) into a scene and a cue for each slide, with the speaker's notes">Add slides</button>
+                <input id="import-slides-file" type="file" accept=".pptx,.ppsx,.potx,.pptm,.ppsm" hidden />
                 <button id="save-cue-sheet" class="secondary" title="Save the cue list as a CSV spreadsheet. Import markers reads it back.">Save cue sheet</button>
                 <input id="import-markers-file" type="file" accept=".csv,.txt,.tsv,.xml,.als" hidden />
                 <button id="show-lock" class="secondary" aria-pressed="false" title="Lock the cue list against accidental edits during the show">Lock show</button>

@@ -5,6 +5,7 @@
 // MQTT and OSC in the launcher (live_data.py).
 
 import { SEES, SIGNS, THINGS, createCameraWatch, usesZone } from './camera-watch.js';
+import { BODY, BODY_DEVICES, PEOPLE, createBodySignals } from './body-signals.js';
 import { createSpeech } from './speech.js';
 import { enableCamera } from './media-camera.js';
 
@@ -19,6 +20,7 @@ export const DATA_KINDS = [
   ['osc', 'OSC address'],
   ['camera', 'What the camera sees'],
   ['speech', 'What is said (captions)'],
+  ['body', 'Heartbeat and brain waves'],
   ['script', 'Set by a script'],
   ['cheer', 'Cheering of the audience'],
   ['chat', 'How busy the stream’s chat is'],
@@ -58,6 +60,7 @@ export function defaultSource(kind, taken = []) {
   if (kind === 'air') Object.assign(s, { field: AIR[0][0], min: AIR[0][2], max: AIR[0][3] });
   if (kind === 'sun') Object.assign(s, { min: 0, max: 60 });
   if (kind === 'camera') Object.assign(s, { see: SEES[0][0], min: SEES[0][2], max: SEES[0][3] });
+  if (kind === 'body') Object.assign(s, { name: freeName('heart', taken), field: BODY[0][0], min: BODY[0][2], max: BODY[0][3], who: 1 });
   if (kind === 'clock') Object.assign(s, { min: 0, max: 24 });
   if (kind === 'chat') Object.assign(s, { min: 0, max: 60, smooth: 1 });
   if (kind === 'cheer') Object.assign(s, { min: 0, max: 40, smooth: 0.5 });
@@ -71,7 +74,7 @@ export function validateSources(raw) {
     names.add(s.name);
     const out = { name: s.name, kind: s.kind, min: num(s.min, -1e9, 1e9, 0), max: num(s.max, -1e9, 1e9, 1) };
     if (num(s.smooth, 0, 60, 0)) out.smooth = num(s.smooth, 0, 60, 0);
-    const list = s.kind === 'weather' ? WEATHER : s.kind === 'air' ? AIR : null;
+    const list = s.kind === 'weather' ? WEATHER : s.kind === 'air' ? AIR : s.kind === 'body' ? BODY : null;
     if (list) out.field = list.some(([f]) => f === s.field) ? s.field : list[0][0];
     if (['weather', 'air', 'sun'].includes(s.kind)) Object.assign(out, { lat: num(s.lat, -90, 90, null), lon: num(s.lon, -180, 180, null) });
     if (s.kind === 'json') {
@@ -90,6 +93,10 @@ export function validateSources(raw) {
       if (out.see === 'sign') out.want = SIGNS.some(([v]) => v === s.want) ? s.want : '';
       if (out.see === 'things') out.want = THINGS.includes(s.want) ? s.want : THINGS[0];
       if (out.see === 'qr' || out.see === 'text') out.want = typeof s.want === 'string' ? s.want.slice(0, 400) : '';
+    }
+    if (s.kind === 'body') {
+      out.who = Math.round(num(s.who, 1, PEOPLE, 1));
+      if (s.tempo === true && out.field === 'rate') out.tempo = true;
     }
     if (s.kind === 'speech') out.lang = typeof s.lang === 'string' && /^([a-z]{2,3}(-[A-Za-z0-9]{2,8})?)?$/.test(s.lang.trim()) ? s.lang.trim() : '';
     if (s.kind === 'osc') out.address = typeof s.address === 'string' && /^\/[\x21-\x7e]{1,119}$/.test(s.address) ? s.address : '';
@@ -153,14 +160,16 @@ export const watchList = (sources) => ({
 });
 
 /** Keeps the sources running. getSources() is the show's list; onValue(name, raw, count) hears every arrival. */
-export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), watch = createCameraWatch(), listener = createSpeech().source('data') }) {
+export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), watch = createCameraWatch(), listener = createSpeech().source('data'), body = createBodySignals(), setTempo = () => {} }) {
   const values = new Map(); // name: { raw, number, unit, error, at, count, of }
   const pages = new Map(); // address: { at, busy, body, error, every }
   const heard = new Map(); // "mqtt:topic": [value, count]
-  let last = now();
+  let last = now(),
+    paced = 0,
+    pacedAt = -Infinity;
   const entry = (s) => {
     // Renaming or pointing a source elsewhere starts it afresh.
-    const of = JSON.stringify([s.kind, s.field, s.lat, s.lon, s.url, s.path, s.topic, s.address, s.see, s.want]);
+    const of = JSON.stringify([s.kind, s.field, s.lat, s.lon, s.url, s.path, s.topic, s.address, s.see, s.want, s.who]);
     let e = values.get(s.name);
     if (!e || e.of !== of) values.set(s.name, (e = { raw: undefined, number: null, unit: 0, error: '', count: 0, of, smoothed: null }));
     return e;
@@ -213,6 +222,7 @@ export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (..
     const sources = getSources();
     watch.tick(sources.filter((s) => s.kind === 'camera'), at);
     listener.tick(sources.find((s) => s.kind === 'speech')?.lang ?? null);
+    if (sources.some((s) => s.kind === 'body')) body.tick();
     for (const s of sources) {
       const e = entry(s);
       if (s.kind === 'clock') {
@@ -236,6 +246,23 @@ export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (..
             arrive(s, pick(page.body, s.kind === 'json' ? s.path : 'current.' + s.field));
           }
           if (page.error) e.error = page.error;
+        }
+      } else if (s.kind === 'body') {
+        const got = body.read(s);
+        e.error = body.problem(s);
+        if (got?.count !== undefined) {
+          // Beats and blinks count up, so scripts hear each one; the number falls after it.
+          if (e.raw === undefined || got.count !== e.heard) arrive(s, (e.heard = got.count), { always: got.count > 0 });
+          e.number = got.level;
+        } else if (got === undefined) e.number = null;
+        else {
+          arrive(s, Math.round(got));
+          e.number = got;
+          if (s.tempo && got >= 40 && Math.round(got) !== paced && !(at - pacedAt < 2000)) {
+            paced = Math.round(got);
+            pacedAt = at;
+            setTempo(paced);
+          }
         }
       } else if (s.kind === 'camera' || s.kind === 'speech') {
         const from = s.kind === 'camera' ? watch : listener,
@@ -264,6 +291,7 @@ export function createLiveData({ getSources, onValue = () => {}, fetchImpl = (..
   }
   return {
     tick,
+    body,
     /** Values from the launcher: { "mqtt:topic": [value, count] }. */
     receive(changed) {
       for (const [k, v] of Object.entries(changed)) if (Array.isArray(v)) heard.set(k, v);
@@ -333,7 +361,7 @@ export function mountLiveData({ host, live, getSources, change, notify = () => {
       return field(label, i);
     };
     const box = el('div', { className: 'overlay-edit' }, text('name', 'Name', { maxLength: 24 }));
-    const list = s.kind === 'weather' ? WEATHER : s.kind === 'air' ? AIR : null;
+    const list = s.kind === 'weather' ? WEATHER : s.kind === 'air' ? AIR : s.kind === 'body' ? BODY : null;
     if (list) {
       const what = el('select');
       what.append(...list.map(([v, l]) => new Option(l, v)));
@@ -344,6 +372,7 @@ export function mountLiveData({ host, live, getSources, change, notify = () => {
       };
       box.append(field('Reading', what));
     }
+    if (s.kind === 'body') bodyFields(s, box);
     if ('lat' in s) box.append(number('lat', 'Latitude', { min: -90, max: 90 }), number('lon', 'Longitude', { min: -180, max: 180 }));
     if (s.kind === 'json') box.append(text('url', 'Web address', { placeholder: 'https://…', maxLength: 500 }), number('every', 'Read every, seconds', { min: 1, max: 86400, step: 1 }));
     if (s.kind === 'mqtt') box.append(text('topic', 'Topic (+ and # allowed)', { maxLength: 250, placeholder: 'home/door' }));
@@ -378,6 +407,43 @@ export function mountLiveData({ host, live, getSources, change, notify = () => {
     if (s.kind === 'speech') box.append(text('lang', 'Language', { placeholder: 'e.g. en-GB or nl-NL', maxLength: 12 }), el('p', { className: 'notes-empty', textContent: 'Uses the microphone and the speech recognition of the browser. Chrome sends the sound to Google for this, unless Recognise on this computer is on in Settings. Put {' + s.name + '} in a text overlay for live captions.' }));
     if (s.kind === 'weather' || s.kind === 'air') box.append(el('p', { className: 'notes-empty', textContent: 'From Open-Meteo.com, read every 15 minutes. The place, rounded to about 1 km, is sent there. Free for non-commercial use; a commercial show needs their paid plan.' }));
     return box;
+  }
+  function bodyFields(s, box) {
+    const who = el('select', { id: 'body-who' }),
+      kind = el('select', { id: 'body-device' }),
+      go = el('button', { type: 'button', className: 'secondary', id: 'body-connect', textContent: 'Connect' }),
+      on = el('span', { className: 'cx-toolbar' });
+    who.append(...Array.from({ length: PEOPLE }, (_, i) => new Option('Person ' + (i + 1), i + 1)));
+    who.value = s.who;
+    who.onchange = () => set(s.name, { who: Number(who.value) });
+    kind.append(...BODY_DEVICES.map(([v, l]) => new Option(l, v)));
+    if (BODY.findIndex(([f]) => f === s.field) > 2) kind.value = 'muse';
+    go.onclick = async () => {
+      try {
+        if (!live.body.supported(kind.value)) return notify(kind.value === 'finger' ? 'The camera needs a secure page.' : 'This device needs Chrome or Edge on a computer, on a secure page.');
+        await live.body.connect(kind.value, s.who);
+      } catch (e) {
+        // Closing the browser's list is no error.
+        if (e.name !== 'NotFoundError') notify('The device could not be connected: ' + e.message);
+      }
+      show();
+    };
+    const show = () =>
+      on.replaceChildren(
+        ...live.body.devices.map((d) => {
+          const b = el('button', { type: 'button', className: 'text-button', textContent: 'Disconnect ' + d.name + ' (person ' + d.who + ')' });
+          b.onclick = () => void live.body.disconnect(d.key).then(show);
+          return b;
+        }),
+      );
+    show();
+    box.append(field('Whose', who), field('Device', kind), go, on);
+    if (s.field === 'rate') {
+      const tempo = el('input', { type: 'checkbox', id: 'body-tempo', checked: !!s.tempo });
+      tempo.onchange = () => set(s.name, { tempo: tempo.checked }, false);
+      box.append(field('The heart sets the tempo', tempo));
+    }
+    box.append(el('p', { className: 'notes-empty', textContent: 'For show, not for health. Readings stay on this computer and are not saved. Ask people before you show their heart or brain.' }));
   }
   const rows = new Map();
   function render() {

@@ -43,6 +43,7 @@ SEND_EVERY = 8.0            # seconds between two things from one phone
 CHEERS_A_SECOND = 5         # from one phone
 LIVE_WAIT = 20.0            # seconds a phone's request for news about the lights stays open
 MAX_LIVE = 800              # phones waiting like that; the others ask every second
+MAX_DRAW = 5000             # who can join one prize draw
 LOOKS = ("steady", "pulse", "flash", "halves", "wave", "sparkle", "rainbow")
 
 
@@ -85,6 +86,7 @@ class Guests:
         self.error = ""
         self.server = None
         self.poll = None
+        self.raffle = None       # {id, text, open, people: {(address, phone): [number, name]}, won: [numbers]}
         self.items = []
         self.loaded = False
         self.phones = {}         # (address, phone) -> when it last sent something
@@ -191,8 +193,12 @@ class Guests:
             while self.cheers and now - self.cheers[0][0] > 1:
                 self.cheers.popleft()
             self.seen = {k: t for k, t in self.seen.items() if now - t < 15}
-            return {**self.info(), "poll": self.tally(), "items": [dict(it) for it in self.items], "cheer": [sum(n for _, n in self.cheers), self.cheer_count], "phones": len(self.seen),
+            return {**self.info(), "poll": self.tally(), "raffle": self.draw_state(), "items": [dict(it) for it in self.items], "cheer": [sum(n for _, n in self.cheers), self.cheer_count], "phones": len(self.seen),
                     "lit": sum(1 for t in self.lit.values() if now - t < LIVE_WAIT + 5)}
+
+    def draw_state(self):
+        r = self.raffle
+        return r and {"id": r["id"], "text": r["text"], "open": r["open"], "entries": sorted(r["people"].values()), "won": list(r["won"])}
 
     def tally(self):
         p = self.poll
@@ -225,6 +231,22 @@ class Guests:
                     self.poll["open"] = False
             elif what == "forget":
                 self.poll = None
+            elif what == "raffle":          # a prize draw that guests join from their phones
+                self.raffle = {"id": secrets.token_hex(6), "text": clean_text(data.get("text"), 120), "open": True, "next": 1, "people": {}, "won": []}
+            elif what == "raffle-open":
+                if self.raffle:
+                    self.raffle["open"] = data.get("open") is True
+            elif what == "raffle-forget":
+                self.raffle = None
+            elif what in ("raffle-won", "raffle-remove"):
+                r = self.raffle
+                who = next((w for w, (n, _) in r["people"].items() if n == data.get("number")), None) if r else None
+                if who is None:
+                    raise Refused("That is gone already.", 404)
+                if what == "raffle-remove":
+                    del r["people"][who]
+                elif r["people"][who][0] not in r["won"]:
+                    r["won"].append(r["people"][who][0])
             elif what in ("allow", "remove"):
                 item = next((it for it in self.items if it["id"] == data.get("id")), None)
                 if item is None:
@@ -365,7 +387,11 @@ class Guests:
                 poll["mine"] = self.poll["votes"].get(who)
                 if not poll.pop("results") or poll["mine"] is None and poll["open"]:
                     poll["counts"] = None
-            return {"title": o["title"], "photos": o["photos"], "messages": o["messages"], "songs": o["songs"], "songbook": o["songs"] and bool(self.songbook), "cheer": o["cheer"], "lights": o["lights"] and bool(self.lights["show"]), "captions": o["captions"] and self.captions["on"], "poll": poll}
+            draw = None
+            if self.raffle and (self.raffle["open"] or who in self.raffle["people"]):
+                mine = self.raffle["people"].get(who)
+                draw = {"id": self.raffle["id"], "text": self.raffle["text"], "open": self.raffle["open"], "mine": mine and mine[0], "won": bool(mine) and mine[0] in self.raffle["won"]}
+            return {"raffle": draw, "title": o["title"], "photos": o["photos"], "messages": o["messages"], "songs": o["songs"], "songbook": o["songs"] and bool(self.songbook), "cheer": o["cheer"], "lights": o["lights"] and bool(self.lights["show"]), "captions": o["captions"] and self.captions["on"], "poll": poll}
 
     def end_if_over(self):
         p = self.poll
@@ -402,6 +428,24 @@ class Guests:
                 p["counts"][choice] += 1
                 votes[who] = choice
                 self.version += 1
+
+    def join(self, who, data):
+        """Into the prize draw, once for each phone; joining again changes the name."""
+        with self.lock:
+            r = self.raffle
+            if not r or data.get("raffle") != r["id"] or not r["open"]:
+                raise Refused("This draw is closed.", 409)
+            people = r["people"]
+            name = clean_text(data.get("name"), 40)
+            if who in people:
+                people[who][1] = name
+            else:
+                each = self.options["perAddress"]
+                if len(people) >= MAX_DRAW or each and sum(1 for address, _ in people if address == who[0]) >= each:
+                    raise Refused("Too many people joined from this network address.", 429)
+                people[who] = [r["next"], name]
+                r["next"] += 1
+            self.version += 1
 
     def send(self, who, data):
         kind = data.get("kind")
@@ -548,7 +592,7 @@ class GuestHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         guests, who = self.server.guests, self.who()
-        todo = {"/api/vote": guests.vote, "/api/send": guests.send, "/api/cheer": guests.cheer}.get(self.path)
+        todo = {"/api/vote": guests.vote, "/api/join": guests.join, "/api/send": guests.send, "/api/cheer": guests.cheer}.get(self.path)
         try:
             if todo is None:
                 raise Refused("Not found", 404)

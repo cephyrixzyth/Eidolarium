@@ -1,4 +1,5 @@
 import { LENSES } from './sphere-view.js';
+import { EYES, PACKINGS } from './stereo-view.js';
 import { buildForm, clamp, copy, element } from './lab-form.js';
 import { discardClip, embedImage, prepareClip, storeClip } from './media-assets.js';
 import { openMediaSearch } from './media-search-ui.js';
@@ -17,6 +18,7 @@ import {
 import { isNdiChoice, listNdiSources, NDI_PREFIX, ndiChoice } from './ndi-input.js';
 import { isPhoneChoice, onPhones, PHONE, phoneChoices, phoneLabel } from './phone-camera.js';
 import { depthLabel, isDepthChoice, listDepthSensors } from './depth-sensor.js';
+import { isStreamChoice, savedStreams, streamChoice, streamLabel } from './stream-input.js';
 import { isShareChoice, listShareSources, shareLabel } from './share-input.js';
 import { createMediaPlayer, prepareMedia } from './media-player.js';
 import { EFFECTS } from './camera-ai.js';
@@ -388,6 +390,10 @@ function mountEditor(host, settings, onEdit) {
     const depth = (await listDepthSensors()).sources;
     if (isDepthChoice(choice) && !depth.some((d) => d.choice === choice)) depth.push({ choice, name: depthLabel(choice) });
     for (const d of depth) options.push(new Option(d.name, d.choice));
+    // Network cameras and streams entered in the settings.
+    const streams = savedStreams().map((s) => streamChoice(s.name));
+    if (isStreamChoice(choice) && !streams.includes(choice)) streams.push(choice);
+    for (const value of streams) options.push(new Option(streamLabel(value), value));
     // Phones that send their camera through the phone remote.
     const phones = [PHONE, ...phoneChoices()];
     if (isPhoneChoice(choice) && !phones.includes(choice)) phones.push(choice);
@@ -415,6 +421,8 @@ function mountEditor(host, settings, onEdit) {
         ? 'Start NDI input'
         : isDepthChoice(pick.value)
           ? 'Start depth sensor'
+        : isStreamChoice(pick.value)
+          ? 'Start network video'
         : isShareChoice(pick.value)
           ? 'Start ' + shareLabel(pick.value).split(':')[0] + ' input'
           : 'Enable camera';
@@ -456,6 +464,10 @@ function mountEditor(host, settings, onEdit) {
     form.range(placement, k, n, mediaLimits[k], u);
   form.check(placement, 'mirror', 'Mirror horizontally');
   form.range(placement, 'freeze', 'Freeze the camera (1 holds it)', mediaLimits.freeze);
+  form.select(placement, 'packing', '3D picture', Object.fromEntries(PACKINGS));
+  form.select(placement, 'eyes', 'Show 3D as', Object.fromEntries(EYES));
+  form.range(placement, 'eyeShift', '3D depth (moves the eyes apart)', mediaLimits.eyeShift);
+  form.check(placement, 'eyeSwap', 'Swap the eyes');
   form.select(placement, 'lens', '360 and fisheye', Object.fromEntries(LENSES));
   for (const [k, n] of [
     ['lookPan', 'Look: pan'],

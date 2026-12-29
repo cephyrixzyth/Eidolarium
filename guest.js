@@ -74,6 +74,30 @@ function showVote(p) {
   else if (p.left !== null) $('vote-note').textContent = Math.ceil(p.left) + ' s left.';
 }
 
+function showDraw(d) {
+  $('raffle').hidden = !d;
+  if (!d) return;
+  $('raffle-text').textContent = d.text;
+  $('raffle-text').hidden = !d.text;
+  $('raffle-join').hidden = !!d.mine || !d.open;
+  if (d.won && $('raffle').dataset.won !== d.id) {
+    $('raffle').dataset.won = d.id;
+    navigator.vibrate?.([200, 100, 200, 100, 400]);
+  }
+  $('raffle').classList.toggle('won', d.won);
+  const note = d.won ? 'You won! Show this to the crew. Your number is ' + d.mine + '.' : d.mine ? 'You take part. Your number is ' + d.mine + '.' : '';
+  if (note || $('raffle').dataset.shown !== d.id) $('raffle-note').textContent = note;
+  $('raffle').dataset.shown = d.id;
+}
+$('raffle').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    show(await ask('/api/join', { raffle: state.raffle?.id, name: $('raffle-name').value }));
+  } catch (err) {
+    $('raffle-note').textContent = err.message;
+  }
+};
+
 function choose(next) {
   kind = next;
   for (const b of $('kinds').children) b.setAttribute('aria-checked', String(b.dataset.kind === kind));
@@ -88,12 +112,13 @@ function show(next) {
   state = next;
   $('title').textContent = document.title = next.title || 'Join in';
   showVote(next.poll);
+  showDraw(next.raffle);
   $('cheer').hidden = !next.cheer;
   const open = KINDS.filter(([, plural]) => next[plural]);
   $('send').hidden = !open.length;
   showGlow(next.lights);
   $('captions').hidden = !next.captions;
-  $('nothing').hidden = !!(next.poll || next.cheer || next.lights || next.captions || open.length);
+  $('nothing').hidden = !!(next.poll || next.raffle || next.cheer || next.lights || next.captions || open.length);
   const key = open.map(([k]) => k).join();
   if ($('kinds').dataset.open !== key) {
     $('kinds').dataset.open = key;
@@ -374,7 +399,7 @@ async function news() {
     } catch {
       /* The next round tries again. */
     }
-  setTimeout(news, glowing ? 12000 : state.poll?.open ? 2000 : 4000);
+  setTimeout(news, glowing ? 12000 : state.poll?.open || state.raffle?.mine ? 2000 : 4000);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;

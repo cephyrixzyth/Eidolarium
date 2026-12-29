@@ -92,7 +92,7 @@ export function openNdiStream(name, options) {
 // the given sequence number. Shared by NDI, Spout, Syphon and depth sensor input.
 // No new frame for this long marks a frame-stream input as stalled.
 export const STALL_MS = 1000;
-export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document, decode = readFrame } = {}) {
+export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document, decode = readFrame, firstFrame = FIRST_FRAME_MS } = {}) {
   const canvas = doc.createElement('canvas');
   canvas.width = 16;
   canvas.height = 9;
@@ -121,7 +121,7 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
     return true;
   }
   // Wait for the first picture so a wrong or silent source reports at once.
-  const deadline = performance.now() + FIRST_FRAME_MS;
+  const deadline = performance.now() + firstFrame;
   try {
     for (;;) {
       if (await pull()) break;

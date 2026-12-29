@@ -157,6 +157,16 @@ async function test() {
       paint('#00f', 0, 0, 100, 50);
       r.mosh = draw(mosh, at);
       r.moshClean = draw({ ...mosh, fx: [{ ...mosh.fx[0], clean: 0.5 }] }, at, 12);
+      // A white square glides over black: a green box follows it, with the rest left alone.
+      const marks = { key: 12, dt: 1 / 30, fx: [{ type: 'marks', color: '#00ff00', text: 'none', lines: 'none', width: 0.02, least: 0.1 }] };
+      let green = [];
+      for (let i = 0; i < 60; i++) {
+        paint('#000', 0, 0, 100, 50);
+        paint('#fff', 10 + i, 15, 16, 16);
+        draw(marks, at);
+        green = [...out.getImageData(0, 0, 100, 50).data].flatMap((v, k, d) => (k % 4 === 1 && v > 150 && d[k - 1] < 90 ? [(k >> 2) % 100] : []));
+      }
+      r.marks = [Math.min(...green), Math.max(...green)];
       // A colour table that turns red into blue, as the picture the effect reads.
       const { readCube } = await import('./clip-fx-more.js');
       const table = document.createElement('canvas');
@@ -245,6 +255,7 @@ async function test() {
     }
     assert.deepEqual(seen.moshStart, [red, red, red]);
     assert.deepEqual(seen.mosh, [red, red, red], 'with nothing let in, the old picture stays');
+    assert.ok(seen.marks[0] > 58 && seen.marks[0] < 74 && seen.marks[1] > 76 && seen.marks[1] < 92, 'the box is round the square: ' + seen.marks);
     assert.deepEqual(seen.moshClean, [blue, blue, blue]);
     assert.deepEqual(seen.lut, [blue, blue, blue]);
     assert.deepEqual(seen.trails, [red, green, blue]);

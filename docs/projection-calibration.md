@@ -70,7 +70,7 @@ One projector often lights several things: windows, a screen, a row of boxes. Un
 
 **Make them.** Choose a shape and click **Add surface**, or drop photos and videos on the preview: each lands as a surface with its own proportions, or fills the surface under the pointer. **Draw on the preview** is a pen: click for sharp points, drag for curves, and double-click or press Enter to finish. Choose *Line* first to draw an open line.
 
-**Edit them.** Drag a surface to move it, or a corner to pin it. Shift-click or drag round several to select them, then use the blue handles to scale (Shift keeps the proportions, Alt scales from the middle) and turn (Shift steps by 15 degrees). Arrow keys nudge by one pixel, Shift by ten, Alt by a tenth. On a drawn shape, double-click a side to add a point, or a point to make it curved or sharp. Settings apply to everything selected.
+**Edit them.** Drag a surface to move it, or a corner to pin it. Shift-click or drag round several to select them, then use the blue handles to scale (Shift keeps the proportions, Alt scales from the middle) and turn (Shift steps by 15 degrees). Arrow keys nudge by one pixel, Shift by ten, Alt by a tenth. On a drawn shape, double-click a side to add a point, or a point to make it curved or sharp. Settings apply to everything selected. **Mirror the picture** swaps left and right inside a surface, for a screen seen from behind or in a sheet of glass.
 
 | Setting | What it does |
 | --- | --- |

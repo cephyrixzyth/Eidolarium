@@ -41,6 +41,40 @@ class Case(unittest.TestCase):
         self.assertEqual(caught.exception.status, status)
 
 
+class DrawTests(Case):
+    def join(self, n, name="", address="10.0.0.1", raffle=None):
+        self.guests.join((address, phone(n)), {"raffle": raffle or self.guests.raffle["id"], "name": name})
+
+    def test_each_phone_joins_once_and_learns_that_it_won(self):
+        self.refused(409, self.guests.join, ("10.0.0.1", phone(1)), {"raffle": "x"})
+        self.assertIsNone(self.guests.public(("10.0.0.1", phone(1)))["raffle"])
+        self.guests.ask({"do": "raffle", "text": "A poster"})
+        self.join(1, "Ada")
+        self.join(2, "Ben")
+        self.join(1, "Ada L")
+        self.assertEqual(self.guests.state()["raffle"]["entries"], [[1, "Ada L"], [2, "Ben"]])
+        self.guests.ask({"do": "raffle-open", "open": False})
+        self.refused(409, self.join, 3)
+        self.assertIsNone(self.guests.public(("10.0.0.1", phone(3)))["raffle"], "who is not in it sees nothing of a closed draw")
+        self.guests.ask({"do": "raffle-won", "number": 2})
+        self.guests.ask({"do": "raffle-won", "number": 2})
+        self.refused(404, self.guests.ask, {"do": "raffle-won", "number": 9})
+        self.assertEqual(self.guests.state()["raffle"]["won"], [2])
+        self.assertTrue(self.guests.public(("10.0.0.1", phone(2)))["raffle"]["won"])
+        self.assertFalse(self.guests.public(("10.0.0.1", phone(1)))["raffle"]["won"])
+
+    def test_one_address_joins_only_so_often_and_a_number_is_used_once(self):
+        self.guests.ask({"do": "raffle"})
+        for n in range(3):
+            self.join(n)
+        self.refused(429, self.join, 9)
+        self.guests.ask({"do": "raffle-remove", "number": 3})
+        self.join(9)
+        self.assertEqual([n for n, _ in self.guests.state()["raffle"]["entries"]], [1, 2, 4])
+        self.guests.ask({"do": "raffle-forget"})
+        self.assertIsNone(self.guests.state()["raffle"])
+
+
 class VoteTests(Case):
     def open(self, **more):
         return self.guests.ask({"do": "open", "question": "Next?", "options": ["A", "B"], **more})["poll"]["id"]

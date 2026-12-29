@@ -80,6 +80,16 @@ test('GL tracking tags the owner and ignores deliberate releases', () => {
   gl.getExtension('WEBGL_lose_context').loseContext();
   assert.deepEqual(lost, ['deck A']);
   assert.equal(new Canvas().getContext('2d').eidolariumOwner, undefined);
+  // The pictures a scene draws from are blank after a reset of the graphics chip.
+  const sheet = new Canvas();
+  sheet.getContext('2d');
+  sheet.getContext('2d');
+  sheet.dispatchEvent(new Event('contextrestored'));
+  owner = null;
+  const other = new Canvas();
+  other.getContext('2d');
+  other.dispatchEvent(new Event('contextrestored'));
+  assert.deepEqual(lost, ['deck A', 'deck B']);
 });
 
 test('graphics chip preference is added to new WebGL contexts only', () => {

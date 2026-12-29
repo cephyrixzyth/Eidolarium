@@ -57,6 +57,7 @@ import legacy
 import laser
 import power
 import projectors
+import switchers
 import ptz
 import updater
 import citp
@@ -64,6 +65,7 @@ import tally
 import watch
 from ai_bridge import Budget, chat
 import stem_split
+import stream_in
 import stream_out
 import machine
 import studios
@@ -100,6 +102,7 @@ REMOTE_FILES = {
     "surface-view.js": "text/javascript",
     "xr-remote.js": "text/javascript",
     "xr-stage.js": "text/javascript",
+    "stereo-view.js": "text/javascript",
     "xr-intents.js": "text/javascript",
     "xr-controls.js": "text/javascript",
     "xr-hands.js": "text/javascript",
@@ -148,12 +151,18 @@ def clean_command(cmd):
         return {"type": "macro", "index": cmd["index"], "value": float(cmd["value"])}
     if kind == "cue" and isinstance(cmd.get("index"), int) and 0 <= cmd["index"] < 10000:
         return {"type": "cue", "index": cmd["index"]}
+    if kind == "button" and isinstance(cmd.get("name"), str) and 0 < len(cmd["name"].strip()) <= 80:
+        # A button of DJ software, by its name.
+        return {"type": "button", "name": cmd["name"].strip(), "on": cmd.get("on") is True}
     if kind == "song" and isinstance(cmd.get("index"), int) and 0 <= cmd["index"] < 256:
         return {"type": "song", "index": cmd["index"]}
     if kind == "liveScene" and type(cmd.get("index")) is int and 0 <= cmd["index"] < 10000:
         return {"type": "liveScene", "index": cmd["index"], "name": str(cmd.get("name") or "")[:200]}
     if kind == "stage" and isinstance(cmd.get("text"), str):
         return {"type": "stage", "text": cmd["text"][:200]}
+    if kind == "timer" and isinstance(cmd.get("text"), str) and 0 < len(cmd["text"].strip()) <= 60:
+        # A stage timer: its name and start, pause, reset, restart, +1:00 or a length.
+        return {"type": "timer", "text": cmd["text"].strip()}
     if kind == "scene" and isinstance(cmd.get("id"), str) and 0 < len(cmd["id"]) <= 200:
         return {"type": "scene", "id": cmd["id"]}
     if kind == "text" and isinstance(cmd.get("text"), str) and len(cmd["text"]) <= 400:
@@ -165,6 +174,8 @@ def clean_command(cmd):
             return None
         if cmd.get("hit") is True:
             return {"type": "overlay", "index": index, "hit": True}
+        if cmd.get("spin") is True:
+            return {"type": "overlay", "index": index, "spin": True}
         if field in ("homeScore", "awayScore") and number(value) and 0 <= value <= 999:
             return {"type": "overlay", "index": index, "field": field, "value": int(value)}
         if field in ("text", "title", "subtitle", "home", "away") and isinstance(value, str) and len(value) <= 400:
@@ -474,6 +485,11 @@ def osc_to_command(address, args):
         return clean_command({"type": "action", "id": ids.get(parts[1])})
     if parts == ["stage"] and isinstance(first, str):
         return clean_command({"type": "stage", "text": first})
+    # Stage timers: /eidolarium/timer "Talk start", or /eidolarium/timer/start for the first one.
+    if parts == ["timer"] and isinstance(first, str):
+        return clean_command({"type": "timer", "text": first})
+    if len(parts) == 2 and parts[0] == "timer" and pressed:
+        return clean_command({"type": "timer", "text": parts[1]})
     if len(parts) == 2 and parts[0] == "macro" and parts[1].isdigit() and num is not None:
         return clean_command({"type": "macro", "index": int(parts[1]) - 1, "value": float(num)})
     if len(parts) == 2 and parts[0] == "set" and num is not None:
@@ -491,9 +507,9 @@ def osc_to_command(address, args):
         index = int(parts[1]) - 1
         if len(parts) == 2:
             return clean_command({"type": "overlay", "index": index, "on": first > 0.5}) if isinstance(first, (int, float)) else None
-        if parts[2] == "hit":
+        if parts[2] in ("hit", "spin"):
             # A button sends 1 when pressed and 0 when let go.
-            return clean_command({"type": "overlay", "index": index, "hit": True}) if first is None or num is not None and first > 0.5 else None
+            return clean_command({"type": "overlay", "index": index, parts[2]: True}) if first is None or num is not None and first > 0.5 else None
         return clean_command({"type": "overlay", "index": index, "field": parts[2], "value": first})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
@@ -854,11 +870,14 @@ class Hub:
         # The last OSC messages, matched or not, for the monitor on Connections.
         self.osc_log = collections.deque(maxlen=OSC_LOG_SIZE)
         self.osc_seq = 0
+        # What went out, as it was sent: read only when somebody looks at it.
+        self.osc_sent = collections.deque(maxlen=200)
+        self.osc_sent_seq = 0
         self.closed = False
         self.tempo = None
         self.tempo_version = 0
         self.told_track = None
-        self.tempo_sync = TempoSync(self.set_tempo_report)
+        self.tempo_sync = TempoSync(self.set_tempo_report, on_command=lambda cmd: self.push(cmd, "os2l"), on_clock=self.receive_clock, addresses=lan_addresses)
         self.video = VideoOut()
         # The program, and the second (upright) picture.
         self.stream_outs = [stream_out.StreamOut(), stream_out.StreamOut()]
@@ -869,6 +888,7 @@ class Hub:
         # Phones that offer their camera, and the studio's answers.
         self.camera_answers = {}
         self.video_in = NdiInput()
+        self.stream_in = stream_in.StreamInputs()
         self.depth_in = DepthInput()
         self.share_in = share_inputs()
         self.web_pages = WebPages()
@@ -1126,6 +1146,7 @@ class Hub:
             for msg in state_messages(state, self.last_sent_state):
                 try:
                     self.out_sock.sendto(msg, target)
+                    self.log_sent(msg, target)
                     # The same under the old name, for lights and patches wired before the rename.
                     self.out_sock.sendto(legacy.old_osc(msg), target)
                 except OSError as exc:
@@ -1245,7 +1266,7 @@ class Hub:
                     self.open_rgb.close()
         sync = cfg.get("sync")
         if isinstance(sync, dict):
-            changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0, sync.get("titles") is True)
+            changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0, sync.get("titles") is True, sync.get("clock"))
             if changed:
                 with self.cond:
                     self.tempo = None
@@ -1301,6 +1322,13 @@ class Hub:
             except OSError:
                 return False
         return True
+
+    def receive_clock(self, code):
+        """Timecode of a kind the desk input does not bring, as (hours, minutes, seconds, frames, type)."""
+        with self.cond:
+            self.timecode = code
+            self.timecode_version += 1
+            self.cond.notify_all()
 
     def timecode_event(self):
         hours, minutes, seconds, frames, kind = self.timecode
@@ -1376,6 +1404,19 @@ class Hub:
             "command": cmd.get("type") if cmd else None,
             **({"refused": refused} if refused else {}),
         })
+
+    def log_sent(self, message, target):
+        self.osc_sent_seq += 1
+        self.osc_sent.append((self.osc_sent_seq, time.time(), message, target))
+
+    def sent(self, since=0):
+        """The OSC messages sent after number `since`, for the monitor in the studio."""
+        out = []
+        for seq, at, message, (host, port) in list(self.osc_sent):
+            if seq > since:
+                out += [{"seq": seq, "time": round(at, 3), "address": address, "args": [osc_arg_text(a) for a in args], "to": "%s:%d" % (host, port)}
+                        for address, args in osc_parse(message)]
+        return {"last": self.osc_sent_seq, "sent": out}
 
     def restart_remote(self):
         if self.remote_server:
@@ -1520,7 +1561,9 @@ class Hub:
         if not host or not valid_host(host) or not isinstance(port, int) or not 1 <= port <= 65535:
             return {"ok": False, "error": "Set an address and port on the cue, or Send OSC feedback to in Settings."}
         try:
-            self.out_sock.sendto(osc_message(address, *args), (host, port))
+            message = osc_message(address, *args)
+            self.out_sock.sendto(message, (host, port))
+            self.log_sent(message, (host, port))
         except OSError as exc:
             return {"ok": False, "error": "OSC send failed: " + (exc.strerror or str(exc))}
         return {"ok": True, "error": ""}
@@ -1599,6 +1642,7 @@ class Hub:
         self.studios.close()
         self.machine.close()
         self.video_in.close()
+        self.stream_in.close()
         self.depth_in.close()
         for receiver in self.share_in.values():
             receiver.close()
@@ -1847,6 +1891,9 @@ class StudioApi:
             send_json(self, hub.info())
         elif method == "GET" and path == "/api/state":
             send_json(self, hub.state)
+        elif method == "GET" and path == "/api/osc-sent":
+            since = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("since", ["0"])[0]
+            send_json(self, hub.sent(int(since) if since.isdecimal() and len(since) < 16 else 0))
         elif method == "GET" and path == "/api/computer":
             send_json(self, dict(hub.computer.read(), alerts=hub.watch.error))
         elif method == "GET" and path == "/api/update":
@@ -1915,6 +1962,16 @@ class StudioApi:
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
             self.send_ndi_input(hub.video_in)
+        elif method == "GET" and path == "/api/stream-in/frame":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            receiver = hub.stream_in.get((query.get("source") or [""])[0])
+            if receiver is None:
+                send_json(self, {"error": "Open the stream first."}, 404)
+            else:
+                self.send_ndi_input(receiver)
+        elif method == "POST" and path == "/api/stream-in/open":
+            data = read_json(self)
+            send_json(self, hub.stream_in.open(data.get("address") if isinstance(data, dict) else None))
         elif method == "GET" and path == "/api/depth-in/sources":
             send_json(self, hub.depth_in.info())
         elif method == "GET" and path == "/api/depth-in/frame":
@@ -2257,6 +2314,8 @@ class StudioApi:
             data = read_json(self)
             if not isinstance(data, dict) or not valid_host(data.get("host") or ""):
                 send_json(self, {"ok": False, "message": "Enter the device's IP address or host name."})
+            elif isinstance(data.get("transport"), str) and data["transport"] in switchers.PORTS:
+                send_json(self, switchers.control(data["transport"], data["host"], data.get("port"), data.get("text")))
             else:
                 send_json(self, projectors.send_raw(data["host"], data.get("port"), data.get("text"), data.get("transport")))
         elif method == "POST" and path == "/api/pjlink":
@@ -2359,7 +2418,7 @@ class StudioApi:
             after = 0
         preview = not receiver.audio and (query.get("preview") or [""])[0] == "1"
         # A page that can show YUV 4:2:2 gets NDI pictures at half the size.
-        yuv = {"yuv": True} if receiver is self.hub.video_in and (query.get("yuv") or [""])[0] == "1" else {}
+        yuv = {"yuv": True} if (receiver is self.hub.video_in or isinstance(receiver, stream_in.StreamInput)) and (query.get("yuv") or [""])[0] == "1" else {}
         got = receiver.latest(source, after, preview, wait=0.25, **yuv)
         if got is None:
             self.send_response(204)

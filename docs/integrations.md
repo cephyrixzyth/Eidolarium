@@ -14,6 +14,9 @@ Open **Settings → Tempo and autopilot → Tempo source**:
 | MIDI clock | A drum machine, DAW, Traktor or any app that sends MIDI clock | The MIDI input chosen under MIDI controls |
 | Ableton Link | rekordbox, Serato DJ Pro, Traktor, djay, VirtualDJ, Engine DJ, Mixxx (2.4 and later), Ableton Live, Bitwig, Reason and many phone apps on the same network | Nothing to follow; LinkPython or Carabiner to send tempo (below) |
 | Pioneer Pro DJ Link | CDJ and XDJ players, DJM mixers with Link, and rekordbox in Performance mode with Pro DJ Link | The same network as the players |
+| Denon StagelinQ | Denon DJ and Numark players and mixers with Engine DJ | The same network as the players |
+| OS2L | VirtualDJ and other DJ software that sends its beats and buttons to light software | Nothing |
+| TCNet | ProDJ Link Bridge and show control software | The same network |
 
 While a source other than tap is chosen, the beat light, autopilot, beat-synced LFOs and strobe, quantised cues and the `eidolariumBeat` values in scenes follow it. **Connection status** at the top of the Connections part of Settings shows what is being followed.
 
@@ -41,6 +44,29 @@ Pro DJ Link sends tempo and the beat within the bar, including pitch changes. If
 ### Denon StagelinQ
 
 Connect this computer to the same network as the Denon DJ or Numark players and mixers that run Engine DJ, and choose **Denon StagelinQ** as the tempo source. On automatic it follows the deck marked as tempo master, else a deck that plays. Decks count through all players, so on two SC6000s the second player starts at number 3. It reads beat positions, not only beats, and never changes anything on a player. Titles and artists go to **Now playing** by themselves. Other StagelinQ software on this computer (SoundSwitch, Resolume) may already hold port 51337; the status line says so. This follows the published work of the go-stagelinq and StageLinq projects and was tested with a stand-in player, not a real one.
+
+### OS2L, for VirtualDJ and other DJ software
+
+Choose **OS2L** as the tempo source, then open the DJ program. Programs that look for OS2L software on the network find Eidolarium by themselves. If yours does not, give it this computer's address and port 9996; in VirtualDJ that is the option *os2lDirectIp*, for example `192.168.1.20:9996`. **Connection status** shows how many programs are connected.
+
+- **Beats** set the tempo and the place in the bar.
+- **Buttons** work by their name. A button named after a cue takes that cue, one named after an overlay shows it while the button is on, and one named after an action (*Blackout*, say) runs it. `scene Name`, `clip 1/3`, `column 2`, `song 4`, `mood Calm` and `text Hello for 5 s` work too. In VirtualDJ: `os2l_button "Drop"`.
+- **Faders** move the macros: command 1 is macro 1. In VirtualDJ: `os2l_cmd 1 50%`.
+- VirtualDJ also sends the title and artist of the master deck, which go to **Now playing**.
+
+Only one program on a computer can use port 9996; the status line says so when another light program has it. Anybody on your network can connect to it while OS2L is chosen. This was tested with a stand-in program, not with VirtualDJ.
+
+### TCNet
+
+TCNet is spoken by ProDJ Link Bridge and by show control software that reads Pioneer players. Choose **TCNet** as the tempo source, with that program running on the same network. On automatic Eidolarium follows the layer marked as sync master, else one that plays. **Follow player** 1 to 4 are layers 1 to 4, and 5 to 8 are layers A, B, M and C. Titles go to **Now playing**.
+
+**Timecode from TCNet** passes the timecode of the followed layer, or the place in its track, to the show clock, so cues with a clock start follow it (see [Follow an external clock](midi.md#drive-the-cue-list-with-a-show-clock)). It uses UDP ports 60000 and 60001. Eidolarium only listens and asks; it never changes anything on a player. This was tested with a stand-in program, not a real one.
+
+### Sending MIDI clock
+
+Switch on **Send MIDI clock** and drum machines, synths, effect units and light controllers run at the tempo of the studio, whatever sets it: a tap, the detected music, Link or a player. By default it goes to every MIDI output; under **Send the clock to** type part of a name to choose. *Start* goes out on the first beat of a bar when the show plays, and *Stop* when it pauses. If a device answers late, let the clock run early by a few milliseconds.
+
+Do not send the clock back to the device it comes from.
 
 ### Tempo over OSC
 
@@ -79,6 +105,21 @@ With NDI Tools installed, the launcher can receive any NDI source on the network
 3. Press **Start NDI input**. The picture behaves like a camera: fit, mirror, opacity and the person effects below all apply, and every camera layer in the show shares it.
 
 **Stop camera** ends it, and the launcher lets go of the source a few seconds later. Frames travel from the launcher to the browser uncompressed, so a 1080p source costs much more than a 720p one; for a background layer, sending a smaller picture from the other app keeps things smooth. This needs the launcher with its bridge (`launch.py` or the desktop app). The Docker image runs without the bridge, so it has no NDI input.
+
+## Bringing network cameras and streams in
+
+A security camera, a camera with its own network plug, an encoder, or a stream on the internet can be live video too. Eidolarium opens RTSP, SRT, RTMP, HLS (`.m3u8`), motion JPEG and MPEG-TS over UDP. This needs ffmpeg on the computer that runs the launcher (Windows: `winget install ffmpeg`).
+
+1. In *Settings › Network cameras and streams*, press **Add a camera or stream**. Type a name and the address, such as `rtsp://name:password@192.168.1.20/stream1`. The path is in the camera's manual.
+2. Press **Test** to see the picture.
+3. In the **Workshop**, add a media layer, choose **Camera** as its source, pick **Network: [name]** in the live video picker, and press **Start network video**.
+
+For SRT, `srt://192.168.1.30:9000` calls an encoder that waits, and `srt://:9000?mode=listener` waits for one that calls.
+
+- Pictures wider than 1920 are made smaller, and the sound of the stream is left out.
+- A camera is about a quarter of a second to a few seconds behind, which depends on the camera and the kind of stream. HLS is the slowest.
+- When a stream breaks off, Eidolarium opens it again by itself. **If it drops, switch to** names what to show meanwhile.
+- Addresses stay on this computer, because they often hold a password. A show doesn't contain them, and a guest or second studio has to enter its own.
 
 ## Bringing Spout and Syphon video in
 
