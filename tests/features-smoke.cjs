@@ -1,4 +1,4 @@
-// Competitor-review features: cue timing, scene marks, master effects, text
+// Performance features: cue timing, scene marks, master effects, text
 // overlay, HUD, settings sections. Start `python3 launch.py --no-browser` first.
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
