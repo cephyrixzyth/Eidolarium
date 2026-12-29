@@ -66,7 +66,8 @@ const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.ok(got.solid, 'no see-through parts unless asked for');
     assert.ok(got.sent.some((v) => v > 1), 'the program arrived');
     got.sent.forEach((v, i) => assert.ok(Math.abs(v - got.shown[i]) < 6, 'colours in order: ' + got.sent + ' for ' + got.shown));
-    // The launcher asks who watches once a second, so the answer can come after the first picture.
+    // The input says it is on air and the output asks once a second, so the answer can come after
+    // the first picture. Asking for pictures keeps the input open meanwhile.
     const seen = () =>
       p.evaluate(async () => {
         const { videoParts } = await import('./connections-ui.js');
@@ -74,7 +75,10 @@ const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       });
     const onAir = 'OMT "Eidolarium": 2 receivers, on air there';
     let parts;
-    for (let i = 0; i < 50 && !(parts = await seen()).includes(onAir); i++) await p.waitForTimeout(200);
+    for (let i = 0; i < 50 && !(parts = await seen()).includes(onAir); i++) {
+      await sent();
+      await p.waitForTimeout(200);
+    }
     assert.ok(parts.includes(onAir), JSON.stringify(parts));
 
     await p.locator('#audio-ndi-sources option[value^="ndi:omt:"]').first().waitFor({ state: 'attached' });
