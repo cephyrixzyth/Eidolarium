@@ -19,6 +19,7 @@ export const ENGINES = {
   life: { title: 'Particle life', load: () => import('./life-lab.js').then((m) => m.lifeLab) },
   swarm: { title: 'Swarm that forms shapes', load: () => import('./swarm-lab.js').then((m) => m.swarmLab) },
   sky: { title: 'The real sky', load: () => import('./sky-lab.js').then((m) => m.skyLab) },
+  weather: { title: 'Weather and sky', load: () => import('./weather-lab.js').then((m) => m.weatherLab) },
   meters: { title: 'Displays of the sound', load: () => import('./meter-lab.js').then((m) => m.meterLab) },
   gobo: { title: 'Spotlight patterns (gobos)', load: () => import('./gobo-lab.js').then((m) => m.goboLab) },
   rules: { title: 'Shapes that grow from rules', load: () => import('./rule-lab.js').then((m) => m.ruleLab) },

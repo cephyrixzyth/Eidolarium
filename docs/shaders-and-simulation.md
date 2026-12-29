@@ -150,6 +150,16 @@ Choose **Displays of the sound** under **Visual engine** to show the music as an
 
 Stereo works with every live source and in a video export with a song.
 
+## Weather and sky
+
+Choose **Weather and sky** under **Visual engine** for fireworks, snow, rain, lightning, northern lights, clouds, a sea at the horizon, embers, falling leaves, fog, or star trails. Each starts with colours that suit it.
+
+- **Height of the ground or horizon** says where rain splashes, where lightning strikes, where the sea begins, and round which point the stars turn. Line it up with a ledge or a roof of the building.
+- **Sky behind it** at 0% leaves the background empty, so that snow or fireworks fall over another layer.
+- **Audio response:** a beat fires a firework or a bolt right on the hit; the loudness feeds the rain, the embers and the lights in the sky.
+
+For the sky as it really stands over a place, see [The real sky](#the-real-sky).
+
 ## Spotlight patterns
 
 Choose **Spotlight patterns (gobos)** under **Visual engine** to use a projector as a row of moving spotlights that throw a pattern: leaves, window blinds, a church window, water, stars, snowflakes and more.
