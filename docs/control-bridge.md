@@ -129,6 +129,12 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 
 **Monitor incoming OSC** under the bridge status lists the last 12 messages the bridge heard, with their arguments and what each did: the command it became, *no action* (an unknown /eidolarium address or a button value of 0.5 or less), *not a /eidolarium address*, or that the sender is not allowed. The same list is in `GET /api/info` as `osc.recent`.
 
+### What is sent out
+
+The panel **Signals sent** on the Live stage lists everything that leaves the studio by MIDI and OSC, and the orders of cues to projectors, switchers, cameras, OBS and MQTT, with the time and where it went. Use it to see what a cue really sent, or why a light on a controller stays dark. Repeats within a second become one line with a count. The MIDI clock and timecode are left out until you turn them on, and **Pause** holds the list still. It shows what was sent, not whether it arrived. DMX and sound over the network are not listed.
+
+### Addresses
+
 | Address | What it does |
 | --- | --- |
 | `/eidolarium/go` | Next cue with the crossfade |

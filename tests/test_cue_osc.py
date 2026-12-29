@@ -21,6 +21,10 @@ class CueOscTest(unittest.TestCase):
         self.assertEqual(result, {"ok": True, "error": ""})
         data, _ = rx.recvfrom(1024)
         self.assertEqual(data, bridge.osc_message("/qlab/go", 1, 0.5, "intro", 1))
+        # The monitor in the studio is told once.
+        told = hub.sent(0)
+        self.assertEqual([(m["address"], m["args"], m["to"]) for m in told["sent"]], [("/qlab/go", ["1", "0.5", "intro", "1"], "127.0.0.1:%d" % port)])
+        self.assertEqual(hub.sent(told["last"]), {"last": 1, "sent": []})
 
     def test_refuses_bad_addresses_and_missing_targets(self):
         hub = bridge.Hub(4863)

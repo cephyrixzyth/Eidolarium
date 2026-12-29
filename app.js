@@ -58,7 +58,7 @@ import { createSpeech } from './speech.js';
 import { captionName, cleanTranslation, createBrowserTranslator, createCaptions, ownLine, translationRequest, usesCaptions, validateCaptions } from './captions.js';
 import { mountCaptions } from './captions-ui.js';
 import { cueCsv, cuesFromCsv, isCueSheet } from './cue-csv.js';
-import { cleanSend, createRehearsal, followTarget, midiBytes, oscArgs, parseSendText } from './show-control.js';
+import { cleanSend, createRehearsal, followTarget, midiBytes, oscArgs, parseSendText, sendText } from './show-control.js';
 import { defaultNetworkSettings } from './network-stream.js';
 import {
   addClipReferences,
@@ -165,6 +165,8 @@ import { createOverlayPainter, fillIn, validateOverlays } from './overlays.js';
 import { createNoteStore, createPressLog, midiPress } from './midi-notes.js';
 import { mountOverlays } from './overlays-ui.js';
 import { createDraws, entriesOf } from './prize-draw.js';
+import { mountTimeLeft } from './time-left.js';
+import { OUTWARD, mountSent, sentLog, watchMidiOut } from './sent-log.js';
 import { createHits, thrownBy } from './overlay-moves.js';
 import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
@@ -3279,10 +3281,12 @@ settings.subscribe((keys) => keys.some((k) => /^obs\.(host|port|password)$/.test
 let takeHow = 'go',
   rehearsing = false,
   midiOut = null;
-const midiAccess = () => (midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess() : Promise.reject(new Error('MIDI is unavailable in this browser.')));
+const midiAccess = () => (midiOut ||= navigator.requestMIDIAccess ? navigator.requestMIDIAccess().then(watchMidiOut) : Promise.reject(new Error('MIDI is unavailable in this browser.')));
 const rehearsal = createRehearsal();
 const speaker = createSpeaker({ notify });
 async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') {
+  // OSC and MIDI are noted where they leave; what stays in the studio is not a signal.
+  if (OUTWARD.has(send.kind)) sentLog.push({ way: 'device', text: sendText(send), to: where.replace(/: $/, '') });
   try {
     if (send.kind === 'osc') {
       const r = await bridge?.sendOsc({ address: send.address, args: oscArgs(send.args), host: send.host, port: send.port });
@@ -5808,6 +5812,24 @@ async function start() {
   });
   showOutputNotes();
   mountScopes($('scopes-host'), { source: () => preview });
+  mountTimeLeft($('time-left-host'), {
+    rows() {
+      const cue = state.cues[cueIndex],
+        rows = [];
+      if (cue && !ended) rows.push({ id: 'cue', kind: 'Cue ' + (cueIndex + 1), name: cueTitle(cueIndex), time: cueElapsed, start: 0, end: cue.seconds, rate: 1, ends: cue.advance === 'manual' ? 'hold' : 'next', held: cueHeld || !state.playing });
+      mixer.clips().forEach((c, i) => rows.push({ ...c, id: 'scene' + i, kind: 'Scene' }));
+      clipPlayer.state().forEach((now, i) => {
+        const layer = state.clipGrid.layers[i];
+        if (now && !now.waiting && now.end) rows.push({ ...now, id: 'clip' + i, kind: layer?.name || 'Layer ' + (i + 1), name: layer?.slots[now.slot]?.name || '' });
+      });
+      cueSounds.running.forEach((c, i) => rows.push({ ...c, id: 'sound' + i, kind: 'Sound' }));
+      return rows;
+    },
+  });
+  mountSent($('sent-host'), {
+    log: sentLog,
+    getSent: async (since) => (bridge?.status().available ? (await fetch('/api/osc-sent?since=' + since, { cache: 'no-store' })).json() : null),
+  });
   mountMultiview($('multiview-host'), {
     sources() {
       const b = perf?.deckB?.();

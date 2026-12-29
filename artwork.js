@@ -454,6 +454,8 @@ export function createArtworkPlayer(canvas, descriptor, options = {}) {
     clearHistory(id) {
       return slots.get(id)?.player.clearHistory?.() ?? false;
     },
+    /** The videos that play in it, for the time they have left. */
+    clips: () => [...slots.values()].map((slot) => slot.player.getTelemetry?.().clip).filter(Boolean),
     telemetry(id) {
       return slots.get(id)?.player.getTelemetry?.();
     },

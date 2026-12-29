@@ -364,6 +364,10 @@ The four effects under *Time* do the same.
 
 The panel shows the playing time. Settings are saved with the show and apply at once to a playing clip.
 
+## Time left
+
+The panel **Time left** on the Live stage counts down in large figures: the running cue, the video of the scene, every clip layer and every sound that plays. It counts with the trims, the speed and the direction of a clip, and says what comes at the end: again, back, the next clip, or standing still. The last ten seconds turn red, except for what goes round and round. Move the panel into its own window with the button in its title to read it from across the room.
+
 ## Text and lyrics
 
 Open **Text and lyrics** under the performance panel on the Live stage. Type a line and press Enter to show it, or paste lyrics with one line per row and step through them with **N** (next), **Shift N** (previous) and **H** (hide). Click a line in the list to jump to it. Typeface, size, colour, position, alignment, a dark band and the fade time are in *Settings › Text and lyrics overlay*.

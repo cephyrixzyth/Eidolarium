@@ -869,6 +869,9 @@ class Hub:
         # The last OSC messages, matched or not, for the monitor on Connections.
         self.osc_log = collections.deque(maxlen=OSC_LOG_SIZE)
         self.osc_seq = 0
+        # What went out, as it was sent: read only when somebody looks at it.
+        self.osc_sent = collections.deque(maxlen=200)
+        self.osc_sent_seq = 0
         self.closed = False
         self.tempo = None
         self.tempo_version = 0
@@ -1142,6 +1145,7 @@ class Hub:
             for msg in state_messages(state, self.last_sent_state):
                 try:
                     self.out_sock.sendto(msg, target)
+                    self.log_sent(msg, target)
                     # The same under the old name, for lights and patches wired before the rename.
                     self.out_sock.sendto(legacy.old_osc(msg), target)
                 except OSError as exc:
@@ -1400,6 +1404,19 @@ class Hub:
             **({"refused": refused} if refused else {}),
         })
 
+    def log_sent(self, message, target):
+        self.osc_sent_seq += 1
+        self.osc_sent.append((self.osc_sent_seq, time.time(), message, target))
+
+    def sent(self, since=0):
+        """The OSC messages sent after number `since`, for the monitor in the studio."""
+        out = []
+        for seq, at, message, (host, port) in list(self.osc_sent):
+            if seq > since:
+                out += [{"seq": seq, "time": round(at, 3), "address": address, "args": [osc_arg_text(a) for a in args], "to": "%s:%d" % (host, port)}
+                        for address, args in osc_parse(message)]
+        return {"last": self.osc_sent_seq, "sent": out}
+
     def restart_remote(self):
         if self.remote_server:
             server = self.remote_server
@@ -1543,7 +1560,9 @@ class Hub:
         if not host or not valid_host(host) or not isinstance(port, int) or not 1 <= port <= 65535:
             return {"ok": False, "error": "Set an address and port on the cue, or Send OSC feedback to in Settings."}
         try:
-            self.out_sock.sendto(osc_message(address, *args), (host, port))
+            message = osc_message(address, *args)
+            self.out_sock.sendto(message, (host, port))
+            self.log_sent(message, (host, port))
         except OSError as exc:
             return {"ok": False, "error": "OSC send failed: " + (exc.strerror or str(exc))}
         return {"ok": True, "error": ""}
@@ -1871,6 +1890,9 @@ class StudioApi:
             send_json(self, hub.info())
         elif method == "GET" and path == "/api/state":
             send_json(self, hub.state)
+        elif method == "GET" and path == "/api/osc-sent":
+            since = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("since", ["0"])[0]
+            send_json(self, hub.sent(int(since) if since.isdecimal() and len(since) < 16 else 0))
         elif method == "GET" and path == "/api/computer":
             send_json(self, dict(hub.computer.read(), alerts=hub.watch.error))
         elif method == "GET" and path == "/api/update":

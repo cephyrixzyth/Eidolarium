@@ -1,6 +1,7 @@
 // Performance panel: eight macro knobs, up to sixteen LFOs, an A/B deck crossfader,
 // strobe with a photosensitive flash limiter, and MIDI / keyboard Learn for
 // any control in the studio that has an id.
+import { watchMidiOut } from './sent-log.js';
 import { icon } from './icons.js';
 import { verdict as flashVerdict } from './flash-scan.js';
 import { eventCode, ACTIONS, typingTarget, SLIDER_KEYS } from './settings.js';
@@ -2011,7 +2012,7 @@ export function createPerformance({
         const state = await navigator.permissions?.query({ name: 'midi' });
         if (state?.state !== 'granted') return;
       }
-      midi = await navigator.requestMIDIAccess();
+      midi = watchMidiOut(await navigator.requestMIDIAccess());
       const attach = () => {
         for (const input of midi.inputs.values()) input.addEventListener('midimessage', onMidi);
       };

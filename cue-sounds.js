@@ -92,6 +92,10 @@ export function createCueSounds({ load, notify = () => {}, audioContext = () => 
     get playing() {
       return [...voices].filter((v) => !v.leaving).map((v) => v.sound.name);
     },
+    /** What sounds now, and between which seconds, for the time left. */
+    get running() {
+      return [...voices].filter((v) => !v.leaving && v.el).map((v) => ({ name: v.sound.name, time: v.el.currentTime, start: v.sound.from || 0, end: v.sound.duration, rate: 1, ends: v.sound.loop ? 'loop' : 'stop', held: v.el.paused }));
+    },
     /** Seconds into the running cue by its own sound, or null when it cannot tell. */
     get elapsed() {
       if (!main?.el || main.el.paused || main.el.seeking || main.el.readyState < 3 || main.sound.loop) return null;

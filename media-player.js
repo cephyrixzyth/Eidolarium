@@ -446,6 +446,10 @@ export function createMediaPlayer(canvas, raw, initial, { offline = false } = {}
         person: person ? person.status : null,
         depth: depth ? depth.status : null,
         clipTime: s.source === 'video' ? videoTime(s, lastTime) : null,
+        clip:
+          s.source === 'video' && s.clip
+            ? { name: s.clip.name, time: videoTime(s, lastTime), start: s.trimIn, end: Math.min(s.clip.duration, s.trimOut || s.clip.duration), rate: s.speed, ends: s.loop ? 'loop' : 'hold' }
+            : null,
       };
     },
     dispose() {

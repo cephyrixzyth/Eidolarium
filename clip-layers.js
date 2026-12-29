@@ -378,6 +378,13 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
     const end = Math.min(o.out || Infinity, video.duration || Infinity);
     return { start: o.in, end, length: Number.isFinite(end) ? Math.max(0, end - o.in) : 0 };
   }
+  // Where a clip is between its ends, how fast it goes and what it does there.
+  function runOf(p) {
+    if (!p.clip || p.silent) return null;
+    const { start, end } = span(p),
+      o = p.opts;
+    return { start, end, rate: p.clip.video.playbackRate || o.speed, ends: p.piece ? PIECE_ENDS[p.piece.play] : o.end, backward: !!p.backward, held: !!p.held || frozen };
+  }
   function firstPlace(i, p) {
     const { start, end, length } = span(p);
     if (p.piece) return start;
@@ -896,6 +903,7 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
               time: p.clip?.video.currentTime || 0,
               duration: p.clip?.video.duration || 0,
               piece: p.piece && !p.silent ? p.piece.index : null,
+              ...runOf(p),
             }
           : null,
       ),
