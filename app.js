@@ -137,6 +137,7 @@ import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { mountControlSurface } from './control-surface-ui.js';
 import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
+import { createAutoLevel } from './auto-level.js';
 import { mountSongSplit } from './song-split-ui.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
@@ -822,11 +823,22 @@ const signal = createInput($('audio-player'), (message) => {
 });
 // Sensitivity, gate and band weights from Settings apply to every consumer of the input.
 const rawSample = signal.sample,
+  autoLevel = createAutoLevel(),
+  songPause = createSongWatch(),
   shapeAudio = createAudioShaper(),
   delayAudio = createAudioDelay();
 signal.sample = (t) => {
   const v = perf ? perf.values() : settings.values();
-  const shaped = delayAudio(shapeAudio(rawSample(t), v, t), performance.now(), v['audio.delay'], t);
+  const raw = rawSample(t),
+    auto = v['audio.auto'];
+  if (auto !== 'off') {
+    // One moment for everything that reads the sound in this frame.
+    const now = Math.floor(performance.now() / 8) / 125;
+    if (songPause(raw.level, now)) autoLevel.pause();
+    autoLevel.song([nowPlayingUi?.track?.artist, nowPlayingUi?.track?.title].filter(Boolean).join(' - '));
+    autoLevel.apply(raw, auto, now);
+  }
+  const shaped = delayAudio(shapeAudio(raw, v, t), performance.now(), v['audio.delay'], t);
   // Tempo position for scenes and shaders (eidolariumBeat): beat and bar phase, BPM.
   if (local) {
     const b = local.beatInfo();

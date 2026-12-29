@@ -56,6 +56,8 @@ Choose the source under **Audio input** on the Live stage:
 
 *Settings › Audio response* has sensitivity, gate, band weights, smoothing, and now separate **attack** and **release** (fast rise, slow fall gives a glow after each hit) and the **hit detection** threshold.
 
+**Settle the levels** (*Settings › Audio response*) follows each song by itself, so a quiet song moves the picture as much as a loud one. It takes about two seconds to begin with, keeps adjusting over the last half minute, and starts fresh after the pause between two songs. The second choice also takes away what never changes, which gives more movement in songs that are loud all the time. When *Now playing* knows the track, its levels are remembered in this browser and the song starts settled the next time. Silence is left alone and is never made louder.
+
 *Settings › Audio analysis* sets the **FFT size** (512 to 8192), the analyser's own smoothing, and the **crossover frequencies** between bass, mid and treble. The defaults match earlier versions (250 Hz, 2.5 kHz, 12 kHz).
 
 Every scene receives two new values: `hit`, a pulse that jumps to 1 on each detected onset and decays, and `presence`, a slow average of how loud the music has been.

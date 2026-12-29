@@ -1407,6 +1407,28 @@
    "default": 0.3
   },
   {
+   "key": "audio.auto",
+   "section": "Audio response",
+   "label": "Settle the levels",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "By hand"
+    ],
+    [
+     "even",
+     "Quiet songs as strong as loud ones"
+    ],
+    [
+     "full",
+     "The same, and more movement in songs that stay loud"
+    ]
+   ],
+   "default": "off",
+   "help": "Learns each song in a few seconds, so nobody has to follow the sensitivity by hand. The sensitivity and weights below still count on top."
+  },
+  {
    "key": "audio.gain",
    "section": "Audio response",
    "label": "Input sensitivity",
