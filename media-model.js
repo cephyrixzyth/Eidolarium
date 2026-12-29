@@ -123,6 +123,27 @@ function assetName(name) {
     throw new Error('Invalid local media name.');
   return name;
 }
+// A picture that is kept inside the show, or null.
+export function validatePicture(raw) {
+  if (raw == null) return null;
+  const { name, data, width, height } = raw;
+  if (
+    typeof data !== 'string' ||
+    data.length > MOST_CHARS ||
+    !/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/.test(data) ||
+    ![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= MOST_EDGE)
+  )
+    throw new Error('Invalid embedded image payload.');
+  const [type, payload] = data.split(','),
+    header = atob(payload.slice(0, 24));
+  if (
+    type.includes('webp')
+      ? !header.startsWith('RIFF') || header.slice(8, 12) !== 'WEBP'
+      : !header.startsWith('\x89PNG\r\n\x1a\n')
+  )
+    throw new Error('The embedded image signature does not match its format.');
+  return { name: assetName(name), data, width, height };
+}
 export function validateMedia(raw) {
   const s = validateOptions(raw, mediaDefaults, mediaLimits, choices, ['mirror', 'autoCrop', 'chroma', 'loop']);
   s.points = copy(raw.points ?? mediaDefaults.points);
@@ -145,27 +166,8 @@ export function validateMedia(raw) {
     s[key] = raw[key] ?? mediaDefaults[key];
     if (!rgb(s[key])) throw new Error('Invalid ' + key + ' color.');
   }
-  s.image = null;
+  s.image = validatePicture(raw.image);
   s.clip = null;
-  if (raw.image != null) {
-    const { name, data, width, height } = raw.image;
-    if (
-      typeof data !== 'string' ||
-      data.length > MOST_CHARS ||
-      !/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/.test(data) ||
-      ![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= MOST_EDGE)
-    )
-      throw new Error('Invalid embedded image payload.');
-    const [type, payload] = data.split(','),
-      header = atob(payload.slice(0, 24));
-    if (
-      type.includes('webp')
-        ? !header.startsWith('RIFF') || header.slice(8, 12) !== 'WEBP'
-        : !header.startsWith('\x89PNG\r\n\x1a\n')
-    )
-      throw new Error('The embedded image signature does not match its format.');
-    s.image = { name: assetName(name), data, width, height };
-  }
   if (raw.clip != null) {
     const { name, hash, width, height, duration, bytes } = raw.clip;
     if (

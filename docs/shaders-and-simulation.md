@@ -89,6 +89,26 @@ Choose **Fluid** under **Visual engine** for a real simulated fluid. Colour is c
 
 It needs a graphics card with WebGL 2. The simulation goes on from one moment to the next, so jumping back in time starts it again.
 
+## Particle life
+
+Choose **Particle life** under **Visual engine**. Dots of up to six kinds like or dislike each other, not always in return, and small creatures come out of it: cells, chains, chasers.
+
+- **Rules** picks who likes whom: by chance, always in return, each after the next, snakes, cells with a core, or your own table. **Other rules by chance** gives another world. The table shows what each kind makes of the others, from 1 (follows) to −1 (flees); change a number and the table becomes your own.
+- **How far they see**, **Strength**, **Resistance** and **Room they keep** decide how lively and how dense it gets. **Friendlier or shyer** moves the whole table and is a good one to animate.
+- Bass makes the forces stronger and a beat shakes everything. **Hand draws in** pulls the dots to a point, and below 0 drives them away.
+
+The edges join, so what leaves on the right comes in on the left. 4,000 dots that see far need a fast computer.
+
+## A swarm that forms shapes
+
+Choose **Swarm that forms shapes** to let up to 4,000 lights fly from one shape to the next, like a drone show. Write one shape a line:
+
+- the name of a built-in shape, such as `heart`, `ball`, `galaxy`, `bird` or `ground`; **Add a shape** lists all of them,
+- `picture` for the logo or picture you chose,
+- anything else is written in lights, emoji too. Put a word in quotes when it is also the name of a shape: `"star"`.
+
+**Goes on** by itself after the set times, or with the control **Shape**, which you can animate, bind to a knob or drive from the music: 0 is the first shape and 0.5 is halfway to the second. **They fly** straight, in a swirl, in a burst, one after another, falling and rising, or through a cloud. This is a picture of a drone show, not a flight plan for real drones.
+
 ## Games for floor and wall
 
 Choose **Games for floor and wall** under **Visual engine** to let people play with the picture by walking on it or touching it.
