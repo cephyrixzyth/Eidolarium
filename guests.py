@@ -7,7 +7,9 @@ import binascii
 import collections
 import http.server
 import json
+import math
 import pathlib
+import re
 import secrets
 import threading
 import time
@@ -22,6 +24,7 @@ FILES = {
     "guest.html": "text/html; charset=utf-8",
     "guest.js": "text/javascript",
     "guest.css": "text/css",
+    "crowd-lights.js": "text/javascript",
     "mark.svg": "image/svg+xml",
 }
 KINDS = ("photo", "message", "song")
@@ -33,6 +36,9 @@ MAX_KEPT = 400              # let through
 MAX_VOTERS = 50_000
 SEND_EVERY = 8.0            # seconds between two things from one phone
 CHEERS_A_SECOND = 5         # from one phone
+LIVE_WAIT = 20.0            # seconds a phone's request for news about the lights stays open
+MAX_LIVE = 800              # phones waiting like that; the others ask every second
+LOOKS = ("steady", "pulse", "flash", "halves", "wave", "sparkle", "rainbow")
 
 
 def clean_text(value, most):
@@ -41,6 +47,14 @@ def clean_text(value, most):
         return ""
     kept = "".join(" " if ch.isspace() else ch for ch in value[: most * 4] if ch.isspace() or unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Co") or ch == "\u200d")
     return " ".join(kept.split())[:most]
+
+
+def colour(value):
+    return value.lower() if isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value) else None
+
+
+def is_number(value):
+    return type(value) in (int, float) and math.isfinite(value)
 
 
 class Refused(Exception):
@@ -56,7 +70,7 @@ class Guests:
         self.clock = clock
         self.lock = threading.RLock()
         self.version = 0
-        self.options = {"enabled": False, "port": PORT, "title": "", "photos": True, "messages": True, "songs": False, "cheer": False, "perAddress": 10}
+        self.options = {"enabled": False, "port": PORT, "title": "", "photos": True, "messages": True, "songs": False, "cheer": False, "lights": False, "perAddress": 10}
         self.error = ""
         self.server = None
         self.poll = None
@@ -67,6 +81,11 @@ class Guests:
         self.cheer_from = {}
         self.cheer_count = 0
         self.seen = {}           # (address, phone) -> when its page last asked
+        self.lights = {"show": None, "beats": 0.0, "bpm": 120.0, "at": 0.0, "hit": None}
+        self.live_version = 1
+        self.live_changed = threading.Condition(self.lock)
+        self.live_waiting = 0
+        self.lit = {}            # (address, phone) -> when it last asked as a light
 
     # ── Settings ──
     def configure(self, cfg, studio_port=0):
@@ -79,11 +98,13 @@ class Guests:
             "port": port if type(port) is int and 1024 <= port <= 65535 and port != studio_port else PORT,
             "title": clean_text(cfg.get("title"), 80),
             "perAddress": each if type(each) is int and 0 <= each <= 10000 else 10,
-            **{k: cfg.get(k) is True for k in ("photos", "messages", "songs", "cheer")},
+            **{k: cfg.get(k) is True for k in ("photos", "messages", "songs", "cheer", "lights")},
         }
         with self.lock:
             if want == self.options:
                 return
+            self.live_version += 1
+            self.live_changed.notify_all()
             restart = (want["enabled"], want["port"]) != (self.options["enabled"], self.options["port"])
             self.options = want
             self.version += 1
@@ -98,6 +119,8 @@ class Guests:
             threading.Thread(target=old.shutdown, daemon=True).start()
             old.server_close()
         self.error = ""
+        with self.lock:
+            self.live_news()
         if not self.options["enabled"]:
             return
         try:
@@ -153,7 +176,8 @@ class Guests:
             while self.cheers and now - self.cheers[0][0] > 1:
                 self.cheers.popleft()
             self.seen = {k: t for k, t in self.seen.items() if now - t < 15}
-            return {**self.info(), "poll": self.tally(), "items": [dict(it) for it in self.items], "cheer": [sum(n for _, n in self.cheers), self.cheer_count], "phones": len(self.seen)}
+            return {**self.info(), "poll": self.tally(), "items": [dict(it) for it in self.items], "cheer": [sum(n for _, n in self.cheers), self.cheer_count], "phones": len(self.seen),
+                    "lit": sum(1 for t in self.lit.values() if now - t < LIVE_WAIT + 5)}
 
     def tally(self):
         p = self.poll
@@ -196,10 +220,55 @@ class Guests:
                 for it in list(self.items):
                     self.drop(it)
                 self.save()
+            elif what == "lights":
+                self.set_lights(data)
+            elif what == "hit":
+                self.lights["hit"] = {"colour": colour(data.get("colour")) or "#ffffff", "at": self.clock() + 0.15}
+                self.live_news()
             else:
                 raise Refused("Unknown request.")
             self.version += 1
             return self.state()
+
+    # ── The phones as lights (crowd-lights.js draws them) ──
+    def set_lights(self, data):
+        show, beats, bpm = data.get("show"), data.get("beats"), data.get("bpm")
+        if show is not None:
+            colours = [c for c in map(colour, show.get("colours") or []) if c][:4] if isinstance(show, dict) and isinstance(show.get("colours"), list) else []
+            if not colours or show.get("look") not in LOOKS:
+                raise Refused("Those lights could not be read.")
+            level, per_bar, blocks = show.get("level"), show.get("perBar"), show.get("blocks")
+            show = {"look": show["look"], "colours": colours, "level": min(1.0, max(0.0, float(level))) if is_number(level) else 1.0,
+                    "perBar": per_bar if type(per_bar) is int and 1 <= per_bar <= 16 else 4,
+                    "blocks": [b for b in (clean_text(b, 30) for b in blocks[:12]) if b] if isinstance(blocks, list) else []}
+        old, now = self.lights, self.clock()
+        if show == old["show"] and (show is None or bpm == old["bpm"] and is_number(beats) and abs(old["beats"] + (now - old["at"]) * bpm / 60 - beats) * 60 / bpm < 0.02):
+            return
+        self.lights.update(show=show, beats=float(beats) if is_number(beats) else 0.0, bpm=min(400.0, max(20.0, float(bpm))) if is_number(bpm) else 120.0, at=now)
+        self.live_news()
+
+    def live_news(self):
+        self.live_version += 1
+        self.live_changed.notify_all()
+
+    def live(self, who, since):
+        """The lights now. Waits for the next change when the phone knows this one already."""
+        with self.lock:
+            if who[1]:
+                now = self.clock()
+                self.lit = {k: t for k, t in self.lit.items() if now - t < 60}
+                if who in self.lit or len(self.lit) < MAX_VOTERS:
+                    self.lit[who] = now
+            crowded = self.live_waiting >= MAX_LIVE
+            if since == self.live_version and not crowded:
+                self.live_waiting += 1
+                try:
+                    self.live_changed.wait_for(lambda: since != self.live_version, LIVE_WAIT)
+                finally:
+                    self.live_waiting -= 1
+            on = self.options["lights"]
+            return {"version": self.live_version, "again": 1 if crowded else 0, "show": self.lights["show"] if on else None, "beats": self.lights["beats"], "bpm": self.lights["bpm"], "at": self.lights["at"],
+                    "hit": self.lights["hit"] if on else None, "now": self.clock()}
 
     def drop(self, item):
         self.items.remove(item)
@@ -232,7 +301,7 @@ class Guests:
                 poll["mine"] = self.poll["votes"].get(who)
                 if not poll.pop("results") or poll["mine"] is None and poll["open"]:
                     poll["counts"] = None
-            return {"title": o["title"], "photos": o["photos"], "messages": o["messages"], "songs": o["songs"], "cheer": o["cheer"], "poll": poll}
+            return {"title": o["title"], "photos": o["photos"], "messages": o["messages"], "songs": o["songs"], "cheer": o["cheer"], "lights": o["lights"] and bool(self.lights["show"]), "poll": poll}
 
     def end_if_over(self):
         p = self.poll
@@ -363,6 +432,11 @@ class GuestHandler(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/api/guest":
             return self.json(self.server.guests.public(self.who()))
+        if path == "/api/clock":
+            return self.json({"now": self.server.guests.clock()})
+        if path == "/api/live":
+            since = self.path.partition("?since=")[2]
+            return self.json(self.server.guests.live(self.who(), int(since) if since.isdecimal() and len(since) < 12 else -1))
         name = "guest.html" if path == "/" else path[1:]
         if name not in FILES:
             return self.send_error(404, "Not found")

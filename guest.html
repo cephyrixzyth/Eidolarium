@@ -19,6 +19,12 @@
         <p id="vote-note" role="status"></p>
       </section>
       <button id="cheer" type="button" hidden>Cheer</button>
+      <section id="glow" hidden aria-labelledby="glow-title">
+        <h2 id="glow-title">Be part of the light</h2>
+        <p>Your screen lights up together with everybody else's. It may flash with the music. Turn the brightness up, then hold your phone in the air.</p>
+        <label id="block-field" hidden><span>Where are you?</span><select id="block"></select></label>
+        <button id="glow-start" type="button">Light up my phone</button>
+      </section>
       <form id="send" hidden>
         <h2>Send something to the screen</h2>
         <div id="kinds" role="radiogroup" aria-label="What to send"></div>
@@ -31,6 +37,7 @@
         <p class="small">The crew looks at everything before it is shown.</p>
       </form>
     </main>
+    <button id="light" type="button" hidden aria-label="Your phone is a light. Tap to stop."><span id="light-note">Tap to stop</span></button>
     <script type="module" src="guest.js"></script>
   </body>
 </html>

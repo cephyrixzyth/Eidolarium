@@ -1,3 +1,4 @@
+import { validatePhoneLights } from './crowd-lights.js';
 import { isFormat } from './legacy-names.js';
 import { readCueOptions, readSeconds } from './cue-timing.js';
 import { readTimelines, untangle } from './nested-timelines.js';
@@ -141,6 +142,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
   const moves = validateMoves(data.moves);
   const overlays = validateOverlays(data.overlays);
   const vote = validateVote(data.vote);
+  const phoneLights = validatePhoneLights(data.phoneLights);
   const outputLists = validateOutputLists(data.outputLists);
   const livePaint = { ...validateLivePaint(data.livePaint), armed: false };
   const aiPictures = validateAiPictures(data.aiPictures);
@@ -199,6 +201,7 @@ export async function readShow(text, { reuse = () => null } = {}) {
     moves,
     overlays,
     vote,
+    phoneLights,
     outputLists,
     livePaint,
     mediaCredits,

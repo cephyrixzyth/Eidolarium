@@ -1,4 +1,5 @@
 // The Audience panel on the Live stage: the vote, and what guests sent (guests.js).
+import { MAX_BLOCKS, PHONE_COLOURS, PHONE_LOOKS } from './crowd-lights.js';
 import { MAX_CHOICES, readDeed, shares, validateVote } from './guests.js';
 
 const el = (tag, props = {}, ...kids) => {
@@ -9,11 +10,12 @@ const el = (tag, props = {}, ...kids) => {
 const field = (label, input) => el('label', { className: 'cx-field' }, el('span', { textContent: label }), input);
 const NAMES = { photo: 'Photo', message: 'Message', song: 'Song wish' };
 
-export function mountGuests({ host, guests, getVote, change, suggest, openSettings, info, enabled, notify = () => {} }) {
+export function mountGuests({ host, guests, getVote, change, getLights, changeLights, hitLights, lightsOpen, suggest, openSettings, info, enabled, notify = () => {} }) {
   const status = el('p', { className: 'notes-empty', id: 'guests-status' });
   status.setAttribute('role', 'status');
   const settings = el('button', { type: 'button', className: 'secondary', textContent: 'Settings', id: 'guests-settings', onclick: openSettings });
   const vote = el('div', { className: 'overlay-edit guest-vote' }),
+    lamps = el('details', { className: 'guest-lamps', id: 'guests-lights' }),
     result = el('div', { className: 'guest-result', id: 'guests-result' }),
     waiting = el('div', { className: 'guest-items', id: 'guests-waiting' }),
     shown = el('div', { className: 'guest-items', id: 'guests-shown' });
@@ -25,7 +27,7 @@ export function mountGuests({ host, guests, getVote, change, suggest, openSettin
   host.append(
     el('section', { className: 'panel seq-panel', id: 'guests-panel' },
       el('div', { className: 'panel-title' }, el('h2', { textContent: 'Audience' }), el('div', { className: 'seq-tools' }, settings)),
-      status, vote, el('div', { className: 'guest-part' }, el('div', { className: 'seq-tools' }, start, clearVote), result, waitingTitle, waiting, shownTitle, shown, clear)),
+      status, vote, el('div', { className: 'guest-part' }, el('div', { className: 'seq-tools' }, start, clearVote), result, waitingTitle, waiting, shownTitle, shown, clear), lamps),
   );
   const ask = (order) => guests.ask(order).catch((e) => notify(e.message));
   const set = (patch, redraw = false) => {
@@ -100,6 +102,50 @@ export function mountGuests({ host, guests, getVote, change, suggest, openSettin
       field('Ends after, s (0 for by hand)', seconds), tick('results', 'Show the count while it runs'), tick('act', 'Do what the winner says'), tick('repeat', 'Ask again after 10 s'),
     );
   }
+  // The phones as lights (crowd-lights.js).
+  const lampsNote = el('p', { className: 'notes-empty', id: 'guests-lit' }),
+    lampsBody = el('div', { className: 'overlay-edit' });
+  lamps.append(el('summary', { textContent: 'Phones as lights' }), lampsNote, lampsBody);
+  function renderLights() {
+    const d = getLights();
+    const choice = (label, id, list, value, onPick) => {
+      const s = el('select', { id }, ...list.map(([v, name]) => new Option(name, v)));
+      s.value = value;
+      s.onchange = () => onPick(s.value);
+      return field(label, s);
+    };
+    const on = el('input', { type: 'checkbox', checked: d.on, id: 'guests-lights-on' });
+    on.onchange = () => changeLights({ on: on.checked });
+    const inks = d.colours.map((c, i) => {
+      const input = el('input', { type: 'color', value: c, ariaLabel: 'Colour ' + (i + 1) });
+      input.oninput = () => changeLights({ colours: getLights().colours.map((x, k) => (k === i ? input.value : x)) });
+      return input;
+    });
+    const more = el('button', { type: 'button', className: 'secondary', textContent: 'Add a colour', hidden: d.colours.length >= 4 }),
+      fewer = el('button', { type: 'button', className: 'text-button', textContent: 'Remove the last', hidden: d.colours.length < 2 });
+    const resize = (colours) => {
+      changeLights({ colours });
+      renderLights();
+    };
+    more.onclick = () => resize([...getLights().colours, '#ffffff']);
+    fewer.onclick = () => resize(getLights().colours.slice(0, -1));
+    const blocks = el('input', { type: 'text', value: d.blocks.join(', '), maxLength: 400, placeholder: 'Left, Middle, Right', id: 'guests-lights-blocks' });
+    blocks.onchange = () => {
+      changeLights({ blocks: blocks.value.split(',') });
+      blocks.value = getLights().blocks.join(', ');
+    };
+    const hit = el('button', { type: 'button', className: 'secondary', textContent: 'Flash once', id: 'guests-lights-hit' });
+    hit.onclick = () => hitLights('#ffffff');
+    lampsBody.replaceChildren(
+      field('Light up the phones', on), choice('Look', 'guests-lights-look', PHONE_LOOKS, d.look, (look) => changeLights({ look })),
+      choice('Colours', 'guests-lights-from', PHONE_COLOURS, d.from, (from) => {
+        changeLights({ from });
+        renderLights();
+      }),
+      el('div', { className: 'seq-tools', hidden: d.from !== 'own' }, ...inks, more, fewer),
+      field('Blocks of the room, in order (up to ' + MAX_BLOCKS + ')', blocks), el('div', { className: 'seq-tools' }, hit),
+    );
+  }
   const drawn = new Map();
   function item(it) {
     const key = it.id + it.ok;
@@ -125,6 +171,7 @@ export function mountGuests({ host, guests, getVote, change, suggest, openSettin
     status.textContent = !on
       ? 'Guests can vote, send photos and messages, ask for songs and cheer from their phones. Turn the guest page on in Settings.'
       : where?.error || (where?.addresses?.length ? 'Guests open ' + where.addresses[0] + (s?.phones ? '. ' + s.phones + (s.phones === 1 ? ' phone has' : ' phones have') + ' it open.' : '. Add a QR code overlay to put it on the screen.') : 'The guest page needs the launcher.');
+    lampsNote.textContent = !on || !lightsOpen() ? 'Turn on Guests may use their phone as a light in Settings.' : (s?.lit || 0) + (s?.lit === 1 ? ' phone lights up.' : ' phones light up.');
     const p = on ? s?.poll : null;
     start.disabled = !on;
     start.textContent = p?.open ? 'End the vote' : 'Start the vote';
@@ -146,6 +193,7 @@ export function mountGuests({ host, guests, getVote, change, suggest, openSettin
     for (const key of drawn.keys()) if (!items.some((it) => it.id + it.ok === key)) drawn.delete(key);
   }
   renderVote();
+  renderLights();
   render();
-  return { render, renderVote, begin };
+  return { render, renderVote, renderLights, begin };
 }

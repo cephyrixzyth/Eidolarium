@@ -6,7 +6,7 @@ The **Engine** filter finds compositions that use a particular renderer, includi
 
 ## Find a look
 
-Choose a discipline to narrow the collection list. Search matches the artwork name, collection, technique, engine and descriptive tags. Add palette and motion filters to narrow the results further. **Surprise me** chooses from the current results. Star a selection, then choose **Favorites** to recall it on this browser and studio address.
+Choose a discipline to narrow the collection list. Search matches the artwork name, collection, technique, engine and descriptive tags. Add palette and motion filters to narrow the results further. The **Feel** filter goes by what was measured in each preset: calm or busy, dark or bright, muted or vivid colours, plain shapes or fine detail, a strong answer to sound, or even light with little flicker. Each word stands for about the top or bottom third of the library. **Surprise me** chooses from the current results. Star a selection, then choose **Favorites** to recall it on this browser and studio address.
 
 - **Fractals & simulation** contains 1,024 looks. Iris Machines and Sidereal Loom generate weighted ring patterns. Fern Archives and Julia Jewels build flame fractals from iterated transforms. Folded Monuments and Porcelain Currents render three-dimensional distance fields. Petri Gardens and Estuary Charts evolve reaction-diffusion patterns.
 - **Projection art** contains 1,024 looks. Search for arches, terrain, weaving, tile, louvres, curtains or interference. Each collection has a base material and a separately editable highlight. Fade the trim or modulate its opacity to emphasize a beat.

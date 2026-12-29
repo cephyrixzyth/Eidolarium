@@ -1,5 +1,6 @@
 // The page guests open on their phones (guests.py serves it): vote, cheer, and send
 // photos, messages and song wishes. It asks for news every few seconds.
+import { phoneColour, withHit } from './crowd-lights.js';
 const $ = (id) => document.getElementById(id);
 const KINDS = [['photo', 'photos', 'Photo', 'A few words with it'], ['message', 'messages', 'Message', 'Message'], ['song', 'songs', 'Song', 'Song and artist']];
 const LARGEST = 1600; // pixels of the longer side
@@ -87,7 +88,8 @@ function show(next) {
   $('cheer').hidden = !next.cheer;
   const open = KINDS.filter(([, plural]) => next[plural]);
   $('send').hidden = !open.length;
-  $('nothing').hidden = !!(next.poll || next.cheer || open.length);
+  showGlow(next.lights);
+  $('nothing').hidden = !!(next.poll || next.cheer || next.lights || open.length);
   const key = open.map(([k]) => k).join();
   if ($('kinds').dataset.open !== key) {
     $('kinds').dataset.open = key;
@@ -163,6 +165,103 @@ setInterval(() => {
   cheers = 0;
 }, 500);
 
+// ── The phone as a light ──
+// The launcher says what to show and since when; each phone works out its colour by
+// itself, so all of them change together however slow the network is.
+const own = parseInt(phone.slice(0, 8), 16) / 2 ** 32; // where a phone without a block stands
+let live = null,
+  ahead = 0, // the launcher's clock minus this phone's, in seconds
+  glowing = false,
+  asking = null,
+  awake = null;
+const clock = () => performance.now() / 1000;
+async function setClock() {
+  // The quickest answer of a few says the time best.
+  let best = Infinity;
+  for (let i = 0; i < 6 && glowing; i++) {
+    const from = clock();
+    try {
+      const { now } = await ask('/api/clock'),
+        took = clock() - from;
+      if (took < best) {
+        best = took;
+        ahead = now - (from + took / 2);
+      }
+    } catch {
+      /* One of the others will do. */
+    }
+  }
+}
+function showGlow(open) {
+  $('glow').hidden = !open;
+  if (open && !live) listen(false);
+}
+function blocks(names) {
+  const box = $('block'),
+    key = names.join('\n');
+  $('block-field').hidden = !names.length;
+  if (box.dataset.names === key) return;
+  box.dataset.names = key;
+  const was = box.value;
+  box.replaceChildren(...names.map((name) => new Option(name, name)));
+  if (names.includes(was)) box.value = was;
+}
+// One question without waiting, or again and again while the phone is a light.
+async function listen(wait) {
+  asking = new AbortController();
+  try {
+    const r = await fetch('/api/live?since=' + (wait && live ? live.version : ''), { headers: { 'X-Guest': phone }, cache: 'no-store', signal: asking.signal });
+    const next = await r.json();
+    if (!r.ok) throw new Error();
+    live = next;
+    blocks(live.show?.blocks || []);
+    if (wait && glowing) listen.next = setTimeout(listen, live.again * 1000, true);
+  } catch {
+    if (wait && glowing) listen.next = setTimeout(listen, 1500, true);
+  }
+}
+function glow() {
+  if (!glowing) return;
+  const show = live?.show,
+    now = clock() + ahead;
+  let colour = [0, 0, 0];
+  if (show) {
+    const at = show.blocks.indexOf($('block').value);
+    colour = phoneColour(show, { beats: live.beats + ((now - live.at) * live.bpm) / 60, bpm: live.bpm, perBar: show.perBar, place: at < 0 || show.blocks.length < 2 ? own : at / (show.blocks.length - 1), seed: own }).map((v) => v * show.level);
+  }
+  if (live?.hit) colour = withHit(colour, live.hit.colour, now - live.hit.at);
+  $('light').style.background = 'rgb(' + colour.map(Math.round).join() + ')';
+  requestAnimationFrame(glow);
+}
+// Browsers keep the screen on only for pages opened over https.
+const keepAwake = () => navigator.wakeLock?.request('screen').then((lock) => (awake = lock), () => {});
+$('glow-start').onclick = () => {
+  glowing = true;
+  $('light').hidden = false;
+  $('light').focus();
+  $('light-note').textContent = navigator.wakeLock ? 'Tap to stop' : 'Tap to stop. If your screen goes dark, wake it and it goes on.';
+  clearTimeout(glow.note);
+  glow.note = setTimeout(() => ($('light-note').textContent = ''), 5000);
+  document.documentElement.requestFullscreen?.().catch(() => {});
+  keepAwake();
+  setClock();
+  asking?.abort();
+  clearTimeout(listen.next);
+  listen(true);
+  glow();
+};
+$('light').onclick = () => {
+  glowing = false;
+  $('light').hidden = true;
+  asking?.abort();
+  awake?.release();
+  awake = null;
+  if (document.fullscreenElement) document.exitFullscreen();
+  $('glow-start').focus();
+};
+// Clocks drift apart, a little.
+setInterval(() => glowing && !document.hidden && setClock(), 60_000);
+
 async function news() {
   // A phone in a pocket does not ask.
   if (!document.hidden)
@@ -171,7 +270,13 @@ async function news() {
     } catch {
       /* The next round tries again. */
     }
-  setTimeout(news, state.poll?.open ? 2000 : 4000);
+  setTimeout(news, glowing ? 12000 : state.poll?.open ? 2000 : 4000);
 }
-document.addEventListener('visibilitychange', () => !document.hidden && ask('/api/guest').then(show, () => {}));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  ask('/api/guest').then(show, () => {});
+  if (!glowing) return;
+  keepAwake();
+  setClock();
+});
 news();

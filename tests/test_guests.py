@@ -7,6 +7,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -146,6 +147,38 @@ class SendTests(Case):
         self.guests.tick()
         self.assertGreater(self.guests.version, before)
         self.assertEqual(self.guests.state()["cheer"], [0, 14])
+
+
+class LightTests(Case):
+    SHOW = {"look": "wave", "colours": ["#FF0000", "red"], "blocks": ["Left", "Right"], "level": 0.5, "perBar": 3}
+
+    def test_phones_hear_of_a_change_at_once(self):
+        g = self.fresh(lights=True)
+        first = g.live(("10.0.0.1", phone(1)), -1)
+        self.assertIsNone(first["show"])
+        heard = []
+        waiting = threading.Thread(target=lambda: heard.append(g.live(("10.0.0.1", phone(1)), first["version"])))
+        waiting.start()
+        while not g.live_waiting:
+            time.sleep(0.005)
+        g.ask({"do": "lights", "show": self.SHOW, "beats": 8, "bpm": 100})
+        waiting.join(5)
+        self.assertEqual(heard[0]["show"], {"look": "wave", "colours": ["#ff0000"], "blocks": ["Left", "Right"], "level": 0.5, "perBar": 3})
+        self.assertEqual((heard[0]["beats"], heard[0]["bpm"]), (8.0, 100.0))
+        self.assertEqual(g.state()["lit"], 1)
+        self.assertTrue(g.public(("10.0.0.1", phone(1)))["lights"])
+        # The same again is no news.
+        g.ask({"do": "lights", "show": self.SHOW, "beats": 8, "bpm": 100})
+        self.assertEqual(g.live_version, heard[0]["version"])
+        g.ask({"do": "hit", "colour": "#00ff00"})
+        self.assertEqual(g.live(("10.0.0.1", phone(1)), -1)["hit"]["colour"], "#00ff00")
+
+    def test_nothing_shows_when_the_setting_is_off_or_the_order_is_wrong(self):
+        g = self.fresh()
+        g.ask({"do": "lights", "show": self.SHOW, "beats": 0, "bpm": 100})
+        self.assertIsNone(g.live(("10.0.0.1", phone(1)), -1)["show"])
+        for bad in ({"look": "laser", "colours": ["#ff0000"]}, {"look": "wave", "colours": []}, "x"):
+            self.refused(400, g.ask, {"do": "lights", "show": bad})
 
 
 class ServerTests(Case):
