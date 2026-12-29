@@ -778,7 +778,7 @@ Programs can play too: `{"type":"play","points":[[1,0.2,0.5,0.5,0,1]]}` over RES
 
 ## Live data
 
-**Live data** on the Live stage brings in numbers and words from outside: the weather, air quality, the height of the sun, the time of day, a JSON web address, an MQTT topic, an OSC address, or a value a script sets.
+**Live data** on the Live stage brings in numbers and words from outside: the weather, air quality, the height of the sun, the time of day, a heartbeat or brain waves, a JSON web address, an MQTT topic, an OSC address, or a value a script sets.
 
 Give each source a short name, then use it in three ways:
 
@@ -787,6 +787,18 @@ Give each source a short name, then use it in three ways:
 - **In a script:** read `data.name`, or react with `on('data', 'name', …)`.
 
 For JSON, **Value inside JSON** says where to look, such as `main.temp` or `list[0].name`. Some sites do not let web pages read them (CORS); those cannot be used directly. Weather and air quality come from Open-Meteo.com, which gets the place rounded to about 1 km. It is free for non-commercial use.
+
+### Heartbeat and brain waves
+
+Choose **Heartbeat and brain waves**, press **Add**, pick a **Device** and press **Connect**. The heart rate, each heartbeat, how much the gaps between beats differ, focus, calm, blinks and the five kinds of brain waves can then drive any control. Linked to a button, **Each heartbeat** presses it on every beat. **The heart sets the tempo** makes the show's tempo follow the heart rate. Up to four people can take part, each with their own devices.
+
+- **Heart rate strap or watch:** any that offers the standard Bluetooth heart rate, such as most chest straps, and watches when they share their heart rate. A strap says how fast the heart beats, not the exact moment, so the beat keeps the pace but can fall between the real beats.
+- **Muse headband:** the brain waves, and the pulse where the headband has a light for it. The newest Muse S Athena speaks another language and does not work.
+- **OpenBCI Cyton** (its USB dongle) and **Ganglion**: put the first two electrodes on the forehead for blinks.
+- **NeuroSky headset:** pair it with the computer first, then choose its serial port.
+- **Fingertip on the camera:** cover the whole lens with a fingertip against a bright light and hold still for some seconds. With a phone as the camera, use its back camera.
+
+Bluetooth and serial devices need Chrome or Edge on a secure page. Other headsets can send their numbers as OSC; use an **OSC address** source for those. Focus is the share of beta waves among theta, alpha and beta, and calm the share of alpha; NeuroSky headsets work out their own. These are for show, not for health. Readings stay on this computer and are not saved with the show. This was tested with stand-in devices, not with real ones.
 
 MQTT needs the launcher and the broker's address in **Settings > Live data (MQTT)**. Set **Encryption** there for a broker that uses TLS, usually on port 8883. A cue can send a message too: type `mqtt home/lamp ON` among the messages it sends.
 

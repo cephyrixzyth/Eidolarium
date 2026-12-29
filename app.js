@@ -370,6 +370,10 @@ const liveData = createLiveData({
   listener: speech.source('data'),
   getSources: () => state.dataSources,
   onValue: (name, value) => scripts.any && scriptEvents.push({ event: 'data', name, value }),
+  setTempo(bpm) {
+    settings.set('tempo.bpm', bpm);
+    if (settings.get('tempo.detect')) settings.set('tempo.detect', false);
+  },
 });
 let scriptEvents = [],
   cueTakes = 0;
