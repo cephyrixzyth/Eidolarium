@@ -6132,6 +6132,8 @@ async function start() {
   syncRecovery();
   freshStudio = !stored && !link && !boot.safe;
   bind();
+  // Someone may have gone to another page while the show was being opened.
+  if ((location.hash.slice(1) || 'stage') !== $('main').dataset.shown) navigate();
   mountBackups({
     addPanel: (panel) => addSettingsPanel($('settings-page'), panel),
     account: accountReady.then(() => account),
