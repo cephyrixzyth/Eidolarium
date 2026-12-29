@@ -1,6 +1,7 @@
 // Live stage panel for the overlays (overlays.js): a list to switch each one on
 // and off, and the settings of the one being edited.
 import { BOARDS } from './flip-board.js';
+import { SHADOWS, STYLED } from './letter-style.js';
 import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay, goodZone } from './overlays.js';
 import { WALL_LAYOUTS } from './guests.js';
 import { COVER_STYLES } from './cover-art.js';
@@ -78,7 +79,12 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
     };
     const number = (key, label, value, min, max, step, scale = 1) => {
       const i = el('input', { type: 'number', min, max, step, value: Math.round(value * scale * 100) / 100 });
-      i.onchange = () => i.checkValidity() && i.value !== '' && set(o.id, { [key]: i.valueAsNumber / scale }, false);
+      i.onchange = () => {
+        if (!i.checkValidity() || i.value === '') return;
+        // An outline or a glow that appears brings its colour with it.
+        const appears = ['outline', 'glow'].includes(key) && !i.valueAsNumber !== !getOverlays().find((e) => e.id === o.id)?.[key];
+        set(o.id, { [key]: i.valueAsNumber / scale }, appears);
+      };
       return field(label, i);
     };
     const check = (key, label) => {
@@ -211,6 +217,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       number('y', 'Down %', o.y, 0, 100, 0.5, 100),
       number('size', ['image', 'animation'].includes(o.kind) ? 'Width %' : 'Height %', o.size, 1, 100, 0.5, 100),
       number('opacity', 'Opacity %', o.opacity ?? 1, 0, 100, 1, 100),
+      number('turned', 'Turned °', o.turned ?? 0, -180, 180, 1),
       number('fade', 'Fade, s', o.fade ?? 0.4, 0, 10, 0.1),
       pick('enter', 'Comes in', MOVES, o.enter || 'fade'),
       pick('leave', 'Goes out', MOVES, o.leave || 'fade'),
@@ -272,6 +279,21 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       band.onchange = () => set(o.id, { back: band.checked ? '#101418' : undefined });
       box.append(field('Typeface', font), check('light', 'Light weight'), colour('color', 'Colour', o.color || '#ffffff'), field('Band behind', band));
       if (o.back) box.append(colour('back', 'Band colour', o.back));
+      if (STYLED.has(o.kind)) {
+        // Changing one of these shows or hides the fields that belong to it.
+        box.append(number('outline', 'Outline, % of the letters', o.outline ?? 0, 0, 30, 0.5, 100));
+        if (o.outline) box.append(colour('outlineColor', 'Outline colour', o.outlineColor || '#000000'));
+        box.append(number('glow', 'Glow %', o.glow ?? 0, 0, 100, 1, 100));
+        if (o.glow) box.append(colour('glowColor', 'Glow colour', o.glowColor || '#ffffff'));
+        box.append(pick('shadow', 'Shadow', SHADOWS, o.shadow || ''));
+        if (o.shadow === 'drop')
+          box.append(
+            colour('shadowColor', 'Shadow colour', o.shadowColor || '#000000'),
+            number('shadowAngle', 'Shadow falls towards °', o.shadowAngle ?? 45, -180, 180, 1),
+            number('shadowAway', 'Shadow away, %', o.shadowAway ?? 0.08, 0, 100, 1, 100),
+            number('shadowSoft', 'Shadow softness %', o.shadowSoft ?? 0.05, 0, 100, 1, 100)
+          );
+      }
     }
     return box;
   }

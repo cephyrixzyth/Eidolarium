@@ -50,6 +50,35 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await panel.getByRole('button', { name: 'Home one more' }).click();
     await until(async () => (await at(0.499, 0.062)).every((v) => v > 240), 'the score cell shows');
 
+    // Letters with an outline: its colour field comes with it, and the words turn.
+    await add('text');
+    const type = async (name, value) => {
+      await field(name).fill(value);
+      await field(name).press('Tab');
+    };
+    await type('Down %', '40');
+    await type('Fade', '0');
+    await type('Outline, %', '20');
+    await field('Outline colour').fill('#ff00ff');
+    await panel.getByRole('button', { name: 'Text on screen' }).click();
+    // How wide and how high the outline reaches, in pixels.
+    const reach = () =>
+      p.evaluate(() => {
+        const c = document.getElementById('program'),
+          d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let [left, top, right, low] = [1e9, 1e9, 0, 0];
+        for (let y = 0; y < c.height; y++)
+          for (let x = 0; x < c.width; x++) {
+            const i = (y * c.width + x) * 4;
+            if (d[i] > 230 && d[i + 1] < 25 && d[i + 2] > 230) (left = Math.min(left, x)), (right = Math.max(right, x)), (top = Math.min(top, y)), (low = Math.max(low, y));
+          }
+        return [right - left, low - top];
+      });
+    await until(async () => { const [w, h] = await reach(); return w > h * 1.5; }, 'the outline shows around the words');
+    await type('Turned', '90');
+    await until(async () => { const [w, h] = await reach(); return h > w * 1.5; }, 'the words stand on end');
+    await panel.getByRole('button', { name: 'Text on screen' }).click();
+
     // A QR code, taken from the picture and compared with what was asked for.
     await add('qr');
     await field('Link or text').fill('https://example.com/show');
@@ -151,7 +180,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await command({ type: 'overlay', index: 1, field: 'awayScore', value: 7 });
     await panel.getByText('Away 7').waitFor();
     const show = await savedShow(p);
-    assert.deepEqual(show.overlays.slice(0, 3).map((o) => [o.kind, o.on]), [['image', false], ['score', true], ['qr', true]]);
+    assert.deepEqual(show.overlays.slice(0, 4).map((o) => [o.kind, o.on]), [['image', false], ['score', true], ['text', false], ['qr', true]]);
     assert.equal(show.overlays[1].homeScore, 1);
     await p.reload();
     await waitForStudio(p);

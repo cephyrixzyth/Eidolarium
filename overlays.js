@@ -17,6 +17,7 @@ import { validateLang } from './languages.js';
 
 export const MAX_OVERLAYS = 24;
 export const MAX_IMAGES = 8;
+import { cleanLetters, withLetters } from './letter-style.js';
 export const MAX_IMAGE_CHARS = 400_000;
 export const KINDS = [
   ['text', 'Text'],
@@ -70,6 +71,8 @@ export function validateOverlays(raw) {
     if (COLOR.test(o.back)) out.back = o.back.toLowerCase();
     if (FONTS.some(([f]) => f === o.font) && o.font !== FONTS[0][0]) out.font = o.font;
     if (o.light === true) out.light = true;
+    if (num(o.turned, -180, 180, 0)) out.turned = num(o.turned, -180, 180, 0);
+    Object.assign(out, cleanLetters(o));
     for (const way of ['enter', 'leave']) if (isMove(o[way]) && o[way] !== 'fade') out[way] = o[way];
     if (num(o.stays, 0.2, 60, 2) !== 2) out.stays = num(o.stays, 0.2, 60, 2);
     if (o.thrown === true) out.thrown = true;
@@ -485,10 +488,15 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
       if (level <= 0) continue;
       ctx.save();
       const info = { now: clock, since: s.since, data, level: move === 'fade' ? level : 1, code: view, guests, notes, presses, songTime, art, chat, captions, karaoke, stamp: now };
+      if (o.turned) {
+        ctx.translate(o.x * w, o.y * h);
+        ctx.rotate((o.turned * Math.PI) / 180);
+        ctx.translate(-o.x * w, -o.y * h);
+      }
       let moves = false;
       if (move === 'fade') {
         ctx.globalAlpha = level * (o.opacity ?? 1);
-        moves = draw(ctx, w, h, o, info);
+        moves = withLetters(ctx, o, () => draw(ctx, w, h, o, info));
       } else {
         ctx.globalAlpha = o.opacity ?? 1;
         const box = boxOf(o, w, h, o.kind === 'image' && o.images.length ? picture(o.images[turn(o.images.length, o.every ?? 8, clock - s.since)]) : null);
@@ -497,7 +505,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
           layer: () => layer(w, h),
           paint(to) {
             to.save();
-            moves = draw(to, w, h, o, info);
+            moves = withLetters(to, o, () => draw(to, w, h, o, info));
             to.restore();
           },
         });
