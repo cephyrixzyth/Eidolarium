@@ -17,7 +17,7 @@ import threading
 import time
 
 from tempo_sync import (LINK_DISCOVERY, LINK_GROUP, LINK_MEASURE, LINK_ALIVE, LINK_BYEBYE, LINK_PING, LINK_PONG, LINK_PORT,
-                        LinkListener, local_ipv4_addresses, parse_link_entries)
+                        LinkListener, link_sockets, parse_link_entries)
 from video_in import NdiInput
 
 AUDIO_MAGIC = b"chnnlsv\x01"
@@ -203,27 +203,10 @@ class LinkAudio:
             thread.join(timeout=1)
 
     # ── The session ──
-    def _open(self):
-        found = local_ipv4_addresses() if self.addresses is None else self.addresses
-        socks = {}
-        for address in [*found, "127.0.0.1"]:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            try:
-                sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(address))
-                sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 18)
-                sock.bind((address, 0))
-                sock.setblocking(False)
-            except OSError:
-                sock.close()
-                continue
-            socks[sock] = address
-        return socks
-
     def _loop(self):
         node = os.urandom(8)
         session = _Session(node, port=self.port, group=self.group)
-        socks = self._open()
+        socks = link_sockets(self.addresses)
         try:
             if not session.start():
                 with self.lock:
