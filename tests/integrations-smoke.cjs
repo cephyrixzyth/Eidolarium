@@ -1,10 +1,11 @@
-// Ableton Link (through a fake Carabiner), Pioneer Pro DJ Link, NDI video
+// Ableton Link (with another app of tests/fixtures/link_member.py), Pioneer Pro DJ Link, NDI video
 // sharing, person effects on a camera layer and body control.
 // Start `python3 launch.py --no-browser` first (Link, DJ Link and NDI live in it).
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
-const net = require('node:net');
+const { spawn } = require('node:child_process');
+const path = require('node:path');
 const { waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
@@ -36,29 +37,9 @@ async function test() {
     ],
   });
   const errors = [];
-  // Fake Carabiner: answers "status" and takes "bpm" commands like the real one.
-  let linkBpm = 133;
-  const linkCommands = [];
-  const carabiner = net.createServer((s) => {
-    let buf = '';
-    s.on('data', (d) => {
-      buf += d;
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        linkCommands.push(line);
-        if (line.startsWith('bpm ')) linkBpm = Number(line.slice(4));
-        if (line === 'status')
-          s.write('status { :peers 2 :bpm ' + linkBpm.toFixed(6) + ' :start 1 :beat ' + (performance.now() / (60000 / linkBpm)).toFixed(6) + ' }\n');
-      }
-    });
-    s.on('error', () => {});
-  });
-  const carabinerUp = await new Promise((r) => {
-    carabiner.once('error', () => r(false));
-    carabiner.listen(17000, '127.0.0.1', () => r(true));
-  });
+  // Another app in the Link session: says each tempo it sees.
+  const linkTempos = [];
+  let member = null;
   const udp = dgram.createSocket('udp4');
   let beatTimer = 0;
   try {
@@ -83,20 +64,20 @@ async function test() {
     beatTimer = 0;
     console.log('pro dj link ok');
 
-    // 2. Ableton Link through Carabiner: follow its tempo, send ours back.
-    if (carabinerUp) {
-      await p.selectOption('#setting-tempo-source', 'link');
-      await p.waitForFunction(() => document.getElementById('tempo-bpm').textContent.includes('133'), null, { timeout: 10000 });
-      await p.locator('#settings-bridge-status .cx-status', { hasText: 'Ableton Link: 2 other apps' }).waitFor({ timeout: 8000 });
-      await p.fill('#setting-tempo-bpm', '140');
-      await p.press('#setting-tempo-bpm', 'Tab');
-      await p.waitForFunction(() => document.getElementById('tempo-bpm').textContent.includes('140'), null, { timeout: 5000 });
-      for (let i = 0; i < 40 && !linkCommands.some((c) => c.startsWith('bpm 140')); i++) await p.waitForTimeout(100);
-      assert.ok(linkCommands.some((c) => c.startsWith('bpm 140')), 'tempo change reaches Link');
-      await p.waitForTimeout(800);
-      assert.equal(Math.round(await bpm()), 140, 'Link keeps the tempo we set');
-      console.log('ableton link ok');
-    } else console.log('ableton link skipped: port 17000 busy');
+    // 2. Ableton Link: follow its tempo, send ours back.
+    member = spawn(process.platform === 'win32' ? 'python' : 'python3', [path.join(__dirname, 'fixtures/link_member.py')], { stdio: ['ignore', 'pipe', 'inherit'] });
+    member.stdout.on('data', (d) => linkTempos.push(...String(d).match(/[\d.]+/g)));
+    await p.selectOption('#setting-tempo-source', 'link');
+    await p.waitForFunction(() => document.getElementById('tempo-bpm').textContent.includes('133'), null, { timeout: 10000 });
+    await p.locator('#settings-bridge-status .cx-status', { hasText: 'Ableton Link: 1 other app' }).waitFor({ timeout: 8000 });
+    await p.fill('#setting-tempo-bpm', '140');
+    await p.press('#setting-tempo-bpm', 'Tab');
+    await p.waitForFunction(() => document.getElementById('tempo-bpm').textContent.includes('140'), null, { timeout: 5000 });
+    for (let i = 0; i < 40 && Number(linkTempos.at(-1)) !== 140; i++) await p.waitForTimeout(100);
+    assert.equal(Number(linkTempos.at(-1)), 140, 'the tempo change reaches Link');
+    await p.waitForTimeout(800);
+    assert.equal(Math.round(await bpm()), 140, 'Link keeps the tempo we set');
+    console.log('ableton link ok');
     await p.selectOption('#setting-tempo-source', 'tap');
 
     // 3. NDI: frames reach the launcher; without NDI Tools the panel says what to install.
@@ -178,7 +159,7 @@ async function test() {
   } finally {
     if (beatTimer) clearInterval(beatTimer);
     udp.close();
-    carabiner.close();
+    member?.kill();
     await browser.close();
   }
 }
