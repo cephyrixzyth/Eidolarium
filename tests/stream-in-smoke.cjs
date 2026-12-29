@@ -1,5 +1,5 @@
 // A network camera entered in the settings: tested there, chosen on a Media layer, and its
-// picture reaches the page. Needs ffmpeg; without it the page must say so.
+// picture reaches the page without ffmpeg.
 // Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -49,11 +49,9 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await address.fill(base + 'video');
     await address.press('Tab');
     await test.click();
-    await say.filter({ hasText: /A picture arrives|need ffmpeg/ }).waitFor();
-    if (/ffmpeg/.test(await say.textContent())) {
-      console.log('PASS network cameras: this computer has no ffmpeg, and the page says so');
-      return;
-    }
+    const frame = p.waitForResponse((r) => r.url().includes('/api/stream-in/frame') && r.status() === 200);
+    await say.filter({ hasText: 'A picture arrives' }).waitFor();
+    assert.equal((await frame).headers()['x-frame-format'], 'JPEG', 'as the camera sent it');
     const colour = await p.evaluate(async () => {
       const v = document.querySelector('.stream-view');
       const c = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }),

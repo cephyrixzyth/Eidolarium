@@ -114,7 +114,7 @@ OMT (Open Media Transport) is an open way to send video over a network, made for
 
 ## Bringing network cameras and streams in
 
-A security camera, a camera with its own network plug, an encoder, or a stream on the internet can be live video too. Eidolarium opens RTSP, SRT, RTMP, HLS (`.m3u8`), motion JPEG and MPEG-TS over UDP. This needs ffmpeg on the computer that runs the launcher (Windows: `winget install ffmpeg`).
+A security camera, a camera with its own network plug, an encoder, or a stream on the internet can be live video too. Eidolarium opens RTSP, SRT, RTMP, HLS (`.m3u8`), motion JPEG and MPEG-TS over UDP. RTSP cameras with H.264, H.265 or motion JPEG, and motion JPEG over HTTP, need nothing else. The other kinds need ffmpeg on the computer that runs the launcher (Windows: `winget install ffmpeg`), and so do cameras whose format the browser cannot decode: Chrome and Edge decode H.264, and H.265 on most graphics chips. A page opened over plain HTTP from another computer decodes motion JPEG only.
 
 1. In *Settings › Network cameras and streams*, press **Add a camera or stream**. Type a name and the address, such as `rtsp://name:password@192.168.1.20/stream1`. The path is in the camera's manual.
 2. Press **Test** to see the picture.

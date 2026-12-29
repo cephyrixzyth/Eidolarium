@@ -1,6 +1,7 @@
 // Network cameras and streams through the launcher (stream_in.py). Picker values are
 // "stream:<name>"; the name stands for an address kept on this computer only, because
 // addresses of cameras often hold a password. Pictures arrive like NDI video.
+import { createCameraReader } from './camera-decode.js';
 import { drawsYuv, openFrameStream } from './ndi-input.js';
 
 export const STREAMS_KEY = 'eidolarium.network-cameras.v1';
@@ -48,14 +49,15 @@ export async function openNetworkStream(choice, { streams = savedStreams(), fetc
     found = streams.find((s) => s.name === name);
   if (!found) throw new Error('There is no network camera called ' + name + ' on this computer. Add it in Settings, Network cameras and streams.');
   let id = await open(found.address, fetcher);
-  const yuv = drawsYuv(doc) ? '&yuv=1' : '';
+  const yuv = drawsYuv(doc) ? '&yuv=1' : '',
+    reader = await createCameraReader();
   // A launcher that was restarted does not know the name any more.
   const again = async (url, options) => {
     const r = await fetcher(url, options);
     if (r.status === 404) id = await open(found.address, fetcher);
     return r;
   };
-  return openFrameStream((after) => '/api/stream-in/frame?source=' + id + '&after=' + Math.max(0, after | 0) + yuv, name, { fetcher: again, doc, firstFrame: 15000 });
+  return openFrameStream((after) => '/api/stream-in/frame?source=' + id + '&after=' + reader.after(after) + yuv + reader.query(), name, { fetcher: again, doc, decode: reader.decode, onEnd: reader.close, firstFrame: 15000 });
 }
 
 // ── The list in the settings ──

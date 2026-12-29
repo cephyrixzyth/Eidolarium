@@ -92,7 +92,7 @@ export function openNdiStream(name, options) {
 // the given sequence number. Shared by NDI, Spout, Syphon and depth sensor input.
 // No new frame for this long marks a frame-stream input as stalled.
 export const STALL_MS = 1000;
-export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document, decode = readFrame, firstFrame = FIRST_FRAME_MS } = {}) {
+export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document, decode = readFrame, firstFrame = FIRST_FRAME_MS, onEnd = () => {} } = {}) {
   const canvas = doc.createElement('canvas');
   canvas.width = 16;
   canvas.height = 9;
@@ -107,12 +107,20 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
     error = res.headers.get('X-Video-Error') || '';
     if (launcherRestarted(res, seq)) seq = 0;
     const frame = await decode(res);
-    if (!frame || ended()) return false;
+    if (frame?.waiting) seq = frame.seq; // Taken, but the decoder needs more for a picture.
+    if (!frame || frame.waiting || ended()) {
+      frame?.picture?.close();
+      return false;
+    }
     if (canvas.width !== frame.width || canvas.height !== frame.height) {
       canvas.width = frame.width;
       canvas.height = frame.height;
     }
-    if (frame.yuv) {
+    // Network cameras hand over a decoded picture (camera-decode.js).
+    if (frame.picture) {
+      ctx.drawImage(frame.picture, 0, 0, frame.width, frame.height);
+      frame.picture.close();
+    } else if (frame.yuv) {
       const picture = yuvFrame(frame.pixels, frame.width, frame.height);
       ctx.drawImage(picture, 0, 0);
       picture.close();
@@ -129,6 +137,7 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
     }
   } catch (e) {
     track.stop();
+    onEnd();
     throw e;
   }
   (async () => {
@@ -157,6 +166,7 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
       }
       if (misses > 2) await new Promise((r) => setTimeout(r, Math.min(1000, misses * 50)));
     }
+    onEnd();
   })();
   return stream;
 }
