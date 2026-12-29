@@ -612,6 +612,11 @@ html:has(.eidolarium-output),
   color: var(--warn, #f2c94c);
 }
 
+/* The marks for a photo of the screens stay uncovered. */
+.mp-marks #output-help {
+  display: none;
+}
+
 /* Camera auto-calibration */
 .mp-autocal {
   margin-top: 0.6rem;

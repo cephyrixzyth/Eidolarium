@@ -9,7 +9,10 @@ import {
   releaseSurface,
   fillPattern,
   snapPoint,
+  SCREEN_MARK,
 } from './projection-advanced.js';
+import { screenMarks } from './screen-photo.js';
+import { mountScreenPhoto } from './screen-photo-ui.js';
 import { blackLift, blendAlpha, neutralBlend, placedCorners, quarterTurn } from './output-depth.js';
 import { FULL_CROP } from './cue-outputs.js';
 import { drawWithGl } from './output-gl.js';
@@ -22,6 +25,7 @@ import { mountOutputTools, mountSourceView, save } from './output-tools.js';
 import { mountAutoCalibration } from './auto-calibrate.js';
 import { createClipboard, pickWarp, validWarp } from './clipboard.js';
 import { cleanWall } from './led-wall.js';
+import { cleanSurface } from './surfaces.js';
 import { mountLedWall } from './led-wall-ui.js';
 import { mappingTargets, movedPoint, tracedSurface } from './mapping-points.js';
 const clipboard = createClipboard();
@@ -357,6 +361,8 @@ function paint(target, frame, config, width, height, dpr, blackout, grid = false
   let sourceW = frame?.videoWidth ?? frame?.width,
     sourceH = frame?.videoHeight ?? frame?.height;
   if (!width || !height || !sourceW || !sourceH) return;
+  const mark = grid && SCREEN_MARK.exec(config.pattern);
+  if (mark) return paintRaw(target, screenMarks(Number(mark[1]), Math.round(width), Math.round(height)), width, height, dpr);
   if (grid) {
     frame = patternFrame(sourceW, sourceH, config.pattern);
     sourceW = frame.width;
@@ -606,6 +612,8 @@ export function createProjection({
   // Output showing the plain test grid, unwarped to its full light, while its
   // corners are marked on the real wall from a headset. Never saved.
   let raster = null;
+  // Every output showing its marks while a photo of the screens is taken. Never saved.
+  let marks = false;
   const rasterOutput = () => ({ ...extras(), crop: [0, 0, 1, 1], corners: fullQuad(), feather: { left: 0, right: 0, top: 0, bottom: 0 } });
   let conf = layoutConfig(),
     selectedCorner = 0,
@@ -827,6 +835,27 @@ export function createProjection({
     },
     onStatus,
   });
+  const screenPhoto = mountScreenPhoto(root.querySelector('.mp-advanced'), {
+    count: () => conf.outputs.length,
+    picture: getFrame,
+    show(on) {
+      marks = on;
+      renderFrame();
+    },
+    apply(parts) {
+      const next = clone(conf);
+      for (const { n, crop, view } of parts) {
+        const o = next.outputs[n];
+        for (const key of ['surfaces', 'surfaceGroups', 'surfacesOver', 'model', 'mesh', 'meshSize', 'meshBypassed']) delete o[key];
+        Object.assign(o, { crop, corners: fullQuad(), feather: { left: 0, right: 0, top: 0, bottom: 0 }, rotate: 0 });
+        if (view) o.surfaces = [cleanSurface({ name: 'Screen', corners: fullQuad(), fit: 'cover', view })];
+      }
+      next.grid = false;
+      restore(next);
+      changed();
+    },
+    onStatus,
+  });
   function syncCorners() {
     advanced.draw();
     surfaces.draw();
@@ -1032,6 +1061,7 @@ export function createProjection({
   // What a network receiver should show now.
   function sending() {
     const map = serialize();
+    if (marks) return { ...map, grid: true, outputs: map.outputs.map((_, i) => ({ ...rasterOutput(), pattern: 'screen:' + i })) };
     if (raster !== null && map.outputs[raster]) {
       map.outputs[raster] = rasterOutput();
       map.grid = true;
@@ -1306,6 +1336,7 @@ export function createProjection({
         continue;
       }
       if (entry.target?.canvas !== canvas) entry.target = surface(canvas);
+      entry.win.document.body.classList.toggle('mp-marks', marks);
       // Heartbeat for the output window's stall notice.
       entry.win.eidolariumFrameAt = Date.now();
       const w = entry.win.innerWidth,
@@ -1317,12 +1348,12 @@ export function createProjection({
       }
       paint(
         entry.target,
-        ...(raster === index ? [frame, rasterOutput()] : pictureFor(index)),
+        ...(marks ? [frame, { ...rasterOutput(), pattern: 'screen:' + index }] : raster === index ? [frame, rasterOutput()] : pictureFor(index)),
         w,
         h,
         entry.win.devicePixelRatio || 1,
-        black && raster !== index,
-        conf.grid || raster === index,
+        black && raster !== index && !marks,
+        conf.grid || marks || raster === index,
         true,
         scene,
       );
@@ -1349,6 +1380,7 @@ export function createProjection({
   }
   const dispose = () => {
     disposed = true;
+    screenPhoto.dispose();
     closeExtra(0);
     advanced.dispose();
     tools.dispose();
