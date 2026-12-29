@@ -60,6 +60,7 @@ export function createWorkshop({
   sample,
   notify,
   updateLive = () => false,
+  breeding,
 }) {
   host.innerHTML = `
  <div class="ws-toolbar"><label class="ws-name">Composition<input data-w="name" maxlength="96" value="Untitled composition"></label>
@@ -73,7 +74,7 @@ export function createWorkshop({
  <section class="panel ws-inspector"><div class="ws-inspect-head"><div><small data-w="family"></small><h2 data-w="title"></h2></div>
  <div class="ws-tabs" aria-label="Layer controls"><button data-tab="engine">Engine</button><button data-tab="surface">Compositing</button><button data-tab="motion">Animation</button></div></div>
  <div data-w="engine-body" class="ws-body"></div><div data-w="surface-body" class="ws-body" hidden></div><div data-w="motion-body" class="ws-body" hidden></div></section></div>
- <div class="ws-footer"><a class="ws-manual" href="manual.html" target="_blank" rel="noopener">Artist manual ↗</a><button class="secondary" data-w="current">Edit live scene</button><button class="secondary" data-w="snapshot">Snapshot preview</button><button class="secondary" data-w="still">Render PNG</button><button class="secondary" data-w="cancel-still" hidden>Cancel still</button>
+ <div class="ws-footer"><a class="ws-manual" href="manual.html" target="_blank" rel="noopener">Artist manual ↗</a><button class="secondary" data-w="current">Edit live scene</button><button class="secondary" data-w="breed" title="Nine variations of this composition: pick the best, and get nine of it">Breed…</button><button class="secondary" data-w="snapshot">Snapshot preview</button><button class="secondary" data-w="still">Render PNG</button><button class="secondary" data-w="cancel-still" hidden>Cancel still</button>
  <label>Still long edge<select data-w="size"><option value="1280">1280 px</option><option value="1920" selected>1920 px</option><option value="3840">3840 px</option></select></label>
  <label>Still quality<select data-w="fine"><option value="1">Standard</option><option value="2">Smooth (drawn at twice the size)</option><option value="16">Smooth, 16-bit PNG for grading</option><option value="exr">Smooth, EXR for compositing</option></select></label></div>
  <div data-w="render-queue"></div><aside data-w="floating" class="ws-floating" hidden><header>Draft preview<button data-w="hide-float" class="icon-button" aria-label="Hide floating preview">×</button></header><canvas width="320" height="180"></canvas></aside>
@@ -170,7 +171,7 @@ export function createWorkshop({
   }
   function syncButtons() {
     const valid = ready && validRevision === revision;
-    for (const key of ['save', 'take', 'snapshot', 'export']) q(key).disabled = !valid;
+    for (const key of ['save', 'take', 'snapshot', 'export', 'breed']) q(key).disabled = !valid;
     q('still').disabled = !valid || renderingStill;
     q('undo').disabled = !history.length;
     q('redo').disabled = !future.length;
@@ -971,6 +972,17 @@ export function createWorkshop({
     } catch (e) {
       state(e.message);
     }
+  };
+  q('breed').onclick = async () => {
+    if (!ready) return state('Wait for a valid preview.');
+    playing = false;
+    q('play').textContent = 'Play';
+    const { openBreeder } = await import('./breed-ui.js');
+    openBreeder({ name: draft.name, model: prepared.model }, breeding((name, model) => {
+      remember();
+      pane = 'engine';
+      return apply({ name: name.slice(0, 96), origin: null, model });
+    }));
   };
   q('play').onclick = () => {
     playing = !playing;

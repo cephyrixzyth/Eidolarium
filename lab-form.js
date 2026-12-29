@@ -2,7 +2,9 @@
 export const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 export const copy = (value) => structuredClone(value);
 
+let watcher = null;
 export function validateOptions(value, defaults, numbers, choices, booleans = []) {
+  watcher?.({ limits: numbers, choices, booleans });
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Expected engine settings.');
   const out = { ...defaults };
@@ -21,6 +23,23 @@ export function validateOptions(value, defaults, numbers, choices, booleans = []
     if (typeof out[key] !== 'boolean') throw new Error('Invalid ' + key + ' switch.');
   }
   return out;
+}
+// What an engine's settings may be, learned while its own check runs.
+export function describeOptions(validate, settings) {
+  let found = { limits: {}, choices: {}, booleans: [] },
+    first = true;
+  watcher = (what) => {
+    if (first) found = what;
+    first = false;
+  };
+  try {
+    validate(structuredClone(settings));
+  } catch {
+    /* What was seen so far still holds. */
+  } finally {
+    watcher = null;
+  }
+  return found;
 }
 export function validStops(value) {
   if (!Array.isArray(value) || value.length < 2 || value.length > 8)

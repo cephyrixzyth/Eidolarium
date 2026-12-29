@@ -2951,6 +2951,80 @@ textarea {
   }
 }
 
+/* Breed looks (breed-ui.js) */
+.breed-window {
+  width: min(1040px, 96vw);
+}
+.breed-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 10px;
+}
+.breed-parent {
+  display: grid;
+  gap: 4px;
+  width: 220px;
+  font-size: 13px;
+}
+.breed-window canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.breed-set {
+  display: grid;
+  flex: 1 1 320px;
+  align-content: start;
+  gap: 10px;
+}
+.breed-set > label {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.breed-set fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.breed-set fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.breed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.breed-child {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.breed-child:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+@media (max-width: 640px) {
+  .breed-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* A cue's single outputs */
 .cue-opt:has(> .cue-outputs) {
   grid-column: 1 / -1;

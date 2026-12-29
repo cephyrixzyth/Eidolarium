@@ -15,6 +15,17 @@ A composition contains up to twelve layers. Each has its own visual engine, sett
 
 Choose an engine next to **Add layer** and click **New** to start with that engine. **Add layer** adds it over the current stack using Screen by default. Choose Normal for opaque imagery or an ISF filter that fully replaces the image below it. Each engine supplies a different editor and set of numeric animation targets. The layer's rotation, position, size and opacity can be animated across engines. Guide travel and stamp size become visible in the image when the guide is enabled in Compositing.
 
+## Breed looks
+
+Press **Breed…** in the workshop, or **Breed looks** on the Live stage for the scene on screen. You get nine children of the look.
+
+- Point at a child to see it move. Click it to get nine children of that one; **Back** returns to the family before.
+- **How different** sets how far the children stray. Untick **Colours**, **Shape and movement**, **Kinds and styles** or **Layers** to keep that part as it is.
+- **Mix with it** makes the next nine from two parents: this child and the parent. **Mix with** takes another scene of the show as the second parent.
+- **Keep** puts a child among your scenes, **Take live** shows it at once, **Edit** opens it in the workshop.
+
+Pictures, words, camera places and hand controls are never changed. The built-in scenes have no settings to vary. In MilkDrop presets only the starting numbers and the colours change, not the code; mixing two takes whole parts from each.
+
 ## Reuse a layer as a template
 
 On a layer's **Compositing** tab, **Save as template** keeps that layer: its engine settings, blend, opacity, placement and animation. It then appears under **Visual engine** as *Your layer templates*; choose it and press **Add layer** to put a copy into any composition, or **New** to start one from it. **Forget template** removes the selected template. Templates are kept in this browser on this computer, up to 40, and a layer with a large embedded picture (over about 400 KB) is refused: export the artwork instead.

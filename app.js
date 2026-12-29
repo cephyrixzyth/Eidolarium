@@ -3991,6 +3991,7 @@ function mountLibraryWindow(openText, room) {
     notify,
   });
   $('library-open').onclick = () => libraryWindow.open();
+  $('breed-open').onclick = breedScene;
 }
 async function openItemLink() {
   const link = location.hash;
@@ -4407,6 +4408,29 @@ async function openLookLink() {
     const doc = await readLook(link);
     if (!(await askToAdd(doc))) return;
     await loadPreset(new File([JSON.stringify(doc)], 'look.eidolart'), showRevision);
+  } catch (e) {
+    notify(e.message);
+  }
+}
+// What the window "Breed looks" needs of the studio (breed-ui.js).
+const breeding = (edit) => ({
+  async keep(name, model, live) {
+    const rev = showRevision,
+      entry = await imported({ kind: 'artwork', id: 'user-' + studioId(), name: name.slice(0, 96), source: JSON.stringify(model) });
+    if (rev === showRevision) commitAsset(entry, { live });
+  },
+  edit,
+  partners: () => state.assets.filter((s) => s.kind !== 'library').map((s) => ({ name: s.name, model: () => sceneToArtwork(s) })),
+  notify,
+});
+async function breedScene() {
+  const scene = sceneById(state.scene);
+  if (!scene) return;
+  try {
+    const model = await sceneToArtwork(scene);
+    if (model.layers.every((l) => l.engine === 'library')) return notify('The built-in scenes have no settings to vary. Choose a preset or one of your own looks.');
+    const { openBreeder } = await import('./breed-ui.js');
+    openBreeder({ name: scene.name, model }, breeding(null));
   } catch (e) {
     notify(e.message);
   }
@@ -5321,6 +5345,7 @@ async function start() {
     sample: (t) => signal.sample(t),
     notify,
     // A Workshop edit of the scene on air, drawn from the next frame on without a restart.
+    breeding,
     updateLive(entry) {
       if (state.scene !== entry.id || !mixer.active?.update) return false;
       mixer.active.update(entry);
