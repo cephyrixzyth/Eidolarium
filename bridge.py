@@ -44,13 +44,14 @@ from video_out import VideoOut, MAX_WIDTH, MAX_HEIGHT
 from video_in import NdiInput
 from depth_in import DepthInput
 from share_in import share_inputs
-from now_playing import NowPlaying
+from now_playing import Covers, NowPlaying
 from desktop_audio import DesktopAudio
 from desk_input import DeskInput
 from live_data import LiveData
 from timecode_out import TimecodeOut
 from light_devices import WLED_SOUND, Hue, OpenRgb, wled_sound_packet
 from hue_stream import AREA, HueStream
+import room_lights
 import legacy
 import laser
 import power
@@ -72,6 +73,7 @@ from web_page import PageError, WebPages
 from media_search import MediaSearch
 from accounts import AccountError, device_name
 from backups import MAX_RIG
+from guests import Guests, Refused
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
@@ -152,6 +154,8 @@ def clean_command(cmd):
         index, on, field, value = cmd.get("index"), cmd.get("on"), cmd.get("field"), cmd.get("value")
         if type(index) is not int or not 0 <= index < 24:
             return None
+        if cmd.get("hit") is True:
+            return {"type": "overlay", "index": index, "hit": True}
         if field in ("homeScore", "awayScore") and number(value) and 0 <= value <= 999:
             return {"type": "overlay", "index": index, "field": field, "value": int(value)}
         if field in ("text", "title", "subtitle", "home", "away") and isinstance(value, str) and len(value) <= 400:
@@ -175,6 +179,9 @@ def clean_command(cmd):
         if any(v is not None and (not isinstance(v, str) or len(v) > 300) for v in fields.values()):
             return None
         fields = {k: (v or "").strip() for k, v in fields.items()}
+        cover = cmd.get("cover")
+        if isinstance(cover, str) and re.fullmatch(r"[0-9a-f]{16}", cover):
+            fields["cover"] = cover
         return dict(fields, type="track") if fields["title"] or fields["artist"] else None
     if kind == "tempo" and number(cmd.get("bpm")) and 20 <= cmd["bpm"] <= 300:
         return {"type": "tempo", "bpm": float(cmd["bpm"])}
@@ -190,6 +197,10 @@ def clean_command(cmd):
         if column is not None:
             return {"type": "clip", "column": column} if index(column, MAX_CLIP_SLOTS) else None
         if index(layer, MAX_CLIP_LAYERS) and index(slot, MAX_CLIP_SLOTS) and not (layer is None and slot is not None):
+            # A piece of a clip that is cut into pads (video-kit.js).
+            piece = cmd.get("piece")
+            if piece is not None:
+                return {"type": "clip", "layer": layer, "slot": slot, "piece": piece} if slot is not None and index(piece, MAX_CLIP_PIECES) else None
             return {"type": "clip", "layer": layer, "slot": slot}
         return None
     if kind == "sensor" and isinstance(cmd.get("values"), dict):
@@ -464,6 +475,9 @@ def osc_to_command(address, args):
         index = int(parts[1]) - 1
         if len(parts) == 2:
             return clean_command({"type": "overlay", "index": index, "on": first > 0.5}) if isinstance(first, (int, float)) else None
+        if parts[2] == "hit":
+            # A button sends 1 when pressed and 0 when let go.
+            return clean_command({"type": "overlay", "index": index, "hit": True}) if first is None or num is not None and first > 0.5 else None
         return clean_command({"type": "overlay", "index": index, "field": parts[2], "value": first})
     if len(parts) == 1 and parts[0] == "text" and isinstance(first, str):
         return clean_command({"type": "text", "text": first})
@@ -472,7 +486,7 @@ def osc_to_command(address, args):
         return clean_command(dict(zip(("title", "artist", "album"), args[:3]), type="track"))
     # Clip layers: /eidolarium/clip/2/5 plays layer 2 slot 5 (again stops it),
     # /eidolarium/clip/2/stop stops layer 2, /eidolarium/clip/stop stops every layer,
-    # /eidolarium/clip/column/3 launches column 3.
+    # /eidolarium/clip/column/3 launches column 3, /eidolarium/clip/2/5/piece/4 plays a piece.
     if parts[:1] == ["clip"] and pressed:
         if len(parts) == 2 and parts[1] == "stop":
             return clean_command({"type": "clip", "layer": None, "slot": None})
@@ -484,6 +498,8 @@ def osc_to_command(address, args):
                 return clean_command({"type": "clip", "layer": layer, "slot": None})
             if parts[2].isdigit():
                 return clean_command({"type": "clip", "layer": layer, "slot": int(parts[2]) - 1})
+        if len(parts) == 5 and parts[3] == "piece" and parts[1].isdigit() and parts[2].isdigit() and parts[4].isdigit():
+            return clean_command({"type": "clip", "layer": int(parts[1]) - 1, "slot": int(parts[2]) - 1, "piece": int(parts[4]) - 1})
         return None
     # Tempo from DJ software, beat-link-trigger, Mixxx or a DAW: /eidolarium/bpm 128,
     # /eidolarium/beat (a downbeat) or /eidolarium/beat 3 (beat 3 of the bar, counting from 1).
@@ -539,6 +555,7 @@ def state_messages(state, previous):
 
 # The largest clip grid (clip-layers.js MAX_CLIP_LAYERS / MAX_CLIP_SLOTS).
 MAX_CLIP_LAYERS = 32
+MAX_CLIP_PIECES = 64
 MAX_TRACED = 64  # corners of a surface traced from a headset, as in xr-map-board.js
 MAX_CLIP_SLOTS = 32
 AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
@@ -777,7 +794,7 @@ class Hub:
         self.osc = {"enabled": False, "port": 9000, "outHost": "", "outPort": 9001, "error": ""}
         self.osc_allow, self.osc_allowed, self.osc_wrong = "", [], ""  # "Take OSC only from", as typed and as networks.
         self.remote = {"enabled": False, "port": 4864, "secure": False, "error": "", "addresses": []}
-        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "hueClientKey": "", "hueArea": "", "error": "", "frames": 0}
+        self.dmx = {"protocol": "artnet", "host": "", "adapter": "", "priority": 100, "sync": False, "merge": "off", "hueKey": "", "hueClientKey": "", "hueArea": "", "nanoleafKeys": "", "goveeParts": 1, "error": "", "frames": 0}
         self.dmx_lock = threading.Lock()
         # Art-Net timecode from desks on the network, passed on to the studio.
         self.timecode_in = {"enabled": False, "error": "", "last": ""}
@@ -790,10 +807,13 @@ class Hub:
                               osc_parse, self.own_socket, SACN_CID.hex())
         # MQTT topics and OSC addresses the show watches.
         self.live_data = LiveData(self.desk_changed)
+        # Votes, photos, messages and song wishes from the audience.
+        self.guests = Guests(legacy.data_folder() / "guests", lan_addresses)
         self.wled_count = 0
         self.open_rgb = OpenRgb()
         self.hue = Hue()
         self.hue_stream = HueStream()
+        self.room_lights = room_lights.RoomLights()
         self.laser = laser.LaserOut()
         self.power = power.Power()
         self.citp = citp.Citp(self.ask_page, lambda: self.preview)
@@ -818,6 +838,7 @@ class Hub:
         self.closed = False
         self.tempo = None
         self.tempo_version = 0
+        self.told_track = None
         self.tempo_sync = TempoSync(self.set_tempo_report)
         self.video = VideoOut()
         self.stream_out = stream_out.StreamOut()
@@ -832,13 +853,22 @@ class Hub:
         self.ai_video = AiVideo()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
-        self.now_playing = NowPlaying()
+        self.covers = Covers()
+        self.now_playing = NowPlaying(covers=self.covers)
 
     def set_tempo_report(self, report):
         with self.cond:
             self.tempo = report
             self.tempo_version += 1
             self.cond.notify_all()
+        # What the followed player plays goes to Now playing, once for each track.
+        track = report.get("track") or {}
+        name = (track.get("title") or "", track.get("artist") or "")
+        if name[0] and name != self.told_track:
+            self.told_track = name
+            picture = track.get("picture")
+            self.push({"type": "track", "title": name[0], "artist": name[1], "album": track.get("album") or "",
+                       "cover": self.covers.put(picture) if picture else ""}, report["source"])
 
     @property
     def leader(self):
@@ -1155,6 +1185,7 @@ class Hub:
                 self.remote["port"] = port
                 self.remote["enabled"] = enabled
                 self.restart_remote()
+        self.guests.configure(cfg.get("guests"), self.studio_port)
         dmx = cfg.get("dmx")
         if isinstance(dmx, dict):
             host = dmx.get("host") or ""
@@ -1164,7 +1195,7 @@ class Hub:
             except ValueError:
                 adapter = ""
             with self.dmx_lock:
-                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp", "openrgb", "hue", "hue-area") else "artnet",
+                self.dmx.update(protocol=dmx.get("protocol") if dmx.get("protocol") in ("sacn", "ddp", "openrgb", "hue", "hue-area", *room_lights.KINDS) else "artnet",
                                 host=host if host == "" or valid_host(host) else "", adapter=adapter)
                 self.dmx_release = dmx.get("release") is not False
                 priority = dmx.get("priority")
@@ -1176,14 +1207,18 @@ class Hub:
                 key, area = dmx.get("hueClientKey"), dmx.get("hueArea")
                 self.dmx["hueClientKey"] = key if isinstance(key, str) and re.fullmatch(r"[0-9A-Fa-f]{32}", key) else ""
                 self.dmx["hueArea"] = area if isinstance(area, str) and AREA.fullmatch(area) else ""
+                keys, parts = dmx.get("nanoleafKeys"), dmx.get("goveeParts")
+                self.dmx["nanoleafKeys"] = keys if isinstance(keys, str) and len(keys) <= 8000 else ""
+                self.dmx["goveeParts"] = parts if isinstance(parts, int) and 1 <= parts <= room_lights.GOVEE_MAX_PARTS else 1
                 if self.dmx["protocol"] != "openrgb":
                     self.open_rgb.close()
         sync = cfg.get("sync")
         if isinstance(sync, dict):
-            changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0)
+            changed = self.tempo_sync.configure(sync.get("mode"), sync.get("player") if isinstance(sync.get("player"), int) else 0, sync.get("titles") is True)
             if changed:
                 with self.cond:
                     self.tempo = None
+                    self.told_track = None
         video = cfg.get("video")
         if isinstance(video, dict):
             self.video.configure(video)
@@ -1359,6 +1394,11 @@ class Hub:
             self.dmx_sock, self.dmx_sock_for = sock, adapter
         return self.dmx_sock, ""
 
+    def room_target(self, host):
+        """Where to look for LIFX, Govee and Nanoleaf lamps, and what they need."""
+        adapter = self.dmx["adapter"]
+        return host, self.dmx["nanoleafKeys"], self.dmx["goveeParts"], [adapter] if adapter else [a for a in lan_addresses() if ":" not in a], adapter
+
     def send_dmx(self, universes):
         with self.dmx_lock:
             host, proto = self.dmx["host"], self.dmx["protocol"]
@@ -1368,11 +1408,13 @@ class Hub:
             sent, skipped, failures = [], set(), {}
             if self.dmx["merge"] != "off":
                 universes = [(u, self.desk.merge(u, data, self.dmx["merge"])) for u, data in universes]
-            if proto in ("openrgb", "hue", "hue-area"):
+            if proto in ("openrgb", "hue", "hue-area", *room_lights.KINDS):
                 if proto == "openrgb":
                     problem = self.open_rgb.send(host, universes)
                 elif proto == "hue":
                     problem = self.hue.send(host, self.dmx["hueKey"], universes)
+                elif proto in room_lights.KINDS:
+                    problem = self.room_lights.send(proto, *self.room_target(host), universes)
                 else:
                     problem = self.hue_stream.send(host, self.dmx["hueKey"], self.dmx["hueClientKey"], self.dmx["hueArea"], universes)
                 sent = [] if problem else [u for u, _ in universes]
@@ -1478,7 +1520,8 @@ class Hub:
             | {"received": self.osc_received, "recent": list(self.osc_log),
                "oscquery": self.oscquery.port if self.oscquery else None},
             "remote": dict(self.remote),
-            "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey")},
+            "guests": self.guests.info(),
+            "dmx": {k: v for k, v in self.dmx.items() if k not in ("hueKey", "hueClientKey", "nanoleafKeys")},
             "laser": self.laser.info(),
             "power": self.power.info(),
             "tally": {"error": self.tally.error},
@@ -1532,6 +1575,7 @@ class Hub:
         self.timecode_out.close()
         self.desk.close()
         self.live_data.close()
+        self.guests.close()
         self.remote["enabled"] = False
         self.restart_remote()
         self.release_dmx()  # goes out on out_sock when no adapter is chosen
@@ -1539,6 +1583,7 @@ class Hub:
         self.open_rgb.close()
         self.hue.close()
         self.hue_stream.close()
+        self.room_lights.close()
         if self.dmx_sock:
             self.dmx_sock.close()
             self.dmx_sock = None
@@ -1788,7 +1833,7 @@ class StudioApi:
             token = []
             def produce(cursor):
                 if cursor is None:
-                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0)
+                    cursor = (hub.seq, hub.tempo_version, None, hub.timecode_version, -1, 0, -1)
                 lead = hub.leader == token[0]
                 items = []
                 if lead != cursor[2]:
@@ -1810,7 +1855,11 @@ class StudioApi:
                     event = hub.live_data.event(cursor[5])
                     if event:
                         items.append(event)
-                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0)
+                hub.guests.tick()
+                guests = hub.guests.version
+                if lead and guests != cursor[6] and hub.guests.options["enabled"]:
+                    items.append({"kind": "guests", "state": hub.guests.state()})
+                return items, (hub.seq, hub.tempo_version, lead, hub.timecode_version, desk if lead else -1, data if lead else 0, guests if lead else -1)
             def opened():
                 token.append(hub.open_studio())
             def closed():
@@ -1827,9 +1876,26 @@ class StudioApi:
             send_json(self, hub.depth_in.info())
         elif method == "GET" and path == "/api/depth-in/frame":
             self.send_ndi_input(hub.depth_in)
+        elif method == "GET" and path.startswith("/api/guests/photo/"):
+            data = hub.guests.photo(path.rsplit("/", 1)[1])
+            if data is None:
+                send_json(self, {"error": "That photo is gone."}, 404)
+            else:
+                machine.send_bytes(self, data, "image/jpeg")
+        elif method == "POST" and path == "/api/guests":
+            try:
+                send_json(self, hub.guests.ask(read_json(self)))
+            except Refused as e:
+                send_json(self, {"error": str(e)}, e.status)
         elif method == "GET" and path == "/api/now-playing":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             send_json(self, hub.now_playing.get((query.get("app") or [""])[0]))
+        elif method == "GET" and path.startswith("/api/now-playing/cover/"):
+            found = hub.covers.get(path.rsplit("/", 1)[1])
+            if found is None:
+                send_json(self, {"error": "That cover is gone."}, 404)
+            else:
+                machine.send_bytes(self, found[1], found[0])
         elif method == "GET" and path == "/api/share-in/sources":
             send_json(self, {kind: receiver.info() for kind, receiver in hub.share_in.items()})
         elif method == "GET" and path == "/api/share-in/frame":
@@ -2008,6 +2074,23 @@ class StudioApi:
             data = read_json(self)
             host = data.get("host") if isinstance(data, dict) else None
             send_json(self, hub.hue.pair(host) if host and valid_host(host) else {"ok": False, "error": "Enter the Hue Bridge's address in Send to address first."})
+        elif method == "POST" and path == "/api/room-lights":
+            data = read_json(self)
+            data = data if isinstance(data, dict) else {}
+            kind, host = data.get("kind"), data.get("host") or ""
+            if kind not in room_lights.KINDS or host and not valid_host(host):
+                send_json(self, {"ok": False, "lamps": [], "error": "Choose LIFX, Govee or Nanoleaf as the protocol first."})
+            else:
+                send_json(self, hub.room_lights.find(kind, *hub.room_target(host)))
+        elif method == "POST" and path == "/api/nanoleaf-pair":
+            data = read_json(self)
+            host = data.get("host") if isinstance(data, dict) else None
+            if host and valid_host(host):
+                send_json(self, room_lights.pair_nanoleaf(host, hub.dmx["nanoleafKeys"]))
+            else:
+                found = room_lights.find_nanoleaf_hosts(hub.room_target("")[3])
+                send_json(self, room_lights.pair_nanoleaf(found[0], hub.dmx["nanoleafKeys"]) if len(found) == 1 else
+                          {"ok": False, "error": "Enter the address of the panels in Send to address first." + (" Found: %s." % ", ".join(found) if found else "")})
         elif method == "POST" and path == "/api/hue-areas":
             data = read_json(self)
             host = data.get("host") if isinstance(data, dict) else None

@@ -1,0 +1,282 @@
+// The page guests open on their phones (guests.py serves it): vote, cheer, and send
+// photos, messages and song wishes. It asks for news every few seconds.
+import { phoneColour, withHit } from './crowd-lights.js';
+const $ = (id) => document.getElementById(id);
+const KINDS = [['photo', 'photos', 'Photo', 'A few words with it'], ['message', 'messages', 'Message', 'Message'], ['song', 'songs', 'Song', 'Song and artist']];
+const LARGEST = 1600; // pixels of the longer side
+
+// A random number for this phone, so it has one vote. It says nothing about the person.
+const phone = (() => {
+  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  try {
+    const kept = localStorage.getItem('guest');
+    if (/^[0-9a-f]{32}$/.test(kept)) return kept;
+    const next = make();
+    localStorage.setItem('guest', next);
+    return next;
+  } catch {
+    return make();
+  }
+})();
+
+let state = {},
+  kind = '',
+  picture = '',
+  cheers = 0;
+
+async function ask(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Guest': phone }, body: JSON.stringify(body) } : { headers: { 'X-Guest': phone }, cache: 'no-store' });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'That did not work. Try again.');
+  return data;
+}
+
+function showVote(p) {
+  $('vote').hidden = !p;
+  if (!p) return;
+  $('question').textContent = p.question || 'Vote';
+  const total = p.counts?.reduce((a, b) => a + b, 0) || 0;
+  const rows = $('options');
+  if (rows.dataset.poll !== p.id) {
+    rows.dataset.poll = p.id;
+    $('vote-note').textContent = '';
+    rows.replaceChildren(
+      ...p.options.map((name, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'option';
+        const label = document.createElement('span'),
+          share = document.createElement('span');
+        label.textContent = name;
+        b.append(document.createElement('i'), label, share);
+        b.onclick = async () => {
+          try {
+            show(await ask('/api/vote', { poll: p.id, choice: i }));
+          } catch (e) {
+            $('vote-note').textContent = e.message;
+          }
+        };
+        return b;
+      }),
+    );
+  }
+  [...rows.children].forEach((b, i) => {
+    const part = total ? Math.round((p.counts[i] / total) * 100) : 0;
+    b.setAttribute('aria-pressed', String(p.mine === i));
+    b.disabled = !p.open;
+    b.firstChild.style.width = (p.counts ? part : 0) + '%';
+    b.lastChild.textContent = p.counts ? part + ' %' : '';
+  });
+  if (!p.open) $('vote-note').textContent = 'This vote is over.';
+  else if (p.mine !== null) $('vote-note').textContent = 'Thank you. You can still change your vote' + (p.left === null ? '.' : ' for ' + Math.ceil(p.left) + ' s.');
+  else if (p.left !== null) $('vote-note').textContent = Math.ceil(p.left) + ' s left.';
+}
+
+function choose(next) {
+  kind = next;
+  for (const b of $('kinds').children) b.setAttribute('aria-checked', String(b.dataset.kind === kind));
+  const [, , , label] = KINDS.find(([k]) => k === kind) || KINDS[1];
+  $('text-label').textContent = label;
+  $('photo-field').hidden = kind !== 'photo';
+  $('shown').hidden = kind !== 'photo' || !picture;
+}
+
+function show(next) {
+  state = next;
+  $('title').textContent = document.title = next.title || 'Join in';
+  showVote(next.poll);
+  $('cheer').hidden = !next.cheer;
+  const open = KINDS.filter(([, plural]) => next[plural]);
+  $('send').hidden = !open.length;
+  showGlow(next.lights);
+  $('nothing').hidden = !!(next.poll || next.cheer || next.lights || open.length);
+  const key = open.map(([k]) => k).join();
+  if ($('kinds').dataset.open !== key) {
+    $('kinds').dataset.open = key;
+    $('kinds').hidden = open.length < 2;
+    $('kinds').replaceChildren(
+      ...open.map(([k, , label]) => {
+        const b = document.createElement('button');
+        Object.assign(b, { type: 'button', textContent: label, onclick: () => choose(k) });
+        b.dataset.kind = k;
+        b.setAttribute('role', 'radio');
+        return b;
+      }),
+    );
+    if (open.length) choose(open.some(([k]) => k === kind) ? kind : open[0][0]);
+  }
+}
+
+// Made smaller here, which also leaves out where and when it was taken.
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, LARGEST / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+$('photo').onchange = async () => {
+  picture = '';
+  $('send-note').textContent = '';
+  try {
+    if ($('photo').files[0]) picture = await shrink($('photo').files[0]);
+  } catch {
+    $('send-note').textContent = 'That picture could not be read. Try another one.';
+  }
+  $('shown').hidden = !picture;
+  if (picture) $('shown').src = picture;
+};
+$('send').onsubmit = async (e) => {
+  e.preventDefault();
+  const note = $('send-note'),
+    button = $('send').querySelector('[type=submit]');
+  if (kind === 'photo' && !picture) return (note.textContent = 'Choose a photo first.');
+  if (kind !== 'photo' && !$('text').value.trim()) return (note.textContent = 'Write something first.');
+  button.disabled = true;
+  note.textContent = 'Sending…';
+  try {
+    show(await ask('/api/send', { kind, text: $('text').value, name: $('name').value, ...(kind === 'photo' && { photo: picture.split(',')[1] }) }));
+    note.textContent = 'Sent. Thank you!';
+    $('text').value = $('photo').value = picture = '';
+    $('shown').hidden = true;
+  } catch (err) {
+    note.textContent = err.message;
+  }
+  button.disabled = false;
+};
+$('cheer').onclick = () => {
+  cheers++;
+  navigator.vibrate?.(15);
+};
+setInterval(() => {
+  if (cheers) ask('/api/cheer', { n: cheers }).catch(() => {});
+  cheers = 0;
+}, 500);
+
+// ── The phone as a light ──
+// The launcher says what to show and since when; each phone works out its colour by
+// itself, so all of them change together however slow the network is.
+const own = parseInt(phone.slice(0, 8), 16) / 2 ** 32; // where a phone without a block stands
+let live = null,
+  ahead = 0, // the launcher's clock minus this phone's, in seconds
+  glowing = false,
+  asking = null,
+  awake = null;
+const clock = () => performance.now() / 1000;
+async function setClock() {
+  // The quickest answer of a few says the time best.
+  let best = Infinity;
+  for (let i = 0; i < 6 && glowing; i++) {
+    const from = clock();
+    try {
+      const { now } = await ask('/api/clock'),
+        took = clock() - from;
+      if (took < best) {
+        best = took;
+        ahead = now - (from + took / 2);
+      }
+    } catch {
+      /* One of the others will do. */
+    }
+  }
+}
+function showGlow(open) {
+  $('glow').hidden = !open;
+  if (open && !live) listen(false);
+}
+function blocks(names) {
+  const box = $('block'),
+    key = names.join('\n');
+  $('block-field').hidden = !names.length;
+  if (box.dataset.names === key) return;
+  box.dataset.names = key;
+  const was = box.value;
+  box.replaceChildren(...names.map((name) => new Option(name, name)));
+  if (names.includes(was)) box.value = was;
+}
+// One question without waiting, or again and again while the phone is a light.
+async function listen(wait) {
+  asking = new AbortController();
+  try {
+    const r = await fetch('/api/live?since=' + (wait && live ? live.version : ''), { headers: { 'X-Guest': phone }, cache: 'no-store', signal: asking.signal });
+    const next = await r.json();
+    if (!r.ok) throw new Error();
+    live = next;
+    blocks(live.show?.blocks || []);
+    if (wait && glowing) listen.next = setTimeout(listen, live.again * 1000, true);
+  } catch {
+    if (wait && glowing) listen.next = setTimeout(listen, 1500, true);
+  }
+}
+function glow() {
+  if (!glowing) return;
+  const show = live?.show,
+    now = clock() + ahead;
+  let colour = [0, 0, 0];
+  if (show) {
+    const at = show.blocks.indexOf($('block').value);
+    colour = phoneColour(show, { beats: live.beats + ((now - live.at) * live.bpm) / 60, bpm: live.bpm, perBar: show.perBar, place: at < 0 || show.blocks.length < 2 ? own : at / (show.blocks.length - 1), seed: own }).map((v) => v * show.level);
+  }
+  if (live?.hit) colour = withHit(colour, live.hit.colour, now - live.hit.at);
+  $('light').style.background = 'rgb(' + colour.map(Math.round).join() + ')';
+  requestAnimationFrame(glow);
+}
+// Browsers keep the screen on only for pages opened over https.
+const keepAwake = () => navigator.wakeLock?.request('screen').then((lock) => (awake = lock), () => {});
+$('glow-start').onclick = () => {
+  glowing = true;
+  $('light').hidden = false;
+  $('light').focus();
+  $('light-note').textContent = navigator.wakeLock ? 'Tap to stop' : 'Tap to stop. If your screen goes dark, wake it and it goes on.';
+  clearTimeout(glow.note);
+  glow.note = setTimeout(() => ($('light-note').textContent = ''), 5000);
+  document.documentElement.requestFullscreen?.().catch(() => {});
+  keepAwake();
+  setClock();
+  asking?.abort();
+  clearTimeout(listen.next);
+  listen(true);
+  glow();
+};
+$('light').onclick = () => {
+  glowing = false;
+  $('light').hidden = true;
+  asking?.abort();
+  awake?.release();
+  awake = null;
+  if (document.fullscreenElement) document.exitFullscreen();
+  $('glow-start').focus();
+};
+// Clocks drift apart, a little.
+setInterval(() => glowing && !document.hidden && setClock(), 60_000);
+
+async function news() {
+  // A phone in a pocket does not ask.
+  if (!document.hidden)
+    try {
+      show(await ask('/api/guest'));
+    } catch {
+      /* The next round tries again. */
+    }
+  setTimeout(news, glowing ? 12000 : state.poll?.open ? 2000 : 4000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  ask('/api/guest').then(show, () => {});
+  if (!glowing) return;
+  keepAwake();
+  setClock();
+});
+news();

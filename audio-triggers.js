@@ -13,6 +13,7 @@ export const TRIGGER_SOURCES = [
   ['hit', 'Any hit'],
   ['drop', 'Drop'],
   ['section', 'Section change'],
+  ['song', 'New song after a pause'],
   ['build', 'Build-up'],
   ['drums', 'Drums (estimate or stem)'],
   ['bassline', 'Bass line (estimate or stem)'],
@@ -20,7 +21,9 @@ export const TRIGGER_SOURCES = [
 ];
 export const TRIGGER_ACTIONS = [
   ['go', 'Next cue (Go)'],
+  ['look', 'New look, chosen like autopilot'],
   ['clip', 'Launch a clip'],
+  ['piece', 'Play a piece of a clip'],
   ['stop-clips', 'Stop all clips'],
 ];
 export const MAX_TRIGGERS = 16;
@@ -47,6 +50,7 @@ export function validateTriggers(data) {
           action: ok(TRIGGER_ACTIONS, t.action) ? t.action : d.action,
           layer: Math.round(num(t.layer, 0, 31, 0)),
           slot: Math.round(num(t.slot, 0, 31, 0)),
+          ...(t.action === 'piece' && { piece: Math.round(num(t.piece, 0, 63, 0)) }),
           on: t.on !== false,
         },
       ];
@@ -72,6 +76,35 @@ export function createTriggerWatch() {
       fired.push(t);
     });
     return fired;
+  };
+}
+
+/**
+ * Hears a new song: the music was there for a while, went quiet for a moment
+ * and starts again. Quiet is measured against the music itself, so the hum of a
+ * record player or a room does not hide the pause. Returns 1 for a short while.
+ */
+export function createSongWatch({ pause = 0.9, song = 20 } = {}) {
+  let loud = 0,
+    played = 0,
+    quietFrom = null,
+    before = null,
+    firedAt = -Infinity;
+  return function hear(level, now) {
+    const dt = before === null ? 0 : Math.min(0.25, Math.max(0, now - before));
+    before = now;
+    loud = Math.max(level, loud * Math.exp(-dt / 25));
+    const quiet = level < Math.max(0.012, loud * 0.08);
+    if (quiet) quietFrom ??= now;
+    else {
+      if (quietFrom !== null && now - quietFrom >= pause && played >= song) {
+        firedAt = now;
+        played = 0;
+      }
+      quietFrom = null;
+      played += dt;
+    }
+    return now - firedAt < 0.4 ? 1 : 0;
   };
 }
 
@@ -151,11 +184,11 @@ export function mountTriggers({ host, getTriggers, change, level }) {
     const action = sel(TRIGGER_ACTIONS, t.action, 'action', 'action');
     const slotNum = (key, label) => {
       const n = el('input');
-      Object.assign(n, { type: 'number', min: 1, max: 32, step: 1, value: t[key] + 1 });
+      Object.assign(n, { type: 'number', min: 1, max: key === 'piece' ? 64 : 32, step: 1, value: (t[key] ?? 0) + 1 });
       n.className = 'trigger-slot';
       n.title = label;
       n.setAttribute('aria-label', 'Trigger ' + (i + 1) + ' ' + label);
-      n.hidden = t.action !== 'clip';
+      n.hidden = t.action !== 'piece' && (key === 'piece' || t.action !== 'clip');
       n.onchange = () => save((x) => (x.list[i][key] = n.valueAsNumber - 1));
       return n;
     };
@@ -166,7 +199,7 @@ export function mountTriggers({ host, getTriggers, change, level }) {
     remove.onclick = () => save((x) => x.list.splice(i, 1));
     const holdLabel = el('span', 'cue-opt-unit');
     holdLabel.append(hold, ' s');
-    r.append(on, source, threshold, meter, holdLabel, action, slotNum('layer', 'layer'), slotNum('slot', 'slot'), remove);
+    r.append(on, source, threshold, meter, holdLabel, action, slotNum('layer', 'layer'), slotNum('slot', 'slot'), slotNum('piece', 'piece'), remove);
     return r;
   }
   function render() {

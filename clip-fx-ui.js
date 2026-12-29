@@ -1,4 +1,5 @@
 // The effects list in the clip inspector: one list for the clip, one for its layer.
+import { readCube } from './clip-fx-more.js';
 import { CLIP_FX, FX_BLENDS, FX_GROUPS, FX_MOVES, MAX_CLIP_FX, MAX_MASK_IMAGE, cleanClipFx } from './clip-fx.js';
 
 const el = (tag, cls, text) => {
@@ -27,6 +28,24 @@ async function maskData(file) {
     bitmap.close();
   }
   throw new Error('That picture is too large for a mask.');
+}
+
+// A colour table as the picture its effect reads: a .cube file, or such a picture itself.
+async function lutData(file) {
+  const c = el('canvas');
+  c.width = 1024;
+  c.height = 32;
+  const ctx = c.getContext('2d');
+  if (/\.cube$/i.test(file.name)) ctx.putImageData(new ImageData(readCube(await file.text()), 1024, 32), 0, 0);
+  else {
+    const bitmap = await createImageBitmap(file);
+    if (bitmap.width !== 1024 || bitmap.height !== 32) throw new Error('Choose a .cube file, or a picture of 1024 x 32 with 32 slices.');
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+  }
+  const url = c.toDataURL('image/png');
+  if (url.length > MAX_MASK_IMAGE) throw new Error('That colour table is too detailed to keep in the show.');
+  return url;
 }
 
 // id starts every control's id; onChange gets the whole new list.
@@ -92,6 +111,15 @@ export function fxList({ id, title, list = [], onChange, notify = () => {} }) {
         settings.append(control(p.label, n));
         continue;
       }
+      if (p.choices) {
+        const n = el('select');
+        n.id = at;
+        n.append(...p.choices.map(([v, label]) => new Option(label, v)));
+        n.value = fx[key] ?? p.value;
+        n.onchange = () => edit((l) => (l[i][key] = n.value));
+        settings.append(control(p.label, n));
+        continue;
+      }
       const move = fx.anim?.[key];
       const cell = el('span', 'clip-fx-setting');
       const toggleMove = el('button', 'text-button', move ? 'Hold' : 'Move');
@@ -132,18 +160,18 @@ export function fxList({ id, title, list = [], onChange, notify = () => {} }) {
       cell.append(toggleMove);
       settings.append(control(p.label, cell));
     }
-    if (kind.image) {
+    if (kind.image || kind.lut) {
       const pick = el('input');
-      Object.assign(pick, { type: 'file', accept: 'image/*', id: base + '-image' });
+      Object.assign(pick, { type: 'file', accept: kind.lut ? '.cube,.png' : 'image/*', id: base + '-image' });
       pick.onchange = async () => {
         try {
-          const image = await maskData(pick.files[0]);
+          const image = await (kind.lut ? lutData : maskData)(pick.files[0]);
           edit((l) => (l[i].image = image));
         } catch (e) {
-          notify('Picture mask: ' + e.message);
+          notify(kind.label + ': ' + e.message);
         }
       };
-      settings.append(control(fx.image ? 'Change picture' : 'Picture', pick));
+      settings.append(control(kind.lut ? (fx.image ? 'Change table' : 'Table (.cube)') : fx.image ? 'Change picture' : 'Picture', pick));
     }
     if (fx.type !== 'transform') {
       const mix = range({ min: 0, max: 1, step: 0.01, value: fx.mix ?? 1, id: base + '-mix' }, name + ' amount');

@@ -137,6 +137,11 @@
    "osc": "/eidolarium/action/textClear"
   },
   {
+   "id": "logoHit",
+   "label": "Throw the logo on for a moment",
+   "osc": "/eidolarium/action/logoHit"
+  },
+  {
    "id": "fxReset",
    "label": "Turn master effects off",
    "osc": "/eidolarium/action/fxReset"
@@ -155,6 +160,16 @@
    "id": "record",
    "label": "Start or stop recording",
    "osc": "/eidolarium/action/record"
+  },
+  {
+   "id": "replay",
+   "label": "Save the last seconds as a video",
+   "osc": "/eidolarium/action/replay"
+  },
+  {
+   "id": "replayClip",
+   "label": "Put the last seconds in a clip slot",
+   "osc": "/eidolarium/action/replayClip"
   }
  ],
  "controls": [
@@ -1123,10 +1138,14 @@
     [
      "teal",
      "Teal"
+    ],
+    [
+     "cover",
+     "Cover art of the track"
     ]
    ],
    "default": "off",
-   "help": "Recolours the program from shadows to highlights, so every scene shares one palette."
+   "help": "Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one."
   },
   {
    "key": "fx.themeMix",
@@ -1593,6 +1612,14 @@
    "help": "For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest."
   },
   {
+   "key": "tempo.djTitles",
+   "section": "Tempo and autopilot",
+   "label": "Ask Pioneer players for track titles",
+   "type": "bool",
+   "default": false,
+   "help": "For Pro DJ Link. The title, artist and album of the followed deck go to Now playing, where a track can start its own cue. For this the studio joins the players as one more device and takes a free number from 1 to 4, so it works with up to three players. Denon players send titles without this."
+  },
+  {
    "key": "tempo.linkLead",
    "section": "Tempo and autopilot",
    "label": "Send my tempo changes to Link",
@@ -1781,6 +1808,14 @@
    ],
    "default": "all",
    "help": "Mark scenes with the stars, labels and playlist buttons under the program monitor."
+  },
+  {
+   "key": "tempo.matchEnergy",
+   "section": "Tempo and autopilot",
+   "label": "Autopilot matches the energy of the music",
+   "type": "bool",
+   "default": false,
+   "help": "Calm looks while the music is quiet, busy ones when it is loud, judged against the last few minutes. Works for the next and the random scene."
   },
   {
    "key": "tempo.fade",
@@ -2740,6 +2775,48 @@
    "default": "0"
   },
   {
+   "key": "capture.replaySeconds",
+   "section": "Stills and recording",
+   "label": "Always keep the last",
+   "type": "select",
+   "options": [
+    [
+     "0",
+     "Off"
+    ],
+    [
+     "10",
+     "10 seconds"
+    ],
+    [
+     "30",
+     "30 seconds"
+    ],
+    [
+     "60",
+     "1 minute"
+    ],
+    [
+     "120",
+     "2 minutes"
+    ],
+    [
+     "300",
+     "5 minutes"
+    ]
+   ],
+   "default": "0",
+   "help": "Lets you save what was just on screen although you were not recording. Uses the recording size, rate and quality above, and some computing power all the time."
+  },
+  {
+   "key": "capture.replaySound",
+   "section": "Stills and recording",
+   "label": "Keep the sound too",
+   "type": "bool",
+   "default": true,
+   "help": "The selected audio input, for the seconds that are always kept."
+  },
+  {
    "key": "machine.role",
    "section": "Edit from another computer",
    "label": "This computer",
@@ -3115,6 +3192,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -3133,6 +3214,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -3284,6 +3373,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -3302,6 +3395,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -3453,6 +3554,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -3471,6 +3576,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -3622,6 +3735,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -3640,6 +3757,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -3791,6 +3916,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -3809,6 +3938,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -3960,6 +4097,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -3978,6 +4119,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4129,6 +4278,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -4147,6 +4300,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4298,6 +4459,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -4316,6 +4481,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4467,6 +4640,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -4485,6 +4662,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4636,6 +4821,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -4654,6 +4843,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4805,6 +5002,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -4823,6 +5024,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -4974,6 +5183,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -4992,6 +5205,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -5143,6 +5364,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -5161,6 +5386,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -5312,6 +5545,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -5330,6 +5567,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -5481,6 +5726,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -5499,6 +5748,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -5650,6 +5907,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -5668,6 +5929,14 @@
     [
      "record",
      "Start or stop recording"
+    ],
+    [
+     "replay",
+     "Save the last seconds as a video"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ],
     [
      "settings",
@@ -6209,6 +6478,78 @@
    "max": 30,
    "unit": "s",
    "default": 2
+  },
+  {
+   "key": "guests.enabled",
+   "section": "Guest page",
+   "label": "Guest page",
+   "type": "bool",
+   "default": false,
+   "help": "Opens the page for every device on this network. Guests must be on the same network as this computer."
+  },
+  {
+   "key": "guests.title",
+   "section": "Guest page",
+   "label": "Heading",
+   "type": "text",
+   "max": 80,
+   "default": ""
+  },
+  {
+   "key": "guests.photos",
+   "section": "Guest page",
+   "label": "Guests may send photos",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "guests.messages",
+   "section": "Guest page",
+   "label": "Guests may send messages",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "guests.songs",
+   "section": "Guest page",
+   "label": "Guests may ask for songs",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "guests.cheer",
+   "section": "Guest page",
+   "label": "Guests may cheer",
+   "type": "bool",
+   "default": false,
+   "help": "A big button. Add Cheering of the audience in Live data to let it move the picture."
+  },
+  {
+   "key": "guests.lights",
+   "section": "Guest page",
+   "label": "Guests may use their phone as a light",
+   "type": "bool",
+   "default": false,
+   "help": "Their screens then light up together, in the colours and the look chosen in Audience on the Live stage."
+  },
+  {
+   "key": "guests.perAddress",
+   "section": "Guest page",
+   "label": "Votes from one network address",
+   "type": "number",
+   "min": 0,
+   "max": 10000,
+   "default": 10,
+   "help": "Stops one computer from voting many times. Use 0 for no limit when all phones reach you through one router or proxy."
+  },
+  {
+   "key": "guests.port",
+   "section": "Guest page",
+   "label": "Port",
+   "type": "number",
+   "min": 1024,
+   "max": 65535,
+   "default": 4866
   },
   {
    "key": "ai.control",
@@ -7409,6 +7750,10 @@
      "Hide text overlay"
     ],
     [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
      "fxReset",
      "Turn master effects off"
     ],
@@ -7419,6 +7764,10 @@
     [
      "laserStop",
      "Stop the laser"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
     ]
    ],
    "default": ""
@@ -7484,10 +7833,22 @@
     [
      "hue-area",
      "Philips Hue entertainment area (fast)"
+    ],
+    [
+     "nanoleaf",
+     "Nanoleaf panels"
+    ],
+    [
+     "lifx",
+     "LIFX lights"
+    ],
+    [
+     "govee",
+     "Govee lights"
     ]
    ],
    "default": "artnet",
-   "help": "DDP sends pixels straight to a WLED or other DDP controller: set Send to address to its IP. Each universe is 170 LEDs, so universe 0 is LEDs 1-170, universe 1 is LEDs 171-340 and so on. OpenRGB and Hue count the same way: the first pixel is the first LED or bulb."
+   "help": "DDP sends pixels straight to a WLED or other DDP controller: set Send to address to its IP. Each universe is 170 LEDs, so universe 0 is LEDs 1-170, universe 1 is LEDs 171-340 and so on. OpenRGB, Hue, Nanoleaf, LIFX and Govee count the same way: the first pixel is the first LED, bulb or panel."
   },
   {
    "key": "dmx.host",
@@ -7608,6 +7969,24 @@
    "type": "hidden",
    "max": 36,
    "default": ""
+  },
+  {
+   "key": "dmx.nanoleafKeys",
+   "section": "Lights (DMX)",
+   "label": "Nanoleaf keys",
+   "type": "hidden",
+   "max": 8000,
+   "default": ""
+  },
+  {
+   "key": "dmx.goveeParts",
+   "section": "Lights (DMX)",
+   "label": "Pieces in each Govee lamp",
+   "type": "number",
+   "min": 1,
+   "max": 84,
+   "default": 1,
+   "help": "At 1 every Govee lamp shows one colour. For strips and light bars with several segments, set how many colours each one should show. Lamps without segments stay on their last colour then, so put this back to 1 for them."
   },
   {
    "key": "dmx.wledSound",
@@ -7772,6 +8151,50 @@
    ],
    "default": "tell",
    "help": "Looks at the project’s releases on GitHub about once a day. Nothing about you or your show is sent. EIDOLARIUM_UPDATES=off turns it off for everyone on this computer."
+  },
+  {
+   "key": "obs.host",
+   "section": "OBS Studio",
+   "label": "Address of OBS",
+   "type": "text",
+   "max": 120,
+   "default": ""
+  },
+  {
+   "key": "obs.port",
+   "section": "OBS Studio",
+   "label": "Port",
+   "type": "number",
+   "min": 1,
+   "max": 65535,
+   "default": 4455
+  },
+  {
+   "key": "obs.password",
+   "section": "OBS Studio",
+   "label": "Password",
+   "type": "text",
+   "max": 200,
+   "default": "",
+   "help": "Kept in this browser as plain text, and included when you export settings."
+  },
+  {
+   "key": "obs.follow",
+   "section": "OBS Studio",
+   "label": "When OBS changes scene",
+   "type": "select",
+   "options": [
+    [
+     "off",
+     "Do nothing"
+    ],
+    [
+     "cue",
+     "Take the cue with the same name"
+    ]
+   ],
+   "default": "off",
+   "help": "An OBS scene called “Cue 3” takes the third cue. Scenes that a cue here asked for do not count."
   },
   {
    "key": "mqtt.host",
