@@ -99,6 +99,46 @@ Choose **Particle life** under **Visual engine**. Dots of up to six kinds like o
 
 The edges join, so what leaves on the right comes in on the left. 4,000 dots that see far need a fast computer.
 
+## Shapes that grow from rules
+
+Choose **Shapes that grow from rules** under **Visual engine** for trees, ferns, spirals, ornaments and curves that grow from a few lines of text. Start from an **Example** and change it: the picture follows as soon as the rules make sense, and a message says what is wrong until then.
+
+**Drawing rules** say what a shape is made of. This is a tree that ends by itself, because every copy is smaller:
+
+```
+start TREE
+rule TREE 10 {
+  LINE { s 0.2 1 }
+  TREE { y 1 s 0.96 r 3 }
+}
+rule TREE 3 {
+  LINE { s 0.2 1 }
+  TREE { y 1 r 25 s 0.8 }
+  TREE { y 1 r -25 s 0.8 }
+}
+```
+
+- The shapes are `SQUARE`, `CIRCLE`, `TRIANGLE`, `HEXAGON`, `STAR`, `RING`, `LEAF` and `LINE`. A line and a leaf stand on their foot; the others lie around their middle.
+- Two rules with one name are alternatives. The number after the name says how often each is taken.
+- Between the brackets: `x` and `y` move, `r` turns in degrees, `s` sizes (one number, or width and height), `skew`, `flip` mirrors along an angle, `hue`, `sat`, `b` (brightness) and `a` (see-through) change the colour, and `z` puts it in front or behind. Sums need round brackets: `r (360/7)`, `x (rand(-1, 1))`.
+- `6* { r 60 } PETAL { y 1 }` draws six petals, each turned 60 degrees further. `background { b -1 }` sets the paper.
+- Files ending in `.cfdg` that use only such plain rules can be pasted in.
+
+**Letter rules** rewrite a line of letters again and again; then a pen walks along it. They are recognised by the arrow:
+
+```
+start X
+angle 24
+steps 6
+X 3 -> F[+X]F[-X]+XO
+X 1 -> F[-X]FXL
+F -> FF
+```
+
+`F` and `G` draw a step, `f` steps without drawing, `+` and `-` turn, `|` turns back, `[` and `]` remember a place and return to it, `L` puts a leaf, `O` a blossom, `!` makes the line thinner and `'` moves the colour on. Other letters only stand for something in a rule. `thin 0.7` and `short 0.9` make each branch thinner and shorter.
+
+**Growing** lets it grow once, again and again with another chance each time, anew on loud beats, or as far as the music is loud. Bass strengthens the wind. **How far it has grown** can be animated too.
+
 ## A swarm that forms shapes
 
 Choose **Swarm that forms shapes** to let up to 4,000 lights fly from one shape to the next, like a drone show. Write one shape a line:
