@@ -160,6 +160,17 @@ Choose **Weather and sky** under **Visual engine** for fireworks, snow, rain, li
 
 For the sky as it really stands over a place, see [The real sky](#the-real-sky).
 
+## Mathematical shapes
+
+Choose **Mathematical shapes** under **Visual engine**:
+
+- **Strange attractor:** nine systems drawn with up to 150,000 points that keep flowing. **First shape number** bends the system itself, so animate it slowly.
+- **Wallpaper pattern:** all 17 ways a pattern can repeat over a plane, from footsteps to snowflakes. **Chance** draws another one of the same kind.
+- **Sand on a singing plate:** sand gathers where the plate stands still, and one figure melts into the next.
+- **Electron round an atom:** the cloud of a hydrogen atom. **First shape number** mixes in a second state, and the cloud swings between the two.
+- **Complex function in colour:** the colour is the direction and the steps are the size of a function whose zeros and poles wander.
+- **Pendulum drawing:** the figure a pen draws on a swinging table.
+
 ## Spotlight patterns
 
 Choose **Spotlight patterns (gobos)** under **Visual engine** to use a projector as a row of moving spotlights that throw a pattern: leaves, window blinds, a church window, water, stars, snowflakes and more.
