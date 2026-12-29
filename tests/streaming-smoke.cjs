@@ -136,7 +136,7 @@ const real = !process.env.EIDOLARIUM_FAKE_FFMPEG && spawnSync('ffmpeg', ['-versi
       const [, video] = probe.match(/h264,854,(\d+)/) || [];
       const [, sound] = probe.match(/aac,(\d+)/) || [];
       assert.ok(video > 5 && sound > 60, probe);
-      const wrong = spawnSync('ffmpeg', ['-v', 'error', '-i', own, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+      const wrong = spawnSync('ffmpeg', ['-v', 'error', '-i', own, '-fps_mode', 'passthrough', '-enc_time_base:v', '1:1000', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
       assert.equal(wrong, '', 'every picture and sound decodes');
     }
 

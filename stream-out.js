@@ -265,8 +265,11 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
     status,
     // Called once a frame: keeps the streamed canvas on the program.
     frame(now = performance.now()) {
-      if (!(run?.stream || run?.encoder) || now - lastDraw < 1000 / run.fps - 2) return;
-      lastDraw = now;
+      if (!(run?.stream || run?.encoder)) return;
+      const step = 1000 / run.fps;
+      if (now - lastDraw < step - 2) return;
+      // A late picture does not delay the next ones, or the stream would fall below its rate.
+      lastDraw = now - lastDraw > 2 * step ? now : lastDraw + step;
       draw();
       run.encoder?.frame(now);
     },

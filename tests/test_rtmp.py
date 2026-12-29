@@ -7,7 +7,7 @@ import threading
 import time
 import unittest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1]), str(pathlib.Path(__file__).resolve().parent)]
 import rtmp  # noqa: E402
 import stream_out  # noqa: E402
 from test_stream_out import until  # noqa: E402
