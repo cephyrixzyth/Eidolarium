@@ -328,7 +328,7 @@ export const ATLAS_SECTIONS = [
   { id: 'fractal', name: 'Fractal journeys', fields: fractal },
   { id: 'optical', name: 'Optical illusions', fields: optical },
   { id: 'living', name: 'Living forms', fields: living },
-  { id: 'worlds', name: 'Worlds & skies', fields: worlds },
-  { id: 'craft', name: 'Pattern & craft', fields: craft },
-  { id: 'light', name: 'Light & signal', fields: light },
+  { id: 'worlds', name: 'Worlds and skies', fields: worlds },
+  { id: 'craft', name: 'Pattern and craft', fields: craft },
+  { id: 'light', name: 'Light and signal', fields: light },
 ];

@@ -314,7 +314,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   // Fixtures from a file, and the whole patch as a table.
   const importFile = el('input');
   Object.assign(importFile, { type: 'file', accept: '.csv,.json,.gdtf,.mvr', hidden: true, id: 'fixture-file' });
-  const importBtn = button('Import lights', 'secondary', 'A patch table (CSV), an Open Fixture Library file (JSON), a GDTF fixture or an MVR rig');
+  const importBtn = button('Import lights…', 'secondary', 'A patch table (CSV), an Open Fixture Library file (JSON), a GDTF fixture or an MVR rig');
   importBtn.onclick = () => importFile.click();
   const exportBtn = button('Save patch (CSV)');
   exportBtn.id = 'patch-export';

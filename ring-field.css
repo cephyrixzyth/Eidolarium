@@ -30,11 +30,6 @@
   font-size: 12px;
   color: var(--muted);
 }
-.rf-editor input,
-.rf-editor select,
-.rf-editor button {
-  font: inherit;
-}
 .rf-row output {
   font-variant-numeric: tabular-nums;
   min-width: 3ch;
@@ -54,11 +49,6 @@
 .rf-editor input[type='number'],
 .rf-editor button {
   min-width: 0;
-  color: var(--ink);
-  background: var(--bg);
-  padding: 5px 7px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
 }
 .rf-row select {
   grid-column: 2/-1;
@@ -67,7 +57,13 @@
 .rf-editor button {
   width: fit-content;
   cursor: pointer;
-  font-size: 12px;
+  min-height: var(--control);
+  padding: 5px 11px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  color: var(--ink);
+  font: 550 12.5px var(--font);
 }
 .rf-editor button:disabled {
   opacity: 0.45;
@@ -157,12 +153,7 @@
   grid-column: 1/-1;
   box-sizing: border-box;
   width: 100%;
-  background: var(--well);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 6px;
   font: 12px/1.4 var(--mono);
-  padding: 7px;
 }
 .rf-editor small {
   font-size: 11px;

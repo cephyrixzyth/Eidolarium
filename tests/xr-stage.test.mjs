@@ -52,9 +52,9 @@ test('a grabbed panel keeps the grabbed point under the ray and faces the viewer
 });
 
 test('the toolbar offers Place in AR and Map with projection mapping', () => {
-  assert.deepEqual(toolsFor(false, null), ['Back', 'Go', 'Size', 'Center', 'Exit']);
+  assert.deepEqual(toolsFor(false, null), ['Back', 'Go', 'Size', 'Centre', 'Exit']);
   const all = toolsFor(true, {});
-  assert.deepEqual(all, ['Back', 'Go', 'Size', 'Center', 'Place', 'Map', 'Exit']);
+  assert.deepEqual(all, ['Back', 'Go', 'Size', 'Centre', 'Place', 'Map', 'Exit']);
   assert.deepEqual(panelTarget([5.5 / 7, 0.03], all), { tool: 'Map' });
 });
 

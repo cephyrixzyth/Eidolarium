@@ -26,24 +26,22 @@
 .gp-editor .gp-field input,
 .gp-editor select,
 .gp-editor button {
-  background: var(--input);
-  color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  min-height: 31px;
-  font: inherit;
   max-width: 100%;
   box-sizing: border-box;
 }
 .gp-editor .gp-field input,
 .gp-editor select {
   width: 100%;
-  padding: 4px 6px;
 }
 .gp-editor button {
   cursor: pointer;
-  padding: 4px 8px;
-  font-size: 0.77rem;
+  min-height: var(--control);
+  padding: 5px 11px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  color: var(--ink);
+  font: 550 12.5px var(--font);
 }
 .gp-editor button:disabled {
   cursor: default;

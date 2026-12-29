@@ -17,7 +17,7 @@ Choose an engine next to **Add layer** and click **New** to start with that engi
 
 ## Breed looks
 
-Press **Breed…** in the workshop, or **Breed looks** on the Live stage for the scene on screen. You get nine children of the look.
+Press **Breed looks…** in the workshop, or **Breed looks** on the Live stage for the scene on screen. You get nine children of the look.
 
 - Point at a child to see it move. Click it to get nine children of that one; **Back** returns to the family before.
 - **How different** sets how far the children stray. Untick **Colours**, **Shape and movement**, **Kinds and styles** or **Layers** to keep that part as it is.

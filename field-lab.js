@@ -85,7 +85,7 @@ const motion = targets(
     power: 'Bulb power',
     fold: 'Fold boundary',
     boxScale: 'Mandelbox scale',
-    trapStrength: 'Trap color',
+    trapStrength: 'Trap colour',
     azimuth: 'Camera azimuth',
     elevation: 'Camera elevation',
     distance: 'Camera distance',
@@ -403,7 +403,7 @@ function mountEditor(host, settings, onEdit, { previewCanvas } = {}) {
   const material = form.group('Material');
   form.select(material, 'trap', 'Orbit trap', { plane: 'Plane', sphere: 'Sphere', axes: 'Axes' });
   for (const [key, title] of [
-    ['trapStrength', 'Trap color'],
+    ['trapStrength', 'Trap colour'],
     ['roughness', 'Roughness'],
     ['metallic', 'Metallic'],
     ['reflection', 'Reflection'],

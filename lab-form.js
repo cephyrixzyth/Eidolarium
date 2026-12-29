@@ -53,7 +53,7 @@ export function validStops(value) {
       (i && stop.at <= value[i - 1].at) ||
       !/^#[0-9a-f]{6}$/i.test(stop.color)
     )
-      throw new Error('Palette stops need ordered positions and RGB colors.');
+      throw new Error('Palette stops need ordered positions and RGB colours.');
     return { at: stop.at, color: stop.color.toLowerCase() };
   });
   if (stops[0].at !== 0 || stops.at(-1).at !== 1)
@@ -161,7 +161,7 @@ export function buildForm(host, initial, validate, onEdit) {
   }
   function palette(box) {
     const list = element('div'),
-      add = element('button', 'Add color stop');
+      add = element('button', 'Add colour stop');
     list.className = 'rf-stops';
     add.type = 'button';
     box.append(list, add);
@@ -196,7 +196,7 @@ export function buildForm(host, initial, validate, onEdit) {
             del = element('button', 'Remove');
           line.className = 'rf-stop';
           color.type = 'color';
-          color.setAttribute('aria-label', 'Color stop ' + (i + 1));
+          color.setAttribute('aria-label', 'Colour stop ' + (i + 1));
           pos.type = 'number';
           pos.setAttribute('aria-label', 'Position of stop ' + (i + 1) + ' in percent');
           pos.step = '0.1';

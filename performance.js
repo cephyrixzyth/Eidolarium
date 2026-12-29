@@ -1316,7 +1316,7 @@ export function createPerformance({
   // Data Looper card: pick a length, press Record, then grab any slider and move it.
   const loopCard = el('div', 'perf-card perf-loops');
   const loopHead = el('div', 'perf-row');
-  loopHead.append(el('h3', null, 'Data Looper'));
+  loopHead.append(el('h3', null, 'Data looper'));
   const loopBars = el('select');
   loopBars.id = 'loop-bars';
   loopBars.setAttribute('aria-label', 'Loop length');

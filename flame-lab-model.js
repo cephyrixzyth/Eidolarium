@@ -124,7 +124,7 @@ function label(v, key) {
   return v.trim();
 }
 function hex(v) {
-  if (typeof v !== 'string' || !/^#[a-f\d]{6}$/i.test(v)) throw Error('Use a six-digit RGB color.');
+  if (typeof v !== 'string' || !/^#[a-f\d]{6}$/i.test(v)) throw Error('Use a six-digit RGB colour.');
   return v.toLowerCase();
 }
 function list(v, key, low, high) {
@@ -153,8 +153,8 @@ function validateTransform(raw, count, last = false) {
   return {
     name: label(raw.name, 'Transform'),
     weight: num(raw.weight, 'Transform weight', 0, 1e6),
-    color: num(raw.color, 'Color index', 0, 1),
-    speed: num(raw.speed, 'Color speed', 0, 1),
+    color: num(raw.color, 'Colour index', 0, 1),
+    speed: num(raw.speed, 'Colour speed', 0, 1),
     coefs: matrix('coefs'),
     post: matrix('post'),
     ...Object.fromEntries(DEPTH_PLANES.filter((k) => raw[k] !== undefined).map((k) => [k, matrix(k)])),

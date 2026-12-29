@@ -70,7 +70,7 @@ function radiance() {
     await until(() => at(0.5, 0.3), ([r, g, b]) => g > 90 && g > r * 2 && g > b * 2, 'green above');
     await until(() => at(0.5, 0.7), ([r, g, b]) => b > 90 && b > r * 2 && b > g * 2, 'blue below');
     await shot('hdr-picture');
-    await p.getByRole('checkbox', { name: 'Show Media & sprites' }).uncheck();
+    await p.getByRole('checkbox', { name: 'Show Media and sprites' }).uncheck();
 
     // As the light round a model, and behind it.
     await w('engine').selectOption('figure');

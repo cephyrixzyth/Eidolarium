@@ -46,7 +46,7 @@ export function advancedEditor(root, stage, output, changed, onStatus, cornerMat
     <button type="button" data-extra="new-mask">Add mask</button><button type="button" data-extra="delete-mask">Remove mask</button></div>
     <div class="mp-extra-sub" data-extra="point-tools"><label>Point<select data-extra="point"></select></label><label>X %<input data-extra="x" type="number" step=".1" min="0" max="100"></label><label>Y %<input data-extra="y" type="number" step=".1" min="0" max="100"></label>
     <button type="button" data-extra="insert">Insert point</button><button type="button" data-extra="remove">Remove point</button></div>
-    <details><summary>Output color</summary><div class="mp-tone"></div><button type="button" data-extra="reset-tone">Reset color</button></details>`;
+    <details><summary>Output colour</summary><div class="mp-tone"></div><button type="button" data-extra="reset-tone">Reset colour</button></details>`;
   root.append(section);
   const get = (k) => section.querySelector('[data-extra="' + k + '"]'),
     tool = get('tool');

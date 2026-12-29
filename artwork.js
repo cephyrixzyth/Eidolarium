@@ -29,7 +29,7 @@ export const ENGINES = {
   avatar: { title: 'Avatar that copies you', load: () => import('./avatar-lab.js').then((m) => m.avatarLab) },
   shader: { title: 'ISF shader', load: () => import('./shader-lab.js').then((m) => m.shaderLab) },
   patch: { title: 'Patch (blocks and wires)', load: () => import('./patch-lab.js').then((m) => m.patchLab) },
-  media: { title: 'Media & sprites', load: () => import('./media-lab.js').then((m) => m.mediaLab) },
+  media: { title: 'Media and sprites', load: () => import('./media-lab.js').then((m) => m.mediaLab) },
   vector: { title: 'Line art', load: () => import('./vector-lab.js').then((m) => m.vectorLab) },
   lottie: { title: 'Vector animation (Lottie)', load: () => import('./lottie-lab.js').then((m) => m.lottieLab) },
   solid: { title: '3D objects and text', load: () => import('./solid-lab.js').then((m) => m.solidLab) },

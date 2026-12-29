@@ -198,8 +198,8 @@ function mountEditor(host, settings, onEdit) {
       input.value = s[key];
     });
   }
-  color(ink, 'fill', 'Fill color');
-  color(ink, 'stroke', 'Outline color');
+  color(ink, 'fill', 'Fill colour');
+  color(ink, 'stroke', 'Outline colour');
   form.range(ink, 'strokeWidth', 'Outline width', mediaLimits.strokeWidth);
   const images = form.group('Embedded image'),
     videos = form.group('Local video'),
@@ -518,7 +518,7 @@ function mountEditor(host, settings, onEdit) {
   faceGroup.append(faceHint);
   const key = form.group('Chroma key');
   form.check(key, 'chroma', 'Enable chroma key');
-  color(key, 'keyColor', 'Key color');
+  color(key, 'keyColor', 'Key colour');
   form.range(key, 'keyTolerance', 'Tolerance', mediaLimits.keyTolerance);
   form.range(key, 'keySoftness', 'Edge softness', mediaLimits.keySoftness);
   form.bindings.push((s) => {
@@ -588,7 +588,7 @@ function mountEditor(host, settings, onEdit) {
 }
 export const mediaLab = {
   id: 'media',
-  title: 'Media & sprites',
+  title: 'Media and sprites',
   defaults: () => copy(mediaDefaults),
   validate: validateMedia,
   prepare: prepareMedia,

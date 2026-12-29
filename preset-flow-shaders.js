@@ -1,4 +1,4 @@
-// Editable ISF sources for the Flow & form collections. Each source keeps its own
+// Editable ISF sources for the Flow and form collections. Each source keeps its own
 // rendering rule: advected dye, recursive feedback, raymarched solids or projected
 // 3D curves. Palettes, structure and controls are stored as ordinary shader inputs.
 const scalar = (NAME, LABEL, MIN, MAX, DEFAULT) => ({ NAME, LABEL, TYPE: 'float', MIN, MAX, DEFAULT });

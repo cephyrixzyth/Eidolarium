@@ -245,7 +245,7 @@ Alerts|Warnungen|Waarschuwingen|Alertes|Alertas|Alertas
 This computer|Dieser Computer|Deze computer|Cet ordinateur|Este ordenador|Este computador
 Updates|Updates|Updates|Mises à jour|Actualizaciones|Atualizações
 Look for updates|Nach Updates suchen|Naar updates zoeken|Rechercher des mises à jour|Buscar actualizaciones|Procurar atualizações
-Storage & backup|Speicher und Sicherung|Opslag en back-up|Stockage et sauvegarde|Almacenamiento y copias|Armazenamento e cópias
+Storage and backup|Speicher und Sicherung|Opslag en back-up|Stockage et sauvegarde|Almacenamiento y copias|Armazenamento e cópias
 Automatic backups|Automatische Sicherungen|Automatische back-ups|Sauvegardes automatiques|Copias automáticas|Cópias automáticas
 Back up now|Jetzt sichern|Nu een back-up maken|Sauvegarder maintenant|Hacer copia ahora|Fazer cópia agora
 Action log|Aktionsprotokoll|Actielogboek|Journal des actions|Registro de acciones|Registo de ações

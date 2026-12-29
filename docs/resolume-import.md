@@ -70,7 +70,7 @@ a timeline. Effects that were bypassed arrive switched off:
 | Resolume | Eidolarium |
 |---|---|
 | Transform | Position |
-| Levels, Hue Rotate, Colorize | Levels, Hue, Colorize |
+| Levels, Hue Rotate, Colorize | Levels, Hue, Colourise |
 | Mirror (left and right), Slide | Mirror, Slide |
 | Auto Mask, Round Mask, Mask | Dark to clear, Round mask, Picture mask |
 | Edge Detection, Polkadot, Triangulate, Blur | Edges, Dots, Triangles, Blur |

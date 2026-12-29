@@ -14,7 +14,7 @@
 }
 .milk-lab h3 {
   margin: 0 0 13px;
-  font-size: 16px;
+  font: 550 13px var(--font);
 }
 .milk-fields {
   display: grid;
@@ -103,11 +103,6 @@
   border-top: 1px solid var(--line, #383d35);
   padding-top: 9px;
   margin-top: 13px;
-}
-.milk-lab summary {
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
 }
 .milk-lab details > .milk-fields {
   padding-top: 11px;

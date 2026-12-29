@@ -167,7 +167,7 @@ export function mountSceneMarks({
     playlist.append(new Option('Save ratings and playlists…', '__save'), new Option('Read a ratings file…', '__load'));
     playlist.value = marks.active;
     const inList = marks.active && marks.playlist(marks.active).includes(id);
-    toggleList.textContent = inList ? '− Playlist' : '+ Playlist';
+    toggleList.textContent = inList ? 'Remove from playlist' : 'Add to playlist';
     toggleList.disabled = !marks.active;
     toggleList.title = marks.active ? (inList ? 'Remove from ' : 'Add to ') + marks.active : 'Choose a playlist';
     fillFilter();

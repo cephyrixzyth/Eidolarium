@@ -4,8 +4,8 @@ import { cleanModel } from './model3d.js';
 import { cleanGroups, cleanSurfaces } from './surfaces.js';
 export const patterns = {
   grid: 'Registration grid',
-  bars: 'Color bars',
-  gray: 'Gray ramp',
+  bars: 'Colour bars',
+  gray: 'Grey ramp',
   checker: 'Checkerboard',
   white: 'White field',
 };

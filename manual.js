@@ -11,7 +11,7 @@ const topics = [
   ['milk-lab', 'MilkDrop mixer'],
   ['guide-path', 'Guide paths'],
   ['shaders-and-simulation', 'Shaders & diffusion'],
-  ['media-lab', 'Media & sprites'],
+  ['media-lab', 'Media and sprites'],
   ['midi', 'MIDI performance'],
   ['projection-calibration', 'Projection calibration'],
   ['plan', 'Plan a room in 3D'],

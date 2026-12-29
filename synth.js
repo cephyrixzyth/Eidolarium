@@ -40,7 +40,7 @@ export const PRESETS = [
     id: 'satin-orbit',
     name: 'Satin Orbit',
     family: 'Filament',
-    description: 'A folded rose-colored ribbon twists inside its own orbit.',
+    description: 'A folded rose-coloured ribbon twists inside its own orbit.',
     colors: ['#874dff', '#ff70a8', '#ffd2a0'],
   },
   {
@@ -61,7 +61,7 @@ export const PRESETS = [
     id: 'eclipse-array',
     name: 'Eclipse Array',
     family: 'Interference',
-    description: 'Nested amber and scarlet rings sweep past eclipsing centers.',
+    description: 'Nested amber and scarlet rings sweep past eclipsing centres.',
     colors: ['#a81c53', '#ff6741', '#ffe39a'],
   },
   {

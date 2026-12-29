@@ -1,19 +1,14 @@
 :is(.lan-panel, .output-lists),
 .lan-receiver #pair-console {
   box-sizing: border-box;
-  padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 12px;
   background: var(--panel);
   color: var(--ink);
+  padding: 15px;
+  border-radius: var(--radius);
 }
 :is(.lan-panel, .output-lists) {
   margin-top: 16px;
-}
-:is(.lan-panel, .output-lists) summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 16px;
 }
 :is(.lan-panel, .output-lists) p,
 .lan-receiver p {
@@ -30,14 +25,14 @@
 }
 :is(.lan-panel, .output-lists) button,
 .lan-receiver button {
-  padding: 7px 11px;
+  cursor: pointer;
+  min-height: var(--control);
+  padding: 5px 11px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-control);
   background: var(--input);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+  font: 550 12.5px var(--font);
 }
 :is(.lan-panel, .output-lists) button:disabled,
 .lan-receiver button:disabled {
@@ -162,11 +157,6 @@
   margin-top: 7px;
 }
 .lan-address input {
-  background: var(--bg);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px;
   width: 16ch;
 }
 .lan-settings {
@@ -182,15 +172,6 @@
   font-size: 13px;
   font-weight: 600;
   padding: 0 5px;
-}
-.lan-settings input,
-.lan-settings select {
-  font: inherit;
-  background: var(--bg);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px;
 }
 .lan-settings input {
   width: 9ch;

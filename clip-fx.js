@@ -29,7 +29,7 @@ export const CLIP_FX = {
     label: 'Colour channels',
     params: { red: toggle('Red', true), green: toggle('Green', true), blue: toggle('Blue', true), alpha: toggle('Transparency', true) },
   },
-  colorize: { label: 'Colorize', params: { color: colour('Colour', '#ff0000'), contrast: slider('Contrast', 0.2, 0, 1) } },
+  colorize: { label: 'Colourise', params: { color: colour('Colour', '#ff0000'), contrast: slider('Contrast', 0.2, 0, 1) } },
   mirror: { label: 'Mirror', params: { x: slider('Line', 0.5, 0, 1), flip: toggle('Use the other side') } },
   slide: { label: 'Slide', params: { x: slider('Across', 0, -1, 1), y: slider('Down', 0, -1, 1) } },
   automask: { label: 'Dark to clear', params: { contrast: slider('Contrast', 0.5, 0, 1) } },

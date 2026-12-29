@@ -211,7 +211,7 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.equal(await p.evaluate(() => window.latest.layers[0].transforms[1].post[4]), 0.42);
     await byName('Add final transform').click();
     assert.ok(await p.evaluate(() => !!window.latest.layers[0].final));
-    await byName('Layers & color').click();
+    await byName('Layers and colour').click();
     await byName('Duplicate layer').click();
     await p.getByLabel('Opacity').fill('0.31');
     await p.getByLabel('Opacity').press('Tab');
@@ -227,10 +227,10 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       ]),
       [2, 0.31, false, 6],
     );
-    await byName('Camera & file').click();
+    await byName('Camera and file').click();
     await p.getByLabel('Load starter').selectOption('2');
     assert.equal(await p.evaluate(() => window.latest.name), 'Orchid spiral');
-    await byName('Morph & mutate').click();
+    await byName('Morph and mutate').click();
     const start = await p.evaluate(() => JSON.stringify(window.latest));
     await byName('Generate variations').click();
     await byName('Audition mutation 4').click();

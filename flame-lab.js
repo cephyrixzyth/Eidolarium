@@ -292,7 +292,7 @@ function mountEditor(host, settings, onEdit) {
     nav.className = 'fl-tabs';
     nav.setAttribute('role', 'group');
     nav.setAttribute('aria-label', 'Flame tools');
-    ['Transforms', 'Layers & color', 'Camera & file', 'Morph & mutate'].forEach((s, i) => {
+    ['Transforms', 'Layers and colour', 'Camera and file', 'Morph and mutate'].forEach((s, i) => {
       const b = button(s, () => {
         pane = i;
         draw();
@@ -359,12 +359,12 @@ function mountEditor(host, settings, onEdit) {
                 }),
               ]
             : []),
-          editable('Color index', form.color, (v) => edit((s) => (formIn(s).color = v)), {
+          editable('Colour index', form.color, (v) => edit((s) => (formIn(s).color = v)), {
             min: 0,
             max: 1,
             step: 0.01,
           }),
-          editable('Color speed', form.speed, (v) => edit((s) => (formIn(s).speed = v)), {
+          editable('Colour speed', form.speed, (v) => edit((s) => (formIn(s).speed = v)), {
             min: 0,
             max: 1,
             step: 0.01,
@@ -711,7 +711,7 @@ function mountEditor(host, settings, onEdit) {
       contents.append(
         row(
           editable(
-            'Stop color',
+            'Stop colour',
             stop.color,
             (v) => edit((s) => (s.layers[li].gradient[si].color = v)),
             { type: 'color' },
@@ -1185,7 +1185,7 @@ function mountEditor(host, settings, onEdit) {
         choice(
           'Guide sample coordinate',
           [
-            ['color', 'Color index'],
+            ['color', 'Colour index'],
             ['x', 'Orbit X'],
             ['y', 'Orbit Y'],
             ['z', 'Orbit Z'],

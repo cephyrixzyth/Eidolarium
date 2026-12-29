@@ -44,7 +44,7 @@ Give the first cue of each song a name in **Starts the song** under its gear but
 
 ## Edit the list as a spreadsheet
 
-**Save cue sheet** writes the list as a CSV file with songs, names, scenes, start times, lengths, fades, notes and the four live controls. Edit it in a spreadsheet and read it back with **Import markers**. A row whose *cue* number is in the current list keeps that cue's messages, jump and other settings, so you can reorder rows freely; rows without a number are new cues. *starts* and *timecode* (the address where the cue begins, at the rate in *Settings › Timecode*) are only for reading. Cells that make no sense are reported and skipped. **Undo** brings back the old list.
+**Export cue sheet** writes the list as a CSV file with songs, names, scenes, start times, lengths, fades, notes and the four live controls. Edit it in a spreadsheet and read it back with **Import markers**. A row whose *cue* number is in the current list keeps that cue's messages, jump and other settings, so you can reorder rows freely; rows without a number are new cues. *starts* and *timecode* (the address where the cue begins, at the rate in *Settings › Timecode*) are only for reading. Cells that make no sense are reported and skipped. **Undo** brings back the old list.
 
 ## Check every cue before the show
 

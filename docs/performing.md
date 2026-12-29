@@ -229,7 +229,7 @@ Under the program monitor there is a marks bar for the scene on air:
 - **Stars** (1 to 5) and a **colour label**. Both show on the scene's card in the library.
 - **Never auto-pick**: autopilot and Random skip this scene. Manual next and previous still reach it.
 - **Set hotkey**: press a key to make it take this scene live. Keys already used by a shortcut are refused; Backspace clears.
-- **Playlist**: create named playlists, then **+ Playlist** adds the scene on air. Choose *Playlist* as the autopilot pool to run a set from it.
+- **Playlist**: create named playlists, then **Add to playlist** adds the scene on air. Choose *Playlist* as the autopilot pool to run a set from it.
 - **Variations** renders eight versions of the scene with nearby intensity, scale, motion and hue. Click one to take it live, or Shift-click to add it to the cue list.
 
 The library's marks filter (beside the engine filter) shows rated scenes, a colour, a playlist, or the scenes you have excluded. Marks are kept on this computer, apart from the show, so your ratings follow you between shows.
@@ -253,9 +253,9 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 
 **Shift X** turns every master effect off. Each slider has an id, so **Learn** can map them to MIDI knobs or keys.
 
-### Data Looper
+### Data looper
 
-The **Data Looper** card on the Performance panel records a slider move and repeats it, locked to the bar. Pick a length (1, 2, 4 or 8 bars), press **Record a move**, then grab any slider in the studio (a macro, a Settings slider, a master effect) and move it. Recording runs for one loop length from that moment; after that the move repeats every loop at the same place in the bar, following the tempo. Grab the slider again to take it back (the loop stops), or use **Play** and **Stop** on the card. Up to four loops run at once, one per slider, and they are kept with the Performance panel.
+The **Data looper** card on the Performance panel records a slider move and repeats it, locked to the bar. Pick a length (1, 2, 4 or 8 bars), press **Record a move**, then grab any slider in the studio (a macro, a Settings slider, a master effect) and move it. Recording runs for one loop length from that moment; after that the move repeats every loop at the same place in the bar, following the tempo. Grab the slider again to take it back (the loop stops), or use **Play** and **Stop** on the card. Up to four loops run at once, one per slider, and they are kept with the Performance panel.
 
 ## Drop effects
 
@@ -336,7 +336,7 @@ Your words and pictures go to the service you chose, and its terms say what you 
 | Group | Effects |
 | --- | --- |
 | Place and shape | Position, Mirror, Slide, Kaleidoscope, Wrap round (the picture as a disc, or a disc unwrapped), Shake |
-| Colour | Levels, Hue, Colour channels, Colorize, Two colours, Invert, Fewer colours, Dither, Colour split |
+| Colour | Levels, Hue, Colour channels, Colourise, Two colours, Invert, Fewer colours, Dither, Colour split |
 | Cut out | Colour key (green or blue screen, or any strong colour), Brightness key, Dark to clear, Round mask, Picture mask |
 | Pattern and distortion | Edges, Raised lines, Dots, Triangles, Pixelate, Wave, Push by brightness |
 | Trip | Breathing, Flowing, Melting, Growing pattern, Brush strokes, Colour cycling, Trip journey |
@@ -447,11 +447,11 @@ On a supported WebXR device, Stage offers **Enter VR**, **Enter AR**, or both. T
 
 **Around you, and in 3D.** The list beside **Enter VR** says how the headset shows the program: on a screen, on a 3D screen, or all around or half around you, for 360 and 180 videos. Choose the 3D kinds when the program itself holds both eyes. For a 3D 360 video, put it in a Media layer with *Image fit* on Stretch, leave *360 and fisheye* on Ordinary picture, set *3D picture* and set *Show 3D as* to the same arrangement. The panel with the toolbar stays, so carry it out of the way. In AR the program always stays on its screen. Tried with a simulated headset only.
 
-The XR panel toolbar has **Back**, **Go**, **Size**, **Center**, **Map**, and **Exit**, and in AR also **Place**. Select the program above the toolbar to operate the macro pad. **Center** places the panel in front of your current position and heading. **Size** cycles three viewing sizes.
+The XR panel toolbar has **Back**, **Go**, **Size**, **Centre**, **Map**, and **Exit**, and in AR also **Place**. Select the program above the toolbar to operate the macro pad. **Centre** places the panel in front of your current position and heading. **Size** cycles three viewing sizes.
 
 Each hand gets its own cursor on the panel: cyan for the left controller, amber for the right (and for touch). The cursor grows while that hand is holding the pad or the panel, and the toolbar button under a cursor lights up. Only one hand drives the macro pad at a time; the other hand's trigger is ignored until the first lets go.
 
-- **Move the panel:** aim at it, hold the grip (squeeze) button, and point where you want it. The panel turns to face you and stays where you let go. **Center** brings it back in front of you.
+- **Move the panel:** aim at it, hold the grip (squeeze) button, and point where you want it. The panel turns to face you and stays where you let go. **Centre** brings it back in front of you.
 - **Undo a pad move:** while holding the trigger on the pad, press the grip on the same controller. Both macros return to where they were before you pressed, and the pad stays released until you let go of the trigger.
 - **Losing tracking** never moves anything. The macros and panel hold their last position and continue when the controller is seen again. A controller that disconnects lets go of whatever it held.
 
@@ -467,9 +467,9 @@ VR and AR have been run in an emulated Quest 3, not yet on a real headset or pho
 
 **Place the stage in your room (AR).** Select **Place**, aim at a wall, table or floor, and select again. The panel hangs flat on a wall or stands on a table or floor, with the side panel beside it. On a phone, aim with the middle of the screen and tap. Where the device finds no surface, the panel floats about 2 m ahead along your aim. The grip cancels.
 
-Headsets that can remember a spot put the stage back there next time, in the same browser. Carrying or resizing it afterwards updates the spot; **Center** brings the stage in front of you and forgets it.
+Headsets that can remember a spot put the stage back there next time, in the same browser. Carrying or resizing it afterwards updates the spot; **Centre** brings the stage in front of you and forgets it.
 
-A second panel to the right of the program holds the cue strip and the live look sliders. It turns to face you, and you can carry it with the grip like the program panel; **Center** puts both back.
+A second panel to the right of the program holds the cue strip and the live look sliders. It turns to face you, and you can carry it with the grip like the program panel; **Centre** puts both back.
 
 - **Cue strip:** select a cue row to arm it (it turns blue), then select **Take cue N** at the top to fire it. The live cue has a red edge. **▲** and **▼** scroll a long cue list.
 - **Reorder:** hold the trigger on a cue row and point at the row where it should go, then let go. The move is a normal cue list edit, so **Undo** in the Cue list steps it back. Press the grip before letting go to leave the order as it was.
