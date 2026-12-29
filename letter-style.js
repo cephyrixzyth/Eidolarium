@@ -7,7 +7,7 @@ export const SHADOWS = [
   ['none', 'None'],
 ];
 /** The kinds of overlay whose words can be styled. */
-export const STYLED = new Set(['text', 'clock', 'countdown', 'lower', 'score', 'captions', 'karaoke', 'chat', 'keys', 'vote', 'wall', 'code', 'prize']);
+export const STYLED = new Set(['text', 'clock', 'countdown', 'lower', 'score', 'captions', 'karaoke', 'chat', 'keys', 'vote', 'wall', 'code', 'prize', 'breath']);
 const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 1e4) / 1e4)) : d);
 
 /** The style kept with an overlay: only what differs from plain letters. */

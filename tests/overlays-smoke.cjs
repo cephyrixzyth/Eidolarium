@@ -185,6 +185,27 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.reload();
     await waitForStudio(p);
     await panel.getByText('Away 7').waitFor();
+    // The breathing guide moves the controls that follow it.
+    await add('breath');
+    await field('Pace').selectOption('own');
+    for (const name of ['In, s', 'Out, s']) await type(name, '1');
+    for (const name of ['Hold, s', 'Hold after, s']) await type(name, '0');
+    await panel.getByRole('button', { name: 'Breathing guide on screen' }).click();
+    await p.evaluate(() => {
+      const at = (id) => document.getElementById(id);
+      const put = (n, v) => (n.type === 'checkbox' ? (n.checked = v) : (n.value = v), n.dispatchEvent(new Event('input', { bubbles: true })), n.dispatchEvent(new Event('change', { bubbles: true })));
+      put(at('lfo-1-shape'), 'follow-breath');
+      put(at('lfo-1-target'), 'look.dimmer');
+      put(at('lfo-1-on'), true);
+    });
+    // The meter of the LFO shows what it does.
+    const meters = new Set();
+    for (let i = 0; i < 15; i++) {
+      meters.add(await p.evaluate(() => document.querySelector('.perf-lfo-meter').toDataURL()));
+      await p.waitForTimeout(100);
+    }
+    assert.ok(meters.size > 3, 'an LFO follows the breath: ' + meters.size);
+
     assert.deepEqual(errors, []);
     console.log('overlays smoke passed');
   } finally {

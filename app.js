@@ -3415,6 +3415,7 @@ function spinDraw(o) {
   dirty = true;
   return '';
 }
+let lastBreath = 0;
 const overlayGlide = createGlide();
 // The overlays set off for their places in this cue.
 function glideOverlays(cue, seconds) {
@@ -6249,6 +6250,8 @@ async function start() {
       soundsUi?.paint(ctx, w, h);
       if (overlayGlide.moving || draws.tick(now)) dirty = true;
       if (paintOverlays(ctx, w, h, overlayGlide.now(state.overlays, now), { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: { recent: (...a) => [...notesPlayed.recent(...a), ...codeNotes.recent(...a)] }, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits, draws })) dirty = true;
+      const breath = paintOverlays.breath(state.overlays);
+      if (breath !== lastBreath) perf?.sense({ breath: (lastBreath = breath) });
     },
     invalidate: () => {
       dirty = true;

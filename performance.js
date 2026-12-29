@@ -796,7 +796,7 @@ export function createPerformance({
     paint(r.phase, lfo.phase || 0);
     lfoAdd.disabled = store.lfos.length >= LFO_LIMIT;
     lfoLess.disabled = store.lfos.length <= LFO_COUNT;
-    r.rateOut.textContent = audio ? (lfo.shape.startsWith('follow-') ? (/^follow-(picture|motion)$/.test(lfo.shape) ? 'picture' : lfo.shape.startsWith('follow-play') ? 'hand' : 'phone') : 'audio') : lfo.sync === '0' ? lfo.rate.toFixed(2) + ' Hz' : 'synced';
+    r.rateOut.textContent = audio ? (lfo.shape.startsWith('follow-') ? (/^follow-(picture|motion)$/.test(lfo.shape) ? 'picture' : lfo.shape.startsWith('follow-play') ? 'hand' : lfo.shape === 'follow-breath' ? 'breath' : 'phone') : 'audio') : lfo.sync === '0' ? lfo.rate.toFixed(2) + ' Hz' : 'synced';
     r.row.classList.toggle('active', lfo.on);
   }
   let meterAge = 0,

@@ -7,6 +7,7 @@ import { WALL_LAYOUTS, readDeed } from './guests.js';
 import { COVER_STYLES } from './cover-art.js';
 import { NOTE_COLOURS, NOTE_STYLES, readMidiFile } from './midi-notes.js';
 import { DEED_HELP } from './stream-chat-ui.js';
+import { BREATHS, BREATH_STYLES, BREATH_WORDS, stepsOf } from './breath-guide.js';
 import { DRAW_STYLES, MAX_LIST, entriesOf, guestEntries } from './prize-draw.js';
 import { MOVES } from './overlay-moves.js';
 import { qrCode } from './qr.js';
@@ -190,6 +191,31 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
         input.onchange = () => set(o.id, { words: { ...o.words, [t]: input.value } });
         box.append(field('Words ' + (i + 1), input));
       });
+    }
+    if (o.kind === 'breath') {
+      box.append(pick('pace', 'Pace', Object.entries(BREATHS).map(([k, [label]]) => [k, label]), o.pace), pick('style', 'Looks like', BREATH_STYLES, o.style));
+      if (o.pace === 'own')
+        ['In, s', 'Hold, s', 'Out, s', 'Hold after, s'].forEach((label, i) => {
+          const s = el('input', { type: 'number', min: i % 2 ? 0 : 1, max: 30, step: 0.5, value: stepsOf(o)[i] });
+          s.onchange = () => {
+            if (!s.checkValidity() || s.value === '') return;
+            const steps = [...stepsOf(getOverlays().find((e) => e.id === o.id) || o)];
+            steps[i] = s.valueAsNumber;
+            set(o.id, { steps }, false);
+          };
+          box.append(field(label, s));
+        });
+      BREATH_WORDS.forEach((word, i) => {
+        if (!stepsOf(o)[i] || o.silent) return;
+        const w = el('input', { type: 'text', maxLength: 40, value: (o.words || BREATH_WORDS)[i] });
+        w.oninput = () => {
+          const words = [...(getOverlays().find((e) => e.id === o.id)?.words || BREATH_WORDS)];
+          words[i] = w.value;
+          set(o.id, { words }, false);
+        };
+        box.append(field('Says: ' + word.toLowerCase() + (i === 3 ? ' after' : ''), w));
+      });
+      box.append(check('silent', 'No words'), check('counts', 'Count the seconds'));
     }
     if (o.kind === 'prize') {
       box.append(pick('style', 'Looks like', DRAW_STYLES, o.style), pick('from', 'Who takes part', [['', 'A list of names'], ['guests', 'Guests, from their phones']], o.from || ''));
