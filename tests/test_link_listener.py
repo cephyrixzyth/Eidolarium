@@ -263,6 +263,9 @@ class RealLinkPeerTests(unittest.TestCase):
         self.assertTrue(ours.start(), ours.error)
         try:
             deadline = time.time() + 6
+            # Before the other is found this would begin a session of its own.
+            while not ours.session()[0] and time.time() < deadline:
+                time.sleep(0.05)
             while not ours.set_tempo(141) and time.time() < deadline:
                 time.sleep(0.05)
             while round(peer.captureSessionState().tempo()) != 141 and time.time() < deadline:
