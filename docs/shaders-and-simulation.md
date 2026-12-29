@@ -171,6 +171,17 @@ Choose **Mathematical shapes** under **Visual engine**:
 - **Complex function in colour:** the colour is the direction and the steps are the size of a function whose zeros and poles wander.
 - **Pendulum drawing:** the figure a pen draws on a swinging table.
 
+## Games of cells
+
+Choose **Games of cells** under **Visual engine**:
+
+- **Game of Life and its rules:** twelve rules, or your own written as `B3/S23` (born with three neighbours, stays with two or three). A third number, as in `B2/S345/4`, lets cells fade through that many states. A beat throws new cells in.
+- **Rules on a line:** the 256 simplest rules, one new line at a time. Try 30, 90 and 110.
+- **Falling sand and water** pours from the place you choose. Link **Where it pours** to a hand or a fader.
+- **Slime mould:** up to 40,000 walkers that follow their own trail and build a net of paths.
+
+**Words in it** become walls for the sand, the first cells of the Game of Life, or the start of the slime mould. When nothing much happens any more, the world begins again.
+
 ## Spotlight patterns
 
 Choose **Spotlight patterns (gobos)** under **Visual engine** to use a projector as a row of moving spotlights that throw a pattern: leaves, window blinds, a church window, water, stars, snowflakes and more.
