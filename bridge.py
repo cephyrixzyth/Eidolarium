@@ -102,6 +102,7 @@ REMOTE_FILES = {
     "surface-view.js": "text/javascript",
     "xr-remote.js": "text/javascript",
     "xr-stage.js": "text/javascript",
+    "stereo-view.js": "text/javascript",
     "xr-intents.js": "text/javascript",
     "xr-controls.js": "text/javascript",
     "xr-hands.js": "text/javascript",

@@ -1,4 +1,5 @@
 import { LENSES } from './sphere-view.js';
+import { EYES, PACKINGS } from './stereo-view.js';
 import { buildForm, clamp, copy, element } from './lab-form.js';
 import { discardClip, embedImage, prepareClip, storeClip } from './media-assets.js';
 import { openMediaSearch } from './media-search-ui.js';
@@ -463,6 +464,10 @@ function mountEditor(host, settings, onEdit) {
     form.range(placement, k, n, mediaLimits[k], u);
   form.check(placement, 'mirror', 'Mirror horizontally');
   form.range(placement, 'freeze', 'Freeze the camera (1 holds it)', mediaLimits.freeze);
+  form.select(placement, 'packing', '3D picture', Object.fromEntries(PACKINGS));
+  form.select(placement, 'eyes', 'Show 3D as', Object.fromEntries(EYES));
+  form.range(placement, 'eyeShift', '3D depth (moves the eyes apart)', mediaLimits.eyeShift);
+  form.check(placement, 'eyeSwap', 'Swap the eyes');
   form.select(placement, 'lens', '360 and fisheye', Object.fromEntries(LENSES));
   for (const [k, n] of [
     ['lookPan', 'Look: pan'],

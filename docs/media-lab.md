@@ -43,6 +43,8 @@ Camera permission belongs to this browser session and device. Run the studio on 
 
 **360 and fisheye** tells the layer how the picture was taken: a 2:1 panorama, a 180° fisheye or a domemaster. The layer then shows a flat view into it. Pan, tilt, roll and angle of view can be animated or bound like the other media controls.
 
+**3D picture** is for photos and videos that hold one picture for each eye, side by side or one over the other. *Squeezed* means that each half is pressed into half the room, as most 3D videos are. **Show 3D as** then decides what the layer shows: one eye in ordinary 2D, both for red and cyan glasses, or both again for a 3D television or projector (side by side, over and under, or line by line). For line by line, the output has to run at the exact pixels of the screen. **3D depth** moves the two pictures apart or together, which brings everything nearer or farther. When near things look far, use **Swap the eyes**. Works together with 360 and fisheye. For a headset, see [VR and AR](performing.md#pointer-keyboard-and-xr-controls).
+
 **Crop black bars** watches a camera, NDI, Spout or video layer and cuts away matching black bars at the top and bottom or at the sides. It waits until the bars hold still for a second and a half, and shows the whole picture again at once when they go.
 
 ## Chroma key and alpha

@@ -438,6 +438,8 @@ In the Workshop, select a layer and open **Animation**. Choose a parameter, then
 
 On a supported WebXR device, Stage offers **Enter VR**, **Enter AR**, or both. The program appears on a floating panel. In AR the rest of the view uses the device's real-world view when its runtime supports it. Aim a tracked controller at the panel and hold the primary trigger to move the same two macros. On handheld AR devices, tap the panel. The headset or browser's exit control returns you to Stage. WebXR requires a secure origin and a compatible browser and headset.
 
+**Around you, and in 3D.** The list beside **Enter VR** says how the headset shows the program: on a screen, on a 3D screen, or all around or half around you, for 360 and 180 videos. Choose the 3D kinds when the program itself holds both eyes. For a 3D 360 video, put it in a Media layer with *Image fit* on Stretch, leave *360 and fisheye* on Ordinary picture, set *3D picture* and set *Show 3D as* to the same arrangement. The panel with the toolbar stays, so carry it out of the way. In AR the program always stays on its screen. Tried with a simulated headset only.
+
 The XR panel toolbar has **Back**, **Go**, **Size**, **Center**, **Map**, and **Exit**, and in AR also **Place**. Select the program above the toolbar to operate the macro pad. **Center** places the panel in front of your current position and heading. **Size** cycles three viewing sizes.
 
 Each hand gets its own cursor on the panel: cyan for the left controller, amber for the right (and for touch). The cursor grows while that hand is holding the pad or the panel, and the toolbar button under a cursor lights up. Only one hand drives the macro pad at a time; the other hand's trigger is ignored until the first lets go.
