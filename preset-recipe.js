@@ -52,6 +52,18 @@ export const PALETTES = [
   ['harlequin', 'Harlequin', ['#120a1c', '#d62246', '#17a398', '#ffc42e', '#fbf7ff']],
   ['midnightsun', 'Midnight Sun', ['#05040f', '#1c1650', '#623cea', '#ff9f1c', '#fffde0']],
 ].map(([id, name, colors]) => ({ id, name, colors }));
+// Louder paints for the Trips collections: poster inks, black light, woodblock and gold.
+// The middle three are chosen to clash at similar brightness, so flat edges seem to vibrate.
+export const TRIP_PALETTES = [
+  ['dayglo', 'Day-glo', ['#1b0637', '#6a16c8', '#ff2f92', '#ffb000', '#f4ff61']],
+  ['blacklight', 'Black light', ['#05020f', '#3412a8', '#00c2ff', '#ff2bd6', '#c8ff3d']],
+  ['fillmore', 'Fillmore', ['#20103f', '#1f4fd8', '#ef3b2d', '#ff9d1c', '#ffe9a8']],
+  ['woodblock', 'Woodblock', ['#14233d', '#24507c', '#4f97a3', '#e4572e', '#f6e7c4']],
+  ['idol', 'Golden idol', ['#0b0608', '#5b1530', '#c8781b', '#19a7a0', '#ffe08a']],
+  ['soapfilm', 'Soap film', ['#07131d', '#4a2d8f', '#1aa39a', '#f2579b', '#ffe3a3']],
+  ['toadstool', 'Toadstool', ['#1f1023', '#1f7a4d', '#e02b3c', '#ff8fb8', '#fff3d6']],
+  ['bluelagoon', 'Blue lagoon', ['#04122e', '#1557a6', '#12b886', '#ff6b4a', '#eafff2']],
+].map(([id, name, colors]) => ({ id, name, colors }));
 export const MOTIONS = [
   { name: 'Drift', duration: 24 },
   { name: 'Orbit', duration: 18 },
@@ -72,7 +84,7 @@ export function presetDetails(bank, index) {
     const { name: motion, duration } = MOTIONS[look.motionIndex];
     return { engines: bank.engines, ...look, motion, duration };
   }
-  const { palette, form, motion } = variantOf(index);
+  const { palette, form, motion } = variantOf(index, bank.palettes);
   return {
     palette,
     form,
@@ -85,11 +97,11 @@ export function presetDetails(bank, index) {
     build: bank.build,
   };
 }
-export function variantOf(index) {
+export function variantOf(index, palettes = PALETTES) {
   if (!Number.isInteger(index) || index < 0 || index >= BANK_SIZE)
     throw new Error('Unknown preset variant.');
   return {
-    palette: PALETTES[index % 8],
+    palette: palettes[index % 8],
     form: Math.floor(index / 8) % 4,
     motion: Math.floor(index / 32),
   };
