@@ -3012,3 +3012,15 @@ textarea {
 .prompter-near span {
   opacity: 0.5;
 }
+
+/* Captions (captions-ui.js) */
+.captions-states {
+  margin: 0.5rem 0;
+  padding-left: 1.4rem;
+}
+.captions-own textarea {
+  width: 100%;
+}
+#captions-now p {
+  margin: 0.4rem 0;
+}

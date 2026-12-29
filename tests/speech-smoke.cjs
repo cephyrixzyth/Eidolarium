@@ -1,9 +1,10 @@
 // What is said: the teleprompter on the stage display follows a pretend speaker.
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');
 const { waitForStudio } = require('./readiness.cjs');
 const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 const remotePort = 20000 + Math.floor(Math.random() * 11000);
+const guestPort = remotePort + 1;
 const SCRIPT = `# Welcome
 Good evening everyone, and welcome to the dome. [smile]
 Tonight we travel to the edge of the sky, and back again.
@@ -23,6 +24,14 @@ function pretend() {
     abort() {
       live.delete(this);
     }
+  };
+  window.Translator = {
+    availability: async () => 'downloadable',
+    async create({ targetLanguage, monitor }) {
+      if (!navigator.userActivation.isActive) throw new DOMException('click first', 'NotAllowedError');
+      monitor(new EventTarget());
+      return { translate: async (text) => targetLanguage + ': ' + text };
+    },
   };
   let done = [];
   window.speak = (text, isFinal = true) => {
@@ -45,7 +54,7 @@ async function test() {
     await p.goto(url);
     await p.evaluate((port) => {
       localStorage.clear();
-      localStorage.setItem('eidolarium.settings.v1', JSON.stringify({ 'bridge.remotePort': port, 'bridge.pin': '24680', 'bridge.remoteEnabled': true }));
+      localStorage.setItem('eidolarium.settings.v1', JSON.stringify({ 'bridge.remotePort': port, 'bridge.pin': '24680', 'bridge.remoteEnabled': true, 'guests.enabled': true, 'guests.captions': true, 'guests.port': port + 1 }));
     }, remotePort);
     await p.reload();
     await waitForStudio(p);
@@ -106,6 +115,52 @@ async function test() {
     await p.goto(url + '#cues');
     await box.locator('summary').click();
     assert.equal(await box.locator('#prompter-script').inputValue(), SCRIPT);
+    // Captions of a pretend speaker: on the picture, translated, and on a phone.
+    await p.goto(url + '#live');
+    const panel = p.locator('#captions-panel');
+    await panel.locator('#captions-to').fill('nl, de');
+    await panel.locator('#captions-to').blur();
+    await panel.locator('#captions-on').check();
+    await panel.locator('#captions-status', { hasText: 'Listening for' }).waitFor();
+    await p.waitForFunction(() => window.speak('good evening', false) === 1);
+    await panel.locator('#captions-states', { hasText: 'Press Get the languages once.' }).waitFor();
+    await panel.locator('#captions-fetch').click();
+    await panel.locator('#captions-states', { hasText: 'Deutsch {caption_de}: ready.' }).waitFor();
+    const phone = await (await browser.newContext({ ...devices['Pixel 7'], locale: 'nl-BE' })).newPage();
+    phone.on('pageerror', (e) => errors.push('phone: ' + e.message));
+    await phone.goto('http://127.0.0.1:' + guestPort + '/');
+    await phone.locator('#captions-start').click();
+    await p.evaluate(() => window.speak('good evening everyone'));
+    await phone.locator('#reader-lines p', { hasText: 'nl: good evening everyone' }).waitFor();
+    assert.equal(await phone.locator('#reader-language').inputValue(), 'nl');
+    await phone.locator('#reader-language').selectOption('');
+    await phone.locator('#reader-lines p', { hasText: /^good evening everyone$/ }).waitFor();
+    await p.locator('#overlay-kind').selectOption('captions');
+    await p.locator('#overlay-add').click();
+    const white = () => p.locator('#program').evaluate((c) => {
+      const d = c.getContext('2d').getImageData(c.width * 0.2, c.height * 0.8, c.width * 0.6, c.height * 0.1).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) n++;
+      return n;
+    });
+    const none = await white();
+    await p.locator('#overlay-list .seq-head').last().getByRole('button', { name: 'on screen' }).click();
+    await p.evaluate(() => window.speak('and welcome to the longest night of the year'));
+    await p.waitForTimeout(900);
+    assert.ok((await white()) > none + 200, 'the captions are on the picture');
+    if (process.env.SHOT) await p.locator('#program').screenshot({ path: process.env.SHOT + '-caption.png' }), await phone.screenshot({ path: process.env.SHOT + '-phone.png' }), await panel.screenshot({ path: process.env.SHOT + '-captions.png' });
+    // From the script, with a translation of one's own.
+    await panel.locator('#captions-from').selectOption('script');
+    await panel.locator('#captions-own textarea').first().fill('Goedenavond en welkom in de koepel.\nVanavond reizen we.');
+    await panel.locator('#captions-own textarea').first().blur();
+    await p.goto(url + '#cues');
+    await box.locator('#prompter-mode').selectOption('hand');
+    await box.locator('#prompter-top').click();
+    if ((await box.locator('#prompter-run').textContent()) === 'Start') await box.locator('#prompter-run').click();
+    await box.locator('#prompter-next').click();
+    await phone.locator('#reader-language').selectOption('nl');
+    await phone.locator('#reader-lines p', { hasText: 'Goedenavond en welkom in de koepel.' }).waitFor();
+    await phone.locator('#reader-stop').click();
     assert.deepEqual(errors, []);
     console.log('Speech smoke test passed.');
   } finally {

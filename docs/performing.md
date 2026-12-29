@@ -523,6 +523,8 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
 - **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret, or [recorded typing](shaders-and-simulation.md#record-the-typing-and-play-it-back) played back with a scene.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
+- **Captions**: see [Captions](#captions).
+- **Chat of the stream**: see [The chat of your stream takes part](#the-chat-of-your-stream-takes-part).
 - **Vote of the audience** and **Photos and messages of guests**: see [The audience joins in](#the-audience-joins-in).
 - **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colours go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
 - **Cover art of the track**: the cover of the track in *Now playing*, as a square, a circle, a turning record or CD, a record half out of its sleeve, or blurred across the whole picture with the cover in front.
@@ -583,6 +585,26 @@ No look flashes more than three times a second. The page tells guests that it ma
 What guests send is kept in the `guests` folder of Eidolarium's data folder, so it survives a restart. **Delete everything guests sent** removes it all. Phones make photos smaller before they send them, which also removes the place and time stored in the file. Tell your guests that photos may be shown, and ask before you use them elsewhere.
 
 If all phones reach this computer through one router or proxy, set **Votes from one network address** to 0. Otherwise only the first ten can vote.
+
+## Captions
+
+The **Captions** panel on the Live stage puts what is said, sung or read on the picture and on people's phones, also in other languages.
+
+1. Choose what to caption: **What is said into the microphone**, **The teleprompter's script** (a line appears as the speaker reaches it), or **Lyrics and text lines**, which also suits surtitles.
+2. Under *Also in*, type up to six languages, such as `nl, de, fr`.
+3. Tick **Captions**. They never start by themselves when you open a show.
+
+**On the picture.** Add a **Captions** overlay. Each one has its own language, so two languages can stand side by side. In a text overlay, `{caption}` is the latest line and `{caption_nl}` its translation.
+
+**On phones.** Turn on **Guests may read the captions on their phone** under *Settings › Guest page*. The guest page then has a button *Read the captions*: large white letters on black, with a choice of language and size. The phone's own language is chosen first.
+
+**Translations** come from one of these:
+
+- **The browser, on this computer**: the translator of a recent Chrome or Edge. Press **Get the languages** once; the browser then fetches them, and the text stays on this computer.
+- **The language model in Settings**: any server you set up under *AI assistants*. The text is sent to it.
+- **Only my own translations**: for a script or lyrics you can write each translation yourself, line for line. Your own lines always win, and the others fill the gaps.
+
+Speech recognition works in Chrome and Edge and makes mistakes, and so do translations. Use your own translation where every word matters. *Settings › Speech recognition* sets the language, and keeps the sound on this computer if you want that.
 
 ## The chat of your stream takes part
 
