@@ -1,14 +1,16 @@
 """Streaming the program to a service or a server on the network.
 
 The studio encodes the picture and sound in the browser and posts the pieces
-here; ffmpeg turns them into H.264 and AAC and sends them on over RTMP, RTMPS
-or SRT. WHIP needs no ffmpeg: the browser streams by itself and only its
+here. H.264 and AAC go on to an RTMP or RTMPS server as they are (rtmp.py). For
+SRT, and from a browser that cannot make those two, ffmpeg turns them into H.264
+and AAC and sends them on. WHIP needs no ffmpeg: the browser streams by itself and only its
 offer and answer pass through here, because most servers refuse a browser that
 asks them directly.
 """
 import os
 import queue
 import shutil
+import struct
 import subprocess
 import threading
 import time
@@ -17,6 +19,7 @@ import urllib.parse
 import urllib.request
 
 import legacy
+from rtmp import RtmpError, RtmpPush
 
 SCHEMES = ("rtmp", "rtmps", "srt")
 CHUNK_LIMIT = 16 * 1048576
@@ -80,10 +83,11 @@ def find_ffmpeg():
 
 
 class StreamOut:
-    """One outgoing stream: a queue of encoded pieces and the ffmpeg that eats them."""
+    """One outgoing stream: a queue of encoded pieces and the ffmpeg, or our own RTMP connection, that eats them."""
 
-    def __init__(self, finder=find_ffmpeg, popen=subprocess.Popen, silence=SILENCE_SECONDS):
-        self.finder, self.popen, self.silence = finder, popen, silence
+    def __init__(self, finder=find_ffmpeg, popen=subprocess.Popen, silence=SILENCE_SECONDS, push=RtmpPush):
+        self.finder, self.popen, self.silence, self.push = finder, popen, silence, push
+        self.backlog = BACKLOG_LIMIT
         self.lock = threading.Lock()
         self.process = None
         self.pieces = None
@@ -104,28 +108,77 @@ class StreamOut:
         address, why = stream_address(cfg.get("url"), cfg.get("key"))
         if address is None:
             return {"ok": False, "error": why}
+        fps = whole(cfg.get("fps"), 10, 60, 30)
+        if cfg.get("flv") is True and not address.lower().startswith("srt:"):
+            return self._start_push(cfg, fps)
         program = self.finder()
         if not program:
-            return {"ok": False, "error": "Streaming over RTMP or SRT needs ffmpeg. Install it (Windows: winget install ffmpeg) and restart Eidolarium."}
+            return {"ok": False, "error": "Streaming over SRT, or over RTMP from this browser, needs ffmpeg. For RTMP use Chrome or Edge on Windows or macOS. Or install ffmpeg (Windows: winget install ffmpeg) and restart Eidolarium."}
         self.stop()
-        fps = whole(cfg.get("fps"), 10, 60, 30)
         command = ffmpeg_command(program, address, whole(cfg.get("kbps"), 300, 50000, 4500), fps, cfg.get("audio") is not False)
-        key = cfg.get("key")
         options = {"creationflags": subprocess.CREATE_NO_WINDOW} if hasattr(subprocess, "CREATE_NO_WINDOW") else {}
         try:
             process = self.popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **options)
         except OSError as exc:
             return {"ok": False, "error": "ffmpeg could not start (%s)." % (exc.strerror or exc)}
-        with self.lock:
-            self.session += 1
-            session = self.session
-            self.process, self.pieces = process, queue.Queue()
-            self.waiting, self.sent, self.error, self.started = 0, 0, "", time.monotonic()
-            self.secrets = tuple(s for s in (urllib.parse.quote(key.strip(), safe=""), key.strip()) if s) if isinstance(key, str) else ()
-            pieces = self.pieces
+        session, pieces = self._begin(process, cfg)
         threading.Thread(target=self._write, args=(session, process, pieces), daemon=True).start()
         threading.Thread(target=self._listen, args=(session, process), daemon=True).start()
         return {"ok": True, "session": session}
+
+    def _begin(self, process, cfg):
+        key = cfg.get("key")
+        with self.lock:
+            self.session += 1
+            self.process, self.pieces = process, queue.Queue()
+            self.waiting, self.sent, self.error, self.started = 0, 0, "", time.monotonic()
+            self.backlog = BACKLOG_LIMIT
+            self.secrets = tuple(s for s in (urllib.parse.quote(key.strip(), safe=""), key.strip()) if s) if isinstance(key, str) else ()
+            return self.session, self.pieces
+
+    def _start_push(self, cfg, fps):
+        kbps = whole(cfg.get("kbps"), 300, 50000, 4500)
+        about = {"width": whole(cfg.get("width"), 2, 16384, 1920), "height": whole(cfg.get("height"), 2, 16384, 1080),
+                 "framerate": fps, "videodatarate": kbps, "audiodatarate": 160, "audiosamplerate": whole(cfg.get("rate"), 8000, 96000, 48000),
+                 "audiosamplesize": 16, "stereo": cfg.get("channels") != 1}
+        try:
+            push = self.push(cfg["url"], cfg.get("key") or "", about)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        self.stop()
+        session, pieces = self._begin(push, cfg)
+        # More than ten seconds behind is no longer live.
+        self.backlog = max(1 << 20, kbps * 125 * 10)
+        threading.Thread(target=self._send, args=(session, push, pieces), daemon=True).start()
+        return {"ok": True, "session": session}
+
+    def _send(self, session, push, pieces):
+        why, heard = "", time.monotonic()
+        try:
+            push.connect()
+            while True:
+                try:
+                    data = pieces.get(timeout=min(1, self.silence))
+                except queue.Empty:
+                    push.listen()
+                    if time.monotonic() - heard >= self.silence:
+                        why = "The studio stopped sending the picture."
+                        break
+                    continue
+                if data is None:
+                    break
+                heard = time.monotonic()
+                push.send(data)
+                with self.lock:
+                    if self.session == session:
+                        self.waiting -= len(data)
+                        self.sent += len(data)
+        except (OSError, ValueError, IndexError, struct.error) as exc:
+            why = str(exc) if isinstance(exc, RtmpError) else "The stream ended: %s" % exc
+        with self.lock:
+            if self.session == session and self.process is push:
+                self.process, self.error = None, self.error or self.hide(why)[:300]
+        push.close()
 
     def _write(self, session, process, pieces):
         why = ""
@@ -184,7 +237,7 @@ class StreamOut:
         with self.lock:
             if session != self.session or self.process is None:
                 return {"ok": False, "error": self.error or "The stream is not running."}
-            if self.waiting + len(data) > BACKLOG_LIMIT:
+            if self.waiting + len(data) > self.backlog:
                 self.error = "The connection is too slow for this quality. Choose a lower one."
                 process, self.process = self.process, None
                 process.kill()
@@ -195,13 +248,15 @@ class StreamOut:
             return {"ok": True, "waiting": self.waiting, "sent": self.sent}
 
     def stop(self):
-        """Lets ffmpeg finish what it has, then end."""
+        """Lets what was handed over be sent, then ends."""
         with self.lock:
             process, pieces = self.process, self.pieces
             self.process = None
             self.error = ""
             if process is not None:
                 pieces.put(None)
+        if getattr(process, "connecting", False):
+            process.kill()  # Not on the air yet, and it must not go there any more.
         return {"ok": True}
 
     def close(self):

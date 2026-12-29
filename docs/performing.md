@@ -569,11 +569,11 @@ It has the master look and a flash limiter of its own. Record it under *Files of
 
 | Stream over | For | Needs |
 | --- | --- | --- |
-| RTMP | YouTube, Twitch, Facebook and most services: copy the server address and the stream key from the service | ffmpeg on the computer that runs `launch.py` (Windows: `winget install ffmpeg`), or its path in `EIDOLARIUM_FFMPEG` |
-| SRT | Venue and broadcast servers. The stream key becomes the stream id | ffmpeg |
+| RTMP | YouTube, Twitch, Facebook and most services: copy the server address and the stream key from the service | Nothing extra in Chrome and Edge on Windows and macOS. Other browsers cannot make H.264 and AAC themselves and need ffmpeg |
+| SRT | Venue and broadcast servers. The stream key becomes the stream id | ffmpeg on the computer that runs `launch.py` (Windows: `winget install ffmpeg`), or its path in `EIDOLARIUM_FFMPEG` |
 | WHIP | OBS, MediaMTX, Cloudflare and Twitch over WebRTC, usually less than a second late | Nothing extra |
 
-The key stays in this browser and is not saved in the show, but it is part of a settings file you export. Without a sound input the stream carries silence (WHIP: no sound track). If the connection drops, Eidolarium tries again five times over about a minute. A wrong address or key is reported at once. Streaming encodes the picture twice for RTMP and SRT, so check *This computer* in Settings before a long show, and keep the studio tab in front.
+The key stays in this browser and is not saved in the show, but it is part of a settings file you export. Without a sound input the stream carries silence (WHIP: no sound track). If the connection drops, Eidolarium tries again five times over about a minute. A wrong address or key is reported at once. Where ffmpeg is needed the picture is encoded twice, so check *This computer* in Settings before a long show, and keep the studio tab in front.
 
 ## Shadertoy import
 

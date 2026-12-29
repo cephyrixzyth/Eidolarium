@@ -30,6 +30,7 @@ const real = !process.env.EIDOLARIUM_FAKE_FFMPEG && spawnSync('ffmpeg', ['-versi
   }
   const launcher = spawn(python, ['launch.py', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: 'ignore' });
   const browser = await chromium.launch({
+    channel: process.env.EIDOLARIUM_CHANNEL || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
   });
   let whip = null;
@@ -86,6 +87,57 @@ const real = !process.env.EIDOLARIUM_FAKE_FFMPEG && spawnSync('ffmpeg', ['-versi
       const head = fs.readFileSync(taken);
       assert.equal(head.subarray(0, 4).toString('hex'), '1a45dfa3', 'a Matroska or WebM recording');
       assert.ok(head.length > 5000);
+    }
+
+    // A browser with H.264 and AAC sends through the launcher's own RTMP code. The
+    // browser of this test may lack them, so its encoder hands out pictures made by ffmpeg.
+    if (real) {
+      const source = path.join(data, 'source.flv'),
+        own = path.join(data, 'own.mkv');
+      spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=854x480:r=30', '-t', '4', '-c:v', 'libx264', '-preset', 'ultrafast', '-bf', '0', '-g', '30', '-pix_fmt', 'yuv420p', source]);
+      const flv = fs.readFileSync(source),
+        pictures = [];
+      for (let at = 13; at < flv.length; at += 15 + flv.readUIntBE(at + 1, 3))
+        if (flv[at] === 9 && flv[at + 12] < 2) pictures.push({ key: flv[at + 11] === 0x17, setup: flv[at + 12] === 0, data: flv.subarray(at + 16, at + 11 + flv.readUIntBE(at + 1, 3)).toString('base64') });
+      await p.evaluate((list) => {
+        const bytes = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+        const setup = bytes(list.find((x) => x.setup).data),
+          frames = list.filter((x) => !x.setup).map((x) => ({ key: x.key, data: bytes(x.data) }));
+        window.VideoEncoder = class {
+          static isConfigSupported = async (config) => ({ supported: config.codec.startsWith('avc1') });
+          state = 'unconfigured';
+          encodeQueueSize = 0;
+          next = 0;
+          constructor(init) {
+            this.output = init.output;
+          }
+          configure() {
+            this.state = 'configured';
+          }
+          encode(picture) {
+            const { key, data } = frames[this.next % frames.length];
+            this.output({ timestamp: picture.timestamp, type: key ? 'key' : 'delta', byteLength: data.length, copyTo: (b) => b.set(data) }, this.next++ ? {} : { decoderConfig: { description: setup } });
+          }
+          close() {
+            this.state = 'closed';
+          }
+        };
+      }, pictures);
+      listener = spawn('ffmpeg', ['-loglevel', 'error', '-listen', '1', '-i', 'rtmp://127.0.0.1:19350/live/smoke-key', '-c', 'copy', own], { stdio: ['pipe', 'inherit', 'inherit'] });
+      await p.waitForTimeout(500);
+      const asked = p.waitForRequest((r) => r.url().endsWith('/api/stream-start'));
+      await go();
+      assert.equal((await asked).postDataJSON().flv, true);
+      await status.filter({ hasText: 'Live for' }).waitFor();
+      await p.waitForTimeout(3000);
+      await p.click('#stream-live');
+      await new Promise((resolve) => (listener.exitCode === null ? listener.once('exit', resolve) : resolve()));
+      const probe = spawnSync('ffprobe', ['-v', 'error', '-count_packets', '-show_entries', 'stream=codec_name,width,nb_read_packets', '-of', 'csv=p=0', own], { encoding: 'utf8' }).stdout;
+      const [, video] = probe.match(/h264,854,(\d+)/) || [];
+      const [, sound] = probe.match(/aac,(\d+)/) || [];
+      assert.ok(video > 5 && sound > 60, probe);
+      const wrong = spawnSync('ffmpeg', ['-v', 'error', '-i', own, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+      assert.equal(wrong, '', 'every picture and sound decodes');
     }
 
     // WHIP: another page plays the server's part.

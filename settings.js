@@ -622,7 +622,7 @@ export const SECTIONS = [
     id: 'stream',
     title: 'Live streaming',
     description:
-      'Send the program with the selected sound input to YouTube, Twitch, a church or venue server, OBS or MediaMTX. Go live is on the Live stage under Program recording. RTMP and SRT need ffmpeg on this computer; WHIP streams straight from the browser.',
+      'Send the program with the selected sound input to YouTube, Twitch, a church or venue server, OBS or MediaMTX. Go live is on the Live stage under Program recording. RTMP and WHIP work as they are in Chrome and Edge on Windows and macOS; SRT, and RTMP from other browsers, need ffmpeg on this computer.',
     items: [
       { key: 'stream.kind', label: 'Stream over', type: 'select', default: 'rtmp',
         options: [['rtmp', 'RTMP (YouTube, Twitch, Facebook)'], ['srt', 'SRT'], ['whip', 'WHIP (WebRTC, under a second late)']] },

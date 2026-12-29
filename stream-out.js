@@ -1,16 +1,19 @@
-// Live streaming of the program: RTMP and SRT through the launcher's ffmpeg
-// (stream_out.py), or WHIP straight from this browser over WebRTC.
+// Live streaming of the program: RTMP through the launcher (stream_out.py), SRT
+// through its ffmpeg, or WHIP straight from this browser over WebRTC.
 //
-// For RTMP and SRT the browser encodes picture and sound together with
+// For RTMP the browser makes H.264 and AAC, which the launcher sends on as they are.
+// For SRT, and where the browser cannot make those two, it encodes picture and sound together with
 // MediaRecorder and posts half-second pieces to the launcher in order. When the
 // stream drops, a fresh recorder starts, because only the first piece of a
 // recording carries what ffmpeg needs to read the rest.
+import { openFlvEncoder } from './stream-flv.js';
 import { shareSize } from './video-share.js';
 
 const RETRY_SECONDS = [2, 5, 10, 20, 30];
 // A stream that ran this long counts as healthy again: retries start over.
 const STEADY_MS = 60_000;
 const PIECE_MS = 500;
+const FLV_PIECE_MS = 200;
 const TYPES = ['video/x-matroska;codecs=h264,opus', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
 
 export function streamProblem(v) {
@@ -82,12 +85,16 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
     if (frame?.width) ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
   }
 
-  function openTracks(session) {
+  function fitCanvas() {
     const frame = getCanvas();
     const size = shareSize(frame?.width, frame?.height, value('size'));
     canvas.width = size.width;
     canvas.height = size.height;
     draw();
+  }
+
+  function openTracks(session) {
+    fitCanvas();
     session.stream = canvas.captureStream(session.fps);
     try {
       const audio = input.recordTrack();
@@ -104,6 +111,7 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
     clearInterval(session.watch);
     if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
     session.peer?.close();
+    session.encoder?.close();
     session.stream?.getTracks().forEach((t) => t.stop());
     try {
       session.release?.();
@@ -128,7 +136,45 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
     retry = setTimeout(() => begin(), wait * 1000);
   }
 
+  // Sends pieces one after another, and learns from the answers when the server took the first.
+  function sender(session, id) {
+    let order = Promise.resolve();
+    return (piece) => {
+      order = order.then(async () => {
+        if (session.closed) return;
+        const r = await bridge.post('/api/stream-data?slot=' + slot + '&session=' + id, piece, 'application/octet-stream');
+        const answer = await r.json();
+        if (!answer.ok) throw new Error(answer.error);
+        if (!session.liveAt && answer.sent > 0) wentLive(session);
+      }).catch((e) => dropped(session, e.message));
+    };
+  }
+
+  // False when this browser cannot encode H.264 and AAC.
+  async function startEncoder(session, values) {
+    fitCanvas();
+    const encoder = await openFlvEncoder({ canvas, fps: session.fps, kbps: session.kbps, input, onError: (e) => dropped(session, e?.message || 'The browser could not encode the picture.') });
+    if (!encoder) return false;
+    if (session.closed) return encoder.close(), true;
+    session.encoder = encoder;
+    const { session: id } = await post('/api/stream-start', { url: values['stream.url'], key: values['stream.key'], kbps: session.kbps, fps: session.fps, flv: true, ...encoder.about, slot });
+    if (session.closed) return true;
+    const send = sender(session, id);
+    encoder.begin();
+    draw();
+    encoder.frame();
+    session.watch = setInterval(() => {
+      // A page in the background draws nothing: the last picture keeps the stream going.
+      if (performance.now() - lastDraw > 1000) encoder.frame();
+      const piece = encoder.take();
+      if (piece) send(piece);
+    }, FLV_PIECE_MS);
+    return true;
+  }
+
   async function startRecorder(session, values) {
+    if (values['stream.kind'] === 'rtmp' && (await startEncoder(session, values))) return;
+    if (session.closed) return;
     openTracks(session);
     const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
     const { session: id } = await post('/api/stream-start', {
@@ -138,17 +184,8 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
     // The launcher encodes once more, so the browser's own copy is kept better than the stream.
     const recorder = new MediaRecorder(session.stream, { mimeType, videoBitsPerSecond: Math.max(8e6, session.kbps * 2000), audioBitsPerSecond: 192000 });
     session.recorder = recorder;
-    let order = Promise.resolve();
-    recorder.ondataavailable = (e) => {
-      if (!e.data.size || session.closed) return;
-      order = order.then(async () => {
-        if (session.closed) return;
-        const r = await bridge.post('/api/stream-data?slot=' + slot + '&session=' + id, e.data, 'application/octet-stream');
-        const answer = await r.json();
-        if (!answer.ok) throw new Error(answer.error);
-        if (!session.liveAt && answer.sent > 0) wentLive(session);
-      }).catch((e2) => dropped(session, e2.message));
-    };
+    const send = sender(session, id);
+    recorder.ondataavailable = (e) => e.data.size && !session.closed && send(e.data);
     recorder.onerror = (e) => dropped(session, e.error?.message || 'The browser could not encode the picture.');
     recorder.start(PIECE_MS);
   }
@@ -228,9 +265,10 @@ export function createStreamOut({ settings, bridge, getCanvas, input, notify = (
     status,
     // Called once a frame: keeps the streamed canvas on the program.
     frame(now = performance.now()) {
-      if (!run?.stream || now - lastDraw < 1000 / run.fps - 2) return;
+      if (!(run?.stream || run?.encoder) || now - lastDraw < 1000 / run.fps - 2) return;
       lastDraw = now;
       draw();
+      run.encoder?.frame(now);
     },
     dispose() {
       this.stop();
