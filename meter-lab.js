@@ -41,7 +41,7 @@ const NAMES = {
   thick: 'Thickness of lines',
   glow: 'Glow',
   plate: 'Dark plate behind it',
-  flow: 'Colours flow',
+  flow: 'Colors flow',
   spin: 'Turns',
 };
 export const DISPLAYS = {
@@ -123,7 +123,7 @@ function editor(host, initial, edit) {
   for (const key of ['size', 'wide', 'tall', 'x', 'y', 'turn', 'spin']) form.range(place, key, NAMES[key], limits[key], key === 'turn' ? '°' : '');
   const look = form.group('Look');
   for (const key of ['gap', 'thick', 'glow', 'plate']) form.range(look, key, NAMES[key], limits[key]);
-  form.select(look, 'colouring', 'Coloured', COLOURING);
+  form.select(look, 'colouring', 'Colored', COLOURING);
   form.range(look, 'flow', NAMES.flow, limits.flow);
   form.palette(look);
   form.sync();

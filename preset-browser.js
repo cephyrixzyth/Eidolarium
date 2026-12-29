@@ -24,12 +24,12 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
  <label>Feel<select data-b="feel"><option value="">All feels</option></select></label>
  <label>Engine<select data-b="engine"><option value="">All engines</option></select></label></div>
  <div class="pb-workbench"><section class="pb-results"><header class="pb-controls"><strong data-b="count" aria-live="polite"></strong>
- <button class="secondary" data-b="favorites" aria-pressed="false">☆ Favourites</button><button class="secondary" data-b="reset" hidden>Reset filters</button><button class="secondary" data-b="random">Surprise me</button><a class="pb-download-all" href="factory-presets-v1.zip" download>Download all</a>
+ <button class="secondary" data-b="favorites" aria-pressed="false">☆ Favorites</button><button class="secondary" data-b="reset" hidden>Reset filters</button><button class="secondary" data-b="random">Surprise me</button><a class="pb-download-all" href="factory-presets-v1.zip" download>Download all</a>
  </header><div class="pb-grid" data-b="grid"></div><p data-b="empty" hidden>No matching presets. <button class="secondary" data-b="clear">Reset filters</button></p>
  <nav aria-label="Preset results pages" class="pb-pages"><button class="secondary" data-b="prev">← Previous</button><span data-b="page"></span><button class="secondary" data-b="next">Next →</button></nav></section>
  <aside class="pb-monitor panel" data-b="monitor"><div class="pb-preview-head"><span>Audition monitor</span><button class="pb-compact secondary" data-b="expand" aria-expanded="false">Show preview</button><button class="pb-transport" data-b="play" aria-label="Pause audition">Pause</button></div>
  <canvas data-b="canvas" width="480" height="270" aria-label="Animated preset audition"></canvas><div class="pb-detail"><div class="pb-family" data-b="family"></div><h2 data-b="title">Choose a preset</h2><p data-b="description"></p>
- <div class="pb-swatches" data-b="swatches"></div><div class="pb-actions"><button class="primary" data-b="take">Take live</button><button class="secondary" data-b="cue">Add to cues</button><button class="secondary" data-b="edit">Edit in workshop</button><button class="secondary" data-b="star" aria-pressed="false">☆ Favourite</button></div>
+ <div class="pb-swatches" data-b="swatches"></div><div class="pb-actions"><button class="primary" data-b="take">Take live</button><button class="secondary" data-b="cue">Add to cues</button><button class="secondary" data-b="edit">Edit in workshop</button><button class="secondary" data-b="star" aria-pressed="false">☆ Favorite</button></div>
  <button class="pb-file-action" data-b="save">Export artwork</button><button class="pb-file-action" data-b="share" title="Copies a link that holds this look">Copy link</button><p class="pb-status" role="status" data-b="status"></p></div></aside></div>`;
   const q = (name) => host.querySelector('[data-b="' + name + '"]');
   const phone = matchMedia('(max-width:760px)');
@@ -106,7 +106,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     q('star').disabled = !selected;
     q('play').disabled = !player;
     const liked = starred.has(selected?.id);
-    q('star').textContent = liked ? '★ Favourited' : '☆ Favourite';
+    q('star').textContent = liked ? '★ Favorited' : '☆ Favorite';
     q('star').setAttribute('aria-pressed', String(liked));
   }
   function cards() {
@@ -115,7 +115,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     q('empty').hidden = !!shown.length;
     q('count').textContent =
       format(shown.length) +
-      (favoritesOnly ? ' favourite' : ' preset') +
+      (favoritesOnly ? ' favorite' : ' preset') +
       (shown.length === 1 ? '' : 's');
     q('page').textContent = 'Page ' + (page + 1) + ' of ' + max;
     q('prev').disabled = !page;
@@ -132,7 +132,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
       paintPresetPicture(image, p.bank, p.index);
       if (starred.has(p.id)) {
         const mark = el('span', '★', 'pb-marker');
-        mark.setAttribute('aria-label', 'Favourite');
+        mark.setAttribute('aria-label', 'Favorite');
         image.append(mark);
       }
       const copy = el('span', null, 'pb-copy');
@@ -325,7 +325,7 @@ export function mountPresetBrowser(host, { sample, take, addCue, edit, download,
     try {
       localStorage.setItem(favoritesKey, JSON.stringify([...starred]));
     } catch {
-      notify('Favourites are available for this session. Browser storage is full or unavailable.');
+      notify('Favorites are available for this session. Browser storage is full or unavailable.');
     }
     buttons();
     if (favoritesOnly) filter();

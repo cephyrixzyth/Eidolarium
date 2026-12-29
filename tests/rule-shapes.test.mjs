@@ -27,7 +27,7 @@ test('changes add up in order: curly in the usual order, square as written', () 
   near(at('rule A { SQUARE { s (1 + 2*2) x (-6/3) } }'), [5, 0, 0, 5, -2, 0]);
 });
 
-test('repeats, colours, paper, depth and limits', () => {
+test('repeats, colors, paper, depth and limits', () => {
   const four = grow('rule A { 4* { x 2 hue 10 } { SQUARE { } CIRCLE { y 1 b 0.5 a -0.5 } } }');
   assert.equal(four.order.length, 8);
   assert.deepEqual(four.box, [-0.5, -0.5, 6.5, 1.5]);

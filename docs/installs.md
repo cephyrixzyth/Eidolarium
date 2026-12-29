@@ -32,7 +32,7 @@ Start the launcher with `--allow-shutdown` and add the time *Close the show and 
 | `--change 120` | Another look every two minutes. Without a show or a look they change each minute. |
 | `--sound mic` | Moves to the microphone. On Windows the computer's own sound is used, elsewhere a steady pulse. |
 
-They need Chrome, Edge or Chromium. The wallpaper stops drawing while a maximised or full-screen window covers it, so games and films have the graphics card to themselves. The screen saver waits while a film, game or presentation fills the screen, and does not lock the computer or keep it awake.
+They need Chrome, Edge or Chromium. The wallpaper stops drawing while a maximized or full-screen window covers it, so games and films have the graphics card to themselves. The screen saver waits while a film, game or presentation fills the screen, and does not lock the computer or keep it awake.
 
 The wallpaper works on Windows and on Linux desktops that use X11. macOS and Wayland do not let a program do this: use a wallpaper app that shows web pages there, start the studio with `--no-browser`, and give the app the address `http://127.0.0.1:4863/?exhibit=window&play=1&change=60`. The screen saver works on them too, on the main display.
 
@@ -161,7 +161,7 @@ Live sends to this computer. For another one, put its address and OSC port in a 
 
 ## Stream Deck (Bitfocus Companion)
 
-The `companion/` folder is a Companion module with actions, button colours and variables for the show, scene, cue and tempo. In Companion's settings, point the **developer modules path** at a folder that holds a copy of it, run `npm install` in that copy, then add an *Eidolarium* connection. [HELP.md](../companion/companion/HELP.md) says what to enter. Without the module, Companion's generic OSC and HTTP connections work too.
+The `companion/` folder is a Companion module with actions, button colors and variables for the show, scene, cue and tempo. In Companion's settings, point the **developer modules path** at a folder that holds a copy of it, run `npm install` in that copy, then add an *Eidolarium* connection. [HELP.md](../companion/companion/HELP.md) says what to enter. Without the module, Companion's generic OSC and HTTP connections work too.
 
 ## Without a network
 

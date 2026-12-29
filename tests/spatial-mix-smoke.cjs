@@ -36,7 +36,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.match(await dot.getAttribute('aria-label'), /Layer 2: 5%/);
     await p.waitForFunction(() => JSON.parse(localStorage.getItem('eidolarium.show.v1'))?.clipGrid?.layers[1]?.opacity === 0.05);
     assert.deepEqual(errors, []);
-    console.log('Spatial mix smoke test passed: dots set layer opacity by distance from the centre.');
+    console.log('Spatial mix smoke test passed: dots set layer opacity by distance from the center.');
   } finally {
     await browser.close();
   }

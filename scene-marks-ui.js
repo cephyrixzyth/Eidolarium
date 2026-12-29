@@ -52,7 +52,7 @@ export function mountSceneMarks({
     return b;
   });
   const color = el('select', 'sm-color');
-  color.setAttribute('aria-label', 'Colour label');
+  color.setAttribute('aria-label', 'Color label');
   for (const [v, l] of COLORS) color.append(new Option(l, v));
   color.onchange = () => marks.set(currentScene(), { color: color.value || undefined });
   const skip = el('button', 'secondary sm-skip', 'Never auto-pick');

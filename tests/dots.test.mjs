@@ -63,7 +63,7 @@ test('every shape has a place for every dot', () => {
     }
 });
 
-test('a picture keeps its proportions, place and colours', () => {
+test('a picture keeps its proportions, place and colors', () => {
   // 20 × 10: the left half red, the right half see-through except for a green corner at the bottom.
   const data = new Uint8ClampedArray(20 * 10 * 4);
   for (let y = 0; y < 10; y++)
@@ -102,7 +102,7 @@ test('holding and flying take turns', () => {
   assert.equal(timed(50, 1, 4, 2), 0);
 });
 
-test('a turned hue keeps greys grey', () => {
+test('a turned hue keeps grays gray', () => {
   turnHue([90, 90, 90], 0.3).forEach((v) => assert.ok(Math.abs(v - 90) < 1e-6));
   turnHue([255, 0, 0], 1 / 3).forEach((v, i) => assert.ok(Math.abs(v - [0, 255, 0][i]) < 1e-6));
 });

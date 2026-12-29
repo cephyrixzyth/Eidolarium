@@ -23,7 +23,7 @@ export function mountLoopMaker(host, { seconds, hasRoom, place, notify }) {
   const box = el('details', { className: 'loop-maker', id: 'loop-maker' }, el('summary', {}, 'Make a loop'));
   box.append(
     el('p', { className: 'clip-hint', textContent: 'Pictures the studio draws itself, that end exactly where they began. The length follows the tempo, and the clip is yours to use anywhere.' }),
-    el('div', { className: 'loop-row' }, view, el('div', { className: 'loop-fields' }, ...[['Picture', look], ['Colour', light], ['Background', dark], ['Detail', detail], ['Length', bars], ['Size', size]].map(([text, field]) => el('label', {}, text + ' ', field)), make)),
+    el('div', { className: 'loop-row' }, view, el('div', { className: 'loop-fields' }, ...[['Picture', look], ['Color', light], ['Background', dark], ['Detail', detail], ['Length', bars], ['Size', size]].map(([text, field]) => el('label', {}, text + ' ', field)), make)),
   );
   host.append(box);
   const chosen = () => ({ id: look.value, light: light.value, dark: dark.value, detail: Number(detail.value) });

@@ -174,7 +174,7 @@ export function validateMedia(raw) {
     throw new Error('Use up to 256 characters for a text sprite.');
   for (const key of ['fill', 'stroke', 'keyColor']) {
     s[key] = raw[key] ?? mediaDefaults[key];
-    if (!rgb(s[key])) throw new Error('Invalid ' + key + ' colour.');
+    if (!rgb(s[key])) throw new Error('Invalid ' + key + ' color.');
   }
   s.image = validatePicture(raw.image);
   s.clip = null;

@@ -20,8 +20,8 @@ export const STARTERS = {
 {"NAME":"speed","TYPE":"float","MIN":0,"MAX":3,"DEFAULT":0.5},
 {"NAME":"bass","LABEL":"Push with the bass","TYPE":"float","MIN":0,"MAX":1,"DEFAULT":0.5},
 ${VIEW},
-{"NAME":"face","LABEL":"Wall colour","TYPE":"color","DEFAULT":[0.82,0.78,0.7,1]},
-{"NAME":"side","LABEL":"Colour of the sides","TYPE":"color","DEFAULT":[0.1,0.32,0.38,1]}]}*/
+{"NAME":"face","LABEL":"Wall color","TYPE":"color","DEFAULT":[0.82,0.78,0.7,1]},
+{"NAME":"side","LABEL":"Color of the sides","TYPE":"color","DEFAULT":[0.1,0.32,0.38,1]}]}*/
 ${ROOM}float height(vec2 cell) {
   float wave = 0.5 + 0.5 * sin(TIME * speed * 6.2832 * (0.6 + 0.8 * hash(cell)) + 6.2832 * hash(cell + 9.1));
   return clamp(wave * wave * travel + bass * eidolariumAudio.x * hash(cell + 3.7), 0.0, 1.0);
@@ -65,7 +65,7 @@ void main() {
 {"NAME":"breathe","LABEL":"Moves by itself","TYPE":"float","MIN":0,"MAX":1,"DEFAULT":0.35},
 {"NAME":"depth","LABEL":"Depth of the room","TYPE":"float","MIN":0.2,"MAX":4,"DEFAULT":1.6},
 ${VIEW},
-{"NAME":"wall","LABEL":"Wall colour","TYPE":"color","DEFAULT":[0.55,0.5,0.44,1]},
+{"NAME":"wall","LABEL":"Wall color","TYPE":"color","DEFAULT":[0.55,0.5,0.44,1]},
 {"NAME":"lamp","LABEL":"Light in the room","TYPE":"color","DEFAULT":[1,0.62,0.28,1]}]}*/
 ${ROOM}vec3 bricks(vec2 p) {
   vec2 b = p * vec2(7.0, 16.0);
@@ -119,8 +119,8 @@ void main() {
 {"NAME":"vanish8","LABEL":"Vanishing point, box 8","TYPE":"point2D","DEFAULT":[0.5,0.3]},
 {"NAME":"tiles","TYPE":"float","MIN":1,"MAX":12,"DEFAULT":4},
 {"NAME":"speed","LABEL":"Light running inwards","TYPE":"float","MIN":-3,"MAX":3,"DEFAULT":0.6},
-{"NAME":"wall","LABEL":"Wall colour","TYPE":"color","DEFAULT":[0.12,0.16,0.3,1]},
-{"NAME":"light","LABEL":"Line colour","TYPE":"color","DEFAULT":[0.4,0.95,1,1]}]}*/
+{"NAME":"wall","LABEL":"Wall color","TYPE":"color","DEFAULT":[0.12,0.16,0.3,1]},
+{"NAME":"light","LABEL":"Line color","TYPE":"color","DEFAULT":[0.4,0.95,1,1]}]}*/
 void main() {
   // Boxes fill the rows from the top left; a shorter last row spreads over the full width.
   int wide = (int(boxes) + int(rows) - 1) / int(rows), high = (int(boxes) + wide - 1) / wide;
@@ -157,8 +157,8 @@ void main() {
 {"NAME":"speed","LABEL":"Flight speed","TYPE":"float","MIN":-3,"MAX":3,"DEFAULT":0.4},
 {"NAME":"tiles","TYPE":"float","MIN":1,"MAX":16,"DEFAULT":5},
 ${VIEW},
-{"NAME":"near","LABEL":"Colour in front","TYPE":"color","DEFAULT":[0.95,0.55,0.35,1]},
-{"NAME":"far","LABEL":"Colour in the distance","TYPE":"color","DEFAULT":[0.08,0.25,0.5,1]}]}*/
+{"NAME":"near","LABEL":"Color in front","TYPE":"color","DEFAULT":[0.95,0.55,0.35,1]},
+{"NAME":"far","LABEL":"Color in the distance","TYPE":"color","DEFAULT":[0.08,0.25,0.5,1]}]}*/
 void main() {
   vec2 half_ = vec2(0.5 * RENDERSIZE.x / RENDERSIZE.y, 0.5);
   vec2 p = (isf_FragNormCoord - 0.5) * 2.0 * half_, eye = (viewer - 0.5) * 2.0 * half_;
@@ -240,8 +240,8 @@ void main() {
 {"NAME":"sweep","TYPE":"float","MIN":0,"MAX":3,"DEFAULT":0.6},
 {"NAME":"smoke","LABEL":"Haze","TYPE":"float","MIN":0,"MAX":1,"DEFAULT":0.6},
 {"NAME":"source","LABEL":"Where they start","TYPE":"point2D","DEFAULT":[0.5,0.02]},
-{"NAME":"colorA","LABEL":"First colour","TYPE":"color","DEFAULT":[0.2,0.9,1,1]},
-{"NAME":"colorB","LABEL":"Second colour","TYPE":"color","DEFAULT":[1,0.25,0.6,1]}]}*/
+{"NAME":"colorA","LABEL":"First color","TYPE":"color","DEFAULT":[0.2,0.9,1,1]},
+{"NAME":"colorB","LABEL":"Second color","TYPE":"color","DEFAULT":[1,0.25,0.6,1]}]}*/
 ${ROOM}float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);

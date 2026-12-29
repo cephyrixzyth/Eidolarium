@@ -370,7 +370,7 @@
   },
   {
    "id": "fx.themeMix",
-   "label": "Colour theme amount",
+   "label": "Color theme amount",
    "min": 0,
    "max": 1,
    "osc": "/eidolarium/set/fx.themeMix"
@@ -426,14 +426,14 @@
   },
   {
    "id": "play.hue",
-   "label": "Play: colour",
+   "label": "Play: color",
    "min": 0,
    "max": 1,
    "osc": "/eidolarium/set/play.hue"
   },
   {
    "id": "play.hueSpread",
-   "label": "Play: colour range",
+   "label": "Play: color range",
    "min": 0,
    "max": 1,
    "osc": "/eidolarium/set/play.hueSpread"
@@ -475,7 +475,7 @@
   },
   {
    "id": "play.turn",
-   "label": "Play: colours change",
+   "label": "Play: colors change",
    "min": 0,
    "max": 1,
    "osc": "/eidolarium/set/play.turn"
@@ -523,7 +523,7 @@
    "id": "satin-orbit",
    "name": "Satin Orbit",
    "family": "Filament",
-   "description": "A folded rose-coloured ribbon twists inside its own orbit."
+   "description": "A folded rose-colored ribbon twists inside its own orbit."
   },
   {
    "id": "magnetic-north",
@@ -541,7 +541,7 @@
    "id": "eclipse-array",
    "name": "Eclipse Array",
    "family": "Interference",
-   "description": "Nested amber and scarlet rings sweep past eclipsing centres."
+   "description": "Nested amber and scarlet rings sweep past eclipsing centers."
   },
   {
    "id": "orbital-loom",
@@ -631,7 +631,7 @@
   {
    "key": "present.background",
    "section": "Present on this computer",
-   "label": "Letterbox colour",
+   "label": "Letterbox color",
    "type": "color",
    "default": "#000000"
   },
@@ -697,7 +697,7 @@
   {
    "key": "output.background",
    "section": "Projector windows",
-   "label": "Background colour",
+   "label": "Background color",
    "type": "color",
    "default": "#000000"
   },
@@ -814,7 +814,7 @@
     ],
     [
      "color-dodge",
-     "Colour dodge"
+     "Color dodge"
     ],
     [
      "hard-light",
@@ -959,7 +959,7 @@
   {
    "key": "quality.fine",
    "section": "Playback",
-   "label": "Finer colour (16 bits)",
+   "label": "Finer color (16 bits)",
    "type": "bool",
    "default": false,
    "help": "Layers, cues and outputs are put together in half floats, for smooth slow fades and dark gradients on HDR and 10-bit screens. Needs about twice the graphics memory. Takes effect after a reload."
@@ -1023,7 +1023,7 @@
    "label": "Keep rendering when this window is hidden",
    "type": "bool",
    "default": true,
-   "help": "Projector windows, recordings and network outputs keep moving when the studio is minimised or covered."
+   "help": "Projector windows, recordings and network outputs keep moving when the studio is minimized or covered."
   },
   {
    "key": "playback.wakeLock",
@@ -1096,7 +1096,7 @@
   {
    "key": "look.invert",
    "section": "Master look",
-   "label": "Invert colours",
+   "label": "Invert colors",
    "type": "bool",
    "default": false
   },
@@ -1237,7 +1237,7 @@
    "max": 1,
    "unit": "%",
    "default": 0,
-   "help": "Square blocks jump out of place and lose colour, like a damaged video stream."
+   "help": "Square blocks jump out of place and lose color, like a damaged video stream."
   },
   {
    "key": "fx.vhs",
@@ -1248,7 +1248,7 @@
    "max": 1,
    "unit": "%",
    "default": 0,
-   "help": "Smeared colour, wobbling lines, grain and a tracking band that rolls down the picture."
+   "help": "Smeared color, wobbling lines, grain and a tracking band that rolls down the picture."
   },
   {
    "key": "fx.glitchHit",
@@ -1277,7 +1277,7 @@
     ],
     [
      "circle",
-     "Ring round the centre"
+     "Ring round the center"
     ]
    ],
    "default": "off",
@@ -1306,14 +1306,14 @@
   {
    "key": "fx.scopeColor",
    "section": "Master effects",
-   "label": "Oscilloscope colour",
+   "label": "Oscilloscope color",
    "type": "color",
    "default": "#ffffff"
   },
   {
    "key": "fx.theme",
    "section": "Master effects",
-   "label": "Colour theme",
+   "label": "Color theme",
    "type": "select",
    "options": [
     [
@@ -1366,17 +1366,17 @@
     ]
    ],
    "default": "off",
-   "help": "Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one. Chord, key and mood are heard in the audio input and are guesses."
+   "help": "Recolors the program from shadows to highlights, so every scene shares one palette. Cover art takes its colors from the cover of the track in Now playing, and does nothing without one. Chord, key and mood are heard in the audio input and are guesses."
   },
   {
    "key": "fx.noteColours",
    "section": "Master effects",
-   "label": "Colours of the notes",
+   "label": "Colors of the notes",
    "type": "select",
    "options": [
     [
      "fifths",
-     "Neighbours in harmony get neighbouring colours"
+     "Neighbors in harmony get neighboring colors"
     ],
     [
      "rainbow",
@@ -1392,12 +1392,12 @@
     ]
    ],
    "default": "fifths",
-   "help": "For the colour themes of the chord and the key: which colour belongs to which note."
+   "help": "For the color themes of the chord and the key: which color belongs to which note."
   },
   {
    "key": "fx.themeMix",
    "section": "Master effects",
-   "label": "Colour theme amount",
+   "label": "Color theme amount",
    "type": "range",
    "min": 0,
    "max": 1,
@@ -1460,7 +1460,7 @@
     ],
     [
      "bristles",
-     "Brush: many hairs, each with its own colour"
+     "Brush: many hairs, each with its own color"
     ],
     [
      "rings",
@@ -1679,7 +1679,7 @@
   {
    "key": "play.hue",
    "section": "Play by hand",
-   "label": "Colour",
+   "label": "Color",
    "type": "range",
    "min": 0,
    "max": 1,
@@ -1689,7 +1689,7 @@
   {
    "key": "play.hueSpread",
    "section": "Play by hand",
-   "label": "Colour range",
+   "label": "Color range",
    "type": "range",
    "min": 0,
    "max": 1,
@@ -1767,7 +1767,7 @@
   {
    "key": "play.turn",
    "section": "Play by hand",
-   "label": "Colours change as it ages",
+   "label": "Colors change as it ages",
    "type": "range",
    "min": 0,
    "max": 1,
@@ -1798,12 +1798,12 @@
   {
    "key": "play.colours",
    "section": "Play by hand",
-   "label": "Colours",
+   "label": "Colors",
    "type": "select",
    "options": [
     [
      "wheel",
-     "All colours"
+     "All colors"
     ],
     [
      "ember",
@@ -2027,7 +2027,7 @@
     ],
     [
      "fx.themeMix",
-     "Colour theme amount"
+     "Color theme amount"
     ]
    ],
    "default": ""
@@ -2136,7 +2136,7 @@
     ],
     [
      "fx.themeMix",
-     "Colour theme amount"
+     "Color theme amount"
     ]
    ],
    "default": ""
@@ -2320,7 +2320,7 @@
   {
    "key": "text.color",
    "section": "Text and lyrics overlay",
-   "label": "Colour",
+   "label": "Color",
    "type": "color",
    "default": "#ffffff"
   },
@@ -2357,7 +2357,7 @@
     ],
     [
      "center",
-     "Centre"
+     "Center"
     ],
     [
      "right",
@@ -2421,7 +2421,7 @@
     ],
     [
      "fill",
-     "Fill with colour"
+     "Fill with color"
     ],
     [
      "neon",
@@ -2460,7 +2460,7 @@
   {
    "key": "text.accent",
    "section": "Text and lyrics overlay",
-   "label": "Colour of the newest word",
+   "label": "Color of the newest word",
    "type": "color",
    "default": "#ffd54f"
   },
@@ -2708,7 +2708,7 @@
   {
    "key": "audio.analyserSmoothing",
    "section": "Audio analysis",
-   "label": "Analyser smoothing",
+   "label": "Analyzer smoothing",
    "type": "range",
    "min": 0,
    "max": 0.95,
@@ -3190,7 +3190,7 @@
     ],
     [
      "prism",
-     "Colours thrown apart"
+     "Colors thrown apart"
     ]
    ],
    "default": "mix"
@@ -3292,7 +3292,7 @@
     ],
     [
      "color",
-     "Colour flashes"
+     "Color flashes"
     ],
     [
      "invert",
@@ -3304,7 +3304,7 @@
   {
    "key": "strobe.color",
    "section": "Strobe, flash safety and crossfader",
-   "label": "Strobe colour",
+   "label": "Strobe color",
    "type": "color",
    "default": "#ffffff"
   },
@@ -3905,7 +3905,7 @@
     ],
     [
      "graphite",
-     "Graphite Studio: Paper white on concrete, with no colour of its own."
+     "Graphite Studio: Paper white on concrete, with no color of its own."
     ],
     [
      "true-black",
@@ -3917,7 +3917,7 @@
     ]
    ],
    "default": "prism",
-   "help": "Colours of the studio on this computer. It never changes the picture your audience sees. Also in the top bar."
+   "help": "Colors of the studio on this computer. It never changes the picture your audience sees. Also in the top bar."
   },
   {
    "key": "ui.rail",
@@ -3974,10 +3974,10 @@
   {
    "key": "ui.accent",
    "section": "Interface",
-   "label": "Accent colour",
+   "label": "Accent color",
    "type": "color",
    "default": "#e8ba7c",
-   "help": "Used for focus rings, selections and sliders, in place of the colour of the theme. A warning shows when it is too dark to see."
+   "help": "Used for focus rings, selections and sliders, in place of the color of the theme. A warning shows when it is too dark to see."
   },
   {
    "key": "ui.noticeSeconds",
@@ -8552,7 +8552,7 @@
    "label": "Guests may use their phone as a light",
    "type": "bool",
    "default": false,
-   "help": "Their screens then light up together, in the colours and the look chosen in Audience on the Live stage."
+   "help": "Their screens then light up together, in the colors and the look chosen in Audience on the Live stage."
   },
   {
    "key": "guests.captions",
@@ -8593,7 +8593,7 @@
   {
    "key": "speech.local",
    "section": "Speech recognition",
-   "label": "Recognise on this computer",
+   "label": "Recognize on this computer",
    "type": "bool",
    "default": false,
    "help": "The sound is not sent to Google or Microsoft. The browser fetches the language once, which needs the internet. Not every language is available."
@@ -10956,7 +10956,7 @@
    "label": "Black out the lights when sending stops",
    "type": "bool",
    "default": true,
-   "help": "DMX lights keep their last colours when frames stop arriving. With this on, switching off Send to lights or closing the studio sends one all-dark frame first. Turn it off to let the lights hold their last look."
+   "help": "DMX lights keep their last colors when frames stop arriving. With this on, switching off Send to lights or closing the studio sends one all-dark frame first. Turn it off to let the lights hold their last look."
   },
   {
    "key": "dmx.protocol",
@@ -11043,7 +11043,7 @@
   {
    "key": "dmx.smoothing",
    "section": "Lights (DMX)",
-   "label": "Colour smoothing",
+   "label": "Color smoothing",
    "type": "range",
    "min": 0,
    "max": 0.95,
@@ -11054,7 +11054,7 @@
   {
    "key": "dmx.dither",
    "section": "Lights (DMX)",
-   "label": "Smoother dim colours",
+   "label": "Smoother dim colors",
    "type": "bool",
    "default": false,
    "help": "Dithering over time: slow fades on dim LEDs stop moving in steps. Needs 30 updates a second or more, and controllers that show every frame."
@@ -11106,7 +11106,7 @@
    "type": "text",
    "max": 128,
    "default": "",
-   "help": "As ordinary bulbs, the bridge passes on about ten colours a second for all of them together. An entertainment area, made in the Hue app, follows without that limit, with up to 20 lights."
+   "help": "As ordinary bulbs, the bridge passes on about ten colors a second for all of them together. An entertainment area, made in the Hue app, follows without that limit, with up to 20 lights."
   },
   {
    "key": "dmx.hueClientKey",
@@ -11140,7 +11140,7 @@
    "min": 1,
    "max": 84,
    "default": 1,
-   "help": "At 1 every Govee lamp shows one colour. For strips and light bars with several segments, set how many colours each one should show. Lamps without segments stay on their last colour then, so put this back to 1 for them."
+   "help": "At 1 every Govee lamp shows one color. For strips and light bars with several segments, set how many colors each one should show. Lamps without segments stay on their last color then, so put this back to 1 for them."
   },
   {
    "key": "dmx.wledSound",

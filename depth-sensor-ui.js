@@ -97,8 +97,8 @@ export function mountDepthSensors(host, { bridge, notify }) {
   host.append(
     status, el('div', { className: 'cx-toolbar' }, refresh), tools, video,
     el('div', { className: 'cx-fixture-grid' },
-      field('Picture', kind), field('From, metres', number('near', 0.1, 19.9, 0.1)), field('To, metres', number('far', 0.2, 20, 0.1)),
-      field('In front of the room by, metres', number('margin', 0.02, 1, 0.01)), field('Smooth over time', smooth), field('Like a mirror', mirror)),
+      field('Picture', kind), field('From, meters', number('near', 0.1, 19.9, 0.1)), field('To, meters', number('far', 0.2, 20, 0.1)),
+      field('In front of the room by, meters', number('margin', 0.02, 1, 0.01)), field('Smooth over time', smooth), field('Like a mirror', mirror)),
     makers);
   // Asked for once the panel is seen, because it loads the makers' software.
   const seen = new IntersectionObserver((entries) => {

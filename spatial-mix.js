@@ -26,7 +26,7 @@ export function mountSpatialMix(host, { getGrid, setOpacity, label = (i) => 'Lay
   summary.textContent = 'Spatial mix';
   const hint = doc.createElement('p');
   hint.className = 'spatial-hint';
-  hint.textContent = 'Drag a layer toward the centre to bring it up, out to the edge to take it away. Arrow keys work too.';
+  hint.textContent = 'Drag a layer toward the center to bring it up, out to the edge to take it away. Arrow keys work too.';
   const field = doc.createElement('div');
   field.className = 'spatial-field';
   field.setAttribute('role', 'group');

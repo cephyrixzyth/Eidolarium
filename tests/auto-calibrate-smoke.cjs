@@ -56,7 +56,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     const near = (a, b) => Math.abs(a - b) < 0.04;
     assert.ok(near(mesh[0][0], 0.03) && near(mesh[0][1], 0.03), 'top left ' + mesh[0]);
     assert.ok(near(mesh[24][0], 0.97) && near(mesh[24][1], 0.97), 'bottom right ' + mesh[24]);
-    assert.ok(near(mesh[12][0], 0.5) && near(mesh[12][1], 0.5), 'centre ' + mesh[12]);
+    assert.ok(near(mesh[12][0], 0.5) && near(mesh[12][1], 0.5), 'center ' + mesh[12]);
     assert.deepEqual(errors, []);
     console.log('auto calibrate smoke passed');
   } finally {

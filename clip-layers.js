@@ -24,13 +24,13 @@ export const CLIP_BLENDS = [
   ['lighten', 'Lighten'],
   ['darken', 'Darken'],
   ['exclusion', 'Exclusion'],
-  ['color-dodge', 'Colour dodge'],
-  ['color-burn', 'Colour burn'],
+  ['color-dodge', 'Color dodge'],
+  ['color-burn', 'Color burn'],
   ['hard-light', 'Hard light'],
   ['soft-light', 'Soft light'],
   ['hue', 'Hue'],
   ['saturation', 'Saturation'],
-  ['color', 'Colour'],
+  ['color', 'Color'],
   ['luminosity', 'Luminosity'],
 ];
 // A layer can be a mask instead of a picture: its brightness decides how much shows below it.
@@ -82,7 +82,7 @@ const MIN_RATE = 0.0625;
 const MAX_RATE = 16;
 // Picture-in-picture: a clip smaller than the frame sits at one of nine places.
 export const CLIP_PLACES = [
-  ['center', 'Centre'],
+  ['center', 'Center'],
   ['tl', 'Top left'],
   ['t', 'Top'],
   ['tr', 'Top right'],

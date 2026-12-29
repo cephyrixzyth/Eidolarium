@@ -49,7 +49,7 @@ const NAMES = {
   blur2: 'The second one out of focus',
   iris: 'Iris closed',
   edge: 'Soft edge',
-  fringe: 'Coloured edges, as from a simple lens',
+  fringe: 'Colored edges, as from a simple lens',
   size: 'Size of the light',
   x: 'Left or right',
   y: 'Down or up',
@@ -64,7 +64,7 @@ const NAMES = {
   pace: 'Speed of the swing',
   fan: 'One after the other',
   shake: 'Shake',
-  flow: 'Colours flow',
+  flow: 'Colors flow',
   response: 'Audio response',
 };
 const OWN = { draw: 'Drawn by hand', text: 'Words', picture: 'My own picture' };
@@ -72,7 +72,7 @@ const FIRST = { ...patternNames, ...OWN };
 const SECOND = { none: 'Empty', ...patternNames };
 const MOVES = { still: 'Still', circle: 'In circles', eight: 'In a figure of eight', sweep: 'From side to side', nod: 'Up and down', wander: 'Wandering', jump: 'To another place on beats' };
 const PLACES = { row: 'In a row', circle: 'In a circle', grid: 'In rows', middle: 'All in the middle' };
-const COLOURING = { each: 'One colour for each light', time: 'All the same, changing', half: 'Half and half', split: 'Slices of all colours', ring: 'From the middle to the rim' };
+const COLOURING = { each: 'One color for each light', time: 'All the same, changing', half: 'Half and half', split: 'Slices of all colors', ring: 'From the middle to the rim' };
 const WHEEL = { stay: 'Stays', beat: 'The next one on loud beats', time: 'The next one every 8 seconds' };
 const PRISMS = { round: 'In a ring', line: 'In a line' };
 
@@ -260,8 +260,8 @@ function editor(host, initial, edit) {
   for (const key of ['apart', 'size', 'x', 'y', 'stretch', 'lean']) form.range(place, key, NAMES[key], limits[key], key === 'lean' ? '°' : '');
   form.select(place, 'move', 'They move', MOVES);
   for (const key of ['reach', 'pace', 'fan', 'shake', 'response']) form.range(place, key, NAMES[key], limits[key]);
-  const look = form.group('Colours');
-  form.select(look, 'colouring', 'Coloured', COLOURING);
+  const look = form.group('Colors');
+  form.select(look, 'colouring', 'Colored', COLOURING);
   form.range(look, 'flow', NAMES.flow, limits.flow);
   form.palette(look);
   form.sync();

@@ -11,7 +11,7 @@ Every slider in the studio follows the same rules:
 - **Shift+arrow keys** step ten times further; Page Up and Page Down do the same.
 - **Middle-click** resets a slider that has a default.
 - While you drag, a bubble shows the value.
-- A slider driven by a mapping has a coloured edge: blue for MIDI, purple for a key, green for an LFO or the beat, amber for audio. Its tooltip names the source. In Learn mode a tag above each mapped control names its binding.
+- A slider driven by a mapping has a colored edge: blue for MIDI, purple for a key, green for an LFO or the beat, amber for audio. Its tooltip names the source. In Learn mode a tag above each mapped control names its binding.
 - Screen readers hear each slider's value as it is shown, with its unit.
 
 **Undo for controls.** On the Live stage and in Settings, Ctrl+Z (Cmd+Z on a Mac) undoes the last slider, switch or menu you changed by hand, and Ctrl+Shift+Z or Ctrl+Y redoes it. The message names the control and the values, for example “Undid: Saturation 1.4 → 1.0”, and the control is highlighted. Quick moves of one slider within two seconds count as one step. Changes made by MIDI, LFOs, audio, OSC or the show itself are not undone. The cue list and projection pages keep their own undo.
@@ -28,7 +28,7 @@ The Scene workshop and the Cue list have a **Layout** button of their own, which
 
 ## Scene parameters
 
-**Scene parameters**, under the program monitor, shows the running scene's own parameters: an ISF shader's inputs, the settings of each layer in a composition, a flame's or field's variables, or a MilkDrop preset's main values (zoom, warp, decay, wave colours) and any `q` variables it sets to a plain number at the start. Each has the control that suits it: a slider, a switch, a menu, a colour or an XY pad. Opacity, position, scale and rotation sit under *placement* for each layer.
+**Scene parameters**, under the program monitor, shows the running scene's own parameters: an ISF shader's inputs, the settings of each layer in a composition, a flame's or field's variables, or a MilkDrop preset's main values (zoom, warp, decay, wave colors) and any `q` variables it sets to a plain number at the start. Each has the control that suits it: a slider, a switch, a menu, a color or an XY pad. Opacity, position, scale and rotation sit under *placement* for each layer.
 
 - Changes apply at once and are saved with the show, separately for each scene. The scene itself is not altered. A changed value turns gold; **Reset all** goes back to the scene's own values, and **D** on a focused slider (or a double-click) puts just that one back to the scene's value.
 - A value set here wins over keyframes and macro bindings in the scene until you reset it.
@@ -60,7 +60,7 @@ Choose the source under **Audio input** on the Live stage:
 
 **Settle the levels** (*Settings › Audio response*) follows each song by itself, so a quiet song moves the picture as much as a loud one. It takes about two seconds to begin with, keeps adjusting over the last half minute, and starts fresh after the pause between two songs. The second choice also takes away what never changes, which gives more movement in songs that are loud all the time. When *Now playing* knows the track, its levels are remembered in this browser and the song starts settled the next time. Silence is left alone and is never made louder.
 
-*Settings › Audio analysis* sets the **FFT size** (512 to 8192), the analyser's own smoothing, and the **crossover frequencies** between bass, mid and treble. The defaults match earlier versions (250 Hz, 2.5 kHz, 12 kHz).
+*Settings › Audio analysis* sets the **FFT size** (512 to 8192), the analyzer's own smoothing, and the **crossover frequencies** between bass, mid and treble. The defaults match earlier versions (250 Hz, 2.5 kHz, 12 kHz).
 
 Every scene receives two new values: `hit`, a pulse that jumps to 1 on each detected onset and decays, and `presence`, a slow average of how loud the music has been.
 
@@ -96,7 +96,7 @@ Build-ups are read from the last few seconds, so they need about 6 seconds of mu
 
 While music plays, the studio guesses the **chord** that sounds, the **key** of the song with its number for mixing in key (8A, 8B and so on), and the **mood**: happy, tense, sad or calm. They stand under *Audio input*.
 
-- **As colours:** set *Settings › Master effects › Colour theme* to the chord, the key or the mood. Major chords give light, strong colours and minor ones deeper colours. **Colours of the notes** picks which colour belongs to which note: neighbours in harmony side by side, up the keyboard, or as Scriabin or Newton saw them.
+- **As colors:** set *Settings › Master effects › Color theme* to the chord, the key or the mood. Major chords give light, strong colors and minor ones deeper colors. **Colors of the notes** picks which color belongs to which note: neighbors in harmony side by side, up the keyboard, or as Scriabin or Newton saw them.
 - **On a control:** the chord, a new chord, the key and the three parts of the mood are among the sources of *Drive a control from*.
 - **On screen:** write `{chord}`, `{key}`, `{camelot}` or `{mood}` in a text overlay.
 
@@ -104,17 +104,17 @@ These are guesses from the whole mix. Clear chords on a piano, guitar or pad are
 
 ## Control surface
 
-The **Control surface** panel on Live stage is a page of controls you lay out yourself: faders, buttons, multi-sliders, XY pads, colour wheels, text and a text field. Press **Start with a ready-made page**, then **Edit** to change it.
+The **Control surface** panel on Live stage is a page of controls you lay out yourself: faders, buttons, multi-sliders, XY pads, color wheels, text and a text field. Press **Start with a ready-made page**, then **Edit** to change it.
 
 - **Add** puts a widget in the first free place. Drag it to move it, drag its corner to size it, or use the arrow keys, with Shift to size and Delete to remove.
-- Choose a widget to pick what it moves: a studio control, a macro or a parameter of the running scene. Buttons can also run any action, cue, clip, column or scene, and hold a value while pressed or switch it on and off. Colour wheels set the text overlay, the oscilloscope or a scene's colour parameter.
+- Choose a widget to pick what it moves: a studio control, a macro or a parameter of the running scene. Buttons can also run any action, cue, clip, column or scene, and hold a value while pressed or switch it on and off. Color wheels set the text overlay, the oscilloscope or a scene's color parameter.
 - Scene parameters are connected **by number**, so *parameter 1* is the first one of whichever scene is on air. The order is that of the *Scene parameters* panel, and an XY pad counts as one.
 - A **Text** widget shows `{scene}`, `{cue}`, `{track}`, `{title}`, `{artist}`, `{bpm}` or `{show}` as they change.
 - Add pages with **+ Page**, up to 12, and set each page's columns and rows.
 
 Pages are saved with the show and appear on the [phone remote](control-bridge.md#phone-and-tablet-remote), where **Fill the screen** hides everything else. Several fingers can move several widgets at once.
 
-**Export** saves every page as a file and **Import…** adds the pages of one. Import also reads TouchOSC layouts (`.tosc`, the current TouchOSC). Faders, radials, encoders, buttons, XY pads, radars and labels come across with their place, name and colour. Those that send an `/eidolarium` address stay connected; connect the others in *Edit*. Radio buttons, scripts and MIDI messages are left out, and layouts from the first TouchOSC (Mk1) have to be opened and saved in the current one first.
+**Export** saves every page as a file and **Import…** adds the pages of one. Import also reads TouchOSC layouts (`.tosc`, the current TouchOSC). Faders, radials, encoders, buttons, XY pads, radars and labels come across with their place, name and color. Those that send an `/eidolarium` address stay connected; connect the others in *Edit*. Radio buttons, scripts and MIDI messages are left out, and layouts from the first TouchOSC (Mk1) have to be opened and saved in the current one first.
 
 ## Now playing
 
@@ -127,7 +127,7 @@ The **Now playing** panel on Live stage knows which track is on. It can put the 
 - **The sound itself** names songs by listening, from a microphone in the room, a line from the mixer or any other audio input. It knows the songs you add under **Songs it knows**: choose files or a whole folder, or play a song without a file, type its name and press **Learn what is playing**. A song is named after about five seconds, in noise and up to 8% faster or slower, and timed lyrics follow along from the right place. Other versions of a song, such as a cover or a live recording, are other songs to it. The patterns stay in this browser, and nothing is sent anywhere.
 - **Set track** takes *Artist - Title* typed by hand.
 
-The **cover** shows beside the title when the source has one: Windows' and Linux's media players, Spotify on a Mac, MP3 and FLAC files, and Pioneer players. Put it on the picture with the overlay *Cover art of the track*, or give the whole picture its colours with *Settings › Master effects › Colour theme › Cover art of the track*. The colours fade over when the track changes.
+The **cover** shows beside the title when the source has one: Windows' and Linux's media players, Spotify on a Mac, MP3 and FLAC files, and Pioneer players. Put it on the picture with the overlay *Cover art of the track*, or give the whole picture its colors with *Settings › Master effects › Color theme › Cover art of the track*. The colors fade over when the track changes.
 
 **Show each new track on screen** writes it to the text overlay, in the style set under *Settings › Text and lyrics overlay*. The text is a template with `{title}`, `{artist}` and `{album}`; a line with nothing to show is left out.
 
@@ -153,7 +153,7 @@ Tap tempo, the BPM readout and the autopilot are on the Live stage. In *Settings
 - **Autopilot crossfades finish on the beat** starts each autopilot crossfade early, rounded to whole beats, so the new look is fully in on the change beat (a one-bar fade starts four beats before the change). Without it the crossfade starts on the change beat.
 - **Autopilot and random choose from** limits automatic picks to every scene not marked *never auto-pick*, 3-star scenes, 5-star scenes, or the playlist chosen on the Live stage.
 - **Autopilot matches the energy of the music** picks calm looks while the music is quiet and busy ones when it is loud. Loud and quiet are judged against the last few minutes, and the choice stays within the pool above. It uses measured ratings that come with the preset library; your own imports count as medium. In a fresh show it takes about half a minute of music before it tells parts apart.
-- **Save ratings and playlists** and **Read a ratings file**, at the end of the playlist menu under the program monitor, move stars, colour labels and playlists between computers. Imported presets are matched by name.
+- **Save ratings and playlists** and **Read a ratings file**, at the end of the playlist menu under the program monitor, move stars, color labels and playlists between computers. Imported presets are matched by name.
 - *Settings › Interface › Mask strong words in scene names* hides rude preset names on screen. The show file keeps the real name.
 
 Shaders receive the tempo in `eidolariumBeat`: `x` is the beat phase (0 to 1), `y` the bar phase, `z` the BPM and `w` the hit pulse.
@@ -226,13 +226,13 @@ Existing cues keep their scenes and settings in order; extra markers reuse the s
 
 Under the program monitor there is a marks bar for the scene on air:
 
-- **Stars** (1 to 5) and a **colour label**. Both show on the scene's card in the library.
+- **Stars** (1 to 5) and a **color label**. Both show on the scene's card in the library.
 - **Never auto-pick**: autopilot and Random skip this scene. Manual next and previous still reach it.
 - **Set hotkey**: press a key to make it take this scene live. Keys already used by a shortcut are refused; Backspace clears.
 - **Playlist**: create named playlists, then **Add to playlist** adds the scene on air. Choose *Playlist* as the autopilot pool to run a set from it.
 - **Variations** renders eight versions of the scene with nearby intensity, scale, motion and hue. Click one to take it live, or Shift-click to add it to the cue list.
 
-The library's marks filter (beside the engine filter) shows rated scenes, a colour, a playlist, or the scenes you have excluded. Marks are kept on this computer, apart from the show, so your ratings follow you between shows.
+The library's marks filter (beside the engine filter) shows rated scenes, a color, a playlist, or the scenes you have excluded. Marks are kept on this computer, apart from the show, so your ratings follow you between shows.
 
 ## Master effects
 
@@ -243,10 +243,10 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - RGB split, fixed or driven by the bass
 - Pixelate, trails and zoom
 - CRT screen: a curved tube with scanlines, an RGB aperture mask and darker edges, from subtle to full
-- Glitch slices (bands of the picture slide sideways) and glitch blocks (squares jump out of place and lose colour depth), steady or fired by **Glitch on hits** on each hit in the music
-- VHS tape: colour that smears to the right of the picture, wobbling lines, grain and a tracking band that rolls down the screen
-- Oscilloscope: the audio input's waveform drawn over the program as a line across the middle or a ring round the centre, with its own size, line width and colour
-- Colour theme: Ember, Ice, Acid, Mono, Sunset, Ultraviolet or Teal recolour the program from shadows to highlights, so scenes from different collections share one palette. **Colour theme amount** blends it with the original colours. The chord, the key and the mood of the music can give the colours too (see *Chord, key and mood*).
+- Glitch slices (bands of the picture slide sideways) and glitch blocks (squares jump out of place and lose color depth), steady or fired by **Glitch on hits** on each hit in the music
+- VHS tape: color that smears to the right of the picture, wobbling lines, grain and a tracking band that rolls down the screen
+- Oscilloscope: the audio input's waveform drawn over the program as a line across the middle or a ring round the center, with its own size, line width and color
+- Color theme: Ember, Ice, Acid, Mono, Sunset, Ultraviolet or Teal recolor the program from shadows to highlights, so scenes from different collections share one palette. **Color theme amount** blends it with the original colors. The chord, the key and the mood of the music can give the colors too (see *Chord, key and mood*).
 - Fulldome output: turns the program into a domemaster for planetarium and dome projectors (or a dome media server): a circle with the zenith in the middle and the front of the dome at the bottom edge, black outside the circle. **Wrap round the dome** runs the picture once round the dome with its top edge at the zenith, so its left and right edges meet at the back. **Front screen** places the picture as a flat screen 120° wide in front of the audience; **Dome screen tilt** raises it above the horizon. **Dome turn** lines either mode up with the seating. Pick **Dome 2K** or **Dome 4K** in the resolution menu for a square output; other effects such as mirror and kaleidoscope still apply to the picture inside the dome.
 
 **Effect looks** on the Live stage saves and recalls whole combinations of these effects. Each card previews the current picture through its look; click one to apply it and keep tweaking from there. Ten starter looks are included (Damaged tape, Data rot, Six-fold bloom, Ice mirror, Ember trails, Arcade, Newsprint, Bass shake, Sunset tunnel and Clean). **Save current effects** adds your own, kept in this browser on this computer. **Pulse** brings a chosen look in on the first half of every beat, 2 beats, bar or 2 bars, and **Hold** shows it only while you press it; neither changes your saved effects.
@@ -259,7 +259,7 @@ The **Data looper** card on the Performance panel records a slider move and repe
 
 ## Drop effects
 
-Press **D** to throw a short effect over the finished picture: a shockwave, a zoom punch, shattered glass, a blinder, a negative, a screen shake, echoes, a whirl, slices or colours thrown apart. Choose one, or a different one each time, under *Settings › Drop effects*, with its strength and length.
+Press **D** to throw a short effect over the finished picture: a shockwave, a zoom punch, shattered glass, a blinder, a negative, a screen shake, echoes, a whirl, slices or colors thrown apart. Choose one, or a different one each time, under *Settings › Drop effects*, with its strength and length.
 
 **Comes by itself** throws it on the drop of the music, on new parts of the song as well, or every 16, 32 or 64 beats. MIDI, a gamepad, a phone and the control API can throw it too: the action is called `drop`. The flash limiter still softens the bright ones.
 
@@ -295,9 +295,9 @@ Your words and pictures go to the service you chose, and its terms say what you 
 
 **Clip layers** on the Live stage holds video loops that play over whatever scene is running, in three layers of eight slots. Tap an empty slot, or drop a video file on any slot, to fill it. HAP files from VJ clip packs are [converted as they come in](media-lab.md#video). The clip is stored in this browser like any media clip, and with sign-in on it is also kept in your account.
 
-**Find online…** searches Wikimedia Commons (pictures and clips) or Openverse (pictures) and puts what you pick in the next empty slot. The launcher asks the library only when you press Search, so your browser never contacts it. Every result shows its licence, with a warning when paid shows or changes are not allowed. The maker and licence are saved with the show under **Media credits**, where you can copy them or save them as text. The same button is in the Media layer of the Workshop. Check the licence yourself before a public show; the libraries can be wrong.
+**Find online…** searches Wikimedia Commons (pictures and clips) or Openverse (pictures) and puts what you pick in the next empty slot. The launcher asks the library only when you press Search, so your browser never contacts it. Every result shows its license, with a warning when paid shows or changes are not allowed. The maker and license are saved with the show under **Media credits**, where you can copy them or save them as text. The same button is in the Media layer of the Workshop. Check the license yourself before a public show; the libraries can be wrong.
 
-**Make a loop**, under the slots, draws a loop for you: rings, a tunnel, liquid, neon waves, falling light and more. Choose the colours, the detail and a length in bars at the present tempo, watch it, and press **Make the loop** to put it into the next empty slot. It ends exactly where it began. The studio draws these pictures itself, so you can use the clips anywhere, with no licence to look after.
+**Make a loop**, under the slots, draws a loop for you: rings, a tunnel, liquid, neon waves, falling light and more. Choose the colors, the detail and a length in bars at the present tempo, watch it, and press **Make the loop** to put it into the next empty slot. It ends exactly where it began. The studio draws these pictures itself, so you can use the clips anywhere, with no license to look after.
 
 **Stop motion and time-lapse**, below it, makes a clip from single pictures of the live video: a camera, a phone, a network camera or a screen. For stop motion, press **Take a picture**, move things a little, and press again; the last picture shows through the live one so you see how far you moved. For a time-lapse, set how often to take a picture and how many, and press **Start the time-lapse**: the line under it says how long that takes and how long the clip will be. Click a small picture to take it out, **Play** to watch, and set **Pictures per second** (12 is usual for stop motion). *And back again* also plays the pictures in reverse, so the loop has no jump. **Make the clip** puts it into the next empty slot. The pictures stay in this browser until **Start again**, also after a restart. A time-lapse goes on while you do other things in the studio, but stops when the page closes or the computer sleeps. The same panel is in the editor of a media layer under [Camera](media-lab.md#camera), where the clip takes the place of the camera.
 
@@ -336,36 +336,36 @@ Your words and pictures go to the service you chose, and its terms say what you 
 | Group | Effects |
 | --- | --- |
 | Place and shape | Position, Mirror, Slide, Kaleidoscope, Wrap round (the picture as a disc, or a disc unwrapped), Shake |
-| Colour | Levels, Hue, Colour channels, Colourise, Two colours, Invert, Fewer colours, Dither, Colour split |
-| Cut out | Colour key (green or blue screen, or any strong colour), Brightness key, Dark to clear, Round mask, Picture mask |
+| Color | Levels, Hue, Color channels, Colorize, Two colors, Invert, Fewer colors, Dither, Color split |
+| Cut out | Color key (green or blue screen, or any strong color), Brightness key, Dark to clear, Round mask, Picture mask |
 | Pattern and distortion | Edges, Raised lines, Dots, Triangles, Pixelate, Wave, Push by brightness |
-| Trip | Breathing, Flowing, Melting, Growing pattern, Brush strokes, Colour cycling, Trip journey |
+| Trip | Breathing, Flowing, Melting, Growing pattern, Brush strokes, Color cycling, Trip journey |
 | Blur and time | Blur, Motion blur, Zoom blur, Trails, Frame blend, Only what moves, Slit scan, Time tiles |
-| Paint and drawing | Oil paint, Cartoon, Pencil sketch (or chalk), Cross-hatching, Engraving, Watercolour, Pointillism, Stained glass |
-| Print and characters | Halftone print (four colours, black or its own), Ring print, Characters (ASCII, blocks, digits, letters, kana or dots, with optional rain) |
+| Paint and drawing | Oil paint, Cartoon, Pencil sketch (or chalk), Cross-hatching, Engraving, Watercolor, Pointillism, Stained glass |
+| Print and characters | Halftone print (four colors, black or its own), Ring print, Characters (ASCII, blocks, digits, letters, kana or dots, with optional rain) |
 | Light | Glow, Film halation, Light rays, Streaks and star glints, Dark corners, Light leak, Search light |
-| Colour looks | Heat camera, Night vision, Solarize, Two tones, Vibrance and warmth, Old colour film (six looks), Keep one colour, Rainbow by brightness, Colour table (LUT) |
+| Color looks | Heat camera, Night vision, Solarize, Two tones, Vibrance and warmth, Old color film (six looks), Keep one color, Rainbow by brightness, Color table (LUT) |
 | Lens and shape | Twirl, Bulge or pinch, Lens curve, Water rings, Repeat in tiles, Insect eye, Rain on the glass, Endless zoom, Stretched edge, Miniature, Sharpen, Thicken or thin, Relief, Patterned glass, Shuffled tiles, Four sides (glass pyramid) |
 | Screens | LED wall, LCD pixels, Picture tube (three masks), Wall of TVs, TV signal |
 | Marks | Tracking marks |
 | Damage | Pixel sorting, Datamosh, Bad reception, Interlaced, Old film, Shifted lines, JPEG damage, Old computer (five palettes) |
-| Time | Colours at different times, Fewer frames, Echoes, Time from the middle, Freeze, Scanning line, Pile up |
+| Time | Colors at different times, Fewer frames, Echoes, Time from the middle, Freeze, Scanning line, Pile up |
 
 **Groups of layers.** Click **⋯** under a layer and choose *A new group*; the layers above and below can then join it. The group gets a row of its own above its layers:
 
 - A fader for the whole group, **Hide** (the clips keep running) and **Stop**. All of them can be learned to a knob, pad or key.
 - **▶ 1, 2, 3…** launch a column on the group's layers only.
 - **⋯** has effects for the whole group and its **Blend**. *Each layer by itself* blends every layer with what is below it, as layers do without a group. Any other blend puts the group's picture together first and blends the result.
-- Double-click or right-click the name to rename the group or give it a colour. **Ungroup** keeps the layers as they are.
+- Double-click or right-click the name to rename the group or give it a color. **Ungroup** keeps the layers as they are.
 
 **Effects on everything below.** Set a layer's blend to *Effects on everything below* and add effects to it with **⋯**. The layer then needs no clip: its effects change the scene and all layers under it, and its fader mixes them in. In a group with effects or a blend of its own they change only the group. A mask layer right above it decides where they show. Clips on such a layer are not shown.
 
-The *Trip* effects keep a camera, photo or loop recognisable while its surface moves. *Breathing* swells and sinks parts of it, *Flowing* runs its texture along slow currents without ever carrying it away, *Melting* lets it drip, *Growing pattern* folds patches of the scene into mirrored tiles, *Brush strokes* repaints it with strokes that follow its edges, and *Colour cycling* sends hues through it while light and dark stay put. For a slow build, give **Amount** a movement over a minute or more, or use *Trip journey*: its one fader, **How deep**, goes from a picture that breathes, through turning colours and patches of pattern, to one great wheel and at last jewelled gold on black. Set its minutes and it goes there and back by itself.
+The *Trip* effects keep a camera, photo or loop recognizable while its surface moves. *Breathing* swells and sinks parts of it, *Flowing* runs its texture along slow currents without ever carrying it away, *Melting* lets it drip, *Growing pattern* folds patches of the scene into mirrored tiles, *Brush strokes* repaints it with strokes that follow its edges, and *Color cycling* sends hues through it while light and dark stay put. For a slow build, give **Amount** a movement over a minute or more, or use *Trip journey*: its one fader, **How deep**, goes from a picture that breathes, through turning colors and patches of pattern, to one great wheel and at last jeweled gold on black. Set its minutes and it goes there and back by itself.
 
 *Slit scan* shows one side of the picture later than the other, and *Time tiles* repeats the picture in a grid where each tile is later than the one before. Both keep 24 earlier pictures of the clip on the graphics card, about 50 MB for a 16:9 clip.
 The four effects under *Time* do the same.
 
-*Colour table (LUT)* reads a `.cube` file, the format most video and photo editors export, or a 1024 x 32 picture with 32 slices side by side. The table is saved in the show. *Datamosh* pushes the last picture along with the movement in the new one, as a video does when its key frames are missing; **Clean picture every** sets how often it starts afresh, and 0 means never. *Pixel sorting* and *Oil paint* ask the most of the graphics card.
+*Color table (LUT)* reads a `.cube` file, the format most video and photo editors export, or a 1024 x 32 picture with 32 slices side by side. The table is saved in the show. *Datamosh* pushes the last picture along with the movement in the new one, as a video does when its key frames are missing; **Clean picture every** sets how often it starts afresh, and 0 means never. *Pixel sorting* and *Oil paint* ask the most of the graphics card.
 
 *Tracking marks* draws boxes, lines and numbers on what moves in the picture, or on its bright or dark parts, and each mark follows its part. It works on a camera, a video or a scene. Choose how a mark looks, which marks are joined, and whether its number, place (0 to 1 from the top left) or size stands beside it. **Smallest** leaves out specks, and **Darken the rest** shows only what is marked. *What moves* suits a camera that stands still: when the camera moves, everything does.
 
@@ -377,7 +377,7 @@ The panel **Time left** on the Live stage counts down in large figures: the runn
 
 ## Text and lyrics
 
-Open **Text and lyrics** under the performance panel on the Live stage. Type a line and press Enter to show it, or paste lyrics with one line per row and step through them with **N** (next), **Shift N** (previous) and **H** (hide). Click a line in the list to jump to it. Typeface, size, colour, position, alignment, a dark band and the fade time are in *Settings › Text and lyrics overlay*.
+Open **Text and lyrics** under the performance panel on the Live stage. Type a line and press Enter to show it, or paste lyrics with one line per row and step through them with **N** (next), **Shift N** (previous) and **H** (hide). Click a line in the list to jump to it. Typeface, size, color, position, alignment, a dark band and the fade time are in *Settings › Text and lyrics overlay*.
 
 ### Lyrics that follow the song
 
@@ -399,21 +399,21 @@ Then choose what the **Lines follow**: the audio file that plays, this computer'
 
 **Show whole verses** puts a verse up at once instead of a line. Long ones are cut into equal parts **of at most** the number of lines you choose. In the box an empty line starts a new part, and a heading in square brackets, such as `[Chorus]`, names the part in the list and is never shown. A time in brackets makes it a timed lyric instead.
 
-The words of most songs belong to someone. A licence for showing them, such as one from CCLI, is up to you.
+The words of most songs belong to someone. A license for showing them, such as one from CCLI, is up to you.
 
 ### Bible verses
 
 Under **Bible verses** open a translation once: an OpenSong, Zefania, OSIS or USFX file, or a plain list with lines such as `JHN 3:16 For God…`. It stays in this browser. Then type a place, such as `John 3:16-17`, `Ps 23` or `1 Cor 13:4-7, 13`, and press Enter to show it, or type a few words and choose from the verses that have them all. **Put in the box** gets a passage ready without showing it. Step through a long passage with **N**. The place and the translation stand below the words.
 
-None come with Eidolarium. Free ones, such as the King James Version and the World English Bible, are offered in these formats on the web. Newer translations need a licence.
+None come with Eidolarium. Free ones, such as the King James Version and the World English Bible, are offered in these formats on the web. Newer translations need a license.
 
 ### Words that move
 
-*Settings › Text and lyrics overlay › Words move* lets every word come in by itself: pop, jump, drop, rise, swing, stretch, letter by letter, a wave, shaking with the loudness, filling with colour, flickering like neon, a glitch, letters that fly together and break apart, words anywhere on the picture, or one large word at a time. With **Light up word by word** on, a word arrives when it is sung. For any other text the words arrive on the beat. The newest word can have its own colour.
+*Settings › Text and lyrics overlay › Words move* lets every word come in by itself: pop, jump, drop, rise, swing, stretch, letter by letter, a wave, shaking with the loudness, filling with color, flickering like neon, a glitch, letters that fly together and break apart, words anywhere on the picture, or one large word at a time. With **Light up word by word** on, a word arrives when it is sung. For any other text the words arrive on the beat. The newest word can have its own color.
 
 You can always take over: **Hide**, a line you click or a typed line stays until the next line is due. The stage display shows the line and the one after it, and text overlays can use `{lyric}` and `{nextlyric}`.
 
-Lyrics and their shift are kept per track in this browser, not in the show file, because most lyrics belong to someone. Showing them in public can need a licence.
+Lyrics and their shift are kept per track in this browser, not in the show file, because most lyrics belong to someone. Showing them in public can need a license.
 
 ## Live video sources
 
@@ -447,11 +447,11 @@ On a supported WebXR device, Stage offers **Enter VR**, **Enter AR**, or both. T
 
 **Around you, and in 3D.** The list beside **Enter VR** says how the headset shows the program: on a screen, on a 3D screen, or all around or half around you, for 360 and 180 videos. Choose the 3D kinds when the program itself holds both eyes. For a 3D 360 video, put it in a Media layer with *Image fit* on Stretch, leave *360 and fisheye* on Ordinary picture, set *3D picture* and set *Show 3D as* to the same arrangement. The panel with the toolbar stays, so carry it out of the way. In AR the program always stays on its screen. Tried with a simulated headset only.
 
-The XR panel toolbar has **Back**, **Go**, **Size**, **Centre**, **Map**, and **Exit**, and in AR also **Place**. Select the program above the toolbar to operate the macro pad. **Centre** places the panel in front of your current position and heading. **Size** cycles three viewing sizes.
+The XR panel toolbar has **Back**, **Go**, **Size**, **Center**, **Map**, and **Exit**, and in AR also **Place**. Select the program above the toolbar to operate the macro pad. **Center** places the panel in front of your current position and heading. **Size** cycles three viewing sizes.
 
 Each hand gets its own cursor on the panel: cyan for the left controller, amber for the right (and for touch). The cursor grows while that hand is holding the pad or the panel, and the toolbar button under a cursor lights up. Only one hand drives the macro pad at a time; the other hand's trigger is ignored until the first lets go.
 
-- **Move the panel:** aim at it, hold the grip (squeeze) button, and point where you want it. The panel turns to face you and stays where you let go. **Centre** brings it back in front of you.
+- **Move the panel:** aim at it, hold the grip (squeeze) button, and point where you want it. The panel turns to face you and stays where you let go. **Center** brings it back in front of you.
 - **Undo a pad move:** while holding the trigger on the pad, press the grip on the same controller. Both macros return to where they were before you pressed, and the pad stays released until you let go of the trigger.
 - **Losing tracking** never moves anything. The macros and panel hold their last position and continue when the controller is seen again. A controller that disconnects lets go of whatever it held.
 
@@ -467,9 +467,9 @@ VR and AR have been run in an emulated Quest 3, not yet on a real headset or pho
 
 **Place the stage in your room (AR).** Select **Place**, aim at a wall, table or floor, and select again. The panel hangs flat on a wall or stands on a table or floor, with the side panel beside it. On a phone, aim with the middle of the screen and tap. Where the device finds no surface, the panel floats about 2 m ahead along your aim. The grip cancels.
 
-Headsets that can remember a spot put the stage back there next time, in the same browser. Carrying or resizing it afterwards updates the spot; **Centre** brings the stage in front of you and forgets it.
+Headsets that can remember a spot put the stage back there next time, in the same browser. Carrying or resizing it afterwards updates the spot; **Center** brings the stage in front of you and forgets it.
 
-A second panel to the right of the program holds the cue strip and the live look sliders. It turns to face you, and you can carry it with the grip like the program panel; **Centre** puts both back.
+A second panel to the right of the program holds the cue strip and the live look sliders. It turns to face you, and you can carry it with the grip like the program panel; **Center** puts both back.
 
 - **Cue strip:** select a cue row to arm it (it turns blue), then select **Take cue N** at the top to fire it. The live cue has a red edge. **▲** and **▼** scroll a long cue list.
 - **Reorder:** hold the trigger on a cue row and point at the row where it should go, then let go. The move is a normal cue list edit, so **Undo** in the Cue list steps it back. Press the grip before letting go to leave the order as it was.
@@ -553,7 +553,7 @@ It has the master look and a flash limiter of its own. Record it under *Files of
 - A receiver on another computer has its own switch on its page.
 - The show itself is an ordinary picture and only its highlights are lifted, so recordings, streams, NDI and the network stay ordinary.
 - Calibration patterns are never lifted.
-- *Settings › Playback › Finer colour (16 bits)* puts layers, cues and outputs together in half floats, so slow fades and dark gradients stay smooth on HDR and 10-bit screens. It takes about twice the graphics memory. Effects that run on the graphics card (master glitch, colour tables, dense warps) still hand over 256 levels.
+- *Settings › Playback › Finer color (16 bits)* puts layers, cues and outputs together in half floats, so slow fades and dark gradients stay smooth on HDR and 10-bit screens. It takes about twice the graphics memory. Effects that run on the graphics card (master glitch, color tables, dense warps) still hand over 256 levels.
 - **.hdr and .exr** pictures open like any other picture in *Media & sprites* and on surfaces. They are brought down to what a show picture holds.
 - This has been checked by the numbers sent to the screen, not yet on a real HDR projector. Try yours before the show.
 
@@ -577,7 +577,7 @@ The key stays in this browser and is not saved in the show, but it is part of a 
 
 ## Shadertoy import
 
-In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Eidolarium wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Keep the original author's credit and licence: Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise.
+In the Workshop's ISF shader layer, paste single-pass Shadertoy code (anything with a `mainImage` function) and press **Apply source**. Eidolarium wraps it as ISF with `iTime`, `iResolution`, `iFrame`, `iDate`, `iChannel0` (audio spectrum), `iChannel1` (waveform), `iChannel2` (the layer below) and `iChannel3` (spectrum). Keep the original author's credit and license: Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise.
 
 Shaders with buffers come in as a Shadertoy JSON export (the format the Shadertoy API returns, with `renderpass` listing Common, Buffers A to D and Image). Import the `.json` file with **Import preset** in the scene library, or load or paste it in the ISF shader layer. Each buffer becomes a render pass that keeps its last frame in a half-float texture at the output size, so feedback, particle and fluid shaders work. Each pass's channels follow the export: a buffer reads that buffer, music and microphone channels read the audio spectrum, webcam, video and texture channels read the layer below, and keyboard or empty channels read black. Filter, wrap and flip settings are not applied, cubemaps and the Sound pass are not supported, and `iMouse` stays at zero. The import report lists what changed.
 
@@ -599,7 +599,7 @@ OSC, a REST API, a phone and tablet remote, DMX lights over Art-Net or sACN, and
 
 ## Music videos, GIFs and the cue timeline
 
-- **Music video.** In the Scene workshop's **Animation render queue**, choose a song and **Queue music video**. The composition is rendered frame by frame while the song is analysed at exactly the same moments, then saved as one WebM file with the sound. A slow computer gives the same result as a fast one. It needs a browser with WebCodecs encoding, such as Chrome or Edge. [Workshop](workshop.md)
+- **Music video.** In the Scene workshop's **Animation render queue**, choose a song and **Queue music video**. The composition is rendered frame by frame while the song is analyzed at exactly the same moments, then saved as one WebM file with the sound. A slow computer gives the same result as a fast one. It needs a browser with WebCodecs encoding, such as Chrome or Edge. [Workshop](workshop.md)
 - **Animated GIFs and image sequences.** A media layer's **Animated GIF or image sequence** button turns an animated GIF, WebP or PNG, or a set of numbered stills, into a local clip that loops, trims and changes speed like video. [Media layers](media-lab.md)
 - **Cue timeline.** The Cue list shows every cue as a block on a timeline. Click to jump, double-click to take a cue, and drag a cue's right edge to change its hold. **Line up with a song** draws a song's waveform underneath. [Cue list](cue-performance.md)
 
@@ -615,7 +615,7 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero. A clock can show the time of another place, such as `Asia/Tokyo`, in 12 or 24 hours.
 - **Shown on** puts a text, a clock or a countdown on a board: a flip clock, a departures board whose cards clatter to the next words, seven segments, a panel of lamps, or glowing number tubes. A clock can also have hands. A ticker always runs in plain letters.
 - **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
-- **Vector animation (Lottie)**: a `.json` or `.lottie` file, over and over, there and back, or once. Its colours and words can be changed.
+- **Vector animation (Lottie)**: a `.json` or `.lottie` file, over and over, there and back, or once. Its colors and words can be changed.
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
 - **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret, or [recorded typing](shaders-and-simulation.md#record-the-typing-and-play-it-back) played back with a scene.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.
@@ -625,11 +625,11 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Vote of the audience** and **Photos and messages of guests**: see [The audience joins in](#the-audience-joins-in).
 - **Prize wheel or raffle**: see [Prize draws](#prize-draws).
 - **Breathing guide**: a circle, a flower, a ring or a wave that grows while everybody breathes in and shrinks while they breathe out. Choose a pace or type your own seconds, and change the words. The controls can follow it: pick *Breathing guide* as the source of an LFO or a mapping, and the light and the picture breathe along. It is a calm pace for a room, not medical advice, and nobody should hold their breath longer than feels good.
-- **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colours go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
+- **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colors go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
 - **Cover art of the track**: the cover of the track in *Now playing*, as a square, a circle, a turning record or CD, a record half out of its sleeve, or blurred across the whole picture with the cover in front.
 - **Keys and controls being pressed**: keyboard shortcuts, notes and knobs as key caps, for lessons and streams. What you type into a field is never shown.
 
-**Letters that stand out.** *Outline*, *Glow* and *Shadow* make words readable over a busy picture, or turn them into neon. Each has its own colour, and their sizes are a share of the letters' height, so they grow with the text. A shadow is soft all round, falls to one side at an angle you choose, or is left out. **Turned** tilts any overlay around its place, and a cue can turn it as it glides (see below).
+**Letters that stand out.** *Outline*, *Glow* and *Shadow* make words readable over a busy picture, or turn them into neon. Each has its own color, and their sizes are a share of the letters' height, so they grow with the text. A shadow is soft all round, falls to one side at an angle you choose, or is left out. **Turned** tilts any overlay around its place, and a cue can turn it as it glides (see below).
 
 **Comes in** and **Goes out** set how an overlay arrives and leaves: a fade, or flying in, bouncing, wiping, opening from the middle, growing, slamming down, spinning, turning like a card, switching on like an old television, flickering like neon, in slices, in tiles, in blinds, or melting. *Fade* sets how long that takes.
 
@@ -637,7 +637,7 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 
 Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}`, `{time}` and `{winner}` (of the last prize draw).
 
-**Overlays that glide between looks.** Put the overlays where you want them, open the options of a cue and press **Keep the overlays as they are now** beside *Overlays glide to*. Do the same for another cue with the overlays somewhere else. When a cue is taken, each overlay that is on travels from where it is to its place in that cue, and changes its size, colour, tilt and opacity on the way; the others fade in or out. It takes as long as the fade of the cue, or the seconds you type, and moves smoothly, evenly, a little too far and back, springy or bouncing. **Try it** plays the move without taking the cue, and **Let go** makes the cue leave the overlays alone.
+**Overlays that glide between looks.** Put the overlays where you want them, open the options of a cue and press **Keep the overlays as they are now** beside *Overlays glide to*. Do the same for another cue with the overlays somewhere else. When a cue is taken, each overlay that is on travels from where it is to its place in that cue, and changes its size, color, tilt and opacity on the way; the others fade in or out. It takes as long as the fade of the cue, or the seconds you type, and moves smoothly, evenly, a little too far and back, springy or bouncing. **Try it** plays the move without taking the cue, and **Let go** makes the cue leave the overlays alone.
 
 A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).
 
@@ -686,10 +686,10 @@ The guest page has an address of its own and cannot run the show, open the phone
 
 **Cheering.** With **Guests may cheer** on, the page has a big button. Add *Cheering of the audience* under *Live data* and link any control to it: the harder the room taps, the further the control moves.
 
-**Phones as lights.** With **Guests may use their phone as a light** on, the page offers *Light up my phone*. The whole screen then takes part in one light show, in step on every phone. Open *Phones as lights* in **Audience**, choose a look and up to four colours, and tick **Light up the phones**.
+**Phones as lights.** With **Guests may use their phone as a light** on, the page offers *Light up my phone*. The whole screen then takes part in one light show, in step on every phone. Open *Phones as lights* in **Audience**, choose a look and up to four colors, and tick **Light up the phones**.
 
-- The looks are one colour, a pulse or a flash on the beat, groups that swap colours, a wave through the room, a sparkle and a rainbow. They follow the tempo of the Live stage, and blackout and the master dimmer.
-- The colours can also come from the picture or from the cover art.
+- The looks are one color, a pulse or a flash on the beat, groups that swap colors, a wave through the room, a sparkle and a rainbow. They follow the tempo of the Live stage, and blackout and the master dimmer.
+- The colors can also come from the picture or from the cover art.
 - Name the blocks of the room in order, such as *Left, Middle, Right*, and guests choose where they stand. The wave then runs from the first block to the last. Without blocks every phone takes a place by chance.
 - **Flash once** lights every phone for a moment.
 - A cue sends `phones wave #ff2d55 #2d7dff`, `phones hit`, `phones picture`, `phones on` or `phones off`.
@@ -742,7 +742,7 @@ The **Karaoke** panel on the Live stage holds a songbook, a queue of singers and
 
 **From phones.** Turn on **Guests may ask for songs** under *Settings › Guest page*. While a guest types, the songs you have come up. A wish that names one of them goes straight into the queue; any other waits for you in **Audience**.
 
-Playing music for an audience usually needs a licence, for karaoke too.
+Playing music for an audience usually needs a license, for karaoke too.
 
 ## Sounds from code and pictures
 
@@ -807,7 +807,7 @@ Then open **Stream chat** in **Audience** on the Live stage. It says whether the
 - Twitch only tells about a reward for channel points when the reward asks for text. Switch on *Require Viewer to Enter Text* for it. Spend points on it once, then press **Use the last one** to tie the rule to that reward.
 - The chat can never choose an action by itself: `do {text}` is refused.
 
-**On the picture.** The overlay **Chat of the stream** shows the messages with each name in its colour, or only bits, points, Super Chats and subscriptions. Messages that your moderators remove disappear here as well.
+**On the picture.** The overlay **Chat of the stream** shows the messages with each name in its color, or only bits, points, Super Chats and subscriptions. Messages that your moderators remove disappear here as well.
 
 **As a control.** Add *How busy the stream's chat is* under *Live data* to let the picture move with it, in messages a minute.
 
@@ -817,11 +817,11 @@ Eidolarium only reads the chat. It never writes in it.
 
 **Touch painting** on the Live stage lays paint over the program. Tick **Paint over the program**, then paint on the pad with a mouse, a pen or your fingers, several at once if the screen can. The remote has the same pad under **Paint**: open the remote on a tablet, tick **Painting on in the studio** and press **Large pad**. A pen's pressure sets how thick the stroke is.
 
-- **Marbling** keeps crisp ink that later strokes drag into swirls. **Watercolour** bleeds into the paper and gathers at its rims. **Growth** spreads coral out from your strokes. **Smoke** rises, curls and is gone after 12 seconds at the latest.
+- **Marbling** keeps crisp ink that later strokes drag into swirls. **Watercolor** bleeds into the paper and gathers at its rims. **Growth** spreads coral out from your strokes. **Smoke** rises, curls and is gone after 12 seconds at the latest.
 - **Flow** is how far the paint moves or grows, **Moved by the music** lets bass and beats stir it, and **Gone after** says how long a stroke lasts; 0 keeps it until you press **Clear**.
-- Five colours, the brush size, the opacity and how the paint lies on the picture (over it, screen, add, multiply, difference) are saved with the show. The painting itself is not, and it is switched off when a show opens.
+- Five colors, the brush size, the opacity and how the paint lies on the picture (over it, screen, add, multiply, difference) are saved with the show. The painting itself is not, and it is switched off when a show opens.
 - The paint is part of the program, so projectors, the recorder and streams get it. Text and overlays lie on top of it. It is drawn 540 pixels high and enlarged, which its soft movement hides on large outputs.
-- Programs can paint too: `{"type":"paint","points":[[1,0.2,0.5,0.5,0,1],[1,0.6,0.4,0.5,0,0]]}` over REST draws a line. Each point is a stroke number, x and y from 0 to 1 (y downwards), pressure, colour 0 to 4, and 1 where the stroke begins. `{"type":"paint","on":true}` and `{"type":"paint","clear":true}` switch it on and wipe it.
+- Programs can paint too: `{"type":"paint","points":[[1,0.2,0.5,0.5,0,1],[1,0.6,0.4,0.5,0,0]]}` over REST draws a line. Each point is a stroke number, x and y from 0 to 1 (y downwards), pressure, color 0 to 4, and 1 where the stroke begins. `{"type":"paint","on":true}` and `{"type":"paint","clear":true}` switch it on and wipe it.
 
 ## Play by hand
 
@@ -906,4 +906,4 @@ Two kinds of live data watch and listen. Add **What the camera sees** under Live
 
 Link a source to a button, such as Next cue, and it presses the button as the value passes halfway. All of this runs on your computer and nothing is sent away. Hands, faces and things are heavier than the rest.
 
-**What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers unless **Recognise on this computer** is on under *Settings › Speech recognition*. It does not work in Firefox.
+**What is said (captions)** puts speech in a text overlay: write its name, such as `{speech}`, in the overlay. It uses the speech recognition of the browser, which Chrome runs on Google's servers unless **Recognize on this computer** is on under *Settings › Speech recognition*. It does not work in Firefox.

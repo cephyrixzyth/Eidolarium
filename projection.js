@@ -89,7 +89,7 @@ function layoutShape(layoutId, custom) {
 export function validFrames(f) {
   if (f == null) return null;
   if (!within(f.width, 10, 20000) || !within(f.height, 10, 20000) || !within(f.across, 0, 2000) || !within(f.down, 0, 2000))
-    throw new Error('Enter the size of one picture and the gaps between screens in millimetres.');
+    throw new Error('Enter the size of one picture and the gaps between screens in millimeters.');
   return f.across || f.down ? { width: f.width, height: f.height, across: f.across, down: f.down } : null;
 }
 export function layoutConfig(layoutId = 'solo', overlap = 0.12, custom, frames) {

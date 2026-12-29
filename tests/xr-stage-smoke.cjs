@@ -170,10 +170,10 @@ async function test() {
       assert.ok(Math.abs(state.macros[1] - 0.425287) < 0.001);
       assert.equal(state.cue, 1);
       const edit = await page.evaluate(() => window.xrTestEdit());
-      assert.equal(edit.dragged[0], 0.5, 'select on the panel centre moves the macros');
+      assert.equal(edit.dragged[0], 0.5, 'select on the panel center moves the macros');
       assert.ok(Math.abs(edit.dragged[1] - 0.425287) < 0.001);
       assert.deepEqual(edit.cancelled, [0.2, 0.3], 'squeeze during the drag restores the macros');
-      assert.deepEqual(edit.before, [true, false], 'the panel starts centred');
+      assert.deepEqual(edit.before, [true, false], 'the panel starts centered');
       assert.deepEqual(edit.after, [false, true], 'a squeeze grab carries the panel right');
       assert.equal(edit.settled, false, 'the panel stays where it was put down');
       if (name === 'VR') {
@@ -188,7 +188,7 @@ async function test() {
       await exit.click();
       await page.getByRole('button', { name: 'Enter ' + name }).waitFor();
     }
-    console.log('Simulated VR and AR sessions rendered the live frame, mapped a controller ray, cancelled a pad drag, moved the panel, and drove the cue strip and sliders.');
+    console.log('Simulated VR and AR sessions rendered the live frame, mapped a controller ray, canceled a pad drag, moved the panel, and drove the cue strip and sliders.');
   } finally {
     await browser.close();
   }

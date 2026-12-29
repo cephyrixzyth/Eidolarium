@@ -211,7 +211,7 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.equal(await p.evaluate(() => window.latest.layers[0].transforms[1].post[4]), 0.42);
     await byName('Add final transform').click();
     assert.ok(await p.evaluate(() => !!window.latest.layers[0].final));
-    await byName('Layers and colour').click();
+    await byName('Layers and color').click();
     await byName('Duplicate layer').click();
     await p.getByLabel('Opacity').fill('0.31');
     await p.getByLabel('Opacity').press('Tab');

@@ -41,7 +41,7 @@ export const SNIPPETS = [
   { id: 'palette', name: 'Cosine palette', code: `vec3 palette(float t) {
   return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67)));
 }` },
-  { id: 'hsv', name: 'Hue to colour', code: `vec3 hueColor(float h, float s, float v) {
+  { id: 'hsv', name: 'Hue to color', code: `vec3 hueColor(float h, float s, float v) {
   vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
   return v * mix(vec3(1.0), k, s);
 }` },

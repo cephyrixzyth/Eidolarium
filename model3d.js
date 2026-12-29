@@ -42,9 +42,9 @@ export const LOOKS = [
   ['sweep', 'A band that climbs on the beat'],
 ];
 export const UNITS = [
-  ['1', 'Metres'],
-  ['0.01', 'Centimetres'],
-  ['0.001', 'Millimetres'],
+  ['1', 'Meters'],
+  ['0.01', 'Centimeters'],
+  ['0.001', 'Millimeters'],
   ['0.0254', 'Inches'],
   ['0.3048', 'Feet'],
 ];

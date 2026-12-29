@@ -68,7 +68,7 @@ export const collections = [
     slug: 'ink-currents',
     title: 'Ink Currents',
     description:
-      'Coloured dye is carried through a divergence-free stream field. Vortex pairs, shear layers, rising plumes and stirred basins each move it differently.',
+      'Colored dye is carried through a divergence-free stream field. Vortex pairs, shear layers, rising plumes and stirred basins each move it differently.',
     tags: ['fluid', 'advection', 'feedback', 'audio reactive', 'ISF'],
     forms: ['Twin vortices', 'Shear layer', 'Rising plume', 'Stirred basin'],
     kind: 'currents',

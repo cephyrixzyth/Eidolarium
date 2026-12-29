@@ -11,7 +11,7 @@ export const MAX_COPIES = 60;
 const COUNT = ['count', 'How many in all', '', 2, 36, 1, 3];
 export const EFFECTORS = {
   row: { label: 'In a line', fields: [COUNT, ['x', 'Sideways', 'm', -500, 500, 0.5, 2], ['y', 'Up', 'm', -500, 500, 0.1, 0], ['z', 'Backwards', 'm', -500, 500, 0.5, 0]] },
-  ring: { label: 'Round a spot', fields: [COUNT, ['sweep', 'Part of the circle', '°', -360, 360, 15, 360], ['cx', 'Spot, left or right', 'm', -5000, 5000, 0.5, 0], ['cz', 'Spot, towards the audience', 'm', -5000, 5000, 0.5, 0]] },
+  ring: { label: 'Round a spot', fields: [COUNT, ['sweep', 'Part of the circle', '°', -360, 360, 15, 360], ['cx', 'Spot, left or right', 'm', -5000, 5000, 0.5, 0], ['cz', 'Spot, toward the audience', 'm', -5000, 5000, 0.5, 0]] },
   fan: { label: 'Fanned out where it stands', fields: [COUNT, ['angle', 'Angle between them', '°', -360, 360, 5, 20]] },
   'mirror-x': { label: 'Mirrored, left and right', fields: [['at', 'Mirror line at', 'm', -5000, 5000, 0.5, 0]] },
   'mirror-z': { label: 'Mirrored, front and back', fields: [['at', 'Mirror line at', 'm', -5000, 5000, 0.5, 0]] },

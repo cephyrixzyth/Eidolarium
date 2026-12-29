@@ -37,7 +37,7 @@ async function test() {
     await studio.locator('label[for="audio-source"]').click();
     await studio.locator('#audio-source').selectOption(source);
     await studio.waitForFunction(() => window.ndiAudioHeard === true, null, { timeout: 15000 });
-    console.log('NDI PCM reached the studio analyser');
+    console.log('NDI PCM reached the studio analyzer');
     const video = await studio.evaluate(async () => {
       const url = '/api/video-in/frame?source=' + encodeURIComponent('FAKE (Bars)');
       const response = await fetch(url);

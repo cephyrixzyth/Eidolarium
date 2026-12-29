@@ -20,8 +20,8 @@ export const DEPTH_EFFECTS = [
   ['none', 'None'],
   ['near', 'Keep what is near (hide the far part)'],
   ['far', 'Keep what is far (hide the near part)'],
-  ['fog', 'Fog the far part in the fill colour'],
-  ['map', 'Depth picture from fill (far) to outline (near) colour'],
+  ['fog', 'Fog the far part in the fill color'],
+  ['map', 'Depth picture from fill (far) to outline (near) color'],
 ];
 
 let modelSource = null;

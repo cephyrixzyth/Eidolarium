@@ -85,8 +85,8 @@ const rangeTargets = targets(
     spacing: 'Ring spacing',
     centerX: 'Emitter X',
     centerY: 'Emitter Y',
-    drift: 'Centre drift',
-    damping: 'Centre damping',
+    drift: 'Center drift',
+    damping: 'Center damping',
     cycleSpeed: 'Palette speed',
     aspect: 'Ring aspect',
     lineWidth: 'Stroke width',
@@ -350,7 +350,7 @@ function mountEditor(host, settings, onEdit, { previewCanvas } = {}) {
   form.check(wave, 'erase', 'Erase previous wave');
   form.range(wave, 'trail', 'Trail persistence', limits.trail);
   const emitter = form.group('Emitter');
-  form.select(emitter, 'centerMotion', 'Centre motion', {
+  form.select(emitter, 'centerMotion', 'Center motion', {
     fixed: 'Fixed',
     orbit: 'Orbit',
     wander: 'Wander',
@@ -359,7 +359,7 @@ function mountEditor(host, settings, onEdit, { previewCanvas } = {}) {
   dragSurface(
     form,
     emitter,
-    'Move ring centre',
+    'Move ring center',
     previewCanvas,
     (s) => [s.centerX, s.centerY],
     (x, y) => form.change({ centerX: clamp(x, 0.05, 0.95), centerY: clamp(y, 0.05, 0.95) }),

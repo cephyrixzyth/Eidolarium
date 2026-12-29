@@ -112,7 +112,7 @@ async function main() {
     const gravity = page.getByLabel('Gravity multiplier', { exact: true });
     await gravity.press('End');
     assert.equal(await gravity.inputValue(), '2.5');
-    assert.equal(await page.getByLabel('Neighbour radius', { exact: true }).isVisible(), false);
+    assert.equal(await page.getByLabel('Neighbor radius', { exact: true }).isVisible(), false);
     await page.getByLabel('Initial seed').fill('12345');
     await page.getByLabel('Initial seed').press('Tab');
     await w('name').fill('Two mirrored clocks');

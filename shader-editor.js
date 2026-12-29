@@ -103,7 +103,7 @@ export function mountShaderEditor(area, { apply, canvas, typing: recorded, setTy
   list.setAttribute('role', 'alert');
   slider.setAttribute('aria-label', 'Value at the caret, slider');
   const numberLabel = node('label', { title: 'Alt+Up and Alt+Down also change it' }, 'Value at the caret', number),
-    colorLabel = node('label', {}, 'Colour at the caret', color);
+    colorLabel = node('label', {}, 'Color at the caret', color);
   const row = node('div', { className: 'sh-tools' }, node('label', {}, live, ' Apply while typing'), node('label', {}, 'Helper ', choice), insert, node('label', { title: 'Types it out letter by letter, for code shown to the audience' }, auto, ' Type it out'));
   const values = node('div', { className: 'sh-tools sh-values' }, numberLabel, slider, colorLabel, words, pixel);
   (area.closest('label') || area).before(row);

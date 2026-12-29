@@ -44,7 +44,7 @@ async function lutData(file) {
     bitmap.close();
   }
   const url = c.toDataURL('image/png');
-  if (url.length > MAX_MASK_IMAGE) throw new Error('That colour table is too detailed to keep in the show.');
+  if (url.length > MAX_MASK_IMAGE) throw new Error('That color table is too detailed to keep in the show.');
   return url;
 }
 

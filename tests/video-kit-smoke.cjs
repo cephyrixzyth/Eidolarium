@@ -30,7 +30,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await panel.locator('#clip-kit-how').selectOption('picture');
     await panel.locator('#clip-kit-cut').click();
     await panel.locator('#clip-pad-3').waitFor();
-    assert.equal(await panel.locator('.clip-pad').count(), 3, 'one pad for each colour');
+    assert.equal(await panel.locator('.clip-pad').count(), 3, 'one pad for each color');
     await panel.locator('#clip-kit-play').selectOption('freeze');
 
     const shows = (k) =>

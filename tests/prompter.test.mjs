@@ -110,7 +110,7 @@ function fakeRecogniser(status = 'available') {
   return { Rec, made };
 }
 const result = (transcript, isFinal) => Object.assign([{ transcript }], { isFinal });
-test('one recogniser serves all who listen', () => {
+test('one recognizer serves all who listen', () => {
   const { Rec, made } = fakeRecogniser();
   const s = createSpeech({ Recogniser: Rec, language: () => 'en-GB' });
   const got = [];

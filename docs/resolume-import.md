@@ -14,7 +14,7 @@ repository or share the package.
 - Python 3.9 or later
 - ffmpeg and ffprobe on your PATH (or pass `--ffmpeg` and `--ffprobe`)
   with the `zscale` filter, which the usual full builds include. DXV clips in
-  Resolume's high quality format need it for correct colours.
+  Resolume's high quality format need it for correct colors.
   Some ffmpeg 8.1 builds decode DXV clips slanted when their width is not a
   multiple of 16. If that happens, use another build and delete the
   `<package>-clips` folder so the clips are converted again.
@@ -70,7 +70,7 @@ a timeline. Effects that were bypassed arrive switched off:
 | Resolume | Eidolarium |
 |---|---|
 | Transform | Position |
-| Levels, Hue Rotate, Colorize | Levels, Hue, Colourise |
+| Levels, Hue Rotate, Colorize | Levels, Hue, Colorize |
 | Mirror (left and right), Slide | Mirror, Slide |
 | Auto Mask, Round Mask, Mask | Dark to clear, Round mask, Picture mask |
 | Edge Detection, Polkadot, Triangulate, Blur | Edges, Dots, Triangles, Blur |

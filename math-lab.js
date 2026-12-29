@@ -37,11 +37,11 @@ const NAMES = {
   pace: 'Speed of change',
   sharp: 'Lines',
   light: 'Brightness',
-  flow: 'Colours flow',
+  flow: 'Colors flow',
   response: 'Audio response',
 };
 export const SHAPES = {
-  attractor: 'Strange attractor', wallpaper: 'Wallpaper pattern', plate: 'Sand on a singing plate', atom: 'Electron round an atom', phase: 'Complex function in colour', pendulum: 'Pendulum drawing',
+  attractor: 'Strange attractor', wallpaper: 'Wallpaper pattern', plate: 'Sand on a singing plate', atom: 'Electron round an atom', phase: 'Complex function in color', pendulum: 'Pendulum drawing',
 };
 
 // Each step gives the change of x, y and z; the last numbers are the time step
@@ -290,7 +290,7 @@ function editor(host, initial, edit) {
   for (const key of ['a', 'b', 'sharp', 'light', 'pace', 'response']) form.range(what, key, NAMES[key], limits[key]);
   const place = form.group('Place');
   for (const key of ['size', 'x', 'y', 'turn', 'spin', 'tilt']) form.range(place, key, NAMES[key], limits[key], key === 'turn' || key === 'tilt' ? '°' : '');
-  const look = form.group('Colours');
+  const look = form.group('Colors');
   form.range(look, 'flow', NAMES.flow, limits.flow);
   form.palette(look);
   form.sync();

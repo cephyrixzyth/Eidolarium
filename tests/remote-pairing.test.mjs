@@ -20,7 +20,7 @@ test('the phone remote reads the PIN from the hash and clears it', () => {
   assert.match(src, /history\.replaceState\(null, '', location\.pathname \+ location\.search\)/);
 });
 
-test('the QR library is vendored with its licence', () => {
+test('the QR library is vendored with its license', () => {
   assert.match(readFileSync(new URL('../vendor/qrcode-generator.LICENSE', import.meta.url), 'utf8'), /MIT License/);
   assert.match(readFileSync(new URL('../vendor/SOURCES.md', import.meta.url), 'utf8'), /qrcode-generator-2\.0\.4\.js/);
 });

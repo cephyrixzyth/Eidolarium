@@ -37,14 +37,14 @@ const NAMES = {
   rate: 'Speed',
   force: 'Force of the jets',
   response: 'Audio force',
-  amount: 'Colour poured in',
+  amount: 'Color poured in',
   size: 'Size of the jets',
   swirl: 'Swirls',
   thickness: 'Thickness',
   fade: 'Fades away',
   lift: 'Rises or sinks',
   drift: 'Own currents',
-  colours: 'Colours change',
+  colours: 'Colors change',
   below: 'Pushed by the layer below',
   handX: 'Hand, left to right',
   handY: 'Hand, top to bottom',
@@ -281,9 +281,9 @@ function editor(host, initial, edit) {
   form.check(body, 'open', 'Flows out at the top and bottom');
   const hand = form.group('Hand and camera');
   for (const key of ['hand', 'handX', 'handY', 'below']) form.range(hand, key, NAMES[key], limits[key]);
-  form.check(hand, 'belowColour', 'Take the colours of the layer below');
+  form.check(hand, 'belowColour', 'Take the colors of the layer below');
   form.check(form.group('Background'), 'solid', 'Fill the background');
-  form.palette(form.group('Colours, from background to brightest'));
+  form.palette(form.group('Colors, from background to brightest'));
   form.sync();
   return () => form.dispose();
 }

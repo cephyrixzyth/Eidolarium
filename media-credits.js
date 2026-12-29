@@ -25,4 +25,4 @@ export const creditLine = (c) => '"' + c.title + '"' + (c.by ? ' by ' + c.by : '
 export const creditsText = (credits) => credits.map(creditLine).join('\n') + (credits.length ? '\n' : '');
 /** Share-alike and no-derivatives licences deserve a second look before mixing. */
 export const licenceNote = (licence) =>
-  /\bND\b/i.test(licence) ? 'No changes allowed: do not mix or crop it.' : /\bNC\b/i.test(licence) ? 'Not for paid shows.' : /\bSA\b/i.test(licence) ? 'What you make with it must be shared under the same licence.' : '';
+  /\bND\b/i.test(licence) ? 'No changes allowed: do not mix or crop it.' : /\bNC\b/i.test(licence) ? 'Not for paid shows.' : /\bSA\b/i.test(licence) ? 'What you make with it must be shared under the same license.' : '';

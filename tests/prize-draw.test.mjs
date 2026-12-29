@@ -57,7 +57,7 @@ test('the wheel comes to rest on the winner', () => {
   assert.equal(rollOut(1), 1);
 });
 
-test('slices, colours and winners who leave the list', () => {
+test('slices, colors and winners who leave the list', () => {
   assert.deepEqual(slices(readEntries('A\nB x 3')), [0, 0.25, 1]);
   assert.equal(sliceAt([0, 0.25, 1], -0.1), 1);
   for (let n = 2; n < 40; n++) for (let i = 0; i < n; i++) assert.notEqual(sliceColour(i, n), sliceColour((i + 1) % n, n), n + ' slices');

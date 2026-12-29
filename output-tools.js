@@ -8,7 +8,7 @@ const PHOTO_WIDTH = 1600;
 const GUIDES = [
   ['', 'None'],
   ['thirds', 'Thirds'],
-  ['centre', 'Centre cross'],
+  ['centre', 'Center cross'],
   ['safe', 'Safe areas (90 % and 80 %)'],
   ['grid', 'Ruler grid (10 %)'],
 ];
@@ -64,7 +64,7 @@ export function mountOutputTools(parent, stage, { output, config, replace, chang
     <label title="1 fades evenly; higher values fade faster in the middle of the overlap">Curve<input data-opt="curve" type="number" min="1" max="6" step="0.1"></label>
     <label title="Raises the black outside the overlaps to match the glow inside them">Black level %<input data-opt="lift" type="number" min="0" max="50" step="0.2"></label>
     <button type="button" data-opt="blend-all">Use on all outputs</button></div>
-    <h4>Colour LUT</h4><div class="mp-options-row"><button type="button" data-opt="lut">Load .cube…</button>
+    <h4>Color LUT</h4><div class="mp-options-row"><button type="button" data-opt="lut">Load .cube…</button>
     <label data-lut-row>Amount %<input data-opt="lut-amount" type="number" min="0" max="100" step="5"></label>
     <button type="button" data-opt="lut-clear" data-lut-row>Remove</button><span data-opt="lut-name"></span></div>
     <h4>While editing</h4><div class="mp-options-row"><label>Guides<select data-opt="guides">${GUIDES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>

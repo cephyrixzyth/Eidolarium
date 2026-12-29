@@ -39,7 +39,7 @@ export function cleanFile(file) {
 }
 export function validateFigure(value) {
   const s = validateOptions(value, figureDefaults, figureLimits, choices, ['pingpong', 'still', 'swing', 'skyShown', 'puppetBody', 'puppetLegs', 'puppetMirror']);
-  for (const k of ['colorA', 'colorB', 'lightColor']) if (!COLOR.test((s[k] = value[k] ?? figureDefaults[k]))) throw new Error('Choose a colour.');
+  for (const k of ['colorA', 'colorB', 'lightColor']) if (!COLOR.test((s[k] = value[k] ?? figureDefaults[k]))) throw new Error('Choose a color.');
   // moves and shapes: the names of its animations and of its morph targets.
   s.file = value.file ? { ...cleanFile(value.file), moves: names(value.file.moves ?? [], 400), shapes: names(value.file.shapes ?? [], 400) } : null;
   s.sky = cleanFile(value.sky);

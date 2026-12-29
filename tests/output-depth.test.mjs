@@ -75,7 +75,7 @@ test('a smooth mesh goes through its nodes and leaves a straight mesh straight',
   assert.deepEqual(bent.points[4 * 9 + 4], [0.6, 0.4]);
 });
 
-test('soft selection moves neighbours less and chosen points fully', () => {
+test('soft selection moves neighbors less and chosen points fully', () => {
   assert.equal(softWeight(0, 0.3), 1);
   assert.equal(softWeight(0.3, 0.3), 0);
   const p = regularMesh(5, 5);

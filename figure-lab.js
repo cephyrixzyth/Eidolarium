@@ -579,7 +579,7 @@ function editor(host, initial, onEdit) {
   });
   form.range(look, 'light', 'Light', figureLimits.light);
   form.range(look, 'lightTurn', 'Light from', figureLimits.lightTurn, '°');
-  color(form, look, 'lightColor', 'Light colour');
+  color(form, look, 'lightColor', 'Light color');
   form.range(look, 'room', 'Light from all round', figureLimits.room);
   const sky = fileRow(form, look, 'Surrounding that lights it (.hdr, .exr)', '.hdr,.exr', async (file) => {
     if (file.size > MAX_BYTES) throw new Error('Choose a picture under 200 MB.');

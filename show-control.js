@@ -107,7 +107,7 @@ export function cleanSend(raw) {
   }
   if (raw.kind === 'phones') {
     const command = String(raw.command || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 60);
-    if (!phoneOrder(command)) throw new Error('Type phones and on, off, hit, picture, cover, or a look (steady, pulse, flash, halves, wave, sparkle, rainbow) with up to four colours like #ff2d55.');
+    if (!phoneOrder(command)) throw new Error('Type phones and on, off, hit, picture, cover, or a look (steady, pulse, flash, halves, wave, sparkle, rainbow) with up to four colors like #ff2d55.');
     return { kind: 'phones', command };
   }
   if (raw.kind === 'timer') {

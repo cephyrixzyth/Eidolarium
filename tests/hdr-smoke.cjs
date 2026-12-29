@@ -160,8 +160,8 @@ function radiance() {
     });
     console.log(JSON.stringify(seen));
     assert.equal(seen.off, 1);
-    assert.ok(Math.abs(seen.on[0] - 0.502) < 0.01 && Math.abs(seen.on[1] - 1.613) < 0.02, 'grey stays, white is lifted: ' + seen.on);
-    assert.ok(seen.dim[1] < 1, 'colour correction comes first: ' + seen.dim);
+    assert.ok(Math.abs(seen.on[0] - 0.502) < 0.01 && Math.abs(seen.on[1] - 1.613) < 0.02, 'gray stays, white is lifted: ' + seen.on);
+    assert.ok(seen.dim[1] < 1, 'color correction comes first: ' + seen.dim);
     assert.equal(seen.plain, null);
     assert.equal(seen.left, 1);
     assert.ok(seen.notes.includes('HDR highlights are on.') && seen.notes.some((n) => n.startsWith('This screen is not showing HDR')), seen.notes.join());
@@ -193,7 +193,7 @@ function radiance() {
       return [isFine(c), between];
     });
     await p.locator('body').press('Period'); // fades to the next scene
-    await until(fine, ([is, between]) => is && between > 100, 'finer colour');
+    await until(fine, ([is, between]) => is && between > 100, 'finer color');
     await shot('fine-colour');
     assert.deepEqual(errors, []);
     console.log('HDR smoke passed');

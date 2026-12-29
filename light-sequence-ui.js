@@ -35,7 +35,7 @@ export function mountLightSequences(host, { notify, protocol }) {
     check = (key) => el('input', { type: 'checkbox', checked: options[key], id: 'light-sequence-' + key, onchange: (e) => change(key, e.target) });
   view.style.imageRendering = 'pixelated';
   view.setAttribute('role', 'img');
-  view.setAttribute('aria-label', 'The channels of the sequence as coloured pixels');
+  view.setAttribute('aria-label', 'The channels of the sequence as colored pixels');
   where.setAttribute('role', 'status');
   load.onclick = () => pick.click();
   const box = el(
@@ -52,7 +52,7 @@ export function mountLightSequences(host, { notify, protocol }) {
       field('Channels in each universe', number('size', 3, 512)),
       field('Leave out the first channels', number('skip', 0, 16777215)),
       field('Lights ahead of the sound (ms)', number('offset', -10000, 10000)),
-      field('Instead of the studio’s own colours', check('instead')),
+      field('Instead of the studio’s own colors', check('instead')),
       field('Again and again', check('repeat')),
     ),
     where,

@@ -265,7 +265,7 @@ export function mountControlSurface({ host, getSurfaces, change, send, choices, 
     if (!['input', 'wheel'].includes(w.type)) {
       const tint = el('input', { type: 'color', id: 'surface-color', value: w.color || '#e8ba7c' });
       tint.onchange = () => setWidget({ color: tint.value });
-      fields.push(el('label', {}, 'Colour', tint));
+      fields.push(el('label', {}, 'Color', tint));
     }
     const copy = button('surface-copy', 'Duplicate');
     copy.onclick = () => {
@@ -313,7 +313,7 @@ export function mountControlSurface({ host, getSurfaces, change, send, choices, 
     if (!p && !empty.children.length) {
       const start = button('surface-start', 'Start with a ready-made page');
       start.onclick = () => addPage(starterPage());
-      empty.append(el('p', { className: 'notes-empty', textContent: 'Lay out your own faders, buttons, XY pads and colour wheels. They also open on the phone remote.' }), start);
+      empty.append(el('p', { className: 'notes-empty', textContent: 'Lay out your own faders, buttons, XY pads and color wheels. They also open on the phone remote.' }), start);
     }
     if (p && editing) {
       if (document.activeElement !== name) name.value = p.name;

@@ -1,6 +1,6 @@
 # Plan a room in 3D
 
-The **Plan** page is a room you build before the show: screens, projectors, LED walls, trusses, lights and people, in metres. It works out what the projectors do to every surface. Nothing here changes the running show until you ask for it. The plan is saved with the show.
+The **Plan** page is a room you build before the show: screens, projectors, LED walls, trusses, lights and people, in meters. It works out what the projectors do to every surface. Nothing here changes the running show until you ask for it. The plan is saved with the show.
 
 ![The Plan page](plan-room.webp)
 
@@ -28,7 +28,7 @@ A projector has a lens with a zoom range, shift limits for each direction and, f
 - **Units stacked** adds the light of up to 20 units and says whether the outer ones can still shift onto the picture.
 - **New fold mirror** puts a mirror in the beam. **Fit the mirror** makes it just large enough.
 - **Focus** is set for the middle of the picture unless you type a distance.
-- **Catalogue** holds typical equipment by class, and 23 real projectors from Barco, BenQ, Christie, Digital Projection, Epson, Optoma, Panasonic and Sony. Their figures were read from the makers' own pages on 24 December 2026; **Source** opens the page. Choose the lens beside the name. Where a maker does not publish a figure, the studio says so when you pick the model: check those, above all the shift, before you order. For another projector or an LED tile, type the figures of its data sheet and choose **Keep these figures**. They stay in this browser.
+- **Catalog** holds typical equipment by class, and 23 real projectors from Barco, BenQ, Christie, Digital Projection, Epson, Optoma, Panasonic and Sony. Their figures were read from the makers' own pages on 24 December 2026; **Source** opens the page. Choose the lens beside the name. Where a maker does not publish a figure, the studio says so when you pick the model: check those, above all the shift, before you order. For another projector or an LED tile, type the figures of its data sheet and choose **Keep these figures**. They stay in this browser.
 
 ## Several of the same
 
@@ -38,7 +38,7 @@ A projector has a lens with a zoom range, shift limits for each direction and, f
 
 ## Ways to look
 
-**Show** colours the counted surfaces: the picture itself, which projector, overlap, lux, nits, contrast against the room light, pixels per metre, pixel stretch, focus, and what a person or camera can resolve. For the measured ones you can set the ends of the scale or use a log scale. **Blends count once** counts only the brightest projector in an overlap, as an edge blend does.
+**Show** colors the counted surfaces: the picture itself, which projector, overlap, lux, nits, contrast against the room light, pixels per meter, pixel stretch, focus, and what a person or camera can resolve. For the measured ones you can set the ends of the scale or use a log scale. **Blends count once** counts only the brightest projector in an overlap, as an edge blend does.
 
 Light spreads evenly over each picture and does not bounce. Real lenses are darker at the corners, and pale walls send light back to the screen, so leave some reserve.
 

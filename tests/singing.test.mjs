@@ -49,7 +49,7 @@ test('lines say which word is sung', () => {
 test('faces are checked, and files are matched to mouths', () => {
   const s = validateFace(faceDefaults());
   assert.equal(s.face, 'cartoon');
-  assert.throws(() => validateFace({ ...s, skin: 'red' }), /Colours/);
+  assert.throws(() => validateFace({ ...s, skin: 'red' }), /Colors/);
   assert.throws(() => validateFace({ ...s, lines: 'x'.repeat(5000) }), /4000/);
   assert.throws(() => validateFace({ ...s, pictures: { AI: { name: 'a', data: 'javascript:1', width: 1, height: 1 } } }), /Invalid/);
   assert.deepEqual(['Santa-AI.png', 'elf_mbp.webp', 'face closed.png', 'x-FV.jpg', 'blink.png', 'O.png', 'photo.png'].map(mouthOfFile), ['AI', 'MBP', 'rest', 'FV', 'shut', 'O', '']);

@@ -4,7 +4,7 @@ import { fxActive, glitchAmount, scopePoints, themeColors, THEMES } from '../mas
 
 const off = { 'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1, 'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.themeMix': 1 };
 
-test('glitch and colour theme switch the master effect pass on', () => {
+test('glitch and color theme switch the master effect pass on', () => {
   assert.equal(fxActive(off), false);
   assert.equal(fxActive({ ...off, 'fx.slice': 0.2 }), true);
   assert.equal(fxActive({ ...off, 'fx.blocks': 0.2 }), true);
@@ -21,7 +21,7 @@ test('glitch amount adds the audio hit and stays between 0 and 1', () => {
   assert.equal(glitchAmount(undefined, 0.5, undefined), 0);
 });
 
-test('every theme is three colour stops from dark to light', () => {
+test('every theme is three color stops from dark to light', () => {
   for (const name of Object.keys(THEMES)) {
     const c = themeColors(name);
     assert.equal(c.length, 9, name);
@@ -43,5 +43,5 @@ test('oscilloscope points follow the waveform as a line or a ring', () => {
   assert.equal(line[1022], 1000);
   const ring = scopePoints(new Uint8Array(512).fill(128), 'circle', 1000, 500, 0.4);
   assert.equal(Math.round(ring[0]), 500);
-  assert.equal(Math.round(ring[1]), 150, 'radius 100 above the centre');
+  assert.equal(Math.round(ring[1]), 150, 'radius 100 above the center');
 });

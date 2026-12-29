@@ -206,7 +206,7 @@ void main(){
 // rows of dashes sliding in opposite directions.
 export const beams = flowShader(
   HIVE_INPUTS.beams,
-  'Stage light: sweeping spot beams, scanner bars, a moving colour wash and offset dash rows. Bass brightens the light.',
+  'Stage light: sweeping spot beams, scanner bars, a moving color wash and offset dash rows. Bass brightens the light.',
   null,
   `
 void main(){

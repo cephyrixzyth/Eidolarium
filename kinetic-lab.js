@@ -47,7 +47,7 @@ export const SYSTEMS = {
     layouts: {
       fronts: 'Competing fronts',
       hex: 'Hexagonal spiral',
-      diamond: 'Diamond neighbourhood',
+      diamond: 'Diamond neighborhood',
       seams: 'Opposing seams',
     },
   },
@@ -61,7 +61,7 @@ const physics = {
     ['driveFrequency', 'Drive frequency multiplier', 0.25, 3, 0.05, 1],
   ],
   flock: [
-    ['neighborRadius', 'Neighbour radius', 0.05, 0.35, 0.01, 0.18],
+    ['neighborRadius', 'Neighbor radius', 0.05, 0.35, 0.01, 0.18],
     ['separation', 'Separation force', 0, 3, 0.05, 1],
   ],
   pendulum: [
@@ -70,7 +70,7 @@ const physics = {
   ],
   cells: [
     ['seedNoise', 'Initial phase disorder', 0, 0.65, 0.01, 0.16],
-    ['threshold', 'Neighbours to advance (0 = automatic)', 0, 4, 1, 0],
+    ['threshold', 'Neighbors to advance (0 = automatic)', 0, 4, 1, 0],
   ],
 };
 const parameters = Object.values(physics).flat();
@@ -165,7 +165,7 @@ function editor(host, initial, edit) {
       advanced.hidden = s.solver !== id;
     });
   }
-  form.palette(form.group('Colour gradient'));
+  form.palette(form.group('Color gradient'));
   form.sync();
   return () => form.dispose();
 }

@@ -226,7 +226,7 @@ async function test() {
     assert.deepEqual(seen.off, seen.plain);
     assert.deepEqual(seen.added, ['5505', '5505', blue]);
     assert.deepEqual(seen.key, [red, clear, blue]);
-    assert.deepEqual(seen.screen, ['0', '0', '5', '5'], 'a real green screen goes, greys and skin stay');
+    assert.deepEqual(seen.screen, ['0', '0', '5', '5'], 'a real green screen goes, grays and skin stay');
     assert.deepEqual(seen.luma, [clear, green, clear]);
     assert.deepEqual(seen.invert, ['0555', '5055', '5505']);
     assert.deepEqual(seen.duotone, [red, red, red]);

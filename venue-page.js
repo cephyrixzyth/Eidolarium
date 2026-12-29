@@ -242,7 +242,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     if (canRepeat(o.kind)) out.push(copyFields(o));
     if (o.kind !== 'measure' && o.kind !== 'ink') {
       const held = o.mount && thing(o.mount.to);
-      if (!held) ['Left or right', 'Height', 'Towards the audience'].forEach((text, k) => out.push(number({ text, unit: 'm', low: -5000, high: 5000, step: 0.1, id: 'venue-pos-' + 'xyz'[k], get: () => thing(id).pos[k], set: (v) => change(id, (x) => ({ pos: x.pos.map((p, i) => (i === k ? v : p)) })) })));
+      if (!held) ['Left or right', 'Height', 'Toward the audience'].forEach((text, k) => out.push(number({ text, unit: 'm', low: -5000, high: 5000, step: 0.1, id: 'venue-pos-' + 'xyz'[k], get: () => thing(id).pos[k], set: (v) => change(id, (x) => ({ pos: x.pos.map((p, i) => (i === k ? v : p)) })) })));
       if (!['note', 'person'].includes(o.kind)) ['Turn', 'Tilt', 'Roll'].forEach((text, k) => out.push(number({ text, unit: '°', low: -360, high: 360, step: 5, id: 'venue-turn-' + k, get: () => thing(id).turn[k], set: (v) => change(id, (x) => ({ turn: x.turn.map((p, i) => (i === k ? v : p)) })) })));
       if (M.MOUNTED.includes(o.kind)) {
         const trusses = venue().objects.filter((t) => t.kind === 'truss');
@@ -305,7 +305,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
   };
   const surfaceRows = (s) => [
     ['Covered', show(s.coverage * 100, 1) + '%', s.coverage > 0.995 ? 'ok' : 'near'], ['Overlap', show(s.overlap * 100, 1) + '%'], ['Light', show(s.minLux, 0) + ' to ' + show(s.maxLux, 0) + ' lux'],
-    ['Contrast at its darkest', Number.isFinite(s.contrast) ? show(s.contrast, 1) + ':1' : 'dark room', s.contrast < 5 ? 'out' : s.contrast < 10 ? 'near' : 'ok'], ['Pixels', show(s.minDensity, 0) + ' per metre at the coarsest'], ['Stretch', 'up to ' + show(s.maxStretch, 2) + '×', s.maxStretch > 2 ? 'near' : 'ok'], ['Out of focus', show(s.soft * 100, 1) + '%', s.soft > 0.01 ? 'near' : 'ok'],
+    ['Contrast at its darkest', Number.isFinite(s.contrast) ? show(s.contrast, 1) + ':1' : 'dark room', s.contrast < 5 ? 'out' : s.contrast < 10 ? 'near' : 'ok'], ['Pixels', show(s.minDensity, 0) + ' per meter at the coarsest'], ['Stretch', 'up to ' + show(s.maxStretch, 2) + '×', s.maxStretch > 2 ? 'near' : 'ok'], ['Out of focus', show(s.soft * 100, 1) + '%', s.soft > 0.01 ? 'near' : 'ok'],
   ];
   function projectorFields(o, group) {
     const f = M.projectorFigures(o, room, lit), id = o.id, spec = M.THINGS.projector, plain = (key) => {
@@ -365,9 +365,9 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
         return [];
       }
     };
-    const box = el('details', { className: 'venue-catalogue' }, el('summary', { textContent: 'Catalogue' })), words = el('input', { type: 'search', placeholder: 'Name or brand' }), results = el('div', { className: 'venue-results' });
+    const box = el('details', { className: 'venue-catalogue' }, el('summary', { textContent: 'Catalog' })), words = el('input', { type: 'search', placeholder: 'Name or brand' }), results = el('div', { className: 'venue-results' });
     const least = choose([['0', 'Any light'], ['5000', '5 000 lm or more'], ['10000', '10 000 lm or more'], ['20000', '20 000 lm or more']], '0', fill), pixels = choose([['0', 'Any pixels'], ['1920', 'Full HD or more'], ['2560', 'WQXGA or more'], ['3840', '4K']], '0', fill), light = choose([['', 'Any source'], ...['Laser', 'Lamp', 'LED'].map((v) => [v, v])], '', fill);
-    for (const [s, t] of [[words, 'Search the catalogue'], [least, 'Least light'], [pixels, 'Least pixels'], [light, 'Light source']]) s.setAttribute('aria-label', t);
+    for (const [s, t] of [[words, 'Search the catalog'], [least, 'Least light'], [pixels, 'Least pixels'], [light, 'Light source']]) s.setAttribute('aria-label', t);
     words.oninput = fill;
     function fill() {
       const mine = own(), rows = searchCatalogue([...mine, ...CATALOGUE], { kind: o.kind, words: words.value, lumens: +least.value, pixels: +pixels.value, light: light.value });
@@ -390,7 +390,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
       try {
         localStorage.setItem(personalKey(OWN_KEY), JSON.stringify(rows));
       } catch {
-        notify('This browser could not keep the catalogue.');
+        notify('This browser could not keep the catalog.');
       }
       fill();
     };
@@ -722,7 +722,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
   }
   function fromText() {
     const { venue: next, read, missed } = M.venueFromText(rider.value);
-    if (!read.length) return notify('No equipment was recognised. Write one item on each line, such as “Screen 8 x 4.5 m”.');
+    if (!read.length) return notify('No equipment was recognized. Write one item on each line, such as “Screen 8 x 4.5 m”.');
     replaceRoom(next);
     notify('Placed ' + read.length + (read.length === 1 ? ' line' : ' lines') + ' of the rider. Check the sizes and places.' + (missed.length ? ' Not understood: ' + missed.slice(0, 4).join('; ') + (missed.length > 4 ? '…' : '') : ''));
   }
@@ -737,7 +737,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     const p = venue().plate, n = (key, text, unit, low, high, by, scale) => number({ text, unit, low, high, step: by, scale, id: 'venue-plate-' + key, get: () => venue().plate?.[key] ?? 0, set: (v) => edit((r) => void (r.plate[key] = v)) });
     plateBox.replaceChildren(
       el('div', { className: 'plan-row' }, button(p ? 'Choose another…' : 'Choose a picture, PDF or DXF…', () => plateFile.click(), { id: 'venue-plate-choose' }), field('Page of a PDF', pageNumber), ...(p ? [button('Remove', () => edit((r) => void (r.plate = null)))] : [])),
-      ...(p ? [el('p', { className: 'plan-legend', textContent: p.name }), n('w', 'Width', 'm', 0.1, 5000, 0.5), n('x', 'Left or right', 'm', -5000, 5000, 0.1), n('z', 'Towards the audience', 'm', -5000, 5000, 0.1), n('turn', 'Turn', '°', -360, 360, 5), n('opacity', 'Strength', '%', 0, 100, 5, 100), button('Set the scale from two spots', () => {
+      ...(p ? [el('p', { className: 'plan-legend', textContent: p.name }), n('w', 'Width', 'm', 0.1, 5000, 0.5), n('x', 'Left or right', 'm', -5000, 5000, 0.1), n('z', 'Toward the audience', 'm', -5000, 5000, 0.1), n('turn', 'Turn', '°', -360, 360, 5), n('opacity', 'Strength', '%', 0, 100, 5, 100), button('Set the scale from two spots', () => {
         look('top');
         setTool('scale');
       }, { id: 'venue-plate-scale' })] : []),
@@ -747,7 +747,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     const [a, b] = picks.map((p) => p.world), far = Math.hypot(a[0] - b[0], a[2] - b[2]), input = el('input', { inputMode: 'decimal', id: 'venue-scale-metres' });
     const apply = () => {
       const v = evaluateNumber(input.value, far);
-      if (!(v > 0) || !(far > 0)) return notify('Type the distance in metres.');
+      if (!(v > 0) || !(far > 0)) return notify('Type the distance in meters.');
       scaleBox.replaceChildren();
       setTool('');
       // The first spot stays where it is.
@@ -895,7 +895,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
     cancel.hidden = false;
     try {
       await job((text) => (work.textContent = name + ': ' + text), () => {
-        if (stop) throw new Error('Cancelled.');
+        if (stop) throw new Error('Canceled.');
       });
       work.textContent = name + ': done.';
     } catch (e) {
@@ -1117,7 +1117,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
   function drawShare() {
     const screens = venue().objects.filter((o) => o.kind === 'screen' && !o.curve);
     shareBox.replaceChildren(
-      heading('Projection outputs'), el('p', { className: 'plan-legend', textContent: 'Gives each projector its own output: the part of the screen it covers, its corners and its edge blends. It replaces the outputs on the Projection page; Undo there brings them back. Straighten the last centimetres on site.' }),
+      heading('Projection outputs'), el('p', { className: 'plan-legend', textContent: 'Gives each projector its own output: the part of the screen it covers, its corners and its edge blends. It replaces the outputs on the Projection page; Undo there brings them back. Straighten the last centimeters on site.' }),
       el('div', { className: 'plan-row' }, ...(screens.length ? screens.map((s) => button('Set up the outputs for ' + s.name, () => toProjection(s.id), { className: 'secondary venue-to-projection' })) : ['Add a flat screen first.'])),
       heading('Read-only page for a client'), el('p', { className: 'plan-legend', textContent: 'One web page file with the layers that show now. The client can turn the room and walk through it but change nothing. Send it as a file or put it on your own site; a password encrypts it.' }),
       el('div', { className: 'plan-row' }, field('Password', password), button('Make the page', () => run('Client page', makeSnapshot), { id: 'venue-snapshot' })),

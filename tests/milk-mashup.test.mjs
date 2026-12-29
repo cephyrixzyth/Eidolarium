@@ -33,7 +33,7 @@ test('random parts always come from both decks', () => {
   assert.equal(Object.keys(randomParts()).length, PARTS.length);
 });
 
-test('turning colours keeps grey, goes round, and turns a shader once', () => {
+test('turning colors keeps gray, goes round, and turns a shader once', () => {
   for (const row of hueRows(0.3)) assert.ok(Math.abs(row[0] + row[1] + row[2] - 1) < 1e-9);
   const red = putParam(putParam(putParam(starter(0).source, 'wave_r', 1), 'wave_g', 0), 'wave_b', 0);
   const third = turnColours(red, 1 / 3);

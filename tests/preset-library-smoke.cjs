@@ -81,7 +81,7 @@ async function main() {
     assert.equal(art.model.layers.length, 2);
     await b('star').click();
     await b('favorites').click();
-    assert.equal(await b('count').innerText(), '1 favourite');
+    assert.equal(await b('count').innerText(), '1 favorite');
     await b('search').fill('nothing matches this phrase');
     assert(await b('take').isDisabled());
     assert.equal(await b('title').innerText(), 'Choose a preset');

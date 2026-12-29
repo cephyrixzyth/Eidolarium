@@ -28,7 +28,7 @@ function memory(values = {}, limit = Infinity) {
   };
 }
 
-test('file formats from before the rename are recognised, and only those', () => {
+test('file formats from before the rename are recognized, and only those', () => {
   assert.ok(isFormat('prism-stage', 'eidolarium'));
   assert.ok(isFormat('prism-artwork', 'eidolarium-artwork'));
   assert.ok(isFormat('prism-stage-settings', 'eidolarium-settings'));

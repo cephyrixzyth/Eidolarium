@@ -110,13 +110,13 @@ export const THINGS = {
       ['weight', 'Weight', 'kg', 0, 200, 1, 20],
       ['power', 'Power, at most', 'W', 0, 5000, 10, 400],
     ],
-    colours: [['colour', 'Colour', '#ffd9a0']],
+    colours: [['colour', 'Color', '#ffd9a0']],
   },
   camera: { label: 'Camera', numbers: [['focal', 'Focal length (full frame)', 'mm', 6, 800, 1, 35], ['pxW', 'Pixels across', 'px', 160, 8192, 1, 1920], ['pxH', 'Pixels down', 'px', 120, 8192, 1, 1080]] },
   person: { label: 'Person', numbers: [['eye', 'Eye height', 'm', 0.3, 2.5, 0.05, 1.65]] },
   note: { label: 'Note', texts: [['text', 'Note', 240, 'Note']] },
   measure: { label: 'Measurement' },
-  ink: { label: 'Drawing', colours: [['colour', 'Colour', '#ffd166']] },
+  ink: { label: 'Drawing', colours: [['colour', 'Color', '#ffd166']] },
 };
 export const BLOCKING = ['screen', 'box', 'steps', 'cylinder', 'sphere', 'dome', 'model', 'led', 'person'];
 const RECEIVING = ['screen', 'box', 'steps', 'cylinder', 'sphere', 'dome', 'model'];
@@ -130,7 +130,7 @@ export const MODES = [
   ['lux', 'Light on the surface (lux)'],
   ['nits', 'Brightness seen (nits)'],
   ['contrast', 'Contrast against the room light'],
-  ['density', 'Pixels per metre'],
+  ['density', 'Pixels per meter'],
   ['stretch', 'Pixel stretch'],
   ['focus', 'Focus'],
   ['acuity', 'What a person can resolve'],

@@ -26,7 +26,7 @@ function editor(host, initial, edit) {
     return { file: kept.file, from: 0, to: 1, colours: {}, words: {} };
   });
   box.append(note);
-  form.bindings.push((s) => (note.textContent = s.file ? s.file.name + ': ' + s.file.seconds.toFixed(1) + ' s, ' + s.file.w + ' × ' + s.file.h + '. ' + (note.dataset.more || '') : 'Open an animation from After Effects or a Lottie library. Look at its licence before you show it.'));
+  form.bindings.push((s) => (note.textContent = s.file ? s.file.name + ': ' + s.file.seconds.toFixed(1) + ' s, ' + s.file.w + ' × ' + s.file.h + '. ' + (note.dataset.more || '') : 'Open an animation from After Effects or a Lottie library. Look at its license before you show it.'));
   const time = form.group('Timing');
   form.select(time, 'run', 'Runs with', RUNS);
   form.select(time, 'ends', 'At the end', ENDS);
@@ -53,7 +53,7 @@ function editor(host, initial, edit) {
     part.replaceChildren(new Option('The whole animation', '-1'), ...parts.map((p, i) => new Option(p.name, i)));
     part.value = String(parts.findIndex((p) => Math.abs(p.from - s.from) < 0.0006 && Math.abs(p.to - s.to) < 0.0006));
   });
-  const paint = form.group('Its colours');
+  const paint = form.group('Its colors');
   let seen = '';
   const words = form.group('Its words');
   form.bindings.push((s) => {
@@ -66,7 +66,7 @@ function editor(host, initial, edit) {
     (s.file?.colours || []).forEach((c, i) => {
       const input = Object.assign(element('input'), { type: 'color', value: s.colours[c] || c });
       input.oninput = () => form.change({ colours: { ...form.get().colours, [c]: input.value } });
-      form.row(paint, 'Colour ' + (i + 1), input);
+      form.row(paint, 'Color ' + (i + 1), input);
     });
     (s.file?.words || []).forEach((t, i) => {
       const input = Object.assign(element('input'), { type: 'text', maxLength: 500, value: s.words[t] ?? t });

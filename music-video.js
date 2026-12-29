@@ -57,7 +57,7 @@ export async function renderMusicVideo({
 }) {
   const checkCancelled = () => {
     signal?.throwIfAborted();
-    if (cancelled()) throw new Error('Cancelled');
+    if (cancelled()) throw new Error('Canceled');
   };
   if (!musicVideoSupported()) throw new Error('This browser cannot encode video offline. Use Chrome or Edge.');
   if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error('Choose a frame rate between 1 and 60.');

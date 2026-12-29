@@ -69,7 +69,7 @@ test('the log keeps the newest, forgets what was removed and knows the pace', ()
   now += 11_000;
   assert.equal(log.pace(), 0);
 });
-test('the chat is drawn with the name in its own colour, and leaves', () => {
+test('the chat is drawn with the name in its own color, and leaves', () => {
   const calls = [];
   const ctx = new Proxy({ globalAlpha: 1 }, {
     get: (t, k) => (k in t ? t[k] : k === 'measureText' ? (s) => ({ width: s.length * 10 }) : (...a) => calls.push([k, ...a, t.fillStyle])),

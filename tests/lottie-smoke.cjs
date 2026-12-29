@@ -56,7 +56,7 @@ const FILE = join(__dirname, 'fixtures/ball.lottie.json');
     assert.ok(Math.abs(seen.start.x - 100) < 6 && Math.abs(seen.later.x - 300) < 6, 'the slider moves it');
     assert.ok(Math.abs(seen.clock.x - 200) < 8, 'one second is half way');
     assert.ok(Math.abs(seen.beat.x - 300) < 6, 'three beats of four');
-    assert.ok(seen.green.n > 500, 'its colour changes');
+    assert.ok(seen.green.n > 500, 'its color changes');
     assert.ok(seen.words.white > seen.half.white * 1.5, 'its words change');
     assert.ok(seen.ring.n > 300 && Math.abs(seen.ring.x - 200) < 12);
     assert.ok(seen.later2.n > 0);

@@ -108,7 +108,7 @@ const modeList = Object.fromEntries(
   [
     'Circle',
     'XY scope',
-    'Centred scope',
+    'Centered scope',
     'Derivative line',
     'Momentum',
     'Explosive',
@@ -211,7 +211,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
       PARTS.forEach(([id], i) => (picks[i].value = String(parts[id])));
       make();
     });
-    button(row, 'Turn the colours', () => {
+    button(row, 'Turn the colors', () => {
       updateSource(turnColours(source(), 0.12 + Math.random() * 0.76));
       buildDeck();
     });
@@ -443,7 +443,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
     key.type = 'color';
     key.value = '#' + c.SpriteColorKey.slice(2);
     key.onchange = () => change('SpriteColorKey', '0x' + key.value.slice(1));
-    field(group, 'Transparent colour key', key);
+    field(group, 'Transparent color key', key);
     const code = details(spritePanel, 'Sprite source and expressions');
     raw = node('textarea');
     raw.rows = 11;
@@ -679,11 +679,11 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
       'Wave mode',
       select(modeList, Number(param(source(), 'nWaveMode') ?? 0), (v) => attr('nWaveMode', v)),
     );
-    color(basic, 'Wave colour', rgb('wave_'), '#50edd8');
+    color(basic, 'Wave color', rgb('wave_'), '#50edd8');
     slider(basic, 'Wave opacity', 'fWaveAlpha', 0, 2, 0.01, 1);
     slider(basic, 'Wave scale', 'fWaveScale', 0.1, 5, 0.01, 1);
-    slider(basic, 'Wave centre X', 'wave_x', 0, 1, 0.01, 0.5);
-    slider(basic, 'Wave centre Y', 'wave_y', 0, 1, 0.01, 0.5);
+    slider(basic, 'Wave center X', 'wave_x', 0, 1, 0.01, 0.5);
+    slider(basic, 'Wave center Y', 'wave_y', 0, 1, 0.01, 0.5);
     toggle(basic, 'Additive basic wave', 'bAdditiveWaves', 1);
     toggle(basic, 'Thick basic wave', 'bWaveThick');
     const shape = group('Custom shapes'),
@@ -703,19 +703,19 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
       ['x', 'Shape X', 0.5],
       ['y', 'Shape Y', 0.5],
       ['rad', 'Radius', 0.1],
-      ['a', 'Centre opacity', 1],
+      ['a', 'Center opacity', 1],
       ['a2', 'Outer opacity', 0],
       ['border_a', 'Border opacity', 0.8],
     ])
       slider(shape, name, sp + key, 0, 1, 0.005, defaultVal);
-    color(shape, 'Centre colour', rgb(sp), '#ffffff');
+    color(shape, 'Center color', rgb(sp), '#ffffff');
     color(
       shape,
-      'Outer colour',
+      'Outer color',
       ['r2', 'g2', 'b2'].map((c) => sp + c),
       '#658ac1',
     );
-    color(shape, 'Border colour', rgb(sp + 'border_'), '#ffffff');
+    color(shape, 'Border color', rgb(sp + 'border_'), '#ffffff');
     toggle(shape, 'Additive shape', sp + 'additive');
     code(shape, 'Shape init EEL', 'shape_' + shapeSlot + '_init');
     code(shape, 'Shape frame EEL', 'shape_' + shapeSlot + '_per_frame');
@@ -738,7 +738,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
     slider(wave, 'Gain', wp + 'scaling', 0.1, 8, 0.01, 1);
     slider(wave, 'Smoothing', wp + 'smoothing', 0, 1, 0.01, 0.5);
     slider(wave, 'Wave opacity', wp + 'a', 0, 1, 0.01, 1);
-    color(wave, 'Custom wave colour', rgb(wp), '#ffffff');
+    color(wave, 'Custom wave color', rgb(wp), '#ffffff');
     code(wave, 'Wave init EEL', 'wave_' + waveSlot + '_init');
     code(wave, 'Wave frame EEL', 'wave_' + waveSlot + '_per_frame');
     code(wave, 'Wave point EEL', 'wave_' + waveSlot + '_per_point', 'x=sample; y=0.5+value1*0.15;');

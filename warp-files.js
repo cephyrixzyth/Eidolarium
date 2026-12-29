@@ -192,7 +192,7 @@ export function readPfm(bytes) {
     while (bytes[at] > 32) s += String.fromCharCode(bytes[at++]);
     return s;
   };
-  if (token() !== 'PF') throw new Error('The warp in that package is not a colour PFM file.');
+  if (token() !== 'PF') throw new Error('The warp in that package is not a color PFM file.');
   const width = Number(token()),
     height = Number(token()),
     little = Number(token()) < 0;

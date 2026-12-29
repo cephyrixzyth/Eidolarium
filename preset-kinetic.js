@@ -95,7 +95,7 @@ const simulations = [
     0.62,
     0.84,
     1.32,
-    'A sparse flock orbits a common centre and draws its recent flight paths.',
+    'A sparse flock orbits a common center and draws its recent flight paths.',
   ],
   [
     'Clockmaker’s Arcade',
@@ -155,7 +155,7 @@ const simulations = [
     0.43,
     0.38,
     0.36,
-    'A cyclic spiral spreads through six neighbours on alternating rows of a hexagonal lattice.',
+    'A cyclic spiral spreads through six neighbors on alternating rows of a hexagonal lattice.',
   ],
   [
     'Opposed Seams',
@@ -179,7 +179,7 @@ const simulations = [
     0.34,
     0.52,
     1.29,
-    'A four-neighbour lattice carries advancing diamond fronts from a displaced origin.',
+    'A four-neighbor lattice carries advancing diamond fronts from a displaced origin.',
   ],
   [
     'Boundary Disputes',
@@ -191,7 +191,7 @@ const simulations = [
     0.51,
     0.62,
     0.87,
-    'Six growing territories encounter each other on a wrapping eight-neighbour lattice.',
+    'Six growing territories encounter each other on a wrapping eight-neighbor lattice.',
   ],
 ];
 const instruments = [
@@ -220,7 +220,7 @@ const instruments = [
     'Five folded ribbons weave across the plane with textured fibers and moving specular ridges.',
   ],
   [
-    'Paper Amphitheatre',
+    'Paper Amphitheater',
     'fan',
     'citrus',
     'Pulse',
@@ -241,7 +241,7 @@ const instruments = [
     0.47,
     0.54,
     1.15,
-    'Animated Voronoi sites make stained facets and bright edges where neighbouring cells meet.',
+    'Animated Voronoi sites make stained facets and bright edges where neighboring cells meet.',
   ],
   [
     'Field of Two Poles',

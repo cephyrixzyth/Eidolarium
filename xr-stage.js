@@ -16,7 +16,7 @@ import {
 const PANEL_Z = -2.2;
 const HALF_WIDTH = 0.95;
 const TOOLBAR_HEIGHT = 0.13;
-const TOOLS = ['Back', 'Go', 'Size', 'Centre', 'Exit'];
+const TOOLS = ['Back', 'Go', 'Size', 'Center', 'Exit'];
 const SIZES = [1, 0.78, 1.22];
 const SMALLEST = 0.35;
 const LARGEST = 4;
@@ -754,7 +754,7 @@ async function renderSession(session, mode, options) {
       if (stageAnchor) stageAnchor.local = null;
     } else if (name === 'Back' || name === 'Go') takeCue(name === 'Go' ? 1 : -1);
     else if (name === 'Exit') session.end().catch(() => {});
-    else if (name === 'Centre') centerRequested = true;
+    else if (name === 'Center') centerRequested = true;
     else if (name === 'Place') room = { kind: 'place', before: { ...panels } };
     else if (name === 'Map' && mapping.view()?.targets?.length) {
       map = { output: mapping.view().output, shape: 0, fine: false, problem: '', trace: null, count: 0 };

@@ -39,7 +39,7 @@ export const MORE_FX = {
   // ── Paint and drawing ──
   oil: {
     label: 'Oil paint',
-    params: { size: slider('Brush', 0.4, 0.05, 1), rich: slider('Colour ×', 1.15, 0.5, 2) },
+    params: { size: slider('Brush', 0.4, 0.05, 1), rich: slider('Color ×', 1.15, 0.5, 2) },
     a: (v) => [v('size'), v('rich')],
     // Kuwahara: of four squares round the pixel, the mean of the calmest one.
     body: `${READ}
@@ -80,7 +80,7 @@ export const MORE_FX = {
   },
   sketch: {
     label: 'Pencil sketch',
-    params: { strength: slider('Pressure', 0.5, 0, 1), dark: toggle('Chalk on black'), tint: slider('Keep colour', 0, 0, 1) },
+    params: { strength: slider('Pressure', 0.5, 0, 1), dark: toggle('Chalk on black'), tint: slider('Keep color', 0, 0, 1) },
     a: (v, on) => [v('strength'), on('dark'), v('tint')],
     body: `${NOISE}${READ}
     vec4 fx(vec2 p) {
@@ -117,7 +117,7 @@ export const MORE_FX = {
   },
   engrave: {
     label: 'Engraving',
-    params: { lines: slider('Lines', 110, 20, 300, 1), turn: slider('Angle °', 15, -90, 90, 1), curl: slider('Follow the shape', 0.4, 0, 1), tint: slider('Keep colour', 0, 0, 1) },
+    params: { lines: slider('Lines', 110, 20, 300, 1), turn: slider('Angle °', 15, -90, 90, 1), curl: slider('Follow the shape', 0.4, 0, 1), tint: slider('Keep color', 0, 0, 1) },
     a: (v) => [v('lines'), rad(v('turn')), v('curl'), v('tint')],
     body: `${READ}
     vec4 fx(vec2 p) {
@@ -132,7 +132,7 @@ export const MORE_FX = {
     }`,
   },
   watercolour: {
-    label: 'Watercolour',
+    label: 'Watercolor',
     params: { bleed: slider('Bleeding', 0.5, 0, 1), paper: slider('Paper', 0.4, 0, 1) },
     a: (v) => [v('bleed'), v('paper')],
     body: `${NOISE}${READ}
@@ -152,7 +152,7 @@ export const MORE_FX = {
   },
   points: {
     label: 'Pointillism',
-    params: { size: slider('Dab', 0.25, 0.03, 1), loose: slider('Loose colour', 0.3, 0, 1) },
+    params: { size: slider('Dab', 0.25, 0.03, 1), loose: slider('Loose color', 0.3, 0, 1) },
     a: (v) => [0.004 + v('size') * 0.03, v('loose')],
     body: `${NOISE}${READ}
     vec4 fx(vec2 p) {
@@ -195,7 +195,7 @@ export const MORE_FX = {
   // ── Print and characters ──
   halftone: {
     label: 'Halftone print',
-    params: { size: slider('Dot size', 0.25, 0.03, 1), angle: slider('Angle °', 20, -90, 90, 1), ink: choice('Ink', [['four', 'Four colours'], ['black', 'Black'], ['own', 'Its own colours']]) },
+    params: { size: slider('Dot size', 0.25, 0.03, 1), angle: slider('Angle °', 20, -90, 90, 1), ink: choice('Ink', [['four', 'Four colors'], ['black', 'Black'], ['own', 'Its own colors']]) },
     a: (v) => [0.003 + v('size') * 0.03, rad(v('angle')), ['four', 'black', 'own'].indexOf(v('ink'))],
     body: `${READ}
     float ink(vec2 p, float turn, vec4 pick) {
@@ -240,8 +240,8 @@ export const MORE_FX = {
     params: {
       size: slider('Size', 0.25, 0.05, 1),
       set: choice('Characters', [['classic', 'Classic'], ['blocks', 'Blocks'], ['digits', 'Digits'], ['letters', 'Letters'], ['kana', 'Kana'], ['braille', 'Dots']]),
-      color: colour('Colour', '#7dff9a'),
-      own: toggle('Its own colours', true),
+      color: colour('Color', '#7dff9a'),
+      own: toggle('Its own colors', true),
       rain: slider('Rain', 0, 0, 1),
     },
     a: (v, on) => [...rgb(v('color')), on('own')],
@@ -349,7 +349,7 @@ export const MORE_FX = {
   },
   leak: {
     label: 'Light leak',
-    params: { amount: slider('Amount', 0.6, 0, 1), speed: slider('Speed', 0.3, 0, 2), color: colour('Colour', '#ff7a2f') },
+    params: { amount: slider('Amount', 0.6, 0, 1), speed: slider('Speed', 0.3, 0, 2), color: colour('Color', '#ff7a2f') },
     a: (v) => [...rgb(v('color')), v('amount')],
     b: (v, on, t) => [t * v('speed'), 0, 0, 0],
     body: `${NOISE}
@@ -436,8 +436,8 @@ export const MORE_FX = {
     }`,
   },
   oldcolour: {
-    label: 'Old colour film',
-    params: { look: choice('Look', [['bleach', 'Bleach bypass'], ['two', 'Two-colour, 1920s'], ['three', 'Three-colour, 1940s'], ['faded', 'Faded print'], ['sepia', 'Sepia'], ['cross', 'Cross processed']]) },
+    label: 'Old color film',
+    params: { look: choice('Look', [['bleach', 'Bleach bypass'], ['two', 'Two-color, 1920s'], ['three', 'Three-color, 1940s'], ['faded', 'Faded print'], ['sepia', 'Sepia'], ['cross', 'Cross processed']]) },
     a: (v) => [['bleach', 'two', 'three', 'faded', 'sepia', 'cross'].indexOf(v('look'))],
     body: `vec4 fx(vec2 p) {
       vec4 c = straight(texture(src, p));
@@ -453,8 +453,8 @@ export const MORE_FX = {
     }`,
   },
   keepcolour: {
-    label: 'Keep one colour',
-    params: { color: colour('Keep', '#ff2020'), range: slider('Range', 0.25, 0.02, 1), rest: slider('Colour elsewhere', 0, 0, 1) },
+    label: 'Keep one color',
+    params: { color: colour('Keep', '#ff2020'), range: slider('Range', 0.25, 0.02, 1), rest: slider('Color elsewhere', 0, 0, 1) },
     a: (v) => [...rgb(v('color')), v('range')],
     b: (v) => [v('rest'), 0, 0, 0],
     body: `vec2 tint(vec3 c) { return vec2(-0.169 * c.r - 0.331 * c.g + 0.5 * c.b, 0.5 * c.r - 0.419 * c.g - 0.081 * c.b); }
@@ -468,7 +468,7 @@ export const MORE_FX = {
   },
   rainbow: {
     label: 'Rainbow by brightness',
-    params: { turns: slider('Turns', 1, 0.1, 8, 0.1), speed: slider('Speed', 0.1, -2, 2), strength: slider('Colour', 0.8, 0, 1) },
+    params: { turns: slider('Turns', 1, 0.1, 8, 0.1), speed: slider('Speed', 0.1, -2, 2), strength: slider('Color', 0.8, 0, 1) },
     a: (v, on, t) => [v('turns'), (t * v('speed')) % 1, v('strength')],
     body: `vec4 fx(vec2 p) {
       vec4 c = straight(texture(src, p));
@@ -478,7 +478,7 @@ export const MORE_FX = {
     }`,
   },
   lut: {
-    label: 'Colour table (LUT)',
+    label: 'Color table (LUT)',
     params: {},
     lut: true,
     // 32 slices of 32 x 32 side by side.
@@ -517,7 +517,7 @@ export const MORE_FX = {
   },
   fisheye: {
     label: 'Lens curve',
-    params: { amount: slider('Out or in', 0.4, -1, 1), fringe: slider('Colour fringe', 0, 0, 1) },
+    params: { amount: slider('Out or in', 0.4, -1, 1), fringe: slider('Color fringe', 0, 0, 1) },
     a: (v) => [v('amount'), v('fringe')],
     body: `vec4 tap(vec2 q, float k) {
       vec2 p = q * (1.0 + k * dot(q, q)) / (1.0 + max(k, 0.0) * 0.5) * 0.5 + 0.5;
@@ -641,7 +641,7 @@ export const MORE_FX = {
   },
   tiltshift: {
     label: 'Miniature (tilt-shift)',
-    params: { at: slider('Sharp at', 0.5, 0, 1), width: slider('Sharp band', 0.2, 0, 1), blur: slider('Blur', 0.5, 0, 1), rich: slider('Colour ×', 1.3, 0.5, 2) },
+    params: { at: slider('Sharp at', 0.5, 0, 1), width: slider('Sharp band', 0.2, 0, 1), blur: slider('Blur', 0.5, 0, 1), rich: slider('Color ×', 1.3, 0.5, 2) },
     a: (v) => [v('at'), v('width') * 0.5, v('blur') * 0.03, v('rich')],
     body: `${READ}${DISC}
     vec4 fx(vec2 p) {
@@ -679,7 +679,7 @@ export const MORE_FX = {
   },
   emboss: {
     label: 'Relief',
-    params: { height: slider('Height', 0.5, 0, 1), angle: slider('Light from °', 45, -180, 180, 1), tint: slider('Keep colour', 0.5, 0, 1), shine: slider('Shine', 0.2, 0, 1) },
+    params: { height: slider('Height', 0.5, 0, 1), angle: slider('Light from °', 45, -180, 180, 1), tint: slider('Keep color', 0.5, 0, 1), shine: slider('Shine', 0.2, 0, 1) },
     a: (v) => [v('height') * 6, rad(v('angle')), v('tint'), v('shine')],
     body: `${READ}
     vec4 fx(vec2 p) {
@@ -811,7 +811,7 @@ export const MORE_FX = {
   },
   composite: {
     label: 'TV signal (NTSC, tape)',
-    params: { bleed: slider('Colour bleed', 0.5, 0, 1), crawl: slider('Dot crawl', 0.3, 0, 1), noise: slider('Noise', 0.25, 0, 1), head: slider('Tape head switch', 0.4, 0, 1), wobble: slider('Wobble', 0.3, 0, 1) },
+    params: { bleed: slider('Color bleed', 0.5, 0, 1), crawl: slider('Dot crawl', 0.3, 0, 1), noise: slider('Noise', 0.25, 0, 1), head: slider('Tape head switch', 0.4, 0, 1), wobble: slider('Wobble', 0.3, 0, 1) },
     a: (v) => [v('bleed'), v('crawl'), v('noise'), v('head')],
     b: (v, on, t) => [v('wobble'), Math.floor(t * 30) % 1021, 0, 0],
     body: `${NOISE}${READ}
@@ -942,7 +942,7 @@ export const MORE_FX = {
   },
   crush: {
     label: 'Old computer',
-    params: { size: slider('Pixel size', 0.2, 0.02, 1), palette: choice('Colours', [['cga', 'CGA'], ['gameboy', 'Four greens'], ['c64', 'Sixteen, home computer'], ['amber', 'Amber screen'], ['bits', 'Three bits']]), dither: slider('Dither', 0.6, 0, 1) },
+    params: { size: slider('Pixel size', 0.2, 0.02, 1), palette: choice('Colors', [['cga', 'CGA'], ['gameboy', 'Four greens'], ['c64', 'Sixteen, home computer'], ['amber', 'Amber screen'], ['bits', 'Three bits']]), dither: slider('Dither', 0.6, 0, 1) },
     a: (v) => [0.002 + v('size') * 0.02, ['cga', 'gameboy', 'c64', 'amber', 'bits'].indexOf(v('palette')), v('dither')],
     body: `${READ}
     const vec3 C64[16] = vec3[16](vec3(0), vec3(1), vec3(.53,.22,.2), vec3(.4,.71,.74), vec3(.55,.25,.59), vec3(.33,.63,.29), vec3(.25,.19,.55), vec3(.75,.81,.45), vec3(.55,.33,.16), vec3(.34,.26,0), vec3(.72,.41,.38), vec3(.31), vec3(.47), vec3(.58,.88,.54), vec3(.47,.41,.77), vec3(.62));
@@ -979,7 +979,7 @@ export const MORE_FX = {
   },
   // ── Time ──
   colourdelay: {
-    label: 'Colours at different times',
+    label: 'Colors at different times',
     params: { seconds: slider('Seconds', 0.3, 0.05, 3, 0.05) },
     past: (v) => v('seconds'),
     pastBody: `vec4 fx(vec2 p) {
@@ -1035,7 +1035,7 @@ export const MORE_FX = {
       rest: slider('Then hold it for (s)', 2, 0, 30, 0.5),
       way: choice('Goes', [['right', 'Right'], ['left', 'Left'], ['down', 'Down'], ['up', 'Up']]),
       width: slider('Line width', 0.004, 0, 0.03, 0.001),
-      color: colour('Line colour', '#7de3ff'),
+      color: colour('Line color', '#7de3ff'),
     },
     keeps: true,
     // a: where the line is and was, the direction, and its width. b: its colour.
@@ -1089,7 +1089,7 @@ export const MORE_FX = {
       text: choice('Text', [['number', 'Number'], ['place', 'Place'], ['size', 'Size'], ['all', 'Number, place and size'], ['none', 'None']]),
       width: slider('Line width', 0.003, 0.001, 0.02, 0.0005),
       letters: slider('Text size', 0.022, 0.01, 0.1, 0.001),
-      color: colour('Colour', '#ffffff'),
+      color: colour('Color', '#ffffff'),
       rest: slider('Darken the rest', 0, 0, 1),
     },
   },
@@ -1117,7 +1117,7 @@ export const MORE_GROUPS = [
   ['Paint and drawing', ['oil', 'cartoon', 'sketch', 'hatch', 'engrave', 'watercolour', 'points', 'stained']],
   ['Print and characters', ['halftone', 'rings', 'ascii']],
   ['Light', ['glow', 'halation', 'rays', 'streaks', 'vignette', 'leak', 'spotlight']],
-  ['Colour looks', ['thermal', 'night', 'solarize', 'threshold', 'vibrance', 'oldcolour', 'keepcolour', 'rainbow', 'lut']],
+  ['Color looks', ['thermal', 'night', 'solarize', 'threshold', 'vibrance', 'oldcolour', 'keepcolour', 'rainbow', 'lut']],
   ['Lens and shape', ['twirl', 'bulge', 'fisheye', 'ripple', 'tiles', 'flyeye', 'droplets', 'endless', 'stretch', 'tiltshift', 'sharpen', 'thicken', 'emboss', 'glass', 'shuffle', 'hologram']],
   ['Screens', ['ledwall', 'lcd', 'tube', 'tvwall', 'composite']],
   ['Marks', ['marks']],
@@ -1261,7 +1261,7 @@ export function readCube(text) {
   }
   const cube = n >= 2 && n <= 129;
   const want = cube ? n ** 3 : line;
-  if (!(want >= 2) || rows.length < want || rows.some((r) => r.length < 3 || !r.every(Number.isFinite))) throw new Error('This is not a .cube colour table.');
+  if (!(want >= 2) || rows.length < want || rows.some((r) => r.length < 3 || !r.every(Number.isFinite))) throw new Error('This is not a .cube color table.');
   const side = cube ? n : line;
   const at = (r, g, b) => rows[r + n * (g + n * b)];
   const data = new Uint8ClampedArray(1024 * 32 * 4);

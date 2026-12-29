@@ -175,7 +175,7 @@ function transform(node, count) {
     node.hasAttribute('color_type') &&
     !['DIFFUSION', 'UNSET'].includes(node.getAttribute('color_type').toUpperCase())
   ) {
-    throw new Error('Only diffusion colouring is supported.');
+    throw new Error('Only diffusion coloring is supported.');
   }
   if (node.hasAttribute('draw_mode') && node.getAttribute('draw_mode').toUpperCase() !== 'NORMAL') {
     throw new Error('Only normal transform drawing is supported.');
@@ -224,18 +224,18 @@ function palette(layer) {
       !/^[\da-f]+$/i.test(hex) ||
       hex.length !== count * 6
     ) {
-      throw new Error('Expected a packed RGB flame palette with up to 256 colours.');
+      throw new Error('Expected a packed RGB flame palette with up to 256 colors.');
     }
     return hex.match(/.{6}/g).map((color) => [0, 2, 4].map((i) => parseInt(color.slice(i, i + 2), 16)));
   }
   if (colors.length) {
-    if (colors.length > 256) throw new Error('Flame palette has too many colour stops.');
+    if (colors.length > 256) throw new Error('Flame palette has too many color stops.');
     const stops = new Map();
     for (const node of colors) {
       const index = value(node, 'index', -1, 0, 255);
       if (!Number.isInteger(index) || index < 0 || !node.hasAttribute('rgb') || stops.has(index))
-        throw new Error('Invalid indexed flame colour.');
-      stops.set(index, numbers(node.getAttribute('rgb'), 3, 'RGB colour', 0, 255));
+        throw new Error('Invalid indexed flame color.');
+      stops.set(index, numbers(node.getAttribute('rgb'), 3, 'RGB color', 0, 255));
     }
     const indexes = [...stops.keys()].sort((a, b) => a - b);
     return Array.from({ length: 256 }, (_, i) => {

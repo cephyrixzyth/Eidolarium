@@ -871,7 +871,7 @@ export function createWorkshop({
     }
   }
   q('cancel-still').onclick = () => {
-    stillAbort?.abort(new Error('Still cancelled.'));
+    stillAbort?.abort(new Error('Still canceled.'));
   };
   q('snapshot').onclick = () => {
     const n = safeName(draft.name);
@@ -1141,7 +1141,7 @@ export function createWorkshop({
     },
     dispose() {
       visible = false;
-      stillAbort?.abort(new Error('Still cancelled.'));
+      stillAbort?.abort(new Error('Still canceled.'));
       observer.disconnect();
       queue.dispose();
       generation++;

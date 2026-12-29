@@ -89,7 +89,7 @@ export function readCueOptions(c) {
     if (c.notes.trim()) out.notes = c.notes.trim();
   }
   if (c.color !== undefined && c.color !== '') {
-    if (!validLabelColor(c.color)) throw new Error('Invalid cue colour label.');
+    if (!validLabelColor(c.color)) throw new Error('Invalid cue color label.');
     out.color = c.color;
   }
   return Object.assign(out, readShowControl(c), readCueFlow(c), readCueLanes(c), readNested(c), readCueOutputs(c, (t) => ok(TRANSITIONS, t) || GL_TRANSITION.test(t)));

@@ -40,14 +40,14 @@ test('the dome has north at the top and east on the left; a look south has the s
   assert.ok(south([-0.1, -0.99, 0])[0] > 0, 'west is on the right');
   assert.equal(south([0, 1, 0]), null);
 });
-test('shooting stars and the colours of stars', () => {
+test('shooting stars and the colors of stars', () => {
   assert.equal(shower(Date.parse('2026-08-12T22:00Z')).name, 'Perseids');
   assert.equal(shower(Date.parse('2026-12-14T00:00Z')).name, 'Geminids');
   assert.equal(shower(Date.parse('2026-03-10T00:00Z')).name, '');
   const [blue, red] = [starColour(-0.2), starColour(1.8)];
   assert.ok(blue[2] === 255 && blue[0] < 200 && red[0] === 255 && red[2] < 150);
 });
-test('the catalogue holds its stars where they belong', () => {
+test('the catalog holds its stars where they belong', () => {
   const sky = JSON.parse(readFileSync(new URL('../vendor/sky-0.7.35.json', import.meta.url)));
   const b = Buffer.from(sky.stars, 'base64'),
     s = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));

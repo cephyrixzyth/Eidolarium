@@ -50,7 +50,7 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     assert.ok(new Set(plain).size > 20, 'the room is drawn');
     await p.locator('#venue-mode').selectOption('overlap');
     const overlap = await picture();
-    assert.ok(plain.filter((v, i) => Math.abs(v - overlap[i]) > 30).length > 60, 'the overlap colours show');
+    assert.ok(plain.filter((v, i) => Math.abs(v - overlap[i]) > 30).length > 60, 'the overlap colors show');
     assert.match(await p.locator('#venue-legend').innerText(), /One projector/);
     await p.locator('#venue-mode').selectOption('lux');
     assert.match(await p.locator('#venue-legend').innerText(), /lux/);
@@ -93,7 +93,7 @@ const shots = process.env.EIDOLARIUM_SHOTS;
     // A real projector from the catalogue, with where its figures come from.
     await pick('Projector 1');
     await p.locator('.venue-catalogue').evaluate((d) => void (d.open = true));
-    await p.getByLabel('Search the catalogue').fill('PT-RQ25K');
+    await p.getByLabel('Search the catalog').fill('PT-RQ25K');
     const model = p.locator('.venue-model-row').first();
     assert.match(await model.locator('a').getAttribute('href'), /^https:\/\/[^/]*panasonic/);
     await model.locator('button').click();

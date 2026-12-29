@@ -272,7 +272,7 @@ test('the view: points, rays and lens shift belong together', () => {
   near(view[1] / 1000, seen[1], 1e-9);
 });
 
-test('every way of looking has colours and a legend, and lists survive packing', () => {
+test('every way of looking has colors and a legend, and lists survive packing', () => {
   const v = M.validateVenue(M.venueFromText('screen 4 x 2.5 m\nprojector 5000 lm\ntruss 6 m\n2 moving heads').venue);
   for (const [mode] of M.MODES) {
     v.view.mode = mode;
@@ -331,7 +331,7 @@ test('equipment lists go out and come back', () => {
   for (const o of room.objects) assert.ok(studyLines(o, room, l).every((r) => r.length === 2));
 });
 
-test('the catalogue: every row is usable, filters work, bad own rows are dropped', () => {
+test('the catalog: every row is usable, filters work, bad own rows are dropped', () => {
   for (const r of CATALOGUE) {
     const o = { ...M.newThing(r.kind), ...r.figures };
     M.validateVenue(roomWith([r.kind, r.figures.lens ? M.useLens(o, r.figures.lens) : o]));

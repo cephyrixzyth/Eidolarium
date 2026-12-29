@@ -328,9 +328,9 @@ export function createOfflinePersonMask({ kind = 'segment', workerUrl = WORKER, 
 export const EFFECTS = [
   ['none', 'None'],
   ['cutout', 'Cut out the person (hide the background)'],
-  ['silhouette', 'Solid silhouette in the fill colour'],
-  ['glow', 'Person with a glow in the outline colour'],
-  ['outline', 'Outline only, in the outline colour'],
+  ['silhouette', 'Solid silhouette in the fill color'],
+  ['glow', 'Person with a glow in the outline color'],
+  ['outline', 'Outline only, in the outline color'],
   ['trails', 'Person leaves fading trails'],
 ];
 

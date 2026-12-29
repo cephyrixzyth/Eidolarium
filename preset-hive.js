@@ -9,7 +9,7 @@ export const collections = [
     slug: 'hive-cells',
     title: 'Hive Cells',
     description:
-      'Honeycomb light: a hex tunnel rushing past, a strip of hex frames lit by the spectrum, a dot lattice rippling from the centre and cells flashing on the bass.',
+      'Honeycomb light: a hex tunnel rushing past, a strip of hex frames lit by the spectrum, a dot lattice rippling from the center and cells flashing on the bass.',
     tags: ['hexagon', 'honeycomb', 'tunnel', 'LED', 'audio reactive', 'ISF'],
     forms: ['Hex tunnel', 'Frame strip', 'Dot ripple', 'Cell pulse'],
     kind: 'cells',
@@ -33,7 +33,7 @@ export const collections = [
     slug: 'hive-swarm',
     title: 'Hive Swarm',
     description:
-      'Living forms: tube worms winding across the frame, bubbles blooming outward along rays, particles rising in colour-fringed columns and drifting embers.',
+      'Living forms: tube worms winding across the frame, bubbles blooming outward along rays, particles rising in color-fringed columns and drifting embers.',
     tags: ['organic', 'particles', 'worms', 'bubbles', 'audio reactive', 'ISF'],
     forms: ['Tube worms', 'Blooming bubbles', 'Rising particles', 'Ember drift'],
     kind: 'swarm',
@@ -57,9 +57,9 @@ export const collections = [
     slug: 'hive-beams',
     title: 'Hive Beams',
     description:
-      'Stage light without fixtures: spot beams sweeping from above, scanner bars with fading tails, broad colour washes and rows of dashes sliding past each other.',
+      'Stage light without fixtures: spot beams sweeping from above, scanner bars with fading tails, broad color washes and rows of dashes sliding past each other.',
     tags: ['light', 'beams', 'scanner', 'wash', 'LED', 'audio reactive', 'ISF'],
-    forms: ['Spot sweeps', 'Scanner bars', 'Colour wash', 'Offset rows'],
+    forms: ['Spot sweeps', 'Scanner bars', 'Color wash', 'Offset rows'],
     kind: 'beams',
     inputs: HIVE_INPUTS.beams,
     source: beams,

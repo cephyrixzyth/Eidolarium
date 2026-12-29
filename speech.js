@@ -34,7 +34,7 @@ export function createSpeech({
   }
   /** Whether the language is on this computer. Fetches it once when it can be. */
   async function ready(lang, mine) {
-    if (typeof Recogniser.available !== 'function') throw new Error('This browser cannot recognise speech on this computer. Update Chrome or Edge, or turn that setting off.');
+    if (typeof Recogniser.available !== 'function') throw new Error('This browser cannot recognize speech on this computer. Update Chrome or Edge, or turn that setting off.');
     const ask = { langs: [lang], processLocally: true };
     const is = await Recogniser.available(ask);
     if (is === 'available') return;

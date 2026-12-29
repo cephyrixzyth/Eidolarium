@@ -290,8 +290,8 @@ export function mountLaser(host, { bridge, program, getLevel = () => 0, getDimme
         when('file', field('ILDA file', file)),
         when('picture', field('Outlines', select([[1, '1 level'], [2, '2 levels'], [3, '3 levels'], [4, '4 levels']], 'levels'))),
         when('picture', field('Brightness of the outline', range('threshold', 0.1, 0.9, 0.01))),
-        when('picture', field('The picture’s own colours', check('ownColor'))),
-        when(['picture', 'text', 'shape'], field('Colour', color)),
+        when('picture', field('The picture’s own colors', check('ownColor'))),
+        when(['picture', 'text', 'shape'], field('Color', color)),
         when(['text', 'shape'], field('Size', range('size', 0.1, 1, 0.01))),
         when(['shape'], field('Turns a second', range('spin', -2, 2, 0.05))),
         when(['text', 'shape'], field('Grows with the music', range('pulse', 0, 1, 0.01))),
@@ -299,7 +299,7 @@ export function mountLaser(host, { bridge, program, getLevel = () => 0, getDimme
       ),
       fileNote, info,
       el('details', { className: 'cx-extra', id: 'laser-setup' }, el('summary', { textContent: 'Projector set-up' }),
-        el('p', { className: 'cx-note', textContent: 'Do not set more points a second than the projector’s mirrors are made for: too many can break them. With the test pattern, change the colour delay until every line has one colour to its ends.' }),
+        el('p', { className: 'cx-note', textContent: 'Do not set more points a second than the projector’s mirrors are made for: too many can break them. With the test pattern, change the color delay until every line has one color to its ends.' }),
         grid(
           field('Points a second', (() => {
             const n = el('input', { type: 'number', id: 'laser-pps', min: 5000, max: 45000, step: 1000, value: s.pps });
@@ -309,7 +309,7 @@ export function mountLaser(host, { bridge, program, getLevel = () => 0, getDimme
             };
             return n;
           })()),
-          field('Colour delay in points', range('colorDelay', -20, 20, 1)),
+          field('Color delay in points', range('colorDelay', -20, 20, 1)),
           field('Mirror left and right', check('flipX')),
           field('Mirror top and bottom', check('flipY')))),
       el('details', { className: 'cx-extra', id: 'laser-zones' }, el('summary', { textContent: 'Corners and dark zones' }),
