@@ -1211,3 +1211,60 @@ html:has(.eidolarium-output),
 .venue-link small {
   color: var(--muted);
 }
+.mp-frames .mp-custom-fields input {
+  width: 92px;
+}
+.mp-frames {
+  flex-basis: 100%;
+}
+.mp-frames summary,
+.led-wall summary {
+  cursor: pointer;
+}
+.led-wall > summary {
+  color: var(--mp-paper);
+  font-size: 16px;
+  font-weight: 600;
+}
+.led-wall h4 {
+  margin: 18px 0 8px;
+  color: var(--mp-paper);
+  font-size: 13px;
+}
+.led-wall-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.led-wall-view {
+  margin-top: 14px;
+  overflow: auto;
+}
+.led-wall-view canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.led-wall-lists {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+  overflow-x: auto;
+}
+.led-wall-lists th,
+.led-wall-lists td {
+  padding: 4px 12px 4px 0;
+  text-align: left;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.led-wall .mp-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.led-wall .mp-check input {
+  width: auto;
+}
