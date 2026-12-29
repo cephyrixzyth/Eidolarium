@@ -80,6 +80,17 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 - **Place:** one figure or up to 24 in a ring, row, grid or tunnel, each a little behind the one before. **The camera in the file** uses the one saved in the model.
 - **Moved by** lets you move the character yourself instead of its animations: head, face, arms and fingers follow you through the camera, and **Legs too** adds the legs once your feet are in the picture. It works with VRM characters, with skeletons like those from Mixamo, Blender or Unreal, and with faces that have named shapes such as `jawOpen` or `viseme_aa`. A running animation keeps the parts the camera can't see; choose **None: stand still** to leave everything to you. Hair and clothes that swing in other VRM programs hang still here.
 
+## Vector animations (Lottie)
+
+**Vector animation (Lottie)** plays the small animations that designers export from After Effects for websites and phones: `.json` and `.lottie` files up to 20 MB. They stay sharp at any size. Eidolarium brings none. Look at the licence of a file before you show it.
+
+- **Runs with** the clock, the beat (one pass takes as many beats as you say), each hit of the music, how loud the music is, or a slider that you or a controller moves.
+- **At the end** it starts again, runs back or stays there. *Begins at*, *Ends at* and *Part* choose a piece of it. Parts come from the markers in the file.
+- **Its colours** and **Its words** change what the designer chose, without opening After Effects.
+- **How often** shows it once, in a row, in a ring, as tiles or mirrored, and each copy can run a little later than the one before.
+
+Expressions, and pictures kept in other files, are left out. The editor says so when a file has them. The same files work as an [overlay](performing.md#overlays), for a logo that draws itself.
+
 ## An avatar that copies you
 
 Choose **Avatar that copies you** under **Visual engine** and press **Enable camera**. A drawn character then turns its head, blinks, looks about, smiles and talks as you do, and shows your shoulders, arms and fingers when they are in the picture.

@@ -23,6 +23,7 @@ export const ENGINES = {
   patch: { title: 'Patch (blocks and wires)', load: () => import('./patch-lab.js').then((m) => m.patchLab) },
   media: { title: 'Media & sprites', load: () => import('./media-lab.js').then((m) => m.mediaLab) },
   vector: { title: 'Line art', load: () => import('./vector-lab.js').then((m) => m.vectorLab) },
+  lottie: { title: 'Vector animation (Lottie)', load: () => import('./lottie-lab.js').then((m) => m.lottieLab) },
   solid: { title: '3D objects and text', load: () => import('./solid-lab.js').then((m) => m.solidLab) },
   figure: { title: 'Animated 3D model', load: () => import('./figure-lab.js').then((m) => m.figureLab) },
   splat: { title: 'Gaussian splats', load: () => import('./splat-lab.js').then((m) => m.splatLab) },

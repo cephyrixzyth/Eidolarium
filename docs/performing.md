@@ -555,6 +555,7 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Text**: one or more lines, all at once, one after the other, or running along as a ticker. Languages written from right to left run the other way.
 - **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero.
 - **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
+- **Vector animation (Lottie)**: a `.json` or `.lottie` file, over and over, there and back, or once. Its colours and words can be changed.
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
 - **Live code**: the shader or [chained code](shaders-and-simulation.md#live-code-in-short-chains) being edited in the Workshop, following the caret, or [recorded typing](shaders-and-simulation.md#record-the-typing-and-play-it-back) played back with a scene.
 - **Lower third** and **Scoreboard**: a name with a line under it, and two teams with scores you change from the list.

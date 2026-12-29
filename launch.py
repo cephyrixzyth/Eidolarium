@@ -71,6 +71,8 @@ RUNTIME_FILES = frozenset((
     "vendor/tesseract/worker.min.js",
     "vendor/tesseract/tesseract-core-simd-lstm.wasm.js",
     "vendor/tesseract/eng.traineddata.gz",
+    # Vector animations (Lottie).
+    "vendor/lottie-light-canvas-5.13.0.min.js",
     # Compressed 3D models (three.js loads this decoder by itself).
     "vendor/draco/draco_wasm_wrapper.js",
     "vendor/draco/draco_decoder.wasm",
