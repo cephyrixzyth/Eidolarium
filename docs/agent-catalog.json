@@ -9172,9 +9172,973 @@
    "default": ""
   },
   {
+   "key": "body.smooth",
+   "section": "Camera effects and body control",
+   "label": "Smooth movement moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "",
+   "help": "Flowing movement is high, jerky movement is low."
+  },
+  {
+   "key": "body.sudden",
+   "section": "Camera effects and body control",
+   "label": "Sudden movement moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "",
+   "help": "Jumps up at a burst of speed after calmer movement, then falls again."
+  },
+  {
+   "key": "body.open",
+   "section": "Camera effects and body control",
+   "label": "Open movement moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "",
+   "help": "Arms and feet stretched out are high, a folded body is low."
+  },
+  {
+   "key": "body.heavy",
+   "section": "Camera effects and body control",
+   "label": "Heavy movement moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "",
+   "help": "Strong downward movement such as stamping, and a low stance."
+  },
+  {
+   "key": "body.direct",
+   "section": "Camera effects and body control",
+   "label": "Direct movement moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "",
+   "help": "Hands and feet that go straight to a place are high, wandering is low."
+  },
+  {
+   "key": "body.even",
+   "section": "Camera effects and body control",
+   "label": "Even movement moves",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Nothing"
+    ],
+    [
+     "macro.1",
+     "Macro 1"
+    ],
+    [
+     "macro.2",
+     "Macro 2"
+    ],
+    [
+     "macro.3",
+     "Macro 3"
+    ],
+    [
+     "macro.4",
+     "Macro 4"
+    ],
+    [
+     "macro.5",
+     "Macro 5"
+    ],
+    [
+     "macro.6",
+     "Macro 6"
+    ],
+    [
+     "macro.7",
+     "Macro 7"
+    ],
+    [
+     "macro.8",
+     "Macro 8"
+    ],
+    [
+     "control.intensity",
+     "Intensity"
+    ],
+    [
+     "control.scale",
+     "Scale"
+    ],
+    [
+     "control.motion",
+     "Motion"
+    ],
+    [
+     "control.hue",
+     "Hue shift"
+    ],
+    [
+     "playback.speed",
+     "Speed"
+    ],
+    [
+     "look.dimmer",
+     "Master dimmer"
+    ],
+    [
+     "look.hue",
+     "Hue rotate"
+    ],
+    [
+     "look.saturation",
+     "Saturation"
+    ],
+    [
+     "perf.crossfader",
+     "A/B crossfader"
+    ],
+    [
+     "strobe.rate",
+     "Strobe rate"
+    ]
+   ],
+   "default": "",
+   "help": "Both sides of the body doing the same thing is high."
+  },
+  {
    "key": "body.gesture",
    "section": "Camera effects and body control",
    "label": "Both hands up for half a second",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Does nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "knobPage",
+     "Next controller page"
+    ],
+    [
+     "nextLayer",
+     "Choose the next clip layer"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "body.onSudden",
+   "section": "Camera effects and body control",
+   "label": "A sudden move",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Does nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "knobPage",
+     "Next controller page"
+    ],
+    [
+     "nextLayer",
+     "Choose the next clip layer"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ]
+   ],
+   "default": ""
+  },
+  {
+   "key": "body.onJump",
+   "section": "Camera effects and body control",
+   "label": "A jump",
+   "type": "select",
+   "options": [
+    [
+     "",
+     "Does nothing"
+    ],
+    [
+     "togglePlay",
+     "Pause or resume animation"
+    ],
+    [
+     "blackout",
+     "Blackout"
+    ],
+    [
+     "fadeBlack",
+     "Fade to black and back"
+    ],
+    [
+     "freeze",
+     "Freeze frame"
+    ],
+    [
+     "miniMonitor",
+     "Show or hide mini monitor"
+    ],
+    [
+     "nextCue",
+     "Go to next cue (crossfade)"
+    ],
+    [
+     "cutCue",
+     "Cut to next cue"
+    ],
+    [
+     "prevCue",
+     "Back to previous cue"
+    ],
+    [
+     "nextSong",
+     "Next song in the cue list"
+    ],
+    [
+     "prevSong",
+     "Previous song in the cue list"
+    ],
+    [
+     "nextScene",
+     "Next scene in library"
+    ],
+    [
+     "prevScene",
+     "Previous scene in library"
+    ],
+    [
+     "randomScene",
+     "Random scene"
+    ],
+    [
+     "speedUp",
+     "Speed up"
+    ],
+    [
+     "speedDown",
+     "Slow down"
+    ],
+    [
+     "speedReset",
+     "Normal speed"
+    ],
+    [
+     "dimUp",
+     "Master dimmer up"
+    ],
+    [
+     "dimDown",
+     "Master dimmer down"
+    ],
+    [
+     "tap",
+     "Tap tempo"
+    ],
+    [
+     "autopilot",
+     "Autopilot on or off"
+    ],
+    [
+     "strobe",
+     "Strobe on or off"
+    ],
+    [
+     "xfadeAuto",
+     "Auto crossfade A ↔ B"
+    ],
+    [
+     "swapAB",
+     "Take deck B live"
+    ],
+    [
+     "knobPage",
+     "Next controller page"
+    ],
+    [
+     "nextLayer",
+     "Choose the next clip layer"
+    ],
+    [
+     "textNext",
+     "Show next text or lyric line"
+    ],
+    [
+     "textPrev",
+     "Show previous text line"
+    ],
+    [
+     "textClear",
+     "Hide text overlay"
+    ],
+    [
+     "prompter",
+     "Start or stop the teleprompter"
+    ],
+    [
+     "logoHit",
+     "Throw the logo on for a moment"
+    ],
+    [
+     "fxReset",
+     "Turn master effects off"
+    ],
+    [
+     "hud",
+     "Show or hide performance HUD"
+    ],
+    [
+     "laserStop",
+     "Stop the laser"
+    ],
+    [
+     "replayClip",
+     "Put the last seconds in a clip slot"
+    ]
+   ],
+   "default": "",
+   "help": "The feet need to be in the picture."
+  },
+  {
+   "key": "body.onStill",
+   "section": "Camera effects and body control",
+   "label": "Standing still for three seconds",
    "type": "select",
    "options": [
     [

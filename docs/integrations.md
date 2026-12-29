@@ -182,6 +182,19 @@ Camera and video layers also have **Face effects**, which find faces and follow 
 2. Choose what each movement moves: left hand height, right hand height, hands apart, left–right position and movement energy can each drive a macro or a live control such as intensity, hue, speed, dimmer or the crossfader.
 3. Optionally choose an action for **Both hands up for half a second**, such as next cue or strobe. It fires once, then waits until the hands come down.
 
+**How you move** counts as well as where you are. Six more measures look at about the last second of movement, and each can drive a macro or a live control:
+
+| Movement | High when |
+| --- | --- |
+| Smooth | The limbs flow. Jerky, shaking movement is low |
+| Sudden | A burst of speed follows calmer movement. It falls back within a second |
+| Open | Arms and feet are stretched out. A folded body is low |
+| Heavy | The strong part of the movement goes down, as in stamping, or the dancer stays low |
+| Direct | Hands and feet go straight to a place. Wandering and circling are low |
+| Even | Both sides of the body do the same |
+
+**A sudden move**, **A jump** and **Standing still for three seconds** can each start an action. A jump and part of Open and Heavy need the feet in the picture. One person is followed at a time.
+
 The meters in **Body tracking** move as you do, which makes it easy to set up. **Smoothing** steadies the values; **Mirror** should stay on when the camera faces the performer. Shoulders and hands need to be in the picture.
 
 ## AI video round trip

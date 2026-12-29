@@ -1,5 +1,6 @@
 import { SCENE_TAKES } from './ableton-scenes.js';
 import { WORD_MOVES } from './word-moves.js';
+import { MOVEMENTS } from './body-movement.js';
 import { FRAMINGS, SHAPES } from './second-picture.js';
 import { SPLITTERS } from './song-split-ui.js';
 import { OUT_RATES } from './timecode-out.js';
@@ -101,6 +102,7 @@ const BODY_TARGETS = [
 ];
 // Gestures cannot open windows, go fullscreen or enter Learn (they need a click).
 const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
+const BODY_ACTIONS = [['', 'Does nothing'], ...ACTIONS.filter(([id]) => !BODY_BLOCKED.has(id)).map(([id, label]) => [id, label])];
 
 // Sections hidden in the Simple view (Settings › Interface › View).
 export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'play', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'speech', 'chat', 'obs', 'timecode', 'video', 'stream', 'tall', 'studios', 'body', 'lights'];
@@ -859,8 +861,12 @@ export const SECTIONS = [
       { key: 'body.spread', label: 'Hands apart moves', type: 'select', default: '', options: BODY_TARGETS },
       { key: 'body.position', label: 'Left–right position moves', type: 'select', default: '', options: BODY_TARGETS },
       { key: 'body.energy', label: 'Movement energy moves', type: 'select', default: '', options: BODY_TARGETS },
+      ...MOVEMENTS.map(([id, label, help]) => ({ key: 'body.' + id, label: label + ' movement moves', type: 'select', default: '', options: BODY_TARGETS, help })),
       { key: 'body.gesture', label: 'Both hands up for half a second', type: 'select', default: '',
-        options: [['', 'Does nothing'], ...ACTIONS.filter(([id]) => !BODY_BLOCKED.has(id)).map(([id, label]) => [id, label])] },
+        options: BODY_ACTIONS },
+      { key: 'body.onSudden', label: 'A sudden move', type: 'select', default: '', options: BODY_ACTIONS },
+      { key: 'body.onJump', label: 'A jump', type: 'select', default: '', options: BODY_ACTIONS, help: 'The feet need to be in the picture.' },
+      { key: 'body.onStill', label: 'Standing still for three seconds', type: 'select', default: '', options: BODY_ACTIONS },
       { key: 'body.smoothing', label: 'Smoothing', type: 'range', min: 0, max: 0.95, step: 0.01, default: 0.6, unit: '%' },
       { key: 'body.mirror', label: 'Mirror (camera faces you)', type: 'bool', default: true },
     ],
