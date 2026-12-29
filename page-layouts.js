@@ -29,6 +29,7 @@ export const WORKSHOP = {
 const CUE_BLOCKS = [
   ['flow-order', 'Running order', '#flow-order'],
   ['stage-display', 'Stage display', '#stage-display'],
+  ['prompter', 'Teleprompter', '#prompter'],
   ['run-through', 'Run-through check', '#run-through'],
   ['schedule', 'Schedule', '#schedule'],
   ['play-log', 'Play log', '#play-log-panel'],
