@@ -267,8 +267,8 @@ class Studio:
         return answer
 
 
-# Notes about other programs and pages about publishing, not the manual.
-NOT_MANUAL = re.compile(r"competitor|-review|dockerhub|renamed|local-reference")
+# Pages about publishing, not the manual.
+NOT_MANUAL = re.compile(r"dockerhub|renamed")
 SMALL_WORDS = set("a an and are can do does for from how in is it my of on or set the to up use using what with you".split())
 
 
