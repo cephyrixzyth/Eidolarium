@@ -2,7 +2,7 @@
 // library, the server you share with others and the community, and a form to put
 // one of yours there.
 import { COMMUNITY_PAGE } from './library-store.js';
-import { LICENCES, cleanTags, communityProblem, findItems, readItem, slugOf, tagCounts, videosIn } from './library-item.js';
+import { LICENCES, ORDERS, cleanTags, communityProblem, findItems, readItem, slugOf, sortItems, tagCounts, videosIn } from './library-item.js';
 import { ask, copyLink, itemLink, readItemLink } from './look-link.js';
 
 const el = (tag, props = {}, ...children) => {
@@ -23,6 +23,7 @@ const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
  *   make(kind) → { title, doc, thumb }   the show, or the look on screen, ready to share
  *   use(item) → true when it was opened or added
  *   author: { get, set }                 the name used last time
+ *   preview(item) → { canvas, stop() }   the look moving by itself, without the show
  *   openLink(address), download(blob, name), notify(text) }
  */
 export function mountLibrary(library, studio) {
@@ -35,7 +36,7 @@ export function mountLibrary(library, studio) {
     limit = SHOWN,
     problem = '',
     busy = false;
-  const want = { words: '', kind: '', source: '', tag: '' };
+  const want = { words: '', kind: '', source: '', tag: '', order: 'new' };
 
   const close = button('×', () => dialog.close(), { className: 'icon-button', title: 'Close' });
   close.setAttribute('aria-label', 'Close the library');
@@ -51,6 +52,7 @@ export function mountLibrary(library, studio) {
   const kind = pick('library-kind', 'Looks or shows', [['', 'Looks and shows'], ['look', 'Looks'], ['show', 'Shows']], 'kind');
   const source = pick('library-source', 'Where from', [['', 'From everywhere'], ...Object.entries(SOURCES).filter(([id]) => library.source(id))], 'source');
   const tag = pick('library-tag', 'Tag', [['', 'Every tag']], 'tag');
+  const order = pick('library-order', 'Order', Object.entries(ORDERS).filter(([id]) => id !== 'taken' || library.rates.shared), 'order');
   search.oninput = () => ((want.words = search.value), (limit = SHOWN), render());
   const online = button('Look for new community items', () => refresh(), { id: 'library-refresh', title: 'Asks the community library on the internet for its newest list' });
   const put = button('Add yours…', () => openForm(), { id: 'library-add', className: 'primary' });
@@ -74,8 +76,9 @@ export function mountLibrary(library, studio) {
   const grid = el('ul', { className: 'start-grid library-grid', id: 'library-list' });
   const more = button('Show more', () => ((limit += SHOWN), render()));
   const form = el('form', { className: 'library-form', id: 'library-form', hidden: true });
-  dialog.append(el('div', { className: 'rev-head' }, el('h2', { id: 'library-title', textContent: 'Shared library' }), close), el('div', { className: 'library-bar' }, search, kind, source, tag), el('div', { className: 'start-quick' }, put, fromFile, online, file), form, status, grid, more);
+  dialog.append(el('div', { className: 'rev-head' }, el('h2', { id: 'library-title', textContent: 'Shared library' }), close), el('div', { className: 'library-bar' }, search, kind, source, tag, order), el('div', { className: 'start-quick' }, put, fromFile, online, file), form, status, grid, more);
   dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
+  dialog.addEventListener('close', () => stopTrying());
 
   async function load() {
     const lists = await Promise.allSettled([library.own.list(), library.server?.list() ?? [], library.community.list()]);
@@ -83,11 +86,78 @@ export function mountLibrary(library, studio) {
     const [own, server, community] = lists.map((l) => l.value);
     fetched = community?.at || 0;
     items = [...(own || []), ...(server || []), ...(community?.items || [])];
+    await rateAll();
     const tags = tagCounts(items).slice(0, 80);
     tag.replaceChildren(new Option('Every tag', ''), ...tags.map(([name, n]) => new Option(name + ' (' + n + ')', name)));
     if (!tags.some(([name]) => name === want.tag)) want.tag = '';
     tag.value = want.tag;
     render();
+  }
+  async function rateAll() {
+    const rateOf = await library.rates.load();
+    for (const e of items) e.rate = rateOf(e);
+  }
+  // One look at a time moves in its card, with the sound that plays, and leaves the show alone.
+  let trying = null;
+  function stopTrying() {
+    if (!trying) return;
+    trying.stop();
+    trying.canvas.remove();
+    trying.button.textContent = 'Try';
+    trying.button.setAttribute('aria-pressed', 'false');
+    trying = null;
+  }
+  async function tryOut(entry, art, button) {
+    const again = trying?.button === button;
+    stopTrying();
+    if (again) return;
+    button.textContent = 'Loading…';
+    try {
+      const shown = await studio.preview(await open(entry));
+      if (!button.isConnected || !dialog.open) return shown.stop();
+      trying = { ...shown, button };
+      art.append(shown.canvas);
+      button.textContent = 'Stop';
+      button.setAttribute('aria-pressed', 'true');
+    } catch (e) {
+      button.textContent = 'Try';
+      throw e;
+    }
+  }
+  function stars(entry) {
+    const r = entry.rate,
+      box = el('span', { className: 'library-stars' });
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'Your stars for ' + entry.title);
+    const say = el('small');
+    const show = () => {
+      const now = entry.rate;
+      [...box.querySelectorAll('button')].forEach((b, i) => {
+        b.textContent = i < (now?.mine || 0) ? '★' : '☆';
+        b.setAttribute('aria-pressed', String(now?.mine === i + 1));
+      });
+      say.textContent = [now?.votes && (library.rates.shared && entry.source !== 'mine' ? (now.sum / now.votes).toFixed(1) + ' of 5 from ' + count(now.votes, 'person', 'people') : ''), now?.taken && 'used by ' + now.taken].filter(Boolean).join(', ');
+    };
+    const send = (n, note) =>
+      run(async () => {
+        await library.rates.rate(entry, n, note);
+        await rateAll();
+        show();
+        words.hidden = !entry.rate?.mine;
+      });
+    for (let n = 1; n <= 5; n++) {
+      const b = el('button', { type: 'button', className: 'library-star', title: count(n, 'star', 'stars') });
+      b.setAttribute('aria-label', count(n, 'star', 'stars'));
+      // The same star again takes it back.
+      b.onclick = () => send(entry.rate?.mine === n ? 0 : n, entry.rate?.note || '');
+      box.append(b);
+    }
+    const words = el('input', { type: 'text', maxLength: 200, placeholder: 'What you think of it', value: r?.note || '', hidden: !r?.mine });
+    words.setAttribute('aria-label', 'What you think of ' + entry.title);
+    words.onchange = () => send(entry.rate?.mine || 0, words.value);
+    box.append(say);
+    show();
+    return [box, words, ...(r?.notes || []).map((n) => el('small', { className: 'library-note', textContent: '“' + n.text + '” ' + n.by + (n.stars ? ', ' + n.stars + ' ★' : '') }))];
   }
   async function refresh() {
     online.disabled = true;
@@ -127,7 +197,9 @@ export function mountLibrary(library, studio) {
     use.setAttribute('aria-label', (entry.kind === 'show' ? 'Open the show ' : 'Add the look ') + entry.title);
     use.onclick = () =>
       run(async () => {
-        if (await studio.use(await open(entry))) dialog.close();
+        if (!(await studio.use(await open(entry)))) return;
+        void library.rates.took(entry);
+        dialog.close();
       });
     const badges = el(
       'span',
@@ -142,6 +214,7 @@ export function mountLibrary(library, studio) {
       b.setAttribute('aria-label', text + ': ' + entry.title);
       return b;
     };
+    const tryButton = act('Try', 'See it move here, with the sound that plays. The show stays as it is', () => tryOut(entry, art, tryButton));
     return el(
       'li',
       { dataset: { id: entry.id } },
@@ -150,9 +223,11 @@ export function mountLibrary(library, studio) {
       who && el('small', { textContent: who }),
       entry.description && el('small', { textContent: entry.description }),
       entry.tags.length > 0 && el('small', { className: 'library-tags', textContent: entry.tags.map((t) => '#' + t).join(' ') }),
+      ...stars(entry),
       el(
         'span',
         { className: 'library-acts' },
+        entry.kind === 'look' && tryButton,
         act('Link', 'Copy a link that opens it in another Eidolarium', async () => {
           const base = location.origin + location.pathname;
           const link = entry.source === 'community' ? base + '#library=' + entry.id : await itemLink(await open(entry), base);
@@ -175,7 +250,8 @@ export function mountLibrary(library, studio) {
     );
   }
   function render() {
-    const found = findItems(items, want);
+    stopTrying();
+    const found = sortItems(findItems(items, want), want.order);
     grid.replaceChildren(...found.slice(0, limit).map(card));
     more.hidden = found.length <= limit;
     status.textContent = [

@@ -106,6 +106,32 @@ async function test() {
     await ben.waitForFunction(() => document.querySelector('#scene-name').textContent === 'Paper lanterns');
     await ben.waitForSelector('#library-window', { state: 'hidden' });
 
+    // Stars, a line of text and who took it, seen by both; and a look that moves in its card.
+    await ben.click('#library-open');
+    await evening.getByRole('button', { name: '4 stars' }).click();
+    await evening.getByLabel('What you think of').fill('Lovely colours');
+    await evening.getByLabel('What you think of').blur();
+    const before = await ben.locator('#scene-name').textContent();
+    await item(ben, 'Paper lanterns').getByRole('button', { name: /^Try/ }).click();
+    await item(ben, 'Paper lanterns').locator('canvas').waitFor();
+    await ben.waitForFunction(() => {
+      const c = document.querySelector('#library-list canvas'),
+        g = Object.assign(document.createElement('canvas'), { width: 16, height: 9 }).getContext('2d');
+      g.drawImage(c, 0, 0, 16, 9);
+      return g.getImageData(0, 0, 16, 9).data.some((v, i) => i % 4 < 3 && v > 40);
+    });
+    await shot(ben, 'library-try');
+    await ben.keyboard.press('Escape');
+    assert.equal(await ben.locator('#library-list canvas').count(), 0);
+    assert.equal(await ben.locator('#scene-name').textContent(), before, 'trying leaves the show alone');
+    await ana.keyboard.press('Escape');
+    await ana.click('#library-open');
+    await item(ana, 'Ana’s evening').getByText('4.0 of 5 from 1 person, used by 1').waitFor();
+    await item(ana, 'Ana’s evening').getByText('“Lovely colours” ben, 4 ★').waitFor();
+    await ana.selectOption('#library-order', 'stars');
+    assert.match(await ana.locator('#library-list li').first().textContent(), /Ana’s evening/);
+    await ana.selectOption('#library-order', 'new');
+
     // The link asks first.
     await ben.evaluate((hash) => (location.hash = hash), link.slice(link.indexOf('#')));
     await ben.locator('.look-ask').getByText('Add “My lanterns”?').waitFor();

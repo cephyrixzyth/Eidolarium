@@ -115,6 +115,22 @@ class SharingTests(Base):
         [listed] = library.items(self.ben)
         self.assertEqual((listed["title"], listed["by"], listed["tags"], listed["own"], "thumb" in listed), ("Red room", "ana", ["warm"], bool(self.ben["admin"]), False))
         self.assertEqual(json.loads(library.text(new))["doc"], item["doc"])
+        # Stars, a line of text and how many took it, from everybody here.
+        key = "s%d" % new
+        library.rate(self.ana, key, 5, " Glows \n nicely ")
+        library.rate(self.ben, key, 1)
+        library.rate(self.ben, key, 2)
+        library.took(self.ben, key)
+        library.took(self.ben, key)
+        library.rate(self.ben, "cpaper-lanterns", 4)
+        rates = library.rates(self.ben)
+        self.assertEqual(rates[key], {"sum": 7, "votes": 2, "taken": 1, "mine": 2, "note": "", "notes": [{"by": "ana", "stars": 5, "text": "Glows nicely"}]})
+        self.assertEqual(rates["cpaper-lanterns"]["mine"], 4)
+        library.rate(self.ben, key, 0)
+        self.assertEqual(library.rates(self.ana)[key]["votes"], 1)
+        for where, stars in ((key, 6), (key, True), ("s999", 3), ("x1", 3), ("c../a", 3), (None, 3)):
+            with self.assertRaises(AccountError):
+                library.rate(self.ben, where, stars)
         # Its video comes along, and stays while the library has the item.
         self.assertEqual(self.store.readable_clip(self.ben, digest).read_bytes(), b"loop")
         self.assertEqual(self.store.prune_clips(self.ana)["removed"], 0)
@@ -128,6 +144,7 @@ class SharingTests(Base):
         library.add(self.ana, {**item, "doc": {"hash": private}})
         self.assertFalse(self.store.readable_clip(self.ana, private).exists())
         library.remove(self.ana, new)
+        self.assertNotIn(key, library.rates(self.ana))
         self.assertFalse(self.store.readable_clip(self.ben, digest).exists())
 
 

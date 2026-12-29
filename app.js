@@ -4023,6 +4023,31 @@ function mountLibraryWindow(openText, room) {
       await loadPreset(new File([JSON.stringify({ ...item.doc, name: item.title })], 'look.eidolart'), showRevision);
       return state.assets.length > had;
     },
+    async preview(item) {
+      const doc = validateArtworkDocument({ ...item.doc, name: item.title.slice(0, 96) }),
+        scene = await imported({ kind: 'artwork', id: 'user-' + studioId(), name: doc.name, source: JSON.stringify(doc.model) }),
+        deck = makeDeck(scene, [480, 270], { ...DEFAULTS });
+      let frame = 0,
+        last = 0;
+      const draw = (now) => {
+        frame = requestAnimationFrame(draw);
+        if (now - last < 32) return;
+        last = now;
+        try {
+          deck.render(now / 1000, lastAudio || signal.sample(time));
+        } catch {
+          cancelAnimationFrame(frame);
+        }
+      };
+      frame = requestAnimationFrame(draw);
+      return {
+        canvas: deck.canvas,
+        stop() {
+          cancelAnimationFrame(frame);
+          deck.dispose();
+        },
+      };
+    },
     author: { get: () => localStorage.getItem(authorKey) || '', set: (name) => localStorage.setItem(authorKey, name) },
     openLink: (address) => window.open(address, '_blank', 'noopener'),
     download,

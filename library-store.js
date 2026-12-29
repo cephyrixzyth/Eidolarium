@@ -57,8 +57,13 @@ export function createLibrary({ store, request = null, address = () => COMMUNITY
         await store.delete(mine + ':' + id);
       }),
   };
+  let ratesHere = {};
   const server = request && {
-    list: async () => (await request('library')).items.map((e) => ({ ...e, tags: e.tags || [], source: 'server', at: e.at * 1000 })),
+    list: async () => {
+      const answer = await request('library');
+      ratesHere = answer.rates || {};
+      return answer.items.map((e) => ({ ...e, tags: e.tags || [], source: 'server', at: e.at * 1000 }));
+    },
     open: async (id) => readItem((await request('library/open?id=' + encodeURIComponent(id))).text),
     add: async (item) => (await request('library/add', { item })).id,
     remove: (id) => request('library/remove', { id }),
@@ -106,5 +111,30 @@ export function createLibrary({ store, request = null, address = () => COMMUNITY
       return item;
     },
   };
-  return { own, server, community, source: (name) => ({ mine: own, server, community })[name] };
+  // Stars: with everybody on this server, or for yourself in this browser.
+  const kept = personalKey('library:rates');
+  const keyOf = (e) => ({ server: 's', community: 'c', mine: 'm' })[e.source] + e.id;
+  const alone = (e) => e.source === 'mine' || !request;
+  const rates = {
+    shared: Boolean(request),
+    async load() {
+      const own = await readJson(kept, {});
+      return (e) => {
+        if (!alone(e)) return ratesHere[keyOf(e)] || null;
+        const r = own[keyOf(e)];
+        return r ? { sum: r.stars, votes: r.stars ? 1 : 0, taken: 0, mine: r.stars, note: r.note || '', notes: [] } : null;
+      };
+    },
+    async rate(e, stars, note = '') {
+      if (!alone(e)) return void (ratesHere = (await request('library/rate', { key: keyOf(e), stars, note })).rates);
+      await inTurn(async () => {
+        const all = await readJson(kept, {});
+        if (stars) all[keyOf(e)] = { stars, note: note.trim().slice(0, 200) };
+        else delete all[keyOf(e)];
+        await store.put(kept, JSON.stringify(all));
+      });
+    },
+    took: async (e) => !alone(e) && request('library/took', { key: keyOf(e) }).catch(() => {}),
+  };
+  return { own, server, community, rates, source: (name) => ({ mine: own, server, community })[name] };
 }

@@ -54,6 +54,10 @@ In the same list, tick **Let the others’ MIDI controllers play here** to have 
 
 Click a look to add it to the show and put it on screen. Click a show to open it: your projector set-up stays, and the show that was open is kept under **Recent shows** in the Start window. Search, or narrow the list by kind, source or tag.
 
+**Try** lets a look move in its own card, with the sound that plays. Your show and the picture on screen stay as they are.
+
+**Stars.** Give an item one to five stars, and a line about what you think of it. Press the same star again to take them back. On a server with sign-in, everybody there sees the average, the lines and how many people took it, for its own items and those of the community. Without sign-in the stars are a note to yourself, kept in this browser. They are never sent to the community library. *Best rated* and *Most used* order the list by them.
+
 The studio does not contact the community library until you press **Look for new community items**. The list and every item you opened are kept, so they work without the internet afterwards.
 
 ### Add one of yours
