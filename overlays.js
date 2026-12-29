@@ -6,6 +6,7 @@ import { COVER_STYLES, drawCover } from './cover-art.js';
 import { WALL_LAYOUTS, drawGuests } from './guests.js';
 import { NOTE_COLOURS, NOTE_STYLES, cleanNotes, drawNotes, drawPresses } from './midi-notes.js';
 import { drawMoving, isMove } from './overlay-moves.js';
+import { createBoard, drawBoard, isBoard } from './flip-board.js';
 import { qrCode } from './qr.js';
 import { drawChat } from './stream-chat.js';
 import { drawCaptions } from './captions.js';
@@ -79,7 +80,13 @@ export function validateOverlays(raw) {
       if (o.shuffle === true) out.shuffle = true;
       if (o.ticker === true) Object.assign(out, { ticker: true, speed: num(o.speed, 0.02, 2, 0.15) });
     }
-    if (o.kind === 'clock' && o.seconds === true) out.seconds = true;
+    if (['text', 'clock', 'countdown'].includes(o.kind) && isBoard(o.board, o.kind) && !out.ticker) out.board = o.board;
+    if (o.kind === 'clock') {
+      if (o.seconds === true) out.seconds = true;
+      if (o.sweeps === true && out.board === 'hands') out.sweeps = true;
+      if (['12', '24'].includes(o.hours)) out.hours = o.hours;
+      if (goodZone(o.zone)) out.zone = o.zone;
+    }
     if (o.kind === 'countdown') {
       out.until = /^\d{1,2}:\d{2}$|^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(o.until) ? o.until : '00:00';
       if (str(o.done, 200)) out.done = str(o.done, 200);
@@ -193,9 +200,25 @@ export function countText(ms) {
 /** 'rtl' when the first letter belongs to a script written from right to left. */
 export const direction = (text) => (/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u.test(text) ? 'rtl' : 'ltr');
 
+/** A place whose time a clock can show, such as Asia/Tokyo. */
+export function goodZone(zone) {
+  if (typeof zone !== 'string' || !zone || zone.length > 40) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** The same moment as the clocks on the wall in that place show it. */
+export function thereNow(now, zone) {
+  if (!zone) return now;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(now)).map((x) => [x.type, Number(x.value)]));
+  return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second, new Date(now).getMilliseconds()).getTime();
+}
 /** What a text, clock or countdown says right now. */
 export function wording(o, { now, since, data }) {
-  if (o.kind === 'clock') return new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', ...(o.seconds && { second: '2-digit' }) });
+  if (o.kind === 'clock') return new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', ...(o.seconds && { second: '2-digit' }), ...(o.hours && { hourCycle: o.hours === '12' ? 'h12' : 'h23' }), ...(o.zone && { timeZone: o.zone }) });
   if (o.kind === 'countdown') {
     const left = timeLeft(o.until, now);
     return left || !o.done ? countText(left) : fillIn(o.done, data);
@@ -235,6 +258,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
   const pictures = new Map();
   const animations = createLottieShelf(onImage);
   const codes = new Map();
+  const boards = new Map(); // what the cards of each board show
   let sheet = null; // where an overlay is drawn first, when it comes in by pieces
   function layer(w, h) {
     sheet ||= document.createElement('canvas').getContext('2d');
@@ -403,6 +427,11 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
     }
     const text = wording(o, info);
     if (!text) return false;
+    if (o.board) {
+      if (!boards.has(o.id)) boards.set(o.id, createBoard());
+      const moving = drawBoard(ctx, o, text, { x, y, size, color, font, stamp: info.stamp, clock: thereNow(info.now, o.zone), board: boards.get(o.id), most: w * 0.98 });
+      return moving || o.kind === 'countdown' || (o.kind === 'clock' && o.seconds) || !!o.every;
+    }
     ctx.font = font(size);
     ctx.textBaseline = 'middle';
     ctx.direction = direction(text);
@@ -476,7 +505,7 @@ export function createOverlayPainter({ onImage = () => {} } = {}) {
       ctx.restore();
       moving = moving || moves || k < 1 || hit > 0;
     }
-    for (const id of live.keys()) if (!items.some((o) => o.id === id)) live.delete(id);
+    for (const id of live.keys()) if (!items.some((o) => o.id === id)) live.delete(id), boards.delete(id);
     return moving;
   };
 }

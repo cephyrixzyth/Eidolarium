@@ -1,6 +1,7 @@
 // Live stage panel for the overlays (overlays.js): a list to switch each one on
 // and off, and the settings of the one being edited.
-import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay } from './overlays.js';
+import { BOARDS } from './flip-board.js';
+import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay, goodZone } from './overlays.js';
 import { WALL_LAYOUTS } from './guests.js';
 import { COVER_STYLES } from './cover-art.js';
 import { NOTE_COLOURS, NOTE_STYLES, readMidiFile } from './midi-notes.js';
@@ -103,7 +104,19 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       if (o.ticker) box.append(number('speed', 'Speed, % of the picture a second', o.speed ?? 0.15, 2, 200, 1, 100));
       else box.append(number('every', 'Next line every, s (0 shows all)', o.every || 0, 0, 3600, 1), check('shuffle', 'Mixed order'));
     }
-    if (o.kind === 'clock') box.append(check('seconds', 'Seconds'));
+    if (['text', 'clock', 'countdown'].includes(o.kind) && !o.ticker) box.append(pick('board', 'Shown on', BOARDS.filter(([v]) => v !== 'hands' || o.kind === 'clock'), o.board || ''));
+    if (o.kind === 'clock') {
+      const zone = el('input', { type: 'text', value: o.zone || '', placeholder: 'e.g. Asia/Tokyo', maxLength: 40 });
+      zone.setAttribute('list', 'overlay-zones');
+      zone.onchange = () => {
+        if (zone.value.trim() && !goodZone(zone.value.trim())) return notify('Choose a place from the list, such as Asia/Tokyo.');
+        set(o.id, { zone: zone.value.trim() || undefined });
+      };
+      const zones = el('datalist', { id: 'overlay-zones' });
+      zones.append(...(Intl.supportedValuesOf?.('timeZone') || []).map((z) => new Option(z, z)));
+      box.append(check('seconds', 'Seconds'), pick('hours', 'Hours', [['', 'As this computer shows them'], ['24', '24 hours'], ['12', '12 hours']], o.hours || ''), field('The time in (blank: here)', zone), zones);
+      if (o.board === 'hands' && o.seconds) box.append(check('sweeps', 'The second hand glides'));
+    }
     if (o.kind === 'countdown') {
       const daily = !o.until?.includes('T');
       const which = el('select');

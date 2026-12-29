@@ -563,7 +563,8 @@ Waveforms and cue points from DJ players are not built in. Track titles are. NDI
 The **Overlays** panel on the Live stage puts graphics over any look, after the master effects. They are saved with the show, and each fades in and out with its own **On** button.
 
 - **Text**: one or more lines, all at once, one after the other, or running along as a ticker. Languages written from right to left run the other way.
-- **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero.
+- **Clock** and **Countdown**: to a time of day or a date, with a text to show at zero. A clock can show the time of another place, such as `Asia/Tokyo`, in 12 or 24 hours.
+- **Shown on** puts a text, a clock or a countdown on a board: a flip clock, a departures board whose cards clatter to the next words, seven segments, a panel of lamps, or glowing number tubes. A clock can also have hands. A ticker always runs in plain letters.
 - **Logo or flyers**: PNG, JPEG, WebP or SVG. Several pictures become a slideshow.
 - **Vector animation (Lottie)**: a `.json` or `.lottie` file, over and over, there and back, or once. Its colours and words can be changed.
 - **QR code**: any link, up to 213 characters, or the address of the phone remote.
