@@ -18,6 +18,9 @@ export const TRIGGER_SOURCES = [
   ['drums', 'Drums (estimate or stem)'],
   ['bassline', 'Bass line (estimate or stem)'],
   ['voice', 'Voice and lead (estimate or stem)'],
+  ['guitar', 'Guitar (stem only)'],
+  ['piano', 'Piano (stem only)'],
+  ['rest', 'Everything else (stem only)'],
 ];
 export const TRIGGER_ACTIONS = [
   ['go', 'Next cue (Go)'],

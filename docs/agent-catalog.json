@@ -1513,6 +1513,39 @@
    "help": "For a sound system heard later than the picture is seen (delay towers, a long wireless chain, a stream): visuals react this much later."
   },
   {
+   "key": "split.how",
+   "section": "Audio response",
+   "label": "Split a track into parts",
+   "type": "select",
+   "options": [
+    [
+     "quick",
+     "Quick and rough, in this browser"
+    ],
+    [
+     "4",
+     "Demucs: drums, bass, voice, rest"
+    ],
+    [
+     "6",
+     "Demucs: guitar and piano too"
+    ],
+    [
+     "fine",
+     "Demucs: finest, four times as slow"
+    ]
+   ],
+   "default": "quick",
+   "help": "For a local audio file. Demucs has to be installed on the computer that runs Eidolarium."
+  },
+  {
+   "key": "split.every",
+   "section": "Audio response",
+   "label": "Split every track by itself",
+   "type": "bool",
+   "default": false
+  },
+  {
    "key": "audio.fftSize",
    "section": "Audio analysis",
    "label": "FFT size",

@@ -62,6 +62,7 @@ import citp
 import tally
 import watch
 from ai_bridge import Budget, chat
+import stem_split
 import stream_out
 import machine
 import studios
@@ -562,7 +563,7 @@ MAX_CLIP_PIECES = 64
 MAX_TRACED = 64  # corners of a surface traced from a headset, as in xr-map-board.js
 MAX_CLIP_SLOTS = 32
 AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",
-                  "percussive", "harmonic", "drums", "bassline", "voice", "build", "drop", "section")
+                  "percussive", "harmonic", "drums", "bassline", "voice", "guitar", "piano", "rest", "build", "drop", "section")
 # Keys that change many times a second; a change in only these does not wake state readers.
 LIVE_KEYS = ("audio", "beat", "health")
 
@@ -850,6 +851,7 @@ class Hub:
         # The program, and the second (upright) picture.
         self.stream_outs = [stream_out.StreamOut(), stream_out.StreamOut()]
         self.stream_out = self.stream_outs[0]
+        self.stem_split = stem_split.StemSplit()
         self.studios = studios.Studios(self.remote, self.push_internal)
         self.machine = machine.Machine(legacy.data_folder() / "machine-files", self.push_internal, lambda: bool(self.studio_streams))
         # Phones that offer their camera, and the studio's answers.
@@ -1580,6 +1582,7 @@ class Hub:
         self.video.close()
         for out in self.stream_outs:
             out.close()
+        self.stem_split.cancel()
         self.studios.close()
         self.machine.close()
         self.video_in.close()
@@ -2141,6 +2144,33 @@ class StudioApi:
         elif method == "POST" and path == "/api/stream-stop":
             cfg = read_json(self)
             send_json(self, hub.stream_slot(cfg.get("slot") if isinstance(cfg, dict) else 0).stop())
+        elif method == "GET" and path == "/api/song-split":
+            send_json(self, hub.stem_split.info())
+        elif method == "POST" and path == "/api/song-split":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            data = read_body(self, stem_split.SONG_LIMIT)
+            if data is None:
+                send_json(self, {"ok": False, "error": "The song is larger than 400 MB."}, 413)
+            else:
+                send_json(self, hub.stem_split.start((query.get("name") or [""])[0], data, (query.get("model") or [""])[0]))
+        elif method == "GET" and path == "/api/song-split/part":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            job = (query.get("job") or [""])[0]
+            data = hub.stem_split.read(int(job), (query.get("part") or [""])[0]) if job.isdigit() else None
+            if legacy.header(self.headers, "Bridge") != "1":
+                send_json(self, {"error": "The parts of a song require a studio request."}, 403)
+            elif data is None:
+                send_json(self, {"error": "That part is gone. Split the song again."}, 404)
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+        elif method == "POST" and path == "/api/song-split/stop":
+            read_json(self)
+            send_json(self, hub.stem_split.cancel())
         elif method == "POST" and path == "/api/studios-find":
             read_json(self)
             targets = {"255.255.255.255"} | {broadcast_for(ip) for ip in lan_addresses()}

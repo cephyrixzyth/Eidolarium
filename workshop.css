@@ -492,3 +492,17 @@
   color: var(--muted);
   font-size: 12px;
 }
+.song-split summary {
+  cursor: pointer;
+}
+.song-split label {
+  display: block;
+  margin: 6px 0;
+}
+.song-split {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.song-split select {
+  max-width: 100%;
+}

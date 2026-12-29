@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { busiest, createSoftener, cropFor, framing, placeFor, shapeSize } from '../second-picture.js';
-import { cleanParts, createPartRecorder, createSaveFolder, fileText, wavFile } from '../record-parts.js';
+import { cleanParts, createPartRecorder, createSaveFolder, fileText } from '../record-parts.js';
+import { wavFile } from '../wav-file.js';
 
 test('shapes keep their proportions and even sizes', () => {
   assert.deepEqual(shapeSize('9:16', 1920), [1080, 1920]);
