@@ -139,6 +139,19 @@ F -> FF
 
 **Growing** lets it grow once, again and again with another chance each time, anew on loud beats, or as far as the music is loud. Bass strengthens the wind. **How far it has grown** can be animated too.
 
+## Spotlight patterns
+
+Choose **Spotlight patterns (gobos)** under **Visual engine** to use a projector as a row of moving spotlights that throw a pattern: leaves, window blinds, a church window, water, stars, snowflakes and more.
+
+- **Your own pattern:** draw on the round picture; copies around the middle and a mirror turn a few lines into a pattern. Or type words, or choose a picture whose bright parts let the light through. **Save as a picture** gives a black and white PNG, 2048 points wide, for a gobo made of glass or steel.
+- **Light:** turning, focus, iris, a soft edge, and the coloured edges of a simple lens. **Stretched** makes the light fall at an angle, as on a floor.
+- **A second wheel** in front of the first gives water, fire and moving leaves when the two turn against each other and one is out of focus.
+- **Prism** shows up to nine copies in a ring or a line, and turns them.
+- **Lights** stand in a row, in a circle or in rows, up to twelve, and swing in circles, eights, from side to side, or to another place on loud beats. **One after the other** makes the swing run along the row.
+- **Changes** puts in the next pattern on loud beats or every 8 seconds.
+
+Project on a dark wall or into haze. Black stays black, so only the pattern lights the room.
+
 ## A face that sings
 
 Choose **A face that sings** under **Visual engine** to give a wall, a pumpkin or a whole house a mouth that forms the words of the song.

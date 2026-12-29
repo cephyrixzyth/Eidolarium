@@ -837,7 +837,7 @@ export function createWorkshop({
     try {
       renderer = createArtworkPlayer(out, descriptor, { offline: true, fine: !!deep });
       const history = descriptor.model.layers.some(
-        (l) => l.enabled && (['reaction', 'milk', 'shader', 'library', 'kinetics', 'fluid', 'floor', 'life', 'swarm', 'sky', 'rules'].includes(l.engine) ||
+        (l) => l.enabled && (['reaction', 'milk', 'shader', 'library', 'kinetics', 'fluid', 'floor', 'life', 'swarm', 'sky', 'rules', 'gobo'].includes(l.engine) ||
           (l.engine === 'media' && l.settings.source === 'video' && l.settings.effect !== 'none')),
       );
       if (history) {
