@@ -79,7 +79,14 @@ LFOs can also follow four fixed bands that do not move with the crossovers: **su
 
 Build-ups are read from the last few seconds, so they need about 6 seconds of music first, and a quiet or unusual arrangement can be missed.
 
-**Stems:** when you play a *Local audio file* and have its stems, press **Add stems…** under the player and pick the files. The names say which is which (*drums*, *bass*, *vocals* or *vox*). Their real levels then replace the three estimates and follow the play position. The stems themselves are not played, and they are forgotten when you choose another track.
+**Stems:** when you play a *Local audio file* and have its stems, press **Add stems…** under the player and pick the files. The names say which is which (*drums*, *bass*, *vocals* or *vox*). Their real levels then replace the three estimates and follow the play position. The stems themselves are not played, and they are forgotten when you choose another track. *Guitar*, *piano* and *other* files work too: their sources stay at 0 until the track has them.
+
+**Split into parts** under the player makes the stems from the track itself, so drums, bass, voice and the rest can each drive a visual of their own:
+
+- **Quick and rough, in this browser** needs nothing and takes about 4 seconds for each minute of music. It goes by the kind of sound (hits or held notes), the pitch and the middle of the stereo picture, so a guitar in the middle counts as voice. That is good enough to move a picture, not to remix.
+- **Demucs** splits far better. It is a separate free program: run `pip install demucs` on the computer that runs `launch.py`, and restart it. Demucs fetches its model the first time. Count on about the length of the song without a graphics card, and far less with one. One choice adds guitar and piano. `EIDOLARIUM_DEMUCS` can point to the program when it is not on the path.
+
+**Split every track** does it whenever you choose another file. The level curves of the last 60 songs are kept in this browser, so a song you play again is ready at once. **Save the parts as files** also downloads each part as WAV. The song goes to the computer that runs Eidolarium for Demucs and nowhere else.
 
 ## Control surface
 

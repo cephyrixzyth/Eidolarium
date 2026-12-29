@@ -481,6 +481,14 @@ export function createInput(player, onEnded) {
       }
       return problems;
     },
+    /** Level curves made from the playing track itself (song-split.js). */
+    putStems(levels, name) {
+      if (mode === 'track') stems.put(levels, name);
+    },
+    async decode(data) {
+      await init();
+      return context.decodeAudioData(data);
+    },
     clearStems() {
       stems.clear();
     },

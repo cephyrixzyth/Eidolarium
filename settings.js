@@ -1,5 +1,6 @@
 import { WORD_MOVES } from './word-moves.js';
 import { FRAMINGS, SHAPES } from './second-picture.js';
+import { SPLITTERS } from './song-split-ui.js';
 import { OUT_RATES } from './timecode-out.js';
 import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
@@ -292,6 +293,9 @@ export const SECTIONS = [
         help: 'How far above the recent average a sound must jump to count as a hit. Lower catches more hits.' },
       { key: 'audio.delay', label: 'Delay audio reactions', type: 'range', min: 0, max: 500, step: 5, default: 0, unit: 'ms',
         help: 'For a sound system heard later than the picture is seen (delay towers, a long wireless chain, a stream): visuals react this much later.' },
+      { key: 'split.how', label: 'Split a track into parts', type: 'select', default: 'quick', options: SPLITTERS,
+        help: 'For a local audio file. Demucs has to be installed on the computer that runs Eidolarium.' },
+      { key: 'split.every', label: 'Split every track by itself', type: 'bool', default: false },
     ],
   },
   {

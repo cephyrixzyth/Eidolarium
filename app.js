@@ -137,6 +137,7 @@ import { recordCanvas, sampleSeconds } from './live-sampler.js';
 import { mountControlSurface } from './control-surface-ui.js';
 import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
+import { mountSongSplit } from './song-split-ui.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
 import { coverColours, coverOfFile, createCoverArt } from './cover-art.js';
@@ -3804,6 +3805,7 @@ function stepScene(direction, fade) {
   selectScene(next, DEFAULTS, fade);
   stopSequence();
 }
+let songSplit = null;
 function syncStems() {
   const labels = Object.fromEntries(STEMS);
   const names = signal.stems.map((s) => labels[s.stem]);
@@ -4870,6 +4872,7 @@ function bind() {
       // A later source choice supersedes this file; only announce the track still selected.
       if (await signal.useTrack(f)) {
         notify('Playing ' + f.name + '.');
+        void songSplit?.track(f);
         Promise.all([trackOfFile(f), coverOfFile(f)]).then(([track, cover]) => signal.mode === 'track' && nowPlayingUi?.announce({ ...track, cover }));
       }
     } catch (e) {
@@ -4878,6 +4881,21 @@ function bind() {
     syncInput();
     dirty = true;
   };
+  songSplit = mountSongSplit({
+    host: $('song-split-host'),
+    settings,
+    bridge: { post: (...args) => bridge.post(...args) },
+    decode: (data) => signal.decode(data),
+    give(levels, name) {
+      signal.putStems(levels, name);
+      syncStems();
+    },
+    async save(blob, name) {
+      download(blob, name);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    },
+    notify,
+  });
   $('add-stems').onclick = () => $('stem-files').click();
   $('clear-stems').onclick = () => {
     signal.clearStems();
