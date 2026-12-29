@@ -76,8 +76,8 @@ test('OSC tempo and beat commands', () => {
 
 test('bridge configuration for tempo followers and video sharing', () => {
   const base = { 'tempo.source': 'tap', 'tempo.djPlayer': '0', 'video.ndi': false, 'video.spout': true, 'video.syphon': false, 'video.name': 'Main' };
-  assert.deepEqual(bridgeConfig(base).sync, { mode: 'off', player: 0 });
-  assert.deepEqual(bridgeConfig({ ...base, 'tempo.source': 'djlink', 'tempo.djPlayer': '3' }).sync, { mode: 'djlink', player: 3 });
+  assert.deepEqual(bridgeConfig(base).sync, { mode: 'off', player: 0, titles: false });
+  assert.deepEqual(bridgeConfig({ ...base, 'tempo.source': 'djlink', 'tempo.djPlayer': '3' }).sync, { mode: 'djlink', player: 3, titles: false });
   assert.equal(bridgeConfig({ ...base, 'tempo.source': 'link' }).sync.mode, 'link');
   assert.deepEqual(bridgeConfig(base).video, { ndi: false, spout: true, syphon: false, webcam: false, overlay: false, overlayScreen: undefined, overlayOpacity: undefined, name: 'Main' });
 });

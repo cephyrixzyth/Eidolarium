@@ -765,6 +765,27 @@ input[type='range'][data-locked='true'] {
 .flash-badge[data-kind='red'] {
   border-color: #ff6b5b;
 }
+/* A clip cut into pads (video-kit.js) */
+.clip-kit > summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.clip-pads {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.clip-pad {
+  min-height: 48px;
+  touch-action: none;
+  user-select: none;
+}
+.clip-pad.playing {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
 .clip-flash-result {
   font-size: 12px;
   color: var(--muted);
@@ -1242,6 +1263,22 @@ textarea {
 }
 .np-body #now-playing-status:empty {
   display: none;
+}
+.np-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.np-now .np-track {
+  flex: 1;
+  min-width: 0;
+}
+.np-cover canvas {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 6px;
 }
 .np-track {
   font-size: 16px;
@@ -1931,6 +1968,60 @@ textarea {
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
+}
+.guest-part {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  justify-items: start;
+}
+.guest-part > :is(.guest-items, .guest-result) {
+  width: 100%;
+}
+.guest-part h3 {
+  margin: 0;
+}
+.guest-vote > :first-child,
+.guest-vote > .seq-tools {
+  flex-basis: 100%;
+}
+.guest-choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-basis: 100%;
+}
+.guest-choice input {
+  flex: 1;
+  min-width: 0;
+}
+.guest-result > div {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.guest-result meter {
+  width: 40%;
+}
+.guest-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+.guest-item {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.guest-item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 0.4rem;
+}
+.guest-item p {
+  margin: 0;
 }
 .overlay-edit .overlay-text {
   width: 320px;

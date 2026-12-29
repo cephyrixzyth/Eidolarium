@@ -2,6 +2,7 @@ import './legacy-names.js'; // First: moves this browser's saved settings to the
 import { studioId } from './studio-id.js';
 import { sceneToArtwork, validateArtworkDocument } from './artwork.js';
 import { createRecording } from './recording.js';
+import { createReplay } from './replay.js';
 import { createWorkshop } from './workshop.js';
 import { createEditor } from './editor.js';
 import { createProjection } from './projection.js';
@@ -130,17 +131,27 @@ import { validateSurfaces } from './control-surface.js';
 import { STEMS } from './stems.js';
 import { mountNowPlaying } from './now-playing-ui.js';
 import { trackOfFile, validateNowPlaying } from './now-playing.js';
+import { coverColours, coverOfFile, createCoverArt } from './cover-art.js';
 import { STRUCTURE_KEYS } from './music-structure.js';
-import { createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
+import { createSongWatch, createTriggerWatch, mountTriggers, validateTriggers } from './audio-triggers.js';
 import { createSequencerClock, mountSequencer, validateSequencer } from './sequencer.js';
 import { MAX_EVENTS, createMoves, mountMoves } from './control-moves.js';
 import { mountDeskControl } from './desk-control.js';
 import { mountMonitor } from './lights-extras-ui.js';
 import { createSoundSender } from './sound-send.js';
 import { mountPtz, recallByName } from './ptz-ui.js';
+import { createObs, cueForScene } from './obs.js';
+import { mountObs } from './obs-ui.js';
 import { mountDevices, runDevice } from './devices-ui.js';
 import { createOverlayPainter, validateOverlays } from './overlays.js';
+import { createNoteStore, createPressLog, midiPress } from './midi-notes.js';
 import { mountOverlays } from './overlays-ui.js';
+import { createHits, thrownBy } from './overlay-moves.js';
+import { burnPicture } from './milk-burn.js';
+import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
+import { mountGuests } from './guests-ui.js';
+import { cleanKit, noteToPiece } from './video-kit.js';
+import { createPhoneLights, phoneOrder, usesPhoneLights, validatePhoneLights } from './crowd-lights.js';
 import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
 import { mountLivePaint } from './live-paint-ui.js';
 import { createPlay } from './play.js';
@@ -169,6 +180,7 @@ import { cueFade, createTakeScheduler, readSeconds, quantizeDelay, shouldAdvance
 import { createOutputCues } from './output-cues.js';
 import { cueScenes, withOutputs } from './cue-outputs.js';
 import { cueOptionsEditor } from './cue-options.js';
+import { createEnergy, suited } from './feel.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
 import { createAskCard, createAssistant, createGate } from './ai-assistant.js';
@@ -194,7 +206,7 @@ import { codeView } from './code-view.js';
 import { createLiveData, mountLiveData, watchList } from './live-data.js';
 import { createEventFinder, createScriptRunner, mountScripts } from './user-scripts.js';
 import { showImportReport } from './import-report-ui.js';
-import { createMasterFx } from './master-fx.js';
+import { createMasterFx, setCoverTheme } from './master-fx.js';
 import { mountFxLooks } from './fx-looks.js';
 import { cuesFromMarkers, readMarkerFile } from './marker-import.js';
 import { makeSeamlessLoop } from './loop-prep.js';
@@ -248,6 +260,8 @@ const state = {
   sequencer: validateSequencer(null),
   moves: [],
   overlays: [],
+  vote: validateVote(null),
+  phoneLights: validatePhoneLights(null),
   outputLists: [],
   livePaint: validateLivePaint(null),
   play: validatePlay(null),
@@ -279,14 +293,34 @@ let nowPlayingUi = null;
 let surfaceUi = null;
 let studioApi = null; // what remote commands and the control surface may do
 const cueName = (c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
-const triggerWatch = createTriggerWatch();
+const triggerWatch = createTriggerWatch(),
+  hearSong = createSongWatch(),
+  energy = createEnergy();
+// Scenes the autopilot and random picks may use now (feel.js, scene-marks.js).
+function autoScenes() {
+  const pool = autoPool(catalog(), marks, settings.get('tempo.pool'));
+  return settings.get('tempo.matchEnergy') ? suited(pool, energy.value) : pool;
+}
 // Audio threshold triggers (audio-triggers.js) acting on the show.
 function runAudioTriggers(audio, stamp) {
   triggersUi?.paint(stamp);
+  energy.push(audio, stamp / 1000);
+  audio.song = hearSong(audio.level, stamp / 1000);
   for (const t of triggerWatch(state.audioTriggers, audio, stamp / 1000)) {
     triggersUi?.flash(t);
     runShowAction(t, 'Audio trigger');
   }
+}
+// Notes play the pieces of clips that are cut into pads (video-kit.js).
+function playPieces(bytes) {
+  state.clipGrid.layers.forEach((l, layer) =>
+    l.slots.forEach((asset, slot) => {
+      const note = asset?.opts?.kit?.midi && noteToPiece(cleanKit(asset.opts.kit), bytes);
+      if (!note) return;
+      if (note.down) clipPlayer.hit(state.clipGrid, layer, slot, note.index, note.loud);
+      else clipPlayer.letGoOf(layer, slot, note.index);
+    }),
+  );
 }
 // An action fired by an audio trigger or a sequencer step.
 function runShowAction(t, who) {
@@ -295,7 +329,9 @@ function runShowAction(t, who) {
       if (state.cues.length && state.playing) stepCue(1, state.fade, { manual: true });
     } else if (t.action === 'clip') {
       if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
-    } else if (t.action === 'stop-clips') clipPlayer.stopAll();
+    } else if (t.action === 'piece') clipPlayer.hit(state.clipGrid, t.layer, t.slot, t.piece ?? 0);
+    else if (t.action === 'stop-clips') clipPlayer.stopAll();
+    else if (t.action === 'look') local.newLook(state.fade);
     else if (t.action === 'cue' && state.cues[t.cue]) takeCue(t.cue);
   } catch (e) {
     notify(who + ': ' + e.message);
@@ -915,7 +951,8 @@ let time = 0,
   noticeTimer = 0,
   storageWarning = false,
   savedElsewhereNoted = false;
-let projection, remote, editor, workshop, recording, midi, presetBrowser, browserTask, local, settingsPage, perf, clipUi;
+let saveReplay = () => {};
+let projection, remote, editor, workshop, recording, replay, midi, presetBrowser, browserTask, local, settingsPage, perf, clipUi;
 // Video loops played over the running scene (clip-layers.js), from the live stage's clip grid.
 const clipPlayer = createClipPlayer({
   async load(asset) {
@@ -936,7 +973,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, dataUi, scriptsUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, guests, guestsUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -1153,6 +1190,8 @@ function showObject() {
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
     ...(usesPlay(state.play) && { play: { ...state.play, armed: undefined } }),
+    ...(usesVote(state.vote) && { vote: state.vote }),
+    ...(usesPhoneLights(state.phoneLights) && { phoneLights: state.phoneLights }),
     ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
     ...(state.outputLists.length && { outputLists: state.outputLists }),
     ...(usesAiPictures(state.aiPictures) && { aiPictures: state.aiPictures }),
@@ -2791,6 +2830,19 @@ function mountFlow() {
   });
 }
 // ── Show control: what a cue sends when it is taken, and the rehearsal log ──
+let obsUi = null;
+const obs = createObs({
+  getOptions: () => ({ host: settings.get('obs.host').trim(), port: settings.get('obs.port'), password: settings.get('obs.password') }),
+  onChange: () => obsUi?.render(),
+  onScene(name) {
+    if (settings.get('obs.follow') !== 'cue' || linked?.dark) return;
+    const k = cueForScene(name, state.cues.map(cueName));
+    if (k < 0 || k === cueIndex) return;
+    if (!state.playing) togglePlay();
+    takeCue(k);
+  },
+});
+settings.subscribe((keys) => keys.some((k) => /^obs\.(host|port|password)$/.test(k)) && obs.connect());
 let takeHow = 'go',
   rehearsing = false,
   midiOut = null;
@@ -2809,16 +2861,21 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     } else if (send.kind === 'overlay') {
       const k = state.overlays.findIndex((o) => o.name.toLowerCase() === send.name.toLowerCase());
       if (k < 0) notify(where + 'there is no overlay called ' + send.name + '.');
+      else if (send.hit) throwOverlay(state.overlays[k]);
       else changeOverlay(k, { on: send.on });
     } else if (send.kind === 'picture') {
       const error = aiPictures.cue(send.name);
       if (error) notify(where + error);
+    } else if (send.kind === 'phones') {
+      orderPhones(send.command);
     } else if (send.kind === 'mqtt') {
       const r = await bridge?.publish(send.topic, send.value);
       if (!r?.ok) notify(where + (r?.error || 'MQTT needs the launcher.'));
     } else if (send.kind === 'camera') {
       const r = await recallByName(bridge, send.name, send.preset);
       if (!r.ok) notify(where + r.message);
+    } else if (send.kind === 'obs') {
+      await obs.order(send.command);
     } else if (send.kind === 'device') {
       const r = await runDevice(bridge, send.name, send.command);
       if (!r.ok) notify(where + r.message);
@@ -2833,6 +2890,21 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
     notify(where + (e?.message || 'send failed'));
   }
 }
+// What is played and pressed, for the overlays that show it (midi-notes.js).
+const notesPlayed = createNoteStore(),
+  presses = createPressLog(),
+  showsKeys = () => state.overlays.some((o) => o.on && o.kind === 'keys');
+const overlayHits = createHits();
+// The cover of the track, for its overlay and its colour theme (cover-art.js).
+const coverArt = createCoverArt({
+  onChange(art) {
+    nowPlayingUi?.showCover(art?.picture || null);
+    dirty = true;
+    // Once more when the colours have faded over, for a picture that stands still.
+    setTimeout(() => (dirty = true), 1300);
+  },
+});
+setCoverTheme(coverArt.theme);
 // The words an overlay can fill in.
 const overlayData = () => ({
   title: nowPlayingUi?.track?.title || '',
@@ -2852,9 +2924,110 @@ function setOverlays(next) {
   dirty = true;
   changed();
 }
+// ── The audience: votes, and what guests send (guests.js) ──
+function doDeed(does) {
+  const deed = readDeed(does);
+  if (!deed) return '';
+  if (deed.kind === 'cue') {
+    if (!state.cues[deed.index]) return 'There is no cue ' + (deed.index + 1) + '.';
+    if (!state.playing) togglePlay();
+    takeCue(deed.index);
+  } else if (deed.kind === 'song') return takeSong(deed.index) ? '' : 'There is no song ' + (deed.index + 1) + '.';
+  else if (deed.kind === 'column') clipPlayer.triggerColumn(state.clipGrid, deed.index);
+  else if (deed.kind === 'text') masterFx.setText(deed.name);
+  else {
+    const scene = catalog().find((s) => s.name.toLowerCase() === deed.name.toLowerCase());
+    if (!scene) return 'There is no scene called ' + deed.name + '.';
+    stopSequence();
+    selectScene(scene, DEFAULTS, state.fade);
+  }
+  return '';
+}
+// Three colours of the picture or the cover, for the phones of the audience.
+const phoneSample = Object.assign(document.createElement('canvas'), { width: 24, height: 14 }).getContext('2d', { alpha: false, willReadFrequently: true });
+function phoneColours(from) {
+  const art = coverArt.art;
+  if (from === 'cover' && !art?.picture) return null;
+  phoneSample.drawImage(from === 'cover' ? art.picture : preview, 0, 0, 24, 14);
+  const found = coverColours(phoneSample.getImageData(0, 0, 24, 14).data);
+  return found && [found[1], found[2]].map((c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''));
+}
+const phoneLights = createPhoneLights({
+  design: () => state.phoneLights,
+  beat(now) {
+    const b = local?.beatInfo(now);
+    return b && { beats: b.beats, bpm: b.bpm, perBar: settings.get('tempo.beatsPerBar') || 4 };
+  },
+  level: () => (state.blackout || linked?.dark ? 0 : (settings.get('look.dimmer') ?? 1) * (local?.fadeLevel?.() ?? 1)),
+  coloursOf: phoneColours,
+  usable: () => !!guests && bridge?.available && settings.get('guests.enabled') && settings.get('guests.lights') && !!bridge.status().info?.guests?.addresses?.length,
+  order: (what) => guests.ask(what).catch(() => phoneLights.forget()),
+});
+function setPhoneLights(patch) {
+  state.phoneLights = validatePhoneLights({ ...state.phoneLights, ...patch });
+  changed();
+}
+function orderPhones(words) {
+  const what = phoneOrder(words);
+  if (what?.hit) phoneLights.hit(what.hit, performance.now());
+  else if (what) {
+    setPhoneLights(what.set);
+    guestsUi?.renderLights();
+  }
+}
+function mountAudience() {
+  let again = 0;
+  guests = createGuests({
+    bridge,
+    onState(next) {
+      liveData.receive({ 'cheer:': next.cheer });
+      if (next.poll?.open) clearTimeout(again);
+      dirty = true;
+      guestsUi?.render();
+    },
+    onEnd(poll) {
+      const k = winner(poll.counts),
+        { choices, act, repeat } = state.vote;
+      if (k >= 0) {
+        const choice = choices.find((c) => c.label === poll.options[k]);
+        const error = act && choice && !linked?.dark ? doDeed(choice.does) : '';
+        notify('The audience chose ' + poll.options[k] + '.' + (error ? ' ' + error : ''));
+      }
+      if (repeat) again = setTimeout(() => state.vote.repeat && guests.state?.poll?.id === poll.id && guestsUi.begin(), 10_000);
+    },
+  });
+  guestsUi = mountGuests({
+    host: $('guests-host'),
+    guests,
+    getVote: () => state.vote,
+    getLights: () => state.phoneLights,
+    changeLights: setPhoneLights,
+    hitLights: (colour) => phoneLights.hit(colour, performance.now()),
+    lightsOpen: () => settings.get('guests.lights'),
+    change(next) {
+      state.vote = next;
+      changed();
+    },
+    suggest: (what) =>
+      what === 'songs' ? songsOf(state.cues).slice(0, 8).map((s, i) => ({ label: s.name, does: 'song ' + (i + 1) })) : cueChoices(state.cues.map((_, i) => cueTitle(i)), cueIndex + 1),
+    openSettings: () => openSetting({ key: 'guests.enabled', label: 'Guest' }),
+    info: () => bridge.status().info?.guests,
+    enabled: () => settings.get('guests.enabled'),
+    notify,
+  });
+  bridge.subscribe(() => guestsUi.render());
+  settings.subscribe((keys) => keys.some((k) => k.startsWith('guests.')) && guestsUi.render());
+}
 function changeOverlay(index, patch) {
   setOverlays(state.overlays.map((o, k) => (k === index ? { ...o, ...patch } : o)));
   overlaysUi?.render();
+}
+// An overlay thrown on for a moment, and burnt into the running MilkDrop preset if it asks for that.
+function throwOverlay(o) {
+  if (!o) return notify('Add a logo under Overlays first.');
+  overlayHits.throw(o.id, performance.now(), (o.stays ?? 2) + (o.fade ?? 0.4));
+  if (o.burns && o.images?.length) void burnPicture(o.images[0], o);
+  dirty = true;
 }
 function runCueSends(cue, index) {
   if (linked?.dark) return;
@@ -3387,10 +3560,19 @@ function cueAction(direction, fade, immediate = false) {
 function stepScene(direction, fade) {
   const auto = fade !== undefined;
   if (!auto) fade = state.fade;
-  const all = auto ? autoPool(catalog(), marks, settings.get('tempo.pool')) : catalog();
+  const all = auto ? autoScenes() : catalog();
   if (!all.length) return;
-  const at = all.findIndex((p) => p.id === state.scene);
-  const next = all[(at < 0 ? 0 : at + direction + all.length) % all.length];
+  let next = null;
+  if (auto) {
+    // The scene on air may be outside the pool: go on from its place in the library.
+    const pool = new Set(all),
+      library = catalog(),
+      at = library.findIndex((p) => p.id === state.scene);
+    next = [...library.slice(at + 1), ...library.slice(0, at + 1)].find((p) => pool.has(p));
+  } else {
+    const at = all.findIndex((p) => p.id === state.scene);
+    next = all[(at < 0 ? 0 : at + direction + all.length) % all.length];
+  }
   selectScene(next, DEFAULTS, fade);
   stopSequence();
 }
@@ -3710,6 +3892,8 @@ function applyShow(show) {
     sequencer: show.sequencer || validateSequencer(null),
     moves: show.moves || [],
     overlays: show.overlays || [],
+    vote: show.vote || validateVote(null),
+    phoneLights: show.phoneLights || validatePhoneLights(null),
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
     play: show.play || validatePlay(null),
@@ -3732,6 +3916,8 @@ function applyShow(show) {
   controlMoves.halt();
   movesUi?.render();
   overlaysUi?.render();
+  guestsUi?.renderVote();
+  guestsUi?.renderLights();
   syncOutputLists();
   livePaint.clear();
   livePaintUi?.sync();
@@ -3796,6 +3982,8 @@ const SHARED_PARTS = {
   sequencer: () => seqUi?.render(),
   moves: () => movesUi?.render(),
   overlays: () => overlaysUi?.render(),
+  vote: () => guestsUi?.renderVote(),
+  phoneLights: () => guestsUi?.renderLights(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
   play: () => (play.load(), playUi?.sync()),
@@ -4450,7 +4638,7 @@ function bind() {
       // A later source choice supersedes this file; only announce the track still selected.
       if (await signal.useTrack(f)) {
         notify('Playing ' + f.name + '.');
-        trackOfFile(f).then((track) => signal.mode === 'track' && nowPlayingUi?.announce(track));
+        Promise.all([trackOfFile(f), coverOfFile(f)]).then(([track, cover]) => signal.mode === 'track' && nowPlayingUi?.announce({ ...track, cover }));
       }
     } catch (e) {
       notify('Audio file: ' + e.message);
@@ -4506,6 +4694,8 @@ function bind() {
       remote?.dispose();
       workshop?.dispose();
       recording?.dispose();
+      replay?.dispose();
+      obs.close();
       streamOut?.dispose();
       presetBrowser?.dispose();
       midi?.dispose();
@@ -4611,6 +4801,7 @@ const sideParts = [
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
   ['Recording', () => recording?.render()],
+  ['The last seconds', () => replay?.render()],
   ['Live streaming', (stamp) => streamOut?.frame(stamp)],
   ['Video sharing', (stamp) => videoShare?.frame(stamp)],
   // A backup in waiting leaves the lights to the lead.
@@ -4679,6 +4870,7 @@ function animate(stamp) {
     soundSender?.tick(a, stamp);
     controlMoves.tick();
     runAudioTriggers(a, stamp);
+    phoneLights.tick(performance.now());
     runLiveData(a, stamp);
     perf.hear(a);
     textUi?.tick();
@@ -4816,6 +5008,13 @@ async function start() {
         previousCue: () => jump(-1),
         onActivity: () => noteActivity(),
         onMessage(bytes) {
+          playPieces(bytes);
+          if (notesPlayed.hear(bytes, performance.now()) && state.overlays.some((o) => o.on && o.kind === 'notes')) dirty = true;
+          const press = showsKeys() && midiPress(bytes);
+          if (press) {
+            presses.add(press[0], performance.now(), press[1]);
+            dirty = true;
+          }
           controlMoves.hear({ type: 'midi', bytes: [...bytes].slice(0, 3) });
           account?.live.heardMidi(bytes);
         },
@@ -5006,6 +5205,7 @@ async function start() {
     act: (action) => runShowAction(action, 'Now playing'),
     onTrack: (track) => textUi?.newTrack(track),
     onPlayer: (reading) => textUi?.playerRead(reading),
+    onCover: (source) => coverArt.show(source),
     notify,
   });
   surfaceUi = mountControlSurface({
@@ -5034,6 +5234,12 @@ async function start() {
     },
     loopSeconds: (bars) => sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4),
     player: clipPlayer,
+    bpm: () => settings.get('tempo.bpm'),
+    async blobOf(asset) {
+      const source = await prepareClip(asset);
+      if (!source?.blob) throw new Error('The clip is not on this computer.');
+      return source.blob;
+    },
     getGrid: () => state.clipGrid,
     change(grid, options) {
       state.clipGrid = grid;
@@ -5110,6 +5316,40 @@ async function start() {
       size: settings.get('capture.recordSize'),
     }),
   });
+  const replaySeconds = () => Number(settings.get('capture.replaySeconds'));
+  replay = createReplay({
+    getCanvas: () => preview,
+    input: signal,
+    notify,
+    getOptions: () => ({
+      seconds: replaySeconds(),
+      sound: settings.get('capture.replaySound'),
+      fps: Number(settings.get('capture.recordFps')),
+      bitrate: Number(settings.get('capture.recordBitrate')) * 1e6,
+      size: settings.get('capture.recordSize'),
+    }),
+  });
+  saveReplay = async (toClip) => {
+    if (!replaySeconds()) {
+      settings.set('capture.replaySeconds', '30');
+      return notify('From now on the last 30 seconds are kept. Press again to save them.');
+    }
+    const blob = replay.save(replaySeconds());
+    if (!blob) return notify('Nothing is kept yet. Wait a few seconds while the picture runs.');
+    const name = captureName() + ' - last seconds.webm';
+    if (!toClip) return download(blob, name);
+    const at = await clipUi.place(new File([blob], name, { type: 'video/webm' }));
+    if (at) notify('The last seconds are in layer ' + (at[0] + 1) + ', slot ' + (at[1] + 1) + '.');
+  };
+  const nameReplay = () => {
+    const s = replaySeconds();
+    $('replay-save').textContent = s ? 'Save the last ' + (s < 120 ? s + ' s' : s / 60 + ' min') : 'Keep the last 30 s';
+    $('replay-clip').hidden = !s;
+  };
+  $('replay-save').onclick = () => saveReplay(false);
+  $('replay-clip').onclick = () => saveReplay(true);
+  settings.subscribe((keys) => keys.includes('capture.replaySeconds') && nameReplay());
+  nameReplay();
   perf = createPerformance({
     settings,
     getData: () => (state.dataSources.length ? liveData.units() : null),
@@ -5170,9 +5410,16 @@ async function start() {
     extraHandlers: {
       ...perf.handlers,
       nextLayer: () => clipUi?.chooseLayer(1),
+      replay: () => saveReplay(false),
+      replayClip: () => saveReplay(true),
       textNext: () => textUi?.next(),
       textPrev: () => textUi?.prev(),
       textClear: () => textUi?.clear(),
+      logoHit: () => {
+        const thrown = thrownBy(state.overlays);
+        if (thrown.length) thrown.forEach(throwOverlay);
+        else throwOverlay(null);
+      },
       fxReset: () => {
         for (const [k, v] of Object.entries({ 'fx.mirror': 'off', 'fx.kaleido': 0, 'fx.split': 0, 'fx.splitAudio': 0, 'fx.pixel': 1, 'fx.trails': 0, 'fx.zoom': 1, 'fx.crt': 0, 'fx.vhs': 0, 'fx.scope': 'off', 'fx.slice': 0, 'fx.blocks': 0, 'fx.glitchHit': 0, 'fx.theme': 'off', 'fx.dome': 'off' }))
           settings.set(k, v);
@@ -5210,7 +5457,7 @@ async function start() {
       },
       stepScene,
       randomScene(fade = state.fade) {
-        const all = autoPool(catalog(), marks, settings.get('tempo.pool')).filter((p) => p.id !== state.scene);
+        const all = autoScenes().filter((p) => p.id !== state.scene);
         if (!all.length) return;
         selectScene(all[Math.floor(Math.random() * all.length)], DEFAULTS, fade);
         stopSequence();
@@ -5219,6 +5466,13 @@ async function start() {
       record: () => $('record-program').click(),
     },
   });
+  // Keys pressed in the studio, for the overlay that shows them. What is typed into a
+  // field is nobody's business, so it is left out.
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || typingTarget(e.target) || /^(Control|Shift|Alt|Meta)/.test(e.code) || !showsKeys()) return;
+    presses.add([e.ctrlKey && 'Ctrl', e.metaKey && '⌘', e.altKey && 'Alt', keyLabel(e.shiftKey ? 'Shift+' + e.code : e.code)].filter(Boolean).join(' '), performance.now());
+    dirty = true;
+  }, true);
   const paintOverlays = createOverlayPainter({ onImage: () => (dirty = true) });
   masterFx = createMasterFx({
     program: preview,
@@ -5227,7 +5481,7 @@ async function start() {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (play.paint(ctx, w, h, now, lastAudio)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
@@ -5257,10 +5511,14 @@ async function start() {
   });
   overlaysUi = mountOverlays({
     host: $('overlays-host'),
+    hit: (id) => throwOverlay(state.overlays.find((o) => o.id === id)),
     getOverlays: () => state.overlays,
     change: setOverlays,
     notify,
-    links: () => (bridge?.status().info?.remote?.enabled ? bridge.status().info.remote.addresses.slice(0, 2) : []),
+    links() {
+      const info = bridge?.status().info;
+      return [...(info?.guests?.addresses || []), ...(info?.remote?.enabled ? info.remote.addresses : [])].slice(0, 4);
+    },
   });
   dataUi = mountLiveData({
     host: $('data-host'),
@@ -5891,9 +6149,10 @@ function mountConnections() {
     targets: PERF_TARGET,
     applyTarget: (t, value) => perf.applyTarget(t, value),
     showText: (text) => masterFx.setText(text),
-    overlay({ index, on, field, value }) {
+    overlay({ index, on, field, value, hit }) {
       if (!state.overlays[index]) return 'There is no overlay ' + (index + 1) + '.';
-      changeOverlay(index, field ? { [field]: value } : { on });
+      if (hit) throwOverlay(state.overlays[index]);
+      else changeOverlay(index, field ? { [field]: value } : { on });
       return '';
     },
     track: (track) => nowPlayingUi?.announce(track),
@@ -5953,6 +6212,9 @@ function mountConnections() {
       clipPlayer.trigger(state.clipGrid, layer, slot);
       return '';
     },
+    clipPiece(layer, slot, piece) {
+      return clipPlayer.hit(state.clipGrid, layer, slot, piece) ? '' : 'There is no piece ' + (piece + 1) + ' in layer ' + (layer + 1) + ', slot ' + (slot + 1) + '.';
+    },
     clipColumn(column) {
       if (!Number.isInteger(column) || column < 0 || column >= (state.clipGrid.layers[0]?.slots.length || 0)) return 'There is no clip column ' + (column + 1) + '.';
       return clipPlayer.triggerColumn(state.clipGrid, column) ? '' : 'Column ' + (column + 1) + ' has nothing to start.';
@@ -6001,6 +6263,7 @@ function mountConnections() {
     getState: bridgeState,
     onCommand: runBridgeCommand,
     onData: (values) => liveData.receive(values),
+    onGuests: (next) => guests.receive(next),
     watch: () => watchList(state.dataSources),
     onDesk: (msg) => deskControl?.receive(msg),
     onAsk(question) {
@@ -6012,6 +6275,7 @@ function mountConnections() {
     onTempo: receiveExternalTempo,
     onTimecode: (msg) => showClock.receive(clockFromArtnet(msg)),
   });
+  mountAudience();
   // Clips that were being made before the page was reloaded.
   const stopWaiting = bridge.subscribe(({ available }) => {
     if (!available) return;
@@ -6183,6 +6447,14 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountDevices(devicesPanel.content, { bridge, notify });
+  const obsPanel = addSettingsPanel(host, {
+    id: 'obs-control',
+    title: 'OBS scenes and recording',
+    description: 'What OBS is doing. Press a scene to switch to it.',
+    before: 'mqtt',
+  });
+  obsUi = mountObs(obsPanel.content, { obs, notify });
+  if (settings.get('obs.host')) obs.connect();
   const depthPanel = addSettingsPanel(host, {
     id: 'depth-sensors',
     title: 'Depth sensors',

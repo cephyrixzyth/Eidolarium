@@ -32,7 +32,7 @@ const options = (list) => list.map(([v, label]) => new Option(label, v));
 // getShow()/change(next) read and save the show's settings; cueNames() lists
 // the cues; showText(text) drives the overlay and shownText() reads it back;
 // act(action) runs a cue or clip.
-export function mountNowPlaying({ host, getShow, change, cueNames, showText, shownText, act, notify, onTrack = () => {}, onPlayer = () => {}, fetchImpl = (...a) => fetch(...a) }) {
+export function mountNowPlaying({ host, getShow, change, cueNames, showText, shownText, act, notify, onTrack = () => {}, onPlayer = () => {}, onCover = () => {}, fetchImpl = (...a) => fetch(...a) }) {
   const watch = createTrackWatch();
   let source = { source: 'off', app: '', pattern: '{artist} - {title}' };
   try {
@@ -47,6 +47,7 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
   const armed = el('input', { type: 'checkbox', id: 'now-playing-armed' });
   const add = el('button', { type: 'button', className: 'secondary', id: 'now-playing-add', textContent: 'Add rule' });
   const track = el('p', { className: 'np-track', id: 'now-playing-track' });
+  const cover = el('div', { className: 'np-cover', id: 'now-playing-cover', hidden: true });
   const status = el('p', { className: 'notes-empty', id: 'now-playing-status' });
   status.setAttribute('role', 'status');
   const pick = el('select', { id: 'now-playing-source' }, ...options(TRACK_SOURCES));
@@ -70,7 +71,7 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
     el(
       'div',
       { className: 'np-body' },
-      track,
+      el('div', { className: 'np-now' }, cover, track),
       el('div', { className: 'np-row' }, el('label', {}, 'Read from', pick), appLabel, patternLabel),
       form,
       status,
@@ -136,8 +137,18 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
   showNow.onclick = display;
 
   // ── A new track ──
+  // A cover is the launcher's name for a picture, or the picture itself.
+  let coverOn = null;
+  function takeCover(from) {
+    from ||= null;
+    if (from === coverOn) return;
+    coverOn = from;
+    onCover(typeof from === 'string' ? '/api/now-playing/cover/' + encodeURIComponent(from) : from);
+  }
   function offer(raw, wait) {
     const next = watch.offer(raw, performance.now(), wait);
+    // Players often hand over the cover a moment after the title.
+    if (next || (raw?.cover && trackKey(cleanTrack(raw)) === trackKey(watch.track))) takeCover(raw.cover);
     if (!next) return false;
     renderTrack();
     onTrack(next);
@@ -163,7 +174,7 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
     asking = 0,
     taken = ''; // the player's last track, so it does not undo one typed or sent since
   function read(found) {
-    if (trackKey(found) !== taken && offer(found)) taken = trackKey(watch.track);
+    if (trackKey(found) !== taken ? offer(found) : found.cover && trackKey(watch.track) === taken && offer(found)) taken = trackKey(watch.track);
   }
   async function poll() {
     clearTimeout(timer);
@@ -191,7 +202,7 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
       if (found) read(found);
     } else {
       status.textContent = reading.playing ? '' : reading.title ? 'The player is paused.' : 'Nothing is playing on this computer.';
-      if (reading.playing) read(reading.artist ? cleanTrack(reading) : { ...parseTrackName(reading.title), album: reading.album });
+      if (reading.playing) read({ ...(reading.artist ? cleanTrack(reading) : { ...parseTrackName(reading.title), album: reading.album }), cover: reading.cover });
     }
     timer = setTimeout(poll, POLL_MS);
   }
@@ -251,6 +262,12 @@ export function mountNowPlaying({ host, getShow, change, cueNames, showText, sho
   poll();
   return {
     render,
+    /** The picture of the cover, shown beside the track. */
+    showCover(picture) {
+      cover.hidden = !picture;
+      cover.replaceChildren(...(picture ? [picture] : []));
+      if (picture) Object.assign(picture, { ariaLabel: 'Cover of the track', role: 'img' });
+    },
     // A track announced by OSC, REST or the audio player: taken at once.
     announce: (raw) => offer(raw, 0),
     get track() {

@@ -151,6 +151,13 @@ async function main() {
     await ready();
     await b('section').selectOption('');
     await b('bank').selectOption('');
+    // Calm presets are a third of the library, and say so.
+    await b('feel').selectOption('calm');
+    const calm = Number((await b('count').innerText()).replace(/\D/g, ''));
+    assert.ok(calm > 3500 && calm < 5500, 'calm presets: ' + calm);
+    await ready();
+    assert.match(await b('swatches').innerText(), /calm/);
+    await b('feel').selectOption('');
     await b('favorites').click();
     await ready();
     assert.equal(await b('title').innerText(), name);

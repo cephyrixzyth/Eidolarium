@@ -6,6 +6,7 @@
 // part of the show; which clips are playing is not.
 
 import { validLabelColor } from './labels.js';
+import { cleanKit, pieceOf } from './video-kit.js';
 import { activeFx, cleanClipFx, createClipFx } from './clip-fx.js';
 
 export const CLIP_LAYERS = 3; // a new grid's layers
@@ -129,6 +130,8 @@ export function cleanClipOptions(o = {}) {
   if (out.out && out.out <= out.in) out.out = 0;
   const fx = cleanClipFx(o.fx);
   if (fx.length) out.fx = fx;
+  const kit = cleanKit(o.kit);
+  if (kit) out.kit = kit;
   return out;
 }
 // Only what differs from the defaults is saved with the show.
@@ -335,6 +338,9 @@ export function loopLag(at, due, length) {
   return lag > length / 2 ? lag - length : lag;
 }
 
+// What a piece does at its end, in the words of clipStep.
+const PIECE_ENDS = { once: 'stop', held: 'stop', freeze: 'hold', loop: 'loop', on: 'stop' };
+
 // The playing side. `load(asset)` resolves to { video, ready, dispose } (see
 // media-assets.js); `delay(mode)` gives milliseconds to the next beat or bar;
 // `tempo()` gives { bpm, beats }, beats counting up from the start of the show.
@@ -367,12 +373,14 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
     if (p?.started && p.clip) stopped.set(placeKey(i, p), p.clip.video.currentTime);
   }
   // The part of the clip that plays, in seconds.
-  function span({ opts: o, clip: { video } }) {
+  function span({ opts: o, clip: { video }, piece = null }) {
+    if (piece) return { start: piece.start, end: piece.end, length: piece.end - piece.start };
     const end = Math.min(o.out || Infinity, video.duration || Infinity);
     return { start: o.in, end, length: Number.isFinite(end) ? Math.max(0, end - o.in) : 0 };
   }
   function firstPlace(i, p) {
     const { start, end, length } = span(p);
+    if (p.piece) return start;
     if (p.opts.from === 'random' && length) return start + random() * length * 0.95;
     const last = stopped.get(placeKey(i, p));
     // Tapped again to start over, or stopped at its end: from the top.
@@ -385,10 +393,11 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
       now = p.opts.beats ? tempo() : null;
     p.rate = p.opts.speed;
     if (now?.bpm > 0) {
-      const { start, length } = span(p),
+      // A piece keeps the speed of the whole clip.
+      const { start, length } = span({ ...p, piece: null }),
         beats = p.opts.beats;
       p.rate = beatRate(length, beats, now.bpm);
-      if (length && p.opts.end === 'loop' && Number.isFinite(now.beats)) {
+      if (length && !p.piece && p.opts.end === 'loop' && Number.isFinite(now.beats)) {
         const due = (((now.beats - p.beat0) / beats) % 1) * length;
         // At most a tenth faster or slower, so a correction is not seen.
         const lag = loopLag(video.currentTime - start, due, length);
@@ -422,7 +431,7 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
 
   // Starts a clip on a layer. Tapping the playing clip again stops it (Toggle)
   // or starts it over (Normal); a Piano clip stops when released (see release).
-  async function trigger(grid, layer, slot, now = performance.now(), { follows = false } = {}) {
+  async function trigger(grid, layer, slot, now = performance.now(), { follows = false, hit = null } = {}) {
     const asset = grid.layers[layer]?.slots[slot];
     if (!asset) return false;
     const opts = cleanClipOptions(asset.opts);
@@ -434,6 +443,7 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
         onChange();
         return false;
       }
+      setPiece(current, null);
       current.started = false;
       current.again = true;
       current.startAt = now + delay(opts.launch === 'grid' ? grid.launch : opts.launch);
@@ -446,9 +456,10 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
       asset,
       opts,
       clip: null,
-      startAt: now + delay(opts.launch === 'grid' ? grid.launch : opts.launch),
+      startAt: now + delay(hit ? hitLaunch(opts) : opts.launch === 'grid' ? grid.launch : opts.launch),
       started: false,
       backward: false,
+      hit,
     };
     if (current?.started) {
       letGo(layer);
@@ -467,6 +478,7 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
       await clip.ready;
       if (playing[layer] !== entry) return clip.dispose(), false;
       entry.clip = clip;
+      if (entry.hit) setPiece(entry, entry.hit);
       return true;
     } catch (e) {
       if (playing[layer] === entry) {
@@ -478,6 +490,46 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
       onError(e);
       return false;
     }
+  }
+
+  // ── Pieces of a clip on pads (video-kit.js) ──
+  // A pad answers at once, unless the clip itself waits for a beat.
+  const hitLaunch = (opts) => (opts.launch === 'grid' ? 'now' : opts.launch);
+  function setPiece(p, hit) {
+    p.piece = hit ? pieceOf(p.opts.kit, hit.index, Math.min(p.opts.out || Infinity, p.clip.video.duration || Infinity)) : null;
+    p.level = hit && p.opts.kit?.loud ? hit.loud : 1;
+    p.silent = p.backward = p.held = false;
+    p.clip.video.loop = !p.piece && p.opts.end === 'loop' && !p.opts.in && !p.opts.out;
+  }
+  /** Plays one piece of a clip that has been cut; `loud` is 0 to 1. */
+  function hit(grid, layer, slot, index, loud = 1, now = performance.now()) {
+    const asset = grid.layers[layer]?.slots[slot],
+      opts = asset && cleanClipOptions(asset.opts);
+    if (!opts?.kit || !(index in opts.kit.cuts)) return false;
+    const what = { index, loud: Math.min(1, Math.max(0.05, loud)) };
+    const p = playing[layer];
+    if (p?.slot !== slot) {
+      void trigger(grid, layer, slot, now, { hit: what });
+      return true;
+    }
+    p.hit = what;
+    if (!p.started && p.clip) setPiece(p, what);
+    if (p.started) p.next = { hit: what, at: now + delay(hitLaunch(opts)) };
+    return true;
+  }
+  /** Letting go of a pad ends a piece that plays only while it is held. */
+  function letGoOf(layer, slot, index) {
+    const p = playing[layer];
+    if (p?.slot !== slot || p.opts.kit?.play !== 'held' || p.hit?.index !== index) return;
+    p.next = null;
+    p.hit = null;
+    if (p.piece) hush(p);
+    else if (!p.started) giveUp(layer);
+  }
+  // The clip stays loaded, so the next hit comes at once.
+  function hush(p) {
+    p.silent = true;
+    p.clip?.video.pause();
   }
 
   function stop(layer) {
@@ -510,7 +562,7 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
     if (frozen === on) return;
     frozen = on;
     for (const p of [...playing, ...leaving])
-      if (p?.started) on || p.held || p.backward ? p.clip.video.pause() : p.clip.video.play().catch(() => {});
+      if (p?.started) on || p.held || p.silent || p.backward ? p.clip.video.pause() : p.clip.video.play().catch(() => {});
   }
 
   // Moves a started clip on by its trims and its end. Answers 'stop' or 'next' at the end.
@@ -520,13 +572,25 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
     const dt = (p.dt = Math.min(0.25, Math.max(0, (now - (p.last ?? now)) / 1000)));
     p.last = now;
     if (!frozen) pace(p);
-    if (video.loop || frozen) return '';
+    if (p.next && now >= p.next.at) {
+      setPiece(p, p.next.hit);
+      p.next = null;
+      if (p.piece) video.currentTime = p.piece.start;
+      if (!frozen) video.play().catch(() => {});
+    }
+    if (video.loop || frozen || p.silent) return '';
     const play = () => video.play().catch(() => {});
     // An end past the file's own would never come.
-    const { end } = span(p);
+    const { start, end } = span(p),
+      mode = p.piece ? PIECE_ENDS[p.piece.play] : o.end;
+    // On into the next pieces: from here the clip plays as it always does.
+    if (p.piece?.play === 'on' && video.currentTime >= end) {
+      p.piece = null;
+      return '';
+    }
     // Ping-pong backwards: browsers only play forwards, so step by seeking.
     if (p.backward) video.currentTime = Math.max(o.in, video.currentTime - dt * p.rate);
-    const step = clipStep(video.currentTime, { start: o.in, end, mode: o.end, backward: p.backward });
+    const step = clipStep(video.currentTime, { start, end, mode, backward: p.backward });
     p.held = step.action === 'hold';
     if (step.action === 'loop') {
       video.currentTime = step.time;
@@ -541,7 +605,8 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
       play();
     } else if (step.action === 'hold') {
       if (!video.paused) video.pause();
-    } else if (step.action === 'stop' || step.action === 'next') return step.action;
+    } else if (step.action === 'stop' && p.piece) hush(p);
+    else if (step.action === 'stop' || step.action === 'next') return step.action;
     return '';
   }
 
@@ -594,9 +659,9 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
         video = p.clip.video,
         dt = frozen ? 0 : p.dt;
       p.fxTime = (p.fxTime || 0) + dt;
-      if (black || video.readyState < 2) continue;
+      if (black || p.silent || video.readyState < 2) continue;
       if (layer.blend === FX_LAYER) continue;
-      shown[i] = { p, layer, video, o, alpha: layer.opacity * o.opacity, dt };
+      shown[i] = { p, layer, video, o, alpha: layer.opacity * o.opacity * (p.level ?? 1), dt };
     }
     // A layer of effects works with no clip on it.
     if (!black)
@@ -796,6 +861,8 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
     trigger,
     triggerColumn,
     release: release_,
+    hit,
+    letGoOf,
     stop,
     stopAll,
     draw,
@@ -812,6 +879,7 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
               waiting: !p.started,
               time: p.clip?.video.currentTime || 0,
               duration: p.clip?.video.duration || 0,
+              piece: p.piece && !p.silent ? p.piece.index : null,
             }
           : null,
       ),
@@ -828,7 +896,7 @@ export function createClipPlayer({ load, delay = () => 0, tempo = () => null, ra
           p.beat0 = (tempo()?.beats || 0) - (length ? ((p.clip.video.currentTime - start) / length) * p.opts.beats : 0);
         }
         p.clip.video.playbackRate = p.opts.speed;
-        p.clip.video.loop = p.opts.end === 'loop' && !p.opts.in && !p.opts.out;
+        p.clip.video.loop = !p.piece && p.opts.end === 'loop' && !p.opts.in && !p.opts.out;
       });
     },
     active: () => playing.some(Boolean),

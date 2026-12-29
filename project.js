@@ -1,3 +1,4 @@
+import { validatePhoneLights } from './crowd-lights.js';
 import { isFormat } from './legacy-names.js';
 import { readCueOptions, readSeconds } from './cue-timing.js';
 import { readTimelines, untangle } from './nested-timelines.js';
@@ -12,6 +13,7 @@ import { validateTriggers } from './audio-triggers.js';
 import { validateSequencer } from './sequencer.js';
 import { validateMoves } from './control-moves.js';
 import { validateOverlays } from './overlays.js';
+import { validateVote } from './guests.js';
 import { validateLivePaint } from './live-paint.js';
 import { validatePlay } from './play-model.js';
 import { validateOutputLists } from './output-lists.js';
@@ -140,6 +142,8 @@ export async function readShow(text, { reuse = () => null } = {}) {
   const sequencer = validateSequencer(data.sequencer);
   const moves = validateMoves(data.moves);
   const overlays = validateOverlays(data.overlays);
+  const vote = validateVote(data.vote);
+  const phoneLights = validatePhoneLights(data.phoneLights);
   const outputLists = validateOutputLists(data.outputLists);
   const play = { ...validatePlay(data.play), armed: false };
   const livePaint = { ...validateLivePaint(data.livePaint), armed: false };
@@ -198,6 +202,8 @@ export async function readShow(text, { reuse = () => null } = {}) {
     sequencer,
     moves,
     overlays,
+    vote,
+    phoneLights,
     outputLists,
     livePaint,
     play,

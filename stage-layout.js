@@ -28,6 +28,7 @@ export const BLOCKS = [
   ['sequencer', 'Step sequencer', '#seq-host'],
   ['moves', 'Control recorder', '#moves-host'],
   ['overlays', 'Overlays', '#overlays-host'],
+  ['guests', 'Audience', '#guests-host'],
   ['paint', 'Touch painting', '#paint-host'],
   ['ai-pictures', 'AI pictures', '#ai-pictures-host'],
   ['ai-video', 'AI video', '#ai-video-host'],
@@ -55,7 +56,7 @@ export function nextWidth(id, width = FULL_WIDTH, spec = STAGE) {
   return steps[(steps.indexOf(width) + 1) % steps.length];
 }
 // Blocks that can move into their own window (popout.js).
-export const POP_OUT = ['scene-params', 'surface', 'performance', 'play', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text'];
+export const POP_OUT = ['scene-params', 'surface', 'performance', 'play', 'clips', 'looks', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'guests', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text'];
 
 // A title-bar button that moves `el` into its own window and back.
 export function popOutButton(el, title, notify = () => {}) {
@@ -78,8 +79,8 @@ export function popOutButton(el, title, notify = () => {}) {
 export const PRESET_LAYOUTS = {
   Perform: { order: IDS, hidden: [], collapsed: [] },
   Compact: {
-    order: ['monitor', 'scene-params', 'clips', 'performance', 'play', 'library', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
-    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'scene-params', 'clips', 'performance', 'play', 'library', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'guests', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    hidden: ['surface', 'notes', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'guests', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     collapsed: ['performance', 'play'],
   },
   'Two columns': {
@@ -89,7 +90,7 @@ export const PRESET_LAYOUTS = {
     widths: Object.fromEntries(IDS.filter((id) => !['monitor', 'scene-params', 'performance', 'play', 'clips', 'library'].includes(id)).map((id) => [id, 3])),
   },
   'Clips first': {
-    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'play', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
+    order: ['monitor', 'clips', 'scene-params', 'library', 'performance', 'play', 'looks', 'surface', 'notes', 'credits', 'scopes', 'multiview', 'triggers', 'now-playing', 'sequencer', 'moves', 'overlays', 'guests', 'paint', 'ai-pictures', 'ai-video', 'data', 'scripts', 'text', 'midi', 'preflight', 'recording'],
     hidden: [],
     collapsed: [],
   },

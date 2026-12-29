@@ -390,6 +390,8 @@ class OscTempoTests(unittest.TestCase):
     def test_osc_clip_layers(self):
         self.assertEqual(osc_to_command("/eidolarium/clip/2/5", []), {"type": "clip", "layer": 1, "slot": 4})
         self.assertEqual(osc_to_command("/eidolarium/clip/2/5", [1.0]), {"type": "clip", "layer": 1, "slot": 4})
+        self.assertEqual(osc_to_command("/eidolarium/clip/2/5/piece/4", [1.0]), {"type": "clip", "layer": 1, "slot": 4, "piece": 3})
+        self.assertIsNone(osc_to_command("/eidolarium/clip/2/5/piece/0", [1.0]))
         self.assertIsNone(osc_to_command("/eidolarium/clip/2/5", [0.0]), "a button release does nothing")
         self.assertEqual(osc_to_command("/eidolarium/clip/3/stop", []), {"type": "clip", "layer": 2, "slot": None})
         self.assertEqual(osc_to_command("/eidolarium/clip/stop", []), {"type": "clip", "layer": None, "slot": None})

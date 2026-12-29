@@ -16,6 +16,7 @@ export const SEQ_DIVISIONS = [
 export const SEQ_ACTIONS = [
   ['go', 'Next cue (Go)'],
   ['clip', 'Launch a clip'],
+  ['piece', 'Play a piece of a clip'],
   ['stop-clips', 'Stop all clips'],
 ];
 const ok = (list, v) => list.some(([x]) => x === v);
@@ -48,6 +49,7 @@ export function validateSequencer(data) {
       out.action = ok(SEQ_ACTIONS, t.action) ? t.action : d.action;
       out.layer = Math.round(num(t.layer, 0, 31, 0));
       out.slot = Math.round(num(t.slot, 0, 31, 0));
+      if (out.action === 'piece') out.piece = Math.round(num(t.piece, 0, 63, 0));
     } else {
       out.target = TARGET.has(t.target) ? t.target : d.target;
       out.depth = Math.round(num(t.depth, 0, 1, d.depth) * 100) / 100;
@@ -196,13 +198,14 @@ export function mountSequencer({ host, getSequencer, change, beats }) {
       glide.onchange = () => save((x) => (x.tracks[i].glide = glide.checked));
       glideLabel.append(glide, ' Glide');
       head.append(depth, glideLabel);
-    } else if (track.action === 'clip') {
+    } else if (track.action === 'clip' || track.action === 'piece') {
       for (const [key, label] of [
         ['layer', 'layer'],
         ['slot', 'slot'],
+        ...(track.action === 'piece' ? [['piece', 'piece']] : []),
       ]) {
         const n = el('input');
-        Object.assign(n, { type: 'number', min: 1, max: 32, step: 1, value: track[key] + 1 });
+        Object.assign(n, { type: 'number', min: 1, max: key === 'piece' ? 64 : 32, step: 1, value: (track[key] ?? 0) + 1 });
         n.className = 'trigger-slot';
         n.title = label;
         n.setAttribute('aria-label', 'Track ' + (i + 1) + ' ' + label);

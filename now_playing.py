@@ -7,7 +7,14 @@ playerctl; on macOS the Music and Spotify apps. Nothing is sent anywhere.
 
 A reader starts when the studio asks and stops by itself a few seconds after
 the studio stops asking.
+
+Cover art comes from the same place. Only Spotify on Linux and macOS names its
+covers by web address; those are fetched from Spotify's picture server, as the
+player itself does.
 """
+import base64
+import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -15,11 +22,15 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 
 IDLE_SECONDS = 10.0
 POLL_SECONDS = 1.5
 FIELDS = ("title", "artist", "album", "app")
 MAX_TEXT = 300
+MAX_COVER = 4 << 20
+COVER_HOST = "i.scdn.co"
+PICTURES = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"), (b"GIF8", "image/gif"), (b"BM", "image/bmp"))
 
 # Windows PowerShell 5.1, part of Windows, can call the media controls without
 # any extra module. It prints one JSON line per poll. The app name arrives in
@@ -37,6 +48,7 @@ if (-not $app) {
     $managerType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
     $mediaType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
     $manager = Await ($managerType::RequestAsync()) $managerType
+    $pictureType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
   } catch { Say @{ error = 'The Windows media controls did not answer: ' + $_.Exception.Message }; exit }
 }
 while ($true) {
@@ -53,6 +65,24 @@ while ($true) {
         $length = ($t.EndTime - $t.StartTime).TotalSeconds
         # Players report their place now and then; it has moved on since.
         $at = if ($length -gt 0) { ($t.Position - $t.StartTime).TotalSeconds + $(if ($on) { ([DateTimeOffset]::Now - $t.LastUpdatedTime).TotalSeconds } else { 0 }) } else { $null }
+        # Browsers and some players hand over the cover a moment after the title.
+        $song = $m.Title + "`n" + $m.Artist
+        if ($song -ne $coverOf) { $coverOf = $song; $coverTries = 0 }
+        if ($coverTries -lt 6) {
+          $coverTries++
+          try {
+            if ($m.Thumbnail) {
+              $picture = Await ($m.Thumbnail.OpenReadAsync()) $pictureType
+              if ($picture.Size -gt 0 -and $picture.Size -le 4194304) {
+                $from = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($picture)
+                $to = New-Object System.IO.MemoryStream
+                $from.CopyTo($to)
+                Say @{ cover = [Convert]::ToBase64String($to.ToArray()); coverTitle = $m.Title }
+              }
+              $picture.Dispose()
+            }
+          } catch { }
+        }
         Say @{ position = $at; duration = $length; title = $m.Title; artist = $m.Artist; album = $m.AlbumTitle; app = $s.SourceAppUserModelId; playing = $on }
       } else { Say @{ playing = $false } }
     }
@@ -62,11 +92,21 @@ while ($true) {
 """
 
 MAC_SCRIPT = """
+on coverOf(appName)
+  try
+    if appName is "Spotify" then
+      using terms from application "Spotify"
+        tell application appName to return artwork url of current track
+      end using terms from
+    end if
+  end try
+  return ""
+end coverOf
 on ask(appName)
   if application appName is running then
     using terms from application "Music"
       tell application appName
-        if player state is playing then return (name of current track) & linefeed & (artist of current track) & linefeed & (album of current track) & linefeed & appName & linefeed & (player position as text) & linefeed & (duration of current track as text)
+        if player state is playing then return (name of current track) & linefeed & (artist of current track) & linefeed & (album of current track) & linefeed & appName & linefeed & (player position as text) & linefeed & (duration of current track as text) & linefeed & my coverOf(appName)
       end tell
     end using terms from
   end if
@@ -96,6 +136,52 @@ def clean(raw):
     return out
 
 
+class Covers:
+    """The last few cover pictures, named by what is in them. Shared by every
+    place a cover can come from: the media player and Pioneer players."""
+
+    def __init__(self, keep=8):
+        self.keep = keep
+        self.lock = threading.Lock()
+        self.pictures = {}
+
+    def put(self, data):
+        """The picture's name, or "" when it is not a picture."""
+        kind = next((kind for start, kind in PICTURES if data.startswith(start)), "")
+        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            kind = "image/webp"
+        if not kind or len(data) > MAX_COVER:
+            return ""
+        name = hashlib.sha256(data).hexdigest()[:16]
+        with self.lock:
+            self.pictures.pop(name, None)
+            self.pictures[name] = (kind, data)
+            while len(self.pictures) > self.keep:
+                del self.pictures[next(iter(self.pictures))]
+        return name
+
+    def get(self, name):
+        with self.lock:
+            return self.pictures.get(name)
+
+
+def fetch_cover(address):
+    """The picture at a player's cover address, or b"": a file on this computer, or Spotify's own server."""
+    parts = urllib.parse.urlsplit(address)
+    if parts.scheme == "file" and parts.netloc in ("", "localhost"):
+        with open(urllib.parse.unquote(parts.path), "rb") as f:
+            return f.read(MAX_COVER + 1)
+    if parts.scheme in ("http", "https") and parts.netloc == COVER_HOST and parts.path.startswith("/image/"):
+        c = http.client.HTTPSConnection(COVER_HOST, timeout=5)
+        try:
+            c.request("GET", parts.path)
+            answer = c.getresponse()
+            return answer.read(MAX_COVER + 1) if answer.status == 200 else b""
+        finally:
+            c.close()
+    return b""
+
+
 def number(text, scale=1.0):
     """Seconds from a player's text (macOS may write a decimal comma), or None."""
     try:
@@ -107,13 +193,13 @@ def number(text, scale=1.0):
 def read_playerctl(run=subprocess.run):
     """The first MPRIS player that is playing, or else one that is paused."""
     command = ["playerctl", "--all-players", "metadata", "--format",
-               "{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{playerName}}\t{{position}}\t{{mpris:length}}"]
+               "{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{playerName}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}"]
     done = run(command, capture_output=True, text=True, timeout=5)
     best = {"playing": False}
     for line in done.stdout.splitlines():
-        parts = (line.split("\t") + [""] * 7)[:7]
+        parts = (line.split("\t") + [""] * 8)[:8]
         item = {"playing": parts[0] == "Playing", "title": parts[1], "artist": parts[2], "album": parts[3], "app": parts[4],
-                "position": number(parts[5], 1e-6), "duration": number(parts[6], 1e-6)}
+                "position": number(parts[5], 1e-6), "duration": number(parts[6], 1e-6), "coverUrl": parts[7].strip()}
         if item["playing"]:
             return item
         if item["title"] and "title" not in best:
@@ -125,17 +211,17 @@ def read_mac(run=subprocess.run):
     done = run(["osascript", "-e", MAC_SCRIPT], capture_output=True, text=True, timeout=5)
     if done.returncode:
         return {"error": "macOS did not allow reading the player: " + done.stderr.strip()}
-    parts = (done.stdout.rstrip("\n").split("\n") + [""] * 6)[:6]
+    parts = (done.stdout.rstrip("\n").split("\n") + [""] * 7)[:7]
     # Music gives the length in seconds, Spotify in milliseconds.
     return {"playing": bool(parts[0]), "title": parts[0], "artist": parts[1], "album": parts[2], "app": parts[3],
-            "position": number(parts[4]), "duration": number(parts[5], 0.001 if parts[3] == "Spotify" else 1.0)}
+            "position": number(parts[4]), "duration": number(parts[5], 0.001 if parts[3] == "Spotify" else 1.0), "coverUrl": parts[6].strip()}
 
 
 class NowPlaying:
     """The newest reading, kept fresh while somebody asks for it."""
 
     def __init__(self, platform=sys.platform, which=shutil.which, popen=subprocess.Popen,
-                 reader=None, idle=IDLE_SECONDS, poll=POLL_SECONDS):
+                 reader=None, idle=IDLE_SECONDS, poll=POLL_SECONDS, covers=None, fetch=fetch_cover):
         self.platform = platform
         self.which = which
         self.popen = popen
@@ -149,6 +235,10 @@ class NowPlaying:
         self.read_at = 0.0
         self.process = None
         self.closed = False
+        self.covers = covers or Covers()
+        self.fetch = fetch
+        self.cover_from = ("", "")  # A cover's address and its name in covers.
+        self.cover_for = ("", "")   # A title and the name of its cover, from Windows.
 
     def unsupported(self, app):
         if self.reader:
@@ -187,10 +277,34 @@ class NowPlaying:
     def wanted(self, app):
         return not self.closed and self.key == app and time.monotonic() - self.asked < self.idle
 
+    def take_cover(self, raw):
+        """The name of the cover that belongs to a reading, or ""."""
+        address = raw.get("coverUrl")
+        if isinstance(address, str) and address:
+            if address != self.cover_from[0]:
+                try:
+                    name = self.covers.put(self.fetch(address))
+                except (OSError, ValueError, http.client.HTTPException):
+                    name = ""
+                self.cover_from = (address, name)
+            return self.cover_from[1]
+        title = raw.get("title")
+        return self.cover_for[1] if title and title == self.cover_for[0] else ""
+
     def set(self, app, raw):
+        if isinstance(raw, dict) and isinstance(raw.get("cover"), str):
+            # Windows sends the picture on a line of its own, just before the title.
+            try:
+                self.cover_for = (raw.get("coverTitle"), self.covers.put(base64.b64decode(raw["cover"], validate=True)))
+            except ValueError:
+                pass
+            return
+        cover = self.take_cover(raw) if isinstance(raw, dict) else ""
         with self.lock:
             if self.key == app:
                 self.latest = clean(raw)
+                if cover:
+                    self.latest["cover"] = cover
                 self.read_at = time.monotonic()
 
     def follow(self, app):
