@@ -154,6 +154,9 @@ import { cleanKit, noteToPiece } from './video-kit.js';
 import { createPhoneLights, phoneOrder, usesPhoneLights, validatePhoneLights } from './crowd-lights.js';
 import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
 import { mountLivePaint } from './live-paint-ui.js';
+import { createPlay } from './play.js';
+import { usesPlay, validatePlay } from './play-model.js';
+import { mountPlay } from './play-ui.js';
 import { createOutputLists, mountOutputLists, validateOutputLists } from './output-lists.js';
 import { createActionLog } from './action-log.js';
 import { mountActionLog } from './action-log-ui.js';
@@ -261,6 +264,7 @@ const state = {
   phoneLights: validatePhoneLights(null),
   outputLists: [],
   livePaint: validateLivePaint(null),
+  play: validatePlay(null),
   mediaCredits: [],
   aiPictures: validateAiPictures(null),
   dataSources: [],
@@ -430,6 +434,25 @@ function clearPaint() {
   livePaint.clear();
   dirty = true;
 }
+// ── Play by hand (play.js) ──
+let playUi = null;
+const play = createPlay({
+  get: () => state.play,
+  change(values) {
+    state.play = validatePlay({ ...state.play, ...values });
+    // Switching it on is not a change to the show.
+    if (Object.keys(values).some((k) => k !== 'armed')) changed();
+    playUi?.sync();
+  },
+  settings: () => settings.values(),
+  live: () => (perf ? perf.values() : settings.values()),
+  targets: PERF_TARGET,
+  invalidate() {
+    dirty = true;
+  },
+  onChange: () => playUi?.syncLoops(),
+  onError: (e) => notify('Playing by hand stopped. ' + e.message),
+});
 // ── AI pictures ──
 const aiSpend = createSpend();
 let aiPicturesUi = null,
@@ -673,6 +696,8 @@ function controlMods(now) {
   const { mods, fire } = seqClock(state.sequencer, beats);
   runAnimations(now, beats, mods);
   runLanes(mods);
+  for (const [id, offset] of play.mods(now)) mods.set(id, (mods.get(id) || 0) + offset);
+  if (state.play.armed) perf?.sense(play.voices.values);
   for (const t of fire) runShowAction(t, 'Step sequencer');
   seqUi?.paint(now);
   return mods;
@@ -1164,6 +1189,7 @@ function showObject() {
     sequencer: { tracks: state.sequencer.tracks },
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
+    ...(usesPlay(state.play) && { play: { ...state.play, armed: undefined } }),
     ...(usesVote(state.vote) && { vote: state.vote }),
     ...(usesPhoneLights(state.phoneLights) && { phoneLights: state.phoneLights }),
     ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
@@ -3870,6 +3896,7 @@ function applyShow(show) {
     phoneLights: show.phoneLights || validatePhoneLights(null),
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
+    play: show.play || validatePlay(null),
     mediaCredits: show.mediaCredits || [],
     aiPictures: show.aiPictures || validateAiPictures(null),
     dataSources: show.dataSources || [],
@@ -3894,6 +3921,9 @@ function applyShow(show) {
   syncOutputLists();
   livePaint.clear();
   livePaintUi?.sync();
+  play.clear();
+  play.load();
+  playUi?.sync();
   creditsUi?.render();
   aiPictures.armed = false;
   aiPictures.clear();
@@ -3956,6 +3986,7 @@ const SHARED_PARTS = {
   phoneLights: () => guestsUi?.renderLights(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
+  play: () => (play.load(), playUi?.sync()),
   mediaCredits: () => creditsUi?.render(),
   aiPictures: () => aiPicturesUi?.render(),
   dataSources: () => (followSources(), dataUi?.render()),
@@ -4765,6 +4796,7 @@ const sideParts = [
     }
     owed = 0;
   }],
+  ['The playing pad', () => state.play.armed && playUi?.frame()],
   ['The paint pad', () => state.livePaint.armed && livePaintUi?.frame()],
   ['Projection outputs', () => projection.renderFrame()],
   ['Network outputs', () => remote?.renderFrame()],
@@ -5329,6 +5361,8 @@ async function start() {
     },
     claim: claimControl,
     chosenLayer: () => clipUi?.chosenLayer() || 0,
+    struck: () => play.voices.notes,
+    playMidi: (data) => play.midi(data),
     program: preview,
     badgeHost: $('monitor-screen'),
     flashScans,
@@ -5445,12 +5479,27 @@ async function start() {
     values: () => (perf ? perf.values() : settings.values()),
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
+      if (play.paint(ctx, w, h, now, lastAudio)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
       if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
     },
+  });
+  playUi = mountPlay({
+    host: $('play-host'),
+    play,
+    get: () => state.play,
+    change(values) {
+      state.play = validatePlay({ ...state.play, ...values });
+      changed();
+    },
+    settings,
+    targets: [...PERF_TARGET.values()].filter((t) => !/^(play|perf|audio)\./.test(t.id)).map((t) => [t.id, t.label]),
+    getFrame: () => preview,
+    notify,
+    connectMidi: () => perf?.connectMidi(),
   });
   livePaintUi = mountLivePaint({
     host: $('paint-host'),
@@ -5826,6 +5875,7 @@ function bridgeState() {
     track: nowPlayingUi?.track || null,
     surfaces: state.surfaces.pages.length ? state.surfaces : null,
     paint: { on: state.livePaint.armed, colours: state.livePaint.colours },
+    play: { on: state.play.armed, instruments: playUi?.names() || [], instrument: playUi?.chosen() ?? -1, recording: play.loops.recording, loops: play.loops.list.length, held: play.voices.sustained },
     controls: Object.fromEntries([...PERF_TARGET.values()].map((t) => [t.id, level4((studioControl(t.id).value - t.min) / (t.max - t.min))])),
     colors: Object.fromEntries(Object.entries(SURFACE_COLORS).map(([k, key]) => [k, v[key]])),
     params: sceneParamList().slice(0, PARAMS_SENT).map((p) => {
@@ -6112,6 +6162,17 @@ function mountConnections() {
     },
     beat: markBeat,
     sensor: (values) => perf?.sense?.(values),
+    play(cmd) {
+      if (typeof cmd.on === 'boolean') play.arm(cmd.on);
+      if (cmd.clear) play.clear();
+      if (Number.isInteger(cmd.instrument) && !playUi?.choose(cmd.instrument)) return 'There is no instrument ' + (cmd.instrument + 1) + '.';
+      if (!cmd.points && typeof cmd.record !== 'boolean' && typeof cmd.hold !== 'boolean') return '';
+      if (!state.play.armed) return 'Play by hand is off in the studio.';
+      if (typeof cmd.hold === 'boolean') play.sustain(cmd.hold);
+      if (typeof cmd.record === 'boolean' && cmd.record !== play.loops.recording && !play.record()) return 'There is no room for another loop.';
+      if (cmd.points) play.points(cmd.points);
+      return '';
+    },
     paint(cmd) {
       if (typeof cmd.on === 'boolean') changePaint({ armed: cmd.on });
       if (cmd.clear) clearPaint();

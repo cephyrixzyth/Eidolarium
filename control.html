@@ -126,11 +126,30 @@
         <p id="camera-status" class="muted small" role="status"></p>
       </section>
 
+      <section aria-labelledby="play-h">
+        <h2 id="play-h">Play by hand</h2>
+        <p class="muted small">Touch, drag, hold and let go: the picture answers your fingers, not the beat. Best on a tablet.</p>
+        <label class="check"><input id="play-on" type="checkbox" /> Playing on in the studio</label>
+        <div id="play-box" class="pad-box" hidden>
+          <div id="play-pad" class="paint-pad" role="img" aria-label="Pad to play on"><canvas id="play-view"></canvas><canvas id="play-touches"></canvas></div>
+          <div class="pad-controls">
+            <div class="paint-tools">
+              <select id="play-instrument" aria-label="Instrument"></select>
+              <button id="play-record" type="button" aria-pressed="false">Record a loop</button>
+              <button id="play-hold" type="button" aria-pressed="false">Hold</button>
+              <button id="play-clear" type="button">Clear</button>
+              <button id="play-large" type="button" aria-pressed="false">Large pad</button>
+            </div>
+            <div id="play-sliders" class="play-sliders"></div>
+          </div>
+        </div>
+      </section>
+
       <section aria-labelledby="paint-h">
         <h2 id="paint-h">Paint</h2>
         <p class="muted small">Paint over the program with your fingers or a pen. Best on a tablet.</p>
         <label class="check"><input id="paint-on" type="checkbox" /> Painting on in the studio</label>
-        <div id="paint-box" hidden>
+        <div id="paint-box" class="pad-box" hidden>
           <div id="paint-pad" class="paint-pad" role="img" aria-label="Paint pad"><canvas id="paint-view"></canvas><canvas id="paint-trace"></canvas></div>
           <div class="paint-tools"><div id="paint-colours" class="paint-colours" role="group" aria-label="Colours"></div>
             <button id="paint-large" type="button" aria-pressed="false">Large pad</button>

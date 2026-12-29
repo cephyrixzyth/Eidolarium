@@ -34,6 +34,8 @@ export function controlKey(idOrTarget) {
   if (m) return 'macro.' + m[1];
   m = /^param-([a-z]+)$/i.exec(id);
   if (m) return 'control.' + m[1];
+  m = /^play-([a-z]+)$/i.exec(id);
+  if (m) return 'play.' + m[1];
   m = /^setting-([a-z0-9]+)-(.+)$/i.exec(id);
   if (m) return m[1] + '.' + m[2];
   if (id === 'xfade' || id === 'perf-xfade' || id === 'crossfader') return 'perf.crossfader';
