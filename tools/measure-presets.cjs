@@ -1,197 +1,146 @@
-// Measures every preset once, for sorting by feel: how bright, how colourful, how
-// detailed and how fast it is, how much it answers to the music and how much it flickers. Writes
-// preset-feel.js, a digit from 0 to 9 for each measure, by rank among all presets.
-//   node tools/measure-presets.cjs [collection ...]
-// Needs Playwright and Chrome or Chromium, but no running studio. It keeps what it
-// measured in EIDOLARIUM_FEEL (default: a file in the temporary folder), so a stopped
-// run goes on where it was, and only new or named collections are drawn again.
+// Times presets and clip effects on this computer's graphics card: how long the
+// first picture takes (compiling) and how long each picture takes after that.
+// Start `python3 launch.py --no-browser` first, then for example
+//   node tools/measure-presets.cjs hyperspace deep-zooms effects:melt,brush
+// With no names it measures the seven Trips collections and the Trip effects.
+// Every collection gets a browser with an empty profile, because a stored shader
+// hides slow compiling. EIDOLARIUM_GPU=0 draws in software (no Chrome needed),
+// EIDOLARIUM_SHEET=folder also saves one picture of every form, and
+// EIDOLARIUM_SIZE=3840x2160 changes the size (default 1920x1080).
+const fs = require('node:fs');
+const path = require('node:path');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
-const fs = require('node:fs/promises'),
-  os = require('node:os'),
-  path = require('node:path');
-const root = path.join(__dirname, '..');
-const origin = 'http://localhost/';
-const store = process.env.EIDOLARIUM_FEEL || path.join(os.tmpdir(), 'eidolarium-preset-feel.json');
-const workers = Number(process.env.EIDOLARIUM_WORKERS || 3);
-const software = process.env.EIDOLARIUM_GPU === 'off';
-const PART = 16;
-const kinds = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
+const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
+const software = process.env.EIDOLARIUM_GPU === '0';
+const sheets = process.env.EIDOLARIUM_SHEET;
+const size = (process.env.EIDOLARIUM_SIZE || '1920x1080').split('x').map(Number);
+const frames = Number(process.env.EIDOLARIUM_FRAMES) || (software ? 3 : 90);
+const named = process.argv.slice(2);
+const jobs = named.length
+  ? named
+  : ['endless-scrolls', 'deep-zooms', 'liquid-light', 'melting-posters', 'inner-geometry', 'hyperspace', 'living-canvas', 'effects:breathe,flow,melt,bloomfold,brush,colourcycle,journey'];
 
-async function serve(route) {
-  const file = path.resolve(root, '.' + decodeURIComponent(new URL(route.request().url()).pathname));
-  const body = file.startsWith(root + path.sep) && (await fs.readFile(file).catch(() => null));
-  if (!body) return route.fulfill({ status: 404, body: '' });
-  return route.fulfill({ body, contentType: kinds[path.extname(file)] || 'application/octet-stream' });
-}
-
-// Runs in the page: [bright, colour, detail, motion, reaction, flicker] for each look of a part.
-async function measure({ slug, first, part }) {
-  const { BANKS } = await import('./preset-catalog.js'),
-    { bankSize, buildPresetModel } = await import('./preset-recipe.js'),
-    { createArtworkPlayer, prepareArtwork } = await import('./artwork.js'),
-    { DEFAULTS } = await import('./project.js');
-  const bank = BANKS.find((b) => b.slug === slug),
-    last = Math.min(bankSize(bank), first + part);
-  if (bank.engines.includes('milk')) await (await import('./milk-lab.js')).prepareFactoryDecks();
-  const W = 48,
-    H = 27;
-  const probe = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { alpha: false, willReadFrequently: true });
-  probe.imageSmoothingQuality = 'high';
-  const sound = (k) => ({
-    bass: 0.1 + 0.7 * k, mid: 0.1 + 0.45 * k, treble: 0.08 + 0.35 * k, level: 0.1 + 0.65 * k, sampleRate: 44100,
-    spectrum: Uint8Array.from({ length: 512 }, (_, i) => Math.round((18 + 200 * Math.exp(-i / 270) * (0.56 + 0.44 * Math.cos(i * 0.047) ** 2)) * (0.15 + 0.85 * k))),
-    waveform: Uint8Array.from({ length: 1024 }, (_, i) => Math.round(128 + (70 * Math.sin(i * 0.047) + 20 * Math.cos(i * 0.223)) * k)),
-  });
-  const soft = sound(0.35),
-    loud = sound(1);
-  const out = [],
-    cache = new Map();
-  let player,
-    canvas = null;
-  const see = () => {
-    probe.drawImage(canvas, 0, 0, W, H);
-    return probe.getImageData(0, 0, W, H).data;
+// Runs in the page. Reading one pixel back waits until the card has finished; it
+// goes through a second canvas so the drawing canvas stays on the card.
+async function measure({ job, size, frames, sheet }) {
+  const [W, H] = size;
+  const tiny = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const finish = (canvas) => {
+    tiny.drawImage(canvas, 0, 0, 1, 1);
+    tiny.getImageData(0, 0, 1, 1);
   };
-  const mean = (a) => {
-    let sum = 0;
-    for (let i = 0; i < a.length; i += 4) sum += 0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2];
-    return sum / (W * H);
-  };
-  const apart = (a, b) => {
-    let d = 0;
-    for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
-    return d / (W * H * 3);
-  };
-  try {
-    for (let i = first; i < last; i++) {
-      try {
-        const model = await buildPresetModel(bank, i);
-        model.layers.forEach((l, n) => {
-          if (l.engine === 'shader' || l.engine === 'field') l.id = 'layer-feel-' + n;
-        });
-        const descriptor = await prepareArtwork(model, cache);
-        if (player) player.update(descriptor);
-        else {
-          canvas = Object.assign(document.createElement('canvas'), { width: 192, height: 108 });
-          player = createArtworkPlayer(canvas, descriptor);
-        }
-        const settles = model.layers.some((l) => ['milk', 'reaction', 'particles'].includes(l.engine) || (l.engine === 'shader' && l.settings.source.includes('"PERSISTENT": true')));
-        const start = 2,
-          steps = settles ? 12 : 1;
-        for (let n = 0; n < steps; n++) player.renderAt(start - (steps - 1 - n) / 15, DEFAULTS, soft);
-        // Movement: the picture now against a fifth and two fifths of a second later, in steady sound.
-        const a = see();
-        player.renderAt(start + 0.2, DEFAULTS, soft);
-        const b = see();
-        // Flicker: how far the brightness of the whole picture jumps between frames.
-        let c = b,
-          flicker = 0;
-        for (let n = 1; n <= 3; n++) {
-          player.renderAt(start + 0.2 + n / 15, DEFAULTS, soft);
-          const next = see();
-          flicker = Math.max(flicker, Math.abs(mean(next) - mean(c)));
-          c = next;
-        }
-        // The answer to the music: a loud moment against what steady sound would have moved in that time.
-        player.renderAt(start + 0.44, DEFAULTS, loud);
-        const d = see();
-        flicker += Math.abs(mean(d) - mean(c)) / 2;
-        const motion = (apart(a, b) + apart(b, c)) / 2;
-        let light = 0,
-          colour = 0,
-          detail = 0;
-        for (let y = 0; y < H; y++)
-          for (let x = 0; x < W; x++) {
-            const p = (y * W + x) * 4,
-              l = 0.2126 * b[p] + 0.7152 * b[p + 1] + 0.0722 * b[p + 2];
-            light += l;
-            colour += Math.max(b[p], b[p + 1], b[p + 2]) - Math.min(b[p], b[p + 1], b[p + 2]);
-            if (x) detail += Math.abs(l - (0.2126 * b[p - 4] + 0.7152 * b[p - 3] + 0.0722 * b[p - 2]));
-          }
-        const n = W * H;
-        out.push([light / n, colour / n, detail / n, motion, Math.max(0, apart(c, d) - motion * 0.2), flicker].map((v) => Math.round(v * 100) / 100));
-      } catch (e) {
-        out.push(null);
-        console.error(slug + ' ' + i + ': ' + e.message.slice(0, 200));
-        player?.dispose();
-        player = null;
-      }
+  const rows = [];
+  // Five batches; the middle one is reported, so one hiccup does not count.
+  const time = (draw, canvas) => {
+    const batches = [];
+    let n = 0;
+    for (let b = 0; b < 5; b++) {
+      const start = performance.now();
+      for (let i = 0; i < frames / 5; i++) draw(2 + n++ / 60);
+      finish(canvas);
+      batches.push((performance.now() - start) / Math.ceil(frames / 5));
     }
-  } finally {
-    player?.dispose();
+    return batches.sort((a, b) => a - b)[2];
+  };
+  // Always the moment 2 s, so pictures from two computers can be compared.
+  const picture = (canvas, draw) => {
+    if (!sheet) return null;
+    canvas.getContext('2d').clearRect(0, 0, W, H);
+    draw(2);
+    const small = document.createElement('canvas');
+    small.width = 960;
+    small.height = 540;
+    small.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
+    return small.toDataURL('image/jpeg', 0.9);
+  };
+  const { rendererName } = await import('/perf-hud.js');
+  if (job.startsWith('effects:')) {
+    const { createClipFx } = await import('/clip-fx.js');
+    const source = new OffscreenCanvas(W, H);
+    const s = source.getContext('2d');
+    for (let i = 0; i < 60; i++) {
+      s.fillStyle = `hsl(${i * 47} 80% 55%)`;
+      s.beginPath();
+      s.arc((i * 379) % W, (i * 211) % H, 60 + (i % 7) * 25, 0, 7);
+      s.fill();
+    }
+    const stage = document.createElement('canvas');
+    stage.width = W;
+    stage.height = H;
+    const g = stage.getContext('2d');
+    const effects = createClipFx();
+    for (const type of job.slice(8).split(',')) {
+      const draw = (t) => {
+        const made = effects.picture({ key: type, source, w: W, h: H, W, H, rect: [0, 0, W, H], fx: [{ type }], t });
+        g.drawImage(effects.show(made), 0, 0);
+        effects.drop(made);
+      };
+      const start = performance.now();
+      draw(1);
+      finish(stage);
+      const first = performance.now() - start;
+      rows.push({ name: type, first, each: time(draw, stage), picture: picture(stage, draw) });
+    }
+    return { rows, renderer: rendererName() };
   }
-  return out;
+  const { BANKS } = await import('/preset-catalog.js');
+  const { buildPresetModel } = await import('/preset-recipe.js');
+  const { prepareArtwork, createArtworkPlayer } = await import('/artwork.js');
+  const { DEFAULTS } = await import('/project.js');
+  const bank = BANKS.find((b) => b.slug === job);
+  if (!bank) throw new Error('No collection is called ' + job);
+  const audio = { bass: 0.5, mid: 0.4, treble: 0.3, level: 0.5 };
+  // Every form with the first and the third motion, whose values differ.
+  for (const index of [0, 8, 16, 24, 64, 72, 80, 88]) {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const model = await buildPresetModel(bank, index);
+    const ready = await prepareArtwork(model, new Map());
+    const start = performance.now();
+    const player = createArtworkPlayer(canvas, ready);
+    const draw = (t) => player.renderAt(t, DEFAULTS, audio);
+    draw(1);
+    finish(canvas);
+    const first = performance.now() - start;
+    rows.push({ name: bank.forms[(index / 8) % 4], first, each: time(draw, canvas), picture: index < 32 ? picture(canvas, draw) : null });
+    player.dispose();
+  }
+  return { rows, renderer: rendererName() };
 }
 
 (async () => {
-  const known = JSON.parse(await fs.readFile(store, 'utf8').catch(() => '{}'));
-  const launch = () =>
-    chromium.launch({
-      executablePath: process.env.EIDOLARIUM_CHROME || undefined,
-      args: software ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=' + (process.env.EIDOLARIUM_ANGLE || 'default')],
-    });
-  const browsers = await Promise.all(Array.from({ length: workers }, launch));
-  const open = async (browser) => {
-    const page = await browser.newPage();
-    page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 300)));
-    await page.route('**/*', serve);
-    await page.goto(origin + 'guide.html');
-    return page;
-  };
-  try {
-    const page = await open(browsers[0]);
-    const banks = await page.evaluate(async () => {
-      const { bankSize } = await import('./preset-recipe.js');
-      return (await import('./preset-catalog.js')).BANKS.map((b) => [b.slug, bankSize(b)]);
-    });
-    await page.close();
-    const named = process.argv.slice(2);
-    for (const name of named) if (!banks.some(([slug]) => slug === name)) throw new Error('There is no collection called ' + name + '.');
-    const jobs = [];
-    for (const [slug, size] of banks) {
-      if (named.length && !named.includes(slug)) continue;
-      if (named.length || known[slug]?.length !== size) known[slug] = Array(size).fill(0);
-      for (let first = 0; first < size; first += PART) if (known[slug].slice(first, first + PART).includes(0)) jobs.push({ slug, first, part: PART });
-    }
-    const total = jobs.length;
-    let done = 0;
-    await Promise.all(
-      browsers.map(async (browser) => {
-        let page = await open(browser),
-          drawn = 0;
-        for (let job; (job = jobs.shift()); ) {
-          // A new page now and then gives the graphics contexts back.
-          if (drawn++ % 24 === 23) {
-            await page.close();
-            page = await open(browser);
-          }
-          (await page.evaluate(measure, job)).forEach((v, k) => (known[job.slug][job.first + k] = v));
-          if (++done % 10 === 0 || done === total) {
-            await fs.writeFile(store, JSON.stringify(known));
-            console.error(done + '/' + total + ' parts');
-          }
-        }
-      }),
+  if (sheets) fs.mkdirSync(sheets, { recursive: true });
+  for (const job of jobs) {
+    const browser = await chromium.launch(
+      software
+        ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }
+        : {
+            channel: 'chrome',
+            args: ['--headless=new', '--enable-gpu', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
+          },
     );
-    if (named.length && banks.some(([slug, size]) => known[slug]?.length !== size)) return console.error('Measured. The other collections are not, so preset-feel.js stays as it is.');
-    // Ranks, not raw values: each digit then holds a tenth of the presets.
-    const all = banks.flatMap(([slug]) => known[slug].map((v, i) => ({ slug, i, v })));
-    const digits = new Map(banks.map(([slug, size]) => [slug, Array.from({ length: size }, () => '')]));
-    for (let k = 0; k < 6; k++) {
-      const sorted = all.filter((p) => p.v).sort((a, b) => a.v[k] - b.v[k]);
-      sorted.forEach((p, at) => (p.digit = Math.min(9, Math.floor((at * 10) / sorted.length))));
-      for (const p of all) digits.get(p.slug)[p.i] += p.v ? p.digit : 5;
+    try {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(0);
+      page.on('pageerror', (e) => console.log('  page error: ' + e.message));
+      page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.text()));
+      await page.goto(new URL('guide.html', base).href);
+      const { rows, renderer } = await page.evaluate(measure, { job, size, frames, sheet: !!sheets });
+      console.log(`${job} at ${size.join(' x ')} on ${renderer}`);
+      for (const r of rows) {
+        console.log(`  ${r.name.padEnd(20)} first picture ${r.first.toFixed(0).padStart(6)} ms, then ${r.each.toFixed(2).padStart(7)} ms each`);
+        if (r.picture)
+          fs.writeFileSync(
+            path.join(sheets, `${job.split(':')[0]}-${r.name.toLowerCase().replace(/\W+/g, '-')}.jpg`),
+            Buffer.from(r.picture.split(',')[1], 'base64'),
+          );
+      }
+    } catch (e) {
+      console.log(`${job} failed: ${e.message}`);
+      process.exitCode = 1;
+    } finally {
+      await browser.close();
     }
-    const lines = banks.map(([slug]) => '  ' + JSON.stringify(slug) + ': ' + JSON.stringify(digits.get(slug).join('')).replaceAll('"', "'") + ',');
-    await fs.writeFile(
-      path.join(root, 'preset-feel.js'),
-      '// Written by tools/measure-presets.cjs. Six digits for each preset, 0 to 9 by rank:\n// brightness, colour, detail, movement, answer to the music, flicker.\nexport const FEEL = {\n' + lines.join('\n').replace(/^ {2}"([^"]+)"/gm, "  '$1'") + '\n};\n',
-    );
-    console.error('Wrote preset-feel.js.');
-  } finally {
-    await Promise.all(browsers.map((b) => b.close()));
   }
-})().catch((e) => {
-  console.error(e);
-  process.exitCode = 1;
-});
+})();

@@ -1,4 +1,4 @@
-// What presets are like to watch, as measured by tools/measure-presets.cjs, and
+// What presets are like to watch, as measured by tools/rate-presets.cjs, and
 // picking the ones that suit how loud and busy the music is now.
 import { FEEL } from './preset-feel.js';
 

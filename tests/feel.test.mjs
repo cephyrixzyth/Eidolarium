@@ -5,7 +5,7 @@ import { FEEL } from '../preset-feel.js';
 import { BANKS, PRESETS } from '../preset-catalog.js';
 import { bankSize } from '../preset-recipe.js';
 
-test('every preset has its measures (run tools/measure-presets.cjs after adding a collection)', () => {
+test('every preset has its measures (run tools/rate-presets.cjs after adding a collection)', () => {
   assert.deepEqual(Object.keys(FEEL).sort(), BANKS.map((b) => b.slug).sort());
   for (const bank of BANKS) assert.equal(FEEL[bank.slug].length, bankSize(bank) * 6, bank.slug);
   assert.equal(feelOf({ id: 'mine' }), null);

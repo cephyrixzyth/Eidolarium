@@ -49,7 +49,7 @@ const sacred = [
   f('sierpinski', 'Sierpinski', 'Sierpinski Gasket', 'Triangles folded into triangles without end.', ['fractal', 'triangles'], [1.2, 2.4], `
   vec2 q=(p+0.25*shape*sin(p.yx*1.6+t*0.4))*exp2(-fract(t*0.08));vec2 u=vec2(q.x-q.y*0.57735,q.y*1.1547);float k=0.0;
   for(int i=0;i<7;i++){vec2 a=mod(floor(u*exp2(float(i)+1.0)),2.0);if(a.x*a.y>0.5)break;k+=1.0;}
-  return vec2(k/7.0,fract(k*0.29+0.3*h1(floor(u))));`),
+  return vec2(0.02+k*0.139,fract(k*0.29+0.3*h1(floor(u))));`),
   f('lotus-mandala', 'Lotus Mandala', 'Lotus Mandala', 'Rings of petals opening one behind another.', ['mandala', 'petals', 'flower'], [2.0, 3.6], `
   float r=length(p)*2.4-t*0.12,k=floor(r),n=8.0+4.0*mod(k,3.0),a=atan(p.y,p.x)+k*0.39;
   float u=abs(fract(a*n/TAU)-0.5)*2.0,e=fract(r)-(1.0-pow(u,1.4+2.0*shape))*0.85;
