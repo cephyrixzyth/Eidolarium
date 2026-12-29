@@ -220,8 +220,12 @@ export const THEMES = {
 // The colours of the current track's cover, as nine numbers, or null (cover-art.js).
 let coverTheme = () => null;
 export const setCoverTheme = (read) => (coverTheme = read);
+// The colours of the chord, the key or the mood that is heard now, the same way (music-tones.js).
+let toneTheme = () => null;
+export const setToneTheme = (read) => (toneTheme = read);
 export function themeColors(name) {
   if (name === 'cover') return coverTheme();
+  if (name === 'chord' || name === 'key' || name === 'mood') return toneTheme(name);
   const stops = THEMES[name];
   if (!stops) return null;
   return stops.flatMap((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));

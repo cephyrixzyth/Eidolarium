@@ -90,6 +90,16 @@ Build-ups are read from the last few seconds, so they need about 6 seconds of mu
 
 **Split every track** does it whenever you choose another file. The level curves of the last 60 songs are kept in this browser, so a song you play again is ready at once. **Save the parts as files** also downloads each part as WAV. The song goes to the computer that runs Eidolarium for Demucs and nowhere else.
 
+### Chord, key and mood
+
+While music plays, the studio guesses the **chord** that sounds, the **key** of the song with its number for mixing in key (8A, 8B and so on), and the **mood**: happy, tense, sad or calm. They stand under *Audio input*.
+
+- **As colours:** set *Settings › Master effects › Colour theme* to the chord, the key or the mood. Major chords give light, strong colours and minor ones deeper colours. **Colours of the notes** picks which colour belongs to which note: neighbours in harmony side by side, up the keyboard, or as Scriabin or Newton saw them.
+- **On a control:** the chord, a new chord, the key and the three parts of the mood are among the sources of *Drive a control from*.
+- **On screen:** write `{chord}`, `{key}`, `{camelot}` or `{mood}` in a text overlay.
+
+These are guesses from the whole mix. Clear chords on a piano, guitar or pad are found well; heavy drums, single melodies and very dense mixes less so. The key needs some seconds, and the mood follows what most listeners hear in tempo, loudness, brightness and major or minor, not what the words say.
+
 ## Control surface
 
 The **Control surface** panel on Live stage is a page of controls you lay out yourself: faders, buttons, multi-sliders, XY pads, colour wheels, text and a text field. Press **Start with a ready-made page**, then **Edit** to change it.
@@ -222,7 +232,7 @@ The library's marks filter (beside the engine filter) shows rated scenes, a colo
 - Glitch slices (bands of the picture slide sideways) and glitch blocks (squares jump out of place and lose colour depth), steady or fired by **Glitch on hits** on each hit in the music
 - VHS tape: colour that smears to the right of the picture, wobbling lines, grain and a tracking band that rolls down the screen
 - Oscilloscope: the audio input's waveform drawn over the program as a line across the middle or a ring round the centre, with its own size, line width and colour
-- Colour theme: Ember, Ice, Acid, Mono, Sunset, Ultraviolet or Teal recolour the program from shadows to highlights, so scenes from different collections share one palette. **Colour theme amount** blends it with the original colours.
+- Colour theme: Ember, Ice, Acid, Mono, Sunset, Ultraviolet or Teal recolour the program from shadows to highlights, so scenes from different collections share one palette. **Colour theme amount** blends it with the original colours. The chord, the key and the mood of the music can give the colours too (see *Chord, key and mood*).
 - Fulldome output: turns the program into a domemaster for planetarium and dome projectors (or a dome media server): a circle with the zenith in the middle and the front of the dome at the bottom edge, black outside the circle. **Wrap round the dome** runs the picture once round the dome with its top edge at the zenith, so its left and right edges meet at the back. **Front screen** places the picture as a flat screen 120° wide in front of the audience; **Dome screen tilt** raises it above the horizon. **Dome turn** lines either mode up with the seating. Pick **Dome 2K** or **Dome 4K** in the resolution menu for a square output; other effects such as mirror and kaleidoscope still apply to the picture inside the dome.
 
 **Effect looks** on the Live stage saves and recalls whole combinations of these effects. Each card previews the current picture through its look; click one to apply it and keep tweaking from there. Ten starter looks are included (Damaged tape, Data rot, Six-fold bloom, Ice mirror, Ember trails, Arcade, Newsprint, Bass shake, Sunset tunnel and Clean). **Save current effects** adds your own, kept in this browser on this computer. **Pulse** brings a chosen look in on the first half of every beat, 2 beats, bar or 2 bars, and **Hold** shows it only while you press it; neither changes your saved effects.

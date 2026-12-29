@@ -5,6 +5,7 @@
 import { canFollow } from './controller-pages.js';
 import { cleanCurve, compileCurve } from './macro-curve.js';
 import { STRUCTURE_LABELS } from './music-structure.js';
+import { TONE_LABELS } from './music-tones.js';
 import { LFO_LIMIT, PLAY_SOURCES } from './mod-names.js';
 import { lfoHz, lfoValue, isAudioShape, followName } from './performance-model.js';
 
@@ -22,7 +23,7 @@ export const MOD_SOURCES = [
   ['audio:kick', 'Kick drum'],
   ['audio:snare', 'Snare'],
   ['audio:hat', 'Hi-hat'],
-  ...Object.entries(STRUCTURE_LABELS).map(([k, label]) => ['audio:' + k, label]),
+  ...Object.entries({ ...STRUCTURE_LABELS, ...TONE_LABELS }).map(([k, label]) => ['audio:' + k, label]),
   ...Array.from({ length: LFO_LIMIT }, (_, i) => ['lfo:' + (i + 1), 'LFO ' + (i + 1)]),
   ['beat:beat', 'Beat ramp (0 to 1 each beat)'],
   ['beat:bar', 'Bar ramp (0 to 1 each bar)'],

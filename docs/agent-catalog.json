@@ -1346,10 +1346,48 @@
     [
      "cover",
      "Cover art of the track"
+    ],
+    [
+     "chord",
+     "The chord that is heard"
+    ],
+    [
+     "key",
+     "The key of the song"
+    ],
+    [
+     "mood",
+     "The mood of the music"
     ]
    ],
    "default": "off",
-   "help": "Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one."
+   "help": "Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one. Chord, key and mood are heard in the audio input and are guesses."
+  },
+  {
+   "key": "fx.noteColours",
+   "section": "Master effects",
+   "label": "Colours of the notes",
+   "type": "select",
+   "options": [
+    [
+     "fifths",
+     "Neighbours in harmony get neighbouring colours"
+    ],
+    [
+     "rainbow",
+     "From red at C up the keyboard"
+    ],
+    [
+     "scriabin",
+     "As the composer Scriabin saw them"
+    ],
+    [
+     "newton",
+     "As Newton painted them"
+    ]
+   ],
+   "default": "fifths",
+   "help": "For the colour themes of the chord and the key: which colour belongs to which note."
   },
   {
    "key": "fx.themeMix",

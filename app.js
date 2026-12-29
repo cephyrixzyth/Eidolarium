@@ -226,7 +226,8 @@ import { codeView } from './code-view.js';
 import { createLiveData, mountLiveData, watchList } from './live-data.js';
 import { createEventFinder, createScriptRunner, mountScripts } from './user-scripts.js';
 import { showImportReport } from './import-report-ui.js';
-import { createMasterFx, setCoverTheme } from './master-fx.js';
+import { MOOD_WORDS, camelot, chordName, createToneTheme, keyName, moodColours, moodWord, tonesColours } from './music-tones.js';
+import { createMasterFx, setCoverTheme, setToneTheme } from './master-fx.js';
 import { mountFxLooks } from './fx-looks.js';
 import { cuesFromMarkers, readMarkerFile } from './marker-import.js';
 import { makeSeamlessLoop } from './loop-prep.js';
@@ -3279,6 +3280,20 @@ const coverArt = createCoverArt({
   },
 });
 setCoverTheme(coverArt.theme);
+// The same for what is heard: the chord, the key and the mood (music-tones.js).
+const toneThemes = { chord: createToneTheme(0.25), key: createToneTheme(1.5), mood: createToneTheme(2) };
+setToneTheme((name) => {
+  const { chord, key, mood } = lastAudio?.tones || {},
+    scheme = settings.get('fx.noteColours'),
+    minor = ['m', 'm7', 'dim'].includes(chord?.kind),
+    want = name === 'chord' ? chord && tonesColours(chord.root, chord.notes, minor, scheme, mood) : name === 'key' ? key && tonesColours(key.root, null, key.minor, scheme, mood) : mood && moodColours(mood);
+  // Without a new one the last colours stay.
+  return toneThemes[name](want || null, performance.now() / 1000);
+});
+const toneWords = () => {
+  const { chord, key, mood } = lastAudio?.tones || {};
+  return { chord: chordName(chord), key: keyName(key), camelot: key ? camelot(key) : '', mood: mood ? MOOD_WORDS[moodWord(mood)] : '' };
+};
 // The words an overlay can fill in.
 const overlayData = () => ({
   title: nowPlayingUi?.track?.title || '',
@@ -3286,6 +3301,7 @@ const overlayData = () => ({
   album: nowPlayingUi?.track?.album || '',
   lyric: textUi?.lyric.now || '',
   nextlyric: textUi?.lyric.next || '',
+  ...toneWords(),
   scene: sceneById(state.scene)?.name || '',
   cue: state.cues[cueIndex]?.label || '',
   show: $('show-name').value,
@@ -5464,6 +5480,10 @@ function animate(stamp) {
       }
       showClock.tick(stamp);
       levelMeter(a.level);
+      const heard = toneWords(),
+        text = [heard.chord && 'Chord ' + heard.chord, heard.key && 'Key ' + heard.key + ' (' + heard.camelot + ')', heard.mood && 'Mood ' + heard.mood.toLowerCase()].filter(Boolean).join(' · ');
+      if ($('tones-heard').textContent !== text) $('tones-heard').textContent = text;
+      $('tones-heard').hidden = !text;
       if (lastAudioMode !== signal.mode) {
         lastAudioMode = signal.mode;
         lastAudioSignal = -Infinity;

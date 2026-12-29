@@ -9,6 +9,7 @@ import { isFormat } from './legacy-names.js';
 import { gamepadSettings } from './gamepad.js';
 import { CLIP_TRIGGERS, CLIP_FITS, CLIP_ENDS } from './clip-layers.js';
 import { accentWarning } from './contrast.js';
+import { SCHEMES as NOTE_SCHEMES } from './music-tones.js';
 import { DEFAULT_THEME, THEMES } from './themes.js';
 import { TARGETS, XFADE_BLENDS, XFADE_CURVES } from './performance-model.js';
 import { playItems } from './play-model.js';
@@ -245,8 +246,10 @@ export const SECTIONS = [
       { key: 'fx.scopeWidth', label: 'Oscilloscope line', type: 'range', min: 1, max: 12, step: 0.5, default: 2, unit: 'px' },
       { key: 'fx.scopeColor', label: 'Oscilloscope colour', type: 'color', default: '#ffffff' },
       { key: 'fx.theme', label: 'Colour theme', type: 'select', default: 'off',
-        options: [['off', 'Off'], ['ember', 'Ember'], ['ice', 'Ice'], ['acid', 'Acid'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['ultraviolet', 'Ultraviolet'], ['teal', 'Teal'], ['cover', 'Cover art of the track']],
-        help: 'Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one.' },
+        options: [['off', 'Off'], ['ember', 'Ember'], ['ice', 'Ice'], ['acid', 'Acid'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['ultraviolet', 'Ultraviolet'], ['teal', 'Teal'], ['cover', 'Cover art of the track'], ['chord', 'The chord that is heard'], ['key', 'The key of the song'], ['mood', 'The mood of the music']],
+        help: 'Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one. Chord, key and mood are heard in the audio input and are guesses.' },
+      { key: 'fx.noteColours', label: 'Colours of the notes', type: 'select', default: 'fifths', options: Object.entries(NOTE_SCHEMES),
+        help: 'For the colour themes of the chord and the key: which colour belongs to which note.' },
       { key: 'fx.themeMix', label: 'Colour theme amount', type: 'range', min: 0, max: 1, step: 0.01, default: 1, unit: '%' },
       { key: 'fx.dome', label: 'Fulldome output', type: 'select', default: 'off',
         options: [['off', 'Off'], ['wrap', 'Wrap round the dome'], ['front', 'Front screen']],

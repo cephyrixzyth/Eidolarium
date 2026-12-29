@@ -13,6 +13,7 @@ import {
   HISTORY_ROWS,
 } from './audio-analysis.js';
 import { createDrumDetector } from './drum-triggers.js';
+import { TONE_FFT, TONE_KEYS, createMusicTones } from './music-tones.js';
 import { createMusicStructure, STRUCTURE_KEYS } from './music-structure.js';
 import { createStems } from './stems.js';
 import { openBridgeAudio } from './ndi-audio.js';
@@ -65,6 +66,9 @@ export function createInput(player, onEnded) {
     hat: 0,
     // What the music is made of and where it is going (music-structure.js).
     ...Object.fromEntries(STRUCTURE_KEYS.map((k) => [k, 0])),
+    // The chord, the key and the mood (music-tones.js).
+    ...Object.fromEntries(TONE_KEYS.map((k) => [k, 0])),
+    tones: null,
     logSpectrum: new Uint8Array(LOG_BANDS),
     history: new Uint8Array(LOG_BANDS * HISTORY_ROWS),
   };
@@ -73,6 +77,9 @@ export function createInput(player, onEnded) {
   const onset = createOnsetDetector();
   const drums = createDrumDetector();
   const structure = createMusicStructure();
+  const hearTones = createMusicTones(),
+    toneBins = new Float32Array(TONE_FFT / 2);
+  let toneAnalyser = null;
   const stems = createStems();
   let lastSampleT = NaN;
   function applyAnalyser() {
@@ -124,6 +131,11 @@ export function createInput(player, onEnded) {
     if (!analyser) {
       analyser = context.createAnalyser();
       applyAnalyser();
+      // Chords need a finer look than the beat does.
+      toneAnalyser = context.createAnalyser();
+      toneAnalyser.fftSize = TONE_FFT;
+      toneAnalyser.smoothingTimeConstant = 0;
+      analyser.connect(toneAnalyser);
     }
     // Play-through: live inputs (microphone, tab, NDI, computer audio) to the speakers.
     if (!monitor && context.createGain) {
@@ -445,6 +457,10 @@ export function createInput(player, onEnded) {
       signal.hat = d.hat;
       const s = structure(signal.logSpectrum, t);
       for (const k of STRUCTURE_KEYS) signal[k] = s[k];
+      if (toneAnalyser && !['pulse', 'test', 'off'].includes(mode)) toneAnalyser.getFloatFrequencyData(toneBins);
+      else toneBins.fill(-Infinity);
+      signal.tones = hearTones(toneBins, signal.sampleRate, signal, t);
+      for (const k of TONE_KEYS) signal[k] = signal.tones[k];
       if (mode === 'track') stems.apply(signal, player.currentTime);
     }
     return signal;

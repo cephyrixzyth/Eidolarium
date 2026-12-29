@@ -15,6 +15,7 @@ import {
 } from './audio-analysis.js';
 
 import { createDrumDetector } from './drum-triggers.js';
+import { TONE_FFT, TONE_KEYS, TONE_STEP, createMusicTones } from './music-tones.js';
 import { createMusicStructure, STRUCTURE_KEYS } from './music-structure.js';
 
 const MIN_DB = -100,
@@ -90,6 +91,25 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
   const onset = createOnsetDetector();
   const drums = createDrumDetector();
   const structure = createMusicStructure();
+  const hearTones = createMusicTones(),
+    toneRe = new Float32Array(TONE_FFT),
+    toneIm = new Float32Array(TONE_FFT),
+    toneBins = new Float32Array(TONE_FFT / 2);
+  let toneAt = -1;
+  // The finer spectrum that chords need, as often as they are looked at.
+  function tones(end, t) {
+    if (toneAt < 0 || t < toneAt || t - toneAt >= TONE_STEP) {
+      toneAt = t;
+      for (let i = 0; i < TONE_FFT; i++) {
+        const u = i / TONE_FFT;
+        toneRe[i] = (samples[end - TONE_FFT + i] || 0) * (0.42 - 0.5 * Math.cos(2 * Math.PI * u) + 0.08 * Math.cos(4 * Math.PI * u));
+        toneIm[i] = 0;
+      }
+      fft(toneRe, toneIm);
+      for (let i = 0; i < toneBins.length; i++) toneBins[i] = 20 * Math.log10(Math.hypot(toneRe[i], toneIm[i]) / TONE_FFT);
+    }
+    return hearTones(toneBins, sampleRate, signal, t);
+  }
   const signal = {
     bass: 0,
     mid: 0,
@@ -104,7 +124,8 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     kick: 0,
     snare: 0,
     hat: 0,
-    ...Object.fromEntries(STRUCTURE_KEYS.map((k) => [k, 0])),
+    ...Object.fromEntries([...STRUCTURE_KEYS, ...TONE_KEYS].map((k) => [k, 0])),
+    tones: null,
     spectrum,
     waveform,
     sampleRate,
@@ -152,6 +173,8 @@ export function createOfflineAnalyser(samples, sampleRate, options = {}) {
     signal.hat = d.hat;
     const s = structure(signal.logSpectrum, t);
     for (const k of STRUCTURE_KEYS) signal[k] = s[k];
+    signal.tones = tones(end, t);
+    for (const k of TONE_KEYS) signal[k] = signal.tones[k];
     return signal;
   };
 }
