@@ -227,6 +227,12 @@
   font-size: 11px;
   color: var(--muted);
 }
+#text-overlay-host .to-pick input[type='number'] {
+  width: 56px;
+}
+.to-bible > summary {
+  cursor: pointer;
+}
 .to-list {
   max-height: 180px;
   overflow: auto;

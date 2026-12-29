@@ -2,6 +2,7 @@
 // paste lyrics and step through them, or let timed lyrics follow the song.
 import {
   LYRIC_CLOCKS,
+  MAX_LYRICS,
   MAX_LYRIC_LINES,
   createLyricStore,
   createPlayerClock,
@@ -12,8 +13,13 @@ import {
   wordsLit,
   writeLrc,
 } from './lyrics.js';
+import { mountBible } from './bible-ui.js';
 import { linesFromLrc } from './karaoke.js';
+import { readZip } from './show-package.js';
 import { sayLine } from './singing.js';
+import { SONG_FILES, cutSections, readBlocks, readSongs, songText } from './song-files.js';
+import { readSubtitles, subtitleLines, writeSubtitles } from './subtitle-files.js';
+import { decodeText } from './xml-tree.js';
 import { parseTrackName, trackKey, trackName } from './now-playing.js';
 
 const LINES_KEY = 'eidolarium.text-lines.v1',
@@ -27,13 +33,15 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
   box.innerHTML = `<summary>Text and lyrics</summary><div class="to-body">
 <label class="to-line">Line to show<input type="text" maxlength="400" data-t="line" placeholder="Type, then press Enter to show"></label>
 <div class="to-buttons"><button type="button" class="secondary" data-t="show" id="text-show">Show</button><button type="button" class="secondary" data-t="prev" id="text-prev">◀ Line</button><button type="button" class="secondary" data-t="next" id="text-next">Line ▶</button><button type="button" class="secondary" data-t="clear" id="text-clear">Hide</button><span class="to-status" data-t="status" role="status"></span></div>
-<label class="to-lyrics">Lyrics or line list (one line per row, or an .lrc file with times)<textarea rows="5" data-t="lyrics" spellcheck="false"></textarea></label>
-<div class="to-buttons"><button type="button" class="secondary" data-t="find" id="lyrics-find">Find lyrics</button><button type="button" class="secondary" data-t="open" id="lyrics-open">Open .lrc…</button><button type="button" class="secondary" data-t="save" id="lyrics-save">Save .lrc</button><button type="button" class="secondary" data-t="stamp" id="lyrics-time" aria-pressed="false" title="Start the song, then press Line ▶ as each line begins">Time the lines</button><input type="file" accept=".lrc,.txt" hidden data-t="file" id="lyrics-file"></div>
+<label class="to-lyrics">Lyrics or line list (one line per row, or with times as in an .lrc file)<textarea rows="5" data-t="lyrics" spellcheck="false"></textarea></label>
+<div class="to-buttons"><button type="button" class="secondary" data-t="find" id="lyrics-find">Find lyrics</button><button type="button" class="secondary" data-t="open" id="lyrics-open" title="Timed lyrics, subtitles, or a song from a church or lyric program">Open a file…</button><button type="button" class="secondary" data-t="save" id="lyrics-save">Save .lrc</button><button type="button" class="secondary" data-t="srt" id="lyrics-srt">Save .srt</button><button type="button" class="secondary" data-t="stamp" id="lyrics-time" aria-pressed="false" title="Start the song, then press Line ▶ as each line begins">Time the lines</button><input type="file" hidden data-t="file" id="lyrics-file"></div>
 <div class="to-buttons"><label class="to-pick">Lines follow <select data-t="clock" id="lyrics-clock"></select></label><button type="button" class="secondary" data-t="watch" id="lyrics-watch">Start</button><label class="to-pick" title="More shows the words later">Shift <input type="number" step="0.1" min="-60" max="60" value="0" data-t="nudge" id="lyrics-nudge"> s</label></div>
+<div class="to-buttons"><label class="to-check"><input type="checkbox" data-t="blocks" id="lyrics-blocks"> Show whole verses</label><label class="to-pick">of at most <input type="number" min="1" max="12" step="1" value="4" data-t="most" id="lyrics-most"> lines</label></div>
 <label class="to-check"><input type="checkbox" data-t="words" id="lyrics-words"> Light up word by word</label>
 <label class="to-check"><input type="checkbox" data-t="auto" id="lyrics-auto"> Look up every new track on LRCLIB</label>
 <p class="to-hint" data-t="note" role="status"></p>
 <ol class="to-list" data-t="list"></ol>
+<div data-t="bible"></div>
 <p class="to-hint">Style, size and position are under Settings › Text and lyrics overlay.</p></div>`;
   host.append(box);
   const q = (k) => box.querySelector('[data-t="' + k + '"]');
@@ -42,6 +50,7 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
     player = createPlayerClock();
   let lines = [],
     timed = [],
+    labels = [],
     index = -1,
     // The track the lyrics in the box belong to, or null for a list of your own.
     owner = null,
@@ -53,14 +62,16 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
     sungLines = [],
     said = null, // the last line shown by hand, for faces that sing
     asked = 0;
-  const follow = { clock: 'off', words: false, auto: false };
+  const follow = { clock: 'off', words: false, auto: false, blocks: false, most: 4 };
   try {
     const saved = localStorage.getItem(LINES_KEY);
-    if (saved) q('lyrics').value = saved.slice(0, 60000);
+    if (saved) q('lyrics').value = saved.slice(0, MAX_LYRICS);
     const f = JSON.parse(localStorage.getItem(FOLLOW_KEY) || '{}');
     if (LYRIC_CLOCKS.some(([v]) => v === f.clock)) follow.clock = f.clock;
     follow.words = f.words === true;
     follow.auto = f.auto === true;
+    follow.blocks = f.blocks === true;
+    if (Number.isInteger(f.most) && f.most >= 1 && f.most <= 12) follow.most = f.most;
   } catch {
     /* optional */
   }
@@ -83,16 +94,18 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
     } catch {
       sungLines = [];
     }
-    lines = timed.length
-      ? timed.map((l) => l.text)
-      : text
-          .split('\n')
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .slice(0, MAX_LYRIC_LINES);
+    labels = [];
+    if (timed.length) lines = timed.map((l) => l.text);
+    else {
+      // Headings such as [Chorus] name what is below them and are never shown.
+      const parts = readBlocks(text).slice(0, MAX_LYRIC_LINES),
+        shown = follow.blocks ? cutSections(parts, follow.most) : parts.flatMap((p) => p.lines.map((l, i) => ({ name: i ? '' : p.name, lines: [l] })));
+      lines = shown.slice(0, MAX_LYRIC_LINES).map((p) => p.lines.join('\n'));
+      labels = shown.map((p) => p.name);
+    }
     if (index >= lines.length) index = lines.length - 1;
     held = -2;
-    q('save').disabled = !timed.length;
+    q('save').disabled = q('srt').disabled = !timed.length;
     renderList();
   }
   function renderList() {
@@ -103,6 +116,7 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = l || '(no words)';
+        if (labels[i]) b.prepend(Object.assign(document.createElement('b'), { textContent: labels[i] + ' ' }));
         b.onclick = () => showLine(i);
         li.append(b);
         return li;
@@ -290,14 +304,54 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
     const file = q('file').files[0];
     q('file').value = '';
     if (!file) return;
-    if (file.size > 1048576) return notify('That file is too large for lyrics.');
-    const text = await file.text();
+    if (file.size > 20 * 1048576) return notify('That file is too large for lyrics.');
+    const bytes = await file.arrayBuffer(),
+      text = decodeText(bytes),
+      subtitles = /\.(srt|vtt|ass|ssa|sbv|sub|ttml|dfxp|xml)$/i.test(file.name) ? readSubtitles(text) : [];
+    if (subtitles.length) {
+      // They belong to a film, not to the song that plays now.
+      load(writeLrc(subtitleLines(subtitles)).slice(0, MAX_LYRICS), null);
+      return note(subtitles.length + ' subtitles from ' + file.name + '.' + (follow.clock === 'off' ? ' Choose what they follow.' : ''));
+    }
+    if (!parseLrc(text).lines.length)
+      try {
+        const songs = await readSongs(bytes, file.name, readZip),
+          one = songs.length === 1 && songs[0];
+        const sections = one ? one.sections : songs.flatMap((s) => s.sections.map((x) => ({ ...x, name: [s.title.replace(/[[\]:\d]+/g, ' ').trim(), x.name].filter(Boolean).join(' - ') })));
+        setBlocks(follow.blocks || /\.(?!txt$)\w+$/i.test(file.name) || songs.some((s) => s.sections.some((x) => x.name)));
+        load(songText(sections).slice(0, MAX_LYRICS), one ? { title: one.title, artist: one.author, album: '' } : null);
+        remember();
+        return note((one ? one.title : songs.length + ' songs') + ' from ' + file.name + ', in ' + lines.length + ' parts.' + (one?.copyright ? ' ' + one.copyright : ''));
+      } catch (e) {
+        return note(file.name + ': ' + e.message);
+      }
     const { title, artist } = parseLrc(text);
-    load(text.slice(0, 60000), title ? { title, artist, album: '' } : getTrack());
+    load(text.slice(0, MAX_LYRICS), title ? { title, artist, album: '' } : getTrack());
     remember();
     note(timed.length ? timed.length + ' timed lines from ' + file.name + '.' : file.name + ' has no times, so step through it or use Time the lines.');
   };
-  q('save').onclick = () => download((trackName(owner) || 'lyrics').replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.lrc', writeLrc(timed, owner || {}));
+  const fileName = () => (trackName(owner) || 'lyrics').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+  q('file').accept = '.lrc,.srt,.vtt,.ass,.ssa,.sbv,.sub,.ttml,.dfxp,' + SONG_FILES;
+  q('save').onclick = () => download(fileName() + '.lrc', writeLrc(timed, owner || {}));
+  q('srt').onclick = () => download(fileName() + '.srt', writeSubtitles(timed));
+  function setBlocks(on, most = follow.most) {
+    Object.assign(follow, { blocks: on, most });
+    q('blocks').checked = on;
+    q('most').value = most;
+    keep(FOLLOW_KEY, JSON.stringify(follow));
+  }
+  setBlocks(follow.blocks);
+  q('blocks').onchange = q('most').onchange = () => {
+    setBlocks(q('blocks').checked, Math.round(Math.max(1, Math.min(12, q('most').valueAsNumber || 4))));
+    parse();
+    sync();
+  };
+  const verses = (sections) => {
+    setBlocks(true, Math.max(2, follow.most));
+    load(songText(sections), null);
+    note('');
+  };
+  mountBible(q('bible'), { notify, put: verses, show: (sections) => (verses(sections), showLine(0)) });
   function saveFollow() {
     keep(FOLLOW_KEY, JSON.stringify(follow));
     held = -2;

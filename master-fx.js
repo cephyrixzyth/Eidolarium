@@ -535,7 +535,7 @@ export function createMasterFx({ program, values, invalidate, drawOver = () => {
     // Shows a line of text (empty clears it) with the configured fade. With
     // `lit`, only that many of its words are at full strength.
     setText(next, lit = null) {
-      const clean = String(next || '').slice(0, 400);
+      const clean = String(next || '').slice(0, 2000);
       const stamp = performance.now();
       if (clean !== text) {
         leaving = text ? { text, at: wordAt, from: stamp } : leaving;

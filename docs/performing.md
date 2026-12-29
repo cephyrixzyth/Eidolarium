@@ -361,10 +361,28 @@ Open **Text and lyrics** under the performance panel on the Live stage. Type a l
 Lyrics with times, as in an `.lrc` file, can show themselves. Get them in one of three ways:
 
 - **Find lyrics** looks up the track named in *Now playing*, or an *Artist - Title* typed in **Line to show**, at [LRCLIB](https://lrclib.net), a free library that needs no account. **Look up every new track on LRCLIB** does this whenever the track changes. Only the title and artist are sent.
-- **Open .lrc…** reads a file, or paste its text into the box. Files with a time for each word work too.
-- **Time the lines** gives your own words their times: start the song, press **Line ▶** (or **N**) as each line begins, then **Finish timing**. **Save .lrc** keeps the result as a file.
+- **Open a file…** reads an `.lrc` file, or paste its text into the box. Files with a time for each word work too.
+- **Time the lines** gives your own words their times: start the song, press **Line ▶** (or **N**) as each line begins, then **Finish timing**. **Save .lrc** and **Save .srt** keep the result as a file, the second for video players and editors.
 
 Then choose what the **Lines follow**: the audio file that plays, this computer's media player (choose it under *Now playing* too), the cue list, or a stopwatch you start by hand. In a cue list with songs the time counts from the first cue of the song, so it also follows timecode and jumps. Players report their place more or less exactly, so **Shift** moves the words: a higher number shows them later. **Light up word by word** dims the words that are still to come; without word times the pace is an estimate.
+
+### Subtitles
+
+**Open a file…** also reads subtitles: `.srt`, `.vtt`, `.ass` and `.ssa`, `.sbv`, `.sub` and `.ttml`. Each one goes up and comes down at its own time, with two rows where the file has them. For a film in a cue, let the **Lines follow** the cue list, so the subtitles run with the cue and follow when you jump. Words that carry times of their own, as in karaoke `.ass` files, light up one by one.
+
+### Songs for a congregation or a choir
+
+**Open a file…** reads songs from OpenSong, OpenLyrics, ChordPro (`.cho`), SongBeamer (`.sng`), ProPresenter (`.pro` to `.pro7`), CCLI SongSelect (`.usr` and `.txt`) and whole OpenLP services (`.osz`). Verses come in the order the file gives, and chords are left out.
+
+**Show whole verses** puts a verse up at once instead of a line. Long ones are cut into equal parts **of at most** the number of lines you choose. In the box an empty line starts a new part, and a heading in square brackets, such as `[Chorus]`, names the part in the list and is never shown. A time in brackets makes it a timed lyric instead.
+
+The words of most songs belong to someone. A licence for showing them, such as one from CCLI, is up to you.
+
+### Bible verses
+
+Under **Bible verses** open a translation once: an OpenSong, Zefania, OSIS or USFX file, or a plain list with lines such as `JHN 3:16 For God…`. It stays in this browser. Then type a place, such as `John 3:16-17`, `Ps 23` or `1 Cor 13:4-7, 13`, and press Enter to show it, or type a few words and choose from the verses that have them all. **Put in the box** gets a passage ready without showing it. Step through a long passage with **N**. The place and the translation stand below the words.
+
+None come with Eidolarium. Free ones, such as the King James Version and the World English Bible, are offered in these formats on the web. Newer translations need a licence.
 
 ### Words that move
 
