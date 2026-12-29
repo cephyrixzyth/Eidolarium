@@ -195,7 +195,7 @@ export function drawSurfaces({ surfaces, groups = {}, master, crop = [0, 0, 1, 1
     if (picture) {
       texture(s, picture);
       const [pw, ph] = sizeOf(picture);
-      const m = pictureMatrix(v.fit, v.view, g.size[0] / g.size[1], (pw * area[2]) / (ph * area[3]));
+      const m = pictureMatrix(v.fit, v.view, g.size[0] / g.size[1], Math.abs(pw * area[2]) / (ph * area[3]));
       gl.uniform3f(fill.u.mx, m[0], m[1], m[2]);
       gl.uniform3f(fill.u.my, m[3], m[4], m[5]);
       gl.uniform4f(fill.u.crop, ...area);
@@ -226,7 +226,9 @@ export function drawSurfaces({ surfaces, groups = {}, master, crop = [0, 0, 1, 1
     gl.blendFunc(gl.ONE, v.additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
     const own = v.source?.type === 'media' ? pictureOf(v) : null;
     const picture = v.source?.type === 'media' ? own : v.source?.type === 'colour' ? null : master;
-    const area = own ? v.crop : (spans.get(i) ?? v.crop);
+    const [ax, ay, aw, ah] = own ? v.crop : (spans.get(i) ?? v.crop);
+    // In a mirror, the picture is read from its other side.
+    const area = v.mirror ? [ax + aw, ay, -aw, ah] : [ax, ay, aw, ah];
     const ready = v.source?.type === 'colour' || (picture && sizeOf(picture)[0] && (picture.readyState ?? 4) >= 2);
     if (g.count && ready) drawFill(v, g, picture, area, level);
     if (!g.nodes) return;

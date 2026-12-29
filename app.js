@@ -4423,7 +4423,7 @@ function mountStart(revisions, revisionsUi, restoreRevision) {
   venues.id = 'venue-layouts';
   venues.className = 'secondary';
   venues.textContent = 'Venue layouts…';
-  venues.title = 'Start from a mapping for a festival, club, arena, immersive room, stacked cubes or a building front';
+  venues.title = 'Start from a mapping for a festival, club, arena, immersive room, stacked cubes, a building front or a hologram';
   venues.onclick = () => startWindow.open('venues');
   $('mapping-page').querySelector('.mp-layout-fields')?.append(venues);
 }
