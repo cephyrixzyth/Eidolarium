@@ -42,7 +42,7 @@ const PORT = 4879;
     const set = (values) =>
       page.evaluate((v) => {
         for (const [id, value] of Object.entries(v)) {
-          const n = document.querySelector('[data-key="' + id + '"], #set-' + id.replace(/\./g, '-'));
+          const n = document.querySelector('[data-key="' + id + '"]');
           const input = n.matches('input, select') ? n : n.querySelector('input, select');
           if (input.type === 'checkbox') input.checked = value;
           else input.value = value;
@@ -56,11 +56,38 @@ const PORT = 4879;
     assert.equal(await page.evaluate(() => globalThis.asked.includes('Settings')), false, 'known words are not asked');
     await page.locator('#language-file').setInputFiles({ name: 'nl.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'eidolarium-words', language: 'nl', words: { Settings: 'Knoppen' } })) });
     await page.locator('nav').getByText('Knoppen').first().waitFor();
-    await set({ 'ui.language': 'en', 'ui.languageRest': false });
+    await set({ 'ui.language': 'en-US', 'ui.languageRest': false });
     await page.locator('nav').getByText('Live stage').first().waitFor();
     await page.waitForFunction(() => !document.body.textContent.includes('⟦') && !document.body.textContent.includes('Instellingen'));
 
-    // A German phone.
+    // One country's version, then the language for everyone, which stays on the server.
+    await set({ 'ui.language': 'es-MX' });
+    await page.locator('nav').getByText('Configuración').first().waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'es-MX');
+    await set({ 'ui.language': 'default' });
+    await page.locator('nav').getByText('Settings').first().waitFor();
+    await page.locator('select#site-language').selectOption('ja');
+    await page.locator('nav').getByText('設定').first().waitFor();
+    const other = await (await browser.newContext()).newPage();
+    await other.goto(url + '#stage');
+    await other.locator('nav').getByText('設定').first().waitFor();
+    // Somebody's own choice comes first.
+    await other.evaluate(() => (location.hash = '#settings'));
+    await other.locator('[data-key="ui.language"] select').first().selectOption('en-GB');
+    await other.locator('nav').getByText('Settings').first().waitFor();
+    await other.getByText('Accent colour').first().waitFor();
+    await other.context().close();
+
+    // A Swedish phone gets the language for everyone, a German one its own.
+    const swede = await (await browser.newContext({ locale: 'sv-SE' })).newPage();
+    for (let i = 0; i < 40; i++) {
+      if (await swede.goto('http://127.0.0.1:' + PORT + '/').catch(() => null)) break;
+      await swede.waitForTimeout(250);
+    }
+    await swede.getByText('スクリーンに何か送る').waitFor();
+    await page.locator('select#site-language').selectOption('en-US');
+    await page.locator('nav').getByText('Settings').first().waitFor();
+
     const phone = await (await browser.newContext({ locale: 'de-DE', viewport: { width: 400, height: 800 } })).newPage();
     phone.on('pageerror', (e) => errors.push('phone: ' + e.message));
     for (let i = 0; i < 40; i++) {

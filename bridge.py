@@ -82,6 +82,7 @@ from accounts import AccountError, device_name
 from backups import MAX_RIG
 from guests import Guests, Refused
 from stream_chat import StreamChat
+import site_language
 from web_guard import PLAIN_POLICY, send_security_headers
 from oscquery import OscQueryServer, build_tree
 
@@ -97,9 +98,7 @@ REMOTE_FILES = {
     "stage-display.js": "text/javascript",
     "stage-display.css": "text/css",
     "prompter.js": "text/javascript",
-    "languages.js": "text/javascript",
-    "interface-language.js": "text/javascript",
-    "interface-words.js": "text/javascript",
+    **site_language.ASSETS,
     "control-surface.css": "text/css",
     "control-surface.js": "text/javascript",
     "surface-view.js": "text/javascript",
@@ -1922,6 +1921,8 @@ class StudioApi:
             self.wfile.write(body)
         elif method == "GET" and path == "/api/boot-show":
             self.send_boot_show(hub.boot_show)
+        elif method == "POST" and path == "/api/language":
+            self.choose_language(hub, read_json(self))
         elif path == "/api/backups" or path.startswith("/api/backups/"):
             self.serve_backups(hub.backups, method, path[len("/api/backups"):])
         elif method == "GET" and path == "/api/events":
@@ -2364,6 +2365,15 @@ class StudioApi:
             updates.run(what)
         send_json(self, updates.info())
 
+    def choose_language(self, hub, data):
+        """The language for everyone who uses this computer's studio, remote and guest page."""
+        try:
+            if hub.accounts is not None:
+                raise AccountError("With sign-in on, an administrator chooses the language for everyone.", 403)
+            send_json(self, site_language.site.choose(data))
+        except AccountError as exc:
+            send_json(self, {"error": str(exc)}, exc.status)
+
     def serve_backups(self, backups, method, what):
         """Backups of the show that lives in this computer's browser (backups.py)."""
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -2643,6 +2653,8 @@ class RemoteHandler(http.server.BaseHTTPRequestHandler):
             return self.static(path.lstrip("/"))
         if not path.startswith("/api/"):
             return self.send_error(404, "Not found")
+        if path == "/api/language":
+            return send_json(self, site_language.site.info())
         if path == "/api/sign-in-kind":
             return send_json(self, {"signIn": "account" if hub.accounts is not None else "pin"})
         if not self.pin_ok():

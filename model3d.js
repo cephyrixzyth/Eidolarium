@@ -2,6 +2,7 @@
 // shapes, how pictures lie on it, and finding the projector's position from a
 // few matched points. Pure functions; model-gl.js draws, model-ui.js edits.
 // Axes: y up, z towards the audience, metres unless the file says otherwise.
+import { uiLocale } from './languages.js';
 
 const num = (v, low, high) => Number.isFinite(v) && v >= low && v <= high;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -257,7 +258,7 @@ export function packModel(raw, { name = 'Model', scale = 1, up = 'y', still = fa
     const step = points.length / MAX_CLOUD;
     points = Array.from({ length: MAX_CLOUD }, (_, i) => points[Math.floor(i * step)]);
   }
-  if (raw.faces.length > MAX_TRIANGLES) fail('That model has ' + raw.faces.length.toLocaleString() + ' triangles. Simplify it to ' + MAX_TRIANGLES.toLocaleString() + ' or fewer first (Blender: Decimate).');
+  if (raw.faces.length > MAX_TRIANGLES) fail('That model has ' + raw.faces.length.toLocaleString(uiLocale()) + ' triangles. Simplify it to ' + MAX_TRIANGLES.toLocaleString(uiLocale()) + ' or fewer first (Blender: Decimate).');
   const box = extent(points),
     move = [(box.low[0] + box.high[0]) / 2, box.low[1], (box.low[2] + box.high[2]) / 2];
   const size = box.size.map((v) => Math.max(v, 1e-6));

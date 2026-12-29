@@ -14,3 +14,7 @@ export function languageName(code) {
     return code;
   }
 }
+let locale;
+/** How dates and numbers of the studio are written: as in the language somebody chose, or as the browser does. */
+export const uiLocale = () => locale;
+export const setLocale = (code) => (locale = code);

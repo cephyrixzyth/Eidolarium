@@ -16,6 +16,7 @@ import time
 import unicodedata
 import urllib.parse
 
+import site_language
 from tls_server import TlsServer
 from web_guard import PLAIN_POLICY, send_security_headers
 
@@ -26,9 +27,7 @@ FILES = {
     "guest.js": "text/javascript",
     "guest.css": "text/css",
     "crowd-lights.js": "text/javascript",
-    "languages.js": "text/javascript",
-    "interface-language.js": "text/javascript",
-    "interface-words.js": "text/javascript",
+    **site_language.ASSETS,
     "mark.svg": "image/svg+xml",
 }
 KINDS = ("photo", "message", "song")
@@ -571,6 +570,8 @@ class GuestHandler(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/api/guest":
             return self.json(self.server.guests.public(self.who()))
+        if path == "/api/language":
+            return self.json(site_language.site.info())
         if path == "/api/clock":
             return self.json({"now": self.server.guests.clock()})
         if path == "/api/live":

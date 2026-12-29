@@ -1,5 +1,6 @@
 // Sign-in page, and on a fresh server the form that creates the administrator.
 import { accountRequest, safeNext } from './account-client.js';
+import { ENGLISH, chooseLanguage, createInterfaceLanguage, keepSiteLanguage } from './interface-language.js';
 
 const $ = (id) => document.getElementById(id);
 const next = safeNext(new URLSearchParams(location.search).get('next'));
@@ -36,9 +37,21 @@ function showJoin(on) {
 }
 $('join').onclick = () => showJoin(!joining);
 
+// In the language this browser's studio was set to, or the one for everyone.
+function speak(site) {
+  let own = '';
+  try {
+    own = JSON.parse(localStorage.getItem('eidolarium.settings.v1'))?.['ui.language'];
+  } catch {
+    /* nothing chosen here */
+  }
+  const code = chooseLanguage(own, site);
+  if (code !== ENGLISH) createInterfaceLanguage().set(code).catch(() => {});
+}
 async function start() {
   try {
     const status = await accountRequest('status');
+    speak(keepSiteLanguage(status.language));
     if (!status.enabled || status.user) return location.replace(next);
     if (status.setup) return showSetup();
     signup = status.signup || 'off';

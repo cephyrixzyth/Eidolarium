@@ -2,6 +2,7 @@
 // checkpoints every few minutes while the show changes. The show text lives in
 // the browser database (snapshotStore, which the clip sweep also reads, so the
 // clips a revision uses are kept); a small list lives in localStorage.
+import { uiLocale } from './languages.js';
 export const REVISIONS_KEY = 'eidolarium.revisions.v1';
 export const MAX_NAMED = 50;
 const PREFIX = 'revision:';
@@ -105,7 +106,7 @@ export function mountRevisions({ button, revisions, showText, showName, restore,
   dialog.id = 'revisions-dialog';
   dialog.setAttribute('aria-label', 'Show revisions');
   document.body.append(dialog);
-  const when = (at) => new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const when = (at) => new Date(at).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 
   async function saveNamed(name) {
     try {

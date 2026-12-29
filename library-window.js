@@ -1,6 +1,7 @@
 // The Library window: looks and shows to take into this studio, from your own
 // library, the server you share with others and the community, and a form to put
 // one of yours there.
+import { uiLocale } from './languages.js';
 import { COMMUNITY_PAGE } from './library-store.js';
 import { LICENCES, ORDERS, cleanTags, communityProblem, findItems, readItem, slugOf, sortItems, tagCounts, videosIn } from './library-item.js';
 import { ask, copyLink, itemLink, readItemLink } from './look-link.js';
@@ -256,7 +257,7 @@ export function mountLibrary(library, studio) {
     more.hidden = found.length <= limit;
     status.textContent = [
       found.length ? count(found.length, 'item', 'items') : items.length ? 'Nothing fits that search.' : 'Nothing here yet. Add a look or show of your own.',
-      fetched ? 'Community list from ' + new Date(fetched).toLocaleDateString([], { dateStyle: 'medium' }) + '.' : '',
+      fetched ? 'Community list from ' + new Date(fetched).toLocaleDateString(uiLocale(), { dateStyle: 'medium' }) + '.' : '',
       problem,
     ].filter(Boolean).join(' · ');
   }

@@ -173,7 +173,9 @@ import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
 import { MAX_OVERLAYS, defaultOverlay } from './overlays.js';
 import { mountGuests } from './guests-ui.js';
-import { createInterfaceLanguage, isBuiltIn } from './interface-language.js';
+import { ENGLISH, askSiteLanguage, chooseLanguage, createInterfaceLanguage, isBuiltIn, isLanguage, keptSiteLanguage } from './interface-language.js';
+import { mountSiteLanguage } from './site-language-ui.js';
+import { setLocale, uiLocale } from './languages.js';
 import { mountKaraoke } from './karaoke-ui.js';
 import { soundsOrder, usesSounds, validateSounds } from './sounds.js';
 import { mountSounds } from './sounds-ui.js';
@@ -1343,7 +1345,7 @@ function syncRecovery() {
   button.hidden = !copy;
   if (!copy) return;
   const when = copy.savedAt
-    ? new Date(copy.savedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    ? new Date(copy.savedAt).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' })
     : '';
   button.title =
     'Restore ' +
@@ -2992,11 +2994,21 @@ const translator = createBrowserTranslator();
 let languageNote = () => {};
 const studioLanguage = createInterfaceLanguage({ translator: createBrowserTranslator(), onState: () => languageNote() });
 function speakLanguage() {
-  const code = settings.get('ui.language');
-  studioLanguage.set(code, settings.get('ui.languageRest') || (code !== 'en' && !isBuiltIn(code))).catch((e) => notify('The language could not be changed: ' + e.message));
+  const own = settings.get('ui.language'),
+    site = keptSiteLanguage(),
+    code = chooseLanguage(own, site);
+  studioLanguage
+    .set(code, settings.get('ui.languageRest') || !isBuiltIn(code))
+    // Nobody chose anything: dates stay as the browser writes them.
+    .then(() => !isLanguage(own) && !site && setLocale(undefined))
+    .catch((e) => notify('The language could not be changed: ' + e.message));
 }
 settings.subscribe((keys) => keys.some((k) => k.startsWith('ui.language')) && speakLanguage());
-if (settings.get('ui.language') !== 'en') speakLanguage();
+const startLanguage = keptSiteLanguage();
+if (isLanguage(settings.get('ui.language')) || startLanguage) speakLanguage();
+const siteLanguage = askSiteLanguage().then((site) => {
+  if (site !== startLanguage && !isLanguage(settings.get('ui.language'))) speakLanguage();
+});
 function mountLanguagePanel(host) {
   const panel = addSettingsPanel(host, {
     id: 'language-words',
@@ -3029,7 +3041,7 @@ function mountLanguagePanel(host) {
   panel.content.append(note, row, file);
   languageNote = () => {
     const s = studioLanguage.state,
-      english = studioLanguage.code === 'en';
+      english = studioLanguage.code === ENGLISH;
     get.hidden = !s.error;
     save.hidden = english;
     note.textContent = english ? 'Choose a language under Interface.' : s.error || (s.waiting ? 'The browser is still translating: ' + s.waiting + ' to go.' : s.unknown ? s.unknown + ' texts of this page are not in the word list. Save the words, fill them in and open the file again.' : 'Every text of this page has its words.');
@@ -3391,7 +3403,7 @@ const overlayData = () => ({
   cue: state.cues[cueIndex]?.label || '',
   show: $('show-name').value,
   bpm: String(Math.round(perf?.values()['tempo.bpm'] || 0)),
-  time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  time: new Date().toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' }),
   ...stageTimers.words(),
   winner: draws.latest,
   ...Object.fromEntries(['', ...state.captions.to].map((l) => [captionName(l), captions.latest(l)])),
@@ -5203,7 +5215,7 @@ function bind() {
     audioSource.value = backup;
     await audioSource.onchange();
     if (audioSource.value !== backup) return;
-    const when = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const when = new Date().toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' });
     failNote.textContent = sourceText(from) + ' went silent at ' + when + '. Now on ' + sourceText(backup) + '. ';
     const back = document.createElement('button');
     back.type = 'button';
@@ -6495,7 +6507,7 @@ async function start() {
       },
     },
   });
-  mountQuickFind({ sources: quickFindEntries, notify, openButton: $('quick-find-open') });
+  mountQuickFind({ sources: quickFindEntries, notify, openButton: $('quick-find-open'), say: studioLanguage.say });
   armPersistence();
   if (!location.hash.slice(1)) {
     // A reloaded tab returns to its own page. A new tab only reopens the last page
@@ -6553,6 +6565,13 @@ async function start() {
   bind();
   // Someone may have gone to another page while the show was being opened.
   if ((location.hash.slice(1) || 'stage') !== $('main').dataset.shown) navigate();
+  siteLanguage.then(() => mountSiteLanguage({
+    addPanel: (panel) => addSettingsPanel($('settings-page'), panel),
+    account: accountReady.then(() => account),
+    bridge,
+    notify,
+    onChange: speakLanguage,
+  }));
   mountBackups({
     addPanel: (panel) => addSettingsPanel($('settings-page'), panel),
     account: accountReady.then(() => account),

@@ -1,5 +1,6 @@
 // Gaussian splats as a layer: a scanned place or object made of soft coloured
 // dots, that can be flown through, lit, blown apart and wiped in.
+import { uiLocale } from './languages.js';
 import { buildForm, copy, element, targets, validateOptions, withMotion } from './lab-form.js';
 import { cleanFile } from './figure-model.js';
 import { placed } from './solid-lab.js';
@@ -270,7 +271,7 @@ function editor(host, initial, onEdit) {
   });
   const about = element('small');
   what.append(about);
-  form.bindings.push((s) => (about.textContent = s.file ? s.file.count.toLocaleString() + ' splats · ' + Math.max(0.1, Math.round((s.file.count * SPLAT_BYTES) / 104857.6) / 10) + ' MB' : 'Open a scan to begin, for example from Polycam, Luma, Scaniverse or Postshot.'));
+  form.bindings.push((s) => (about.textContent = s.file ? s.file.count.toLocaleString(uiLocale()) + ' splats · ' + Math.max(0.1, Math.round((s.file.count * SPLAT_BYTES) / 104857.6) / 10) + ' MB' : 'Open a scan to begin, for example from Polycam, Luma, Scaniverse or Postshot.'));
   const range = (box, list) => list.forEach(([key, name, unit]) => form.range(box, key, name, splatLimits[key], unit));
   form.check(what, 'flip', 'Turn upside down');
   range(what, [['size', 'Size']]);

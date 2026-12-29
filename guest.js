@@ -409,5 +409,5 @@ document.addEventListener('visibilitychange', () => {
   keepAwake();
   setClock();
 });
-speakPhone();
+speakPhone().catch(() => {});
 news();

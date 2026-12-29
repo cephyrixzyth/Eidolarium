@@ -35,6 +35,7 @@ import backups
 import legacy
 import plan_links
 import shared_library
+import site_language
 import shared_shows
 from account_error import AccountError
 from web_guard import client_address
@@ -92,10 +93,10 @@ MAX_WAITING = 100
 SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1}
 
 # Reachable without signing in: the sign-in page and what it needs.
-PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/theme.css", "/ui-boot.js", "/eidolarium-ca.crt", legacy.OLD_CA_URL,
+PUBLIC_PATHS = frozenset(("/login.html", "/login.js", "/account-client.js", "/legacy-names.js", "/mark.svg", "/theme.css", "/ui-boot.js", "/languages.js", "/interface-language.js", "/eidolarium-ca.crt", legacy.OLD_CA_URL,
                           # The page a client opens from a link to a plan (plan_links.py).
                           "/plan-view.html", "/plan-view.js", "/venue-view.js", "/venue-snapshot.js"))
-PUBLIC_PREFIXES = ("/fonts/",)
+PUBLIC_PREFIXES = ("/fonts/", "/words/")
 PUBLIC_API = frozenset(("/account/status", "/account/login", "/account/setup", "/account/signup", "/account/logout", "/account/plan-view"))
 
 
@@ -837,7 +838,7 @@ class AccountApi:
         store = self.accounts
         if store is None:
             if path == "/account/status" and method in ("GET", "HEAD"):
-                self._send({"enabled": False})
+                self._send({"enabled": False, **site_language.site.info()})
                 return True
             return False
         user = None if path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES) else store.session_user(self._token())
@@ -868,7 +869,7 @@ class AccountApi:
         store = self.accounts
         if method in ("GET", "HEAD"):
             if path == "/account/status":
-                return self._send({"enabled": True, "setup": store.needs_setup(), "signup": store.signup,
+                return self._send({"enabled": True, "setup": store.needs_setup(), "signup": store.signup, **site_language.site.info(),
                                    "user": {"name": user["name"], "admin": user["admin"]} if user else None,
                                    **({"waiting": store.waiting()} if user and user["admin"] else {})})
             if path == "/account/plan-view":
@@ -977,6 +978,11 @@ class AccountApi:
             person = store.create_user(data.get("username"), data.get("password"), bool(data.get("admin")))
             store.log("%r added %r%s." % (user["name"], person["name"], " as an administrator" if person["admin"] else ""))
             return self._send({"name": person["name"], "admin": person["admin"]})
+        if path == "/account/language":
+            self._admin(user)
+            info = site_language.site.choose(self._body())
+            store.log("%r set the language for everyone to %s." % (user["name"], info["language"] or "English"))
+            return self._send(info)
         if path == "/account/users/approve":
             self._admin(user)
             name = self._body().get("username")

@@ -1,5 +1,6 @@
 // The Plan page: a room in 3D with the show's projectors, screens, LED walls,
 // trusses and lights, separate from the running show.
+import { uiLocale } from './languages.js';
 import { RESOLUTIONS } from './plan-model.js';
 import { packModel, parseModel, UNITS } from './model3d.js';
 import { evaluateNumber, wheelStep } from './number-math.js';
@@ -1169,7 +1170,7 @@ export function mountVenue(host, { get, set, getPlan, program, getProjection, se
   }
   async function listLinks() {
     if (!signedInName()) return;
-    const day = (t) => new Date(t * 1000).toLocaleDateString();
+    const day = (t) => new Date(t * 1000).toLocaleDateString(uiLocale());
     try {
       const { links } = await accountRequest('plans');
       linkList.replaceChildren(...links.map((l) => {

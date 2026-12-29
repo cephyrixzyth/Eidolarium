@@ -1,5 +1,6 @@
 // Settings page: every preference is generated from the schema in settings.js,
 // so a new option needs one schema entry and nothing here.
+import { uiLocale } from './languages.js';
 import { ADVANCED_SECTIONS, SECTIONS, SETTINGS_KEY, keyLabel, eventCode, keyConflict, readSettingsImport, sanitize } from './settings.js';
 import { PERFORMANCE_KEY } from './performance-model.js';
 import { createProfiles, changedKeys } from './ui-prefs.js';
@@ -367,7 +368,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
     for (const panel of body.children) {
       let any = false;
       for (const row of panel.querySelectorAll('.st-row')) {
-        const hit = (!q || row.dataset.search.includes(q)) && (!only || row.classList.contains('st-changed'));
+        const hit = (!q || (row.dataset.search + ' ' + row.textContent.toLowerCase()).includes(q)) && (!only || row.classList.contains('st-changed'));
         row.hidden = !hit;
         any ||= hit;
       }
@@ -502,7 +503,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
     localMeter.value = Math.min(1, share);
     localOut.textContent = Math.round(share * 100) + '% used';
     breakdown.replaceChildren(
-      ...usage.rows.map((r) => el('li', null, r.label + ' · ' + Math.max(1, Math.round(r.chars / 1000)).toLocaleString() + 'k characters')),
+      ...usage.rows.map((r) => el('li', null, r.label + ' · ' + Math.max(1, Math.round(r.chars / 1000)).toLocaleString(uiLocale()) + 'k characters')),
     );
     breakdownRow.hidden = !usage.rows.length;
     const st = await storageStatus();

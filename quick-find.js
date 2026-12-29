@@ -42,7 +42,7 @@ const KIND_LABELS = { page: 'Page', action: 'Action', panel: 'Panel', setting: '
 
 // sources() returns the entries when the dialog opens, so it always reflects
 // the current cue list and scene library.
-export function mountQuickFind({ sources, notify, openButton }) {
+export function mountQuickFind({ sources, notify, openButton, say = () => null }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'quick-find';
   dialog.setAttribute('aria-label', 'Quick find');
@@ -109,7 +109,11 @@ export function mountQuickFind({ sources, notify, openButton }) {
   }
   function open() {
     if (dialog.open) return input.select();
-    entries = sources();
+    // In another language both its words and the English ones find a thing. Cues and scenes keep their names.
+    entries = sources().map((e) => {
+      const label = e.kind === 'cue' || e.kind === 'scene' ? null : say(e.label);
+      return label ? { ...e, label, search: (e.search || '') + ' ' + e.label } : e;
+    });
     input.value = '';
     chosen = 0;
     paint();

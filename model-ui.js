@@ -1,6 +1,7 @@
 // The "3D model" panel on the Projection page: choose the object, line the
 // projector up by matching its corners, choose how the picture lies on it, and
 // set up a ring of dome projectors.
+import { uiLocale } from './languages.js';
 import { quarterTurn, placedCorners } from './output-depth.js';
 import { defaultCamera, defaultEye, drawModel } from './model-gl.js';
 import { MIRROR_DEFAULTS, mirrorDome } from './mirror-dome.js';
@@ -398,7 +399,7 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
       set({ file, map: 'uv' });
       // The next try starts from the scan again, not from this sheet.
       if (model()?.file) scans.set(model().file, points);
-      onStatus('The sheet has ' + mesh.faces.length.toLocaleString() + ' triangles. Undo brings the scan back.');
+      onStatus('The sheet has ' + mesh.faces.length.toLocaleString(uiLocale()) + ' triangles. Undo brings the scan back.');
     } catch (error) {
       onStatus(error.message);
     }

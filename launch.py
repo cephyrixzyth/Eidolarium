@@ -33,6 +33,7 @@ from bridge import Hub, StudioApi
 import legacy
 import omt_link
 import player_check
+import site_language
 import tls_cert
 from tls_server import TlsServer
 import video_out
@@ -52,6 +53,7 @@ RUNTIME_DIRS = {
     "examples": (frozenset((".json",".milk",".milk2",".flame",".png",".webp",".jpg",".jpeg")), True),
     "fonts": (frozenset((".ttf",".woff",".woff2")), False),
     "library": (frozenset((".json",)), True),
+    "words": (frozenset((".json",)), False),
     "preset-thumbs": (frozenset((".avif",)), False),
     "thumbs": (frozenset((".webp",)), False),
     "vendor": (frozenset((".js",)), False),
@@ -231,6 +233,8 @@ def main():
         help="Where accounts and saved shows are kept. Default: $EIDOLARIUM_DATA/accounts.db or ~/.eidolarium/accounts.db.")
     parser.add_argument("--backups", default=env("BACKUPS", ""), metavar="FOLDER",
         help="Where automatic backups go, best on another disk. Default: backups, beside the studio's other data. Env EIDOLARIUM_BACKUPS.")
+    parser.add_argument("--language", default=env("LANGUAGE", ""), metavar="CODE",
+        help="The language for everyone until an administrator chooses one in Settings, such as es-MX, or 'auto' for the language of each browser. Env EIDOLARIUM_LANGUAGE.")
     parser.add_argument("--bridge-lan", action="store_true",
         default=env("BRIDGE", "").strip().lower() in ("lan", "on", "1", "true", "yes"),
         help="Run the hardware bridge (lights, OSC, Link, NDI, projectors) for signed-in studio pages on "
@@ -386,6 +390,9 @@ def main():
         if restart:
             again.set()
         threading.Thread(target=server.shutdown, daemon=True).start()
+    if site_language.clean(args.language) is None:
+        print("%r is not a language code, so the studio starts in English." % args.language, file=sys.stderr)
+    site_language.site = site_language.SiteLanguage(legacy.data_folder(), args.language)
     hub = None if args.web_only else Hub(args.port)
     if hub is not None:
         StudioApi.hub = hub
