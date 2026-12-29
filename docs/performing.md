@@ -406,7 +406,7 @@ Lyrics and their shift are kept per track in this browser, not in the show file,
 
 ## Live video sources
 
-In a Media layer with the **Live camera or screen** source, a menu above **Enable camera** lists the attached cameras plus **Screen, window or tab** and phones that send their camera through the [phone remote](control-bridge.md#phone-and-tablet-remote). Screen capture lets another app, a slide deck or a browser tab become a layer, the same idea as Hydra's screen source.
+In a Media layer with the **Live camera or screen** source, a menu above **Enable camera** lists the attached cameras plus **Screen, window or tab** phones that send their camera through the [phone remote](control-bridge.md#phone-and-tablet-remote), and [network cameras and streams](integrations.md#bringing-network-cameras-and-streams-in). Screen capture lets another app, a slide deck or a browser tab become a layer, the same idea as Hydra's screen source.
 
 ## Gamepad
 

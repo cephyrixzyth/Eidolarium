@@ -3422,3 +3422,12 @@ textarea {
   height: 100%;
   background: var(--accent);
 }
+
+/* Network cameras and streams in the settings (stream-input.js). */
+.cx-projector-actions input.stream-address {
+  flex: 1 1 320px;
+}
+.stream-view {
+  width: min(480px, 100%);
+  background: #000;
+}

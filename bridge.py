@@ -65,6 +65,7 @@ import tally
 import watch
 from ai_bridge import Budget, chat
 import stem_split
+import stream_in
 import stream_out
 import machine
 import studios
@@ -881,6 +882,7 @@ class Hub:
         # Phones that offer their camera, and the studio's answers.
         self.camera_answers = {}
         self.video_in = NdiInput()
+        self.stream_in = stream_in.StreamInputs()
         self.depth_in = DepthInput()
         self.share_in = share_inputs()
         self.web_pages = WebPages()
@@ -1618,6 +1620,7 @@ class Hub:
         self.studios.close()
         self.machine.close()
         self.video_in.close()
+        self.stream_in.close()
         self.depth_in.close()
         for receiver in self.share_in.values():
             receiver.close()
@@ -1934,6 +1937,16 @@ class StudioApi:
             send_json(self, hub.video_in.info())
         elif method == "GET" and path == "/api/video-in/frame":
             self.send_ndi_input(hub.video_in)
+        elif method == "GET" and path == "/api/stream-in/frame":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            receiver = hub.stream_in.get((query.get("source") or [""])[0])
+            if receiver is None:
+                send_json(self, {"error": "Open the stream first."}, 404)
+            else:
+                self.send_ndi_input(receiver)
+        elif method == "POST" and path == "/api/stream-in/open":
+            data = read_json(self)
+            send_json(self, hub.stream_in.open(data.get("address") if isinstance(data, dict) else None))
         elif method == "GET" and path == "/api/depth-in/sources":
             send_json(self, hub.depth_in.info())
         elif method == "GET" and path == "/api/depth-in/frame":
@@ -2380,7 +2393,7 @@ class StudioApi:
             after = 0
         preview = not receiver.audio and (query.get("preview") or [""])[0] == "1"
         # A page that can show YUV 4:2:2 gets NDI pictures at half the size.
-        yuv = {"yuv": True} if receiver is self.hub.video_in and (query.get("yuv") or [""])[0] == "1" else {}
+        yuv = {"yuv": True} if (receiver is self.hub.video_in or isinstance(receiver, stream_in.StreamInput)) and (query.get("yuv") or [""])[0] == "1" else {}
         got = receiver.latest(source, after, preview, wait=0.25, **yuv)
         if got is None:
             self.send_response(204)

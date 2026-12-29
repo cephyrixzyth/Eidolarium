@@ -106,6 +106,21 @@ With NDI Tools installed, the launcher can receive any NDI source on the network
 
 **Stop camera** ends it, and the launcher lets go of the source a few seconds later. Frames travel from the launcher to the browser uncompressed, so a 1080p source costs much more than a 720p one; for a background layer, sending a smaller picture from the other app keeps things smooth. This needs the launcher with its bridge (`launch.py` or the desktop app). The Docker image runs without the bridge, so it has no NDI input.
 
+## Bringing network cameras and streams in
+
+A security camera, a camera with its own network plug, an encoder, or a stream on the internet can be live video too. Eidolarium opens RTSP, SRT, RTMP, HLS (`.m3u8`), motion JPEG and MPEG-TS over UDP. This needs ffmpeg on the computer that runs the launcher (Windows: `winget install ffmpeg`).
+
+1. In *Settings › Network cameras and streams*, press **Add a camera or stream**. Type a name and the address, such as `rtsp://name:password@192.168.1.20/stream1`. The path is in the camera's manual.
+2. Press **Test** to see the picture.
+3. In the **Workshop**, add a media layer, choose **Camera** as its source, pick **Network: [name]** in the live video picker, and press **Start network video**.
+
+For SRT, `srt://192.168.1.30:9000` calls an encoder that waits, and `srt://:9000?mode=listener` waits for one that calls.
+
+- Pictures wider than 1920 are made smaller, and the sound of the stream is left out.
+- A camera is about a quarter of a second to a few seconds behind, which depends on the camera and the kind of stream. HLS is the slowest.
+- When a stream breaks off, Eidolarium opens it again by itself. **If it drops, switch to** names what to show meanwhile.
+- Addresses stay on this computer, because they often hold a password. A show doesn't contain them, and a guest or second studio has to enter its own.
+
 ## Bringing Spout and Syphon video in
 
 The launcher can also receive video that another app on the same computer shares through Spout (Windows) or Syphon (macOS), such as Resolume, TouchDesigner, MadMapper or OBS. It uses the same modules as the outputs above, so install them once and restart Eidolarium.
