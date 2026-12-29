@@ -164,6 +164,7 @@ import { mountStreams } from './stream-input.js';
 import { createOverlayPainter, fillIn, validateOverlays } from './overlays.js';
 import { createNoteStore, createPressLog, midiPress } from './midi-notes.js';
 import { mountOverlays } from './overlays-ui.js';
+import { createDraws, entriesOf } from './prize-draw.js';
 import { createHits, thrownBy } from './overlay-moves.js';
 import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
@@ -3295,7 +3296,10 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
       const k = state.overlays.findIndex((o) => o.name.toLowerCase() === send.name.toLowerCase());
       if (k < 0) notify(where + 'there is no overlay called ' + send.name + '.');
       else if (send.hit) throwOverlay(state.overlays[k]);
-      else changeOverlay(k, { on: send.on });
+      else if (send.spin) {
+        const error = spinDraw(state.overlays[k]);
+        if (error) notify(where + error);
+      } else changeOverlay(k, { on: send.on });
     } else if (send.kind === 'picture') {
       const error = aiPictures.cue(send.name);
       if (error) notify(where + error);
@@ -3381,9 +3385,32 @@ const overlayData = () => ({
   bpm: String(Math.round(perf?.values()['tempo.bpm'] || 0)),
   time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   ...stageTimers.words(),
+  winner: draws.latest,
   ...Object.fromEntries(['', ...state.captions.to].map((l) => [captionName(l), captions.latest(l)])),
   ...liveData.texts(),
 });
+// Prize wheels and raffles (prize-draw.js).
+const draws = createDraws({
+  onWin(id, winner) {
+    const o = state.overlays.find((x) => x.id === id);
+    if (!o) return;
+    if (winner.guest) void guests?.ask({ do: 'raffle-won', number: winner.guest }).catch(() => {});
+    // The winner leaves the list, but stays on the picture until the next draw.
+    if (o.takeOut) changeOverlay(state.overlays.indexOf(o), { gone: [...(o.gone || []), winner.key] });
+    overlaysUi?.won(id, winner.name);
+    if (!o.then || linked?.dark) return;
+    const error = doDeed(fillIn(o.then, overlayData()));
+    if (error) notify(o.name + ': ' + error);
+  },
+});
+function spinDraw(o) {
+  if (o?.kind !== 'prize') return 'That overlay is not a prize wheel.';
+  const error = draws.spin(o, entriesOf(o, guests?.state?.raffle), performance.now());
+  if (error) return error;
+  if (!o.on) changeOverlay(state.overlays.indexOf(o), { on: true });
+  dirty = true;
+  return '';
+}
 const overlayGlide = createGlide();
 // The overlays set off for their places in this cue.
 function glideOverlays(cue, seconds) {
@@ -3501,6 +3528,7 @@ function mountAudience() {
       if (next.poll?.open) clearTimeout(again);
       dirty = true;
       guestsUi?.render();
+      overlaysUi?.joined();
     },
     onEnd(poll) {
       const k = winner(poll.counts),
@@ -6197,8 +6225,8 @@ async function start() {
       if (play.paint(ctx, w, h, now, lastAudio)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
       soundsUi?.paint(ctx, w, h);
-      if (overlayGlide.moving) dirty = true;
-      if (paintOverlays(ctx, w, h, overlayGlide.now(state.overlays, now), { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: { recent: (...a) => [...notesPlayed.recent(...a), ...codeNotes.recent(...a)] }, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
+      if (overlayGlide.moving || draws.tick(now)) dirty = true;
+      if (paintOverlays(ctx, w, h, overlayGlide.now(state.overlays, now), { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: { recent: (...a) => [...notesPlayed.recent(...a), ...codeNotes.recent(...a)] }, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits, draws })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
@@ -6229,6 +6257,15 @@ async function start() {
   overlaysUi = mountOverlays({
     host: $('overlays-host'),
     hit: (id) => throwOverlay(state.overlays.find((o) => o.id === id)),
+    guests: {
+      raffle: () => guests?.state?.raffle,
+      open: () => settings.get('guests.enabled') && !!bridge?.available,
+      ask: (order) => guests.ask(order).catch((e) => notify(e.message)),
+    },
+    spin(id) {
+      const error = spinDraw(state.overlays.find((o) => o.id === id));
+      if (error) notify(error);
+    },
     getOverlays: () => state.overlays,
     change: setOverlays,
     notify,
@@ -6922,8 +6959,9 @@ function mountConnections() {
     targets: PERF_TARGET,
     applyTarget: (t, value) => perf.applyTarget(t, value),
     showText: (text) => masterFx.setText(text),
-    overlay({ index, on, field, value, hit }) {
+    overlay({ index, on, field, value, hit, spin }) {
       if (!state.overlays[index]) return 'There is no overlay ' + (index + 1) + '.';
+      if (spin) return spinDraw(state.overlays[index]);
       if (hit) throwOverlay(state.overlays[index]);
       else changeOverlay(index, field ? { [field]: value } : { on });
       return '';

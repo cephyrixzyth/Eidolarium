@@ -3,9 +3,11 @@
 import { BOARDS } from './flip-board.js';
 import { SHADOWS, STYLED } from './letter-style.js';
 import { FONTS, KINDS, MAX_IMAGES, MAX_IMAGE_CHARS, MAX_OVERLAYS, defaultOverlay, goodZone } from './overlays.js';
-import { WALL_LAYOUTS } from './guests.js';
+import { WALL_LAYOUTS, readDeed } from './guests.js';
 import { COVER_STYLES } from './cover-art.js';
 import { NOTE_COLOURS, NOTE_STYLES, readMidiFile } from './midi-notes.js';
+import { DEED_HELP } from './stream-chat-ui.js';
+import { DRAW_STYLES, MAX_LIST, entriesOf, guestEntries } from './prize-draw.js';
 import { MOVES } from './overlay-moves.js';
 import { qrCode } from './qr.js';
 import { keepLottie } from './lottie-lab.js';
@@ -42,8 +44,9 @@ export async function shrinkImage(file, largest = 1024) {
   }
 }
 
-export function mountOverlays({ host, getOverlays, change, notify = () => {}, links = () => [], hit = () => {} }) {
+export function mountOverlays({ host, getOverlays, change, notify = () => {}, links = () => [], hit = () => {}, spin = () => {}, guests = { raffle: () => null, open: () => false, ask: () => {} } }) {
   let editing = null;
+  const winners = new Map(); // of the prize draws, since the studio was opened
   const kind = el('select', { id: 'overlay-kind', ariaLabel: 'Kind of overlay' });
   kind.append(...KINDS.map(([v, l]) => new Option(l, v)));
   const add = el('button', { type: 'button', className: 'secondary', id: 'overlay-add', textContent: 'Add' });
@@ -188,6 +191,41 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
         box.append(field('Words ' + (i + 1), input));
       });
     }
+    if (o.kind === 'prize') {
+      box.append(pick('style', 'Looks like', DRAW_STYLES, o.style), pick('from', 'Who takes part', [['', 'A list of names'], ['guests', 'Guests, from their phones']], o.from || ''));
+      if (o.from === 'guests') {
+        const raffle = guests.raffle(),
+          can = guests.open();
+        const prize = el('input', { type: 'text', maxLength: 120, placeholder: 'What can be won?', value: raffle?.text || '' });
+        const open = el('button', { type: 'button', className: 'secondary', textContent: !raffle ? 'Let guests join' : raffle.open ? 'Close the list' : 'Open the list again', disabled: !can });
+        open.onclick = () => guests.ask(!raffle ? { do: 'raffle', text: prize.value } : { do: 'raffle-open', open: !raffle.open });
+        const away = el('button', { type: 'button', className: 'text-button', textContent: 'Empty the list', hidden: !raffle });
+        away.onclick = () => guests.ask({ do: 'raffle-forget' });
+        prize.disabled = !!raffle;
+        box.append(field('Text on the phones', prize), el('div', { className: 'seq-tools' }, open, away), el('p', { className: 'notes-empty', textContent: can ? 'Guests join on the guest page and get a number. The names are what they typed, so look through them before you show them.' : 'Turn on the guest page in Settings first.' }), check('names', 'Show their names, not only numbers'));
+        const people = el('ul', { className: 'draw-people' });
+        for (const e of guestEntries(raffle, true).slice(-200).reverse()) {
+          const out = el('button', { type: 'button', className: 'text-button', textContent: 'Remove', ariaLabel: 'Remove ' + e.name });
+          out.onclick = () => guests.ask({ do: 'raffle-remove', number: e.guest });
+          people.append(el('li', {}, el('span', { textContent: e.name + (raffle.won.includes(e.guest) ? ' (won)' : ''), dir: 'auto' }), out));
+        }
+        box.append(people);
+      } else box.append(text('entries', 'Names or prizes, one per line', { rows: 6, maxLength: MAX_LIST, className: 'overlay-text', placeholder: 'Ada\nBen x 3 (three chances)' }));
+      const then = el('input', { type: 'text', value: o.then || '', maxLength: 140, placeholder: 'does nothing' });
+      then.onchange = () => {
+        then.setCustomValidity(then.value.trim() && !readDeed(then.value) ? DEED_HELP : '');
+        if (then.reportValidity()) set(o.id, { then: then.value.trim() || undefined }, false);
+      };
+      box.append(number('spins', 'Turns for, s', o.spins, 1, 60, 1), check('takeOut', 'Whoever wins leaves the list'));
+      const confetti = el('input', { type: 'checkbox', checked: o.confetti !== false });
+      confetti.onchange = () => set(o.id, { confetti: confetti.checked });
+      box.append(field('Confetti for the winner', confetti), field('And then', then));
+      if (o.gone?.length) {
+        const back = el('button', { type: 'button', className: 'secondary', textContent: 'Put the winners back (' + o.gone.length + ')' });
+        back.onclick = () => set(o.id, { gone: undefined });
+        box.append(back);
+      }
+    }
     if (o.kind === 'qr') {
       const f = text('text', 'Link or text', { type: 'text', maxLength: 213 });
       const input = f.querySelector('input');
@@ -323,6 +361,12 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
             more.onclick = () => set(o.id, { [key]: Math.min(999, (o[key] || 0) + 1) });
             row.append(el('span', { textContent: name + ' ' + (o[key] || 0) }), less, more);
           }
+        if (o.kind === 'prize') {
+          const turn = el('button', { type: 'button', className: 'secondary', textContent: 'Spin', ariaLabel: 'Spin ' + o.name });
+          turn.onclick = () => spin(o.id);
+          const left = entriesOf(o, guests.raffle()).length;
+          row.append(turn, el('span', { textContent: (winners.has(o.id) ? winners.get(o.id) + ' won. ' : '') + left + (left === 1 ? ' entry' : ' entries'), role: 'status' }));
+        }
         const up = el('button', { type: 'button', className: 'text-button', textContent: 'Behind', title: 'Move behind the one before it', disabled: !i });
         up.onclick = () => {
           const next = [...items];
@@ -342,5 +386,26 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
     );
   }
   render();
-  return { render };
+  let people = '',
+    late = false;
+  // Not while somebody types in the panel: the field would be gone.
+  const soon = () => {
+    late = list.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
+    if (!late) render();
+  };
+  list.addEventListener('focusout', () => late && setTimeout(soon));
+  return {
+    render,
+    won(id, name) {
+      winners.set(id, name);
+      soon();
+    },
+    /** Guests joined or left the draw. */
+    joined() {
+      const next = JSON.stringify(guests.raffle() || null);
+      if (next === people || !getOverlays().some((o) => o.kind === 'prize')) return;
+      people = next;
+      soon();
+    },
+  };
 }

@@ -610,6 +610,7 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 - **Karaoke**: the words, the notes and the points, see [Karaoke](#karaoke).
 - **Chat of the stream**: see [The chat of your stream takes part](#the-chat-of-your-stream-takes-part).
 - **Vote of the audience** and **Photos and messages of guests**: see [The audience joins in](#the-audience-joins-in).
+- **Prize wheel or raffle**: see [Prize draws](#prize-draws).
 - **Notes being played**: what you play on the MIDI input chosen under *MIDI controller*, or the notes of a MIDI file, or both. Styles: falling bars and a keyboard, bars rising from a keyboard, piano roll, rings, bursts, a circle of the twelve notes with lines between those of a chord, a picture of your own for each key, or the keyboard alone. Colours go by note, by channel or track, by how hard you play, or are all the same. A file starts when you switch the overlay on, or runs with the song that plays, using the clock chosen for the lyrics.
 - **Cover art of the track**: the cover of the track in *Now playing*, as a square, a circle, a turning record or CD, a record half out of its sleeve, or blurred across the whole picture with the cover in front.
 - **Keys and controls being pressed**: keyboard shortcuts, notes and knobs as key caps, for lessons and streams. What you type into a field is never shown.
@@ -620,11 +621,22 @@ The **Overlays** panel on the Live stage puts graphics over any look, after the 
 
 **Hit** throws an overlay on for a moment and takes it off again by itself, on its own button, with the key **Shift+O** (*Throw the logo on for a moment*, which MIDI and the controller pages can use too), with the cue send `overlay Sponsor logo hit`, or over OSC with `/eidolarium/overlay/1/hit`. The key throws the first logo, or every overlay with **Thrown by the Logo hit key** on. For a logo, **A hit burns it into MilkDrop presets** also draws it into the preset that is running, which then pulls it apart. Presets that need the second MilkDrop player show only the overlay.
 
-Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}` and `{time}`.
+Any text can hold `{title}`, `{artist}`, `{album}` (the track in *Now playing*), `{scene}`, `{cue}`, `{show}`, `{bpm}`, `{time}` and `{winner}` (of the last prize draw).
 
 **Overlays that glide between looks.** Put the overlays where you want them, open the options of a cue and press **Keep the overlays as they are now** beside *Overlays glide to*. Do the same for another cue with the overlays somewhere else. When a cue is taken, each overlay that is on travels from where it is to its place in that cue, and changes its size, colour, tilt and opacity on the way; the others fade in or out. It takes as long as the fade of the cue, or the seconds you type, and moves smoothly, evenly, a little too far and back, springy or bouncing. **Try it** plays the move without taking the cue, and **Let go** makes the cue leave the overlays alone.
 
 A cue switches an overlay with the send `overlay Sponsor logo on` (or `off`). Over OSC, `/eidolarium/overlay/1 1` switches the first overlay on, and `/eidolarium/overlay/1/text "Hello"` changes its text (`title`, `subtitle`, `home`, `away`, `homeScore` and `awayScore` work the same way).
+
+## Prize draws
+
+Add the overlay **Prize wheel or raffle** and press **Spin** in its row. The wheel comes onto the picture if it is off, turns for as long as you set, and stops on the winner. *Looks like* changes the wheel to names running past, which suits long lists.
+
+- **A list of names**: type names or prizes, one per line. `Ben x 3` gives Ben three chances.
+- **Guests, from their phones**: press **Let guests join**, and the [guest page](#the-audience-joins-in) shows *Take part*. Each phone gets one number, and the phone that wins says so. The limit for one network address in the settings counts here too. The picture shows numbers. Turn on **Show their names** only after looking through the list, where you can also remove people. The list is kept until the launcher stops.
+- **Whoever wins leaves the list** draws several prizes without the same winner twice. **Put the winners back** starts over.
+- **And then** does something when the winner is known, such as `cue 3` or `text {winner} wins for 10 s`.
+
+The winner is chosen by the secure random numbers of the browser before the wheel turns, and everybody has the chance their entry says, however the wheel looks. A cue spins it with the send `overlay Prize wheel or raffle spin` (the name of the overlay), and OSC with `/eidolarium/overlay/1/spin`. Whether a raffle is allowed, and under which rules, depends on where you are.
 
 ## The audience joins in
 

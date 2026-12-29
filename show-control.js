@@ -16,7 +16,7 @@ export const SEND_KINDS = [
   ['projector', 'Projector command'],
   ['device', 'Command to another device'],
   ['obs', 'OBS Studio'],
-  ['overlay', 'Overlay on, off or hit'],
+  ['overlay', 'Overlay on, off, hit or spin'],
   ['mqtt', 'MQTT message'],
   ['picture', 'AI picture'],
   ['phones', 'Phones of the audience as lights'],
@@ -76,8 +76,8 @@ export function cleanSend(raw) {
   }
   if (raw.kind === 'overlay') {
     const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-    if (!name) throw new Error('Type overlay, its name, and on, off or hit.');
-    return { kind: 'overlay', name, on: raw.on !== false, ...(raw.hit === true && { hit: true }) };
+    if (!name) throw new Error('Type overlay, its name, and on, off, hit or spin.');
+    return { kind: 'overlay', name, on: raw.on !== false, ...(raw.hit === true && { hit: true }), ...(raw.spin === true && { spin: true }) };
   }
   if (raw.kind === 'picture') {
     const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -245,7 +245,7 @@ const round = (x) => Math.round(x * 100) / 100;
 //   projector Main: close shutter                (or all; on, standby, open shutter, input 31, light 60)
 //   device Switcher: Input 2                    (one of its commands by name, or the text to send)
 //   obs scene Main camera                       (or record start, stream stop, mute Mic, …; obs.js)
-//   overlay Sponsor logo on                     (or off, or hit)
+//   overlay Sponsor logo on                     (or off, hit or spin)
 //   picture Night city                          (an AI picture prompt, or off)
 //   phones wave #ff2d55 #2d7dff                 (the audience's phones; or on, off, hit #ffffff)
 //   timer Talk start                             (or pause, reset, restart, +1:00, -1:00, or a new length such as 5:00)
@@ -279,8 +279,8 @@ export function parseSendText(text) {
   if (named) return cleanSend({ kind: named[1].toLowerCase(), name: named[2], command: named[3] });
   const obs = /^obs\s+(.+)$/i.exec(t);
   if (obs) return cleanSend({ kind: 'obs', command: obs[1] });
-  const overlay = /^overlay\s+(.+?)\s+(on|off|hit)$/i.exec(t);
-  if (overlay) return cleanSend({ kind: 'overlay', name: overlay[1], on: overlay[2].toLowerCase() !== 'off', hit: overlay[2].toLowerCase() === 'hit' });
+  const overlay = /^overlay\s+(.+?)\s+(on|off|hit|spin)$/i.exec(t);
+  if (overlay) return cleanSend({ kind: 'overlay', name: overlay[1], on: overlay[2].toLowerCase() !== 'off', hit: overlay[2].toLowerCase() === 'hit', spin: overlay[2].toLowerCase() === 'spin' });
   const picture = /^picture\s+(.+)$/i.exec(t);
   if (picture) return cleanSend({ kind: 'picture', name: picture[1] });
   const phones = /^phones\s+(.+)$/i.exec(t);
@@ -305,7 +305,7 @@ export function sendText(send) {
   if (send.kind === 'osc')
     return [send.address, send.args, send.host ? '@' + send.host + (send.port ? ':' + send.port : '') : ''].filter(Boolean).join(' ');
   if (send.kind === 'obs') return 'obs ' + send.command;
-  if (send.kind === 'overlay') return ['overlay', send.name, send.hit ? 'hit' : send.on ? 'on' : 'off'].join(' ');
+  if (send.kind === 'overlay') return ['overlay', send.name, send.hit ? 'hit' : send.spin ? 'spin' : send.on ? 'on' : 'off'].join(' ');
   if (send.kind === 'picture') return 'picture ' + send.name;
   if (send.kind === 'phones') return 'phones ' + send.command;
   if (send.kind === 'prompter') return 'prompter ' + send.command;

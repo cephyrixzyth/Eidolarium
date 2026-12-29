@@ -313,6 +313,12 @@ Your name, if you like|Dein Name, wenn du magst|Je naam, als je wilt|Votre nom, 
 Your photo|Dein Foto|Je foto|Votre photo|Tu foto|A sua foto
 The crew looks at everything before it is shown.|Das Team sieht sich alles an, bevor es gezeigt wird.|De crew bekijkt alles voordat het te zien is.|L’équipe regarde tout avant de l’afficher.|El equipo lo revisa todo antes de mostrarlo.|A equipa vê tudo antes de ser mostrado.
 That did not work. Try again.|Das hat nicht geklappt. Versuch es noch einmal.|Dat lukte niet. Probeer het nog eens.|Cela n’a pas marché. Réessayez.|No ha funcionado. Inténtalo otra vez.|Não funcionou. Tente outra vez.
+Prize draw|Verlosung|Loterij|Tirage au sort|Sorteo|Sorteio
+Take part|Mitmachen|Doe mee|Participer|Participar|Participar
+You take part. Your number is #.|Du bist dabei. Deine Nummer ist #.|Je doet mee. Je nummer is #.|Vous participez. Votre numéro est le #.|Participas. Tu número es el #.|Está a participar. O seu número é o #.
+You won! Show this to the crew. Your number is #.|Du hast gewonnen! Zeig das dem Team. Deine Nummer ist #.|Je hebt gewonnen! Laat dit aan de crew zien. Je nummer is #.|Vous avez gagné ! Montrez ceci à l’équipe. Votre numéro est le #.|¡Has ganado! Enséñale esto al equipo. Tu número es el #.|Ganhou! Mostre isto à equipa. O seu número é o #.
+This draw is closed.|Diese Verlosung ist geschlossen.|Deze loterij is gesloten.|Ce tirage est clos.|Este sorteo está cerrado.|Este sorteio está fechado.
+Too many people joined from this network address.|Von dieser Netzwerkadresse machen schon zu viele mit.|Er doen al te veel mensen mee vanaf dit netwerkadres.|Trop de personnes participent depuis cette adresse réseau.|Demasiadas personas participan desde esta dirección de red.|Demasiadas pessoas participam a partir deste endereço de rede.
 This vote is over.|Diese Abstimmung ist vorbei.|Deze stemming is voorbij.|Ce vote est terminé.|Esta votación ha terminado.|Esta votação terminou.
 Thank you. You can still change your vote.|Danke. Du kannst deine Stimme noch ändern.|Bedankt. Je kunt je stem nog wijzigen.|Merci. Vous pouvez encore changer votre vote.|Gracias. Aún puedes cambiar tu voto.|Obrigado. Ainda pode mudar o seu voto.
 Thank you. You can still change your vote for # s.|Danke. Du kannst deine Stimme noch # s lang ändern.|Bedankt. Je kunt je stem nog # s wijzigen.|Merci. Vous pouvez encore changer votre vote pendant # s.|Gracias. Aún puedes cambiar tu voto durante # s.|Obrigado. Ainda pode mudar o seu voto durante # s.

@@ -36,3 +36,7 @@ input, select { width: 100%; border: 1px solid #56605a; background: #1a1f1c; col
 #reader-lines p { color: #9aa39c; }
 #reader-lines p:last-child { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .option i { transition: none; } #cheer:active { transform: none; } }
+#raffle-join { display: grid; gap: 0.8rem; }
+#raffle-join button { background: #cfe86a; color: #14180f; border-color: #cfe86a; font-weight: 700; }
+#raffle-note { font-size: 1.15rem; }
+#raffle.won { border-radius: 0.6rem; padding: 1rem; background: #cfe86a; color: #14180f; }

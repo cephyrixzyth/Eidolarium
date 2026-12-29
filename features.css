@@ -2133,6 +2133,19 @@ textarea {
   width: 320px;
   max-width: 100%;
 }
+.draw-people {
+  width: 100%;
+  max-height: 12rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.draw-people li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
 .overlay-edit textarea,
 .overlay-edit select,
 .overlay-edit input:not([type='checkbox'], [type='color'], [type='file']) {
