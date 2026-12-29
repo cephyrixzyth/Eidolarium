@@ -1,4 +1,4 @@
-// The side menu (groups, icons, hidden, drawer on a phone) and the theme
+// The side menu (groups, icons, hidden, drawer on a small window) and the theme
 // picker. Start `python3 launch.py --no-browser` first.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
@@ -84,16 +84,42 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.keyboard.press('Escape');
     assert.equal(await p.textContent('#setting-ui-accent-warn'), '');
 
-    // On a phone the menu is a drawer over the studio.
-    await p.setViewportSize({ width: 390, height: 800 });
-    assert.equal(await visible('#rail'), false);
-    await p.click('#rail-menu');
-    assert.equal(await visible('#rail'), true);
-    assert.equal(await p.evaluate(() => document.querySelector('main').inert), true);
-    await p.keyboard.press('Escape');
-    assert.equal(await visible('#rail'), false);
-    assert.equal(await p.evaluate(() => document.activeElement.id), 'rail-menu');
-    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    // On a phone or tablet the menu is a drawer over the studio, with its names,
+    // whatever look it has on a wide window.
+    const width = () => p.locator('main').evaluate((e) => e.getBoundingClientRect().left);
+    for (const look of ['full', 'icons', 'hidden']) {
+      await p.setViewportSize({ width: 1400, height: 900 });
+      await p.evaluate(() => (location.hash = 'settings'));
+      await p.selectOption('#setting-ui-rail', look);
+      for (const size of [390, 768, 900]) {
+        await p.setViewportSize({ width: size, height: 800 });
+        assert.equal(await visible('#rail'), false, look + ' at ' + size);
+        assert.equal(await width(), 0);
+        assert.equal(await visible('#rail-hide'), false);
+        await p.click('#rail-menu');
+        assert.equal(await visible('#rail'), true, look + ' at ' + size);
+        assert((await p.locator('.rail a[data-page="settings"] span').first().boundingBox()).width > 20);
+        assert.equal(await p.evaluate(() => document.querySelector('main').inert), true);
+        await p.keyboard.press('Escape');
+        assert.equal(await visible('#rail'), false);
+        assert.equal(await p.evaluate(() => document.activeElement.id), 'rail-menu');
+        assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      }
+      // One pixel wider it stands beside the page again, and an open drawer lets go.
+      await p.click('#rail-menu');
+      await p.setViewportSize({ width: 901, height: 800 });
+      assert.equal(await visible('#rail-menu'), false);
+      assert.equal(await visible('#rail'), look !== 'hidden');
+      await p.waitForFunction(() => !document.querySelector('main').inert);
+    }
+
+    // Nothing on the Live stage is pushed off the side either.
+    await p.evaluate(() => (location.hash = 'stage'));
+    await p.locator('#page-crumb', { hasText: 'Live stage' }).waitFor();
+    for (const size of [390, 701, 900, 901, 1121]) {
+      await p.setViewportSize({ width: size, height: 800 });
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Live stage at ' + size);
+    }
 
     assert.deepEqual(errors, []);
     console.log('menu and themes smoke: ok');

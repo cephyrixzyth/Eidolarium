@@ -1062,9 +1062,10 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
   }
   .library-actions {
     gap: 5px;
+    flex-wrap: wrap;
   }
 }
-@media (min-width: 701px) {
+@media (min-width: 901px) {
   :root[data-rail='icons'] {
     --rail-width: 64px;
   }
@@ -1087,13 +1088,8 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
     display: none;
   }
 }
-@media (min-width: 701px) and (max-width: 920px) {
-  :root {
-    --rail-width: 64px;
-  }
-}
-/* Icons only: chosen, or because the window is narrow. */
-@media (min-width: 921px) {
+/* Icons only. */
+@media (min-width: 901px) {
   [data-rail='icons'] .rail nav {
     padding-inline: 9px;
   }
@@ -1135,49 +1131,7 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
     padding-inline: 0;
   }
 }
-@media (min-width: 701px) and (max-width: 920px) {
-  .rail nav {
-    padding-inline: 9px;
-  }
-  .rail .rail-group h2,
-  .rail .rail-foot {
-    display: none;
-  }
-  .rail .rail-group {
-    padding-bottom: 6px;
-  }
-  .rail .rail-group + .rail-group {
-    padding-top: 6px;
-    border-top: 1px solid var(--line);
-  }
-  .rail .rail-group.closed > div > :not([hidden]) {
-    display: flex;
-  }
-  .rail .rail-group > div > * {
-    position: relative;
-    justify-content: center;
-    padding-inline: 0;
-  }
-  .rail :is(.rail-group, .brand) span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .rail small {
-    position: absolute;
-    top: 1px;
-    right: 5px;
-    font-size: 9px;
-  }
-  .rail .brand {
-    justify-content: center;
-    margin-inline: 9px;
-    padding-inline: 0;
-  }
-}
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   :root,
   :root[data-rail] {
     --rail-width: 0px;
@@ -1217,6 +1171,8 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
   #rail-hide {
     display: none;
   }
+}
+@media (max-width: 700px) {
   .mast {
     height: 54px;
     padding-inline: 10px;

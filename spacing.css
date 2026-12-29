@@ -454,9 +454,6 @@
     }
   }
   @media (min-width: 701px) {
-    .rail-group > div > * {
-      min-height: calc(31px + var(--space-row));
-    }
     .view-header {
       margin: calc(20px * var(--space)) 0 calc(18px * var(--space));
       padding: calc(16px * var(--space)) 20px calc(16px * var(--space)) 26px;
@@ -483,6 +480,11 @@
   @media (min-width: 821px) {
     .ws-body {
       padding: calc(17px * var(--space)) 17px;
+    }
+  }
+  @media (min-width: 901px) {
+    .rail-group > div > * {
+      min-height: calc(31px + var(--space-row));
     }
   }
   @media (min-width: 921px) {
