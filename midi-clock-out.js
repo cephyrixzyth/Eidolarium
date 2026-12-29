@@ -5,6 +5,7 @@
 const PULSES = 24;
 const LOOKAHEAD = 160; // ms
 const JUMP = PULSES / 2; // Half a beat apart counts as a new place, not as drift.
+const STALL = 1500; // ms the page may have been too busy: the pulses it missed still go out
 const CLOCK = 0xf8,
   START = 0xfa,
   STOP = 0xfc;
@@ -24,7 +25,10 @@ export function pulsesUntil(state, beat, now, until, { transport = false, playin
     out.push({ byte: STOP, at: now });
     state.started = false;
   }
-  if (!Number.isFinite(state.next) || Math.abs(state.next - (here + (state.last > now ? (state.last - now) / perPulse : 0))) > JUMP) {
+  // Where the beat was at the last pulse. A page that was busy for a moment sends what it
+  // missed at once, so that whoever counts 24 to the beat stays in step.
+  const then = here + (Math.max(now - STALL, state.last ?? now) - now) / perPulse;
+  if (!Number.isFinite(state.next) || Math.abs(state.next - then) > JUMP) {
     // The first pulse, or the beat was moved. A pattern that runs starts again with the next bar.
     if (state.started) out.push({ byte: STOP, at: now });
     state.started = false;

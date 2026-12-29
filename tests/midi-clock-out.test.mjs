@@ -65,3 +65,21 @@ test('the clock goes to the outputs that are named, and says so when there is no
   assert.match(said[0], /no MIDI output has/);
   out.dispose();
 });
+
+test('a page that was busy for a moment sends the pulses it missed', () => {
+  for (const [stall, transport] of [[420, false], [420, true], [900, true]]) {
+    const state = {},
+      before = run(state, 1000, 4000, at120, { transport }),
+      after = run(state, 4000 + stall, 6000 + stall, at120, { transport }),
+      all = [...before, ...after];
+    assert.equal(all.filter((m) => m.byte === 0xfc).length, 0, 'the pattern is not stopped');
+    const pulses = all.filter((m) => m.byte === 0xf8),
+      beats = (pulses.at(-1).at - pulses[0].at) / 500;
+    assert.ok(Math.abs(pulses.length - 1 - beats * 24) < 0.5, `${pulses.length - 1} pulses in ${beats} beats`);
+    assert.ok(pulses.every((m, i) => !i || m.at - pulses[i - 1].at >= 0.999));
+  }
+  // After a long sleep the beat is taken up where it is.
+  const state = {};
+  run(state, 1000, 2000, at120);
+  assert.ok(run(state, 60_000, 60_040, at120).length < 12);
+});

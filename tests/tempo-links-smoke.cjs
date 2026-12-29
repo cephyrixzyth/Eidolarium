@@ -46,7 +46,8 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     say({ evt: 'btn', name: 'No such thing', state: 'on' });
     await p.getByText('is called No such thing').first().waitFor();
     const pulses = await p.evaluate(() => window.sentMidi.filter(([b]) => b === 0xf8).slice(-48).map(([, at]) => at));
-    const gap = (pulses.at(-1) - pulses[0]) / (pulses.length - 1);
+    // The gap in the middle: a page that was busy for a moment sends what it missed at once.
+    const gap = pulses.slice(1).map((at, i) => at - pulses[i]).sort((a, b) => a - b)[23];
     assert.ok(Math.abs(60000 / (gap * 24) - 133) < 3, 'the clock runs at ' + 60000 / (gap * 24));
     if (process.env.SHOT) {
       await p.goto(url + '#settings');
