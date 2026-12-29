@@ -150,6 +150,7 @@ import { createHits, thrownBy } from './overlay-moves.js';
 import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
 import { mountGuests } from './guests-ui.js';
+import { cleanKit, noteToPiece } from './video-kit.js';
 import { createPhoneLights, phoneOrder, usesPhoneLights, validatePhoneLights } from './crowd-lights.js';
 import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
 import { mountLivePaint } from './live-paint-ui.js';
@@ -306,6 +307,17 @@ function runAudioTriggers(audio, stamp) {
     runShowAction(t, 'Audio trigger');
   }
 }
+// Notes play the pieces of clips that are cut into pads (video-kit.js).
+function playPieces(bytes) {
+  state.clipGrid.layers.forEach((l, layer) =>
+    l.slots.forEach((asset, slot) => {
+      const note = asset?.opts?.kit?.midi && noteToPiece(cleanKit(asset.opts.kit), bytes);
+      if (!note) return;
+      if (note.down) clipPlayer.hit(state.clipGrid, layer, slot, note.index, note.loud);
+      else clipPlayer.letGoOf(layer, slot, note.index);
+    }),
+  );
+}
 // An action fired by an audio trigger or a sequencer step.
 function runShowAction(t, who) {
   try {
@@ -313,7 +325,8 @@ function runShowAction(t, who) {
       if (state.cues.length && state.playing) stepCue(1, state.fade, { manual: true });
     } else if (t.action === 'clip') {
       if (state.clipGrid.layers[t.layer]?.slots[t.slot]) clipPlayer.trigger(state.clipGrid, t.layer, t.slot);
-    } else if (t.action === 'stop-clips') clipPlayer.stopAll();
+    } else if (t.action === 'piece') clipPlayer.hit(state.clipGrid, t.layer, t.slot, t.piece ?? 0);
+    else if (t.action === 'stop-clips') clipPlayer.stopAll();
     else if (t.action === 'look') local.newLook(state.fade);
     else if (t.action === 'cue' && state.cues[t.cue]) takeCue(t.cue);
   } catch (e) {
@@ -4963,6 +4976,7 @@ async function start() {
         previousCue: () => jump(-1),
         onActivity: () => noteActivity(),
         onMessage(bytes) {
+          playPieces(bytes);
           if (notesPlayed.hear(bytes, performance.now()) && state.overlays.some((o) => o.on && o.kind === 'notes')) dirty = true;
           const press = showsKeys() && midiPress(bytes);
           if (press) {
@@ -5188,6 +5202,12 @@ async function start() {
     },
     loopSeconds: (bars) => sampleSeconds(bars, settings.get('tempo.bpm'), settings.get('tempo.beatsPerBar') || 4),
     player: clipPlayer,
+    bpm: () => settings.get('tempo.bpm'),
+    async blobOf(asset) {
+      const source = await prepareClip(asset);
+      if (!source?.blob) throw new Error('The clip is not on this computer.');
+      return source.blob;
+    },
     getGrid: () => state.clipGrid,
     change(grid, options) {
       state.clipGrid = grid;
@@ -6130,6 +6150,9 @@ function mountConnections() {
       if (!state.clipGrid.layers[layer].slots[slot]) return 'Layer ' + (layer + 1) + ' has no clip in slot ' + (slot + 1) + '.';
       clipPlayer.trigger(state.clipGrid, layer, slot);
       return '';
+    },
+    clipPiece(layer, slot, piece) {
+      return clipPlayer.hit(state.clipGrid, layer, slot, piece) ? '' : 'There is no piece ' + (piece + 1) + ' in layer ' + (layer + 1) + ', slot ' + (slot + 1) + '.';
     },
     clipColumn(column) {
       if (!Number.isInteger(column) || column < 0 || column >= (state.clipGrid.layers[0]?.slots.length || 0)) return 'There is no clip column ' + (column + 1) + '.';

@@ -281,6 +281,14 @@ Your words and pictures go to the service you chose, and its terms say what you 
 - **Opacity** (multiplied by the layer's) and **Blend** (the layer's or its own).
 - **In** and **Out** points in seconds trim the clip; *Set in here* and *Set out here* take the playing position. Out at 0 plays to the end.
 
+**Play a clip like a drum kit.** Open *Play in pieces* in the clip's settings, choose how to cut the clip and press **Cut**. It can be cut into equal pieces, on the beat, where its sound strikes or where its picture changes. **Cut here** adds a cut at the place that is playing. Every piece gets a pad:
+
+- Click a pad, or click one once and then play the first sixteen with 1 to 4, Q to R, A to F and Z to V. Right-click a pad to join it to the one before.
+- **Play from MIDI notes** plays the pads from a keyboard or a pad controller, counting up from the **First note** (36, where drum pads begin).
+- A pad plays its piece once and clears, once and holds the last frame, over and over, on into the next pieces, or only while you hold it. **Soft notes are faint** lets the velocity set the opacity.
+- A pad answers at once. Give the clip its own *Start* of *next beat* to make the pads wait for the beat.
+- The step sequencer and the audio triggers have *Play a piece of a clip*, so a pattern can play the kit. OSC reaches the pads too: see [Clip layers](control-bridge.md#clip-layers).
+
 **Effects.** *Effects on this clip* and *Effects on layer N* under the settings each hold up to 12 effects, applied from top to bottom. Every setting can be moved by itself with **Move**, and every effect has its own amount and blend.
 
 | Group | Effects |
