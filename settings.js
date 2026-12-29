@@ -1,4 +1,5 @@
 import { SCENE_TAKES } from './ableton-scenes.js';
+import { INTERFACE_LANGUAGES } from './interface-language.js';
 import { WORD_MOVES } from './word-moves.js';
 import { MOVEMENTS } from './body-movement.js';
 import { FRAMINGS, SHAPES } from './second-picture.js';
@@ -480,6 +481,10 @@ export const SECTIONS = [
       { key: 'ui.depth', label: 'View', type: 'select', default: 'full',
         options: [['full', 'Full: every page and setting'], ['simple', 'Simple: play, cue and present']],
         help: 'Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the menu.' },
+      { key: 'ui.language', label: 'Language of the studio', type: 'select', default: 'en', options: INTERFACE_LANGUAGES,
+        help: 'The five languages under English come with Eidolarium: menus, headings and the usual buttons. The rest stays English unless the browser translates it. The picture your audience sees does not change.' },
+      { key: 'ui.languageRest', label: 'Translate the rest with the browser', type: 'bool', default: false,
+        help: 'The translator of a recent Chrome or Edge fills in what is missing. The text stays on this computer. It works through the words little by little and remembers them.' },
       { key: 'ui.theme', label: 'Theme', type: 'select', default: DEFAULT_THEME,
         options: THEMES.map((t) => [t.id, t.name + ': ' + t.about]),
         help: 'Colours of the studio on this computer. It never changes the picture your audience sees. Also in the top bar.' },

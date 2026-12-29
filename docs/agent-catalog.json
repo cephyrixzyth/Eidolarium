@@ -3494,6 +3494,128 @@
    "help": "Simple hides the workshop, editor, effect and lighting panels and the advanced settings. Nothing is turned off; switch back any time from the menu."
   },
   {
+   "key": "ui.language",
+   "section": "Interface",
+   "label": "Language of the studio",
+   "type": "select",
+   "options": [
+    [
+     "en",
+     "English"
+    ],
+    [
+     "de",
+     "Deutsch"
+    ],
+    [
+     "nl",
+     "Nederlands"
+    ],
+    [
+     "fr",
+     "Français"
+    ],
+    [
+     "es",
+     "Español"
+    ],
+    [
+     "pt",
+     "Português"
+    ],
+    [
+     "it",
+     "Italiano (translated by the browser)"
+    ],
+    [
+     "pl",
+     "Polski (translated by the browser)"
+    ],
+    [
+     "sv",
+     "Svenska (translated by the browser)"
+    ],
+    [
+     "da",
+     "Dansk (translated by the browser)"
+    ],
+    [
+     "no",
+     "Norsk (translated by the browser)"
+    ],
+    [
+     "fi",
+     "Suomi (translated by the browser)"
+    ],
+    [
+     "cs",
+     "Čeština (translated by the browser)"
+    ],
+    [
+     "hu",
+     "Magyar (translated by the browser)"
+    ],
+    [
+     "ro",
+     "Română (translated by the browser)"
+    ],
+    [
+     "el",
+     "Ελληνικά (translated by the browser)"
+    ],
+    [
+     "tr",
+     "Türkçe (translated by the browser)"
+    ],
+    [
+     "uk",
+     "Українська (translated by the browser)"
+    ],
+    [
+     "ru",
+     "Русский (translated by the browser)"
+    ],
+    [
+     "hi",
+     "हिन्दी (translated by the browser)"
+    ],
+    [
+     "id",
+     "Bahasa Indonesia (translated by the browser)"
+    ],
+    [
+     "vi",
+     "Tiếng Việt (translated by the browser)"
+    ],
+    [
+     "ja",
+     "日本語 (translated by the browser)"
+    ],
+    [
+     "ko",
+     "한국어 (translated by the browser)"
+    ],
+    [
+     "zh",
+     "简体中文 (translated by the browser)"
+    ],
+    [
+     "zh-Hant",
+     "繁體中文 (translated by the browser)"
+    ]
+   ],
+   "default": "en",
+   "help": "The five languages under English come with Eidolarium: menus, headings and the usual buttons. The rest stays English unless the browser translates it. The picture your audience sees does not change."
+  },
+  {
+   "key": "ui.languageRest",
+   "section": "Interface",
+   "label": "Translate the rest with the browser",
+   "type": "bool",
+   "default": false,
+   "help": "The translator of a recent Chrome or Edge fills in what is missing. The text stays on this computer. It works through the words little by little and remembers them."
+  },
+  {
    "key": "ui.theme",
    "section": "Interface",
    "label": "Theme",

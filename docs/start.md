@@ -57,6 +57,16 @@ A new studio shows five steps above the Live stage: pick what it listens to, ope
 
 **Take the tour** opens the [walkthrough](#walkthrough).
 
+## The studio in your language
+
+*Settings › Interface › Language of the studio* changes the menus, headings and usual buttons to German, Dutch, French, Spanish or Portuguese. What is not in that list stays English.
+
+**Translate the rest with the browser** fills it in, with the translator that recent versions of Chrome and Edge have built in. The text stays on this computer. If the browser has to fetch the language first, press **Get the language** under *Words in your language*. Twenty more languages work this way alone. Names of looks, cues, songs and people are left as they are.
+
+**Words in your language**, further down in Settings, saves all words of the page to a file. Correct them, or fill in the empty ones, and open the file again. Your words come before all others, and you can give the file to somebody else.
+
+The phone remote and the page for guests follow the language of the phone by themselves, in the same five languages. This guide is in English.
+
 ## Help while you work
 
 The line at the foot of the studio says what the control under the pointer does, and its shortcut. Hold **Alt** over a control for a card with a link into this manual, or press **F1** to go straight there. The **?** on a panel opens the page about that panel. *Settings → Interface → Help line* switches the line and the card off.

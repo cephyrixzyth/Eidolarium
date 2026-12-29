@@ -1,6 +1,7 @@
 // The page guests open on their phones (guests.py serves it): vote, cheer, and send
 // photos, messages and song wishes. It asks for news every few seconds.
 import { phoneColour, withHit } from './crowd-lights.js';
+import { speakPhone } from './interface-language.js';
 import { languageName } from './languages.js';
 const $ = (id) => document.getElementById(id);
 const KINDS = [['photo', 'photos', 'Photo', 'A few words with it'], ['message', 'messages', 'Message', 'Message'], ['song', 'songs', 'Song', 'Song and artist']];
@@ -383,4 +384,5 @@ document.addEventListener('visibilitychange', () => {
   keepAwake();
   setClock();
 });
+speakPhone();
 news();

@@ -164,6 +164,7 @@ import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
 import { MAX_OVERLAYS, defaultOverlay } from './overlays.js';
 import { mountGuests } from './guests-ui.js';
+import { createInterfaceLanguage, isBuiltIn } from './interface-language.js';
 import { mountKaraoke } from './karaoke-ui.js';
 import { createChatLog, createChatRules, fillDeed } from './stream-chat.js';
 import { mountStreamChat } from './stream-chat-ui.js';
@@ -2923,6 +2924,54 @@ function runPrompter() {
 setInterval(runPrompter, 100);
 // ── Captions (captions.js) ──
 const translator = createBrowserTranslator();
+// The studio in another language.
+let languageNote = () => {};
+const studioLanguage = createInterfaceLanguage({ translator: createBrowserTranslator(), onState: () => languageNote() });
+function speakLanguage() {
+  const code = settings.get('ui.language');
+  studioLanguage.set(code, settings.get('ui.languageRest') || (code !== 'en' && !isBuiltIn(code))).catch((e) => notify('The language could not be changed: ' + e.message));
+}
+settings.subscribe((keys) => keys.some((k) => k.startsWith('ui.language')) && speakLanguage());
+if (settings.get('ui.language') !== 'en') speakLanguage();
+function mountLanguagePanel(host) {
+  const panel = addSettingsPanel(host, {
+    id: 'language-words',
+    title: 'Words in your language',
+    description: 'Correct a translation, or add a whole language, in a file that you can also give to others.',
+    before: 'fixtures',
+  });
+  const note = Object.assign(document.createElement('p'), { className: 'muted', id: 'language-note' });
+  note.setAttribute('role', 'status');
+  const button = (text, run) => Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: text, onclick: run });
+  const file = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json', hidden: true, id: 'language-file' });
+  const get = button('Get the language', () => studioLanguage.fetch()),
+    save = button('Save the words…', () => download(new Blob([studioLanguage.file()], { type: 'application/json' }), 'eidolarium-' + studioLanguage.code + '.json')),
+    open = button('Open words…', () => file.click());
+  file.onchange = async () => {
+    const f = file.files[0];
+    file.value = '';
+    if (!f) return;
+    try {
+      const { language, count } = studioLanguage.add(await f.text());
+      if (settings.get('ui.language') === language) speakLanguage();
+      else settings.set('ui.language', language);
+      notify(count + ' words are in use now.');
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  const row = Object.assign(document.createElement('div'), { className: 'seq-tools' });
+  row.append(get, save, open);
+  panel.content.append(note, row, file);
+  languageNote = () => {
+    const s = studioLanguage.state,
+      english = studioLanguage.code === 'en';
+    get.hidden = !s.error;
+    save.hidden = english;
+    note.textContent = english ? 'Choose a language under Interface.' : s.error || (s.waiting ? 'The browser is still translating: ' + s.waiting + ' to go.' : s.unknown ? s.unknown + ' texts of this page are not in the word list. Save the words, fill them in and open the file again.' : 'Every text of this page has its words.');
+  };
+  languageNote();
+}
 let karaoke = null,
   captionsUi = null,
   captionError = '',
@@ -6953,6 +7002,7 @@ function mountConnections() {
     before: 'fixtures',
   });
   mountPtz(ptzPanel.content, { bridge, notify });
+  mountLanguagePanel(host);
   const devicesPanel = addSettingsPanel(host, {
     id: 'other-devices',
     title: 'Other devices',

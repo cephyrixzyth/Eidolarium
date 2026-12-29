@@ -27,6 +27,8 @@ FILES = {
     "guest.css": "text/css",
     "crowd-lights.js": "text/javascript",
     "languages.js": "text/javascript",
+    "interface-language.js": "text/javascript",
+    "interface-words.js": "text/javascript",
     "mark.svg": "image/svg+xml",
 }
 KINDS = ("photo", "message", "song")
