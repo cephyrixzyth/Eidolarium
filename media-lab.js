@@ -3,6 +3,7 @@ import { EYES, PACKINGS } from './stereo-view.js';
 import { buildForm, clamp, copy, element } from './lab-form.js';
 import { discardClip, embedImage, prepareClip, storeClip } from './media-assets.js';
 import { openMediaSearch } from './media-search-ui.js';
+import { mountStopMotion } from './stop-motion-ui.js';
 import { filesToClip, imageSequenceSupported } from './image-sequence.js';
 import {
   cameraStatus,
@@ -440,6 +441,16 @@ function mountEditor(host, settings, onEdit) {
     enable.textContent = enableLabel();
   });
   cam.append(pick, enable, disable, backupLabel, cameraHint);
+  // The finished clip takes the place of the camera in this layer.
+  const takes = mountStopMotion(cam, {
+    action: 'Make a clip and show it here',
+    notify: (text) => !disposed && (cameraHint.textContent = text),
+    use: (file) => {
+      if (disposed) return;
+      form.change({ source: 'video' });
+      return uploadVideo(file, false);
+    },
+  });
   enable.onclick = async () => {
     try {
       await enableCamera(pick.value);
@@ -568,6 +579,7 @@ function mountEditor(host, settings, onEdit) {
   form.cleanups.push(() => {
     disposed = true;
     offPhones();
+    takes.dispose();
     sequence++;
     releaseCamera?.();
   });
