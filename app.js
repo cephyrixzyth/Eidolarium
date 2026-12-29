@@ -15,6 +15,8 @@ import { mountAudiothecaInput } from './audiotheca-input.js';
 import { clipReferences, runShowPreflight } from './show-preflight.js';
 import { createFrameHealth } from './frame-health.js';
 import { mountXrStage } from './xr-stage.js';
+import { sceneTakes } from './ableton-scenes.js';
+import { LINK_PREFIX, linkChoice, listLinkChannels } from './link-audio.js';
 import { isNdiChoice, listNdiSources, ndiChoice, NDI_PREFIX } from './ndi-input.js';
 import { makeDeck, createMixer } from './deck.js';
 import {
@@ -3825,7 +3827,7 @@ function syncStems() {
   $('clear-stems').hidden = !names.length;
 }
 function syncInput() {
-  $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode;
+  $('audio-source').value = signal.mode === 'ndi' ? ndiChoice(signal.ndiName) : signal.mode === 'link' ? linkChoice(signal.ndiName) : signal.mode;
   $('track-tools').hidden = signal.mode !== 'track';
   syncStems();
   if (signal.mode !== 'url' && $('audio-source').value !== 'url') $('audio-url-input').hidden = true;
@@ -4765,6 +4767,28 @@ function bind() {
     group.hidden = !unique.length;
     audioSource.value = selected;
   }
+  // Asking joins the Link session, and the first channels take a moment to arrive.
+  let refreshingLink = false;
+  async function refreshLinkAudio() {
+    if (refreshingLink) return;
+    refreshingLink = true;
+    for (let i = 0; i < 6; i++) {
+      const names = await listLinkChannels();
+      if (!names) break; // No launcher.
+      const selected = audioSource.value;
+      if (selected.startsWith(LINK_PREFIX)) names.push(selected.slice(LINK_PREFIX.length));
+      const group = $('audio-link-sources'),
+        unique = [...new Set(names)];
+      if (unique.join('\n') !== [...group.children].map((option) => option.text).join('\n'))
+        group.replaceChildren(...unique.map((name) => new Option(name, linkChoice(name))));
+      group.hidden = !unique.length;
+      audioSource.value = selected;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    refreshingLink = false;
+  }
+  audioSource.addEventListener('focus', refreshLinkAudio);
+  audioSource.addEventListener('pointerdown', refreshLinkAudio);
   audioSource.addEventListener('focus', refreshNdiAudio);
   audioSource.addEventListener('pointerdown', refreshNdiAudio);
   refreshNdiAudio();
@@ -4825,6 +4849,7 @@ function bind() {
     }
     try {
       if (isNdiChoice(next)) await signal.useNdi(next.slice(NDI_PREFIX.length));
+      else if (next.startsWith(LINK_PREFIX)) await signal.useLink(next.slice(LINK_PREFIX.length));
       else if (next === 'mic') await signal.useMic(settings.get('audio.device'));
       else if (next === 'desktop') await signal.useDesktop();
       else if (next === 'system') {
@@ -6431,6 +6456,12 @@ function mountConnections() {
       return true;
     },
     takeSong,
+    liveScene(index, name) {
+      const take = sceneTakes(settings.get('bridge.liveScenes'), { index, name }, state.cues.map(cueName));
+      if (take?.column >= 0) return this.clipColumn(take.column);
+      if (take && this.takeCue(take.cue)) return '';
+      return settings.get('bridge.liveScenes') === 'off' ? '' : 'No cue belongs to the Live scene ' + (name || index + 1) + '.';
+    },
     stageMessage(text) {
       stageMessage = String(text || '').slice(0, 200);
       flowUi?.render();

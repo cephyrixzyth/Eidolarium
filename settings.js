@@ -1,3 +1,4 @@
+import { SCENE_TAKES } from './ableton-scenes.js';
 import { WORD_MOVES } from './word-moves.js';
 import { FRAMINGS, SHAPES } from './second-picture.js';
 import { SPLITTERS } from './song-split-ui.js';
@@ -640,6 +641,8 @@ export const SECTIONS = [
       { key: 'bridge.oscAllow', label: 'Take OSC only from', type: 'text', default: '', max: 400, pattern: /^[0-9a-fA-F:./,\s]*$/,
         placeholder: 'any address', invalid: 'Enter IP addresses separated by commas, such as 192.168.1.20 or 192.168.1.0/24.',
         help: 'IP addresses separated by commas; 192.168.1.0/24 is a whole network. This computer is always allowed. Blank takes OSC from anybody on the network.' },
+      { key: 'bridge.liveScenes', label: 'A scene that starts in Ableton Live takes', type: 'select', default: 'both', options: SCENE_TAKES,
+        help: 'Needs the script from the ableton folder in Live, and Listen for OSC. It happens on the beat on which Live starts the scene.' },
       { key: 'bridge.oscOutHost', label: 'Send OSC feedback to', type: 'text', default: '', max: 120, pattern: HOST,
         placeholder: 'IP address, blank for none', invalid: 'Enter an IP address or host name.',
         help: 'Scene, cue, tempo, dimmer and macro values are sent here when they change.' },

@@ -40,3 +40,15 @@ test('the offline copy is removed when switched off', async () => {
   assert.deepEqual(gone, ['worker', 'eidolarium-offline-1']);
   assert.match(await setOffline(true, {}), /localhost/);
 });
+
+test('Link audio channels are listed, and null means there is no launcher', async () => {
+  const { linkChoice, listLinkChannels } = await import('../link-audio.js');
+  const reply = (ok, body) => async (url, options) => {
+    assert.equal(options.headers['X-Eidolarium-Bridge'], '1');
+    return { ok, json: async () => body };
+  };
+  assert.deepEqual(await listLinkChannels(reply(true, { sources: ['Live: Drums', 5, ''] })), ['Live: Drums']);
+  assert.equal(await listLinkChannels(reply(false, {})), null);
+  assert.equal(await listLinkChannels(reply(true, {})), null);
+  assert.equal(linkChoice('Live: Drums'), 'link:Live: Drums');
+});
