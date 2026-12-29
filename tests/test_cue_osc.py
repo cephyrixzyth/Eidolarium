@@ -41,6 +41,9 @@ class CueOscTest(unittest.TestCase):
         self.assertEqual(command("/eidolarium/song/next", 1), {"type": "action", "id": "nextSong"})
         self.assertIsNone(command("/eidolarium/song/sideways", 1))
         self.assertEqual(command("/eidolarium/stage", "Two minutes"), {"type": "stage", "text": "Two minutes"})
+        self.assertEqual(command("/eidolarium/timer", "Talk +1:00"), {"type": "timer", "text": "Talk +1:00"})
+        self.assertEqual(command("/eidolarium/timer/start", 1), {"type": "timer", "text": "start"})
+        self.assertIsNone(command("/eidolarium/timer", " "))
 
 
 if __name__ == "__main__":

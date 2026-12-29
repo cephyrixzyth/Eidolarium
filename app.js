@@ -52,6 +52,8 @@ import {
 import { mountShowFlow } from './show-flow-ui.js';
 import { createPrompter, usesPrompter, validatePrompter } from './prompter.js';
 import { mountPrompter } from './prompter-ui.js';
+import { cleanRuns, createStageTimers } from './stage-timers.js';
+import { mountStageTimers } from './stage-timers-ui.js';
 import { createSpeech } from './speech.js';
 import { captionName, cleanTranslation, createBrowserTranslator, createCaptions, ownLine, translationRequest, usesCaptions, validateCaptions } from './captions.js';
 import { mountCaptions } from './captions-ui.js';
@@ -288,6 +290,7 @@ const state = {
   phoneLights: validatePhoneLights(null),
   chatRules: [],
   prompter: validatePrompter(null),
+  timers: [],
   sounds: validateSounds(null),
   captions: validateCaptions(null),
   outputLists: [],
@@ -1249,6 +1252,7 @@ function showObject() {
     ...(usesPlay(state.play) && { play: { ...state.play, armed: undefined } }),
     ...(usesVote(state.vote) && { vote: state.vote }),
     ...(usesPrompter(state.prompter) && { prompter: state.prompter }),
+    ...(state.timers.length && { timers: state.timers }),
     ...(usesSounds(state.sounds) && { sounds: state.sounds }),
     ...(usesCaptions(state.captions) && { captions: { ...state.captions, on: undefined } }),
     ...(state.chatRules.length && { chatRules: state.chatRules }),
@@ -2477,6 +2481,7 @@ function stageState() {
         : null,
     message: stageMessage,
     prompter: prompter.state(),
+    timers: stageTimers.state(),
     lyric: textUi?.lyric.now || '',
     nextLyric: textUi?.lyric.next || '',
     rundown: state.cues.map((c, i) => ({
@@ -2946,6 +2951,36 @@ function runPrompter() {
 }
 // A clock of its own: the speaker goes on when the studio's window is hidden.
 setInterval(runPrompter, 100);
+// ── Stage timers (stage-timers.js) ──
+const TIMERS_KEY = 'eidolarium.stage-timers.v1'; // when each was started: it outlives a reload
+let timersUi = null;
+const stageTimers = createStageTimers({
+  timers: () => state.timers,
+  save(runs) {
+    try {
+      localStorage.setItem(TIMERS_KEY, JSON.stringify(runs));
+    } catch {}
+  },
+  setLength(id, seconds) {
+    state.timers = state.timers.map((t) => (t.id === id ? { ...t, seconds, mode: 'down' } : t));
+    changed();
+    timersUi?.render();
+  },
+  onChange: () => timersUi?.tick(),
+  runs: readRuns(),
+});
+function readRuns() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TIMERS_KEY) || '{}');
+    return cleanRuns(raw, Object.keys(raw).slice(0, 8).map((id) => ({ id })));
+  } catch {
+    return {};
+  }
+}
+setInterval(() => {
+  stageTimers.tick();
+  timersUi?.tick();
+}, 200);
 // ── Captions (captions.js) ──
 const translator = createBrowserTranslator();
 // The studio in another language.
@@ -3181,6 +3216,21 @@ function mountFlow() {
     heard: speech.read,
     stageAddress: () => bridge?.status().info?.remote?.addresses?.[0] || '',
   });
+  timersUi = mountStageTimers({
+    host: $('show-flow-host'),
+    get: () => state.timers,
+    change(next) {
+      state.timers = next;
+      changed();
+    },
+    timers: stageTimers,
+    remote() {
+      const info = bridge?.status().info,
+        address = info?.remote?.addresses?.[0];
+      return address ? { address, pin: info.remoteSignIn === 'account' ? '' : info.pin } : null;
+    },
+    notify,
+  });
   scheduleUi = mountSchedule($('show-flow-host'), {
     get: () => state.schedule,
     changed,
@@ -3252,6 +3302,9 @@ async function sendCueMessage(send, index, where = 'Cue ' + (index + 1) + ': ') 
       orderPhones(send.command);
     } else if (send.kind === 'prompter') {
       const error = prompter.order(send.command);
+      if (error) notify(where + error);
+    } else if (send.kind === 'timer') {
+      const error = stageTimers.say(send.command);
       if (error) notify(where + error);
     } else if (send.kind === 'sounds') {
       const error = soundsUi?.order(soundsOrder(send.command));
@@ -3326,6 +3379,7 @@ const overlayData = () => ({
   show: $('show-name').value,
   bpm: String(Math.round(perf?.values()['tempo.bpm'] || 0)),
   time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  ...stageTimers.words(),
   ...Object.fromEntries(['', ...state.captions.to].map((l) => [captionName(l), captions.latest(l)])),
   ...liveData.texts(),
 });
@@ -4404,6 +4458,7 @@ function applyShow(show) {
     phoneLights: show.phoneLights || validatePhoneLights(null),
     chatRules: show.chatRules || [],
     prompter: show.prompter || validatePrompter(null),
+    timers: show.timers || [],
     sounds: show.sounds || validateSounds(null),
     captions: show.captions || validateCaptions(null),
     outputLists: show.outputLists || [],
@@ -4501,6 +4556,7 @@ const SHARED_PARTS = {
   phoneLights: () => guestsUi?.renderLights(),
   chatRules: () => chatUi?.renderRules(),
   prompter: () => syncPrompter(),
+  timers: () => timersUi?.render(),
   sounds: () => soundsUi?.render(),
   captions: () => syncCaptions(),
   outputLists: () => syncOutputLists(),
@@ -6848,6 +6904,7 @@ function mountConnections() {
       if (take && this.takeCue(take.cue)) return '';
       return settings.get('bridge.liveScenes') === 'off' ? '' : 'No cue belongs to the Live scene ' + (name || index + 1) + '.';
     },
+    timer: (text) => stageTimers.say(text),
     stageMessage(text) {
       stageMessage = String(text || '').slice(0, 200);
       flowUi?.render();

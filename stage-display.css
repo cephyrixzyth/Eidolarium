@@ -230,3 +230,74 @@ main.reads {
   color: var(--muted);
   background: #000;
 }
+#clocks {
+  font-size: max(14px, 2vmin);
+}
+.timer {
+  color: var(--accent);
+}
+.timer span {
+  color: var(--muted);
+}
+.timer b {
+  font-variant-numeric: tabular-nums;
+}
+.timer i {
+  display: block;
+  height: 1vmin;
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 / calc(var(--part, 0) * 100%) 100% #2b3034;
+}
+.timer.still b {
+  opacity: 0.6;
+}
+.timer.warn {
+  color: #ffe14d;
+}
+.timer.over {
+  color: #ff5b45;
+}
+#stage-timers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2vmin 5vmin;
+}
+#stage-timers:not(:empty) {
+  margin: 1vmin 0 2vmin;
+}
+#stage-timers .timer {
+  font-size: 4vmin;
+}
+#stage-timers b {
+  font-size: 7vmin;
+  margin-left: 2vmin;
+}
+#timers {
+  flex: 1;
+  display: grid;
+  align-content: space-evenly;
+}
+#timers .timer {
+  --high: min(calc(78vh / var(--timers) - 6vmin), 26vw);
+  display: grid;
+}
+#timers span {
+  font-size: calc(var(--high) * 0.2);
+  line-height: 1.1;
+}
+#timers b {
+  font-size: calc(var(--high) * 0.75);
+  line-height: 1;
+}
+#timers .timer.over b {
+  animation: over 1s steps(2, jump-none) infinite;
+}
+@keyframes over {
+  to {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #timers .timer.over b {
+    animation: none;
+  }
+}

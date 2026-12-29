@@ -47,6 +47,20 @@ Any screen on the network can show the performers or the crew where the show is.
 
 The big view has the running cue, its remaining time, its notes, the next cue with its notes, and a clock. While [lyrics](performing.md#text-and-lyrics) are used it also has the line that is sung and the one after it. **Rundown** lists every cue with its start time and length, marks the running one and says how late or early the show is against the plan. The remaining time turns red for the last ten seconds, and a cue that waits for Go says so. A message typed on the Cue list, or sent to `/eidolarium/stage` over OSC, appears across the top until you take it down. The page only reads: nothing on it can change the show.
 
+## Stage timers
+
+**Cue list › Stage timers** holds up to eight clocks for speakers and crew. Each one:
+
+- counts down a length, ends at a time of day, or counts up as a stopwatch
+- turns yellow for the last minute, or for as long as you set
+- goes on in red below zero, stops there, or starts the next timer
+
+**−1 min** and **+1 min** change a timer while it runs. The timers go by this computer's clock, so they keep going while the studio is closed or reloaded. Their names and lengths are saved with the show.
+
+The stage display shows them under the running cue, and **Timers** fills the screen with them. **Show QR code** lets a phone open that view with one scan. The code carries the PIN of the remote, which can also run the show, so show it to the crew and not to the audience. For the audience, put `{timer}` in a text overlay: it is the first timer that runs, and `{timer1}` to `{timer8}` go by number.
+
+A cue starts one with `timer Talk start`. Other words are `pause`, `reset`, `restart`, `+1:00`, `-1:00`, and a new length such as `timer Talk 5:00`, which also starts it. Without a name it is the first timer. The OSC message `/eidolarium/timer "Talk start"` and the REST command `{"type":"timer","text":"Talk start"}` do the same.
+
 ## Teleprompter
 
 The stage display can also show a script that moves along with the speaker. Write or paste it under **Cue list › Teleprompter**, then open the stage display and press **Prompter**.
@@ -123,6 +137,7 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 | `/eidolarium/cue/3` or `/eidolarium/cue 3` | Take cue 3 |
 | `/eidolarium/song/2`, `/eidolarium/song/next`, `/eidolarium/song/prev` | Start a song of the cue list |
 | `/eidolarium/live/scene 3 "Chorus"` | Say which scene has started in Ableton Live, by number and name |
+| `/eidolarium/timer "Talk start"` | Start, `pause`, `reset` or `restart` a [stage timer](#stage-timers), give it `+1:00` or a length such as `5:00` |
 | `/eidolarium/stage "Two minutes"` | Show a message on the stage display (an empty string takes it down) |
 | `/eidolarium/blackout`, `/eidolarium/play`, `/eidolarium/freeze`, `/eidolarium/fade`, `/eidolarium/strobe`, `/eidolarium/autopilot`, `/eidolarium/tap` | The matching button |
 | `/eidolarium/scene/next`, `/eidolarium/scene/prev`, `/eidolarium/scene/random` | Step through the library |

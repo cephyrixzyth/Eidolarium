@@ -26,6 +26,7 @@ export const TOPICS = [
   ['#moves-host', 'control-bridge', 'Control recorder'],
   ['#overlays-host', 'performing', 'Overlays'],
   ['#prompter', 'control-bridge', 'Teleprompter'],
+  ['#stage-timers', 'control-bridge', 'Stage timers'],
   ['#stream-chat', 'performing', 'The chat of your stream takes part'],
   ['#captions-host', 'performing', 'Captions'],
   ['#karaoke-host', 'performing', 'Karaoke'],

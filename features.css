@@ -3382,3 +3382,43 @@ textarea {
 .sounds-key.sounds-held {
   background: #e9a34f;
 }
+
+/* Stage timers on the Cue list page (stage-timers-ui.js). */
+.timer-row {
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line);
+}
+.timer-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.flow-section .timer-row input.timer-name {
+  width: 200px;
+}
+.timer-row .cue-settings {
+  padding-inline: 0;
+}
+.timer-face {
+  min-width: 5.5ch;
+  font-size: 28px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.timer-row[data-tone='warn'] .timer-face {
+  color: var(--accent);
+}
+.timer-row[data-tone='over'] .timer-face {
+  color: var(--danger);
+}
+.timer-bar {
+  height: 3px;
+  margin: 6px 0;
+  background: var(--line);
+}
+.timer-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

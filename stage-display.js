@@ -7,7 +7,8 @@
   const $ = (id) => document.getElementById(id);
   const PIN_KEY = 'eidolarium-remote-pin',
     TOKEN_KEY = 'eidolarium-remote-token',
-    VIEW_KEY = 'eidolarium-stage-view';
+    VIEW_KEY = 'eidolarium-stage-view',
+    VIEWS = ['rundown', 'prompter', 'timers'];
   const store = {
     get(key) {
       try {
@@ -113,6 +114,37 @@
     else mark(false);
   }
 
+  // ── Stage timers: small under the cue, large in a view of their own ──
+  let faces = [];
+  function renderTimers(list = []) {
+    $('clocks').hidden = !list.length;
+    if (!list.length && !$('timers').hidden) view('stage');
+    if (faces.length !== list.length) {
+      const make = (host) => {
+        const rows = list.map(() => {
+          const row = document.createElement('div'),
+            [name, text, bar] = ['span', 'b', 'i'].map((tag) => document.createElement(tag));
+          row.className = 'timer';
+          row.append(name, text, bar);
+          return { row, name, text, bar };
+        });
+        $(host).replaceChildren(...rows.map((r) => r.row));
+        return rows;
+      };
+      const [small, large] = ['stage-timers', 'timers'].map(make);
+      faces = list.map((_, i) => [small[i], large[i]]);
+    }
+    $('timers').style.setProperty('--timers', Math.max(1, list.length));
+    for (const [i, t] of list.entries())
+      for (const f of faces[i]) {
+        if (f.name.textContent !== t.name) f.name.textContent = t.name;
+        if (f.text.textContent !== t.text) f.text.textContent = t.text;
+        f.row.className = 'timer ' + (t.tone || '') + (t.running ? '' : ' still');
+        f.bar.hidden = t.part === undefined;
+        f.bar.style.setProperty('--part', t.part ?? 0);
+      }
+  }
+
   let rowsKey = '';
   function render(state) {
     stage = state.stage || null;
@@ -135,6 +167,7 @@
     $('next').hidden = $('next-label').hidden = !list.length;
     setText('next-notes', next?.notes || '');
     renderPrompter(state);
+    renderTimers(s.timers);
     setText('message', s.message || '');
     $('message').hidden = !s.message;
     const late = s.late;
@@ -189,13 +222,14 @@
     return '';
   }
   function view(which) {
-    for (const id of ['stage', 'rundown', 'prompter']) $(id).hidden = id !== which;
+    for (const id of ['stage', 'rundown', 'prompter', 'timers']) $(id).hidden = id !== which;
     $('view').textContent = which === 'stage' ? 'Rundown' : 'Stage';
     $('app').classList.toggle('reads', which === 'prompter');
     store.set(VIEW_KEY, which);
     mark(false);
   }
   $('view').addEventListener('click', () => view($('stage').hidden ? 'stage' : 'rundown'));
+  $('clocks').addEventListener('click', () => view('timers'));
   $('read').addEventListener('click', () => view('prompter'));
   $('login').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -206,8 +240,15 @@
   tick();
   setInterval(tick, 250);
   (async () => {
-    const kept = location.hash === '#prompter' ? 'prompter' : store.get(VIEW_KEY);
-    view(['rundown', 'prompter'].includes(kept) ? kept : 'stage');
+    // A QR code brings the PIN and the view along: #pin=1234&timers. Neither reaches the server's log.
+    const asked = location.hash.slice(1).split('&'),
+      paired = asked.map((x) => /^pin=(\d{4,12})$/.exec(x)?.[1]).find(Boolean);
+    if (paired) {
+      pin = paired;
+      history.replaceState(null, '', location.pathname);
+    }
+    const kept = asked.find((x) => VIEWS.includes(x)) || store.get(VIEW_KEY);
+    view(VIEWS.includes(kept) ? kept : 'stage');
     try {
       const r = await fetch('/api/sign-in-kind');
       if (r.ok) kind = (await r.json()).signIn === 'account' ? 'account' : 'pin';

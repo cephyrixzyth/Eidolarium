@@ -157,6 +157,9 @@ def clean_command(cmd):
         return {"type": "liveScene", "index": cmd["index"], "name": str(cmd.get("name") or "")[:200]}
     if kind == "stage" and isinstance(cmd.get("text"), str):
         return {"type": "stage", "text": cmd["text"][:200]}
+    if kind == "timer" and isinstance(cmd.get("text"), str) and 0 < len(cmd["text"].strip()) <= 60:
+        # A stage timer: its name and start, pause, reset, restart, +1:00 or a length.
+        return {"type": "timer", "text": cmd["text"].strip()}
     if kind == "scene" and isinstance(cmd.get("id"), str) and 0 < len(cmd["id"]) <= 200:
         return {"type": "scene", "id": cmd["id"]}
     if kind == "text" and isinstance(cmd.get("text"), str) and len(cmd["text"]) <= 400:
@@ -477,6 +480,11 @@ def osc_to_command(address, args):
         return clean_command({"type": "action", "id": ids.get(parts[1])})
     if parts == ["stage"] and isinstance(first, str):
         return clean_command({"type": "stage", "text": first})
+    # Stage timers: /eidolarium/timer "Talk start", or /eidolarium/timer/start for the first one.
+    if parts == ["timer"] and isinstance(first, str):
+        return clean_command({"type": "timer", "text": first})
+    if len(parts) == 2 and parts[0] == "timer" and pressed:
+        return clean_command({"type": "timer", "text": parts[1]})
     if len(parts) == 2 and parts[0] == "macro" and parts[1].isdigit() and num is not None:
         return clean_command({"type": "macro", "index": int(parts[1]) - 1, "value": float(num)})
     if len(parts) == 2 and parts[0] == "set" and num is not None:

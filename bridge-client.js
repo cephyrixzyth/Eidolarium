@@ -62,6 +62,8 @@ export function routeCommand(cmd, api) {
       if (!api.stageMessage) return 'Unknown command.';
       api.stageMessage(cmd.text);
       return '';
+    case 'timer':
+      return api.timer && typeof cmd.text === 'string' ? api.timer(cmd.text) : 'Unknown command.';
     case 'scene':
       return api.takeScene(cmd.id) ? '' : 'That scene is not in this show.';
     case 'macro':

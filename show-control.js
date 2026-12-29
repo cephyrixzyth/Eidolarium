@@ -5,6 +5,7 @@
 import { DROP_CHOICES } from './drops.js';
 import { soundsOrder } from './sounds.js';
 import { phoneOrder } from './crowd-lights.js';
+import { readTimerOrder } from './stage-timers.js';
 import { OBS_HELP, obsOrder } from './obs.js';
 
 export const SEND_KINDS = [
@@ -20,6 +21,7 @@ export const SEND_KINDS = [
   ['picture', 'AI picture'],
   ['phones', 'Phones of the audience as lights'],
   ['prompter', 'Teleprompter'],
+  ['timer', 'Stage timer'],
   ['sounds', 'Sounds from code, pictures and shaders'],
   ['drop', 'Drop effect'],
   ['say', 'Spoken cue'],
@@ -101,6 +103,11 @@ export function cleanSend(raw) {
     const command = String(raw.command || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 60);
     if (!phoneOrder(command)) throw new Error('Type phones and on, off, hit, picture, cover, or a look (steady, pulse, flash, halves, wave, sparkle, rainbow) with up to four colours like #ff2d55.');
     return { kind: 'phones', command };
+  }
+  if (raw.kind === 'timer') {
+    const command = String(raw.command || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!readTimerOrder(command)) throw new Error('Type timer, its name and start, pause, reset, restart, +1:00, -1:00 or a new length such as 5:00.');
+    return { kind: 'timer', command };
   }
   if (raw.kind === 'prompter') {
     const command = String(raw.command || '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -241,6 +248,7 @@ const round = (x) => Math.round(x * 100) / 100;
 //   overlay Sponsor logo on                     (or off, or hit)
 //   picture Night city                          (an AI picture prompt, or off)
 //   phones wave #ff2d55 #2d7dff                 (the audience's phones; or on, off, hit #ffffff)
+//   timer Talk start                             (or pause, reset, restart, +1:00, -1:00, or a new length such as 5:00)
 //   prompter start                              (or stop, top, next, back, or a part of the script)
 //   sounds music Intro                          (a tune of the Sounds panel; or picture on, shader off, off)
 //   drop shatter                              (a drop effect; or drop, for the one in Settings)
@@ -279,6 +287,8 @@ export function parseSendText(text) {
   if (phones) return cleanSend({ kind: 'phones', command: phones[1] });
   const words = /^prompter\s+(.+)$/i.exec(t);
   if (words) return cleanSend({ kind: 'prompter', command: words[1] });
+  const timer = /^timer\s+(.+)$/i.exec(t);
+  if (timer) return cleanSend({ kind: 'timer', command: timer[1] });
   const sounds = /^sounds\s+(.+)$/i.exec(t);
   if (sounds) return cleanSend({ kind: 'sounds', command: sounds[1] });
   const drop = /^drop(?:\s+(\S+))?$/i.exec(t);
@@ -289,7 +299,7 @@ export function parseSendText(text) {
   if (mqtt) return cleanSend({ kind: 'mqtt', topic: mqtt[1], value: mqtt[2] || '' });
   const http = /^(?:(GET|POST)\s+)?(https?:\/\/\S+)$/i.exec(t);
   if (http) return cleanSend({ kind: 'http', method: (http[1] || 'GET').toUpperCase(), url: http[2] });
-  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, projector, device, obs for OBS Studio, overlay for an overlay, picture for an AI picture, phones for the phones of the audience, prompter for the teleprompter, sounds for the Sounds panel, drop for a drop effect, say for a spoken cue, mqtt for an MQTT message, or http:// for a web request.');
+  throw new Error('Start with / for OSC, note or cc for MIDI, camera for a PTZ camera, projector, device, obs for OBS Studio, overlay for an overlay, picture for an AI picture, phones for the phones of the audience, prompter for the teleprompter, timer for a stage timer, sounds for the Sounds panel, drop for a drop effect, say for a spoken cue, mqtt for an MQTT message, or http:// for a web request.');
 }
 export function sendText(send) {
   if (send.kind === 'osc')
@@ -299,6 +309,7 @@ export function sendText(send) {
   if (send.kind === 'picture') return 'picture ' + send.name;
   if (send.kind === 'phones') return 'phones ' + send.command;
   if (send.kind === 'prompter') return 'prompter ' + send.command;
+  if (send.kind === 'timer') return 'timer ' + send.command;
   if (send.kind === 'sounds') return 'sounds ' + send.command;
   if (send.kind === 'drop') return ['drop', send.name].filter(Boolean).join(' ');
   if (send.kind === 'say') return 'say ' + send.text;

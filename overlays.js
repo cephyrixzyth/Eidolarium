@@ -43,7 +43,7 @@ export const FONTS = [
   ['ui-monospace, monospace', 'Monospace'],
   ['Impact, Haettenschweiler, sans-serif', 'Condensed bold'],
 ];
-const FILLED = new Set(['title', 'artist', 'album', 'scene', 'cue', 'show', 'bpm', 'time', 'lyric', 'nextlyric', 'chord', 'key', 'camelot', 'mood']);
+const FILLED = new Set(['title', 'artist', 'album', 'scene', 'cue', 'show', 'bpm', 'time', 'lyric', 'nextlyric', 'chord', 'key', 'camelot', 'mood', 'timer', ...Array.from({ length: 8 }, (_, i) => 'timer' + (i + 1))]);
 const COLOR = /^#[0-9a-f]{6}$/i;
 const IMAGE = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
 const ID = /^o[a-z0-9]{6,16}$/;
@@ -154,7 +154,7 @@ export function validateOverlays(raw) {
   });
 }
 
-/** Fills in {title}, {artist}, {album}, {scene}, {cue}, {show}, {bpm}, {time}, {lyric}, {nextlyric}, {chord}, {key}, {camelot}, {mood} and the names of live data. */
+/** Fills in {title}, {artist}, {album}, {scene}, {cue}, {show}, {bpm}, {time}, {lyric}, {nextlyric}, {chord}, {key}, {camelot}, {mood}, {timer} and the names of live data. */
 export const fillIn = (text, data) => String(text).replace(/\{([a-z][a-z0-9_]{0,23})\}/g, (whole, k) => (Object.hasOwn(data, k) ? (data[k] ?? '') : FILLED.has(k) ? '' : whole));
 
 /** Which of `count` things is shown after `ms`; with shuffle, a fixed order that does not repeat one twice running. */
