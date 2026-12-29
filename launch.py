@@ -64,6 +64,7 @@ RUNTIME_FILES = frozenset((
     "vendor/mediapipe/pose_landmarker_lite.task",
     "vendor/mediapipe/blaze_face_short_range.tflite",
     "vendor/mediapipe/gesture_recognizer.task",
+    "vendor/mediapipe/face_landmarker.task",
     "vendor/mediapipe/efficientdet_lite0.tflite",
     # Reading printed text from the camera: Tesseract and its English data.
     "vendor/tesseract/tesseract.esm.min.js",

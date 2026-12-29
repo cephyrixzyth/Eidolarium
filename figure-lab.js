@@ -6,7 +6,10 @@ import { copiesOf } from './solid-lab.js';
 import { hdrKind, readHdr } from './hdr-image.js';
 import { storedBlob, storeModel } from './media-assets.js';
 import { color, fileRow } from './vector-lab.js';
-import { FIGURE_LOOKS, MORPH_BANDS, createPace, figureDefaults, figureLimits, figureMotion, moveMix, moveTime, validateFigure } from './figure-model.js';
+import { livingFace, follow, soundMouth } from './puppet-model.js';
+import { createRig, vrmOf } from './puppet-rig.js';
+import { cameraRow, watchPerson } from './puppet-sight.js';
+import { FIGURE_LOOKS, MORPH_BANDS, PUPPETS, createPace, figureDefaults, figureLimits, figureMotion, moveMix, moveTime, validateFigure } from './figure-model.js';
 
 const MAX_BYTES = 200 * 1024 * 1024;
 let library = null;
@@ -49,7 +52,8 @@ export async function readFigure(blob) {
   const manager = new T.LoadingManager();
   // Nothing outside the file is ever fetched; a texture that is missing is white.
   manager.setURLModifier((url) => (/^(data|blob):/.test(url) || /vendor\/(draco|basis)\//.test(url) ? url : WHITE));
-  let root, clips;
+  let root, clips,
+    vrm = null;
   if (new TextDecoder('latin1').decode(bytes.subarray(0, 20)).match(/^(Kaydara FBX Binary|; FBX)/)) {
     root = new T.FBXLoader(manager).parse(data, '');
     clips = root.animations;
@@ -66,6 +70,22 @@ export async function readFigure(blob) {
     try {
       const gltf = await new T.GLTFLoader(manager).setDRACOLoader(draco).setMeshoptDecoder(T.MeshoptDecoder).setKTX2Loader(ktx).parseAsync(data, '');
       root = gltf.scene;
+      vrm = vrmOf(doc);
+      if (vrm) {
+        // A copy of the figure still knows which part of the file each piece came from.
+        for (const [o, from] of gltf.parser.associations) {
+          if (!o.isObject3D) continue;
+          if (from.nodes !== undefined) o.userData.node = from.nodes;
+          if (from.meshes !== undefined) o.userData.mesh = from.meshes;
+        }
+        if (vrm.backwards) {
+          // The older files look away from the viewer.
+          const front = new T.Group();
+          root.rotation.y = Math.PI;
+          front.add(root);
+          root = front;
+        }
+      }
       clips = gltf.animations;
     } finally {
       draco.dispose();
@@ -93,7 +113,7 @@ export async function readFigure(blob) {
     seen.set(name, n);
     c.name = n > 1 ? name + ' (' + n + ')' : name;
   });
-  return { T, root, clips, moves: clips.map((c) => c.name).slice(0, 400), shapes: [...shapes].map((n) => n.slice(0, 100)).slice(0, 400) };
+  return { T, root, vrm, clips, moves: clips.map((c) => c.name).slice(0, 400), shapes: [...shapes].map((n) => n.slice(0, 100)).slice(0, 400) };
 }
 const read = new Map(); // hash -> promise of readFigure()
 function figureOf(file) {
@@ -198,11 +218,24 @@ function release() {
     }, 8000);
 }
 
-function player(canvas, initial, prepared) {
+function player(canvas, initial, prepared, options = {}) {
   const out = canvas.getContext('2d');
   let s = initial,
     kit = null,
-    gone = false;
+    gone = false,
+    watch = null,
+    face = null,
+    lonely = 9,
+    before = null;
+  function sight() {
+    const on = !options.offline && ['camera', 'voice'].includes(s.puppet),
+      want = { faces: 1, hands: s.puppetBody, body: s.puppetBody };
+    if (!on) {
+      watch?.dispose();
+      watch = null;
+    } else if (watch) watch.want(want);
+    else watch = watchPerson(want);
+  }
   const pace = createPace();
   function build(figure) {
     drop();
@@ -247,7 +280,7 @@ function player(canvas, initial, prepared) {
     });
     root.updateMatrixWorld(true);
     const start = hips?.getWorldPosition(new T.Vector3());
-    return { root, turn, mixer, actions, hips, start, parts, ownCamera: own, home: root.position.clone() };
+    return { root, turn, mixer, actions, hips, start, parts, ownCamera: own, home: root.position.clone(), rig: createRig(root, figure.vrm) };
   }
   function pose(c, mix, at, still) {
     for (const a of c.actions.values()) a.enabled = false;
@@ -317,7 +350,22 @@ function player(canvas, initial, prepared) {
     kit = null;
     release();
   }
+  // Who moves the figure, and what they do now.
+  function puppetry(t, audio) {
+    const dt = before === null || t < before ? 0 : Math.min(0.25, t - before),
+      seen = watch?.look(s.puppetMirror),
+      heard = Object.fromEntries(['level', 'bass', 'mid', 'treble', 'hit'].map((k) => [k, (audio?.[k] || 0) * s.puppetTalk]));
+    before = t;
+    let goal = seen?.faces[0];
+    lonely = goal ? 0 : lonely + dt;
+    if (goal && s.puppet === 'voice') goal = { ...goal, ...soundMouth(heard), smile: goal.smile, shapes: null };
+    if (!goal) goal = lonely < 1.2 && face ? face : livingFace(t, heard, 1);
+    face = follow(face, goal, dt, 0.015 + s.puppetSteady * 0.2);
+    face.shapes = goal.shapes;
+    return { face, dt, body: seen?.body || null, hands: seen?.hands || {} };
+  }
   build(prepared);
+  sight();
   return {
     setSettings(next, now) {
       // The shape that was chosen before goes back to how the file has it.
@@ -327,7 +375,11 @@ function player(canvas, initial, prepared) {
             const at = p.o.morphTargetDictionary?.[s.morph];
             if (at !== undefined && p.shapes) p.o.morphTargetInfluences[at] = p.shapes[at];
           }
+      const puppet = s.puppet;
       s = next;
+      sight();
+      // The figure goes back to how the file has it.
+      if (puppet !== s.puppet && kit && now === prepared) build(prepared);
       if (now !== prepared) build((prepared = now));
     },
     render(t, controls, audio, animated = {}, environment = {}) {
@@ -348,13 +400,25 @@ function player(canvas, initial, prepared) {
       const band = s.morphBand === 'none' ? 1 : Math.min(1, audio?.[s.morphBand] || 0);
       const angle = (turn, spin) => turn + (s.swing ? Math.sin((time * spin * Math.PI) / 180) * 35 : (time * spin) % 360);
       const size = v.size * (0.65 + 0.7 * controls.scale) * (1 + (audio?.bass || 0) * v.response * 0.35);
-      const own = s.view === 'file' && kit.copies[0].ownCamera;
+      const own = s.view === 'file' && kit.copies[0].ownCamera,
+        puppet = s.puppet === 'none' ? null : puppetry(t, audio);
+      let { mid, scale: fit } = kit;
       kit.copies.forEach((c, i) => {
         c.turn.visible = i < spots.length;
         if (!c.turn.visible) return;
         const spot = spots[i];
         // Copies are a moment apart, so a crowd does not move as one.
         pose(c, mix, (length) => moveTime(length, s, phase + i * 0.37, beat + (s.pace === 'beat' ? 0 : i * 0.37)), s.still);
+        if (puppet) {
+          const sink = c.rig.pose(puppet.face, { body: puppet.body, hands: puppet.hands, animated: mix.length > 0, legs: s.puppetLegs }, puppet.dt, s.puppetSteady);
+          c.root.position.y += sink;
+        }
+        const head = s.view === 'bust' && c.rig.headAt;
+        if (head && i === 0) {
+          // Head and shoulders: about a third of a figure.
+          mid = kit.mid.clone().setX(head.x).setY(head.y - 0.02 / kit.scale).setZ(head.z);
+          fit = kit.scale * 2.6;
+        }
         if (s.morph)
           for (const p of c.parts) {
             const at = p.o.morphTargetDictionary?.[s.morph];
@@ -362,12 +426,12 @@ function player(canvas, initial, prepared) {
             p.shapes ??= [...p.o.morphTargetInfluences];
             p.o.morphTargetInfluences[at] = band * v.morphAmount;
           }
-        const scale = own ? 1 : kit.scale * size * spot.size;
+        const scale = own ? 1 : fit * size * spot.size;
         c.turn.scale.setScalar(scale);
         c.turn.rotation.set((v.turnX * Math.PI) / 180, ((angle(v.turnY, s.spinY) + (own ? 0 : spot.turn)) * Math.PI) / 180, (v.turnZ * Math.PI) / 180, 'ZXY');
         c.turn.position.set(...(own ? [0, 0, 0] : spot.at.map((p) => p * 0.6)));
         // Turned round its middle, not round the file's zero point.
-        if (!own) c.turn.position.add(kit.mid.clone().multiplyScalar(-scale).applyEuler(c.turn.rotation));
+        if (!own) c.turn.position.add(mid.clone().multiplyScalar(-scale).applyEuler(c.turn.rotation));
       });
       if (own) {
         kit.scene.updateMatrixWorld(true);
@@ -420,6 +484,8 @@ function player(canvas, initial, prepared) {
     },
     dispose() {
       gone = true;
+      watch?.dispose();
+      watch = null;
       drop();
     },
   };
@@ -447,7 +513,7 @@ export function namesRow(form, box, key, name, lines) {
 function editor(host, initial, onEdit) {
   const form = buildForm(host, initial, validateFigure, onEdit);
   const what = form.group('Model');
-  fileRow(form, what, 'Open GLB, glTF or FBX', '.glb,.gltf,.fbx', async (file) => {
+  fileRow(form, what, 'Open GLB, glTF, VRM or FBX', '.glb,.gltf,.vrm,.fbx', async (file) => {
     if (file.size > MAX_BYTES) throw new Error('Choose a model under 200 MB.');
     const figure = await readFigure(file);
     const stored = await storeModel(file);
@@ -461,6 +527,21 @@ function editor(host, initial, onEdit) {
     about.textContent = s.file ? s.file.name + ' · ' + (n ? n + (n === 1 ? ' animation' : ' animations') : 'no animations') + (s.file.shapes.length ? ' · ' + s.file.shapes.length + ' shapes' : '') : 'Open a model to begin. Its textures must be inside the file.';
   });
   form.range(what, 'size', 'Size', figureLimits.size);
+  const by = form.group('Moved by');
+  form.select(by, 'puppet', 'Moved by', PUPPETS);
+  cameraRow(form, by, (s) => ['camera', 'voice'].includes(s.puppet));
+  form.check(by, 'puppetBody', 'Arms and hands too');
+  form.check(by, 'puppetLegs', 'Legs too, when they are in the picture');
+  form.check(by, 'puppetMirror', 'Like a mirror');
+  const seen = [...by.children].slice(-3);
+  form.range(by, 'puppetTalk', 'Mouth with the sound', figureLimits.puppetTalk);
+  form.range(by, 'puppetSteady', 'Steadiness', figureLimits.puppetSteady);
+  const rest = [...by.children].slice(-2);
+  form.bindings.push((s) => {
+    const watched = ['camera', 'voice'].includes(s.puppet);
+    for (const row of seen) row.hidden = !watched;
+    for (const row of rest) row.hidden = s.puppet === 'none';
+  });
   const moves = form.group('Animation');
   namesRow(form, moves, 'move', 'Animation', (s) => (s.file?.moves.length ? [['', 'The first one'], ...s.file.moves.map((m) => [m, m]), ['-', 'None: stand still']] : [['', 'The first one']]));
   form.select(moves, 'pace', 'Runs with', { clock: 'The clock', beat: 'The beat' });
@@ -521,7 +602,7 @@ function editor(host, initial, onEdit) {
     sky.title = 'A picture of a whole surrounding, twice as wide as high. Poly Haven has free ones.';
   });
   const view = form.group('View');
-  form.select(view, 'view', 'Camera', { fit: 'Shows the whole model', file: 'The camera in the file' });
+  form.select(view, 'view', 'Camera', { fit: 'Shows the whole model', bust: 'Head and shoulders', file: 'The camera in the file' });
   form.range(view, 'lens', 'Angle of view', figureLimits.lens, '°');
   for (const [key, name] of [['turnY', 'Turned'], ['turnX', 'Tilted'], ['turnZ', 'Rolled'], ['spinY', 'Turns, degrees a second'], ['response', 'Swells with the bass']]) form.range(view, key, name, figureLimits[key]);
   form.check(view, 'swing', 'Swing to and fro instead of turning round');

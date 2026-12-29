@@ -18,6 +18,7 @@ export const ENGINES = {
   floor: { title: 'Games for floor and wall', load: () => import('./floor-lab.js').then((m) => m.floorLab) },
   life: { title: 'Particle life', load: () => import('./life-lab.js').then((m) => m.lifeLab) },
   swarm: { title: 'Swarm that forms shapes', load: () => import('./swarm-lab.js').then((m) => m.swarmLab) },
+  avatar: { title: 'Avatar that copies you', load: () => import('./avatar-lab.js').then((m) => m.avatarLab) },
   shader: { title: 'ISF shader', load: () => import('./shader-lab.js').then((m) => m.shaderLab) },
   patch: { title: 'Patch (blocks and wires)', load: () => import('./patch-lab.js').then((m) => m.patchLab) },
   media: { title: 'Media & sprites', load: () => import('./media-lab.js').then((m) => m.mediaLab) },

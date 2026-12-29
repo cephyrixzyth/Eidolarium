@@ -70,7 +70,7 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 
 ## Animated 3D models
 
-**Animated 3D model** shows a **GLB, glTF or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG, WebP or KTX2 textures.
+**Animated 3D model** shows a **GLB, glTF, VRM or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG, WebP or KTX2 textures.
 
 **Surrounding that lights it** takes an **.hdr or .exr** picture of a whole place, twice as wide as it is high (Poly Haven has free ones under CC0). The model is lit and mirrored by that place; **Light from** turns it round, and **Show the surrounding behind the model** makes it the backdrop too.
 
@@ -78,6 +78,19 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 - **Shapes:** a model with morph targets, such as a face, can move one of them with the loudness, bass, middle or treble.
 - **Look:** the model's own materials, matte, metal, glowing wires, or the layers below as its surface. Turn the light and its direction as you like.
 - **Place:** one figure or up to 24 in a ring, row, grid or tunnel, each a little behind the one before. **The camera in the file** uses the one saved in the model.
+- **Moved by** lets you move the character yourself instead of its animations: head, face, arms and fingers follow you through the camera, and **Legs too** adds the legs once your feet are in the picture. It works with VRM characters, with skeletons like those from Mixamo, Blender or Unreal, and with faces that have named shapes such as `jawOpen` or `viseme_aa`. A running animation keeps the parts the camera can't see; choose **None: stand still** to leave everything to you. Hair and clothes that swing in other VRM programs hang still here.
+
+## An avatar that copies you
+
+Choose **Avatar that copies you** under **Visual engine** and press **Enable camera**. A drawn character then turns its head, blinks, looks about, smiles and talks as you do, and shows your shoulders, arms and fingers when they are in the picture.
+
+- **Character** has a monster, a cat, a rabbit, a robot, a ghost, a skull, an alien and a pumpkin, each painted, as lines or as glowing lines, in your colours. **Your own face** draws the points the camera finds as dots or threads.
+- **My own pictures** needs no drawing skills beyond four pictures of one size: mouth shut, mouth open, eyes shut, and both. Two are enough to begin.
+- **Moved by** can leave the mouth to the sound, for a singer whose microphone hides it. **Nobody** needs no camera: the character looks about by itself and speaks or sings with the music. It also takes over while nobody is in front of the camera.
+- **How many people it copies** gives up to four people a character each. Arms and hands follow the first one only.
+- **Shows what the face does** above 1 makes small expressions large. **Steadiness** smooths a shaky picture and makes the character a little later. **Opens the mouth** and **Smiles** can be animated or put on a knob.
+
+The picture of the camera is read on this computer and goes nowhere. Good light on the face matters most. A saved video or an exported clip has no camera, so there the character lives by itself.
 
 ## Gaussian splats
 
