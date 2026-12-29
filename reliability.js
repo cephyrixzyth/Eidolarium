@@ -113,7 +113,7 @@ export function createWakeLock({ wakeLock = globalThis.navigator?.wakeLock, doc 
   };
 }
 
-// Notes which deck made each WebGL canvas, so a lost context is healed only
+// Notes which deck made each canvas, so a lost context is healed only
 // when it belongs to the scene on air (an old deck's context being reclaimed
 // by the browser needs nothing). Contexts released on purpose through
 // WEBGL_lose_context are ignored. `onMissing` hears when a context is refused.
@@ -129,8 +129,18 @@ export function trackGlContexts({ owner, onLost, onMissing = () => {}, power = n
     if (power && /webgl/.test(type)) options = { ...(options || {}), powerPreference: power };
     const ctx = original.call(this, type, options);
     if (!ctx && /webgl/.test(type)) onMissing(type);
-    if (!ctx || !/webgl/.test(type) || this.eidolariumOwner !== undefined) return ctx;
+    if (!ctx || this.eidolariumOwner !== undefined) return ctx;
     const canvas = this;
+    if (type === '2d') {
+      // A reset of the graphics chip also empties the pictures a scene keeps to draw
+      // from, such as its sheet of small lights. The browser gives the canvas back blank.
+      const by = owner();
+      if (!by) return ctx;
+      canvas.eidolariumOwner = by;
+      canvas.addEventListener('contextrestored', () => onLost(canvas));
+      return ctx;
+    }
+    if (!/webgl/.test(type)) return ctx;
     canvas.eidolariumOwner = owner() || null;
     refs.push(new WeakRef(ctx));
     canvas.addEventListener('webglcontextlost', (e) => {

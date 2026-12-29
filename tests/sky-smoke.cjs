@@ -11,6 +11,17 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     const page = await (await browser.newContext({ timezoneId: 'UTC' })).newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // The browser may restart its graphics while it draws, and then the pictures that the
+    // stars are stamped from are blank until it gives them back.
+    await page.addInitScript(() => {
+      window.lost = 0;
+      const plain = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (...a) {
+        if (!this.watched) this.addEventListener('contextlost', () => window.lost++);
+        this.watched = true;
+        return plain.apply(this, a);
+      };
+    });
     await page.goto(new URL('guide.html', base).href);
     const seen = await page.evaluate(async () => {
       const { skyLab } = await import('./sky-lab.js');
@@ -19,7 +30,16 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       const [W, H] = [1280, 720],
         data = await skyLab.prepare(),
         out = { layer: (await newLayer('sky')).engine, shots: {} };
-      const show = (name, more, times = [0]) => {
+      const show = async (name, more, times) => {
+        for (let tries = 1; ; tries++) {
+          const before = window.lost,
+            answer = draw(name, more, times);
+          await new Promise((r) => setTimeout(r, 60));
+          if (window.lost === before || tries === 4) return { ...answer, tries };
+          await new Promise((r) => setTimeout(r, 700));
+        }
+      };
+      const draw = (name, more, times = [0]) => {
         const c = Object.assign(document.createElement('canvas'), { width: W, height: H }),
           g = c.getContext('2d', { willReadFrequently: true }),
           player = skyLab.createPlayer(c, skyLab.validate({ when: 'date', moment: '2026-01-15T21:30', twinkle: 0, falling: 0, speed: 0, response: 0, ...more }), data, { offline: true });
@@ -42,14 +62,14 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
         player.dispose();
         return answer;
       };
-      out.south = show('south', { toward: 175, height: 36, field: 90 });
-      out.dome = show('dome', { view: 'dome', names: 0.4 });
-      out.day = show('day', { moment: '2026-01-15T12:00', daylight: 1 });
-      out.dusk = show('dusk', { moment: '2026-01-15T17:00', daylight: 1, toward: 235, height: 25, ground: 'town' });
-      out.summer = show('summer', { moment: '2026-08-12T22:30', toward: 190, height: 30, field: 110, ground: 'trees' });
+      out.south = await show('south', { toward: 175, height: 36, field: 90 });
+      out.dome = await show('dome', { view: 'dome', names: 0.4 });
+      out.day = await show('day', { moment: '2026-01-15T12:00', daylight: 1 });
+      out.dusk = await show('dusk', { moment: '2026-01-15T17:00', daylight: 1, toward: 235, height: 25, ground: 'town' });
+      out.summer = await show('summer', { moment: '2026-08-12T22:30', toward: 190, height: 30, field: 110, ground: 'trees' });
       const turns = Array.from({ length: 60 }, (_, i) => i / 20);
-      out.short = show('short', { trail: 1, speed: 0.4, toward: 0, height: 45, lines: 0, names: 0, milky: 0 }, turns.slice(0, 2));
-      out.trails = show('trails', { trail: 1, speed: 0.8, toward: 0, height: 45, lines: 0, names: 0, milky: 0, ground: 'trees' }, turns);
+      out.short = await show('short', { trail: 1, speed: 0.4, toward: 0, height: 45, lines: 0, names: 0, milky: 0 }, turns.slice(0, 2));
+      out.trails = await show('trails', { trail: 1, speed: 0.8, toward: 0, height: 45, lines: 0, names: 0, milky: 0, ground: 'trees' }, turns);
       const host = document.body.appendChild(document.createElement('div'));
       let kept;
       const close = skyLab.mountEditor(host, skyLab.defaults(), (s) => (kept = s));
@@ -69,6 +89,26 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.ok(seen.day.all > 30 && seen.dusk.all > 5 && seen.dusk.all < seen.day.all, 'day is light, dusk less');
     assert.ok(seen.trails.middle > seen.short.middle * 2, 'trails grow');
     assert.deepEqual(seen.place, [-33.87, 151.21]);
+
+    // The stars come back after the graphics chip was reset, with the same player.
+    const stars = () => page.evaluate(() => window.starlight());
+    await page.evaluate(async () => {
+      const { skyLab } = await import('./sky-lab.js'),
+        { DEFAULTS } = await import('./project.js'),
+        c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }),
+        g = c.getContext('2d', { willReadFrequently: true }),
+        player = skyLab.createPlayer(c, skyLab.validate({ when: 'date', moment: '2026-01-15T21:30', twinkle: 0, falling: 0, speed: 0, view: 'dome', lines: 0, names: 0, ground: 'none', milky: 0 }), await skyLab.prepare(), { offline: true });
+      let t = 0;
+      window.starlight = () => {
+        player.render((t += 0.1), { ...DEFAULTS, scale: 0.5, intensity: 0.65, motion: 0.4, hue: 0 }, {});
+        return g.getImageData(0, 0, 640, 360).data.reduce((n, v, i) => n + (i % 4 === 3 ? 0 : v), 0);
+      };
+    });
+    const whole = await stars();
+    const session = await browser.newBrowserCDPSession();
+    session.send('Browser.crashGpuProcess').catch(() => {});
+    await page.waitForFunction(() => window.lost > 0, null, { timeout: 10000 }).catch(() => console.log('this browser drew without a graphics process'));
+    await page.waitForFunction((n) => window.starlight() > n * 0.95, whole, { timeout: 15000, polling: 200 });
     assert.deepEqual(errors, []);
     console.log('PASS: the real sky');
   } finally {

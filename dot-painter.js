@@ -29,6 +29,8 @@ export function createDots() {
     g = sheet.getContext('2d'),
     drawn = new Uint8Array(SIDE * SIDE);
   let look = null;
+  // After a reset of the graphics chip the sheet comes back blank.
+  sheet.addEventListener?.('contextrestored', () => drawn.fill(0));
   sheet.width = sheet.height = CELL * SIDE;
   function make(n) {
     const x = (n % SIDE) * CELL + CELL / 2,
