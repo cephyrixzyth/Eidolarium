@@ -3806,7 +3806,7 @@ function setShowLock(on) {
   showLocked = on;
   $('show-lock').setAttribute('aria-pressed', String(on));
   $('show-lock').textContent = on ? 'Unlock show' : 'Lock show';
-  for (const id of ['add-cue', 'import-markers']) $(id).disabled = on;
+  for (const id of ['add-cue', 'import-markers', 'import-slides']) $(id).disabled = on;
   for (const el of $('flow-order').querySelectorAll('input, select')) el.disabled = on;
   syncUndo();
   document.documentElement.classList.toggle('show-locked', on);
@@ -4900,6 +4900,11 @@ function bind() {
     $('import-markers-file').value = '';
     $('import-markers-file').click();
   };
+  $('import-slides').onclick = () => {
+    $('import-slides-file').value = '';
+    $('import-slides-file').click();
+  };
+  $('import-slides-file').onchange = () => addSlides($('import-slides-file').files[0]);
   $('import-markers-file').onchange = async () => {
     const file = $('import-markers-file').files[0];
     if (!file) return;
@@ -6732,6 +6737,48 @@ function mountSceneBenchmark() {
     run: benchmarkScenes,
     formats: [...$('resolution').options].map((o) => [o.value, o.textContent]),
     download,
+  });
+}
+// "Add slides" on the Cue list page: a scene and a cue for each slide (slides.js).
+async function addSlides(file) {
+  if (!file) return;
+  const rev = showRevision,
+    button = $('import-slides'),
+    cues = [];
+  let left = 0,
+    missing = new Set(),
+    stopped = '';
+  button.disabled = true;
+  try {
+    const { slideScenes, slideCue } = await import('./slides.js');
+    notify('Opening ' + file.name);
+    const most = Math.min(64 - state.assets.length, 256 - state.cues.length);
+    if (most < 1) throw new Error(state.cues.length >= 256 ? 'The cue list holds up to 256 entries.' : 'A show can contain up to 64 imported scenes.');
+    const room = (MAX_SHOW - new Blob([JSON.stringify(showObject())]).size) * 0.95;
+    for await (const made of slideScenes(file, { most, room })) {
+      if (rev !== showRevision) return;
+      left = made.count - cues.length - 1;
+      missing = made.missing;
+      const scene = await imported({ id: 'user-' + studioId(), kind: 'artwork', name: made.name, source: JSON.stringify(made.model) });
+      if (rev !== showRevision) return;
+      commitAsset(scene, { live: false });
+      cues.push(slideCue(scene.id, made.slide, made.number, DEFAULTS));
+      notify('Slide ' + cues.length + ' of ' + (cues.length + left));
+    }
+    if (!cues.length) throw new Error('This presentation has no slides to show.');
+  } catch (e) {
+    stopped = e.message;
+  } finally {
+    button.disabled = showLocked;
+  }
+  if (!cues.length) return stopped && notify(stopped);
+  editTimelines(() => {
+    state.cues.push(...cues);
+    return (
+      'Added ' + cues.length + (cues.length === 1 ? ' slide.' : ' slides, each with its own cue.') +
+      (left ? ' ' + left + ' more did not fit' + (stopped ? '. ' + stopped : ': a show holds up to 64 imported scenes and 256 cues.') : '') +
+      (missing.size ? ' Left out: ' + [...missing].join(', ') + '. Save those slides as pictures to show them.' : '')
+    );
   });
 }
 // What an AI assistant can ask for (ai-assistant.js).

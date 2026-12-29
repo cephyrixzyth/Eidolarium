@@ -197,6 +197,18 @@ On the Projection page, **Playlists for single outputs › Give an output a play
 - Playlists belong to the computer they were made on, so the show carries a copy of the scenes in it. On the computer that has the playlist, changes to it reach the show by themselves.
 - As with cues for single outputs, clip layers, master effects and overlays do not appear on these outputs, and each output with its own scene is drawn beside the program.
 
+### Slides from a presentation
+
+**Add slides** on the Cue list opens a PowerPoint file (`.pptx`, `.ppsx`, `.potx`, `.pptm`). Programs that save as PowerPoint, such as Keynote, Google Slides and LibreOffice Impress, work the same way. Each slide becomes a picture in a scene of its own and a cue that shows it:
+
+- The cue has the slide's title as its name and the speaker's notes as its notes, up to 500 letters. A slide set to move on by itself keeps its time. The others wait for **Go**.
+- Hidden slides are left out. Slides are still pictures: animations and videos on them don't play.
+- Text, shapes, pictures, tables, groups, gradients and backgrounds are drawn in the browser. A font that isn't on this computer is replaced with one that is, so rows can break elsewhere. For an exact copy, save the slides as pictures and add those.
+- Charts, SmartArt and embedded objects are not drawn. The message at the end says when some were left out.
+- A show holds 64 imported scenes and 8 MB, so the slides share the room that is left. With many slides each picture is packed smaller. The message says how many did not fit.
+
+One **Undo** takes the cues away again. The scenes stay under your imported scenes.
+
 ### Cues from song markers
 
 **Import markers** on the Cue list turns a song's sections into timed cues: each marker starts a cue that lasts until the next one, named after the marker. It reads:
