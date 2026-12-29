@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -94,6 +95,28 @@ class ModuleTests(unittest.TestCase):
         self.assertIn("pip install pyrealsense2", info["makers"][0]["error"])
         self.assertIn("OpenNI 2", info["makers"][3]["error"])
         self.assertIsNone(unit.latest("bogus:1", wait=1))
+
+
+
+class OneThreadForOpenNi(unittest.TestCase):
+    def test_every_call_comes_from_the_same_living_thread(self):
+        run, seen = depth_in.OneThread(), []
+
+        def ask():
+            run(lambda: seen.append(threading.current_thread()))
+
+        for _ in range(3):
+            t = threading.Thread(target=ask)
+            t.start()
+            t.join()
+        self.assertEqual(len(set(seen)), 1)
+        self.assertTrue(seen[0].is_alive())
+
+        def wrong():
+            raise OSError("no sensor")
+
+        self.assertRaisesRegex(OSError, "no sensor", run, wrong)
+        self.assertEqual(run(max, 2, 3), 3)
 
 
 if __name__ == "__main__":
