@@ -150,7 +150,7 @@ The studio also sends the music it hears, five times a second while it changes: 
 
 ### Clip layers
 
-`/eidolarium/clip/2/5` plays the clip in layer 2, slot 5 of the Live stage's clip layers (sending it again while it plays stops it), `/eidolarium/clip/2/stop` stops layer 2 and `/eidolarium/clip/stop` stops every layer. Over REST the command is `{"type":"clip","layer":1,"slot":4}`, counting from 0; `"slot":null` stops the layer and `"layer":null` stops them all.
+`/eidolarium/clip/2/5` plays the clip in layer 2, slot 5 of the Live stage's clip layers (sending it again while it plays stops it), `/eidolarium/clip/2/stop` stops layer 2 and `/eidolarium/clip/stop` stops every layer. `/eidolarium/clip/2/5/piece/4` plays the fourth piece of a clip that is cut into pads. Over REST the command is `{"type":"clip","layer":1,"slot":4}`, counting from 0; `"piece":3` adds the piece, `"slot":null` stops the layer and `"layer":null` stops them all.
 
 ### Actions for `/eidolarium/action`
 

@@ -197,6 +197,10 @@ def clean_command(cmd):
         if column is not None:
             return {"type": "clip", "column": column} if index(column, MAX_CLIP_SLOTS) else None
         if index(layer, MAX_CLIP_LAYERS) and index(slot, MAX_CLIP_SLOTS) and not (layer is None and slot is not None):
+            # A piece of a clip that is cut into pads (video-kit.js).
+            piece = cmd.get("piece")
+            if piece is not None:
+                return {"type": "clip", "layer": layer, "slot": slot, "piece": piece} if slot is not None and index(piece, MAX_CLIP_PIECES) else None
             return {"type": "clip", "layer": layer, "slot": slot}
         return None
     if kind == "sensor" and isinstance(cmd.get("values"), dict):
@@ -482,7 +486,7 @@ def osc_to_command(address, args):
         return clean_command(dict(zip(("title", "artist", "album"), args[:3]), type="track"))
     # Clip layers: /eidolarium/clip/2/5 plays layer 2 slot 5 (again stops it),
     # /eidolarium/clip/2/stop stops layer 2, /eidolarium/clip/stop stops every layer,
-    # /eidolarium/clip/column/3 launches column 3.
+    # /eidolarium/clip/column/3 launches column 3, /eidolarium/clip/2/5/piece/4 plays a piece.
     if parts[:1] == ["clip"] and pressed:
         if len(parts) == 2 and parts[1] == "stop":
             return clean_command({"type": "clip", "layer": None, "slot": None})
@@ -494,6 +498,8 @@ def osc_to_command(address, args):
                 return clean_command({"type": "clip", "layer": layer, "slot": None})
             if parts[2].isdigit():
                 return clean_command({"type": "clip", "layer": layer, "slot": int(parts[2]) - 1})
+        if len(parts) == 5 and parts[3] == "piece" and parts[1].isdigit() and parts[2].isdigit() and parts[4].isdigit():
+            return clean_command({"type": "clip", "layer": int(parts[1]) - 1, "slot": int(parts[2]) - 1, "piece": int(parts[4]) - 1})
         return None
     # Tempo from DJ software, beat-link-trigger, Mixxx or a DAW: /eidolarium/bpm 128,
     # /eidolarium/beat (a downbeat) or /eidolarium/beat 3 (beat 3 of the bar, counting from 1).
@@ -549,6 +555,7 @@ def state_messages(state, previous):
 
 # The largest clip grid (clip-layers.js MAX_CLIP_LAYERS / MAX_CLIP_SLOTS).
 MAX_CLIP_LAYERS = 32
+MAX_CLIP_PIECES = 64
 MAX_TRACED = 64  # corners of a surface traced from a headset, as in xr-map-board.js
 MAX_CLIP_SLOTS = 32
 AUDIO_FEEDBACK = ("level", "bass", "mid", "treble", "hit", "kick", "snare", "hat", "sub", "lowMid", "highMid", "air",

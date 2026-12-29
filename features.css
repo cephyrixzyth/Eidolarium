@@ -765,6 +765,27 @@ input[type='range'][data-locked='true'] {
 .flash-badge[data-kind='red'] {
   border-color: #ff6b5b;
 }
+/* A clip cut into pads (video-kit.js) */
+.clip-kit > summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.clip-pads {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.clip-pad {
+  min-height: 48px;
+  touch-action: none;
+  user-select: none;
+}
+.clip-pad.playing {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
 .clip-flash-result {
   font-size: 12px;
   color: var(--muted);
