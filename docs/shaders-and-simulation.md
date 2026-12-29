@@ -109,6 +109,19 @@ Choose **Swarm that forms shapes** to let up to 4,000 lights fly from one shape 
 
 **Goes on** by itself after the set times, or with the control **Shape**, which you can animate, bind to a knob or drive from the music: 0 is the first shape and 0.5 is halfway to the second. **They fly** straight, in a swirl, in a burst, one after another, falling and rising, or through a cloud. This is a picture of a drone show, not a flight plan for real drones.
 
+## The real sky
+
+**Scene workshop › The real sky** shows the stars as they stand over a place, now or at a moment you choose: 5,044 stars in their own colours, the 88 constellations and well-known figures, the planets, the moon with its phase, the Milky Way, and clusters and nebulae. Choose a city, press **Where this computer is**, or type degrees north and east.
+
+- **View**: looking one way, with a direction, a height and a width, or the whole sky as a circle for a dome.
+- **The sky runs** turns the sky faster than life, in hours a second. At 0 it keeps to the clock.
+- **Daylight and dusk** follows the height of the sun. At 0 it is always night.
+- **Star trails** leaves the way of the stars behind, like a photo with a long exposure. At 1 nothing fades.
+- **Shooting stars** come more often on the nights of the real showers, from where they come in the sky, and on loud hits.
+- **On the horizon** puts hills, trees or a town in front.
+
+Positions are good to about half a degree between 1900 and 2100. The times you type are those of this computer's clock, also for a place with another time.
+
 ## Games for floor and wall
 
 Choose **Games for floor and wall** under **Visual engine** to let people play with the picture by walking on it or touching it.
