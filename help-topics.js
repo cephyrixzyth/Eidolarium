@@ -26,6 +26,7 @@ export const TOPICS = [
   ['#moves-host', 'control-bridge', 'Control recorder'],
   ['#overlays-host', 'performing', 'Overlays'],
   ['#play-host', 'performing', 'Play by hand'],
+  ['#guests-host', 'performing', 'The audience joins in'],
   ['#paint-host', 'performing', 'Touch painting'],
   ['#ai-pictures-host', 'performing', 'AI pictures'],
   ['#ai-video-host', 'performing', 'AI video'],

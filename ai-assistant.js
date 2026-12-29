@@ -32,7 +32,7 @@ export function describeChange(msg, { actions = [], cues = [], sceneName = () =>
     case 'param':
       return 'move scene parameter ' + (c.index + 1) + ' to ' + percent(c.value);
     case 'overlay':
-      return c.field ? 'change overlay ' + (c.index + 1) : 'turn overlay ' + (c.index + 1) + (c.on ? ' on' : ' off');
+      return c.hit ? 'throw overlay ' + (c.index + 1) + ' on for a moment' : c.field ? 'change overlay ' + (c.index + 1) : 'turn overlay ' + (c.index + 1) + (c.on ? ' on' : ' off');
     case 'clip':
       return Number.isInteger(c.column) ? 'start clip column ' + (c.column + 1) : Number.isInteger(c.slot) ? 'start clip ' + (c.slot + 1) + ' on layer ' + ((c.layer ?? 0) + 1) : 'stop clips';
     default:

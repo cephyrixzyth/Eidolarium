@@ -47,7 +47,7 @@ STUDIO_POLICY = _policy(
 PLAIN_POLICY = _policy(frame_ancestors="'none'")
 # Where the scripts of a show run (script-sandbox.js): nothing but their own code.
 SCRIPT_POLICY = "default-src 'none'; script-src 'self' 'unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
-PLAIN_PAGES = frozenset(("/login.html", "/control.html", "/stage.html", "/plan-view.html"))
+PLAIN_PAGES = frozenset(("/login.html", "/control.html", "/stage.html", "/guest.html", "/plan-view.html"))
 
 
 def page_policy(url_path):

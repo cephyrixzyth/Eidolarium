@@ -100,7 +100,7 @@ export function contextClock(context, pageNow = () => performance.now()) {
 // and each audio block with its context frame, both on the context's processing
 // clock, so neither encoder delays nor output latency shift one track against
 // the other.
-async function startLiveRecording({ canvas, fps, bitrate, format, input, withAudio, onLimit, onError, timing = {} }) {
+export async function startLiveRecording({ canvas, fps, bitrate, format, input, withAudio, onLimit, onError, timing = {}, limit = LIMIT_BYTES, createMuxer = createWebmMuxer }) {
   if (!liveEncoderSupported()) return null;
   const { width, height } = canvas;
   let mark = performance.now();
@@ -136,7 +136,7 @@ async function startLiveRecording({ canvas, fps, bitrate, format, input, withAud
   };
   const count = (chunk) => {
     bytes += chunk.byteLength;
-    if (bytes >= LIMIT_BYTES && !stopped) onLimit();
+    if (bytes >= limit && !stopped) onLimit();
   };
   if (withAudio) {
     pcm = await input.recordPcm((planes, frame) => {
@@ -172,7 +172,7 @@ async function startLiveRecording({ canvas, fps, bitrate, format, input, withAud
       pcm.release();
       return null;
     }
-    muxer = createWebmMuxer({
+    muxer = createMuxer({
       video: { codec: video.id, width, height },
       audio: { channels: pcm.channels, sampleRate: pcm.sampleRate },
     });
@@ -187,7 +187,7 @@ async function startLiveRecording({ canvas, fps, bitrate, format, input, withAud
     });
     audioEncoder.configure(config);
   } else {
-    muxer = createWebmMuxer({ video: { codec: video.id, width, height } });
+    muxer = createMuxer({ video: { codec: video.id, width, height } });
   }
   const videoEncoder = new VideoEncoder({
     output: (chunk) => {

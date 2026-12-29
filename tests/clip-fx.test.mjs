@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLIP_FX, FX_GROUPS, MAX_CLIP_FX, activeFx, cleanClipFx, fxMore, fxUniforms, fxValue } from '../clip-fx.js';
+import { MORE_FX, readCube, sortSteps } from '../clip-fx-more.js';
 import { cleanClipOptions, compactClipOptions, createClipPlayer, gridFrame, validateClipGrid } from '../clip-layers.js';
 
 test('a saved effect chain keeps its order and drops what is not valid', () => {
@@ -91,4 +92,48 @@ test('a mask layer is used on the layer below, not drawn; without WebGL it is le
   };
   assert.deepEqual(await run(true), ['picture 0', 'picture 1', 'mask 0 with 1 at 0.5', 'show 0', 'effects']);
   assert.deepEqual(await run(false), ['video']);
+});
+
+test('a choice is kept only if it is one of the choices, and does not move', () => {
+  assert.deepEqual(cleanClipFx([{ type: 'tube', mask: 'dots' }, { type: 'tube', mask: 'x', anim: { mask: {} } }]), [{ type: 'tube', mask: 'dots' }, { type: 'tube' }]);
+});
+
+test('every new effect gives the shader four numbers and four more', () => {
+  for (const type of Object.keys(MORE_FX))
+    for (const numbers of [fxUniforms({ type }, 1.5, 0.05), fxMore({ type }, 1.5)]) {
+      assert.equal(numbers.length, 4, type);
+      assert.ok(numbers.every(Number.isFinite), type);
+    }
+});
+
+test('the steps of pixel sorting sort any row, also one that stops early', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) % 100;
+  for (const length of [16, 11, 5]) {
+    let row = Array.from({ length }, random);
+    const want = [...row].sort((x, y) => x - y);
+    for (const partner of sortSteps(4))
+      row = row.map((mine, i) => {
+        const j = i ^ partner;
+        if (j >= length) return mine;
+        return i < j ? Math.min(mine, row[j]) : Math.max(mine, row[j]);
+      });
+    assert.deepEqual(row, want);
+  }
+  assert.equal(sortSteps(8).length, 36);
+});
+
+test('colour tables are read from .cube files', () => {
+  const corner = (r, g, b) => [r, g, b].join(' ');
+  const rows = [];
+  for (const b of [0, 1]) for (const g of [0, 1]) for (const r of [0, 1]) rows.push(corner(b, g, r));
+  const swapped = readCube('# red and blue change places\nTITLE "x"\nLUT_3D_SIZE 2\n' + rows.join('\n'));
+  const at = (r, g, b) => [...swapped.slice((g * 1024 + b * 32 + r) * 4, (g * 1024 + b * 32 + r) * 4 + 3)];
+  assert.deepEqual(at(31, 0, 0), [0, 0, 255]);
+  assert.deepEqual(at(0, 31, 0), [0, 255, 0]);
+  assert.deepEqual(at(10, 20, 31), [255, Math.round((20 / 31) * 255), Math.round((10 / 31) * 255)]);
+  const inverted = readCube('LUT_1D_SIZE 2\n1 1 1\n0 0 0\n');
+  assert.deepEqual([...inverted.slice(0, 4)], [255, 255, 255, 255]);
+  assert.throws(() => readCube('LUT_3D_SIZE 2\n0 0 0'), /not a \.cube/);
+  assert.throws(() => readCube('hello'), /not a \.cube/);
 });

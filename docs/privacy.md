@@ -14,6 +14,7 @@ If you turn on sign-in, names, passwords (stored only as salted hashes), saved s
 | --- | --- | --- |
 | About once a day in the portable, Git and Docker copies, unless turned off under **Settings › Updates** | GitHub | A request for the newest version number. GitHub sees your internet address, as with any visit. The Microsoft Store copy does not do this. |
 | You search for pictures and clips online | Openverse, Wikimedia Commons | Your search words |
+| You read the media player on Linux or a Mac while Spotify plays | Spotify's picture server | The address of the cover, as Spotify itself asks for it |
 | You press Find lyrics, or have every new track looked up | LRCLIB | The title and artist of the track |
 | You add live weather or air quality | Open-Meteo | The place you chose |
 | You use AI pictures, AI video or the assistant | The service whose address or key you entered | Your prompt, and the pictures or show details it needs |
@@ -25,6 +26,8 @@ Those services have their own privacy terms. None of them is used until you turn
 ## On your local network
 
 Phone remotes, projector computers, lights, OSC and NDI use your local network when you turn them on. The phone remote asks for a PIN.
+
+The guest page, when you turn it on, is open to everyone on that network without a PIN. The photos, messages, names and song wishes guests send are kept in the `guests` folder on your computer until you delete them. Votes are counted with a random number that each phone makes for itself. The numbers and network addresses are kept in memory only, to stop repeated votes.
 
 ## Links to a plan
 

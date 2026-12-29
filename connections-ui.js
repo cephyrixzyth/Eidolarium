@@ -238,7 +238,8 @@ export function syncParts(sync) {
     const seen = sync.devices?.length ? sync.devices.length + ' players seen, none playing' : 'listening for ' + kind + ' players';
     return [name + ': ' + seen];
   }
-  return [name + ': following player ' + sync.player + bpm];
+  const track = sync.track?.title ? ', ' + [sync.track.artist, sync.track.title].filter(Boolean).join(' - ') : '';
+  return [name + ': following player ' + sync.player + bpm + track];
 }
 export function videoParts(video) {
   if (!video) return [];
@@ -255,6 +256,26 @@ export function videoParts(video) {
 /** One RGB light for each lamp of a Hue entertainment area: left to right as in the room, high lamps high on the picture. */
 export const areaFixtures = (area) =>
   area.channels.map((c, i) => ({ ...defaultFixture(i), name: area.name.slice(0, 40) + ' ' + (i + 1), universe: 0, address: i * 3 + 1, x: (c.x + 1) / 2, y: (1 - c.z) / 2, size: 0.2 }));
+
+// Fixtures for lamps found on the network, in the order the launcher fills them: a lamp with
+// several pixels becomes a strip, placed as its panels or tiles hang when it knows that.
+export function lampFixtures(lamps) {
+  const at = (pixel) => ({ universe: Math.floor(pixel / 170), address: (pixel % 170) * 3 + 1 });
+  let pixel = 0;
+  return lamps.flatMap((lamp, i) => {
+    const out = [],
+      base = { ...defaultFixture(i), name: String(lamp.name).slice(0, 50) };
+    const across = (i + 0.5) / lamps.length;
+    if (lamp.pixels === 1) out.push({ ...base, ...at(pixel), x: across, y: 0.5, size: 0.2 });
+    for (let from = 0; lamp.pixels > 1 && from < lamp.pixels; from += MAX_STRIP) {
+      const count = Math.min(MAX_STRIP, lamp.pixels - from);
+      const points = lamp.places?.slice(from, from + count);
+      out.push({ ...base, ...at(pixel + from), type: 'strip', count, order: 'rgb', x: 0.1, x2: 0.9, y: across, y2: across, size: 0.06, ...(points?.length === count && { layout: 'points', points }) });
+    }
+    pixel += lamp.pixels;
+    return out;
+  });
+}
 
 // ── Lights ───────────────────────────────────────────────────────────────
 export function mountLights(content, { settings, bridge, program, notify, getBeats = () => 0, getLevel = () => 0, download = () => {} }) {
@@ -354,10 +375,65 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
     render();
   };
   areaRow.append(areaPick, findAreas, placeArea);
+  // LIFX, Govee and Nanoleaf lamps, found on the network.
+  const roomRow = el('div', 'cx-toolbar');
+  roomRow.id = 'room-lights-row';
+  const pairPanels = button('Pair with the panels', 'secondary', 'Hold the power button on the panels until its light flashes, then press this within 30 seconds');
+  const findLamps = button('Find lamps');
+  const placeLamps = button('Place them on the picture', 'secondary', 'Adds a light or a strip for every lamp, in the right order');
+  const lampList = el('span', 'cx-note');
+  lampList.setAttribute('role', 'status');
+  let lamps = [];
+  const showLamps = (text = '') => {
+    placeLamps.disabled = !lamps.length;
+    lampList.textContent = text || lamps.map((l) => l.name + (l.pixels > 1 ? ' (' + l.pixels + ' pixels)' : '')).join(', ');
+  };
+  const askLauncher = async (path, body) => {
+    try {
+      return await (await bridge.post(path, JSON.stringify(body))).json();
+    } catch {
+      return { ok: false, error: 'The launcher is not running, so the lamps cannot be reached.' };
+    }
+  };
+  findLamps.onclick = async () => {
+    findLamps.disabled = true;
+    showLamps('Looking for lamps…');
+    const kind = settings.get('dmx.protocol');
+    const r = await askLauncher('/api/room-lights', { kind, host: settings.get('dmx.host') });
+    if (kind === settings.get('dmx.protocol')) {
+      lamps = r.lamps || [];
+      showLamps(r.ok ? '' : r.error);
+    }
+    findLamps.disabled = false;
+  };
+  pairPanels.onclick = async () => {
+    pairPanels.disabled = true;
+    const r = await askLauncher('/api/nanoleaf-pair', { host: settings.get('dmx.host') });
+    if (r.ok) settings.set('dmx.nanoleafKeys', r.keys);
+    notify(r.ok ? 'Paired. Now find the lamps and place them on the picture.' : r.error);
+    pairPanels.disabled = false;
+  };
+  placeLamps.onclick = () => {
+    if (fixtures.length) notify('These lamps take the first channels. Move other lights to a later universe if their addresses overlap.');
+    const before = fixtures.length;
+    fixtures = sanitizeFixtures([...fixtures, ...lampFixtures(lamps)]);
+    selected = Math.min(before, fixtures.length - 1);
+    save();
+    render();
+  };
+  roomRow.append(pairPanels, findLamps, placeLamps, lampList);
+  let roomKind = '';
   const showPair = () => {
     const protocol = settings.get('dmx.protocol');
     pairHue.hidden = protocol !== 'hue' && protocol !== 'hue-area';
     areaRow.hidden = protocol !== 'hue-area';
+    roomRow.hidden = !['lifx', 'govee', 'nanoleaf'].includes(protocol);
+    pairPanels.hidden = protocol !== 'nanoleaf';
+    if (roomKind !== protocol) {
+      roomKind = protocol;
+      lamps = [];
+      showLamps();
+    }
     showAreas();
   };
   settings.subscribe((keys) => keys.some((k) => k === 'dmx.protocol' || k === 'dmx.hueArea') && showPair());
@@ -441,7 +517,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   layout.append(map, list);
   const warn = el('p', 'cx-error');
   warn.hidden = true;
-  content.append(toolbar, areaRow, modes, adapters, layout, warn);
+  content.append(toolbar, areaRow, roomRow, modes, adapters, layout, warn);
   const groupNames = () => [...new Set(fixtures.map((f) => f.group).filter(Boolean))].sort();
   const patterns = mountPatterns(content, { groups: groupNames });
   const usb = mountSerial(content, { notify });
