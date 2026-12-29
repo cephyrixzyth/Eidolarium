@@ -47,6 +47,8 @@ import { mountShowFlow } from './show-flow-ui.js';
 import { createPrompter, usesPrompter, validatePrompter } from './prompter.js';
 import { mountPrompter } from './prompter-ui.js';
 import { createSpeech } from './speech.js';
+import { captionName, cleanTranslation, createBrowserTranslator, createCaptions, ownLine, translationRequest, usesCaptions, validateCaptions } from './captions.js';
+import { mountCaptions } from './captions-ui.js';
 import { cueCsv, cuesFromCsv, isCueSheet } from './cue-csv.js';
 import { cleanSend, createRehearsal, followTarget, midiBytes, oscArgs, parseSendText } from './show-control.js';
 import { defaultNetworkSettings } from './network-stream.js';
@@ -187,7 +189,7 @@ import { createEnergy, suited } from './feel.js';
 import { MARKS_KEY, autoPool, createSceneMarks } from './scene-marks.js';
 import { mountSceneMarks } from './scene-marks-ui.js';
 import { createAskCard, createAssistant, createGate } from './ai-assistant.js';
-import { setModelService } from './ai-shader.js';
+import { askModel, modelReady, setModelService } from './ai-shader.js';
 import { createNoticeLog, noticeTime } from './notice-log.js';
 import { importReport, reportSummary, shadertoyReport } from './import-report.js';
 import { isShadertoy, shadertoyJson } from './shadertoy-import.js';
@@ -267,6 +269,7 @@ const state = {
   phoneLights: validatePhoneLights(null),
   chatRules: [],
   prompter: validatePrompter(null),
+  captions: validateCaptions(null),
   outputLists: [],
   livePaint: validateLivePaint(null),
   mediaCredits: [],
@@ -1187,6 +1190,7 @@ function showObject() {
     ...(state.overlays.length && { overlays: state.overlays }),
     ...(usesVote(state.vote) && { vote: state.vote }),
     ...(usesPrompter(state.prompter) && { prompter: state.prompter }),
+    ...(usesCaptions(state.captions) && { captions: { ...state.captions, on: undefined } }),
     ...(state.chatRules.length && { chatRules: state.chatRules }),
     ...(usesPhoneLights(state.phoneLights) && { phoneLights: state.phoneLights }),
     ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
@@ -2796,15 +2800,94 @@ function syncPrompter() {
 }
 function runPrompter() {
   prompter.tick();
+  runCaptions();
   speech.want('prompter', prompter.on && state.prompter.mode === 'listen' ? state.prompter.lang : null);
   const now = performance.now();
   if (now - prompterTime < 500) return;
   prompterTime = now;
   prompterUi?.tick();
+  captionsUi?.tick();
 }
 // A clock of its own: the speaker goes on when the studio's window is hidden.
 setInterval(runPrompter, 100);
+// ── Captions (captions.js) ──
+const translator = createBrowserTranslator();
+let captionsUi = null,
+  captionError = '',
+  captionsDue = false,
+  captionsTold = '',
+  asked = 0; // questions the language model has not answered
+const spokenLanguage = () => state.captions.lang || settings.get('speech.lang') || navigator.language || 'en';
+const captions = createCaptions({
+  async translate(text, lang, index) {
+    const c = state.captions,
+      mine = c.from === 'speech' ? '' : ownLine(c.own, lang, index);
+    if (mine || c.by === 'own') return mine;
+    if (c.by === 'browser') return translator.translate(text, spokenLanguage(), lang);
+    if (!modelReady()) throw new Error((captionError = 'Enter a language model in Settings, AI assistants.'));
+    if (asked > 6) return ''; // a slow model must not fall further and further behind
+    asked++;
+    try {
+      const r = await askModel(translationRequest(text, spokenLanguage(), lang));
+      captionError = r.ok ? '' : r.error;
+      return r.ok ? cleanTranslation(r.text) : '';
+    } finally {
+      asked--;
+    }
+  },
+  onChange() {
+    dirty = captionsDue = true;
+  },
+});
+speech.hear((news) => state.captions.on && state.captions.from === 'speech' && captions.hear(news));
+function syncCaptions() {
+  captions.speak(state.captions.to);
+  captionsUi?.render();
+}
+function turnCaptions(on) {
+  state.captions = { ...state.captions, on };
+  if (!on) captions.clear();
+  syncCaptions();
+}
+function runCaptions() {
+  const c = state.captions;
+  speech.want('captions', c.on && c.from === 'speech' ? c.lang : null);
+  if (c.on && c.from === 'lyrics') captions.show(textUi?.lyric.now || '', textUi?.place ?? null);
+  else if (c.on && c.from === 'script') {
+    const lines = prompter.script.lines.filter((l) => l.parts.some((x) => x.word !== undefined)),
+      k = prompter.on ? lines.findLastIndex((l) => l.at < prompter.at) : -1;
+    if (k >= 0) captions.show(lines[k].parts.filter((x) => !x.note).map((x) => x.text).join('').trim(), k);
+  }
+  if (!settings.get('guests.captions') || !bridge?.available || (!captionsDue && captionsTold === String(c.on) + c.to)) return;
+  captionsDue = false;
+  captionsTold = String(c.on) + c.to;
+  bridge.post('/api/guests', JSON.stringify({ do: 'captions', on: c.on, languages: c.to, lines: captions.lines.slice(-6).map(({ id, text }) => ({ id, text })) })).catch(() => (captionsTold = ''));
+}
+function mountCaptionPanel() {
+  captionsUi = mountCaptions({
+    host: $('captions-host'),
+    get: () => state.captions,
+    change(next) {
+      const on = state.captions.on;
+      if (next.from !== state.captions.from) captions.clear();
+      state.captions = { ...next, on };
+      captions.speak(next.to);
+      changed();
+    },
+    turn: turnCaptions,
+    captions,
+    problem: speech.problem,
+    language: spokenLanguage,
+    status(from, to, c) {
+      if (c.by === 'own') return { state: 'own', error: '' };
+      return c.by === 'browser' ? translator.status(from, to) : { state: 'ready', error: captionError || (modelReady() ? '' : 'Enter a language model in Settings, AI assistants.') };
+    },
+    fetchLanguages: () => translator.get(spokenLanguage(), state.captions.to).then(() => captionsUi.render()),
+    openSettings: () => openSetting({ key: 'speech.lang', label: 'Language spoken' }),
+  });
+}
 function mountFlow() {
+  mountCaptionPanel();
   flowUi = mountShowFlow($('show-flow-host'), $('setlist'), {
     cues: () => state.cues,
     flow: () => state.flow,
@@ -2959,6 +3042,7 @@ const overlayData = () => ({
   show: $('show-name').value,
   bpm: String(Math.round(perf?.values()['tempo.bpm'] || 0)),
   time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  ...Object.fromEntries(['', ...state.captions.to].map((l) => [captionName(l), captions.latest(l)])),
   ...liveData.texts(),
 });
 function setOverlays(next) {
@@ -3986,6 +4070,7 @@ function applyShow(show) {
     phoneLights: show.phoneLights || validatePhoneLights(null),
     chatRules: show.chatRules || [],
     prompter: show.prompter || validatePrompter(null),
+    captions: show.captions || validateCaptions(null),
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
     mediaCredits: show.mediaCredits || [],
@@ -4011,6 +4096,7 @@ function applyShow(show) {
   guestsUi?.renderLights();
   chatUi?.renderRules();
   syncPrompter();
+  syncCaptions();
   syncOutputLists();
   livePaint.clear();
   livePaintUi?.sync();
@@ -4076,6 +4162,7 @@ const SHARED_PARTS = {
   phoneLights: () => guestsUi?.renderLights(),
   chatRules: () => chatUi?.renderRules(),
   prompter: () => syncPrompter(),
+  captions: () => syncCaptions(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
   mediaCredits: () => creditsUi?.render(),
@@ -5572,7 +5659,7 @@ async function start() {
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;

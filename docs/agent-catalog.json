@@ -6602,6 +6602,14 @@
    "help": "Their screens then light up together, in the colours and the look chosen in Audience on the Live stage."
   },
   {
+   "key": "guests.captions",
+   "section": "Guest page",
+   "label": "Guests may read the captions on their phone",
+   "type": "bool",
+   "default": false,
+   "help": "In large print, and in the languages chosen under Captions on the Live stage."
+  },
+  {
    "key": "guests.perAddress",
    "section": "Guest page",
    "label": "Votes from one network address",

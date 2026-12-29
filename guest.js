@@ -1,6 +1,7 @@
 // The page guests open on their phones (guests.py serves it): vote, cheer, and send
 // photos, messages and song wishes. It asks for news every few seconds.
 import { phoneColour, withHit } from './crowd-lights.js';
+import { languageName } from './languages.js';
 const $ = (id) => document.getElementById(id);
 const KINDS = [['photo', 'photos', 'Photo', 'A few words with it'], ['message', 'messages', 'Message', 'Message'], ['song', 'songs', 'Song', 'Song and artist']];
 const LARGEST = 1600; // pixels of the longer side
@@ -89,7 +90,8 @@ function show(next) {
   const open = KINDS.filter(([, plural]) => next[plural]);
   $('send').hidden = !open.length;
   showGlow(next.lights);
-  $('nothing').hidden = !!(next.poll || next.cheer || next.lights || open.length);
+  $('captions').hidden = !next.captions;
+  $('nothing').hidden = !!(next.poll || next.cheer || next.lights || next.captions || open.length);
   const key = open.map(([k]) => k).join();
   if ($('kinds').dataset.open !== key) {
     $('kinds').dataset.open = key;
@@ -262,6 +264,96 @@ $('light').onclick = () => {
 // Clocks drift apart, a little.
 setInterval(() => glowing && !document.hidden && setClock(), 60_000);
 
+// ── Captions ──
+const kept = (key, value) => {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    localStorage.setItem(key, value);
+  } catch {
+    /* It works without. */
+  }
+  return null;
+};
+let reading = false,
+  told = null, // the captions as the launcher last told them
+  following = null,
+  letters = Math.min(5, Math.max(1, Number(kept('letters')) || 2));
+function showCaptions() {
+  const box = $('reader-lines'),
+    pick = $('reader-language'),
+    names = ['', ...(told?.languages || [])],
+    key = names.join();
+  $('reader-language-field').hidden = names.length < 2;
+  if (pick.dataset.names !== key) {
+    pick.dataset.names = key;
+    const own = kept('captions'),
+      mine = navigator.languages || [navigator.language];
+    pick.replaceChildren(...names.map((l) => new Option(l ? languageName(l) : 'As spoken', l)));
+    // The language chosen before, or else the phone's own.
+    const best = names.includes(own) ? own : names.find((l) => l && mine.some((m) => m.split('-')[0] === l.split('-')[0]));
+    pick.value = best ?? '';
+  }
+  document.documentElement.style.setProperty('--letters', letters + 'rem');
+  const lines = (told?.lines || []).map((l) => ({ id: l.id, text: l.text[pick.value] || (pick.value ? '' : l.text['']) || '' })).filter((l) => l.text);
+  box.lang = pick.value;
+  const old = new Map([...box.children].map((n) => [n.dataset.id, n]));
+  box.replaceChildren(
+    ...(lines.length
+      ? lines.map((l) => {
+          const n = old.get(String(l.id)) || document.createElement('p');
+          n.dataset.id = l.id;
+          n.dir = 'auto';
+          if (n.textContent !== l.text) n.textContent = l.text;
+          return n;
+        })
+      : [Object.assign(document.createElement('p'), { textContent: told && !told.on ? 'The captions have stopped.' : '…', className: 'small' })]),
+  );
+  box.scrollTop = box.scrollHeight;
+}
+async function follow() {
+  if (!reading) return;
+  following = new AbortController();
+  let wait = 1500;
+  try {
+    const r = await fetch('/api/captions?since=' + (told ? told.version : ''), { cache: 'no-store', signal: following.signal });
+    if (r.ok) {
+      told = await r.json();
+      wait = told.again * 1000;
+      showCaptions();
+    }
+  } catch {
+    /* Asked again soon. */
+  }
+  if (reading) follow.next = setTimeout(follow, wait);
+}
+$('captions-start').onclick = () => {
+  reading = true;
+  told = null;
+  $('reader').hidden = false;
+  $('reader-stop').focus();
+  keepAwake();
+  follow();
+};
+$('reader-stop').onclick = () => {
+  reading = false;
+  following?.abort();
+  clearTimeout(follow.next);
+  $('reader').hidden = true;
+  awake?.release();
+  awake = null;
+  $('captions-start').focus();
+};
+$('reader-language').onchange = () => {
+  kept('captions', $('reader-language').value);
+  showCaptions();
+};
+for (const [id, by] of [['reader-smaller', -0.5], ['reader-larger', 0.5]])
+  $(id).onclick = () => {
+    letters = Math.min(5, Math.max(1, letters + by));
+    kept('letters', String(letters));
+    showCaptions();
+  };
+
 async function news() {
   // A phone in a pocket does not ask.
   if (!document.hidden)
@@ -275,6 +367,7 @@ async function news() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   ask('/api/guest').then(show, () => {});
+  if (reading) keepAwake();
   if (!glowing) return;
   keepAwake();
   setClock();

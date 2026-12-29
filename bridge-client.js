@@ -21,7 +21,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
       allow: v['bridge.oscAllow'] || '',
     },
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'], secure: !!v['bridge.remoteSecure'] },
-    guests: { enabled: !!v['guests.enabled'], port: v['guests.port'], title: v['guests.title'] || '', photos: v['guests.photos'] !== false, messages: v['guests.messages'] !== false, songs: !!v['guests.songs'], cheer: !!v['guests.cheer'], lights: !!v['guests.lights'], perAddress: Number(v['guests.perAddress'] ?? 10) },
+    guests: { enabled: !!v['guests.enabled'], port: v['guests.port'], title: v['guests.title'] || '', photos: v['guests.photos'] !== false, messages: v['guests.messages'] !== false, songs: !!v['guests.songs'], cheer: !!v['guests.cheer'], lights: !!v['guests.lights'], captions: !!v['guests.captions'], perAddress: Number(v['guests.perAddress'] ?? 10) },
     chat: { enabled: !!v['chat.enabled'], twitch: v['chat.twitch'] || '', youtube: v['chat.youtube'] || '', key: v['chat.youtubeKey'] || '', every: Number(v['chat.youtubeEvery']) || 8, vote: v['chat.vote'] !== false, say: v['chat.say'] || 'ask', songs: !!v['chat.songs'] },
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '', nanoleafKeys: v['dmx.nanoleafKeys'] || '', goveeParts: v['dmx.goveeParts'] || 1 },

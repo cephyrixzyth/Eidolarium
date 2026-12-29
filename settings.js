@@ -638,6 +638,8 @@ export const SECTIONS = [
         help: 'A big button. Add Cheering of the audience in Live data to let it move the picture.' },
       { key: 'guests.lights', label: 'Guests may use their phone as a light', type: 'bool', default: false,
         help: 'Their screens then light up together, in the colours and the look chosen in Audience on the Live stage.' },
+      { key: 'guests.captions', label: 'Guests may read the captions on their phone', type: 'bool', default: false,
+        help: 'In large print, and in the languages chosen under Captions on the Live stage.' },
       { key: 'guests.perAddress', label: 'Votes from one network address', type: 'number', min: 0, max: 10000, step: 1, default: 10,
         help: 'Stops one computer from voting many times. Use 0 for no limit when all phones reach you through one router or proxy.' },
       { key: 'guests.port', label: 'Port', type: 'number', min: 1024, max: 65535, step: 1, default: 4866 },
