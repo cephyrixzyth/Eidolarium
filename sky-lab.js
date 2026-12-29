@@ -126,17 +126,19 @@ function band() {
     // The dark lane that splits it between the Swan and the Archer.
     if (near > 0.45 && Math.abs(b - 0.012 * Math.sin(5 * l)) < 0.018 + 0.012 * Math.sin(9 * l) && random() < 0.85) continue;
     const c = Math.cos(b);
-    out.push({ at: [0, 1, 2].map((k) => c * (Math.cos(l) * middle[k] + Math.sin(l) * side[k]) + Math.sin(b) * pole[k]), size: 0.6 + random() * 1.6, warm: near, bright: 0.25 + 0.75 * near ** 1.5 });
+    out.push({ at: [0, 1, 2].map((k) => c * (Math.cos(l) * middle[k] + Math.sin(l) * side[k]) + Math.sin(b) * pole[k]), size: 0.6 + random() * 1.6, warm: near, bright: 0.35 + 0.35 * near ** 1.5 });
   }
   return out;
 }
+// How bright a soft light is from its middle (0) to its edge (1).
+const PROFILE = (d) => (d < 0.16 ? 1 - 0.31 * d : d < 0.4 ? 0.95 - 2.708 * (d - 0.16) : Math.max(0, 0.5 * (1 - d)));
 const COMPASS = [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]];
 const DEEP = { oc: '#cfe3ff', gc: '#ffe9b8', s: '#e9dcff', e: '#ffe3c8', g: '#e9dcff', en: '#ff9db0', sfr: '#ff9db0', pn: '#a8ffe6', snr: '#ffb3a0' };
 
 function player(canvas, initial, data, options = {}) {
   const g = canvas.getContext('2d'),
     dots = createDots(),
-    haze = createDots(),
+    cloud = document.createElement('canvas'),
     milky = band(),
     began = Date.now();
   let s = initial,
@@ -214,17 +216,41 @@ function player(canvas, initial, data, options = {}) {
     }
     // ── Milky Way ──
     if (v.milky && dark > 0.02) {
-      haze.begin('light');
-      g.globalCompositeOperation = 'lighter';
-      const grey = [pack(...turnHue([150, 165, 215], controls.hue)), pack(...turnHue([215, 190, 165], controls.hue))];
-      const strength = 0.095 * v.milky * light * dark * (1 + 0.6 * v.response * (heard.bass || 0)) * (dome ? 0.7 : 1);
+      // Added up in numbers on a coarse grid and laid over the sky once: some browsers
+      // round lights as faint as these down to nothing when each is painted by itself.
+      const cell = Math.max(1, h / 180),
+        cw = Math.ceil(w / cell),
+        ch = Math.ceil(h / cell),
+        sum = new Float32Array(cw * ch * 3),
+        grey = [turnHue([165, 173, 205], controls.hue), turnHue([208, 188, 170], controls.hue)];
+      const strength = 0.16 * v.milky * light * dark * (1 + 0.6 * v.response * (heard.bass || 0)) * (dome ? 0.8 : 1);
       for (const m of milky) {
         const p = place(m.at),
           r = m.size * unit * 0.055 * (dome ? 0.8 : 90 / v.field);
         if (!p || !seen(p, r)) continue;
-        g.globalAlpha = Math.min(1, strength * m.bright);
-        haze.put(g, grey[m.warm > 0.75 ? 1 : 0], p[0], p[1], r);
+        const ink = grey[m.warm > 0.75 ? 1 : 0],
+          [x, y, reach] = [p[0] / cell - 0.5, p[1] / cell - 0.5, r / cell];
+        for (let j = Math.max(0, Math.ceil(y - reach)); j <= Math.min(ch - 1, y + reach); j++)
+          for (let i = Math.max(0, Math.ceil(x - reach)); i <= Math.min(cw - 1, x + reach); i++) {
+            const a = strength * m.bright * PROFILE(Math.hypot(i - x, j - y) / reach),
+              k = (j * cw + i) * 3;
+            for (let n = 0; n < 3; n++) sum[k + n] += a * ink[n];
+          }
       }
+      if (cloud.width !== cw || cloud.height !== ch) Object.assign(cloud, { width: cw, height: ch });
+      const c = cloud.getContext('2d'),
+        picture = c.createImageData(cw, ch);
+      for (let k = 0, o = 0; k < sum.length; k += 3, o += 4) {
+        const most = Math.max(sum[k], sum[k + 1], sum[k + 2]);
+        if (most < 0.5) continue;
+        for (let n = 0; n < 3; n++) picture.data[o + n] = (255 * sum[k + n]) / most;
+        picture.data[o + 3] = most;
+      }
+      c.putImageData(picture, 0, 0);
+      g.globalCompositeOperation = 'lighter';
+      g.imageSmoothingEnabled = true;
+      g.globalAlpha = 1;
+      g.drawImage(cloud, 0, 0, cw * cell, ch * cell);
     }
     // ── Figures ──
     const shown = [...(v.figures !== 'asterisms' ? data.constellations : []), ...(v.figures !== 'constellations' ? data.asterisms : [])];
@@ -501,7 +527,7 @@ function player(canvas, initial, data, options = {}) {
     render,
     dispose() {
       dots.dispose();
-      haze.dispose();
+      cloud.width = cloud.height = 1;
       if (trails) trails.width = trails.height = 1;
     },
   };
