@@ -1,6 +1,7 @@
 // The Audience panel on the Live stage: the vote, and what guests sent (guests.js).
 import { MAX_BLOCKS, PHONE_COLOURS, PHONE_LOOKS } from './crowd-lights.js';
 import { MAX_CHOICES, readDeed, shares, validateVote } from './guests.js';
+import { DEED_HELP } from './stream-chat-ui.js';
 
 const el = (tag, props = {}, ...kids) => {
   const n = Object.assign(document.createElement(tag), props);
@@ -68,7 +69,7 @@ export function mountGuests({ host, guests, getVote, change, getLights, changeLi
       label.onchange = () => patch({ label: label.value });
       const does = el('input', { type: 'text', value: c.does, maxLength: 140, ariaLabel: 'What choice ' + (i + 1) + ' does if it wins', placeholder: 'does nothing' });
       does.onchange = () => {
-        does.setCustomValidity(does.value.trim() && !readDeed(does.value) ? 'Write cue 3, song 2, column 4, scene and its name, or text and what to show.' : '');
+        does.setCustomValidity(does.value.trim() && !readDeed(does.value) ? DEED_HELP : '');
         if (does.reportValidity()) patch({ does: does.value });
       };
       const remove = el('button', { type: 'button', className: 'text-button', textContent: '×', ariaLabel: 'Remove choice ' + (i + 1) });
@@ -169,7 +170,8 @@ export function mountGuests({ host, guests, getVote, change, getLights, changeLi
       on = enabled(),
       where = info();
     status.textContent = !on
-      ? 'Guests can vote, send photos and messages, ask for songs and cheer from their phones. Turn the guest page on in Settings.'
+      ? 'Guests can vote, send photos and messages, ask for songs and cheer from their phones. Turn the guest page on in Settings, or let the chat of your stream take part.'
+      : where && !where.enabled ? 'The guest page is off. The chat of your stream takes part.'
       : where?.error || (where?.addresses?.length ? 'Guests open ' + where.addresses[0] + (s?.phones ? '. ' + s.phones + (s.phones === 1 ? ' phone has' : ' phones have') + ' it open.' : '. Add a QR code overlay to put it on the screen.') : 'The guest page needs the launcher.');
     lampsNote.textContent = !on || !lightsOpen() ? 'Turn on Guests may use their phone as a light in Settings.' : (s?.lit || 0) + (s?.lit === 1 ? ' phone lights up.' : ' phones light up.');
     const p = on ? s?.poll : null;
@@ -195,5 +197,5 @@ export function mountGuests({ host, guests, getVote, change, getLights, changeLi
   renderVote();
   renderLights();
   render();
-  return { render, renderVote, renderLights, begin };
+  return { render, renderVote, renderLights, begin, panel: host.querySelector('#guests-panel') };
 }

@@ -4,7 +4,7 @@
 // file URL) it reports itself unavailable and does nothing else.
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
-const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt|studios|machine|guests)\.|^timecode\.(artnet|outHost)$|^tempo\.(source|djPlayer)$/;
+const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt|studios|machine|guests|chat)\.|^timecode\.(artnet|outHost)$|^tempo\.(source|djPlayer)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
 // The launcher notices a closed studio page within half a second.
@@ -22,6 +22,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     },
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'], secure: !!v['bridge.remoteSecure'] },
     guests: { enabled: !!v['guests.enabled'], port: v['guests.port'], title: v['guests.title'] || '', photos: v['guests.photos'] !== false, messages: v['guests.messages'] !== false, songs: !!v['guests.songs'], cheer: !!v['guests.cheer'], lights: !!v['guests.lights'], perAddress: Number(v['guests.perAddress'] ?? 10) },
+    chat: { enabled: !!v['chat.enabled'], twitch: v['chat.twitch'] || '', youtube: v['chat.youtube'] || '', key: v['chat.youtubeKey'] || '', every: Number(v['chat.youtubeEvery']) || 8, vote: v['chat.vote'] !== false, say: v['chat.say'] || 'ask', songs: !!v['chat.songs'] },
     pin: v['bridge.pin'],
     dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '', nanoleafKeys: v['dmx.nanoleafKeys'] || '', goveeParts: v['dmx.goveeParts'] || 1 },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off', citp: !!v['desk.citp'] },
@@ -126,7 +127,7 @@ export function routeCommand(cmd, api) {
   }
 }
 
-export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, onData = () => {}, onGuests = () => {}, onAsk = null, deskUniverses = () => [], watch = () => ({}), program, notify = () => {}, fetchImpl = globalThis.fetch }) {
+export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, onData = () => {}, onGuests = () => {}, onChat = () => {}, onAsk = null, deskUniverses = () => [], watch = () => ({}), program, notify = () => {}, fetchImpl = globalThis.fetch }) {
   let available = false,
     info = null,
     events = null,
@@ -259,6 +260,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       if (msg?.kind === 'desk') return onDesk(msg);
       if (msg?.kind === 'data') return onData(msg.values || {});
       if (msg?.kind === 'guests') return onGuests(msg.state);
+      if (msg?.kind === 'chat') return onChat(msg);
       if (msg?.kind !== 'command' || !lead) return;
       if (msg.type === 'snapshot') return sendSnapshot(msg);
       if (msg.type === 'ask') return answerAsk(msg);

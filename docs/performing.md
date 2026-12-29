@@ -553,8 +553,11 @@ The guest page has an address of its own and cannot run the show, open the phone
 | `cue 3` | Cue 3 is taken |
 | `song 2` | The second song starts |
 | `column 4` | Clip column 4 starts |
+| `clip 2 5` | The clip in layer 2, slot 5 starts |
+| `mood 2 for 5 s` | Mood 2 from the Performance panel lies over the picture for five seconds. Its name works too |
+| `do` and an action | An action runs, such as `do Random scene` or `do Throw the logo on for a moment`. The names are those under *Settings › Keyboard shortcuts* |
 | `scene` and a name | That look comes on |
-| `text` and some words | The words appear on the picture |
+| `text` and some words | The words appear on the picture. Add `for 8 s` to take them away again |
 
 *Next four cues* and *Songs* fill in the choices for you. A vote ends after the seconds you set, or by hand. If two choices have the same number of votes, chance decides. If nobody votes, nothing happens. **Ask again after 10 s** starts the same vote once more, so the audience can keep steering. Turn off **Show the count while it runs** to keep the result a surprise. The vote is saved with the show. Every phone has one vote and can change it until the end.
 
@@ -580,6 +583,38 @@ No look flashes more than three times a second. The page tells guests that it ma
 What guests send is kept in the `guests` folder of Eidolarium's data folder, so it survives a restart. **Delete everything guests sent** removes it all. Phones make photos smaller before they send them, which also removes the place and time stored in the file. Tell your guests that photos may be shown, and ask before you use them elsewhere.
 
 If all phones reach this computer through one router or proxy, set **Votes from one network address** to 0. Otherwise only the first ten can vote.
+
+## The chat of your stream takes part
+
+People who watch your stream at home can vote, send words to the picture and set things off from the Twitch or YouTube chat. Turn on **Read the chat** under *Settings › Stream chat*.
+
+- **Twitch**: enter the name of your channel. You need no sign-in.
+- **YouTube**: enter the address of the live stream and an API key. The key is free: make one in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) and turn on *YouTube Data API v3* for it. The stream must be public. A key has an allowance for each day; if a long stream uses it up, raise **Ask YouTube every**.
+
+Then open **Stream chat** in **Audience** on the Live stage. It says whether the chat is being read and shows the latest messages.
+
+**Votes.** While a vote runs, people write the number of a choice (`2`) or its name. Everybody has one vote and can change it. Votes from the chat and from the guest page count together. The guest page does not have to be on.
+
+**Words on the picture.** `!say Hello from home` sends a message to **Audience**, where it waits until you press **Show**. You can also let messages go straight to the picture. They appear in the overlay *Photos and messages of guests*. `!song` and a title sends a song wish, when you allow it. Everybody can send one every 20 seconds.
+
+**Rules.** Press **Add a rule** and choose what sets it off: a word at the start of a message, channel points, bits, a Super Chat, a subscription or a raid. Beside *Does*, write any of the things in the table of votes above. You can use `{name}`, `{text}` (what follows the word) and `{amount}`:
+
+| When | Does | What people see |
+| --- | --- | --- |
+| Somebody writes `!look` | `scene {text}` | `!look Orbital Loom` brings that look on |
+| At least 100 bits are cheered | `mood 1 for 8 s` | The picture changes for eight seconds |
+| A raid arrives | `text Welcome, {name}! for 10 s` | A greeting |
+
+- A rule rests for the seconds you set before it runs again, so the chat cannot flood the show. **Who** limits it to subscribers or moderators.
+- **Try** runs a rule once without the chat.
+- Twitch only tells about a reward for channel points when the reward asks for text. Switch on *Require Viewer to Enter Text* for it. Spend points on it once, then press **Use the last one** to tie the rule to that reward.
+- The chat can never choose an action by itself: `do {text}` is refused.
+
+**On the picture.** The overlay **Chat of the stream** shows the messages with each name in its colour, or only bits, points, Super Chats and subscriptions. Messages that your moderators remove disappear here as well.
+
+**As a control.** Add *How busy the stream's chat is* under *Live data* to let the picture move with it, in messages a minute.
+
+Eidolarium only reads the chat. It never writes in it.
 
 ## Touch painting
 

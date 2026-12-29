@@ -77,6 +77,7 @@ class Guests:
         self.items = []
         self.loaded = False
         self.phones = {}         # (address, phone) -> when it last sent something
+        self.from_chat = {}      # message of a stream's chat -> what became of it here
         self.cheers = collections.deque()
         self.cheer_from = {}
         self.cheer_count = 0
@@ -316,7 +317,8 @@ class Guests:
             if self.cheers and self.clock() - self.cheers[-1][0] > 1:
                 self.version += 1
 
-    def vote(self, who, data):
+    def vote(self, who, data, own_name=False):
+        """`own_name`: the voter is signed in somewhere (a stream's chat), so many may share who[0]."""
         with self.lock:
             self.end_if_over()
             p = self.poll
@@ -328,7 +330,7 @@ class Guests:
             votes = p["votes"]
             if who not in votes:
                 each = self.options["perAddress"]
-                if len(votes) >= MAX_VOTERS or each and sum(1 for address, _ in votes if address == who[0]) >= each:
+                if len(votes) >= MAX_VOTERS or each and not own_name and sum(1 for address, _ in votes if address == who[0]) >= each:
                     raise Refused("Too many votes came from this network address.", 429)
             before = votes.get(who)
             if before != choice:
@@ -375,6 +377,36 @@ class Guests:
             self.items.append({"id": ident, "kind": kind, "text": text, "name": name, "at": round(time.time()), "ok": False})
             self.save()
             self.version += 1
+
+    # ── From the chat of a stream (stream_chat.py) ──
+    def put(self, kind, text, name, ok=False, source=""):
+        with self.lock:
+            text = clean_text(text, 200)
+            if not text or not ok and sum(1 for it in self.items if not it["ok"]) >= MAX_WAITING:
+                return
+            if ok:
+                allowed = [it for it in self.items if it["ok"]]
+                for old in allowed[: max(0, len(allowed) + 1 - MAX_KEPT)]:
+                    self.drop(old)
+            ident = secrets.token_hex(8)
+            self.items.append({"id": ident, "kind": kind, "text": text, "name": clean_text(name, 40), "at": round(time.time()), "ok": ok})
+            if source:
+                self.from_chat[source] = ident
+                while len(self.from_chat) > MAX_KEPT:
+                    self.from_chat.pop(next(iter(self.from_chat)))
+            self.save()
+            self.version += 1
+
+    def take_back(self, sources):
+        """Their moderators removed these messages, so they go here too."""
+        with self.lock:
+            idents = {self.from_chat.pop(s, None) for s in sources}
+            found = [it for it in self.items if it["id"] in idents]
+            for it in found:
+                self.drop(it)
+            if found:
+                self.save()
+                self.version += 1
 
     def cheer(self, who, data):
         if not self.options["cheer"]:

@@ -151,6 +151,8 @@ import { createHits, thrownBy } from './overlay-moves.js';
 import { burnPicture } from './milk-burn.js';
 import { createGuests, cueChoices, readDeed, usesVote, validateVote, winner } from './guests.js';
 import { mountGuests } from './guests-ui.js';
+import { createChatLog, createChatRules, fillDeed } from './stream-chat.js';
+import { mountStreamChat } from './stream-chat-ui.js';
 import { cleanKit, noteToPiece } from './video-kit.js';
 import { createPhoneLights, phoneOrder, usesPhoneLights, validatePhoneLights } from './crowd-lights.js';
 import { createLivePaint, usesLivePaint, validateLivePaint } from './live-paint.js';
@@ -260,6 +262,7 @@ const state = {
   overlays: [],
   vote: validateVote(null),
   phoneLights: validatePhoneLights(null),
+  chatRules: [],
   outputLists: [],
   livePaint: validateLivePaint(null),
   mediaCredits: [],
@@ -959,7 +962,7 @@ let modulated = false;
 let audioControls;
 const takes = createTakeScheduler();
 const marks = createSceneMarks();
-let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, guests, guestsUi, dataUi, scriptsUi;
+let marksUi, masterFx, textUi, hud, gamepad, bridge, videoShare, streamOut, linked, body, lights, laser, deskControl, soundSender, movesUi, overlaysUi, guests, guestsUi, chatUi, dataUi, scriptsUi;
 // Moves recorded from controllers, played back through the same paths.
 const controlMoves = createMoves({
   play: (cmd) => (cmd.type === 'midi' ? midi?.replay(cmd.bytes) : studioApi && routeCommand(cmd, studioApi)),
@@ -1176,6 +1179,7 @@ function showObject() {
     ...(state.moves.length && { moves: state.moves }),
     ...(state.overlays.length && { overlays: state.overlays }),
     ...(usesVote(state.vote) && { vote: state.vote }),
+    ...(state.chatRules.length && { chatRules: state.chatRules }),
     ...(usesPhoneLights(state.phoneLights) && { phoneLights: state.phoneLights }),
     ...(usesLivePaint(state.livePaint) && { livePaint: { ...state.livePaint, armed: undefined } }),
     ...(state.outputLists.length && { outputLists: state.outputLists }),
@@ -2919,6 +2923,7 @@ function setOverlays(next) {
   changed();
 }
 // ── The audience: votes, and what guests send (guests.js) ──
+let deedText = 0;
 function doDeed(does) {
   const deed = readDeed(does);
   if (!deed) return '';
@@ -2928,7 +2933,20 @@ function doDeed(does) {
     takeCue(deed.index);
   } else if (deed.kind === 'song') return takeSong(deed.index) ? '' : 'There is no song ' + (deed.index + 1) + '.';
   else if (deed.kind === 'column') clipPlayer.triggerColumn(state.clipGrid, deed.index);
-  else if (deed.kind === 'text') masterFx.setText(deed.name);
+  else if (deed.kind === 'clip') {
+    if (!state.clipGrid.layers[deed.layer]?.slots[deed.slot]) return 'There is no clip in slot ' + (deed.slot + 1) + ' of layer ' + (deed.layer + 1) + '.';
+    clipPlayer.trigger(state.clipGrid, deed.layer, deed.slot);
+  } else if (deed.kind === 'mood') return perf?.passMood(deed.name, deed.seconds || 10) ?? '';
+  else if (deed.kind === 'do') {
+    const wanted = deed.name.toLowerCase(),
+      action = KEY_ACTIONS.find(([id, label]) => id.toLowerCase() === wanted || label.toLowerCase() === wanted);
+    if (!action) return 'There is no action called ' + deed.name + '.';
+    return studioApi ? routeCommand({ type: 'action', id: action[0] }, studioApi) : 'The studio is still starting.';
+  } else if (deed.kind === 'text') {
+    clearTimeout(deedText);
+    masterFx.setText(deed.name);
+    if (deed.seconds) deedText = setTimeout(() => masterFx.setText(''), deed.seconds * 1000);
+  }
   else {
     const scene = catalog().find((s) => s.name.toLowerCase() === deed.name.toLowerCase());
     if (!scene) return 'There is no scene called ' + deed.name + '.';
@@ -2969,6 +2987,24 @@ function orderPhones(words) {
     guestsUi?.renderLights();
   }
 }
+// The chat of the stream (stream-chat.js). The launcher counts votes and !say itself.
+const chatLog = createChatLog(),
+  chatDeeds = createChatRules();
+let chatPace = 0;
+function receiveChat({ messages, gone }) {
+  chatLog.add(messages);
+  chatLog.drop(gone);
+  dirty = true;
+  chatUi?.render();
+  if (linked?.dark) return;
+  for (const m of messages) for (const does of chatDeeds(state.chatRules, m)) {
+    const error = doDeed(does);
+    if (error) notify('Stream chat: ' + error);
+  }
+}
+setInterval(() => {
+  if (settings.get('chat.enabled')) liveData.receive({ 'chat:': [chatLog.pace(), ++chatPace] });
+}, 1000);
 function mountAudience() {
   let again = 0;
   guests = createGuests({
@@ -3006,11 +3042,27 @@ function mountAudience() {
       what === 'songs' ? songsOf(state.cues).slice(0, 8).map((s, i) => ({ label: s.name, does: 'song ' + (i + 1) })) : cueChoices(state.cues.map((_, i) => cueTitle(i)), cueIndex + 1),
     openSettings: () => openSetting({ key: 'guests.enabled', label: 'Guest' }),
     info: () => bridge.status().info?.guests,
-    enabled: () => settings.get('guests.enabled'),
+    enabled: () => settings.get('guests.enabled') || settings.get('chat.enabled'),
     notify,
   });
-  bridge.subscribe(() => guestsUi.render());
-  settings.subscribe((keys) => keys.some((k) => k.startsWith('guests.')) && guestsUi.render());
+  chatUi = mountStreamChat({
+    host: guestsUi.panel,
+    getRules: () => state.chatRules,
+    change(next) {
+      state.chatRules = next;
+      changed();
+    },
+    messages: () => chatLog.list,
+    status: () => bridge.status().info?.chat,
+    enabled: () => settings.get('chat.enabled'),
+    openSettings: () => openSetting({ key: 'chat.enabled', label: 'Read the chat' }),
+    test(rule) {
+      const error = doDeed(fillDeed(rule.does, { name: 'Somebody', amount: rule.least ?? 1 }, 'Hello from the chat'));
+      if (error) notify(error);
+    },
+  });
+  bridge.subscribe(() => (guestsUi.render(), chatUi.render()));
+  settings.subscribe((keys) => keys.some((k) => /^(guests|chat)\./.test(k)) && (guestsUi.render(), chatUi.render()));
 }
 function changeOverlay(index, patch) {
   setOverlays(state.overlays.map((o, k) => (k === index ? { ...o, ...patch } : o)));
@@ -3888,6 +3940,7 @@ function applyShow(show) {
     overlays: show.overlays || [],
     vote: show.vote || validateVote(null),
     phoneLights: show.phoneLights || validatePhoneLights(null),
+    chatRules: show.chatRules || [],
     outputLists: show.outputLists || [],
     livePaint: show.livePaint || validateLivePaint(null),
     mediaCredits: show.mediaCredits || [],
@@ -3911,6 +3964,7 @@ function applyShow(show) {
   overlaysUi?.render();
   guestsUi?.renderVote();
   guestsUi?.renderLights();
+  chatUi?.renderRules();
   syncOutputLists();
   livePaint.clear();
   livePaintUi?.sync();
@@ -3974,6 +4028,7 @@ const SHARED_PARTS = {
   overlays: () => overlaysUi?.render(),
   vote: () => guestsUi?.renderVote(),
   phoneLights: () => guestsUi?.renderLights(),
+  chatRules: () => chatUi?.renderRules(),
   outputLists: () => syncOutputLists(),
   livePaint: () => livePaintUi?.sync(),
   mediaCredits: () => creditsUi?.render(),
@@ -5469,7 +5524,7 @@ async function start() {
     drawOver(ctx, w, h, now) {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
+      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;
@@ -6230,6 +6285,7 @@ function mountConnections() {
     onCommand: runBridgeCommand,
     onData: (values) => liveData.receive(values),
     onGuests: (next) => guests.receive(next),
+    onChat: receiveChat,
     watch: () => watchList(state.dataSources),
     onDesk: (msg) => deskControl?.receive(msg),
     onAsk(question) {
