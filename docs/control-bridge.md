@@ -389,7 +389,18 @@ A cue controls projectors with the send `projector Main: close shutter`: the pro
 
 ## Other devices
 
-*Settings › Other devices* sends typed commands over TCP or UDP to anything else with a text protocol: video switchers, screens, relays. Give each command a name and the text from the device's manual. `\r` and `\n` write the line endings, `\x02` any other byte. A cue sends one with `device Switcher: Input 2`, or sends text directly with `device Switcher: IN2\r`. Only devices saved on this computer are reached, so a show from somebody else cannot send to other addresses this way.
+*Settings › Other devices* controls video switchers, recorders and media servers, and anything else that takes text. Choose the kind of device, enter its address, and give each command a name. A cue sends one with `device Switcher: Cut`, or with the command itself, such as `device Switcher: program 2`.
+
+| Kind | Commands |
+| --- | --- |
+| ATEM switcher | `program 2`, `preview Camera 3` (number or name of the input), `cut`, `auto`, `black` (fade to black), `rate 25` (length of the mix in frames), `key 1 on`, `dsk 1 on`, `dsk 1 auto`, `aux 1 3`, `still 4`, `still 4 player 2`, `macro 5`, `macro stop`, `record start`, `stream start`. `me 2` at the end is for the second mix effect. |
+| vMix | `program 2`, `preview 3`, `cut`, `fade 1000` (milliseconds), `black`, `overlay 1 4`, `overlay 1 off`, `play 5`, `pause 5`, `restart 5`, `text 3 / Headline: Hello`, `record start`, `stream start`, or any function of vMix, such as `SetVolumeFade Input=2&Value=50,2000` |
+| HyperDeck recorder | `play`, `loop`, `stop`, `record`, `record My show`, `next`, `back`, `first`, `last`, `clip 3`, `slot 2`, `speed 50`, `preview on`. Turn on **REM** on the recorder. |
+| CasparCG server | Its own commands (AMCP), such as `PLAY 1-10 "INTRO" MIX 25` or `CG 1-20 ADD 1 "TITLE" 1` |
+
+The answer of the device shows under the commands, and a cue says when something went wrong. The connection to an ATEM stays open for five minutes, so later commands arrive without delay. This follows the published protocols and was tested with stand-ins, not with the real devices.
+
+**Text over TCP** and **Text over UDP** send typed commands to anything else with a text protocol, such as screens and relays. Give each command a name and the text from the device's manual. `\r` and `\n` write the line endings, `\x02` any other byte. A cue sends one with `device Switcher: Input 2`, or sends text directly with `device Switcher: IN2\r`. Only devices saved on this computer are reached, so a show from somebody else cannot send to other addresses this way.
 
 ## OBS Studio
 

@@ -3,6 +3,16 @@
 // does the sending (projectors.py).
 export const DEVICES_KEY = 'eidolarium.devices.v1';
 const MAX_COMMANDS = 24;
+// How each is spoken to: [id, name, usual port, commands to begin with, help].
+export const DEVICE_KINDS = [
+  ['tcp', 'Text over TCP', 23, ['']],
+  ['udp', 'Text over UDP', 23, ['']],
+  ['atem', 'ATEM switcher', 9910, ['cut', 'auto', 'program 1'], 'Commands: program 2, preview Camera 3, cut, auto, black, key 1 on, dsk 1 on, dsk 1 auto, aux 1 3, still 4, rate 25, macro 5, record start, stream start. Add me 2 for the second mix effect.'],
+  ['vmix', 'vMix', 8099, ['cut', 'fade 1000', 'program 1'], 'Commands: program 2, preview 3, cut, fade 1000, black, overlay 1 4, overlay 1 off, play 5, pause 5, restart 5, text 3 / Headline: Hello, record start, stream start, or a function of vMix.'],
+  ['hyperdeck', 'HyperDeck recorder', 9993, ['record', 'stop', 'play'], 'Commands: play, loop, stop, record, record My show, next, back, first, last, clip 3, slot 2, speed 50, preview on. Turn on REM on the recorder.'],
+  ['casparcg', 'CasparCG server', 5250, ['PLAY 1-10 "INTRO"', 'STOP 1-10'], 'Commands: those of its own protocol, such as PLAY 1-10 "INTRO" MIX 25.'],
+];
+const kindOf = (id) => DEVICE_KINDS.find(([k]) => k === id) || DEVICE_KINDS[0];
 const line = (x, max) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 export function sanitizeDevices(raw) {
@@ -11,8 +21,8 @@ export function sanitizeDevices(raw) {
       ? [{
           name: line(d.name, 40).replace(/:/g, '') || 'Device ' + (i + 1),
           host: String(d.host || '').trim().slice(0, 120),
-          port: Number.isInteger(d.port) && d.port > 0 && d.port < 65536 ? d.port : 23,
-          transport: d.transport === 'udp' ? 'udp' : 'tcp',
+          port: Number.isInteger(d.port) && d.port > 0 && d.port < 65536 ? d.port : kindOf(d.transport)[2],
+          transport: kindOf(d.transport)[0],
           commands: (Array.isArray(d.commands) ? d.commands : []).slice(0, MAX_COMMANDS).flatMap((c, k) =>
             c && typeof c === 'object' ? [{ name: line(c.name, 40) || 'Command ' + (k + 1), text: String(c.text || '').slice(0, 500) }] : []),
         }]
@@ -80,9 +90,14 @@ export function mountDevices(host, { bridge, notify }) {
           n.onchange = () => patch(i, { [key]: n.type === 'number' ? n.valueAsNumber : n.value }, false);
           return n;
         };
-        const kind = el('select', { ariaLabel: 'Connection' }, new Option('TCP', 'tcp'), new Option('UDP', 'udp'));
+        const kind = el('select', { ariaLabel: 'Kind of device' }, ...DEVICE_KINDS.map(([id, name]) => new Option(name, id)));
         kind.value = device.transport;
-        kind.onchange = () => patch(i, { transport: kind.value }, false);
+        kind.onchange = () => {
+          const [, , port, first] = kindOf(kind.value),
+            unused = devices[i].commands.every((c) => !c.text || kindOf(device.transport)[3].includes(c.text));
+          // The usual port comes along, and commands to begin with while none were typed.
+          patch(i, { transport: kind.value, port, ...(unused && { commands: first.map((text) => ({ name: text || 'On', text })) }) });
+        };
         const remove = button('Remove', 'text-button');
         remove.onclick = () => change(devices.filter((_, k) => k !== i));
         const more = button('Add a command', 'text-button');
@@ -107,7 +122,7 @@ export function mountDevices(host, { bridge, notify }) {
         });
         return el('div', { className: 'cx-projector' },
           el('div', { className: 'cx-projector-fields' }, input('name', 'Name'), input('host', 'IP address'), input('port', 'Port', { type: 'number', min: 1, max: 65535 }), kind),
-          ...rows, el('div', { className: 'cx-projector-actions' }, more, remove), out);
+          ...rows, el('div', { className: 'cx-projector-actions' }, more, remove), ...(kindOf(device.transport)[4] ? [el('p', { className: 'cx-note', textContent: kindOf(device.transport)[4] })] : []), out);
       }),
     );
   }

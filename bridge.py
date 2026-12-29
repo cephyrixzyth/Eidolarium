@@ -57,6 +57,7 @@ import legacy
 import laser
 import power
 import projectors
+import switchers
 import ptz
 import updater
 import citp
@@ -2275,6 +2276,8 @@ class StudioApi:
             data = read_json(self)
             if not isinstance(data, dict) or not valid_host(data.get("host") or ""):
                 send_json(self, {"ok": False, "message": "Enter the device's IP address or host name."})
+            elif isinstance(data.get("transport"), str) and data["transport"] in switchers.PORTS:
+                send_json(self, switchers.control(data["transport"], data["host"], data.get("port"), data.get("text")))
             else:
                 send_json(self, projectors.send_raw(data["host"], data.get("port"), data.get("text"), data.get("transport")))
         elif method == "POST" and path == "/api/pjlink":

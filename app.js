@@ -7238,7 +7238,7 @@ function mountConnections() {
   const devicesPanel = addSettingsPanel(host, {
     id: 'other-devices',
     title: 'Other devices',
-    description: 'Switchers, screens, relays and anything else that takes text commands over the network. A cue sends one when you type device, its name and the command.',
+    description: 'Video switchers, recorders and media servers, and anything else that takes text commands over the network. A cue sends one when you type device, its name and the command.',
     before: 'fixtures',
   });
   mountDevices(devicesPanel.content, { bridge, notify });
