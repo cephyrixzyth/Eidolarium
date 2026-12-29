@@ -133,7 +133,7 @@ function editor(host, initial, edit) {
 const STEP = 1 / 60;
 function player(canvas, initial, prepared, options = {}) {
   const g = canvas.getContext('2d'),
-    dots = createDots(),
+    dots = createDots({ steady: !!options.offline }),
     box = canvas.width / canvas.height;
   let s = initial,
     table = rulesFor(s),

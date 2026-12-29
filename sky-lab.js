@@ -137,7 +137,7 @@ const DEEP = { oc: '#cfe3ff', gc: '#ffe9b8', s: '#e9dcff', e: '#ffe3c8', g: '#e9
 
 function player(canvas, initial, data, options = {}) {
   const g = canvas.getContext('2d'),
-    dots = createDots(),
+    dots = createDots({ steady: !!options.offline }),
     cloud = document.createElement('canvas'),
     milky = band(),
     began = Date.now();
@@ -238,7 +238,7 @@ function player(canvas, initial, data, options = {}) {
           }
       }
       if (cloud.width !== cw || cloud.height !== ch) Object.assign(cloud, { width: cw, height: ch });
-      const c = cloud.getContext('2d'),
+      const c = cloud.getContext('2d', { willReadFrequently: true }),
         picture = c.createImageData(cw, ch);
       for (let k = 0, o = 0; k < sum.length; k += 3, o += 4) {
         const most = Math.max(sum[k], sum[k + 1], sum[k + 2]);
@@ -279,7 +279,7 @@ function player(canvas, initial, data, options = {}) {
     if (v.trail) {
       trails ||= document.createElement('canvas');
       if (trails.width !== w || trails.height !== h) Object.assign(trails, { width: w, height: h });
-      to = trails.getContext('2d');
+      to = trails.getContext('2d', { willReadFrequently: !!options.offline });
       to.globalCompositeOperation = 'destination-out';
       to.globalAlpha = 1;
       // At full strength nothing fades: an endless exposure.

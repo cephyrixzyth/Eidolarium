@@ -192,7 +192,7 @@ export function boltAt(seed, ground = 0) {
 
 function player(canvas, initial, prepared, options = {}) {
   const g = canvas.getContext('2d'),
-    dots = createDots();
+    dots = createDots({ steady: !!options.offline });
   let s = initial,
     last = null,
     clock = 0,

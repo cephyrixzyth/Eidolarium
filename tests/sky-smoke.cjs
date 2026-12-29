@@ -14,11 +14,12 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     // The browser may restart its graphics while it draws, and then the pictures that the
     // stars are stamped from are blank until it gives them back.
     await page.addInitScript(() => {
-      window.lost = 0;
+      window.lost = window.onChip = 0;
       const plain = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (...a) {
         if (!this.watched) this.addEventListener('contextlost', () => window.lost++);
         this.watched = true;
+        if (window.drawing && a[0] === '2d' && !a[1]?.willReadFrequently) window.onChip++;
         return plain.apply(this, a);
       };
     });
@@ -40,11 +41,13 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
         }
       };
       const draw = (name, more, times = [0]) => {
+        window.drawing = true;
         const c = Object.assign(document.createElement('canvas'), { width: W, height: H }),
           g = c.getContext('2d', { willReadFrequently: true }),
           player = skyLab.createPlayer(c, skyLab.validate({ when: 'date', moment: '2026-01-15T21:30', twinkle: 0, falling: 0, speed: 0, response: 0, ...more }), data, { offline: true });
         const from = performance.now();
         for (const t of times) player.render(t, { ...DEFAULTS, scale: 0.5, intensity: 0.65, motion: 0.4, hue: 0 }, {});
+        window.drawing = false;
         const ms = (performance.now() - from) / times.length;
         const light = (x, y, w, h) => {
           const d = g.getImageData(x * W, y * H, w * W, h * H).data;
@@ -78,12 +81,14 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       place.dispatchEvent(new Event('change'));
       out.place = [kept.lat, kept.lon];
       close();
+      out.onChip = window.onChip;
       return out;
     });
     if (process.env.SHOT) for (const [name, url] of Object.entries(seen.shots)) writeFileSync(process.env.SHOT + '-' + name + '.png', Buffer.from(url.split(',')[1], 'base64'));
     delete seen.shots;
     console.log(JSON.stringify(seen));
     assert.equal(seen.layer, 'sky');
+    assert.equal(seen.onChip, 0, 'pictures that are kept are drawn in plain memory');
     assert.ok(seen.south.middle > 0.5 && seen.south.low < seen.south.middle, 'stars above dark ground');
     assert.ok(seen.dome.corner < 0.01 && seen.dome.middle > 0.5, 'the dome is round');
     assert.ok(seen.day.all > 30 && seen.dusk.all > 5 && seen.dusk.all < seen.day.all, 'day is light, dusk less');
