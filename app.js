@@ -308,6 +308,7 @@ let notesUi = null;
 let triggersUi = null;
 let nowPlayingUi = null;
 let surfaceUi = null;
+let screenMaySleep = false; // The studio is the wallpaper or the screen saver.
 let studioApi = null; // what remote commands and the control surface may do
 const cueName = (c, i) => c.label || sceneById(c.scene)?.name || 'Cue ' + (i + 1);
 const triggerWatch = createTriggerWatch(),
@@ -1449,7 +1450,19 @@ async function followLink(link) {
     if (!state.cues[link.cue - 1]) throw new Error('There is no cue ' + link.cue + '.');
     takeCue(link.cue - 1);
   }
-  if (link.exhibit) await local.exhibit();
+  if (link.sound) {
+    try {
+      if (link.sound === 'desktop') await signal.useDesktop();
+      else if (link.sound === 'mic') await signal.useMic(settings.get('audio.device'));
+      else signal.set(link.sound);
+      syncInput();
+    } catch (e) {
+      notify('Audio input: ' + e.message); // The looks go on with the built-in signal.
+    }
+  }
+  if (link.change) setInterval(() => state.playing && !document.hidden && studioApi?.run('randomScene'), link.change * 1000);
+  if (link.inWindow) screenMaySleep = true;
+  if (link.exhibit) await local.exhibit(link.inWindow);
 }
 async function openPackage(file, rev) {
   notify('Opening the show package…');
@@ -3791,7 +3804,7 @@ function syncPlay() {
   $('run-state').innerHTML = '<b></b> ' + word;
   $('run-state').dataset.held = !state.playing || state.blackout;
   $('blackout').setAttribute('aria-pressed', String(state.blackout));
-  wake.set(settings.get('playback.wakeLock') && state.playing);
+  wake.set(settings.get('playback.wakeLock') && state.playing && !screenMaySleep);
 }
 function togglePlay() {
   state.playing = !state.playing;

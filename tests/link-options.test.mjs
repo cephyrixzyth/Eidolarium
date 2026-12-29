@@ -10,10 +10,13 @@ test('a plain address asks for nothing', () => {
   assert.equal(readLink('?show=../../etc'), null);
 });
 test('a kiosk link opens a show, plays and never saves', () => {
-  assert.deepEqual(readLink('?show=boot&cue=1&play=1&exhibit=1'), { show: 'boot', scene: '', cue: 1, play: true, exhibit: true, view: true });
+  assert.deepEqual(readLink('?show=boot&cue=1&play=1&exhibit=1'), { show: 'boot', scene: '', cue: 1, play: true, exhibit: true, inWindow: false, change: 0, sound: '', view: true });
   assert.equal(readLink('?show=five-windows').view, true);
-  assert.deepEqual(readLink('?scene=Night%20City&play=0'), { show: '', scene: 'Night City', cue: 0, play: false, exhibit: false, view: false });
+  assert.deepEqual(readLink('?scene=Night%20City&play=0'), { show: '', scene: 'Night City', cue: 0, play: false, exhibit: false, inWindow: false, change: 0, sound: '', view: false });
   assert.equal(readLink('?cue=-1'), null);
+  const behind = readLink('?exhibit=window&change=1&sound=desktop');
+  assert.deepEqual([behind.exhibit, behind.inWindow, behind.change, behind.sound, behind.view], [true, true, 5, 'desktop', true]);
+  assert.equal(readLink('?sound=loud&change=x'), null);
 });
 test('a scene is found by id or name', () => {
   const scenes = [{ id: 'a', name: 'B' }, { id: 'b', name: 'Night City' }, { id: 'c', name: 'M***', realName: 'Mask' }];

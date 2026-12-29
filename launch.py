@@ -35,6 +35,7 @@ import player_check
 import tls_cert
 from tls_server import TlsServer
 import video_out
+import wallpaper
 import web_guard
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -237,6 +238,14 @@ def main():
         help="Show only the program, full screen, in a Chrome, Edge or Chromium window that is opened again when it closes. EIDOLARIUM_BROWSER names another browser.")
     parser.add_argument("--app", action="store_true",
         help="Open the studio in a window of its own, and stop when that window closes. Needs Chrome, Edge or Chromium.")
+    parser.add_argument("--wallpaper", nargs="?", const="primary", default="", metavar="DISPLAY",
+        help="Show the program behind the desktop icons: on the main display, on display 2, 3 and so on, or across all of them. Windows, and Linux with X11.")
+    parser.add_argument("--screensaver", type=float, default=0, metavar="MINUTES",
+        help="Show the program over all displays once nobody has used this computer for so many minutes, until someone does.")
+    parser.add_argument("--look", default="", metavar="NAME", help="The look for --wallpaper and --screensaver. Without it, or a --show, the looks change by themselves.")
+    parser.add_argument("--change", type=int, default=60, metavar="SECONDS", help="How long each look stays with --wallpaper and --screensaver. Default: 60.")
+    parser.add_argument("--sound", default="desktop" if sys.platform == "win32" else "pulse", choices=("desktop", "mic", "pulse"),
+        help="What --wallpaper and --screensaver move to: the computer's own sound (Windows), the microphone, or a steady pulse.")
     parser.add_argument("--log", default="", metavar="FILE", help="Write messages to this file instead of the terminal. It starts empty each time.")
     parser.add_argument("--check-player", default="", metavar="FOLDER",
         help="Start only when this signed player is exactly as it was signed (tools/build-player.py --sign).")
@@ -277,7 +286,22 @@ def main():
             parser.error("--show: there is no file %s" % boot_show)
         if boot_show.stat().st_size > autostart.MAX_SHOW:
             parser.error("--show: the file is larger than 2 GB.")
-    browser = autostart.find_browser() if args.kiosk or args.app else None
+    behind = bool(args.wallpaper or args.screensaver)
+    browser = autostart.find_browser() if args.kiosk or args.app or behind else None
+    if behind:
+        if args.kiosk or args.app or args.no_browser or args.web_only or args.accounts:
+            parser.error("--wallpaper and --screensaver do not go with --kiosk, --app, --no-browser, --web-only or --accounts.")
+        if not browser:
+            parser.error("--wallpaper and --screensaver need Chrome, Edge or Chromium on this computer, or EIDOLARIUM_BROWSER with the path of one.")
+        if args.screensaver and not 0.1 <= args.screensaver <= 1440:
+            parser.error("--screensaver: use between 0.1 and 1440 minutes.")
+        if args.wallpaper:
+            try:
+                args.wallpaper = wallpaper.parse_screen(args.wallpaper)
+            except ValueError as exc:
+                parser.error("--wallpaper: %s" % exc)
+            if wallpaper.kind_of() in wallpaper.NO_WALLPAPER:
+                parser.error("--wallpaper: " + wallpaper.NO_WALLPAPER[wallpaper.kind_of()])
     if args.app and (args.kiosk or args.no_browser or args.web_only):
         parser.error("--app does not go with --kiosk, --no-browser or --web-only.")
     if args.app and not browser:
@@ -363,7 +387,18 @@ def main():
     elif hub is not None:
         hub.backups = backups.ComputerBackups(legacy.data_folder(), **keep)
     kiosk = None
-    if args.kiosk:
+    windows = []
+    if behind:
+        page = url + wallpaper.query(args.change, args.sound, boot_show, args.look)
+        folder, say = pathlib.Path(env("DATA", "") or pathlib.Path.home() / ".eidolarium"), lambda m: print(m, flush=True)
+        if args.wallpaper:
+            windows.append(wallpaper.Wallpaper(wallpaper.window_command(browser, page, wallpaper.profile_folder(folder, "wallpaper")), args.wallpaper, log=say))
+        if args.screensaver:
+            command = wallpaper.window_command if wallpaper.kind_of() in ("win32", "x11") else autostart.kiosk_command
+            windows.append(wallpaper.ScreenSaver(command(browser, page, wallpaper.profile_folder(folder, "screensaver")), "all", args.screensaver, log=say))
+        for window in windows:
+            threading.Timer(.25, window.start).start()
+    elif args.kiosk:
         profile = pathlib.Path(env("DATA", "") or pathlib.Path.home() / ".eidolarium") / "kiosk-browser"
         kiosk = autostart.Kiosk(autostart.kiosk_command(browser, autostart.start_url(url, boot_show, True), profile), log=lambda m: print(m, flush=True))
         threading.Timer(.25, kiosk.start).start()
@@ -390,6 +425,8 @@ def main():
     finally:
         if kiosk is not None:
             kiosk.stop()
+        for window in windows:
+            window.stop()
         if hub is not None:
             hub.close()
         if accounts is not None:

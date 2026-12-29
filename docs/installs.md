@@ -20,6 +20,24 @@ A new kiosk profile has the default settings. Leave the program once, import you
 
 Start the launcher with `--allow-shutdown` and add the time *Close the show and shut this computer down* to the schedule. The show fades out, and a message counts one minute in which **Keep it on** calls it off. Without that option the schedule only closes the show. A computer that was asleep at that time is not shut down when it wakes. Use the BIOS or a smart plug to switch it on again in the morning. On Linux the user needs permission to run `systemctl poweroff`; macOS asks once whether the launcher may control System Events.
 
+## Wallpaper and screen saver
+
+`python3 launch.py --wallpaper` puts the program behind the desktop icons, and `python3 launch.py --screensaver 10` shows it over all displays once nobody has touched the computer for ten minutes. A key or a movement ends it. Both can run together, and `--start-at-login` keeps them for the next time you sign in.
+
+| Option | Meaning |
+| --- | --- |
+| `--wallpaper 2`, `--wallpaper all` | On display 2, or one picture across all of them. Without a word it is the main display. |
+| `--show "My show.eidolshow.zip"` | Runs this show from its first cue |
+| `--look "Night City"` | Stays on one look |
+| `--change 120` | Another look every two minutes. Without a show or a look they change each minute. |
+| `--sound mic` | Moves to the microphone. On Windows the computer's own sound is used, elsewhere a steady pulse. |
+
+They need Chrome, Edge or Chromium. The wallpaper stops drawing while a maximised or full-screen window covers it, so games and films have the graphics card to themselves. The screen saver waits while a film, game or presentation fills the screen, and does not lock the computer or keep it awake.
+
+The wallpaper works on Windows and on Linux desktops that use X11. macOS and Wayland do not let a program do this: use a wallpaper app that shows web pages there, start the studio with `--no-browser`, and give the app the address `http://127.0.0.1:4863/?exhibit=window&play=1&change=60`. The screen saver works on them too, on the main display.
+
+To work in the studio while the wallpaper runs, open its address in your browser as usual.
+
 ## Links
 
 The same options work in the studio's address, for signage players and bookmarks:
@@ -32,6 +50,9 @@ The same options work in the studio's address, for signage players and bookmarks
 | `cue=3` | Take a cue |
 | `play=1` or `play=0` | Play or pause |
 | `exhibit=1` | The program alone, without controls |
+| `exhibit=window` | The same, filling its window instead of the screen, and letting the display sleep |
+| `change=60` | A new look every 60 seconds |
+| `sound=desktop` | Move to the computer's sound (Windows), `mic` or `pulse` |
 | `view=1` | Nothing is saved, and the cue list is locked |
 
 For example `http://127.0.0.1:4863/?show=boot&cue=1&play=1&exhibit=1`. A link with a show, `exhibit` or `view` never changes the show saved in that browser.
