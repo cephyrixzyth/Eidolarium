@@ -6,6 +6,7 @@
 import { TAKE_ID } from './control-moves.js';
 import { TARGET, TARGETS } from './performance-model.js';
 import { cueSpan } from './show-flow.js';
+import { cleanGlide } from './overlay-glide.js';
 
 export const LANE_TARGETS = TARGETS;
 export const LANE_EASES = [
@@ -57,6 +58,9 @@ export function readCueLanes(c) {
     if (typeof c.moves !== 'string' || !TAKE_ID.test(c.moves)) throw new Error('Invalid control take.');
     out.moves = c.moves;
   }
+  // Where the overlays stand in this cue.
+  const glide = cleanGlide(c.glide);
+  if (glide) out.glide = glide;
   return out;
 }
 function point(t, v, ease) {

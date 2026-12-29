@@ -241,6 +241,7 @@ import { mountAccount } from './account.js';
 import { mountRail } from './rail.js';
 import { keepFocus } from './live-ui.js';
 import { merge3, mergeCues, same } from './show-merge.js';
+import { createGlide } from './overlay-glide.js';
 import { canNest, everyCue, frontOf, innerBlocks, lengthOf, locateNested, looksIn, nestCues, nestedLanes, newTimelineId, tangled, unpackCue, MAX_SECONDS, MAX_TIMELINES } from './nested-timelines.js';
 import { clipCue, clipModel, splitCue } from './montage.js';
 import { clock as shortClock, mountNested } from './nested-ui.js';
@@ -2148,6 +2149,7 @@ function takeCue(index, fade = state.fade, navigation = startNavigation(index), 
   }
   cueSounds.take(cue.sound);
   if (!returning) startMoves(cue);
+  glideOverlays(cue, fade);
   soundMark = nestMark = 0;
   nestAt = inner?.key || '';
   if (inner) innerExtras(inner);
@@ -2184,6 +2186,7 @@ function innerExtras({ timeline, index, cue }) {
     startMoves(cue);
   }
   if (cue.sound) cueSounds.also(cue.sound);
+  glideOverlays(cue, cueFade(cue, state.fade, state.fade));
   if (cue.bpm) settings.set('tempo.bpm', cue.bpm);
 }
 function nestTick() {
@@ -3240,6 +3243,13 @@ const overlayData = () => ({
   ...Object.fromEntries(['', ...state.captions.to].map((l) => [captionName(l), captions.latest(l)])),
   ...liveData.texts(),
 });
+const overlayGlide = createGlide();
+// The overlays set off for their places in this cue.
+function glideOverlays(cue, seconds) {
+  if (!cue.glide) return;
+  setOverlays(overlayGlide.take(state.overlays, cue.glide, cue.glide.seconds ?? seconds, performance.now()));
+  overlaysUi?.render();
+}
 function setOverlays(next) {
   state.overlays = validateOverlays(next);
   dirty = true;
@@ -3403,6 +3413,7 @@ function runCueSends(cue, index) {
   if (linked?.dark) return;
   for (const send of cue.sends || []) sendCueMessage(send, index);
   if (cue.sound && isGrouped(state.cues, index)) cueSounds.also(cue.sound);
+  if (isGrouped(state.cues, index)) glideOverlays(cue, cueFade(cue, state.fade, state.fade));
 }
 // Manual Go waits for the next beat or bar when Settings › Cues quantises Go;
 // a cue's pre-wait delays its take however it was triggered.
@@ -3652,6 +3663,8 @@ function renderCues() {
       onSendTest: (send) => send && sendCueMessage(send, i),
       showFade: () => state.fade,
       scenes: () => catalog().map((s) => [s.id, s.name]),
+      overlays: () => state.overlays,
+      onPlaces: (cue) => (cue ? glideOverlays(cue, cueFade(cue, state.fade, state.fade)) : notify('Add an overlay first, under Overlays on the Live stage.')),
       onChange: () => {
         outputCues.use(everyCue(rootCues(), timelinesNow()));
         changed();
@@ -6009,7 +6022,8 @@ async function start() {
       if (aiPictures.painter.paint(ctx, w, h, state.aiPictures, now)) dirty = true;
       if (play.paint(ctx, w, h, now, lastAudio)) dirty = true;
       if (state.livePaint.armed && livePaint.paint(ctx, w, h, state.livePaint, now, lastAudio)) dirty = true;
-      if (paintOverlays(ctx, w, h, state.overlays, { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
+      if (overlayGlide.moving) dirty = true;
+      if (paintOverlays(ctx, w, h, overlayGlide.now(state.overlays, now), { now, data: overlayData(), code: codeView, guests: guests?.state, chat: chatLog.list, captions: captions.lines, karaoke: karaoke?.view(), notes: notesPlayed, presses, songTime: textUi?.songTime() ?? null, art: coverArt.art, hits: overlayHits })) dirty = true;
     },
     invalidate: () => {
       dirty = true;

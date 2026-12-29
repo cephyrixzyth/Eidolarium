@@ -1935,6 +1935,9 @@ textarea {
 .cue-sound input[type='number'] {
   width: 74px;
 }
+.cue-places-field {
+  grid-column: 1 / -1;
+}
 .ct-lanes input[type='text'] {
   width: 130px;
 }
