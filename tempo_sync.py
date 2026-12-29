@@ -22,6 +22,7 @@ import socket
 import threading
 import time
 
+from djlink_titles import TitleReader
 from stagelinq import PORT as STAGELINQ_PORT, StagelinqFollower
 
 CARABINER_PORT = 17000
@@ -109,7 +110,7 @@ class BeatCounter:
 
 
 class ProDjLinkFollower:
-    def __init__(self, report, player=0, port=PRODJLINK_PORT, status_port=PRODJLINK_STATUS_PORT):
+    def __init__(self, report, player=0, port=PRODJLINK_PORT, status_port=PRODJLINK_STATUS_PORT, titles=None):
         self.report = report
         self.player = player
         self.port = port
@@ -123,12 +124,15 @@ class ProDjLinkFollower:
         self.status_sock = None
         self.master = None
         self.master_seen = 0.0
+        self.titles = titles  # A djlink_titles.TitleReader, when track titles are wanted.
 
     def handle_status(self, data, now=None):
         now = time.monotonic() if now is None else now
         status = parse_status_packet(data)
         if not status:
             return None
+        if self.titles:
+            self.titles.status(data)
         if status["master"]:
             self.master, self.master_seen = status["player"], now
         elif self.master == status["player"]:
@@ -182,9 +186,13 @@ class ProDjLinkFollower:
         threading.Thread(target=self._loop, args=(sock,), daemon=True).start()
         if self.status_port:
             self._start_status()
+        if self.titles and not self.titles.start():
+            self.error = self.titles.error
         return True
 
     def stop(self):
+        if self.titles:
+            self.titles.stop()
         for name in ("sock", "status_sock"):
             sock = getattr(self, name)
             setattr(self, name, None)
@@ -226,6 +234,9 @@ class ProDjLinkFollower:
             "playing": True,
             "master": self.current_master(now),
         }
+        if self.titles:
+            self.error = self.titles.error
+            out["track"] = self.titles.tracks.get(beat["player"])
         self.report(out)
         return out
 
@@ -774,6 +785,7 @@ class TempoSync:
         self.djlink_status_port = djlink_status_port
         self.mode = "off"
         self.player = 0
+        self.titles = False
         self.follower = None
         self.latest = None
 
@@ -781,14 +793,15 @@ class TempoSync:
         self.latest = data
         self.on_report(data)
 
-    def configure(self, mode, player=0):
+    def configure(self, mode, player=0, titles=False):
         """Switches follower. Returns True when the follower changed."""
         mode = mode if mode in ("off", "link", "djlink", "stagelinq") else "off"
         player = player if isinstance(player, int) and 0 <= player <= 6 else 0
-        if mode == self.mode and player == self.player and (self.follower or mode == "off"):
+        titles = titles is True and mode == "djlink"
+        if mode == self.mode and player == self.player and titles == self.titles and (self.follower or mode == "off"):
             return False
         self.stop()
-        self.mode, self.player = mode, player
+        self.mode, self.player, self.titles = mode, player, titles
         if mode == "link":
             if self.link_module:
                 self.follower = LinkPythonClient(self._report, self.link_module)
@@ -798,7 +811,7 @@ class TempoSync:
                 self.follower = LinkListener(self._report, port=self.link_port)
         elif mode == "djlink":
             self.follower = ProDjLinkFollower(self._report, player, port=self.djlink_port,
-                                              status_port=self.djlink_status_port)
+                                              status_port=self.djlink_status_port, titles=TitleReader() if titles else None)
         elif mode == "stagelinq":
             self.follower = StagelinqFollower(self._report, player, port=self.stagelinq_port)
         if self.follower:
@@ -838,4 +851,6 @@ class TempoSync:
                 ({"player": d["player"], "name": d["name"], "bpm": d["bpm"]} for d in list(f.devices.values()) if now - d["seen"] < 5),
                 key=lambda d: d["player"])
             out["master"] = f.current_master(time.monotonic())
+        if fresh and latest.get("track"):
+            out["track"] = {k: latest["track"].get(k) or "" for k in ("title", "artist")}
         return out

@@ -369,6 +369,11 @@ export function createLocalStage({
     if (!values['tempo.autopilot'] || beat <= 0 || !getInfo().playing) return;
     const fade = autopilotStep(beat, every, autopilotFade(beatMs), beatMs, values['tempo.land']);
     if (fade === null) return;
+    newLook(fade);
+  }
+  /** The next look, chosen the way autopilot chooses. */
+  function newLook(fade) {
+    const values = v();
     try {
       const mode = values['tempo.mode'];
       if (mode === 'cue') actions.nextCue(fade);
@@ -885,6 +890,7 @@ export function createLocalStage({
   sync();
 
   return {
+    newLook,
     // The auto tempo detector's reading and its half/double alternatives.
     tempoInfo(text) {
       if (detectInfo.textContent !== text) detectInfo.textContent = text;

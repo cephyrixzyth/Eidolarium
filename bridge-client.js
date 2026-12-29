@@ -4,7 +4,7 @@
 // file URL) it reports itself unavailable and does nothing else.
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Eidolarium-Bridge': '1' };
-const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt|studios|machine)\.|^timecode\.(artnet|outHost)$|^tempo\.(source|djPlayer)$/;
+const CONFIG_KEYS = /^(bridge|dmx|video|desk|mqtt|studios|machine|guests)\.|^timecode\.(artnet|outHost)$|^tempo\.(source|djPlayer)$/;
 // Actions that need a click in this window (popups, fullscreen) or only make
 // sense at the keyboard are not offered to remote controllers.
 // The launcher notices a closed studio page within half a second.
@@ -21,8 +21,9 @@ export function bridgeConfig(v, universes = [], watch = {}) {
       allow: v['bridge.oscAllow'] || '',
     },
     remote: { enabled: v['bridge.remoteEnabled'], port: v['bridge.remotePort'], secure: !!v['bridge.remoteSecure'] },
+    guests: { enabled: !!v['guests.enabled'], port: v['guests.port'], title: v['guests.title'] || '', photos: v['guests.photos'] !== false, messages: v['guests.messages'] !== false, songs: !!v['guests.songs'], cheer: !!v['guests.cheer'], lights: !!v['guests.lights'], perAddress: Number(v['guests.perAddress'] ?? 10) },
     pin: v['bridge.pin'],
-    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '' },
+    dmx: { protocol: v['dmx.protocol'], host: v['dmx.host'], adapter: v['dmx.adapter'] || '', release: v['dmx.releaseOnStop'] !== false, priority: v['dmx.priority'], sync: !!v['dmx.sync'], merge: v['dmx.merge'] || 'off', hueKey: v['dmx.hueKey'] || '', hueClientKey: v['dmx.hueClientKey'] || '', hueArea: v['dmx.hueArea'] || '', nanoleafKeys: v['dmx.nanoleafKeys'] || '', goveeParts: v['dmx.goveeParts'] || 1 },
     desk: { protocol: v['desk.protocol'] || 'off', universes, triggers: !!v['desk.triggers'], tracking: v['desk.tracking'] || 'off', citp: !!v['desk.citp'] },
     data: { host: v['mqtt.host'] || '', port: v['mqtt.port'], tls: v['mqtt.tls'] || 'off', user: v['mqtt.user'] || '', password: v['mqtt.password'] || '', topics: watch.topics || [], osc: watch.osc || [] },
     tally: { host: v['video.tallyHost'] || '', port: Number(v['video.tallyPort']) || 8900, address: Number(v['video.tallyAddress']) || 0 },
@@ -31,6 +32,7 @@ export function bridgeConfig(v, universes = [], watch = {}) {
     sync: {
       mode: ['link', 'djlink', 'stagelinq'].includes(v['tempo.source']) ? v['tempo.source'] : 'off',
       player: Number(v['tempo.djPlayer']) || 0,
+      titles: !!v['tempo.djTitles'],
     },
     studios: { role: v['studios.role'] || 'off', addresses: v['studios.addresses'] || '', pin: v['studios.pin'] || '' },
     machine: { role: v['machine.role'] || 'off', address: v['machine.address'] || '', pin: v['machine.pin'] || '' },
@@ -79,7 +81,7 @@ export function routeCommand(cmd, api) {
       return api.color(cmd.target, cmd.value);
     case 'track':
       if (!api.track || (!cmd.title && !cmd.artist)) return 'A track needs a title or an artist.';
-      api.track({ title: cmd.title, artist: cmd.artist, album: cmd.album });
+      api.track({ title: cmd.title, artist: cmd.artist, album: cmd.album, ...(cmd.cover && { cover: cmd.cover }) });
       return '';
     case 'tempo':
       if (!api.setTempo || !(cmd.bpm >= 20 && cmd.bpm <= 300)) return 'Tempo must be 20 to 300 BPM.';
@@ -88,6 +90,7 @@ export function routeCommand(cmd, api) {
     case 'clip':
       if (!api.clip) return 'Unknown command.';
       if (Number.isInteger(cmd.column)) return api.clipColumn ? api.clipColumn(cmd.column) : 'Unknown command.';
+      if (Number.isInteger(cmd.piece)) return api.clipPiece ? api.clipPiece(cmd.layer, cmd.slot, cmd.piece) : 'Unknown command.';
       return api.clip(cmd.layer ?? null, cmd.slot ?? null);
     case 'sensor':
       if (!api.sensor || !cmd.values || typeof cmd.values !== 'object') return 'Unknown command.';
@@ -123,7 +126,7 @@ export function routeCommand(cmd, api) {
   }
 }
 
-export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, onData = () => {}, onAsk = null, deskUniverses = () => [], watch = () => ({}), program, notify = () => {}, fetchImpl = globalThis.fetch }) {
+export function createBridge({ settings, getState, onCommand, onTempo = () => {}, onTimecode = () => {}, onDesk = () => {}, onData = () => {}, onGuests = () => {}, onAsk = null, deskUniverses = () => [], watch = () => ({}), program, notify = () => {}, fetchImpl = globalThis.fetch }) {
   let available = false,
     info = null,
     events = null,
@@ -255,6 +258,7 @@ export function createBridge({ settings, getState, onCommand, onTempo = () => {}
       if (msg?.kind === 'timecode') return onTimecode(msg);
       if (msg?.kind === 'desk') return onDesk(msg);
       if (msg?.kind === 'data') return onData(msg.values || {});
+      if (msg?.kind === 'guests') return onGuests(msg.state);
       if (msg?.kind !== 'command' || !lead) return;
       if (msg.type === 'snapshot') return sendSnapshot(msg);
       if (msg.type === 'ask') return answerAsk(msg);

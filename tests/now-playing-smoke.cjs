@@ -60,6 +60,34 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     reading = { playing: false, title: 'Roygbiv' };
     await p.waitForFunction(() => document.getElementById('now-playing-status').textContent === 'The player is paused.');
 
+    // The next track brings its cover: beside the title, as an overlay and as the colour theme.
+    const red = await p.evaluate(() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }),
+        g = c.getContext('2d');
+      g.fillStyle = '#c81e28';
+      g.fillRect(0, 0, 60, 60);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await p.route('**/api/now-playing/cover/*', (r) => r.fulfill({ contentType: 'image/png', body: Buffer.from(red, 'base64') }));
+    reading = { playing: true, title: 'Rubycon', artist: 'Tangerine Dream', cover: 'aaaabbbbccccdddd' };
+    await p.locator('#now-playing-cover canvas').waitFor();
+    assert.equal(await p.locator('#now-playing-cover canvas').getAttribute('width'), '60');
+    await p.uncheck('#now-playing-show');
+    await p.selectOption('#overlay-kind', 'cover');
+    await p.click('#overlay-add');
+    await p.getByRole('button', { name: 'Cover art of the track on screen' }).click();
+    const seen = await p.waitForFunction(() => {
+      const c = document.getElementById('program');
+      const [r, g, b] = c.getContext('2d').getImageData(Math.round(0.12 * c.width), Math.round(0.78 * c.height), 1, 1).data;
+      return r > 170 && g < 60 && b < 70;
+    });
+    assert.ok(seen);
+    // A track without one takes the cover away.
+    reading = { playing: true, title: 'Stratosfear', artist: 'Tangerine Dream' };
+    await p.waitForFunction(() => document.getElementById('now-playing-cover').hidden);
+    await p.waitForTimeout(500);
+    await p.check('#now-playing-show');
+
     // Reopened, the rule is there and disarmed.
     await p.waitForTimeout(500);
     await p.reload();

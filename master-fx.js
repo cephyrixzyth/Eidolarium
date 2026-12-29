@@ -196,7 +196,7 @@ export function fxActive(v) {
     v['fx.slice'] > 0 ||
     v['fx.blocks'] > 0 ||
     v['fx.glitchHit'] > 0 ||
-    (v['fx.theme'] && v['fx.theme'] !== 'off' && v['fx.themeMix'] > 0) ||
+    (v['fx.themeMix'] > 0 && !!themeColors(v['fx.theme'])) ||
     domeMode(v['fx.dome']) > 0
   );
 }
@@ -216,7 +216,11 @@ export const THEMES = {
   ultraviolet: ['#07001a', '#6d28d9', '#f0abfc'],
   teal: ['#001312', '#0f8b8d', '#f4e9cd'],
 };
+// The colours of the current track's cover, as nine numbers, or null (cover-art.js).
+let coverTheme = () => null;
+export const setCoverTheme = (read) => (coverTheme = read);
 export function themeColors(name) {
+  if (name === 'cover') return coverTheme();
   const stops = THEMES[name];
   if (!stops) return null;
   return stops.flatMap((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));

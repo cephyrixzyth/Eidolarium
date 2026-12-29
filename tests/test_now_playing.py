@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import time
@@ -5,7 +6,7 @@ import types
 import unittest
 
 import bridge
-from now_playing import NowPlaying, clean, read_mac, read_playerctl
+from now_playing import Covers, NowPlaying, clean, fetch_cover, read_mac, read_playerctl
 
 
 def wait(check, seconds=3):
@@ -100,6 +101,52 @@ class NowPlayingTest(unittest.TestCase):
         process = FakeProcess(lines)
         now.get("VLC.exe")
         self.assertTrue(wait(lambda: seen["env"]["EIDOLARIUM_NOW_PLAYING_APP"] == "VLC"))
+
+    def test_covers(self):
+        covers = Covers(keep=2)
+        jpeg = b"\xff\xd8\xff" + b"x" * 20
+        name = covers.put(jpeg)
+        self.assertEqual(covers.get(name), ("image/jpeg", jpeg))
+        self.assertEqual(covers.put(b"<svg onload=alert(1)>"), "", "only plain pictures are passed on")
+        self.assertEqual(covers.put(b"\xff\xd8\xff" + bytes(5 << 20)), "")
+        covers.put(b"GIF89a")
+        covers.put(b"\x89PNG\r\n\x1a\n")
+        self.assertIsNone(covers.get(name), "old covers are let go")
+        self.assertEqual(fetch_cover("https://example.com/image/a"), b"")
+        self.assertEqual(fetch_cover("file://elsewhere/etc/hosts"), b"")
+
+    def test_a_player_on_linux_names_its_cover(self):
+        asked = []
+        def fetch(address):
+            asked.append(address)
+            return b"\xff\xd8\xff1"
+        out = "Playing\tNew\tB\tAlbum\tspotify\t1\t2\tfile:///tmp/a.jpg\n"
+        run = lambda *a, **k: types.SimpleNamespace(stdout=out, stderr="", returncode=0)
+        now = NowPlaying(reader=lambda: read_playerctl(run), poll=0.01, fetch=fetch)
+        self.addCleanup(now.close)
+        now.get()
+        self.assertTrue(wait(lambda: now.get().get("cover")))
+        self.assertEqual(now.covers.get(now.get()["cover"])[0], "image/jpeg")
+        time.sleep(0.05)
+        self.assertEqual(asked, ["file:///tmp/a.jpg"], "each cover is read once")
+
+    def test_windows_sends_the_cover_before_the_title(self):
+        say = lambda **o: json.dumps(o).encode() + b"\n"
+        picture = base64.b64encode(b"\x89PNG\r\n\x1a\n").decode()
+        lines = [say(cover=picture, coverTitle="A"), say(title="A", playing=True), say(cover="!", coverTitle="B"), say(title="B", playing=True)]
+        seen = []
+        now = NowPlaying(platform="win32", popen=lambda *a, **k: FakeProcess(lines))
+        self.addCleanup(now.close)
+        put = now.set
+        def keep(app, raw):
+            put(app, raw)
+            seen.append(dict(now.latest))
+        now.set = keep
+        now.get()
+        self.assertTrue(wait(lambda: len(seen) >= 4))
+        self.assertEqual(now.covers.get(seen[1]["cover"])[0], "image/png")
+        self.assertEqual(seen[1]["title"], "A")
+        self.assertNotIn("cover", seen[3], "a track does not keep the cover of the one before")
 
     def test_unsupported(self):
         now = NowPlaying(platform="linux", which=lambda n: None)

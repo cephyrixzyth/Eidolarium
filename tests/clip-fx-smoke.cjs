@@ -30,8 +30,8 @@ async function test() {
       paint('#f00', 0, 0, 50, 50);
       paint('#0f0', 50, 0, 50, 50);
       paint('#00f', 0, 40, 100, 10);
-      const ready = Promise.withResolvers();
-      const engine = createClipFx({ onImage: ready.resolve });
+      let ready = Promise.withResolvers();
+      const engine = createClipFx({ onImage: () => ready.resolve() });
       const out = new OffscreenCanvas(100, 50).getContext('2d', { willReadFrequently: true });
       const draw = (options, points, frames = 1) => {
         let target;
@@ -48,6 +48,8 @@ async function test() {
       const at = [[10, 10], [90, 10], [50, 45]];
       const r = { plain: draw({}, at) };
       for (const type of Object.keys(CLIP_FX)) draw({ fx: [{ type }] }, at, 2);
+      for (const [type, { params }] of Object.entries(CLIP_FX))
+        for (const [key, { choices }] of Object.entries(params)) for (const [id] of choices || []) draw({ fx: [{ type, [key]: id }] }, at);
       const one = (fx, points = at) => draw({ fx: [fx] }, points);
       r.mirror = one({ type: 'mirror' });
       r.flip = one({ type: 'mirror', flip: true });
@@ -82,6 +84,20 @@ async function test() {
         ['shake', { amount: 0 }],
         ['dirblur', { amount: 0 }],
         ['zoomblur', { amount: 0 }],
+        ['twirl', { amount: 0 }],
+        ['bulge', { amount: 0 }],
+        ['fisheye', { amount: 0 }],
+        ['ripple', { amount: 0 }],
+        ['tiles', { across: 1, down: 1 }],
+        ['shuffle', { amount: 0 }],
+        ['lineshift', { some: 0 }],
+        ['sharpen', { amount: 0 }],
+        ['thicken', { amount: 0 }],
+        ['glow', { amount: 0 }],
+        ['vibrance', { vibrance: 0 }],
+        ['stretch', { at: 1 }],
+        ['pixelsort', { low: 1, high: 1 }],
+        ['lut', {}],
       ].map(([type, more]) => [type, one({ type, ...more })]);
       r.polar = one({ type: 'polar' }, [[2, 2], [28, 25], [72, 25], [50, 25]]);
       // Nothing moves, so nothing shows; then the left half changes.
@@ -107,7 +123,40 @@ async function test() {
       r.before = draw({ fx: [{ type: 'slide', x: 0.5 }, { type: 'transform', scaleX: 0.5, scaleY: 0.5 }] }, [[30, 20], [70, 20]]);
       r.after = draw({ fx: [{ type: 'transform', scaleX: 0.5, scaleY: 0.5 }, { type: 'slide', x: 0.5 }] }, [[10, 20], [50, 20]]);
       r.layer = draw({ layerFx: [{ type: 'mirror' }] }, at);
+      // Left to right, every line sorted from bright to dark; the brightest part is not touched.
+      // A line may hold the end of one stretch and the start of the next.
+      ['#888', '#444', '#666', '#fff'].forEach((c, i) => paint(c, i * 25, 0, 25, 50));
+      const sorted = (more) => {
+        draw({ fx: [{ type: 'pixelsort', way: 'across', length: 8, low: 0.1, high: 0.9, ...more }] }, at);
+        return Array.from({ length: 50 }, (_, y) => [...out.getImageData(0, y, 100, 1).data].filter((v, i) => i % 4 === 0));
+      };
+      r.sorted = sorted({});
+      r.sortedBack = sorted({ reverse: true });
+      // Something moves over a plain ground: datamosh pushes the old picture, still at first.
+      const mosh = { key: 11, dt: 0.05, fx: [{ type: 'datamosh', hold: 1, clean: 0 }] };
+      paint('#f00', 0, 0, 100, 50);
+      r.moshStart = draw(mosh, at);
+      paint('#00f', 0, 0, 100, 50);
+      r.mosh = draw(mosh, at);
+      r.moshClean = draw({ ...mosh, fx: [{ ...mosh.fx[0], clean: 0.5 }] }, at, 12);
+      // A colour table that turns red into blue, as the picture the effect reads.
+      const { readCube } = await import('./clip-fx-more.js');
+      const table = document.createElement('canvas');
+      table.width = 1024;
+      table.height = 32;
+      const corners = [0, 1].flatMap((b) => [0, 1].flatMap((g) => [0, 1].map((red) => [b, g, red].join(' '))));
+      table.getContext('2d').putImageData(new ImageData(readCube('LUT_3D_SIZE 2\n' + corners.join('\n')), 1024, 32), 0, 0);
+      const lut = [{ type: 'lut', image: table.toDataURL('image/png') }];
+      paint('#f00', 0, 0, 100, 50);
+      draw({ fx: lut }, at);
+      await ready.promise;
+      ready = Promise.withResolvers();
+      r.lut = draw({ fx: lut }, at);
+      paint('#fff', 0, 0, 100, 50);
       // Trails keep what was there; frame blend starts from the first frame, not from black.
+      paint('#f00', 0, 0, 50, 50);
+      paint('#0f0', 50, 0, 50, 50);
+      paint('#00f', 0, 40, 100, 10);
       draw({ fx: [{ type: 'trails', feedback: 0.99 }] }, at);
       paint('#000', 0, 0, 100, 50);
       r.trails = draw({ fx: [{ type: 'trails', feedback: 0.99 }] }, at);
@@ -164,6 +213,18 @@ async function test() {
     assert.deepEqual(seen.before, [green, red]);
     assert.deepEqual(seen.after, [green, clear]);
     assert.deepEqual(seen.layer, seen.mirror);
+    for (const [name, way] of [['sorted', -1], ['sortedBack', 1]]) {
+      const falls = seen[name].map((row) => row.slice(1, 75).filter((v, i) => (v - row[i]) * way < 0).length);
+      assert.ok(falls.every((n) => n <= 1) && falls.filter((n) => !n).length > 15, name + ': ' + falls);
+      for (const row of seen[name]) {
+        assert.ok(row.slice(75).every((v) => v === 255), 'the part above the limit stays');
+        assert.equal(row.filter((v) => v === 0x44).length, 25, 'no pixel is lost');
+      }
+    }
+    assert.deepEqual(seen.moshStart, [red, red, red]);
+    assert.deepEqual(seen.mosh, [red, red, red], 'with nothing let in, the old picture stays');
+    assert.deepEqual(seen.moshClean, [blue, blue, blue]);
+    assert.deepEqual(seen.lut, [blue, blue, blue]);
     assert.deepEqual(seen.trails, [red, green, blue]);
     assert.deepEqual(seen.blendStart, ['5555', '5555', '5555']);
     assert.deepEqual(seen.mask, ['5555', clear]);
@@ -219,6 +280,14 @@ async function test() {
     assert.equal(await panel.locator('#layer-fx-1-blue').isChecked(), false);
     await panel.locator('button[aria-label="Remove Slide 1"]').click();
     assert.equal(await panel.locator('#clip-fx .clip-fx-row').count(), 1);
+    // A colour table from a file that turns dark into bright, then an effect with a choice.
+    await panel.locator('#clip-1-1').click();
+    await panel.locator('#clip-fx-add').selectOption('lut');
+    await panel.locator('#clip-fx-2-image').setInputFiles({ name: 'invert.cube', mimeType: 'text/plain', buffer: Buffer.from('LUT_1D_SIZE 2\n1 1 1\n0 0 0\n') });
+    await program('r > 220 && g > 220 && b < 40');
+    await panel.locator('#clip-fx-add').selectOption('crush');
+    await panel.locator('#clip-fx-3-palette').selectOption('gameboy');
+    await program('r > 130 && r < 180 && g > 160 && g < 210');
     assert.deepEqual(errors, []);
     console.log('clip-fx-smoke: ok');
   } finally {

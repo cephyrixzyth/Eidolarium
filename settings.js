@@ -65,11 +65,14 @@ export const ACTIONS = [
   ['textNext', 'Show next text or lyric line', 'KeyN'],
   ['textPrev', 'Show previous text line', 'Shift+KeyN'],
   ['textClear', 'Hide text overlay', 'KeyH'],
+  ['logoHit', 'Throw the logo on for a moment', 'Shift+KeyO'],
   ['fxReset', 'Turn master effects off', 'Shift+KeyX'],
   ['hud', 'Show or hide performance HUD', 'Shift+KeyH'],
   ['laserStop', 'Stop the laser', 'Shift+KeyL'],
   ['still', 'Save program image', 'KeyS'],
   ['record', 'Start or stop recording', 'Shift+KeyR'],
+  ['replay', 'Save the last seconds as a video', 'Shift+KeyS'],
+  ['replayClip', 'Put the last seconds in a clip slot', 'Shift+KeyG'],
   ['settings', 'Open settings', 'Shift+Comma'],
   ['help', 'Show keyboard shortcuts', 'Shift+Slash'],
 ];
@@ -90,10 +93,10 @@ const BODY_TARGETS = [
   ['strobe.rate', 'Strobe rate'],
 ];
 // Gestures cannot open windows, go fullscreen or enter Learn (they need a click).
-const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'still']);
+const BODY_BLOCKED = new Set(['present', 'openOutput', 'pip', 'learn', 'settings', 'help', 'record', 'replay', 'still']);
 
 // Sections hidden in the Simple view (Settings › Interface › View).
-export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
+export const ADVANCED_SECTIONS = ['hdr', 'alerts', 'fx', 'text', 'analysis', 'strobe', 'failover', 'revisions', 'defaults', 'capture', 'gamepad', 'connections', 'guests', 'obs', 'timecode', 'video', 'stream', 'studios', 'body', 'lights'];
 export const SECTIONS = [
   {
     id: 'present',
@@ -230,8 +233,8 @@ export const SECTIONS = [
       { key: 'fx.scopeWidth', label: 'Oscilloscope line', type: 'range', min: 1, max: 12, step: 0.5, default: 2, unit: 'px' },
       { key: 'fx.scopeColor', label: 'Oscilloscope colour', type: 'color', default: '#ffffff' },
       { key: 'fx.theme', label: 'Colour theme', type: 'select', default: 'off',
-        options: [['off', 'Off'], ['ember', 'Ember'], ['ice', 'Ice'], ['acid', 'Acid'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['ultraviolet', 'Ultraviolet'], ['teal', 'Teal']],
-        help: 'Recolours the program from shadows to highlights, so every scene shares one palette.' },
+        options: [['off', 'Off'], ['ember', 'Ember'], ['ice', 'Ice'], ['acid', 'Acid'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['ultraviolet', 'Ultraviolet'], ['teal', 'Teal'], ['cover', 'Cover art of the track']],
+        help: 'Recolours the program from shadows to highlights, so every scene shares one palette. Cover art takes its colours from the cover of the track in Now playing, and does nothing without one.' },
       { key: 'fx.themeMix', label: 'Colour theme amount', type: 'range', min: 0, max: 1, step: 0.01, default: 1, unit: '%' },
       { key: 'fx.dome', label: 'Fulldome output', type: 'select', default: 'off',
         options: [['off', 'Off'], ['wrap', 'Wrap round the dome'], ['front', 'Front screen']],
@@ -316,6 +319,8 @@ export const SECTIONS = [
       { key: 'tempo.djPlayer', label: 'Follow player', type: 'select', default: '0',
         options: [['0', 'The tempo master, or whichever player is playing'], ['1', 'Player 1'], ['2', 'Player 2'], ['3', 'Player 3'], ['4', 'Player 4'], ['5', 'Player 5'], ['6', 'Player 6']],
         help: 'For Pro DJ Link and StagelinQ, where decks count through all players. Automatic follows the deck marked tempo master when the players report it to this computer, otherwise the deck that started first. With several decks playing, choosing the deck is the surest.' },
+      { key: 'tempo.djTitles', label: 'Ask Pioneer players for track titles', type: 'bool', default: false,
+        help: 'For Pro DJ Link. The title, artist and album of the followed deck go to Now playing, where a track can start its own cue. For this the studio joins the players as one more device and takes a free number from 1 to 4, so it works with up to three players. Denon players send titles without this.' },
       { key: 'tempo.linkLead', label: 'Send my tempo changes to Link', type: 'bool', default: true,
         help: 'Tapping or typing a tempo changes it for every app in the Link session.' },
       { key: 'tempo.detect', label: 'Follow the audio tempo automatically', type: 'bool', default: false,
@@ -340,6 +345,8 @@ export const SECTIONS = [
       { key: 'tempo.pool', label: 'Autopilot and random choose from', type: 'select', default: 'all',
         options: [['all', 'Every scene not marked "never auto-pick"'], ['rated', 'Scenes rated 3 stars or more'], ['top', '5-star scenes'], ['playlist', 'The playlist chosen on the Live stage']],
         help: 'Mark scenes with the stars, labels and playlist buttons under the program monitor.' },
+      { key: 'tempo.matchEnergy', label: 'Autopilot matches the energy of the music', type: 'bool', default: false,
+        help: 'Calm looks while the music is quiet, busy ones when it is loud, judged against the last few minutes. Works for the next and the random scene.' },
       { key: 'tempo.fade', label: 'Autopilot crossfade', type: 'select', default: 'show',
         options: [['show', 'Show crossfade'], ['0', 'Cut'], ['beat', 'One beat'], ['bar', 'One bar']] },
       { key: 'tempo.land', label: 'Autopilot crossfades finish on the beat', type: 'bool', default: false,
@@ -510,6 +517,11 @@ export const SECTIONS = [
         options: [['24', '24 fps'], ['25', '25 fps'], ['30', '30 fps'], ['50', '50 fps'], ['60', '60 fps']] },
       { key: 'capture.recordBitrate', label: 'Recording quality', type: 'select', default: '0',
         options: [['0', 'Browser default'], ['4', '4 Mbit/s'], ['8', '8 Mbit/s'], ['16', '16 Mbit/s'], ['32', '32 Mbit/s'], ['64', '64 Mbit/s']] },
+      { key: 'capture.replaySeconds', label: 'Always keep the last', type: 'select', default: '0',
+        options: [['0', 'Off'], ['10', '10 seconds'], ['30', '30 seconds'], ['60', '1 minute'], ['120', '2 minutes'], ['300', '5 minutes']],
+        help: 'Lets you save what was just on screen although you were not recording. Uses the recording size, rate and quality above, and some computing power all the time.' },
+      { key: 'capture.replaySound', label: 'Keep the sound too', type: 'bool', default: true,
+        help: 'The selected audio input, for the seconds that are always kept.' },
     ],
   },
   {
@@ -608,6 +620,26 @@ export const SECTIONS = [
       { key: 'control.priority', label: 'When two sources move the same control', type: 'select', default: 'off', options: PRIORITY_OPTIONS,
         help: 'The source earlier in the list keeps a control while it is moving it. A lower one takes over once the control has been still for the hold time. Your own hands on the studio always win. Audio and LFO modulation are not sources.' },
       { key: 'control.hold', label: 'Hold a control for', type: 'number', unit: 's', min: 0.2, max: 30, step: 0.1, default: 2 },
+    ],
+  },
+  {
+    id: 'guests',
+    title: 'Guest page',
+    description: 'A page for the audience. It has its own address and cannot run the show, so you can put it on the screen as a QR code. Votes and what guests send appear in Audience on the Live stage; nothing is shown before you let it through.',
+    items: [
+      { key: 'guests.enabled', label: 'Guest page', type: 'bool', default: false,
+        help: 'Opens the page for every device on this network. Guests must be on the same network as this computer.' },
+      { key: 'guests.title', label: 'Heading', type: 'text', default: '', max: 80, placeholder: 'Join in' },
+      { key: 'guests.photos', label: 'Guests may send photos', type: 'bool', default: true },
+      { key: 'guests.messages', label: 'Guests may send messages', type: 'bool', default: true },
+      { key: 'guests.songs', label: 'Guests may ask for songs', type: 'bool', default: false },
+      { key: 'guests.cheer', label: 'Guests may cheer', type: 'bool', default: false,
+        help: 'A big button. Add Cheering of the audience in Live data to let it move the picture.' },
+      { key: 'guests.lights', label: 'Guests may use their phone as a light', type: 'bool', default: false,
+        help: 'Their screens then light up together, in the colours and the look chosen in Audience on the Live stage.' },
+      { key: 'guests.perAddress', label: 'Votes from one network address', type: 'number', min: 0, max: 10000, step: 1, default: 10,
+        help: 'Stops one computer from voting many times. Use 0 for no limit when all phones reach you through one router or proxy.' },
+      { key: 'guests.port', label: 'Port', type: 'number', min: 1024, max: 65535, step: 1, default: 4866 },
     ],
   },
   {
@@ -762,10 +794,10 @@ export const SECTIONS = [
       { key: 'dmx.releaseOnStop', label: 'Black out the lights when sending stops', type: 'bool', default: true,
         help: 'DMX lights keep their last colours when frames stop arriving. With this on, switching off Send to lights or closing the studio sends one all-dark frame first. Turn it off to let the lights hold their last look.' },
       { key: 'dmx.protocol', label: 'Protocol', type: 'select', default: 'artnet',
-        options: [['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)'], ['ddp', 'DDP (WLED, xLights, ESPixelStick)'], ['openrgb', 'OpenRGB (lights in and on this PC)'], ['hue', 'Philips Hue bulbs'], ['hue-area', 'Philips Hue entertainment area (fast)']],
-        help: 'DDP sends pixels straight to a WLED or other DDP controller: set Send to address to its IP. Each universe is 170 LEDs, so universe 0 is LEDs 1-170, universe 1 is LEDs 171-340 and so on. OpenRGB and Hue count the same way: the first pixel is the first LED or bulb.' },
+        options: [['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)'], ['ddp', 'DDP (WLED, xLights, ESPixelStick)'], ['openrgb', 'OpenRGB (lights in and on this PC)'], ['hue', 'Philips Hue bulbs'], ['hue-area', 'Philips Hue entertainment area (fast)'], ['nanoleaf', 'Nanoleaf panels'], ['lifx', 'LIFX lights'], ['govee', 'Govee lights']],
+        help: 'DDP sends pixels straight to a WLED or other DDP controller: set Send to address to its IP. Each universe is 170 LEDs, so universe 0 is LEDs 1-170, universe 1 is LEDs 171-340 and so on. OpenRGB, Hue, Nanoleaf, LIFX and Govee count the same way: the first pixel is the first LED, bulb or panel.' },
       { key: 'dmx.host', label: 'Send to address', type: 'text', default: '', max: 120, pattern: HOST,
-        placeholder: 'Blank: broadcast (Art-Net), multicast (sACN) or this PC (OpenRGB); DDP and Hue need an address', invalid: 'Enter an IP address or host name.' },
+        placeholder: 'Blank: broadcast (Art-Net), multicast (sACN) or this PC (OpenRGB); DDP and Hue need an address. LIFX, Govee and paired Nanoleaf: blank for all of them', invalid: 'Enter an IP address or host name.' },
       { key: 'dmx.adapter', label: 'Network adapter', type: 'text', default: '', max: 15, pattern: /^$|^\d{1,3}(\.\d{1,3}){3}$/,
         placeholder: 'Blank: let the computer choose', invalid: 'Enter one of this computer\'s IP addresses.',
         help: 'With Wi-Fi and a wired lighting network at once, type the address this computer has on the lighting network (the Light fixtures panel lists them). Art-Net broadcasts and sACN multicast then go out on that network only.' },
@@ -787,6 +819,9 @@ export const SECTIONS = [
         help: 'As ordinary bulbs, the bridge passes on about ten colours a second for all of them together. An entertainment area, made in the Hue app, follows without that limit, with up to 20 lights.' },
       { key: 'dmx.hueClientKey', label: 'Hue entertainment key', type: 'hidden', default: '', max: 32 },
       { key: 'dmx.hueArea', label: 'Hue entertainment area', type: 'hidden', default: '', max: 36 },
+      { key: 'dmx.nanoleafKeys', label: 'Nanoleaf keys', type: 'hidden', default: '', max: 8000 },
+      { key: 'dmx.goveeParts', label: 'Pieces in each Govee lamp', type: 'number', min: 1, max: 84, step: 1, default: 1,
+        help: 'At 1 every Govee lamp shows one colour. For strips and light bars with several segments, set how many colours each one should show. Lamps without segments stay on their last colour then, so put this back to 1 for them.' },
       { key: 'dmx.wledSound', label: 'Send the music to WLED', type: 'bool', default: false,
         help: 'WLED controllers with the audio reactive module set to receive (Sync, port 11988) follow the sound heard here. Works with every protocol, and while Send to lights is off.' },
     ],
@@ -830,6 +865,20 @@ export const SECTIONS = [
       { key: 'updates.mode', label: 'New versions', type: 'select', default: 'tell',
         options: [['tell', 'Tell me'], ['auto', 'Download, and use it at the next start'], ['off', 'Do not look']],
         help: 'Looks at the project’s releases on GitHub about once a day. Nothing about you or your show is sent. EIDOLARIUM_UPDATES=off turns it off for everyone on this computer.' },
+    ],
+  },
+  {
+    id: 'obs',
+    title: 'OBS Studio',
+    description: 'Lets cues switch scenes and start recordings and streams in OBS, and OBS scenes take cues. In OBS turn on Tools › WebSocket Server Settings › Enable WebSocket server. A cue sends “obs scene Main” or “obs record start”.',
+    items: [
+      { key: 'obs.host', label: 'Address of OBS', type: 'text', default: '', max: 120, pattern: /^([A-Za-z0-9.-]+)?$/, placeholder: 'Blank for off, 127.0.0.1 for this computer', invalid: 'Enter an IP address or host name.' },
+      { key: 'obs.port', label: 'Port', type: 'number', default: 4455, min: 1, max: 65535, step: 1 },
+      { key: 'obs.password', label: 'Password', type: 'text', default: '', max: 200, placeholder: 'From Show Connect Info in OBS',
+        help: 'Kept in this browser as plain text, and included when you export settings.' },
+      { key: 'obs.follow', label: 'When OBS changes scene', type: 'select', default: 'off',
+        options: [['off', 'Do nothing'], ['cue', 'Take the cue with the same name']],
+        help: 'An OBS scene called “Cue 3” takes the third cue. Scenes that a cue here asked for do not count.' },
     ],
   },
   {

@@ -4,6 +4,7 @@
 // A track is { title, artist, album }. It can come from this computer's media
 // player (through the launcher), an app's window title, the tags of the local
 // audio file, OSC or REST, or be typed in.
+import { id3Frames } from './cover-art.js';
 
 export const TRACK_SOURCES = [
   ['off', 'Only what is typed or sent'],
@@ -13,11 +14,13 @@ export const TRACK_SOURCES = [
 export const TRACK_ACTIONS = [
   ['none', 'Do nothing'],
   ['go', 'Next cue (Go)'],
+  ['look', 'New look, chosen like autopilot'],
   ['match-cue', 'Cue named after the track'],
 ];
 export const RULE_ACTIONS = [
   ['cue', 'Take cue'],
   ['go', 'Next cue (Go)'],
+  ['look', 'New look, chosen like autopilot'],
   ['clip', 'Launch a clip'],
   ['stop-clips', 'Stop all clips'],
   ['none', 'Do nothing'],
@@ -169,7 +172,7 @@ export function trackAction(show, track, cueNames) {
     if (rule.action === 'none') return null;
     return { action: rule.action, cue: rule.action === 'cue' ? ruleCue(rule, cueNames) : null, layer: rule.layer, slot: rule.slot, rule };
   }
-  if (show.action === 'go') return { action: 'go' };
+  if (show.action === 'go' || show.action === 'look') return { action: show.action };
   if (show.action === 'match-cue') {
     const cue = cueForTrack(cueNames, track);
     return cue < 0 ? null : { action: 'cue', cue };
@@ -246,32 +249,17 @@ export function readTags(bytes) {
     }
     return cleanTrack(out);
   }
-  if (ascii(0, 3) !== 'ID3' || bytes.length < 10) return cleanTrack(out);
-  const major = bytes[3];
-  const syncsafe = (at) => (bytes[at] << 21) | (bytes[at + 1] << 14) | (bytes[at + 2] << 7) | bytes[at + 3];
-  const end = Math.min(bytes.length, 10 + syncsafe(6));
-  const old = major === 2;
-  const names = old ? { TT2: 'title', TP1: 'artist', TAL: 'album' } : { TIT2: 'title', TPE1: 'artist', TALB: 'album' };
-  let at = 10;
-  if (!old && bytes[5] & 64) at += major === 4 ? syncsafe(10) : view.getUint32(10) + 4;
-  const head = old ? 6 : 10;
-  while (at + head < end && bytes[at]) {
-    const id = ascii(at, old ? 3 : 4);
-    const size = old ? (bytes[at + 3] << 16) | (bytes[at + 4] << 8) | bytes[at + 5] : major === 4 ? syncsafe(at + 4) : view.getUint32(at + 4);
-    const from = at + head;
-    if (size < 1 || from + size > end) break;
-    if (names[id]) {
-      const encoding = ['windows-1252', 'utf-16', 'utf-16be', 'utf-8'][bytes[from]] || 'utf-8';
-      let data = bytes.subarray(from + 1, from + size);
-      let label = encoding;
-      if (encoding === 'utf-16') {
-        // The byte order mark says which way round it is.
-        if (data[0] === 0xfe && data[1] === 0xff) label = 'utf-16be';
-        if (data[0] >= 0xfe) data = data.subarray(2);
-      }
-      out[names[id]] = new TextDecoder(label).decode(data).split('\0')[0];
+  const names = { TT2: 'title', TP1: 'artist', TAL: 'album', TIT2: 'title', TPE1: 'artist', TALB: 'album' };
+  for (const frame of id3Frames(bytes)) {
+    if (!names[frame.id]) continue;
+    let data = frame.bytes.subarray(1),
+      label = ['windows-1252', 'utf-16', 'utf-16be', 'utf-8'][frame.bytes[0]] || 'utf-8';
+    if (label === 'utf-16') {
+      // The byte order mark says which way round it is.
+      if (data[0] === 0xfe && data[1] === 0xff) label = 'utf-16be';
+      if (data[0] >= 0xfe) data = data.subarray(2);
     }
-    at = from + size;
+    out[names[frame.id]] = new TextDecoder(label).decode(data).split('\0')[0];
   }
   return cleanTrack(out);
 }

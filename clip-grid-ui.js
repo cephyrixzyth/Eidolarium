@@ -7,6 +7,7 @@ import { SAMPLE_LENGTHS, firstEmptySlot } from './live-sampler.js';
 import { mountLoopMaker } from './loop-maker-ui.js';
 import { mountSpatialMix } from './spatial-mix.js';
 import { fxList } from './clip-fx-ui.js';
+import { kitPanel } from './video-kit.js';
 import { labelTarget, applyLabelColor, openLabelMenu } from './labels.js';
 import {
   CLIP_BLENDS,
@@ -41,7 +42,7 @@ const el = (tag, cls, text) => {
 // host: where the panel goes. getGrid() returns the show's grid; change(grid)
 // saves an edited copy. store(file) keeps a video and resolves to its asset;
 // poster(asset) resolves to a small image URL or ''.
-export function mountClipGrid({ host, player, getGrid, change, store, poster, onStored = null, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null, loopSeconds = null, onChoose = null }) {
+export function mountClipGrid({ host, player, getGrid, change, store, poster, onStored = null, notify, loop = null, newOptions = null, flashScans = null, scanClip = null, clipboard = null, sample = null, findOnline = null, loopSeconds = null, onChoose = null, bpm = () => 120, blobOf = null }) {
   let chosen = 1;
   const panel = el('section', 'panel clip-panel');
   panel.id = 'clip-panel';
@@ -599,7 +600,9 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     return n;
   };
   const clock = (t) => (Number.isFinite(t) ? Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0') : '–');
-  let timeText = null;
+  let timeText = null,
+    kitOpen = false,
+    paintPads = () => {};
   function inspectorHead(text) {
     const head = el('div', 'clip-inspector-head');
     timeText = el('span', 'clip-time');
@@ -672,6 +675,12 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     showInspector(inspectorHead(group.name), fields, effects, marks);
   }
   function renderInspector(grid, now) {
+    // The settings are drawn anew when a clip starts; the pad being played keeps the keys.
+    const held = inspector.contains(inspector.ownerDocument.activeElement) ? inspector.ownerDocument.activeElement.id : '';
+    drawInspector(grid, now);
+    if (held.startsWith('clip-pad-')) inspector.querySelector('#' + held)?.focus({ preventScroll: true });
+  }
+  function drawInspector(grid, now) {
     if (selected?.[0] === 'layer' && grid.layers[selected[1]]) return layerSettings(grid, selected[1]);
     const group = selected?.[0] === 'group' && grid.groups?.find((g) => g.id === selected[1]);
     if (group) return groupSettings(group);
@@ -759,7 +768,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     Object.assign(column, { type: 'checkbox', id: 'clip-opt-column', checked: o.column });
     column.onchange = () => set({ column: column.checked });
     const reset = el('button', 'text-button', 'Reset clip settings');
-    reset.onclick = () => set({ ...cleanClipOptions({}), fx: [] });
+    reset.onclick = () => set({ ...cleanClipOptions({}), fx: [], kit: null });
     const grid2 = el('div', 'clip-inspector-grid');
     grid2.append(
       field('Trigger', trig),
@@ -814,16 +823,35 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
       marks.append(copy, paste, pasteLayer);
     }
     const clipFx = fxList({ id: 'clip-fx', title: 'Effects on this clip', list: o.fx, notify, onChange: (fx) => set({ fx }) });
-    showInspector(head, grid2, clipFx, layerEffects(grid, layer), marks);
+    const pieces = kitPanel({
+      kit: o.kit || null,
+      start: o.in,
+      end: o.out || asset.duration || now[layer]?.duration || 10,
+      bpm,
+      open: kitOpen,
+      onToggle: (open) => (kitOpen = open),
+      blob: () => blobOf(asset),
+      hit: (i, loud) => player.hit(getGrid(), layer, slot, i, loud),
+      release: (i) => player.letGoOf(layer, slot, i),
+      now() {
+        const p = player.state()[layer];
+        return p?.slot === slot && !p.waiting ? p.time : null;
+      },
+      change: (kit) => set({ kit }),
+      notify,
+    });
+    paintPads = pieces.paint;
+    showInspector(head, grid2, pieces.box, clipFx, layerEffects(grid, layer), marks);
     tick();
   }
   function tick() {
     if (!timeText || typeof selected?.[0] !== 'number') return;
     const p = player.state()[selected[0]];
+    paintPads(p && p.slot === selected[1] ? p.piece : null);
     timeText.textContent =
       p && p.slot === selected[1] ? (p.waiting ? 'Waiting to start' : clock(p.time) + ' / ' + clock(p.duration)) : 'Not playing';
   }
-  setInterval(tick, 250);
+  setInterval(tick, 100);
 
   launch.onchange = () => edit((g) => (g.launch = launch.value));
   stopAll.onclick = () => player.stopAll();
