@@ -114,6 +114,16 @@ Start Eidolarium with the launcher and choose a network source under **Stage →
 
 The launcher receives one NDI audio source at a time, independently of any NDI video source. This uses NDI Tools just like NDI video input. The web-only Docker image has no launcher bridge.
 
+## Hearing tracks from Ableton Live over Link
+
+Ableton Live 12.4 and later, and other apps with Link Audio, can share tracks as sound over the network. No virtual cable is needed, and it works from another computer.
+
+1. In Live, switch on Link and its audio sharing, and choose which tracks to share.
+2. Start Eidolarium with the launcher and open **Stage → Audio input**. The shared tracks turn up under **Link audio** within a second or two. Close the menu and open it again if it was quicker than that.
+3. Choose one. The visuals, the beat analysis and recordings with sound then use only that track, so the drums can drive the picture while the audience hears the whole mix.
+
+The menu and a chosen track make Eidolarium join the Link session, so other apps count one more peer. It never changes the tempo, and it leaves again soon after the last use. When the set stops, the input stays on in silence and carries on with the next note. Sound arrives as 16-bit stereo or mono. This was tested against Ableton's published Link library, not against Live itself. In Docker it needs the bridge and the host's network.
+
 ## Capturing tab and computer audio
 
 For a single Chrome tab, open **Stage → Audio input → Tab or system audio**, choose the tab, and enable the audio checkbox in the share picker. Browser controls can stop the share. Firefox may return a picture without an audio track.

@@ -53,6 +53,8 @@ export function routeCommand(cmd, api) {
       return api.takeCue(cmd.index) ? '' : 'There is no cue ' + (cmd.index + 1) + '.';
     case 'song':
       return api.takeSong?.(cmd.index) ? '' : 'There is no song ' + (cmd.index + 1) + '.';
+    case 'liveScene':
+      return api.liveScene && Number.isInteger(cmd.index) ? api.liveScene(cmd.index, cmd.name) : 'Unknown command.';
     case 'stage':
       if (!api.stageMessage) return 'Unknown command.';
       api.stageMessage(cmd.text);

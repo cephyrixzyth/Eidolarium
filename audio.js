@@ -254,20 +254,23 @@ export function createInput(player, onEnded) {
     try {
       await init();
       if (token !== request) return false;
-      const label = kind === 'ndi' ? 'NDI source ' + name : 'the Windows default output';
-      const path = kind === 'ndi' ? '/api/audio-in/frame?source=' + encodeURIComponent(name) : '/api/desktop-audio/frame?source=default';
+      const [label, path, said] = {
+        ndi: ['NDI source ' + name, '/api/audio-in/frame?source=' + encodeURIComponent(name), 'NDI audio stopped.'],
+        link: ['the Link channel ' + name, '/api/link-audio/frame?source=' + encodeURIComponent(name), 'Link audio stopped.'],
+        desktop: ['the Windows default output', '/api/desktop-audio/frame?source=default', 'Computer audio stopped.'],
+      }[kind];
       const node = await openBridgeAudio(context, path, label, controller, () => {
         if (activeNdi !== controller) return;
         disconnect();
         mode = 'off';
-        onEnded(kind === 'ndi' ? 'NDI audio stopped.' : 'Computer audio stopped.');
+        onEnded(said);
       });
       if (token !== request) return false;
       disconnect();
       source = node;
       source.connect(analyser);
-      // Computer audio already plays on this computer; NDI audio does not.
-      if (monitor && kind === 'ndi') source.connect(monitor);
+      // Computer audio already plays on this computer; audio from the network may not.
+      if (monitor && kind !== 'desktop') source.connect(monitor);
       activeNdi = controller;
       ndiName = name;
       mode = kind;
@@ -355,7 +358,7 @@ export function createInput(player, onEnded) {
     return sum / ((end - start) * 255);
   }
   function sample(t) {
-    const live = ['mic', 'track', 'url', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode);
+    const live = ['mic', 'track', 'url', 'system', 'ndi', 'link', 'desktop', 'audiotheca'].includes(mode);
     signal.sampleRate = live ? context.sampleRate : 44100;
     const fresh = t !== lastSampleT;
     lastSampleT = t;
@@ -431,6 +434,7 @@ export function createInput(player, onEnded) {
     releaseShared,
     prepareAudiotheca,
     useNdi(name) { return useBridgeInput('ndi', name); },
+    useLink(name) { return useBridgeInput('link', name); },
     useDesktop() { return useBridgeInput('desktop'); },
     useTrack,
     useUrl,
@@ -514,7 +518,7 @@ export function createInput(player, onEnded) {
       });
     },
     async recordPcm(onChunk) {
-      if (!['mic', 'track', 'url', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
+      if (!['mic', 'track', 'url', 'system', 'ndi', 'link', 'desktop', 'audiotheca'].includes(mode) || !analyser)
         throw new Error('Select a live audio input or local audio file to record its sound.');
       if (!context.audioWorklet || typeof AudioWorkletNode === 'undefined') return null;
       recordModule ||= context.audioWorklet.addModule(new URL('./record-worklet.js', import.meta.url));
@@ -543,7 +547,7 @@ export function createInput(player, onEnded) {
       };
     },
     recordTrack() {
-      if (!['mic', 'track', 'url', 'system', 'ndi', 'desktop', 'audiotheca'].includes(mode) || !analyser)
+      if (!['mic', 'track', 'url', 'system', 'ndi', 'link', 'desktop', 'audiotheca'].includes(mode) || !analyser)
         throw new Error('Select a live audio input or local audio file to record its sound.');
       const destination = context.createMediaStreamDestination();
       analyser.connect(destination);

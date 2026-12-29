@@ -6755,6 +6755,36 @@
    "help": "IP addresses separated by commas; 192.168.1.0/24 is a whole network. This computer is always allowed. Blank takes OSC from anybody on the network."
   },
   {
+   "key": "bridge.liveScenes",
+   "section": "Remote control and OSC",
+   "label": "A scene that starts in Ableton Live takes",
+   "type": "select",
+   "options": [
+    [
+     "both",
+     "The cue with the same name, or else the same number"
+    ],
+    [
+     "name",
+     "The cue with the same name"
+    ],
+    [
+     "number",
+     "The cue with the same number"
+    ],
+    [
+     "column",
+     "The clip column with the same number"
+    ],
+    [
+     "off",
+     "Nothing"
+    ]
+   ],
+   "default": "both",
+   "help": "Needs the script from the ableton folder in Live, and Listen for OSC. It happens on the beat on which Live starts the scene."
+  },
+  {
    "key": "bridge.oscOutHost",
    "section": "Remote control and OSC",
    "label": "Send OSC feedback to",

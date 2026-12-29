@@ -46,6 +46,7 @@ from depth_in import DepthInput
 from share_in import share_inputs
 from now_playing import Covers, NowPlaying
 from desktop_audio import DesktopAudio
+from link_audio import LinkAudio
 from desk_input import DeskInput
 from live_data import LiveData
 from timecode_out import TimecodeOut
@@ -147,6 +148,8 @@ def clean_command(cmd):
         return {"type": "cue", "index": cmd["index"]}
     if kind == "song" and isinstance(cmd.get("index"), int) and 0 <= cmd["index"] < 256:
         return {"type": "song", "index": cmd["index"]}
+    if kind == "liveScene" and type(cmd.get("index")) is int and 0 <= cmd["index"] < 10000:
+        return {"type": "liveScene", "index": cmd["index"], "name": str(cmd.get("name") or "")[:200]}
     if kind == "stage" and isinstance(cmd.get("text"), str):
         return {"type": "stage", "text": cmd["text"][:200]}
     if kind == "scene" and isinstance(cmd.get("id"), str) and 0 < len(cmd["id"]) <= 200:
@@ -454,6 +457,9 @@ def osc_to_command(address, args):
         if len(parts) == 1 and num is not None and num >= 1:
             return clean_command({"type": "cue", "index": int(num) - 1})
         return None
+    # A scene that starts in Ableton Live: /eidolarium/live/scene 3 "Chorus".
+    if parts == ["live", "scene"] and isinstance(first, int) and first >= 1:
+        return clean_command({"type": "liveScene", "index": first - 1, "name": args[1] if len(args) > 1 and isinstance(args[1], str) else ""})
     # Songs in the cue list: /eidolarium/song/2, /eidolarium/song/next and /prev.
     if len(parts) == 2 and parts[0] == "song" and pressed:
         if parts[1].isdigit():
@@ -863,6 +869,7 @@ class Hub:
         self.ai_video = AiVideo()
         self.audio_in = NdiInput(audio=True)
         self.desktop_audio = DesktopAudio()
+        self.link_audio = LinkAudio()
         self.covers = Covers()
         self.now_playing = NowPlaying(covers=self.covers)
 
@@ -1594,6 +1601,7 @@ class Hub:
         self.audio_in.close()
         self.now_playing.close()
         self.desktop_audio.close()
+        self.link_audio.close()
         self.osc["enabled"] = False
         self.restart_osc()
         self.timecode_in["enabled"] = False
@@ -1936,6 +1944,14 @@ class StudioApi:
                 self.send_ndi_input(receiver)
         elif method == "GET" and path == "/api/audio-in/frame":
             self.send_ndi_input(hub.audio_in)
+        elif method == "GET" and path in ("/api/link-audio/sources", "/api/link-audio/frame"):
+            # Asking joins the Link session, so another page can't do it.
+            if legacy.header(self.headers, "Bridge") != "1":
+                send_json(self, {"error": "Link audio requires a studio request."}, 403)
+            elif path.endswith("sources"):
+                send_json(self, hub.link_audio.info())
+            else:
+                self.send_ndi_input(hub.link_audio)
         elif method == "GET" and path == "/api/desktop-audio/frame":
             if legacy.header(self.headers, "Bridge") != "1":
                 send_json(self, {"error": "Desktop audio requires a studio request."}, 403)

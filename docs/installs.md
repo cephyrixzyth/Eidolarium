@@ -126,6 +126,18 @@ The studios are not locked frame to frame: expect a few hundredths of a second b
 
 The device sends to this computer. For another one, open it in Max and change the address in `udpsend 127.0.0.1 9000`. It is built by `tools/build-max-device.py` from standard Max objects. It has not been opened in Live yet, only checked for its file format and its messages.
 
+## Ableton Live scenes start looks
+
+The `ableton/Eidolarium` folder is a small script for Live 11 and 12, any edition, without Max. When you start a scene in Live, the look that belongs to it starts here too, on the beat on which Live starts the scene.
+
+1. Copy the folder `Eidolarium` from `ableton` into `Remote Scripts` in Live's User Library. Make the `Remote Scripts` folder if there is none. Start Live again.
+2. In Live, open *Settings › Link, Tempo & MIDI* and choose **Eidolarium** as a **Control Surface**. Input and output stay on *None*.
+3. In Eidolarium, turn on *Settings › Remote control and OSC › Listen for OSC*.
+
+**A scene that starts in Ableton Live takes** chooses what happens: the cue with the same name, or else the same number, or a column of clips. Names match whatever their capitals, and a tempo in the scene's name is left out. A scene that you click and then replace before it starts does nothing.
+
+Live sends to this computer. For another one, put its address and OSC port in a file named `address.txt` in the script's folder, such as `192.168.1.20 9000`. The script was tested with a stand-in for Live, not in Live yet.
+
 ## Stream Deck (Bitfocus Companion)
 
 The `companion/` folder is a Companion module with actions, button colours and variables for the show, scene, cue and tempo. In Companion's settings, point the **developer modules path** at a folder that holds a copy of it, run `npm install` in that copy, then add an *Eidolarium* connection. [HELP.md](../companion/companion/HELP.md) says what to enter. Without the module, Companion's generic OSC and HTTP connections work too.

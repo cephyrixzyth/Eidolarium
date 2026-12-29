@@ -122,6 +122,7 @@ Turn on **Listen for OSC** and set the port (9000 by default). TouchOSC, Open St
 | `/eidolarium/back` | Previous cue |
 | `/eidolarium/cue/3` or `/eidolarium/cue 3` | Take cue 3 |
 | `/eidolarium/song/2`, `/eidolarium/song/next`, `/eidolarium/song/prev` | Start a song of the cue list |
+| `/eidolarium/live/scene 3 "Chorus"` | Say which scene has started in Ableton Live, by number and name |
 | `/eidolarium/stage "Two minutes"` | Show a message on the stage display (an empty string takes it down) |
 | `/eidolarium/blackout`, `/eidolarium/play`, `/eidolarium/freeze`, `/eidolarium/fade`, `/eidolarium/strobe`, `/eidolarium/autopilot`, `/eidolarium/tap` | The matching button |
 | `/eidolarium/scene/next`, `/eidolarium/scene/prev`, `/eidolarium/scene/random` | Step through the library |
