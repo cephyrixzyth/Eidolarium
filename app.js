@@ -5412,6 +5412,10 @@ function animate(stamp) {
     const workStart = performance.now();
     if (state.playing) takes.tick(stamp);
     const a = signal.sample(time);
+    // The words that are sung now, for faces that sing.
+    const singing = karaoke?.phase === 'sing' && karaoke.now?.voices.length ? karaoke.view() : null,
+      words = singing?.voices?.length ? null : textUi?.sung;
+    a.sung = singing?.voices?.length ? singing.voices.map((voice) => ({ lines: voice.lines, t: singing.time })) : words ? [words] : null;
     lastAudio = a;
     soundSender?.tick(a, stamp);
     controlMoves.tick();

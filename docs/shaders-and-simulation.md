@@ -139,6 +139,17 @@ F -> FF
 
 **Growing** lets it grow once, again and again with another chance each time, anew on loud beats, or as far as the music is loud. Bass strengthens the wind. **How far it has grown** can be animated too.
 
+## A face that sings
+
+Choose **A face that sings** under **Visual engine** to give a wall, a pumpkin or a whole house a mouth that forms the words of the song.
+
+- **The mouth follows** the words when they are known: timed lyrics under *Text and lyrics* that follow the song, a karaoke song, or a line you show by hand. Without words it follows the sound. With **The lines below** it says its own text again and again; that also works in a video export.
+- **It sings** every line, one voice of a duet, or every other line. With two layers, two faces take turns.
+- **Drawn as** a cartoon, a carved pumpkin, a snowman, a skull, a robot, lines, or strings of lights. Switch off the head, eyes, nose or mouth to put each on its own window: one layer for the eyes, one for the mouth.
+- **My own pictures:** with one picture, the part below **Where the jaw is cut** moves down when it sings. With a picture for each mouth, choose them all at once when their names end in the mouth: `rest`, `AI`, `E`, `O`, `U`, `WQ`, `MBP`, `FV`, `L`, `ETC`, and `shut` for a picture with the eyes shut. Missing ones use the nearest.
+
+The mouths are worked out from how a word is written, so names and rare words can be off. English and most languages in Latin, Cyrillic or Greek letters work; for other scripts the mouth opens for every sign.
+
 ## A swarm that forms shapes
 
 Choose **Swarm that forms shapes** to let up to 4,000 lights fly from one shape to the next, like a drone show. Write one shape a line:

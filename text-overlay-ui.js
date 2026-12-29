@@ -12,6 +12,8 @@ import {
   wordsLit,
   writeLrc,
 } from './lyrics.js';
+import { linesFromLrc } from './karaoke.js';
+import { sayLine } from './singing.js';
 import { parseTrackName, trackKey, trackName } from './now-playing.js';
 
 const LINES_KEY = 'eidolarium.text-lines.v1',
@@ -48,6 +50,8 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
     stamps = null,
     // Hide, or a line shown by hand, holds the lyrics until the next line.
     held = -2,
+    sungLines = [],
+    said = null, // the last line shown by hand, for faces that sing
     asked = 0;
   const follow = { clock: 'off', words: false, auto: false };
   try {
@@ -74,6 +78,11 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
   function parse() {
     const text = q('lyrics').value;
     timed = parseLrc(text).lines;
+    try {
+      sungLines = timed.length ? linesFromLrc(text).voices[0].lines : [];
+    } catch {
+      sungLines = [];
+    }
     lines = timed.length
       ? timed.map((l) => l.text)
       : text
@@ -119,6 +128,7 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
     if (stamps) stampLine();
     held = following() ? lineAt(timed, songTime()) : -2;
     fx.setText(lines[index]);
+    said = { lines: [sayLine(lines[index], 0)], at: performance.now() };
     sync();
   }
   function hide() {
@@ -341,6 +351,11 @@ export function mountTextOverlay(host, { fx, notify, getTrack = () => null, audi
     },
     /** Where the song is, in seconds, or null. */
     songTime: () => rawTime(),
+    /** What is sung now, for faces: the lines with their times, and the time. */
+    get sung() {
+      if (following() && sungLines.length && rawTime() !== null) return { lines: sungLines, t: songTime() };
+      return fx.text && said ? { lines: said.lines, t: (performance.now() - said.at) / 1000 } : null;
+    },
     /** Which line is on screen, from 0; -1 when none is. */
     get place() {
       return fx.text && index >= 0 && lines.length ? index : -1;

@@ -20,6 +20,7 @@ export const ENGINES = {
   swarm: { title: 'Swarm that forms shapes', load: () => import('./swarm-lab.js').then((m) => m.swarmLab) },
   sky: { title: 'The real sky', load: () => import('./sky-lab.js').then((m) => m.skyLab) },
   rules: { title: 'Shapes that grow from rules', load: () => import('./rule-lab.js').then((m) => m.ruleLab) },
+  face: { title: 'A face that sings', load: () => import('./face-lab.js').then((m) => m.faceLab) },
   avatar: { title: 'Avatar that copies you', load: () => import('./avatar-lab.js').then((m) => m.avatarLab) },
   shader: { title: 'ISF shader', load: () => import('./shader-lab.js').then((m) => m.shaderLab) },
   patch: { title: 'Patch (blocks and wires)', load: () => import('./patch-lab.js').then((m) => m.patchLab) },
