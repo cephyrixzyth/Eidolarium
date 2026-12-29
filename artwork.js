@@ -14,6 +14,7 @@ export const ENGINES = {
     load: () => import('./reaction-lab.js').then((m) => m.reactionLab),
   },
   kinetics: { title: 'Kinetic systems', load: () => import('./kinetic-lab.js').then((m) => m.kineticLab) },
+  fluid: { title: 'Fluid', load: () => import('./fluid-lab.js').then((m) => m.fluidLab) },
   shader: { title: 'ISF shader', load: () => import('./shader-lab.js').then((m) => m.shaderLab) },
   patch: { title: 'Patch (blocks and wires)', load: () => import('./patch-lab.js').then((m) => m.patchLab) },
   media: { title: 'Media & sprites', load: () => import('./media-lab.js').then((m) => m.mediaLab) },

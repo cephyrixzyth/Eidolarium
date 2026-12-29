@@ -5,6 +5,8 @@
 // Needs Playwright and Chrome or Chromium, but no running studio. It keeps what it
 // measured in EIDOLARIUM_FEEL (default: a file in the temporary folder), so a stopped
 // run goes on where it was, and only new or named collections are drawn again.
+// With named collections and no measurements of the others, it measures four looks of each
+// other collection and places the named ones among them by the digits those already have.
 const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
 const fs = require('node:fs/promises'),
   os = require('node:os'),
@@ -75,7 +77,7 @@ async function measure({ slug, first, part }) {
           canvas = Object.assign(document.createElement('canvas'), { width: 192, height: 108 });
           player = createArtworkPlayer(canvas, descriptor);
         }
-        const settles = model.layers.some((l) => ['milk', 'reaction', 'particles'].includes(l.engine) || (l.engine === 'shader' && l.settings.source.includes('"PERSISTENT": true')));
+        const settles = model.layers.some((l) => ['milk', 'reaction', 'particles', 'fluid'].includes(l.engine) || (l.engine === 'shader' && l.settings.source.includes('"PERSISTENT": true')));
         const start = 2,
           steps = settles ? 12 : 1;
         for (let n = 0; n < steps; n++) player.renderAt(start - (steps - 1 - n) / 15, DEFAULTS, soft);
@@ -123,6 +125,15 @@ async function measure({ slug, first, part }) {
   return out;
 }
 
+async function write(rows) {
+  const lines = rows.map(([slug, digits]) => '  ' + JSON.stringify(slug) + ': ' + JSON.stringify(digits).replaceAll('"', "'") + ',');
+  await fs.writeFile(
+    path.join(root, 'preset-feel.js'),
+    '// Written by tools/rate-presets.cjs. Six digits for each preset, 0 to 9 by rank:\n// brightness, colour, detail, movement, answer to the music, flicker.\nexport const FEEL = {\n' + lines.join('\n').replace(/^ {2}"([^"]+)"/gm, "  '$1'") + '\n};\n',
+  );
+  console.error('Wrote preset-feel.js.');
+}
+
 (async () => {
   const known = JSON.parse(await fs.readFile(store, 'utf8').catch(() => '{}'));
   const launch = () =>
@@ -153,6 +164,9 @@ async function measure({ slug, first, part }) {
       if (named.length || known[slug]?.length !== size) known[slug] = Array(size).fill(0);
       for (let first = 0; first < size; first += PART) if (known[slug].slice(first, first + PART).includes(0)) jobs.push({ slug, first, part: PART });
     }
+    const place = named.length > 0 && banks.some(([slug, size]) => !named.includes(slug) && known[slug]?.length !== size),
+      near = [];
+    if (place) banks.filter(([slug]) => !named.includes(slug)).forEach(([slug, size], n) => jobs.push({ slug, first: (n * 28) % (size - 3), part: 4, near }));
     const total = jobs.length;
     let done = 0;
     await Promise.all(
@@ -165,7 +179,8 @@ async function measure({ slug, first, part }) {
             await page.close();
             page = await open(browser);
           }
-          (await page.evaluate(measure, job)).forEach((v, k) => (known[job.slug][job.first + k] = v));
+          const { near: samples, ...ask } = job;
+          (await page.evaluate(measure, ask)).forEach((v, k) => (samples ? samples.push({ slug: job.slug, i: job.first + k, v }) : (known[job.slug][job.first + k] = v)));
           if (++done % 10 === 0 || done === total) {
             await fs.writeFile(store, JSON.stringify(known));
             console.error(done + '/' + total + ' parts');
@@ -173,7 +188,29 @@ async function measure({ slug, first, part }) {
         }
       }),
     );
-    if (named.length && banks.some(([slug, size]) => known[slug]?.length !== size)) return console.error('Measured. The other collections are not, so preset-feel.js stays as it is.');
+    if (place) {
+      const { FEEL } = await import('../preset-feel.js');
+      for (const slug of named)
+        FEEL[slug] = known[slug]
+          .map((v) =>
+            [0, 1, 2, 3, 4, 5]
+              .map((k) => {
+                if (!v) return 5;
+                // The middle digit of the fifteen looks that measured nearest.
+                const close = near
+                  .filter((p) => p.v)
+                  .sort((p, q) => Math.abs(p.v[k] - v[k]) - Math.abs(q.v[k] - v[k]))
+                  .slice(0, 15)
+                  .map((p) => +FEEL[p.slug][p.i * 6 + k])
+                  .sort((p, q) => p - q);
+                return close[7];
+              })
+              .join(''),
+          )
+          .join('');
+      await write(banks.map(([slug]) => [slug, FEEL[slug]]));
+      return;
+    }
     // Ranks, not raw values: each digit then holds a tenth of the presets.
     const all = banks.flatMap(([slug]) => known[slug].map((v, i) => ({ slug, i, v })));
     const digits = new Map(banks.map(([slug, size]) => [slug, Array.from({ length: size }, () => '')]));
@@ -182,12 +219,7 @@ async function measure({ slug, first, part }) {
       sorted.forEach((p, at) => (p.digit = Math.min(9, Math.floor((at * 10) / sorted.length))));
       for (const p of all) digits.get(p.slug)[p.i] += p.v ? p.digit : 5;
     }
-    const lines = banks.map(([slug]) => '  ' + JSON.stringify(slug) + ': ' + JSON.stringify(digits.get(slug).join('')).replaceAll('"', "'") + ',');
-    await fs.writeFile(
-      path.join(root, 'preset-feel.js'),
-      '// Written by tools/rate-presets.cjs. Six digits for each preset, 0 to 9 by rank:\n// brightness, colour, detail, movement, answer to the music, flicker.\nexport const FEEL = {\n' + lines.join('\n').replace(/^ {2}"([^"]+)"/gm, "  '$1'") + '\n};\n',
-    );
-    console.error('Wrote preset-feel.js.');
+    await write(banks.map(([slug]) => [slug, digits.get(slug).join('')]));
   } finally {
     await Promise.all(browsers.map((b) => b.close()));
   }
