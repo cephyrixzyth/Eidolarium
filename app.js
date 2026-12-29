@@ -94,6 +94,7 @@ import { isZip, packShow, unpackShow } from './show-package.js';
 import { armPersistence } from './storage-health.js';
 import { onFrameRequest } from './frame-request.js';
 import { createAutosave } from './autosave.js';
+import { createUndoStore } from './undo-store.js';
 import { createSettings, createAudioShaper, ITEMS as SETTING_ITEMS, SECTIONS as SETTING_SECTIONS, SETTINGS_KEY } from './settings.js';
 import { createAudioDelay } from './drum-triggers.js';
 import {
@@ -900,12 +901,22 @@ function syncUndo() {
   $('cue-undo').disabled = !cueHistory.canUndo || showLocked;
   $('cue-redo').disabled = !cueHistory.canRedo || showLocked;
 }
-function stepCueHistory(direction) {
+let cueStep = 0;
+async function stepCueHistory(direction) {
   if (showLocked) return notify('The show is locked. Unlock it to change the cue list.');
   const doc = direction < 0 ? cueHistory.undo() : cueHistory.redo();
   if (!doc) return;
+  const step = ++cueStep;
+  syncUndo();
   for (const id of cueScenes(everyCue(doc.cues, doc.timelines)))
     if (!sceneById(id) && retiredScenes.has(id)) factoryScenes.set(id, retiredScenes.get(id));
+  // A preset that was last used before the restart is loaded again.
+  const missing = [...new Set(cueScenes(everyCue(doc.cues, doc.timelines)))].filter((id) => !sceneById(id) && id.startsWith('factory-v1-'));
+  if (missing.length) {
+    const { findPreset, loadPresetScene } = await import('./preset-catalog.js');
+    for (const id of missing) if (findPreset(id)) factoryScenes.set(id, await loadPresetScene(id));
+    if (step !== cueStep) return; // pressed again meanwhile
+  }
   stopSequence();
   const drawable = (cues) => cues.filter((c) => sceneById(c.scene));
   useCueDoc({ cues: drawable(doc.cues), timelines: doc.timelines.map((t) => ({ ...t, cues: drawable(t.cues) })) });
@@ -1209,6 +1220,7 @@ function persist(options, { quiet = false } = {}) {
     if (result === 'saved-kept' && !quiet) {
       notify('The previous saved version was kept. Use Restore previous to switch back.');
     }
+    undoStore.touch();
     if (result !== 'clean') {
       savedElsewhereNoted = false;
       syncRecovery();
@@ -1688,6 +1700,14 @@ projection = createProjection({
   },
 });
 mappingHistory.reset(mappingState(projection.serialize()));
+// The undo steps come back with the show after a restart (undo-store.js).
+const undoStore = createUndoStore({
+  store: snapshotStore,
+  key: storageKey + '.undo',
+  histories: { cues: cueHistory, mapping: mappingHistory, controls: controlHistory },
+  saved: () => autosave.saved,
+  storage: localStorage,
+});
 outputSummary();
 import('./remote.js')
   .then(({ createRemote }) => {
@@ -4648,12 +4668,15 @@ function bind() {
     if (e.key === SETTINGS_KEY && e.newValue) settings.adopt(e.newValue);
     if (e.key === MARKS_KEY && e.newValue) marks.adopt(e.newValue);
   });
+  // Settings are kept apart from the show, but undone with it.
+  document.addEventListener('change', () => undoStore.touch());
   window.addEventListener('pagehide', (e) => {
     saveLive(true);
     if (!e.persisted) {
       lights?.dispose();
       laser?.stop();
       persist();
+      undoStore.close();
       ltcInput?.stop();
       timecodeOut.dispose();
       cueSounds.dispose();
@@ -5708,6 +5731,10 @@ async function start() {
   }
   clearTimeout(saveTimer);
   autosave.settle(JSON.stringify(showObject()));
+  if (await undoStore.restore(boot.safe ? null : stored)) {
+    syncUndo();
+    syncMappingUndo();
+  }
   syncRecovery();
   freshStudio = !stored && !link && !boot.safe;
   bind();
