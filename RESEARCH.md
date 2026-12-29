@@ -2,9 +2,7 @@
 
 These notes connect the source of each visual technique to the design of Eidolarium. The evidence includes original release material, pinned source files, a creator manual and a browser test of the new flame importer.
 
-The [Mac trial and installation study](docs/local-reference-lab.md) adds measurements from local visualizers, a JWildfire rendering comparison and observations from native stage and cue interfaces. The [build record](evidence/local-reference-lab.json) identifies the packages and measurements used for the new Eidolarium controls.
-
-The [projection and audiovisual workflow review](docs/projection-app-review.md) compares 15 tools across live visual synthesis, scene cueing, surface mapping and multi-server playback. The [preset library guide](docs/preset-library.md) ties those workflows to 25 native collections and sample installation shows. The factory artwork is original. The MilkDrop collections run through the bundled Butterchurn 2.6.7 player. An additional static pass over that minified player reached its per-source analysis deadline (REA record `ev_c716545b8fb782d42a9b4672bd60436abbdf2f4f9952a25fd2e40994c2ca7de1`). Playback observations for this edition come from rendering the actual decks in Chromium.
+The [preset library guide](docs/preset-library.md) describes the native collections and sample installation shows. The factory artwork is original. The MilkDrop collections run through the bundled Butterchurn 2.6.7 player. An additional static pass over that minified player reached its per-source analysis deadline (REA record `ev_c716545b8fb782d42a9b4672bd60436abbdf2f4f9952a25fd2e40994c2ca7de1`). Playback observations for this edition come from rendering the actual decks in Chromium.
 
 | Reference | What the evidence establishes | Design implication |
 | --- | --- | --- |
@@ -44,7 +42,7 @@ The studio smoke tests exercise actual rendered pixels, native-file round trips,
 
 The distribution ZIP has SHA-256 `51a7f1e5af15f1527ab9f245a0cbd75319ec666befe9b633f39c7ad2195e461e`. REA inventory `ev_cc5dc9662d13915c256427793ba7298f3ee96ca203adcff8060e430fb313eee6` covers ten outer members. Its inspection ID is `ev_d608108e55d09b757a65699d1828e425cd02daf86f99694e098a61d9b11ceeb8`. The enclosed InstallShield v3 payload was expanded locally. The author's readme, program, screensaver, palettes and source archive were present.
 
-The inner source ZIP has SHA-256 `6a4dafc869fe55e85952943512ffdf8a5d1681005712ad82030a66df0dd36ab7`. REA inventory `ev_214a7be96deed3978403f9bf191185b7bbb49f7bc7894a948cfd69da14add2f0` covers 35 members. Its inspection ID is `ev_5e59a1b40b3febab68a9f40a183e6679fcccab81eeaeafcd12c1b5b4f51f9ff9`. The inner bundle is preserved in [compressed REA evidence](evidence/zone-rings-source.rea.json.gz). Reading `Zone_Rings.pas` directly established the drawing behavior above, especially `poly.update_vertices`, `ZoneRings.CycleRings`, `ZoneRings.sides` and `ZoneRings.Animate_Palette`. A binary-to-source correspondence check and a comparison with pixels from the legacy Windows runtime remain open.
+The inner source ZIP has SHA-256 `6a4dafc869fe55e85952943512ffdf8a5d1681005712ad82030a66df0dd36ab7`. REA inventory `ev_214a7be96deed3978403f9bf191185b7bbb49f7bc7894a948cfd69da14add2f0` covers 35 members. Its inspection ID is `ev_5e59a1b40b3febab68a9f40a183e6679fcccab81eeaeafcd12c1b5b4f51f9ff9`. Reading `Zone_Rings.pas` directly established the drawing behavior above, especially `poly.update_vertices`, `ZoneRings.CycleRings`, `ZoneRings.sides` and `ZoneRings.Animate_Palette`. A binary-to-source correspondence check and a comparison with pixels from the legacy Windows runtime remain open.
 
 ## Initial single-flame playback check
 
