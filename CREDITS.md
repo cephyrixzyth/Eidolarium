@@ -4,7 +4,7 @@ Eidolarium's own code and artwork are under the [MIT License](LICENSE). It also 
 
 ## In this repository
 
-| What | By | Licence |
+| What | By | License |
 | --- | --- | --- |
 | [Butterchurn](https://github.com/jberg/butterchurn), the MilkDrop player | Jordan Berg | MIT, `vendor/butterchurn.LICENSE` |
 | [MilkDrop Preset Converter](https://github.com/jberg/milkdrop-preset-converter) | Jordan Berg | MIT, `vendor/converter.LICENSE` |
@@ -33,7 +33,7 @@ MilkDrop (Ryan Geiss) and MilkDrop 3, Zone Rings (John Biddiscombe), JWildfire a
 
 ## In your own shows
 
-Presets, shaders, pictures and clips you import keep their authors and licences. Many MilkDrop presets carry no licence at all, and Shadertoy code is CC BY-NC-SA 3.0 unless its author says otherwise. Keep the author's name in the preset's name. For pictures and clips found with **Find online…**, the show keeps the maker and licence under **Media credits**.
+Presets, shaders, pictures and clips you import keep their authors and licenses. Many MilkDrop presets carry no license at all, and Shadertoy code is CC BY-NC-SA 3.0 unless its author says otherwise. Keep the author's name in the preset's name. For pictures and clips found with **Find online…**, the show keeps the maker and license under **Media credits**.
 
 ## Something of yours is here and should not be
 

@@ -19,7 +19,7 @@ test('histogram, waveform and clipping read RGBA data', () => {
   assert.equal(c.white, 0.5);
 });
 
-test('vectorscope chroma is zero for greys and signed for colours', () => {
+test('vectorscope chroma is zero for grays and signed for colors', () => {
   const [cb, cr] = chroma(128, 128, 128);
   assert.ok(Math.abs(cb) < 1e-9 && Math.abs(cr) < 1e-9);
   const [, redCr] = chroma(255, 0, 0);

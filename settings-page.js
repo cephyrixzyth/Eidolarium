@@ -70,7 +70,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   const nav = el('nav', 'st-nav');
   nav.setAttribute('aria-label', 'Settings sections');
   const exportBtn = el('button', 'secondary', 'Export rig file');
-  const importBtn = el('button', 'secondary', 'Import rig file');
+  const importBtn = el('button', 'secondary', 'Import rig file…');
   exportBtn.title = 'Settings, shortcuts, macros, LFOs, snapshots and every MIDI mapping, for another computer';
   const resetAll = el('button', 'secondary', 'Reset everything');
   for (const b of [exportBtn, importBtn, resetAll]) b.type = 'button';
@@ -431,7 +431,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   const storagePanel = el('section', 'panel st-section');
   storagePanel.id = 'settings-storage';
   const sHead = el('div', 'panel-title');
-  sHead.append(el('h2', null, 'Storage & backup'));
+  sHead.append(el('h2', null, 'Storage and backup'));
   storagePanel.append(
     sHead,
     el(
@@ -489,7 +489,7 @@ export function mountSettingsPage(host, { settings, local, notify, download, exp
   row('Free space', 'Removes the "Restore previous" copy of an earlier show.', clearRec);
   storagePanel.append(sList);
   body.append(storagePanel);
-  const sLink = el('a', null, 'Storage & backup');
+  const sLink = el('a', null, 'Storage and backup');
   sLink.href = '#settings';
   sLink.onclick = (e) => {
     e.preventDefault();

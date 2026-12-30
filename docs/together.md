@@ -20,7 +20,7 @@ Press **Edit together** beside a saved show. Anyone who may edit it then sees wh
 
 - Every change reaches the others within a moment: cues, scenes, mapping, overlays, plan, settings of the show.
 - Two people can work on the same thing. Changes to different parts are combined, down to different lines of one shader. If two people change the same value at once, the last one counts.
-- Everyone shows up as a coloured label at the top. A coloured outline marks the control each person is on, and a pointer shows where they are on the projection map. Click a label for the list, and **Go there** to open the page that person is on.
+- Everyone shows up as a colored label at the top. A colored outline marks the control each person is on, and a pointer shows where they are on the projection map. Click a label for the list, and **Go there** to open the page that person is on.
 - **Undo** takes back what you did, not what others did.
 - The server saves the show as you go. **Stop editing together** leaves you with a copy; the others carry on.
 - If the connection drops, keep working. Your changes are combined with the others' when it is back.

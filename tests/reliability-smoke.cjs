@@ -54,10 +54,10 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       }
       assert.fail(what);
     };
-    await until((c) => c > 5, 'the scene has colour');
+    await until((c) => c > 5, 'the scene has color');
     await p.click('#fx-looks summary');
     await p.click('.fx-look-card[title="Apply Newsprint"]');
-    await until((c) => c < 1, 'the Newsprint look turns the picture grey');
+    await until((c) => c < 1, 'the Newsprint look turns the picture gray');
     // Twenty more pictures than the browser allows: it drops the oldest ones.
     await p.evaluate(() => {
       window.crowd = Array.from({ length: 20 }, () => document.createElement('canvas').getContext('webgl2'));

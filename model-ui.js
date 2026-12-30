@@ -24,7 +24,7 @@ export function mountModel(root, stage, { output, changed, onStatus, active, act
       <label>Picture<select data-md="map">${options(MAPS)}</select></label>${number('cover', 'Dome angle °', 90, 270, 1, ' data-for="dome"')}</div>
       <div class="mp-options-row" data-for="viewer">${number('ex', 'Viewer left or right m', -5000, 5000, 'any')}${number('ey', 'Eye height m', -5000, 5000, 'any')}${number('ez', 'Distance m', -5000, 5000, 'any')}
       <label title="Line the camera up with the viewer: 0 is off">Follow the head, width seen m<input type="number" data-md="head" min="0" max="100" step="any"></label></div>
-      <div class="mp-options-row"><label>Look<select data-md="look">${options(LOOKS)}</select></label><label data-for="glow">Colour<input type="color" data-md="colour"></label>${number('width', 'Edge width cm', 0.01, 10000, 'any', ' data-for="glow"')}
+      <div class="mp-options-row"><label>Look<select data-md="look">${options(LOOKS)}</select></label><label data-for="glow">Color<input type="color" data-md="colour"></label>${number('width', 'Edge width cm', 0.01, 10000, 'any', ' data-for="glow"')}
       ${number('beats', 'Beats per climb', 0.25, 64, 0.25, ' data-for="sweep"')}<label>Shading<input type="range" data-md="shade" min="0" max="1" step="0.01"></label></div>
       <h4>Line it up</h4>
       <p>Drag to turn the model, scroll to zoom. Click a corner on it, then drag the numbered point on the output preview to where that corner is on the real object. Four corners find the projector; six or more, spread over different depths, also find its lens shift.</p>

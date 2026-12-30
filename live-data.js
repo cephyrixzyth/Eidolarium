@@ -404,7 +404,7 @@ export function mountLiveData({ host, live, getSources, change, notify = () => {
       on.onclick = () => enableCamera().catch((e) => notify(e.message));
       box.append(field('Mirror (camera faces you)', mirror), on);
     }
-    if (s.kind === 'speech') box.append(text('lang', 'Language', { placeholder: 'e.g. en-GB or nl-NL', maxLength: 12 }), el('p', { className: 'notes-empty', textContent: 'Uses the microphone and the speech recognition of the browser. Chrome sends the sound to Google for this, unless Recognise on this computer is on in Settings. Put {' + s.name + '} in a text overlay for live captions.' }));
+    if (s.kind === 'speech') box.append(text('lang', 'Language', { placeholder: 'e.g. en-GB or nl-NL', maxLength: 12 }), el('p', { className: 'notes-empty', textContent: 'Uses the microphone and the speech recognition of the browser. Chrome sends the sound to Google for this, unless Recognize on this computer is on in Settings. Put {' + s.name + '} in a text overlay for live captions.' }));
     if (s.kind === 'weather' || s.kind === 'air') box.append(el('p', { className: 'notes-empty', textContent: 'From Open-Meteo.com, read every 15 minutes. The place, rounded to about 1 km, is sent there. Free for non-commercial use; a commercial show needs their paid plan.' }));
     return box;
   }

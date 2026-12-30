@@ -39,7 +39,32 @@ select,
 input {
   color: var(--ink);
 }
+/* Every field on every page, unless it is part of something with a look of its own.
+   The :where() keeps this as weak as a plain `input` rule. */
+input:where(:not([type='range'], [type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='button'], [type='submit'])),
+select,
+textarea {
+  min-height: var(--control);
+  padding: 5px 9px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background-color: var(--input);
+  color: var(--ink);
+  font: 12.5px/1.45 var(--font);
+}
+select {
+  padding-right: 22px;
+}
+input:where([type='color']) {
+  width: 48px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: none;
+}
 button:focus-visible,
+textarea:focus-visible,
 input:focus-visible,
 select:focus-visible,
 a:focus-visible {
@@ -234,8 +259,8 @@ main {
   color: var(--muted);
 }
 #rail-hide {
-  width: 32px;
-  height: 32px;
+  width: var(--control);
+  height: var(--control);
   flex: none;
 }
 [data-rail='hidden'] #rail-hide {
@@ -251,6 +276,7 @@ main {
 .mast .project input#show-name {
   field-sizing: content;
   min-width: 60px;
+  min-height: 0;
   max-width: clamp(70px, 20vw, 260px);
   padding: 4px 6px;
   border: 1px solid transparent;
@@ -282,7 +308,7 @@ main {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: var(--control);
   padding: 5px 9px;
   border: 1px solid var(--button-line);
   border-radius: var(--radius-control);
@@ -379,8 +405,8 @@ main {
 }
 .notice-log-button {
   position: relative;
-  width: 30px;
-  height: 30px;
+  width: var(--control);
+  height: var(--control);
 }
 .notice-log-count {
   position: absolute;
@@ -526,27 +552,36 @@ main {
   white-space: nowrap;
   border-radius: var(--radius-control);
 }
+.primary,
+.secondary,
+.blackout {
+  min-height: var(--control);
+  padding: 5px 11px;
+  border: 1px solid var(--button-line);
+  font-size: 12.5px;
+}
 .primary {
+  border-color: transparent;
   background: var(--accent);
   color: var(--accent-ink);
-  padding: 10px 15px;
-  font-size: 13px;
 }
 .primary:hover {
   background: var(--accent-bright);
 }
 .secondary,
 .blackout {
-  padding: 7px 11px;
-  color: var(--ink);
-  border: 1px solid var(--button-line);
   background: var(--input);
-  font-size: 12.5px;
+  color: var(--ink);
 }
 .secondary:hover,
 .blackout:hover {
   border-color: var(--control-line);
   background: var(--raised);
+}
+/* A choice or a mode that is on. What runs on the picture is solid instead. */
+.secondary:is([aria-pressed='true'], .held) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .text-button,
 .icon-button {
@@ -717,23 +752,17 @@ main {
 .transport-line {
   flex: 1;
 }
-.format,
-select {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 6px 22px 6px 9px;
-  background-color: var(--input);
-  font-size: 12px;
-}
 .format {
+  min-height: var(--control-small);
   border: 0;
   background-color: transparent;
   color: var(--muted);
   padding-right: 0;
 }
 .blackout {
-  font-size: 11px;
-  padding: 5px 8px;
+  min-height: var(--control-small);
+  padding: 3px 9px;
+  font-size: 12px;
 }
 .blackout .icon {
   width: 13px;
@@ -812,7 +841,7 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
   margin-top: 8px;
 }
 .text-button {
-  font-size: 11px;
+  font-size: 12px;
 }
 .library {
   margin-top: 26px;
@@ -846,10 +875,11 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
   display: flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  padding: 6px 8px;
-  border-radius: 7px;
+  border: 1px solid var(--control-line);
+  background: var(--input);
+  min-height: var(--control);
+  padding: 0 9px;
+  border-radius: var(--radius-control);
   color: var(--muted);
 }
 .search .icon {
@@ -858,9 +888,10 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
 }
 .search input {
   width: 100px;
+  min-height: 0;
+  padding: 0;
   background: transparent;
   border: 0;
-  font-size: 12px;
   outline: 0;
 }
 .search:focus-within {
@@ -868,10 +899,6 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
 }
 .library-actions select {
   max-width: 130px;
-  height: 32px;
-}
-.library-actions .secondary {
-  height: 32px;
 }
 .library-actions .icon {
   width: 14px;
@@ -1003,10 +1030,6 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
 }
 .cue-row input {
   width: 60px;
-  padding: 6px;
-  background: var(--input);
-  border: 1px solid var(--line);
-  border-radius: 6px;
 }
 .cue-row .icon-button {
   width: 27px;
@@ -1014,6 +1037,7 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
 }
 .cue-row .cue-label {
   width: 100%;
+  min-height: 0;
   color: inherit;
   font: inherit;
   background: transparent;
@@ -1243,9 +1267,6 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
   .library-title {
     align-items: center;
   }
-  .heading-inline h2 {
-    font-size: 28px;
-  }
   #gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -1294,13 +1315,6 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
 .edit-fields label:first-child {
   flex: 1;
   min-width: 0;
-}
-.edit-fields input,
-#edit-text {
-  border: 1px solid var(--line);
-  background: var(--bg);
-  border-radius: 6px;
-  padding: 7px;
 }
 .editor-source textarea {
   display: block;
@@ -1351,7 +1365,9 @@ input:is([type='range'], [type='checkbox'], [type='radio']) {
 }
 
 .cue-show-clock, .cue-rehearsal {border-top:1px solid var(--line);padding:0 15px;}
-.cue-panel details > summary {min-height:44px;font-size:13.5px;font-weight:500;}
+.cue-panel details > summary {
+  min-height:44px;
+}
 .cue-show-clock .cue-settings {margin-top:8px;align-items:center;}
 .cue-show-clock input[type=number], .cue-show-clock input[type=text] {width:9em;max-width:100%;}
 #cue-clock-state {font-size:0.85rem;margin:0;}
@@ -1464,6 +1480,12 @@ dialog summary {
   gap: 8px;
   cursor: pointer;
   list-style: none;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+/* One that stands where a panel could has the name of a panel. */
+main :is(.cue-panel details, #stage-page details:is(.capture-settings, .text-overlay, .fx-looks), .performance-midi details, .led-wall, .lan-panel, .output-lists) > summary {
+  font: 550 13px var(--font);
 }
 :is(main, dialog) summary::-webkit-details-marker {
   display: none;

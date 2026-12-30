@@ -162,7 +162,7 @@ const path = require('node:path');
       b = (name) => page.getByRole('button', { name, exact: true });
     await w('engine').selectOption('flame');
     await w('new').click();
-    await b('Camera & file').click();
+    await b('Camera and file').click();
     await page
       .locator('.fl-editor input[type=file]')
       .setInputFiles(path.resolve(__dirname, '../examples/folded-lantern.flame'));
@@ -179,7 +179,7 @@ const path = require('node:path');
     await page.getByLabel('Guide Z', { exact: true }).fill('1.4');
     await page.getByLabel('Guide Z', { exact: true }).press('Tab');
     await b('Insert guide point').click();
-    await b('Camera & file').click();
+    await b('Camera and file').click();
     const dl = page.waitForEvent('download');
     await b('Export flame XML').click();
     const file = await dl;

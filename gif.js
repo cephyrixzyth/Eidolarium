@@ -29,7 +29,7 @@ export function palette(rgba) {
     for (const [at, r, g, b, count] of seen.values()) table.set([r, g, b].map((v) => Math.round(v / count)), at * 3);
     return { table, index };
   }
-  throw new Error('This picture has no colours.');
+  throw new Error('This picture has no colors.');
 }
 
 /** LZW as GIF wants it, for 8-bit pixels. */

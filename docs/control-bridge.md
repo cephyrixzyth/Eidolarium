@@ -73,7 +73,7 @@ The stage display can also show a script that moves along with the speaker. Writ
 
 **Shift+P** starts and stops it, and so can a controller, a pedal or the phone remote. A cue sends `prompter start`, `stop`, `top`, `next`, `back`, or the name of a part, such as `prompter Welcome`. The script is saved with the show.
 
-Listening works in Chrome and Edge. Chrome sends the sound to Google for it, unless you turn on *Settings › Speech recognition › Recognise on this computer*. Use a microphone close to the speaker, and set the language there or in the panel. It was tested with a pretend speaker, not yet on a stage.
+Listening works in Chrome and Edge. Chrome sends the sound to Google for it, unless you turn on *Settings › Speech recognition › Recognize on this computer*. Use a microphone close to the speaker, and set the language there or in the panel. It was tested with a pretend speaker, not yet on a stage.
 
 ## Cues and clips on a lighting desk (CITP)
 
@@ -96,7 +96,7 @@ This follows the published CITP documents and was tested with a stand-in desk, n
 When the studio starts, faders set their controls at once, but a channel that is already up does not take a cue. The desk counts as *Lighting desk* in *Control priority*. The status line shows each sender with its rate, jitter and priority, and **Incoming channels** shows the levels. When several desks send one universe, the highest sACN priority counts, and equal ones are merged, highest level first.
 
 - **Take cues from ArtTrigger**: macro and show numbers take the cue with that number.
-- **Tracking**: PosiStageNet positions (in metres) or TUIO markers and fingers (0 to 1) move controls too. Add a tracker, and set the positions for the lowest and highest value.
+- **Tracking**: PosiStageNet positions (in meters) or TUIO markers and fingers (0 to 1) move controls too. Add a tracker, and set the positions for the lowest and highest value.
 - **Merge with the lighting desk** (*Settings › Lights*) combines the desk's levels with the studio's own lights: highest level first, or the desk alone with the studio as a backup when it goes silent. Send the desk here, and only the studio to the lights.
 - **Hands over a Leap Motion controller** and **Eye tracker (Gazepoint)** read those sensors through their makers' own programs on the computer that runs the launcher. See [Hands, eyes and tilting controllers](#hands-eyes-and-tilting-controllers).
 - **Find Art-Net devices** lists the nodes on the network and their universes.
@@ -166,7 +166,7 @@ The panel **Signals sent** on the Live stage lists everything that leaves the st
 | `/eidolarium/action/<id>` | Any action from the table below |
 | `/eidolarium/text "Hello"` | Show a line on the text overlay (an empty string hides it) |
 | `/eidolarium/param/3 0.5` | Move the running scene's third parameter, 0 to 1; `/eidolarium/param/3/x` and `/y` for a two-way pad |
-| `/eidolarium/color/text "#ff8800"` | Set a colour: `text`, `scope` (the oscilloscope) or `param.0` (the scene's first parameter, counted from 0) |
+| `/eidolarium/color/text "#ff8800"` | Set a color: `text`, `scope` (the oscilloscope) or `param.0` (the scene's first parameter, counted from 0) |
 | `/eidolarium/track "Title" "Artist" "Album"` | Say which track is on, for the *Now playing* panel; artist and album are optional |
 | `/eidolarium/bpm 128` | Set the tempo, for DJ software or scripts that send tempo over OSC |
 | `/eidolarium/beat` or `/eidolarium/beat 3` | Mark a downbeat now, or beat 3 of the bar (counting from 1) |
@@ -206,7 +206,7 @@ The studio also sends the music it hears, five times a second while it changes: 
 | `fx.blocks` | Glitch blocks | 0 to 1 |
 | `fx.vhs` | VHS tape | 0 to 1 |
 | `fx.crt` | CRT screen | 0 to 1 |
-| `fx.themeMix` | Colour theme amount | 0 to 1 |
+| `fx.themeMix` | Color theme amount | 0 to 1 |
 | `play.length` | Play: length | 0 to 1 |
 | `play.size` | Play: size | 0 to 1 |
 | `play.count` | Play: how many | 0 to 1 |
@@ -214,14 +214,14 @@ The studio also sends the music it hears, five times a second while it changes: 
 | `play.speed` | Play: speed | 0 to 1 |
 | `play.wobble` | Play: wobble | 0 to 1 |
 | `play.roam` | Play: how far it goes | 0 to 1 |
-| `play.hue` | Play: colour | 0 to 1 |
-| `play.hueSpread` | Play: colour range | 0 to 1 |
+| `play.hue` | Play: color | 0 to 1 |
+| `play.hueSpread` | Play: color range | 0 to 1 |
 | `play.copies` | Play: copies | 1 to 12 |
 | `play.driftX` | Play: scroll sideways | -1 to 1 |
 | `play.driftY` | Play: scroll up and down | -1 to 1 |
 | `play.zoom` | Play: pull in, push out | -1 to 1 |
 | `play.twist` | Play: twist | -1 to 1 |
-| `play.turn` | Play: colours change | 0 to 1 |
+| `play.turn` | Play: colors change | 0 to 1 |
 | `play.opacity` | Play: opacity | 0 to 1 |
 
 ### Clip layers
@@ -308,37 +308,37 @@ It cannot open windows, present fullscreen, Learn, or open Settings, for the sam
 
 ## Lights (DMX)
 
-Eidolarium sends colour taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, to lights and LED controllers that receive either protocol directly, or over DDP to WLED and other pixel controllers.
+Eidolarium sends color taken from the program picture to DMX lights through an Art-Net or sACN (E1.31) node, to lights and LED controllers that receive either protocol directly, or over DDP to WLED and other pixel controllers.
 
 1. In **Light fixtures**, choose **Add light**, **Add LED strip** or **Add moving head**.
-2. Set the type, universe and start address to match the fixture's DMX mode. Types are RGB, RGBW (white is taken from the colour), Dimmer + RGB, RGB + dimmer, dimmer only, and LED strips of up to 1,020 RGB pixels. A strip longer than its universe has room for runs on into the next universes, 170 pixels to a universe, the way pixel controllers number them; the card lists where each part lands. Change **Colour order** for strips wired GRB and similar.
+2. Set the type, universe and start address to match the fixture's DMX mode. Types are RGB, RGBW (white is taken from the color), Dimmer + RGB, RGB + dimmer, dimmer only, and LED strips of up to 1,020 RGB pixels. A strip longer than its universe has room for runs on into the next universes, 170 pixels to a universe, the way pixel controllers number them; the card lists where each part lands. Change **Color order** for strips wired GRB and similar.
 3. Click the picture to place the selected light; its square is the area it averages. For a strip, click to set one end and Shift-click to set the other. **Sample size** sets the square.
 4. **Identify** lights one fixture white for two seconds.
 5. In **Lights (DMX)** choose the protocol and address, then turn on **Send to lights**. A blank address broadcasts Art-Net on the local network or uses the standard sACN multicast group.
 
-**Lights master level** scales every fixture except dimmer channels on Dimmer + RGB fixtures, which carry the master instead. **Colour smoothing** slows fast changes. Lights follow blackout, fades, the master look and the flash limiter, because they sample the finished picture. Overlapping addresses are listed under the fixtures. Art-Net universes are sent as entered (nodes often start at 0); sACN universes start at 1.
+**Lights master level** scales every fixture except dimmer channels on Dimmer + RGB fixtures, which carry the master instead. **Color smoothing** slows fast changes. Lights follow blackout, fades, the master look and the flash limiter, because they sample the finished picture. Overlapping addresses are listed under the fixtures. Art-Net universes are sent as entered (nodes often start at 0); sACN universes start at 1.
 
 ### More about LED strips
 
-- **Layout** lays a strip as a straight line, a curve, a ring or a grid. Click the picture for the start (or a ring's centre), Shift-click for the far end, and Alt-click for the bend of a curve. *Snake wiring* turns every second row of a grid around. Set **Pixels per row** for a grid.
-- **Pixels** can be worked out from the tape's length and LEDs per metre.
+- **Layout** lays a strip as a straight line, a curve, a ring or a grid. Click the picture for the start (or a ring's center), Shift-click for the far end, and Alt-click for the bend of a curve. *Snake wiring* turns every second row of a grid around. Set **Pixels per row** for a grid.
+- **Pixels** can be worked out from the tape's length and LEDs per meter.
 - **RGBW pixels** take four channels, 128 to a universe. DDP sends RGB only, so use Art-Net, sACN or USB for them.
-- **Supply limit** turns a strip down when it would draw more current than its supply gives, counting 20 mA for each full colour of a pixel. It is an estimate, not a fuse: keep a real one in the wiring.
-- **Brightness curve** makes dim colours on LEDs look like the picture. Around 2.2 suits most strips; 1 leaves them as they are.
-- **Identify** can show white, red, green and blue in turn (to find the colour order), or one pixel at a time (to check the wiring).
+- **Supply limit** turns a strip down when it would draw more current than its supply gives, counting 20 mA for each full color of a pixel. It is an estimate, not a fuse: keep a real one in the wiring.
+- **Brightness curve** makes dim colors on LEDs look like the picture. Around 2.2 suits most strips; 1 leaves them as they are.
+- **Identify** can show white, red, green and blue in turn (to find the color order), or one pixel at a time (to check the wiring).
 
-*Settings › Lights* also has **Smoother dim colours** (dithering over time), **Keep controllers in step** (ArtSync or sACN synchronization for walls over several universes) and the **sACN priority**.
+*Settings › Lights* also has **Smoother dim colors** (dithering over time), **Keep controllers in step** (ArtSync or sACN synchronization for walls over several universes) and the **sACN priority**.
 
 ### Patterns
 
-**Patterns** run chases, waves, sparkles, fire, a level meter and more over the colours from the picture, in time with the tempo. Choose which lights they run on (all, strips, single lights or a **Group** you typed on the fixtures), how they spread, and how they mix with the picture. Across the lights, a curve, ring or grid is lit by where its pixels lie on the picture. **On** latches a pattern and **Hold** runs it while you press. With the flash limiter on, strobe and breathe patterns slow down by whole beats to stay within the allowed flashes per second.
+**Patterns** run chases, waves, sparkles, fire, a level meter and more over the colors from the picture, in time with the tempo. Choose which lights they run on (all, strips, single lights or a **Group** you typed on the fixtures), how they spread, and how they mix with the picture. Across the lights, a curve, ring or grid is lit by where its pixels lie on the picture. **On** latches a pattern and **Hold** runs it while you press. With the flash limiter on, strobe and breathe patterns slow down by whole beats to stay within the allowed flashes per second.
 
 ### Light sequence files
 
 **Light sequences** plays finished light shows made in a sequencing program such as xLights, saved as `.fseq` (versions 1 and 2, packed or not). Press **Load light sequences**, then **Play**. The levels go out with the protocol, address and master level of *Settings › Lights*, also when no light has been added.
 
 - **First universe** is where the file's first channel goes, and **Channels in each universe** how many follow before the next universe starts: 510 for controllers that take DDP or whole RGB pixels, 512 where the sequencing program fills every universe. Up to 128 universes are sent.
-- Where the sequence and the studio's own lights share a channel, the higher level counts, so the two mix. **Instead of the studio's own colours** gives the sequence those channels alone.
+- Where the sequence and the studio's own lights share a channel, the higher level counts, so the two mix. **Instead of the studio's own colors** gives the sequence those channels alone.
 - **Lights ahead of the sound** shifts the lights if they come late or early. The line below the fields names the song the file was made for: give the cue that song as its sound.
 - To start one with a cue, give the cue the message `sequence Jingle bells` (the name in the list), or `sequence Jingle bells 1:30` to start further on. `sequence off` stops it.
 
@@ -346,28 +346,28 @@ Blackout, the master dimmer and fades of the studio dim it too, but the flash li
 
 ### USB interfaces and controllers
 
-**USB output** sends lights down a cable from Chrome or Edge, without the launcher or a network: USB DMX interfaces (Enttec Pro and DMXKing), Open DMX cables, and LED controllers that read Adalight or TPM2 (WLED, Arduino sketches). A DMX interface carries one universe; an LED controller gets all pixels from the first universe on. The panel says when the cable is too slow for the strip. *Arduino pins* sends channels 2 to 13 to the pins with the same numbers on a board with StandardFirmata: dimmed on 3, 5, 6, 9, 10 and 11, on or off on the others, for relays and single-colour LEDs behind a driver.
+**USB output** sends lights down a cable from Chrome or Edge, without the launcher or a network: USB DMX interfaces (Enttec Pro and DMXKing), Open DMX cables, and LED controllers that read Adalight or TPM2 (WLED, Arduino sketches). A DMX interface carries one universe; an LED controller gets all pixels from the first universe on. The panel says when the cable is too slow for the strip. *Arduino pins* sends channels 2 to 13 to the pins with the same numbers on a board with StandardFirmata: dimmed on 3, 5, 6, 9, 10 and 11, on or off on the others, for relays and single-color LEDs behind a driver.
 
 ### Lights from files
 
-**Import lights** reads an Open Fixture Library file (JSON) or a GDTF fixture, and asks which DMX mode it runs in; an MVR rig from a lighting or drawing program, with its fixtures, addresses and positions seen from the front; or a patch table (CSV). Colour, dimmer, pan and tilt channels are used, shutters are held open, and every other channel stays at its default. Check each value under **Custom channels** on the card. **Save patch (CSV)** writes the lights as a table you can edit and read back.
+**Import lights** reads an Open Fixture Library file (JSON) or a GDTF fixture, and asks which DMX mode it runs in; an MVR rig from a lighting or drawing program, with its fixtures, addresses and positions seen from the front; or a patch table (CSV). Color, dimmer, pan and tilt channels are used, shutters are held open, and every other channel stays at its default. Check each value under **Custom channels** on the card. **Save patch (CSV)** writes the lights as a table you can edit and read back.
 
 **Channel monitor** shows every channel that is sent, also while sending is off.
 
 ### Finding LEDs with a camera
 
-For LEDs that hang any which way: fix a camera so it sees all of them, darken the room, choose the strip in the list and press **Find LEDs with a camera** under *LED positions and matrix files*. The LEDs blink their own numbers for a few seconds, and each pixel then takes its colour from where the camera saw it. LEDs the camera missed go between their neighbours. **Save pixel map** writes the pixel, universe, address and position of every LED as a table, and **Load pixel map** reads a table with the columns `x` and `y`.
+For LEDs that hang any which way: fix a camera so it sees all of them, darken the room, choose the strip in the list and press **Find LEDs with a camera** under *LED positions and matrix files*. The LEDs blink their own numbers for a few seconds, and each pixel then takes its color from where the camera saw it. LEDs the camera missed go between their neighbors. **Save pixel map** writes the pixel, universe, address and position of every LED as a table, and **Load pixel map** reads a table with the columns `x` and `y`.
 
 **Record GIF** makes a small looping GIF of the picture for WLED's 2D matrices and other panels that play files.
 
 ### OpenRGB, Philips Hue, Nanoleaf, LIFX, Govee and WLED sound
 
-- **OpenRGB** (*Protocol*) colours the keyboard, fans and strips of a PC. Start the SDK server in OpenRGB, and add an LED strip with as many pixels as there are LEDs: they fill the devices in OpenRGB's own order.
-- **Philips Hue**: enter the bridge's address in *Send to address*, press the round button on the bridge, then **Pair with the Hue Bridge**. Each light, or each pixel of a strip, colours one bulb. The bridge passes on about ten colours a second for all bulbs together, so use them for slow colours. For anything faster, use an entertainment area.
-- **Philips Hue entertainment area (fast)** streams to up to 20 lights at once, 50 times a second. Make the area in the Hue app first. Then enter the bridge's address, pair as above, press **Find areas** and choose it. **Place its lights** adds one light for each lamp, placed on the picture where the Hue app says it stands in the room. The first pixel colours the area's first lamp, and so on. While it streams, the Hue app cannot control those lights; two seconds after sending stops, it can again. If you paired before this was added, pair once more. This was tested against a stand-in, not a real bridge.
-- **Nanoleaf panels**: hold the panels' power button for 5 to 7 seconds until its light flashes, then press **Pair with the panels**. With more than one set, enter the address of each in *Send to address* and pair them one at a time, then empty the address to use them all. Every panel shows one colour, up to ten times a second. The effect that was playing comes back two seconds after sending stops.
-- **LIFX lights** need no pairing. Bulbs take one colour, strips one for each zone, and tiles, candles and ceiling lights one for each of their pixels, 20 times a second. Older strips without the newer zone messages follow four times a second.
-- **Govee lights** answer only after **LAN Control** is switched on for them in the Govee Home app, and only some models have it. Each lamp shows one colour. For strips and bars with segments, set *Pieces in each Govee lamp*: the colours then go out the way Govee's own desktop app sends them, which not every model accepts.
+- **OpenRGB** (*Protocol*) colors the keyboard, fans and strips of a PC. Start the SDK server in OpenRGB, and add an LED strip with as many pixels as there are LEDs: they fill the devices in OpenRGB's own order.
+- **Philips Hue**: enter the bridge's address in *Send to address*, press the round button on the bridge, then **Pair with the Hue Bridge**. Each light, or each pixel of a strip, colors one bulb. The bridge passes on about ten colors a second for all bulbs together, so use them for slow colors. For anything faster, use an entertainment area.
+- **Philips Hue entertainment area (fast)** streams to up to 20 lights at once, 50 times a second. Make the area in the Hue app first. Then enter the bridge's address, pair as above, press **Find areas** and choose it. **Place its lights** adds one light for each lamp, placed on the picture where the Hue app says it stands in the room. The first pixel colors the area's first lamp, and so on. While it streams, the Hue app cannot control those lights; two seconds after sending stops, it can again. If you paired before this was added, pair once more. This was tested against a stand-in, not a real bridge.
+- **Nanoleaf panels**: hold the panels' power button for 5 to 7 seconds until its light flashes, then press **Pair with the panels**. With more than one set, enter the address of each in *Send to address* and pair them one at a time, then empty the address to use them all. Every panel shows one color, up to ten times a second. The effect that was playing comes back two seconds after sending stops.
+- **LIFX lights** need no pairing. Bulbs take one color, strips one for each zone, and tiles, candles and ceiling lights one for each of their pixels, 20 times a second. Older strips without the newer zone messages follow four times a second.
+- **Govee lights** answer only after **LAN Control** is switched on for them in the Govee Home app, and only some models have it. Each lamp shows one color. For strips and bars with segments, set *Pieces in each Govee lamp*: the colors then go out the way Govee's own desktop app sends them, which not every model accepts.
 - For all three, leave *Send to address* empty to use every lamp on the network, or enter one lamp's address. **Find lamps** lists them, and **Place them on the picture** adds a light or strip for each in the right order. Nanoleaf panels and LIFX tiles are laid out the way they hang. A lamp that stops answering is left out for ten seconds and does not hold up the others. These were tested against stand-ins, not real lamps.
 - **Send the music to WLED** lets controllers with WLED's audio reactive module follow the sound heard here. In WLED, set *Sync* to *Receive* on port 11988.
 
@@ -377,7 +377,7 @@ Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the contro
 
 ### Moving heads
 
-**Add moving head** adds a fixture in the common pan, tilt, dimmer, red, green, blue layout (6 channels), or choose the 16-bit type for pan, fine pan, tilt, fine tilt, dimmer, red, green, blue (8 channels). Check the head's manual for a DMX mode with that channel order. The colour comes from its square on the picture, like any light, and **Movement** decides where it points:
+**Add moving head** adds a fixture in the common pan, tilt, dimmer, red, green, blue layout (6 channels), or choose the 16-bit type for pan, fine pan, tilt, fine tilt, dimmer, red, green, blue (8 channels). Check the head's manual for a DMX mode with that channel order. The color comes from its square on the picture, like any light, and **Movement** decides where it points:
 
 - **Point at its square on the picture**: across the picture is pan, down the picture is tilt. Click the picture to move it.
 - **Follow the brightest part of the picture**: the head chases the brightest spot of the program, so a moving highlight sweeps the room.
@@ -385,7 +385,7 @@ Choose **DDP (WLED, xLights, ESPixelStick)** as the protocol and type the contro
 
 **Spread the heads** makes the heads of one group that do the same movement follow each other, from left to right on the picture, in place of all moving as one. **Starts later by** is what it sets on each head, as part of a round, and you can change it by hand: 50 % puts two heads opposite each other.
 
-**Pan from / to** and **Tilt from / to** limit the movement to part of the head's range (25–75 % pan and 20–60 % tilt to start), so it never points into the audience's eyes or at the ceiling; set them while the head is identified. Heads glide between positions even with colour smoothing off, and the dimmer channel carries the master level.
+**Pan from / to** and **Tilt from / to** limit the movement to part of the head's range (25–75 % pan and 20–60 % tilt to start), so it never points into the audience's eyes or at the ceiling; set them while the head is identified. Heads glide between positions even with color smoothing off, and the dimmer channel carries the master level.
 
 Lights are sent on the studio's frame clock, so they keep updating while the
 studio window is hidden behind a full-screen output (with Settings › Keep

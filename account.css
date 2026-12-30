@@ -1,24 +1,26 @@
 /* "My shows" dialog (account.js). Only appears when the server asks people to sign in. */
 .account-dialog button {
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  cursor: pointer;
+  min-height: var(--control);
+  padding: 5px 11px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-control);
   background: var(--input);
   color: var(--ink);
-  font: 13px var(--font);
-  cursor: pointer;
+  font: 550 12.5px var(--font);
 }
 .account-dialog button:hover {
   border-color: var(--accent);
 }
 .account-dialog input:not([type='checkbox']) {
   width: 100%;
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  min-height: var(--control);
+  padding: 5px 9px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
   background: var(--input);
   color: var(--ink);
-  font: inherit;
+  font: 12.5px var(--font);
 }
 .account-dialog {
   width: min(640px, calc(100vw - 32px));
@@ -178,12 +180,13 @@
   display: none;
 }
 .account-dialog select {
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  min-height: var(--control);
+  padding: 5px 9px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
   background: var(--input);
   color: var(--ink);
-  font: 13px var(--font);
+  font: 12.5px var(--font);
 }
 /* Editing together (live-ui.js). --who is a person's colour. */
 .live-people {
@@ -243,13 +246,14 @@
   font: 600 15px/1.2 var(--font);
 }
 .live-panel button {
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  cursor: pointer;
+  min-height: var(--control);
+  padding: 5px 11px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-control);
   background: var(--input);
   color: var(--ink);
-  font: 13px var(--font);
-  cursor: pointer;
+  font: 550 12.5px var(--font);
 }
 .live-note,
 .live-panel small {

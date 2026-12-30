@@ -312,11 +312,11 @@
     margin: calc(10px * var(--space)) 15px;
   }
   .notes-empty {
-    margin: 0 15px calc(12px * var(--space));
+    margin: calc(10px * var(--space)) 15px calc(12px * var(--space));
   }
   .notes-list {
     gap: calc(10px * var(--space));
-    padding: 0 15px calc(15px * var(--space));
+    padding: calc(10px * var(--space)) 15px calc(15px * var(--space));
   }
   .note-card {
     gap: calc(6px * var(--space));
@@ -324,11 +324,11 @@
   }
   .scopes-body {
     gap: calc(12px * var(--space));
-    padding: 0 15px calc(15px * var(--space));
+    padding: calc(10px * var(--space)) 15px calc(15px * var(--space));
   }
   .triggers-list {
     gap: calc(6px * var(--space));
-    padding: 0 15px calc(15px * var(--space));
+    padding: calc(10px * var(--space)) 15px calc(15px * var(--space));
   }
   .trigger-row {
     gap: calc(8px * var(--space));
@@ -336,18 +336,18 @@
   }
   .np-body {
     gap: calc(10px * var(--space));
-    padding: 0 15px calc(12px * var(--space));
+    padding: calc(10px * var(--space)) 15px calc(12px * var(--space));
   }
   .np-row {
     gap: calc(10px * var(--space));
   }
   .seq-tracks {
     gap: calc(10px * var(--space));
-    padding: 0 15px calc(15px * var(--space));
+    padding: calc(10px * var(--space)) 15px calc(15px * var(--space));
   }
   .multiview-grid {
     gap: calc(10px * var(--space));
-    padding: 0 15px calc(15px * var(--space));
+    padding: calc(10px * var(--space)) 15px calc(15px * var(--space));
   }
   .spatial-mix {
     margin: 0 15px calc(12px * var(--space));
@@ -409,7 +409,7 @@
     gap: calc(12px * var(--space));
   }
   .paint-panel > :is(.hint, .paint-body) {
-    margin: calc(12px * var(--space)) 14px;
+    margin: calc(12px * var(--space)) 15px;
   }
   .paint-body {
     gap: calc(14px * var(--space));
@@ -419,7 +419,7 @@
     gap: calc(10px * var(--space));
   }
   .play-panel > :is(.hint, .play-body) {
-    margin: calc(12px * var(--space)) 14px;
+    margin: calc(12px * var(--space)) 15px;
   }
   .play-body {
     gap: calc(16px * var(--space));
@@ -445,7 +445,7 @@
   }
   @media (min-width: 601px) {
     .mp-panel:where(:not(.mp-routing)) {
-      padding: calc(18px * var(--space)) 18px;
+      padding: calc(15px * var(--space)) 15px;
     }
   }
   @media (min-width: 681px) {

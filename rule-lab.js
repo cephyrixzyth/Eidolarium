@@ -26,18 +26,18 @@ const NAMES = {
   grown: 'How far it has grown',
   seconds: 'Seconds to grow',
   sway: 'Sways in the wind',
-  pace: 'Speed of the wind and colours',
+  pace: 'Speed of the wind and colors',
   turn: 'Turned',
   x: 'Left or right',
   y: 'Down or up',
   size: 'Size',
   thick: 'Thickness of lines',
-  spread: 'Colours from root to tip',
-  flow: 'Colours flow',
+  spread: 'Colors from root to tip',
+  flow: 'Colors flow',
   response: 'Audio response',
 };
 const GROWS = { still: 'Stays grown', once: 'Grows once', again: 'Grows again and again, each one different', beat: 'Another one on loud beats', music: 'Grows with the loudness' };
-const COLOURING = { growth: 'From root to tip, with the colours below', rules: 'As the rules say' };
+const COLOURING = { growth: 'From root to tip, with the colors below', rules: 'As the rules say' };
 
 export function ruleDefaults() {
   return {
@@ -127,8 +127,8 @@ function editor(host, initial, edit) {
   for (const key of ['seconds', 'grown', 'sway', 'pace', 'response']) form.range(life, key, NAMES[key], limits[key]);
   const place = form.group('Place');
   for (const key of ['size', 'x', 'y', 'turn', 'thick']) form.range(place, key, NAMES[key], limits[key], key === 'turn' ? '°' : '');
-  const look = form.group('Colours');
-  form.select(look, 'colouring', 'Coloured', COLOURING);
+  const look = form.group('Colors');
+  form.select(look, 'colouring', 'Colored', COLOURING);
   form.check(look, 'paper', 'Paint the background the rules ask for');
   for (const key of ['spread', 'flow']) form.range(look, key, NAMES[key], limits[key]);
   form.palette(look);

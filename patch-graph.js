@@ -21,7 +21,7 @@ export const BLOCKS = {
   out: { group: '', label: 'Picture out', out: '', inputs: [image('in')], code: 'return $in;' },
   below: { group: 'Pictures', label: 'Layers below', out: 'image', inputs: [], code: 'vec2 u = p / vec2(RENDERSIZE.x / RENDERSIZE.y, 1.0) + 0.5; return u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ? vec4(0.0) : IMG_NORM_PIXEL(layersBelow, u);' },
   before: { group: 'Pictures', label: 'The frame before', out: 'image', inputs: [n('keep', 'Keep', 0.95, 0, 1)], code: 'vec2 u = p / vec2(RENDERSIZE.x / RENDERSIZE.y, 1.0) + 0.5; vec4 c = IMG_NORM_PIXEL(frameBefore, clamp(u, 0.0, 1.0)); return vec4(c.rgb * $keep, 1.0);', help: 'What the whole patch showed a frame ago, for trails and echoes.' },
-  color: { group: 'Pictures', label: 'One colour', out: 'image', inputs: [color('color', 'Colour', '#46dfb8')], code: 'return vec4($color, 1.0);' },
+  color: { group: 'Pictures', label: 'One color', out: 'image', inputs: [color('color', 'Color', '#46dfb8')], code: 'return vec4($color, 1.0);' },
   gradient: { group: 'Pictures', label: 'Gradient', out: 'image', inputs: [color('a', 'From', '#0b1026'), color('b', 'To', '#ff7a3d'), n('angle', 'Angle, turns', 0.25, 0, 1)], code: 'float a = $angle * 6.2832; return vec4(mix($a, $b, clamp(dot(p, vec2(cos(a), sin(a))) + 0.5, 0.0, 1.0)), 1.0);' },
   stripes: { group: 'Shapes', label: 'Stripes', out: 'number', inputs: [n('count', 'Count', 8, 1, 60), n('width', 'Width', 0.5, 0, 1), n('soft', 'Softness', 0.05, 0, 1), n('move', 'Move', 0, -10, 10)], code: 'float d = abs(fract(p.x * $count + $move) - 0.5) * 2.0; float s = max($soft, 0.01); return 1.0 - smoothstep($width - s, $width + s, d);' },
   shape: { group: 'Shapes', label: 'Round or cornered shape', out: 'number', inputs: [n('sides', 'Corners (0 is round)', 0, 0, 12), n('size', 'Size', 0.3, 0, 1), n('soft', 'Softness', 0.01, 0, 0.5), n('hollow', 'Hollow', 0, 0, 1)], code: 'float k = floor($sides + 0.5); float d = length(p); if (k >= 3.0) { float a = atan(p.x, p.y); float w = 6.2832 / k; d *= cos(floor(0.5 + a / w) * w - a) / cos(0.5 * w) * cos(0.5 * w); } float s = max($soft, 0.002); float r = $size; float o = 1.0 - smoothstep(r - s, r + s, d); float h = r * $hollow; return h > 0.0 ? o * smoothstep(h - s, h + s, d) : o;' },
@@ -42,14 +42,14 @@ export const BLOCKS = {
   pixels: warp('Big pixels', [n('count', 'Rows', 40, 2, 400)], 'float k = max(1.0, floor($count)); vec2 q = (floor(p * k) + 0.5) / k;'),
   tunnel: warp('Tunnel', [n('move', 'Move', 0, -100, 100), n('repeat', 'Repeat', 2, 1, 12)], 'float a = atan(p.y, p.x) / 6.2832; vec2 q = vec2(fract(a * floor($repeat + 0.5)) - 0.5, fract(0.15 / max(length(p), 0.004) + $move) - 0.5);'),
 
-  tint: { group: 'Colour', label: 'Two colours', out: 'image', inputs: [n('in', 'By', 0, 0, 1), color('a', 'Dark', '#07131c'), color('b', 'Bright', '#7de8ff')], code: 'return vec4(mix($a, $b, clamp($in, 0.0, 1.0)), 1.0);' },
-  rainbow: { group: 'Colour', label: 'Rainbow', out: 'image', inputs: [n('in', 'By', 0, 0, 1), n('shift', 'Shift', 0, -10, 10), n('soft', 'Softness', 0.2, 0, 1)], code: 'return vec4(mix(0.5 + 0.5 * cos(6.2832 * ($in + $shift + vec3(0.0, 0.33, 0.67))), vec3(1.0), $soft), 1.0);' },
-  hue: { group: 'Colour', label: 'Turn the hues', out: 'image', inputs: [image('in'), n('shift', 'Shift', 0.2, -10, 10), n('rich', 'Richness', 1, 0, 3)], code: 'vec4 c = $in; float a = $shift * 6.2832; vec3 k = vec3(0.57735); vec3 r = c.rgb * cos(a) + cross(k, c.rgb) * sin(a) + k * dot(k, c.rgb) * (1.0 - cos(a)); return vec4(max(vec3(0.0), mix(vec3(dot(r, vec3(0.299, 0.587, 0.114))), r, $rich)), c.a);' },
-  levels: { group: 'Colour', label: 'Light and contrast', out: 'image', inputs: [image('in'), n('light', 'Light', 1, 0, 4), n('contrast', 'Contrast', 1, 0, 4), n('gamma', 'Midtones', 1, 0.2, 4)], code: 'vec4 c = $in; return vec4(pow(max(vec3(0.0), (c.rgb * $light - 0.5) * $contrast + 0.5), vec3(1.0 / max($gamma, 0.05))), c.a);' },
-  invert: { group: 'Colour', label: 'Invert', out: 'image', inputs: [image('in')], code: 'vec4 c = $in; return vec4(1.0 - clamp(c.rgb, 0.0, 1.0), c.a);' },
-  steps: { group: 'Colour', label: 'Few colours', out: 'image', inputs: [image('in'), n('steps', 'Steps', 4, 2, 24)], code: 'vec4 c = $in; float k = max(1.0, floor($steps) - 1.0); return vec4(floor(clamp(c.rgb, 0.0, 1.0) * k + 0.5) / k, c.a);' },
-  edges: { group: 'Colour', label: 'Outlines', out: 'image', cost: 4, inputs: [image('in'), n('width', 'Width', 0.004, 0.001, 0.03), n('strength', 'Strength', 3, 0, 20)], code: 'float w = $width; vec3 x = $in(p + vec2(w, 0.0)).rgb - $in(p - vec2(w, 0.0)).rgb; vec3 y = $in(p + vec2(0.0, w)).rgb - $in(p - vec2(0.0, w)).rgb; return vec4(sqrt(x * x + y * y) * $strength, 1.0);' },
-  blur: { group: 'Colour', label: 'Blur', out: 'image', cost: 8, inputs: [image('in'), n('size', 'Size', 0.01, 0, 0.1)], code: 'vec4 c = vec4(0.0); float s = $size; for (int i = 0; i < 8; i++) { float a = float(i) * 2.39996; c += $in(p + sqrt((float(i) + 0.5) / 8.0) * s * vec2(cos(a), sin(a))); } return c / 8.0;' },
+  tint: { group: 'Color', label: 'Two colors', out: 'image', inputs: [n('in', 'By', 0, 0, 1), color('a', 'Dark', '#07131c'), color('b', 'Bright', '#7de8ff')], code: 'return vec4(mix($a, $b, clamp($in, 0.0, 1.0)), 1.0);' },
+  rainbow: { group: 'Color', label: 'Rainbow', out: 'image', inputs: [n('in', 'By', 0, 0, 1), n('shift', 'Shift', 0, -10, 10), n('soft', 'Softness', 0.2, 0, 1)], code: 'return vec4(mix(0.5 + 0.5 * cos(6.2832 * ($in + $shift + vec3(0.0, 0.33, 0.67))), vec3(1.0), $soft), 1.0);' },
+  hue: { group: 'Color', label: 'Turn the hues', out: 'image', inputs: [image('in'), n('shift', 'Shift', 0.2, -10, 10), n('rich', 'Richness', 1, 0, 3)], code: 'vec4 c = $in; float a = $shift * 6.2832; vec3 k = vec3(0.57735); vec3 r = c.rgb * cos(a) + cross(k, c.rgb) * sin(a) + k * dot(k, c.rgb) * (1.0 - cos(a)); return vec4(max(vec3(0.0), mix(vec3(dot(r, vec3(0.299, 0.587, 0.114))), r, $rich)), c.a);' },
+  levels: { group: 'Color', label: 'Light and contrast', out: 'image', inputs: [image('in'), n('light', 'Light', 1, 0, 4), n('contrast', 'Contrast', 1, 0, 4), n('gamma', 'Midtones', 1, 0.2, 4)], code: 'vec4 c = $in; return vec4(pow(max(vec3(0.0), (c.rgb * $light - 0.5) * $contrast + 0.5), vec3(1.0 / max($gamma, 0.05))), c.a);' },
+  invert: { group: 'Color', label: 'Invert', out: 'image', inputs: [image('in')], code: 'vec4 c = $in; return vec4(1.0 - clamp(c.rgb, 0.0, 1.0), c.a);' },
+  steps: { group: 'Color', label: 'Few colors', out: 'image', inputs: [image('in'), n('steps', 'Steps', 4, 2, 24)], code: 'vec4 c = $in; float k = max(1.0, floor($steps) - 1.0); return vec4(floor(clamp(c.rgb, 0.0, 1.0) * k + 0.5) / k, c.a);' },
+  edges: { group: 'Color', label: 'Outlines', out: 'image', cost: 4, inputs: [image('in'), n('width', 'Width', 0.004, 0.001, 0.03), n('strength', 'Strength', 3, 0, 20)], code: 'float w = $width; vec3 x = $in(p + vec2(w, 0.0)).rgb - $in(p - vec2(w, 0.0)).rgb; vec3 y = $in(p + vec2(0.0, w)).rgb - $in(p - vec2(0.0, w)).rgb; return vec4(sqrt(x * x + y * y) * $strength, 1.0);' },
+  blur: { group: 'Color', label: 'Blur', out: 'image', cost: 8, inputs: [image('in'), n('size', 'Size', 0.01, 0, 0.1)], code: 'vec4 c = vec4(0.0); float s = $size; for (int i = 0; i < 8; i++) { float a = float(i) * 2.39996; c += $in(p + sqrt((float(i) + 0.5) / 8.0) * s * vec2(cos(a), sin(a))); } return c / 8.0;' },
 
   mix: blend('Mix', 'vec3 c = b.rgb;'),
   add: blend('Add', 'vec3 c = a.rgb + b.rgb;'),
@@ -72,7 +72,7 @@ const CHOICES = {
   form: { sine: '0.5 - 0.5 * cos(x * 6.2832)', saw: 'x', square: 'step(0.5, x)', triangle: '1.0 - abs(x * 2.0 - 1.0)' },
   how: { add: 'a + b', subtract: 'a - b', multiply: 'a * b', divide: 'a / (abs(b) < 0.0001 ? 0.0001 : b)', smaller: 'min(a, b)', larger: 'max(a, b)', power: 'pow(max(a, 0.0), b)', above: 'step(b, a)' },
 };
-export const GROUPS = ['Pictures', 'Shapes', 'Bend', 'Colour', 'Mix', 'Numbers'];
+export const GROUPS = ['Pictures', 'Shapes', 'Bend', 'Color', 'Mix', 'Numbers'];
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const ID = /^b\d{1,4}$/;
@@ -249,7 +249,7 @@ const build = (list) => {
   return validatePatch({ nodes, values: {} });
 };
 export const EXAMPLES = {
-  smoke: { name: 'Coloured smoke', patch: () => build([
+  smoke: { name: 'Colored smoke', patch: () => build([
     ['b1', 'time', 10, 20, {}, { speed: 0.25 }, ['speed']],
     ['b2', 'clouds', 230, 20, { move: 'b1' }, { scale: 2.5 }, ['scale']],
     ['b3', 'clouds', 230, 220, { move: 'b1' }, { scale: 4 }],

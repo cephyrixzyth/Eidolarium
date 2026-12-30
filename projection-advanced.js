@@ -537,7 +537,7 @@ export function fillPattern(canvas, kind) {
 export const BENDS = [
   ['arc', 'Arc (top and bottom curve)'],
   ['arc-side', 'Arc sideways (sides curve)'],
-  ['bulge', 'Bulge from the centre'],
+  ['bulge', 'Bulge from the center'],
 ];
 export function bendMesh(mesh, columns, rows, mode, amount) {
   const a = Math.max(-0.5, Math.min(0.5, amount));

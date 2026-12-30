@@ -120,7 +120,7 @@ export function parseCube(text, fileName = 'LUT') {
   const size = size3 || size1;
   if (!Number.isInteger(size) || size < 2 || (size3 ? size > 129 : size > 65536))
     throw new Error('That file has no usable LUT size.');
-  if (rows.length !== (size3 ? size ** 3 : size)) throw new Error('That LUT has the wrong number of colours for its size.');
+  if (rows.length !== (size3 ? size ** 3 : size)) throw new Error('That LUT has the wrong number of colors for its size.');
   if (!low.every((v, i) => Number.isFinite(v) && high[i] > v)) throw new Error('That LUT has an invalid input range.');
   const n = Math.min(MAX_LUT_SIZE, size3 || MAX_LUT_SIZE),
     data = new Uint8Array(n ** 3 * 3);

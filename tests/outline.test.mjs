@@ -21,7 +21,7 @@ test('path letters, relative and absolute, with curves and packed arc flags', ()
   assert.deepEqual(parsePath('nonsense 1 2'), []);
 });
 
-test('SVG groups pass on transforms and colours', () => {
+test('SVG groups pass on transforms and colors', () => {
   assert.deepEqual(parseTransform('translate(10 5) scale(2)'), [2, 0, 0, 2, 10, 5]);
   const r = parseTransform('rotate(90, 1, 0)');
   near(r[4], 1);
@@ -37,7 +37,7 @@ test('SVG groups pass on transforms and colours', () => {
   assert.deepEqual([svgColor('rgb(255, 128, 0)'), svgColor('#abc'), svgColor('none', '#111111'), svgColor('', '#111111'), svgColor('url(#g)', '#222222')], ['#ff8000', '#aabbcc', null, '#111111', '#222222']);
 });
 
-test('drawings are centred, thinned out and saved as whole numbers', () => {
+test('drawings are centered, thinned out and saved as whole numbers', () => {
   assert.deepEqual(simplify([[0, 0], [1, 0.001], [2, 0], [2, 2]], 0.01), [[0, 0], [2, 0], [2, 2]]);
   const [s] = fitShapes([{ points: [[0, 0], [200, 0], [200, 100], [0, 100]], closed: true, fill: '#ff0000', line: null }]);
   assert.deepEqual(s.points, [[-0.5, -0.25], [0.5, -0.25], [0.5, 0.25], [-0.5, 0.25]]);

@@ -3,7 +3,7 @@
 // simulation, so strokes swirl, bleed, grow or rise like smoke.
 export const LOOKS = [
   ['marbling', 'Marbling: ink that swirls and pushes ink aside'],
-  ['watercolour', 'Watercolour: bleeds into the paper'],
+  ['watercolour', 'Watercolor: bleeds into the paper'],
   ['growth', 'Growth: coral that spreads from your strokes'],
   ['smoke', 'Smoke: rises and curls away'],
 ];

@@ -133,7 +133,7 @@ test('widgets show what the studio reports', () => {
   assert.equal(labelText('{scene}: {track} {bpm} {other}', state), 'Tide: Plaid - Eyen 0 {other}');
 });
 
-test('colours survive the wheel', () => {
+test('colors survive the wheel', () => {
   for (const c of ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000', '#e8ba7c', '#123456']) {
     const { h, s, v } = hexToHsv(c);
     assert.equal(hsvToHex(h, s, v), c);

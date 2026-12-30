@@ -110,7 +110,7 @@ export function mountNotes({ host, getNotes, change, targets, currentScene, noti
     on.disabled = !!note.locked;
     on.onchange = () => save((all) => (all[index].on = on.value));
     const color = el('select');
-    color.setAttribute('aria-label', 'Note ' + (index + 1) + ' colour');
+    color.setAttribute('aria-label', 'Note ' + (index + 1) + ' color');
     color.append(...LABEL_COLORS.map(([v, l]) => new Option(l, v)));
     color.value = note.color || '';
     color.disabled = !!note.locked;

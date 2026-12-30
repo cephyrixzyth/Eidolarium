@@ -105,7 +105,7 @@ function editor(host, initial, edit) {
       for (let j = 0; j < s.kinds; j++) {
         const input = element('input');
         Object.assign(input, { type: 'number', min: -1, max: 1, step: 0.1, value: Number(rules[i * s.kinds + j].toFixed(2)) });
-        input.setAttribute('aria-label', 'Kind ' + (i + 1) + ' towards kind ' + (j + 1));
+        input.setAttribute('aria-label', 'Kind ' + (i + 1) + ' toward kind ' + (j + 1));
         input.onchange = () => {
           const now = form.get(),
             all = rulesFor(now),
@@ -125,7 +125,7 @@ function editor(host, initial, edit) {
   for (const key of ['size', 'trail']) form.range(look, key, NAMES[key], limits[key]);
   const hand = form.group('Hand control');
   for (const key of ['hand', 'handX', 'handY']) form.range(hand, key, NAMES[key], limits[key]);
-  form.palette(form.group('Colours, one part for each kind'));
+  form.palette(form.group('Colors, one part for each kind'));
   form.sync();
   return () => form.dispose();
 }

@@ -41,7 +41,7 @@ const NAMES = {
   jaw: 'Opens the mouth',
   smile: 'Smiles',
 };
-const COLORS = { skin: 'Skin', second: 'Second colour', accent: 'Eyes and lights', lines: 'Lines' };
+const COLORS = { skin: 'Skin', second: 'Second color', accent: 'Eyes and lights', lines: 'Lines' };
 // Colours that suit each character, taken when it is chosen.
 const COSTUMES = {
   monster: ['#7ed957', '#ff8a3d', '#ffcf33'], cat: ['#f4a259', '#5b8e7d', '#8cd867'], rabbit: ['#e9e4f0', '#f7a8b8', '#7b4b94'], robot: ['#9fb4c7', '#4f6d8a', '#4be3ff'],
@@ -62,7 +62,7 @@ export function avatarDefaults() {
 export function validateAvatar(value) {
   const d = avatarDefaults(),
     s = validateOptions(value, d, limits, { character: Object.keys(CHARACTERS), style: Object.keys(DRAWN), source: Object.keys(SOURCES) }, ['mirror', 'body', 'alone']);
-  for (const key of Object.keys(COLORS)) if (!COLOR.test((s[key] = value[key] ?? d[key]))) throw new Error('Choose a colour.');
+  for (const key of Object.keys(COLORS)) if (!COLOR.test((s[key] = value[key] ?? d[key]))) throw new Error('Choose a color.');
   s.pictures = Object.fromEntries(Object.keys(PICTURES).map((key) => [key, validatePicture(value.pictures?.[key])]));
   return s;
 }

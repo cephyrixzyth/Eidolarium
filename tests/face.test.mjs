@@ -18,7 +18,7 @@ test('faces ease from where they were and new faces appear at once', () => {
   assert.deepEqual(trackFaces(old, []), []);
 });
 
-test('face regions grow around the centre of each face', () => {
+test('face regions grow around the center of each face', () => {
   const [r] = faceRegions([{ x: 0.25, y: 0.25, w: 0.5, h: 0.5 }], 200, 100, 1);
   assert.equal(r.cx, 100);
   assert.equal(r.cy, 50);

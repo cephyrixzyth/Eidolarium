@@ -876,7 +876,7 @@ void main(){
 // that drip, bulge and look back.
 export const posters = trip(
   'posters',
-  'Flat poster cartoons: melting curtains of colour, swelling 1960s poster bands, a wall of watching eyes and a sea of holes. Bass makes them swell.',
+  'Flat poster cartoons: melting curtains of color, swelling 1960s poster bands, a wall of watching eyes and a sea of holes. Bass makes them swell.',
   `
 vec3 curtains(vec2 p,float bass){
   // Curtains hang one in front of another and all slide down: a new one is always on its way.
@@ -1205,7 +1205,7 @@ void main(){
 // Hyperspace: flying fast through light, halls and tunnels.
 export const hyperspace = trip(
   'hyperspace',
-  'Flight: two walls of streaked light, neon portals along a bending road, jewelled folded halls and a tunnel of scales with watching eyes. Bass pushes the walls of light outward.',
+  'Flight: two walls of streaked light, neon portals along a bending road, jeweled folded halls and a tunnel of scales with watching eyes. Bass pushes the walls of light outward.',
   `
 vec2 path(float z){return bend*vec2(sin(z*0.23)+0.4*sin(z*0.51),0.6*cos(z*0.19)+0.3*sin(z*0.37));}
 vec3 stargate(vec2 p,float bass){

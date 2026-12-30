@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { gray, grayDecode, patternList, drawPattern, decode, projectorQuad, solveMesh, sampleDecoded, CODE_BITS } from '../structured-light.js';
 
-test('Gray codes round-trip and neighbours differ by one bit', () => {
+test('Gray codes round-trip and neighbors differ by one bit', () => {
   for (let i = 0; i < 1024; i++) {
     assert.equal(grayDecode(gray(i)), i);
     if (i) assert.equal(Math.log2(gray(i) ^ gray(i - 1)) % 1, 0);

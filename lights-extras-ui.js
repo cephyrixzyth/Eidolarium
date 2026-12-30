@@ -46,7 +46,7 @@ export function mountPatterns(host, { groups }) {
   const count = make('span', { className: 'cx-note' });
   const add = make('button', { type: 'button', className: 'secondary', textContent: 'Add a pattern', id: 'pattern-add' });
   const list = make('div', { className: 'cx-fixtures' });
-  box.append(make('summary', {}, 'Patterns ', count), make('p', { className: 'cx-note', textContent: 'Light patterns in time with the tempo, over the colours from the picture. Later patterns lie on top.' }), list, add);
+  box.append(make('summary', {}, 'Patterns ', count), make('p', { className: 'cx-note', textContent: 'Light patterns in time with the tempo, over the colors from the picture. Later patterns lie on top.' }), list, add);
   host.append(box);
   const save = () => write(EFFECTS_KEY, layers);
   const change = (i, patch) => {
@@ -125,8 +125,8 @@ export function mountPatterns(host, { groups }) {
             field('On', pick(known, l.target, (target) => change(i, { target }))),
             field('Runs', pick(SPREADS, l.spread, (spread) => change(i, { spread }))),
             field('Mixes', pick(BLENDS, l.blend, (blend) => change(i, { blend }))),
-            field('Colour', colour('color')),
-            field('Second colour', colour('color2')),
+            field('Color', colour('color')),
+            field('Second color', colour('color2')),
             field('Beats per turn', number(l.beats, 0.25, 64, 0.25, (beats) => change(i, { beats }))),
             field('Width %', number(Math.round(l.width * 100), 1, 100, 1, (v) => change(i, { width: v / 100 }))),
             field('Level %', number(Math.round(l.level * 100), 0, 100, 1, (v) => change(i, { level: v / 100 }))),

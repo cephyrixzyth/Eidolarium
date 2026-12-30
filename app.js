@@ -637,7 +637,7 @@ function surfaceChoices(kind) {
   const numbered = (p, i) => i + 1 + '. ' + p.label;
   if (kind === 'color')
     return [
-      ['Colours', [['color:text', 'Text overlay'], ['color:scope', 'Oscilloscope']]],
+      ['Colors', [['color:text', 'Text overlay'], ['color:scope', 'Oscilloscope']]],
       ['Scene parameters', params.flatMap((p, i) => (p.type === 'color' ? [['color:param.' + i, numbered(p, i)]] : []))],
     ];
   const values = [
@@ -7068,7 +7068,7 @@ function mountConnections() {
     color(target, value) {
       if (target.startsWith('param.')) return moveSceneParam(Number(target.slice(6)), value);
       const key = SURFACE_COLORS[target];
-      if (!key) return 'Unknown colour ' + target + '.';
+      if (!key) return 'Unknown color ' + target + '.';
       settings.set(key, value);
       return '';
     },
@@ -7268,7 +7268,7 @@ function mountConnections() {
     id: 'fixtures',
     title: 'Light fixtures',
     description:
-      'Each light takes the average colour of its square on the picture. A strip takes evenly spaced pixels between its two ends. Universe numbers are sent as entered (Art-Net usually starts at 0, sACN at 1).',
+      'Each light takes the average color of its square on the picture. A strip takes evenly spaced pixels between its two ends. Universe numbers are sent as entered (Art-Net usually starts at 0, sACN at 1).',
     before: 'lights',
   });
   lights = mountLights(lightsPanel.content, { settings, bridge, program: preview, notify, download, getBeats: () => local.beatInfo().beats, getLevel: () => lastAudio?.level || 0, getMaster: lightLevel });

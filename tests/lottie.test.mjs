@@ -8,14 +8,14 @@ import { readZip, writeZip } from '../show-package.js';
 
 const sample = () => JSON.parse(readFileSync(new URL('./fixtures/ball.lottie.json', import.meta.url), 'utf8'));
 
-test('A file tells its length, colours, words and parts', () => {
+test('A file tells its length, colors, words and parts', () => {
   const d = describeLottie(checkLottie(sample()).doc);
   assert.deepEqual([d.seconds, d.w, d.h], [2, 200, 100]);
   assert.deepEqual(d.colours.sort(), ['#0000ff', '#ff0000']);
   assert.deepEqual(d.words, ['HELLO']);
   assert.deepEqual(d.parts, [{ name: 'Second half', from: 0.5, to: 1 }]);
 });
-test('Colours and words change in a copy', () => {
+test('Colors and words change in a copy', () => {
   const doc = sample(),
     out = dressLottie(doc, { '#ff0000': '#00ff00' }, { HELLO: 'BYE' });
   assert.ok(describeLottie(out).colours.includes('#00ff00'));

@@ -152,7 +152,7 @@ export function mountCueTimeline(host, { cues, position, inner = () => [], cueNa
     };
     const a = song.analysis;
     const parts = [];
-    if (progress !== null) parts.push(el('span', null, 'Analysing the song: ' + Math.round(progress * 100) + '%'));
+    if (progress !== null) parts.push(el('span', null, 'Analyzing the song: ' + Math.round(progress * 100) + '%'));
     else if (!a) parts.push(b('Find beats and sections', 'Reads the tempo, the bars and where the music changes', analyse));
     else {
       parts.push(el('span', null, (a.bpm ? a.bpm + ' BPM · ' + a.bars.length + ' bars · ' : 'No steady beat found · ') + a.sections.length + (a.sections.length === 1 ? ' section' : ' sections')));
@@ -180,7 +180,7 @@ export function mountCueTimeline(host, { cues, position, inner = () => [], cueNa
     const worker = new Worker(new URL('./track-worker.js', import.meta.url), { type: 'module' });
     const end = (error) => {
       worker.terminate();
-      if (error) notify('The song could not be analysed: ' + error);
+      if (error) notify('The song could not be analyzed: ' + error);
       if (song === mine) renderSong();
       draw();
     };

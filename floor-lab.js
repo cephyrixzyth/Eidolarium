@@ -74,7 +74,7 @@ function editor(host, initial, edit) {
   });
   const hand = form.group('Hand control');
   for (const key of ['hand', 'handX', 'handY']) form.range(hand, key, NAMES[key], limits[key]);
-  form.palette(form.group('Colours, from floor to brightest'));
+  form.palette(form.group('Colors, from floor to brightest'));
   form.sync();
   return () => form.dispose();
 }

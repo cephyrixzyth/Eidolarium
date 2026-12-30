@@ -44,7 +44,7 @@ Give the first cue of each song a name in **Starts the song** under its gear but
 
 ## Edit the list as a spreadsheet
 
-**Save cue sheet** writes the list as a CSV file with songs, names, scenes, start times, lengths, fades, notes and the four live controls. Edit it in a spreadsheet and read it back with **Import markers**. A row whose *cue* number is in the current list keeps that cue's messages, jump and other settings, so you can reorder rows freely; rows without a number are new cues. *starts* and *timecode* (the address where the cue begins, at the rate in *Settings › Timecode*) are only for reading. Cells that make no sense are reported and skipped. **Undo** brings back the old list.
+**Export cue sheet** writes the list as a CSV file with songs, names, scenes, start times, lengths, fades, notes and the four live controls. Edit it in a spreadsheet and read it back with **Import markers**. A row whose *cue* number is in the current list keeps that cue's messages, jump and other settings, so you can reorder rows freely; rows without a number are new cues. *starts* and *timecode* (the address where the cue begins, at the rate in *Settings › Timecode*) are only for reading. Cells that make no sense are reported and skipped. **Undo** brings back the old list.
 
 ## Check every cue before the show
 
@@ -109,7 +109,7 @@ Under **Nested timelines**, **Make a montage from videos…** puts one piece per
 
 Choose a control under **Automate**. Its lane opens below the cues; the other lanes that have points show faintly behind it.
 
-- Click the lane to add a point and drag to move it. Points snap to cue starts and, with an analysed song, to its beats. Hold **Alt** to place them freely.
+- Click the lane to add a point and drag to move it. Points snap to cue starts and, with an analyzed song, to its beats. Hold **Alt** to place them freely.
 - **Shift-drag** selects several points. Drag one to move them all, or use **Stronger**, **Weaker**, **Upside down**, **Backwards** and **Repeat after**.
 - With one point selected, type its exact time and value. **To the next** sets the curve to the following point.
 - **Add a point** puts one at the playhead with the value the control has now. **Delete** removes the selection.

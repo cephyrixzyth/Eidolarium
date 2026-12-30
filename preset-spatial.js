@@ -321,7 +321,7 @@ const specifications = [
     slug: 'proscenium-silks',
     title: 'Proscenium Silks',
     description: 'Folded fabric frames a pool of light while an independent trim follows the hem.',
-    tags: ['theatre', 'drapery', 'reveal'],
+    tags: ['theater', 'drapery', 'reveal'],
     forms: ['Tieback wings', 'Scalloped fly', 'Diagonal draw', 'Pleated canopy'],
     layers: ['Velvet and backlight', 'Hem and piping'],
     density: [2.6, 4.7],

@@ -176,7 +176,14 @@
 .surface-panel .cs-tabs,
 .surface-panel .cs-tools,
 .surface-panel .cs-inspector {
-  padding: 0 15px 12px;
+  padding: 10px 15px 0;
+}
+.surface-panel .cs-empty > .notes-empty {
+  margin: 0 0 12px;
+}
+.surface-panel .cs-stage,
+.surface-panel .cs-empty {
+  padding-bottom: 12px;
 }
 .surface-panel .cs-grid {
   min-height: 320px;
@@ -185,11 +192,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.cs-tabs button[aria-pressed='true'],
-#surface-edit[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 .cs-tools:not([hidden]),
 .cs-inspector:not([hidden]) {

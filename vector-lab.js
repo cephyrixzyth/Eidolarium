@@ -25,7 +25,7 @@ const drawingOf = (art) => {
 export function validateVector(value) {
   const s = validateOptions(value, defaults, limits, choices, ['bold', 'ownColors']);
   if (typeof (s.text = value.text ?? defaults.text) !== 'string' || s.text.length > 200) throw new Error('Use up to 200 characters.');
-  for (const k of ['colorA', 'colorB']) if (!COLOR.test((s[k] = value[k] ?? defaults[k]))) throw new Error('Choose a colour.');
+  for (const k of ['colorA', 'colorB']) if (!COLOR.test((s[k] = value[k] ?? defaults[k]))) throw new Error('Choose a color.');
   s.art = value.art ?? null;
   if (s.art) unpackShapes(s.art);
   if (s.source === 'art' && !s.art) throw new Error('Choose an SVG or picture file first.');
@@ -224,9 +224,9 @@ function editor(host, initial, onEdit) {
   form.range(what, 'size', 'Size', limits.size);
   const look = form.group('Look');
   form.select(look, 'look', 'Show', { lines: 'Lines', filled: 'Filled', both: 'Filled with lines' });
-  form.check(look, 'ownColors', "The drawing's own colours");
-  color(form, look, 'colorA', 'First colour');
-  color(form, look, 'colorB', 'Second colour');
+  form.check(look, 'ownColors', "The drawing's own colors");
+  color(form, look, 'colorA', 'First color');
+  color(form, look, 'colorB', 'Second color');
   for (const [k, n] of [['width', 'Line width'], ['glow', 'Glow'], ['wobble', 'Wobble'], ['echoes', 'Echoes'], ['echoStep', 'Echo spacing'], ['response', 'Moves with the music']]) form.range(look, k, n, limits[k]);
   const draw = form.group('Drawing itself');
   form.select(draw, 'drawing', 'Lines appear', { whole: 'All at once', loop: 'Drawn in and out, over and over', beat: 'Drawn in and out with the beat', chase: 'As a run of light', manual: 'By the Drawn part control' });

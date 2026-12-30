@@ -19,16 +19,13 @@
   min-width: 0;
   background: var(--panel);
   border: 1px solid var(--mp-border);
-  border-radius: 12px;
-  padding: 18px;
+  border-radius: var(--radius);
+  padding: 15px;
 }
 .mp-layout h3 {
   margin: 0;
   color: var(--mp-paper);
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font: 550 13px var(--font);
 }
 .mp-layout p,
 .mp-caption,
@@ -67,24 +64,19 @@
   font: inherit;
   font-size: 12px;
 }
-.mp-layout select,
-.mp-layout input[type='text'],
-.mp-layout input[type='number'],
-.mp-layout button:not([data-pin]) {
+.mp-layout :is(select, input:is([type='text'], [type='number'])) {
   margin: 0;
   min-width: 0;
-  height: 34px;
-  padding: 0 10px;
-  color: var(--mp-paper);
-  background: var(--bg);
-  border: 1px solid var(--mp-border);
-  border-radius: 6px;
-  font: inherit;
-  font-size: 12px;
-  line-height: normal;
 }
-.mp-layout select {
-  appearance: auto;
+/* The buttons here have no class of their own and look like .secondary. */
+.mp-layout button:not([data-pin], [data-vertex], [data-node]) {
+  min-height: var(--control);
+  padding: 5px 11px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  color: var(--ink);
+  font: 550 12.5px var(--font);
 }
 .mp-layout input[type='number'] {
   width: 100%;
@@ -138,8 +130,13 @@
 .mp-layout button {
   cursor: pointer;
 }
-.mp-layout button:not([data-pin]):hover {
+.mp-layout button:not([data-pin], [data-vertex], [data-node]):hover {
   border-color: var(--control-line);
+  background: var(--raised);
+}
+.mp-layout button:not([data-pin], [data-vertex], [data-node])[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .mp-layout button[hidden] {
   display: none;
@@ -164,11 +161,10 @@
   width: 16px;
   height: 16px;
 }
-.mp-layout button.mp-launch {
+.mp-layout button.mp-launch:not([data-pin], [data-vertex]) {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: transparent;
   color: var(--accent-ink);
-  font-weight: 650;
 }
 .mp-gutter {
   margin-top: 16px;
@@ -244,7 +240,6 @@
 .mp-settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
-  align-items: start;
   gap: 12px;
 }
 .mp-heading {
@@ -375,11 +370,6 @@ html:has(.eidolarium-output),
   margin-top: 15px;
   padding-top: 12px;
   border-top: 1px solid var(--mp-border);
-}
-.mp-advanced summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 13px;
 }
 .mp-tone {
   display: grid;
@@ -516,14 +506,15 @@ html:has(.eidolarium-output),
 }
 .plan-panel > summary h2 {
   display: inline;
-  font-size: 1.05rem;
   margin: 0;
+  font: 550 13px var(--font);
 }
 .plan-panel > summary span,
 .plan-legend,
 .plan-lens-status {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 12px;
+  font-weight: 400;
 }
 .plan-grid {
   display: grid;
@@ -716,7 +707,7 @@ html:has(.eidolarium-output),
 }
 .mp-options h4 {
   margin: 16px 0 0;
-  font-size: 13px;
+  font: 600 12px var(--font);
 }
 .mp-source-view {
   display: block;
@@ -776,24 +767,15 @@ html:has(.eidolarium-output),
   margin: 10px 0 0;
   padding: 0;
 }
-.mp-surface-list button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
 .mp-surface-list button.is-hidden {
   text-decoration: line-through;
 }
 .mp-surfaces h4 {
   margin: 16px 0 0;
-  font-size: 13px;
+  font: 600 12px var(--font);
 }
 .mp-surfaces details {
   margin-top: 12px;
-}
-.mp-surfaces summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 13px;
 }
 .mp-surfaces .mp-check {
   display: flex;
@@ -849,10 +831,6 @@ html:has(.eidolarium-output),
   gap: 0.4rem;
   align-items: center;
 }
-.venue-bar button[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .venue-gap {
   width: 0.8rem;
 }
@@ -869,13 +847,13 @@ html:has(.eidolarium-output),
 }
 .venue-side h2,
 .venue-tools h2 {
-  font-size: 1rem;
   margin: 0 0 0.4rem;
+  font: 550 13px var(--font);
 }
 .venue-side h3,
 .venue-tools h3 {
-  font-size: 0.85rem;
   margin: 0.8rem 0 0.3rem;
+  font: 600 12px var(--font);
 }
 .venue-list {
   display: grid;
@@ -899,6 +877,7 @@ html:has(.eidolarium-output),
   background: var(--input);
 }
 .venue-list .venue-item.active {
+  background: var(--accent-soft);
   border-color: var(--accent);
 }
 .venue-list .venue-item.off {
@@ -979,16 +958,6 @@ html:has(.eidolarium-output),
 .venue-stage .venue-field small {
   display: none;
 }
-.venue input:not([type='checkbox']):not([type='color']),
-.venue textarea {
-  min-height: 28px;
-  padding: 0.2rem 0.45rem;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--input);
-  color: var(--ink);
-  font: inherit;
-}
 .venue-tick input[type='checkbox'],
 .venue-layer input[type='checkbox'] {
   width: auto;
@@ -1048,11 +1017,12 @@ html:has(.eidolarium-output),
 }
 .venue-tools summary h2 {
   display: inline;
-  margin-right: 0.75rem;
+  margin: 0 0.75rem 0 0;
 }
 .venue-tools summary span {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 12px;
+  font-weight: 400;
 }
 .venue-tools details[open] > summary {
   margin-bottom: 0.6rem;
@@ -1105,8 +1075,8 @@ html:has(.eidolarium-output),
   background: #000a;
 }
 .study-editor .venue-bar h2 {
-  font-size: 1.1rem;
   margin: 0 0.6rem 0 0;
+  font: 550 15px var(--font);
 }
 .paper-main {
   display: grid;
@@ -1137,6 +1107,7 @@ html:has(.eidolarium-output),
   background: var(--input);
 }
 .paper-list .venue-item.active {
+  background: var(--accent-soft);
   border-color: var(--accent);
 }
 .paper-desk {
@@ -1222,19 +1193,10 @@ html:has(.eidolarium-output),
 .mp-frames {
   flex-basis: 100%;
 }
-.mp-frames summary,
-.led-wall summary {
-  cursor: pointer;
-}
-.led-wall > summary {
-  color: var(--mp-paper);
-  font-size: 16px;
-  font-weight: 600;
-}
 .led-wall h4 {
   margin: 18px 0 8px;
   color: var(--mp-paper);
-  font-size: 13px;
+  font: 600 12px var(--font);
 }
 .led-wall-fields {
   display: grid;
@@ -1272,4 +1234,10 @@ html:has(.eidolarium-output),
 }
 .led-wall .mp-check input {
   width: auto;
+}
+/* Three cards share a wide row, so none leaves a gap beside it. */
+@media (min-width: 1100px) {
+  .mp-settings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

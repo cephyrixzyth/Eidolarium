@@ -29,7 +29,7 @@ export const collections = [
     slug: 'deep-zooms',
     title: 'Deep Zooms',
     description:
-      'Worlds inside worlds, without end: painted doorways, an eye in the pupil of every eye, a jungle that keeps parting and square windows wound into a spiral. Each world has its own colours.',
+      'Worlds inside worlds, without end: painted doorways, an eye in the pupil of every eye, a jungle that keeps parting and square windows wound into a spiral. Each world has its own colors.',
     tags: ['zoom', 'infinite', 'droste', 'spiral', 'eyes', 'jungle', 'psychedelic', 'cartoon', 'ISF'],
     forms: ['Doorways', 'Eye in eye', 'Jungle portal', 'Window spiral'],
     kind: 'zooms',
@@ -47,7 +47,7 @@ export const collections = [
     slug: 'liquid-light',
     title: 'Liquid Light',
     description:
-      'A 1960s light show in a glass dish: oil cells in coloured dye, combed marbling, ink drops that push each other aside and a slide boiling on the lamp. Press the glass by hand with Press here.',
+      'A 1960s light show in a glass dish: oil cells in colored dye, combed marbling, ink drops that push each other aside and a slide boiling on the lamp. Press the glass by hand with Press here.',
     tags: ['liquid', 'oil', 'marbling', 'ink', 'light show', '1960s', 'psychedelic', 'audio reactive', 'ISF'],
     forms: ['Oil dish', 'Combed marbling', 'Ink drops', 'Boiling slide'],
     kind: 'liquid',
@@ -64,7 +64,7 @@ export const collections = [
     slug: 'melting-posters',
     title: 'Melting Posters',
     description:
-      'Flat colour and thick lines from 1960s posters and trippy cartoons: curtains of paint that never stop dripping, swelling hand-drawn bands, a wall of eyes that follow a point and a sea of holes.',
+      'Flat color and thick lines from 1960s posters and trippy cartoons: curtains of paint that never stop dripping, swelling hand-drawn bands, a wall of eyes that follow a point and a sea of holes.',
     tags: ['poster', 'cartoon', 'melting', 'eyes', 'op art', '1960s', 'psychedelic', 'flat', 'ISF'],
     forms: ['Dripping curtains', 'Swelling bands', 'Watching eyes', 'Sea of holes'],
     kind: 'posters',
@@ -98,9 +98,9 @@ export const collections = [
     slug: 'hyperspace',
     title: 'Hyperspace',
     description:
-      'Fast flight: a star gate of streaked light, neon portals along a bending road, jewelled halls folded out of themselves and a tunnel of scales where some of the scales are eyes.',
+      'Fast flight: a star gate of streaked light, neon portals along a bending road, jeweled halls folded out of themselves and a tunnel of scales where some of the scales are eyes.',
     tags: ['tunnel', 'flight', 'star gate', 'slit scan', 'fractal', 'neon', 'psychedelic', '3D', 'ISF'],
-    forms: ['Star gate', 'Neon portals', 'Jewelled halls', 'Dragon tunnel'],
+    forms: ['Star gate', 'Neon portals', 'Jeweled halls', 'Dragon tunnel'],
     kind: 'hyperspace',
     source: hyperspace,
     ranges: { place: [0, 100], lift: [0.5, 1.2], rainbow: [0, 0.5], outline: [0.6, 1.4], bend: [0.2, 1], density: [4, 10], sides: [3, 8], roll: [-0.3, 0.3], glow: [0.5, 1.2] },

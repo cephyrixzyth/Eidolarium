@@ -220,7 +220,7 @@ const instruments = [
     'Five folded ribbons weave across the plane with textured fibers and moving specular ridges.',
   ],
   [
-    'Paper Amphitheatre',
+    'Paper Amphitheater',
     'fan',
     'citrus',
     'Pulse',

@@ -49,7 +49,7 @@ export function openMediaSearch({ kinds = ['image', 'video'], use }) {
   library.append(new Option('Wikimedia Commons', 'commons'), new Option('Openverse', 'openverse'));
   close.type = 'button';
   form.append(words, kind, library, go, close);
-  const about = el('p', 'hint', 'Your words go to the chosen library only when you press Search. Each result shows its licence; what you use is added to the show’s credits.'),
+  const about = el('p', 'hint', 'Your words go to the chosen library only when you press Search. Each result shows its license; what you use is added to the show’s credits.'),
     status = el('p', 'media-search-status'),
     list = el('div', 'media-search-list'),
     more = el('button', 'secondary', 'More results');

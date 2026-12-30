@@ -115,7 +115,7 @@ sys.exit(launch.main())`;
     const before = await look();
     await p.locator('#overlay-list .seq-head').last().getByRole('button', { name: 'on screen' }).click();
     await p.waitForTimeout(900);
-    assert.ok((await look()) > before + 20, 'the names are drawn in their colour');
+    assert.ok((await look()) > before + 20, 'the names are drawn in their color');
     if (process.env.SHOT) await p.locator('#program').screenshot({ path: process.env.SHOT }), await box.screenshot({ path: process.env.SHOT.replace('.png', '-ui.png') });
     chat.write('@target-msg-id=m' + sent + ' :tmi.twitch.tv CLEARMSG #dome :x\r\n');
     await box.locator('#stream-chat-log', { hasText: 'dark please' }).waitFor({ state: 'hidden' });

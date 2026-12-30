@@ -3,16 +3,16 @@
 // sender at the end.
 
 export const PHONE_LOOKS = [
-  ['steady', 'One colour'],
+  ['steady', 'One color'],
   ['pulse', 'Pulse with the beat'],
   ['flash', 'Flash on the beat'],
-  ['halves', 'Groups swap colours'],
+  ['halves', 'Groups swap colors'],
   ['wave', 'Wave through the room'],
   ['sparkle', 'Sparkle'],
   ['rainbow', 'Rainbow'],
 ];
 export const PHONE_COLOURS = [
-  ['own', 'The colours here'],
+  ['own', 'The colors here'],
   ['picture', 'From the picture'],
   ['cover', 'From the cover art'],
 ];

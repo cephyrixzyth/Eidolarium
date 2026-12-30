@@ -54,8 +54,8 @@ function flameReport(text) {
   const colours = count(text, /<color[\s>/]/gi);
   if (palette) {
     const declared = /<palette[^>]*\bcount\s*=\s*"(\d+)"/i.exec(text);
-    kept.push('Palette' + (declared ? ' of ' + declared[1] + ' colours' : ''));
-  } else if (colours) kept.push('Palette of ' + plural(colours, 'colour stop'));
+    kept.push('Palette' + (declared ? ' of ' + declared[1] + ' colors' : ''));
+  } else if (colours) kept.push('Palette of ' + plural(colours, 'color stop'));
   else changed.push('The file has no palette, so the studio fallback palette is used.');
   const camera = ['cam_yaw', 'cam_pitch', 'cam_roll', 'cam_persp', 'cam_perspective', 'cam_pos_x', 'cam_pos_y', 'cam_pos_z']
     .filter((k) => root.attrs.has(k) && Number(root.attrs.get(k)) !== 0);
@@ -138,7 +138,7 @@ function isfReport(text) {
     kept.push(plural(passes.length, 'render pass', 'render passes') +
       (passes.some((p) => p?.PERSISTENT) ? ', with feedback between frames' : ''));
   if (typeof meta.CREDIT === 'string' && meta.CREDIT.trim()) kept.push('Credit: ' + meta.CREDIT.trim().slice(0, 200));
-  else changed.push('The file names no author or licence (CREDIT). Check where it came from before sharing it.');
+  else changed.push('The file names no author or license (CREDIT). Check where it came from before sharing it.');
   if (inputs.some((i) => i?.TYPE === 'image'))
     changed.push('The image input shows the layer below, or the camera or media the shader is filtering.');
   if (inputs.some((i) => i?.TYPE === 'audio' || i?.TYPE === 'audioFFT'))
@@ -166,7 +166,7 @@ export function shadertoyReport(source) {
   if (/\biMouse\b/.test(source)) dropped.push('iMouse is always zero; the mouse does not drive the shader.');
   if (/\biChannelResolution\b/.test(source)) changed.push('iChannelResolution reports the studio channel sizes.');
   if (/\bmainSound\b/.test(source)) dropped.push('The mainSound function is not used.');
-  changed.push('Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise; keep their credit and licence.');
+  changed.push('Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise; keep their credit and license.');
   return { format: 'Shadertoy shader', kept, changed, dropped };
 }
 
@@ -204,7 +204,7 @@ function shadertoyJsonReport(shader) {
     changed.push('Filter, wrap and flip settings are not applied (linear, clamp) on ' + [...samplers].join(', ') + '.');
   if (passes.some((p) => /\biMouse\b/.test(p.code || ''))) dropped.push('iMouse is always zero; the mouse does not drive the shader.');
   if (passes.some((p) => p.type === 'sound')) dropped.push('The Sound pass is not used.');
-  changed.push('Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise; keep their credit and licence.');
+  changed.push('Shadertoy shaders are CC BY-NC-SA 3.0 unless the author says otherwise; keep their credit and license.');
   return { format: 'Shadertoy multipass shader', kept, changed, dropped };
 }
 

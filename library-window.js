@@ -51,7 +51,7 @@ export function mountLibrary(library, studio) {
   };
   const kind = pick('library-kind', 'Looks or shows', [['', 'Looks and shows'], ['look', 'Looks'], ['show', 'Shows']], 'kind');
   const source = pick('library-source', 'Where from', [['', 'From everywhere'], ...Object.entries(SOURCES).filter(([id]) => library.source(id))], 'source');
-  const tag = pick('library-tag', 'Tag', [['', 'Every tag']], 'tag');
+  const tag = pick('library-tag', 'Tag', [['', 'All tags']], 'tag');
   const order = pick('library-order', 'Order', Object.entries(ORDERS).filter(([id]) => id !== 'taken' || library.rates.shared), 'order');
   search.oninput = () => ((want.words = search.value), (limit = SHOWN), render());
   const online = button('Look for new community items', () => refresh(), { id: 'library-refresh', title: 'Asks the community library on the internet for its newest list' });
@@ -88,7 +88,7 @@ export function mountLibrary(library, studio) {
     items = [...(own || []), ...(server || []), ...(community?.items || [])];
     await rateAll();
     const tags = tagCounts(items).slice(0, 80);
-    tag.replaceChildren(new Option('Every tag', ''), ...tags.map(([name, n]) => new Option(name + ' (' + n + ')', name)));
+    tag.replaceChildren(new Option('All tags', ''), ...tags.map(([name, n]) => new Option(name + ' (' + n + ')', name)));
     if (!tags.some(([name]) => name === want.tag)) want.tag = '';
     tag.value = want.tag;
     render();

@@ -33,7 +33,7 @@ const SCREEN_FIELDS = [
 const PROJECTOR_FIELDS = [
   ['throw', 'Throw ratio', ':1', 0.1, 20, 0.05],
   ['distance', 'Distance to screen', 'm', 0.05, PLAN_LIMITS.size, 0.1],
-  ['x', 'Left/right of centre', 'm', -PLAN_LIMITS.size, PLAN_LIMITS.size, 0.1],
+  ['x', 'Left/right of center', 'm', -PLAN_LIMITS.size, PLAN_LIMITS.size, 0.1],
   ['height', 'Lens height', 'm', -PLAN_LIMITS.size, PLAN_LIMITS.size, 0.1],
   ['shiftV', 'Vertical shift', '%', -200, 200, 1, 100],
   ['shiftH', 'Horizontal shift', '%', -200, 200, 1, 100],
@@ -57,7 +57,7 @@ export function mountPlan(container, { get, set, download, onStatus = () => {}, 
   root.innerHTML = `<summary><h2>Plan the rig</h2><span>Lenses, brightness, pixel density and what the audience sees</span></summary>
     <div class="plan-grid">
       <fieldset class="plan-screen"><legend>Screen, room and audience</legend><div data-fields="screen"></div>
-        <label>Colour the front view by <select id="plan-heatmap"></select></label></fieldset>
+        <label>Color the front view by <select id="plan-heatmap"></select></label></fieldset>
       <fieldset class="plan-projector"><legend>Projectors</legend>
         <div class="plan-row"><select id="plan-projector" aria-label="Projector"></select>
           <button type="button" class="secondary" id="plan-add">Add</button>
@@ -67,7 +67,7 @@ export function mountPlan(container, { get, set, download, onStatus = () => {}, 
         <label>Lens <select id="plan-lens"></select></label>
         <label>Resolution <select id="plan-resolution"></select></label>
         <div data-fields="projector"></div>
-        <div class="plan-row"><button type="button" class="secondary" id="plan-fit" title="Move the projector so its image is as wide as the screen, centred">Fill the screen width</button>
+        <div class="plan-row"><button type="button" class="secondary" id="plan-fit" title="Move the projector so its image is as wide as the screen, centered">Fill the screen width</button>
           <label>Row of <input id="plan-array-count" inputmode="numeric" value="2" size="2"></label>
           <label>overlap <input id="plan-array-overlap" inputmode="decimal" value="15" size="3"> %</label>
           <button type="button" class="secondary" id="plan-array" title="Replace the projectors with an edge-blended row that covers the screen width">Make blended row</button></div>
@@ -301,7 +301,7 @@ export function mountPlan(container, { get, set, download, onStatus = () => {}, 
         Number.isFinite(summary.contrast) ? fmt(summary.contrast, 1) + ':1' : 'dark room',
         summary.contrast < CONTRAST_MIN ? 'out' : summary.contrast < CONTRAST_IDEAL ? 'near' : 'ok',
       ],
-      ['Lowest pixel density', fmt(summary.minDensity, 0) + ' px per metre'],
+      ['Lowest pixel density', fmt(summary.minDensity, 0) + ' px per meter'],
       [
         'Largest pixel from the audience',
         fmt(summary.maxAcuity, 2) + ' arcmin',
@@ -400,9 +400,9 @@ export function mountPlan(container, { get, set, download, onStatus = () => {}, 
     ctx.stroke();
     ctx.setLineDash([]);
     legend.textContent = {
-      projection: 'Each colour is the brightest projector on that spot; grey is no image. Dots are lenses (amber near a lens limit, red beyond).',
+      projection: 'Each color is the brightest projector on that spot; gray is no image. Dots are lenses (amber near a lens limit, red beyond).',
       lux: 'Brighter is more lux (blend-aware: the brightest projector in an overlap). Peak ' + fmt(maxLux, 0) + ' lux.',
-      density: 'Brighter is more pixels per metre.',
+      density: 'Brighter is more pixels per meter.',
       acuity: 'From the audience: blue pixels are finer than the eye can see, green is right, red pixels are visible.',
       overlap: 'Orange is two projectors, red is three or more.',
     }[p.heatmap];

@@ -39,7 +39,7 @@ export function fromShadertoy(source, name = 'Shadertoy import') {
   const header = {
     ISFVSN: '2',
     DESCRIPTION: String(name).slice(0, 80),
-    CREDIT: 'Imported from Shadertoy; keep the original author credit and licence.',
+    CREDIT: 'Imported from Shadertoy; keep the original author credit and license.',
     INPUTS: [
       { NAME: 'iChannel0', TYPE: 'audioFFT' },
       { NAME: 'iChannel1', TYPE: 'audio' },
@@ -145,7 +145,7 @@ function fromShadertoyJson(shader) {
   const credit =
     (info.username ? 'By ' + info.username + ' on Shadertoy' : 'From Shadertoy') +
     (info.id ? ' (' + info.id + ')' : '') +
-    '. Licence: CC BY-NC-SA 3.0 unless the author says otherwise; keep the credit.';
+    '. License: CC BY-NC-SA 3.0 unless the author says otherwise; keep the credit.';
   const header = {
     ISFVSN: '2',
     DESCRIPTION: title,

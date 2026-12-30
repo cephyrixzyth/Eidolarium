@@ -5,7 +5,7 @@ import { describeOptions } from './lab-form.js';
 import { randomFrom } from './particle-life.js';
 import { turnHue } from './dot-painter.js';
 
-export const PARTS = { shape: 'Shape and movement', colour: 'Colours', kinds: 'Kinds and styles', layers: 'Layers' };
+export const PARTS = { shape: 'Shape and movement', colour: 'Colors', kinds: 'Kinds and styles', layers: 'Layers' };
 // Settings that say what is shown rather than how, or that belong to a room and its people.
 const FIXED = /^(image|picture|clip|file|name|text|shapes|source|sees|mode|url|address|font|points|own|preset|version|id|mediaRevision|decks|shaderTextures|hand[XY]?|x[1-4]|y[1-4]|mirror|marks|score|visitors|least|count|width|height|resolution|quality|steps|opacity|trimIn|trimOut|freeze|look(Pan|Tilt|Roll|Angle)|key\w+|chroma|step|clock)$/;
 const HEX = /^#[0-9a-f]{6}$/i;

@@ -7,7 +7,7 @@
   display: grid;
   grid-template-columns:
     minmax(180px, 1.7fr) minmax(125px, 0.95fr) minmax(155px, 1.15fr) minmax(112px, 0.85fr)
-    minmax(94px, 0.65fr) minmax(104px, 0.75fr) minmax(130px, 0.9fr);
+    minmax(112px, 0.75fr) minmax(104px, 0.75fr) minmax(130px, 0.9fr);
   gap: 10px;
   margin-bottom: 22px;
 }
@@ -22,12 +22,11 @@
 .pb-searchbar select {
   min-width: 0;
   max-width: 100%;
-  padding: 9px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  color: var(--ink);
   width: 100%;
+}
+.pb-searchbar select.pb-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .pb-workbench {
   display: grid;
@@ -54,11 +53,6 @@
 .pb-controls strong {
   margin-right: auto;
   font-size: 14px;
-}
-.pb-controls [aria-pressed='true'],
-.pb-actions [aria-pressed='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 .pb-grid {
   display: grid;
@@ -187,10 +181,6 @@
 .pb-actions {
   flex-wrap: wrap;
 }
-.pb-actions button {
-  font-size: 12px;
-  padding: 8px;
-}
 .pb-status {
   min-height: 16px;
   overflow-wrap: anywhere;
@@ -236,9 +226,6 @@
   }
   .pb-controls {
     gap: 5px;
-  }
-  .pb-controls button {
-    padding: 6px;
   }
 }
 
@@ -287,7 +274,6 @@
   .pb-searchbar .pb-compact {
     align-self: end;
     justify-self: end;
-    height: 37px;
   }
   .pb-monitor:not(.pb-expanded) canvas,
   .pb-monitor:not(.pb-expanded) .pb-detail,

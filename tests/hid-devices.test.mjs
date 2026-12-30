@@ -56,7 +56,7 @@ test('a Joy-Con is asked for motion, and shows up under its name', async () => {
   assert.equal(usb.values.get('Joy-Con left: Tilt along'), 0.5);
 });
 
-test('a 3D mouse gets names you can recognise', () => {
+test('a 3D mouse gets names you can recognize', () => {
   const mouse = knownDevice({ vendorId: 0x256f, productId: 0xc635 });
   assert.equal(mouse.rename('Rz'), 'Twist');
   assert.equal(mouse.rename('Button 1'), 'Button 1');

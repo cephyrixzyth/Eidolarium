@@ -25,5 +25,5 @@ export function accentWarning(accent, background = STUDIO_BACKGROUND) {
   background = background.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');
   const ratio = contrastRatio(accent, background);
   if (ratio === null || ratio >= 3) return '';
-  return 'Contrast ' + ratio.toFixed(1) + ':1 against the background. Focus rings and selected controls need at least 3:1 to stay visible; pick a ' + (contrastRatio(background, '#ffffff') > contrastRatio(background, '#000000') ? 'lighter' : 'darker') + ' colour.';
+  return 'Contrast ' + ratio.toFixed(1) + ':1 against the background. Focus rings and selected controls need at least 3:1 to stay visible; pick a ' + (contrastRatio(background, '#ffffff') > contrastRatio(background, '#000000') ? 'lighter' : 'darker') + ' color.';
 }

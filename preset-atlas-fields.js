@@ -163,7 +163,7 @@ const optical = [
   vec4 h=hexc(p);float a=atan(h.x,h.y)+3.14159265;float k=floor(a/TAU*3.0),r=hexd(h.xy);float id=h1(h.zw);
   float pop=step(0.6-0.3*shape,fract(id+t*0.08));float s=mod(k+pop,3.0);
   return vec2(clamp(0.18+0.36*s-0.12*r+0.25*step(0.46,r),0.0,1.0),fract(id*0.4+0.2*s));`),
-  f('blinking-grid', 'Blinking Grid', 'Blinking Grid', 'Lattices of dots that swell in travelling waves.', ['op art', 'dots', 'grid'], [3.5, 7.0], `
+  f('blinking-grid', 'Blinking Grid', 'Blinking Grid', 'Lattices of dots that swell in traveling waves.', ['op art', 'dots', 'grid'], [3.5, 7.0], `
   vec2 c=floor(p),q=fract(p)-0.5;float w=0.5+0.5*sin(length(c)*0.9-t*1.8);float r=0.12+0.34*w*(0.5+shape*0.6);
   return vec2(clamp((r-length(q))*5.0+0.45,0.0,1.0),w);`),
   f('riley-waves', 'Riley Waves', 'Wave Stripe', 'Stripes that bunch and release like cloth in wind.', ['op art', 'stripes', 'waves'], [1.6, 3.2], `
@@ -281,7 +281,7 @@ const craft = [
   vec2 c=floor(p),q=fract(p);float h=h1(c),m=h1(c+31.0);if(h>0.5)q=q.yx;if(m>0.5)q.x=1.0-q.x;float k=fract(h*7.0+floor(t*0.12+m*3.0)*0.3),v;
   if(k<0.22)v=step(q.x,q.y);else if(k<0.42)v=step(length(q),0.96)*(0.4+0.6*step(0.5,length(q)));else if(k<0.6)v=step(0.5,fract(q.x*(3.0+floor(shape*3.0))));else if(k<0.8)v=step(length(q-0.5),0.4);else v=step(abs(q.x-0.5)+abs(q.y-0.5),0.5);
   float e=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y));return vec2(clamp(0.18+0.72*v-0.35*smoothstep(0.035,0.0,e),0.0,1.0),fract(m+0.37*v));`),
-  f('colour-blocks', 'Colour Blocks', 'Colour Block', 'Rectangles split again and again, with dark bars.', ['abstract', 'rectangles', 'modernist'], [1.0, 2.2], `
+  f('colour-blocks', 'Color Blocks', 'Color Block', 'Rectangles split again and again, with dark bars.', ['abstract', 'rectangles', 'modernist'], [1.0, 2.2], `
   vec2 q=p*0.6+0.03*t,o=floor(q),l=vec2(0.0),s=vec2(1.0);q=fract(q);float h=h1(o);for(int i=0;i<6;i++){float r=h1(o+float(i)*7.0+l*13.0);if(r<0.12&&i>2)break;float cut=0.3+0.4*fract(r*17.0+0.3*shape+0.04*sin(t*0.3+r*9.0));
     if(s.x*1.2>s.y){float m=l.x+s.x*cut;if(q.x<m)s.x*=cut;else{l.x=m;s.x*=1.0-cut;}}else{float m=l.y+s.y*cut;if(q.y<m)s.y*=cut;else{l.y=m;s.y*=1.0-cut;}}}
   vec2 e=min(q-l,l+s-q);float id=h1(l*31.0+o);return vec2(min(e.x,e.y)<0.012?0.0:0.25+0.75*id,fract(id*5.0));`),
@@ -302,7 +302,7 @@ const light = [
   float v=0.0,id=0.0,b=floor(p.y*3.0);for(int i=-2;i<=2;i++){float k=b+float(i),e=energy(fract(abs(k)*0.083));float y=(k+0.5)/3.0+e*(0.22+0.3*shape)*sin(p.x*(2.0+mod(abs(k),5.0))+t*(1.0+0.3*mod(abs(k),4.0)))*sin(p.x*1.1+k);
     float w=exp(-abs(p.y-y)*30.0);if(w>v){v=w;id=fract(k*0.13);}}
   return vec2(v,id);`),
-  f('radial-equaliser', 'Radial Equaliser', 'Equaliser', 'Bars of light standing round a circle.', ['audio', 'spectrum', 'bars'], [1.5, 2.6], `
+  f('radial-equaliser', 'Radial Equalizer', 'Equalizer', 'Bars of light standing round a circle.', ['audio', 'spectrum', 'bars'], [1.5, 2.6], `
   float r=length(p),n=48.0+24.0*floor(shape*2.9),a=fract(atan(p.y,p.x)/TAU+t*0.02)*n;float k=floor(a),u=abs(k/n*2.0-1.0),e=max(energy(u*0.85),0.32+0.2*sin(u*12.0-t*1.5));float R=0.34+0.05*sin(t);
   float bar=step(abs(fract(a)-0.5),0.34)*step(R,r)*step(r,R+0.75*e)*(0.45+0.55*step(0.25,fract(r*18.0)));float in_=step(R-0.28*e,r)*step(r,R-0.02)*step(abs(fract(a)-0.5),0.2);return vec2(max(bar,in_*0.6),fract(u+0.3*r));`),
   f('data-rain', 'Data Rain', 'Data Rain', 'Columns of falling signs with bright heads.', ['technology', 'rain', 'code'], [3.0, 6.0], `
@@ -328,7 +328,7 @@ export const ATLAS_SECTIONS = [
   { id: 'fractal', name: 'Fractal journeys', fields: fractal },
   { id: 'optical', name: 'Optical illusions', fields: optical },
   { id: 'living', name: 'Living forms', fields: living },
-  { id: 'worlds', name: 'Worlds & skies', fields: worlds },
-  { id: 'craft', name: 'Pattern & craft', fields: craft },
-  { id: 'light', name: 'Light & signal', fields: light },
+  { id: 'worlds', name: 'Worlds and skies', fields: worlds },
+  { id: 'craft', name: 'Pattern and craft', fields: craft },
+  { id: 'light', name: 'Light and signal', fields: light },
 ];

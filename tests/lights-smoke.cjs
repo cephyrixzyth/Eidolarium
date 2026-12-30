@@ -58,6 +58,7 @@ const MVR = `<GeneralSceneDescription><Scene><Layers><Layer><ChildList>${light('
     await p.waitForFunction(() => window.usbFrames.some((f) => f.length === 36 && f[6] === 10 && f[7] === 100 && f[35] === 200));
     assert.deepEqual(await p.evaluate(() => [window.usbOpened.baudRate, window.usbFrames.at(-1).slice(0, 6)]), [115200, [65, 100, 97, 0, 9, 0 ^ 9 ^ 0x55]]);
     await box.locator('#dmx-monitor summary').click();
+    await box.locator('#dmx-monitor canvas').scrollIntoViewIfNeeded();
     const cell = await box.locator('#dmx-monitor canvas').boundingBox();
     await p.mouse.move(cell.x + (cell.width * 2.5) / 32, cell.y + cell.height / 32);
     await p.waitForFunction(() => /Channel 3: 200 \(78%\)/.test(document.querySelector('#dmx-monitor').textContent));

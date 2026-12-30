@@ -31,8 +31,8 @@
 .ws-body input:not([type='range']):not([type='checkbox']):not([type='color']),
 .ws-footer input,
 .ws-body textarea {
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
   padding: 7px 9px;
   background: var(--input);
   max-width: 100%;
@@ -365,9 +365,6 @@
 }
 .capture-settings summary,
 .ws-export summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--ink);
   padding: 6px 0;
 }
 .capture-settings div,
@@ -431,13 +428,6 @@
 .ws-export a {
   text-decoration: none;
 }
-.ws-export input {
-  color: var(--ink);
-  background: var(--input);
-  border: 1px solid var(--line);
-  padding: 6px;
-  border-radius: 6px;
-}
 .ws-floating {
   position: fixed;
   bottom: 15px;
@@ -474,13 +464,6 @@
   padding: 8px 12px;
   color: var(--muted);
   font-size: 12px;
-}
-.performance-midi summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.performance-midi button {
-  padding: 5px 10px;
 }
 .performance-midi label {
   display: inline-block;

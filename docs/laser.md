@@ -55,7 +55,7 @@ burn from a fault in the drawing; they are not a safety device.
   picture's shape** keeps them undistorted.
 - **Points a second**: stay at or under what the projector's mirrors are made for. Many
   are made for 20,000 to 30,000.
-- **Colour delay**: choose the test pattern and change it until each line has one colour
+- **Color delay**: choose the test pattern and change it until each line has one color
   to its ends.
 - When a drawing has too many lines to be steady, the shortest ones are left out, and the
   panel says how many.

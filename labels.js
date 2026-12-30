@@ -54,7 +54,7 @@ export function openLabelMenu(x, y, opts, doc = document) {
   const swatches = doc.createElement('div');
   swatches.className = 'label-swatches';
   swatches.setAttribute('role', 'radiogroup');
-  swatches.setAttribute('aria-label', 'Colour label');
+  swatches.setAttribute('aria-label', 'Color label');
   const buttons = COLORS.map(([value, text]) => {
     const b = doc.createElement('button');
     b.type = 'button';

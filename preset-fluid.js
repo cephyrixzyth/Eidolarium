@@ -19,7 +19,7 @@ export const collections = [
   {
     slug: 'living-liquid',
     title: 'Living Liquid',
-    description: 'A simulated fluid carries colour in swirls. Jets, a turning ring, smoke and fire each answer the music, and a hand or a camera can push them.',
+    description: 'A simulated fluid carries color in swirls. Jets, a turning ring, smoke and fire each answer the music, and a hand or a camera can push them.',
     tags: ['fluid', 'liquid', 'smoke', 'fire', 'simulation', 'audio reactive'],
     forms: NAMES,
     engines: ['fluid'],

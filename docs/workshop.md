@@ -17,14 +17,14 @@ Choose an engine next to **Add layer** and click **New** to start with that engi
 
 ## Breed looks
 
-Press **Breed…** in the workshop, or **Breed looks** on the Live stage for the scene on screen. You get nine children of the look.
+Press **Breed looks…** in the workshop, or **Breed looks** on the Live stage for the scene on screen. You get nine children of the look.
 
 - Point at a child to see it move. Click it to get nine children of that one; **Back** returns to the family before.
-- **How different** sets how far the children stray. Untick **Colours**, **Shape and movement**, **Kinds and styles** or **Layers** to keep that part as it is.
+- **How different** sets how far the children stray. Untick **Colors**, **Shape and movement**, **Kinds and styles** or **Layers** to keep that part as it is.
 - **Mix with it** makes the next nine from two parents: this child and the parent. **Mix with** takes another scene of the show as the second parent.
 - **Keep** puts a child among your scenes, **Take live** shows it at once, **Edit** opens it in the workshop.
 
-Pictures, words, camera places and hand controls are never changed. The built-in scenes have no settings to vary. In MilkDrop presets only the starting numbers and the colours change, not the code; mixing two takes whole parts from each.
+Pictures, words, camera places and hand controls are never changed. The built-in scenes have no settings to vary. In MilkDrop presets only the starting numbers and the colors change, not the code; mixing two takes whole parts from each.
 
 ## Reuse a layer as a template
 
@@ -46,7 +46,7 @@ Each track also takes a bass, mid, treble or overall level signal. Depth is a fr
 
 **Snapshot preview** captures the exact draft pixels visible in the workshop, including live sources. **Render PNG** renders an independent still at the selected long edge. History-dependent layers are warmed from the composition start at 24 frames per second. An active microphone or playing audio file supplies its current signal, so a re-render does not replay a past live performance. For a dense flame print or a path-traced 3D image, use the dedicated still controls inside the engine.
 
-**Animation render queue** snapshots the model at submission. Choose a long edge, frame rate and time range. Each job warms prior simulation frames with silent input and renders PNGs at fixed time steps. For video layers it awaits decoding at the requested time. Download the ZIP from the finished row. Jobs can be cancelled and removed. Each job accepts up to 3,600 frames or 256 MiB of encoded PNGs. Finish downloads before closing the studio.
+**Animation render queue** snapshots the model at submission. Choose a long edge, frame rate and time range. Each job warms prior simulation frames with silent input and renders PNGs at fixed time steps. For video layers it awaits decoding at the requested time. Download the ZIP from the finished row. Jobs can be canceled and removed. Each job accepts up to 3,600 frames or 256 MiB of encoded PNGs. Finish downloads before closing the studio.
 
 **Program recording** on Live stage records the clean mixed master at its current dimensions with up to 30 frames per second. Start it, perform, then choose **Stop and save**. It includes cue transitions and blackout. Select a local track or microphone before checking **Include selected audio input**. The browser chooses the available WebM or MP4 encoder. For the timed response to live microphones or cameras use this recording workflow. The offline queue needs saved media for its input.
 
@@ -56,13 +56,13 @@ The supplied **Twin Arch** example is a three-cue show with a Dual HD master and
 
 ## Render a music video
 
-Open **Animation render queue**, choose **Choose song…** and pick an audio file. Set the long edge and frame rate. **From** and **To** count seconds into the song; leave **To** empty for the whole song. **Queue music video** renders each frame at a fixed time while the song is analysed at that same instant, using the analysis settings from *Settings › Audio analysis*. Feedback and simulations evolve from the start of the song, even when the range starts later. The result is a WebM file with VP9 (or VP8) video and Opus sound, up to 15 minutes long. It needs a browser with WebCodecs encoding, such as Chrome or Edge.
+Open **Animation render queue**, choose **Choose song…** and pick an audio file. Set the long edge and frame rate. **From** and **To** count seconds into the song; leave **To** empty for the whole song. **Queue music video** renders each frame at a fixed time while the song is analyzed at that same instant, using the analysis settings from *Settings › Audio analysis*. Feedback and simulations evolve from the start of the song, even when the range starts later. The result is a WebM file with VP9 (or VP8) video and Opus sound, up to 15 minutes long. It needs a browser with WebCodecs encoding, such as Chrome or Edge.
 
 ## Line art and 3D objects
 
 Two layer types turn drawings, words and models into moving pictures.
 
-**Line art** draws text, an SVG, or the outlines traced from a picture. Lines can appear all at once, draw themselves in and out (over time or with the beat), or run round as a light. **Outlines of the layers below** traces whatever is underneath as it moves, video and camera included, for a laser-like look; **Contour steps** and **Outline detail** set how much is traced. The drawing's own colours or two of your own can be used, with glow, echoes and wobble. An SVG is stored as plain outlines: text and linked images in it are left out, so turn text into paths first, and gradients become one colour.
+**Line art** draws text, an SVG, or the outlines traced from a picture. Lines can appear all at once, draw themselves in and out (over time or with the beat), or run round as a light. **Outlines of the layers below** traces whatever is underneath as it moves, video and camera included, for a laser-like look; **Contour steps** and **Outline detail** set how much is traced. The drawing's own colors or two of your own can be used, with glow, echoes and wobble. An SVG is stored as plain outlines: text and linked images in it are left out, so turn text into paths first, and gradients become one color.
 
 **3D objects and text** pushes text or a drawing out into a solid, or shows a simple shape or your own **GLB, OBJ, STL or PLY** model (up to 40,000 triangles; the shape only. For its own materials and animation use **Animated 3D model**, below). Choose matte, metal, glowing edges, glass, points, or the layers below as its surface. Turn it, swing it, twist it, burst it apart, and repeat it as a ring, row, grid or tunnel.
 
@@ -70,7 +70,7 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 
 ## Animated 3D models
 
-**Animated 3D model** shows a **GLB, glTF, VRM or FBX** file with its own colours, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG, WebP or KTX2 textures.
+**Animated 3D model** shows a **GLB, glTF, VRM or FBX** file with its own colors, textures and movement, for example a dancing figure from Mixamo or a character from Blender. Files up to 200 MB work. Export a glTF as one .glb file, with PNG, JPEG, WebP or KTX2 textures.
 
 **Surrounding that lights it** takes an **.hdr or .exr** picture of a whole place, twice as wide as it is high (Poly Haven has free ones under CC0). The model is lit and mirrored by that place; **Light from** turns it round, and **Show the surrounding behind the model** makes it the backdrop too.
 
@@ -82,11 +82,11 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 
 ## Vector animations (Lottie)
 
-**Vector animation (Lottie)** plays the small animations that designers export from After Effects for websites and phones: `.json` and `.lottie` files up to 20 MB. They stay sharp at any size. Eidolarium brings none. Look at the licence of a file before you show it.
+**Vector animation (Lottie)** plays the small animations that designers export from After Effects for websites and phones: `.json` and `.lottie` files up to 20 MB. They stay sharp at any size. Eidolarium brings none. Look at the license of a file before you show it.
 
 - **Runs with** the clock, the beat (one pass takes as many beats as you say), each hit of the music, how loud the music is, or a slider that you or a controller moves.
 - **At the end** it starts again, runs back or stays there. *Begins at*, *Ends at* and *Part* choose a piece of it. Parts come from the markers in the file.
-- **Its colours** and **Its words** change what the designer chose, without opening After Effects.
+- **Its colors** and **Its words** change what the designer chose, without opening After Effects.
 - **How often** shows it once, in a row, in a ring, as tiles or mirrored, and each copy can run a little later than the one before.
 
 Expressions, and pictures kept in other files, are left out. The editor says so when a file has them. The same files work as an [overlay](performing.md#overlays), for a logo that draws itself.
@@ -95,7 +95,7 @@ Expressions, and pictures kept in other files, are left out. The editor says so 
 
 Choose **Avatar that copies you** under **Visual engine** and press **Enable camera**. A drawn character then turns its head, blinks, looks about, smiles and talks as you do, and shows your shoulders, arms and fingers when they are in the picture.
 
-- **Character** has a monster, a cat, a rabbit, a robot, a ghost, a skull, an alien and a pumpkin, each painted, as lines or as glowing lines, in your colours. **Your own face** draws the points the camera finds as dots or threads.
+- **Character** has a monster, a cat, a rabbit, a robot, a ghost, a skull, an alien and a pumpkin, each painted, as lines or as glowing lines, in your colors. **Your own face** draws the points the camera finds as dots or threads.
 - **My own pictures** needs no drawing skills beyond four pictures of one size: mouth shut, mouth open, eyes shut, and both. Two are enough to begin.
 - **Moved by** can leave the mouth to the sound, for a singer whose microphone hides it. **Nobody** needs no camera: the character looks about by itself and speaks or sings with the music. It also takes over while nobody is in front of the camera.
 - **How many people it copies** gives up to four people a character each. Arms and hands follow the first one only.
@@ -105,7 +105,7 @@ The picture of the camera is read on this computer and goes nowhere. Good light 
 
 ## Gaussian splats
 
-**Gaussian splats** shows a scanned place or object as millions of soft dots. Open a **PLY, SPLAT, KSPLAT or SPZ** file from Polycam, Scaniverse, Luma, Postshot and other scanning apps. A plain coloured point cloud in PLY and a laser scan in **E57** (Leica, Faro, Matterport) work too; all scans of an E57 file are put in their places and thinned evenly. The scan is repacked when it opens, to 32 bytes for each dot, and the 2 million dots that show most are kept. Colours that change with the viewing angle are left out.
+**Gaussian splats** shows a scanned place or object as millions of soft dots. Open a **PLY, SPLAT, KSPLAT or SPZ** file from Polycam, Scaniverse, Luma, Postshot and other scanning apps. A plain colored point cloud in PLY and a laser scan in **E57** (Leica, Faro, Matterport) work too; all scans of an E57 file are put in their places and thinned evenly. The scan is repacked when it opens, to 32 bytes for each dot, and the 2 million dots that show most are kept. Colors that change with the viewing angle are left out.
 
 Fly into the scan, turn it, light it with a lamp, tint it, wipe it in from the middle, blow it apart or let it wave. **Fine points** and **Hard dots** give it a different look. All of these can be keyframed or follow the sound. Large scans need a real graphics card: if the picture stutters, use a smaller scan.
 
@@ -134,12 +134,12 @@ The **ISF shader** layer has starters that make a flat wall look deep: **blocks 
 
 ## Patches: a look from blocks and wires
 
-The **Patch** layer builds a picture by wiring blocks together. Pick an example or **Add a block**, then press the dot on the right of one block and the dot of an input on another, or drag between them. A picture can feed a number (its brightness is used) and a number can feed a picture (as grey).
+The **Patch** layer builds a picture by wiring blocks together. Pick an example or **Add a block**, then press the dot on the right of one block and the dot of an input on another, or drag between them. A picture can feed a number (its brightness is used) and a number can feed a picture (as gray).
 
-- **Pictures:** the layers below, the frame before (for trails), a colour or a gradient.
+- **Pictures:** the layers below, the frame before (for trails), a color or a gradient.
 - **Shapes:** stripes, shapes with any number of corners, clouds, cells, sound bars.
 - **Bend:** move, turn, zoom, kaleidoscope, repeat, ripples, swirl, big pixels, a tunnel, or **Push by**, which shifts a picture where another one is bright.
-- **Colour** and **Mix:** colour by brightness, turn hues, outlines, blur, and the usual blends.
+- **Color** and **Mix:** color by brightness, turn hues, outlines, blur, and the usual blends.
 - **Numbers:** time, sound, waves and sums. Link them to any number input, so size can follow the bass or the angle can follow time.
 
 Press ☆ beside a value to make it a control of the layer: it then appears on the Live stage, can be keyframed, and can be driven by MIDI, sound or live data. **Copy as ISF** gives the patch as a shader for the ISF layer or another program.

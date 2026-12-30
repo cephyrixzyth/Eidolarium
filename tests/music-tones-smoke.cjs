@@ -72,9 +72,9 @@ function song() {
       colours.add(hue);
       await p.waitForTimeout(100);
     }
-    assert.ok(colours.size >= 2, 'colours ' + [...colours]);
+    assert.ok(colours.size >= 2, 'colors ' + [...colours]);
     assert.deepEqual(errors, []);
-    console.log('PASS: chords as colour');
+    console.log('PASS: chords as color');
   } finally {
     await browser.close();
   }

@@ -52,7 +52,7 @@ export function mountSceneMarks({
     return b;
   });
   const color = el('select', 'sm-color');
-  color.setAttribute('aria-label', 'Colour label');
+  color.setAttribute('aria-label', 'Color label');
   for (const [v, l] of COLORS) color.append(new Option(l, v));
   color.onchange = () => marks.set(currentScene(), { color: color.value || undefined });
   const skip = el('button', 'secondary sm-skip', 'Never auto-pick');
@@ -167,7 +167,7 @@ export function mountSceneMarks({
     playlist.append(new Option('Save ratings and playlists…', '__save'), new Option('Read a ratings file…', '__load'));
     playlist.value = marks.active;
     const inList = marks.active && marks.playlist(marks.active).includes(id);
-    toggleList.textContent = inList ? '− Playlist' : '+ Playlist';
+    toggleList.textContent = inList ? 'Remove from playlist' : 'Add to playlist';
     toggleList.disabled = !marks.active;
     toggleList.title = marks.active ? (inList ? 'Remove from ' : 'Add to ') + marks.active : 'Choose a playlist';
     fillFilter();

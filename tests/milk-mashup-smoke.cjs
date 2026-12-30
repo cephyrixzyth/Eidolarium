@@ -55,7 +55,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       const down = milkLab.mountEditor(host, milkLab.defaults(), (c) => seen.push(c));
       const press = (name) => [...host.querySelectorAll('button')].find((b) => b.textContent === name).click();
       press('Surprise me');
-      press('Turn the colours');
+      press('Turn the colors');
       const text = host.querySelector('.milk-status').textContent;
       down();
       host.remove();
@@ -74,7 +74,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.locator('#recent-looks').selectOption({ label: first });
     await p.waitForFunction((n) => document.querySelector('#scene-name').textContent === n, first);
     assert.deepEqual(errors, []);
-    console.log('MilkDrop mash-up, colour turn, mesh detail and recent looks passed.');
+    console.log('MilkDrop mash-up, color turn, mesh detail and recent looks passed.');
   } finally {
     await browser.close();
   }

@@ -108,10 +108,10 @@ const base = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       assert.ok(moved > 0.3, look + ' moves');
     }
     assert.ok(seen.empty < 0.1, 'without jets it starts empty');
-    assert.ok(seen.hand.sum > 2, 'the hand pours colour');
+    assert.ok(seen.hand.sum > 2, 'the hand pours color');
     assert.ok(seen.carried.x > seen.hand.x + 0.01, 'and what it pushed goes on moving');
     assert.ok(seen.again < 0.1, 'going back starts again');
-    assert.ok(seen.below.sum > 2 && seen.standing < 0.1, 'only movement below pours colour');
+    assert.ok(seen.below.sum > 2 && seen.standing < 0.1, 'only movement below pours color');
     assert.ok(seen.back > 1, 'it comes back after the graphics were taken away');
     assert.deepEqual(errors, []);
     console.log('Fluid smoke passed.');

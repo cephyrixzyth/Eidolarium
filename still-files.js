@@ -157,7 +157,7 @@ export async function readTiff(buffer) {
   const whole = bits === 8 || bits === 16 || bits === 32;
   if (!whole && !(channels === 1 && [1, 2, 4].includes(bits))) throw new Error('This TIFF has an unusual bit depth. Save it with 8 or 16 bits a channel.');
   if (![0, 1, 2, 3, 5].includes(photo) || (photo === 3 && !colours) || (photo === 2 && channels < 3) || (photo === 5 && channels < 4))
-    throw new Error('This TIFF uses colours that can’t be read here. Save it as RGB.');
+    throw new Error('This TIFF uses colors that can’t be read here. Save it as RGB.');
   if (channels > 32 || predictor > 2) throw new Error('This TIFF can’t be read here. Save it as PNG, or as an ordinary TIFF.');
   const tileW = tiled ? tag(322) : width,
     tileH = tiled ? tag(323) : Math.min(height, tag(278, height)),
@@ -244,7 +244,7 @@ export async function readPsd(buffer) {
     mode = view.getUint16(24);
   checkSize(width, height);
   const base = { 1: 1, 2: 1, 3: 3, 4: 4, 8: 1 }[mode];
-  if (!base || ![8, 16, 32].includes(bits)) throw new Error('This Photoshop file uses a colour mode that can’t be read here. Save it as RGB.');
+  if (!base || ![8, 16, 32].includes(bits)) throw new Error('This Photoshop file uses a color mode that can’t be read here. Save it as RGB.');
   let at = 26;
   const paletteAt = at + 4;
   at += 4 + view.getUint32(at);

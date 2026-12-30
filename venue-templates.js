@@ -118,7 +118,7 @@ function pepper() {
 export const VENUE_TEMPLATES = [
   { id: 'festival', name: 'Festival stage', detail: '3 outputs: main wall with header and risers, two side screens', build: festival },
   { id: 'club', name: 'Club', detail: '2 outputs: folded wall and DJ booth, six ceiling strips', build: club },
-  { id: 'arena', name: 'Arena', detail: '5 outputs: four-sided centre screen and the bowl ribbon', build: arena },
+  { id: 'arena', name: 'Arena', detail: '5 outputs: four-sided center screen and the bowl ribbon', build: arena },
   { id: 'immersive', name: 'Immersive room', detail: '5 outputs: one picture around four walls, and the floor', build: immersive },
   { id: 'cubes', name: 'Stacked cubes', detail: '1 output: six cubes with a top and two sides each', build: cubes },
   { id: 'facade', name: 'Building front', detail: '1 output: wall, ten windows, door and cornice', build: facade },

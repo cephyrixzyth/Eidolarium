@@ -10,8 +10,8 @@ export const FACE_EFFECTS = [
   ['none', 'None'],
   ['blur', 'Blur faces'],
   ['pixelate', 'Pixelate faces'],
-  ['cover', 'Cover faces in the fill colour'],
-  ['ring', 'Ring each face in the outline colour'],
+  ['cover', 'Cover faces in the fill color'],
+  ['ring', 'Ring each face in the outline color'],
   ['spotlight', 'Light only the faces (darken the rest)'],
 ];
 

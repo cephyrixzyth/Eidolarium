@@ -7,10 +7,10 @@ export const TONE_STEP = 1 / 12; // seconds between two looks
 /** Numbers from 0 to 1 that can move a control. */
 export const TONE_KEYS = ['chordHue', 'chordMinor', 'chordChange', 'keyHue', 'keyMinor', 'happy', 'energy', 'tense'];
 export const TONE_LABELS = {
-  chordHue: 'Chord, round the colour circle',
+  chordHue: 'Chord, round the color circle',
   chordMinor: 'Minor chord',
   chordChange: 'New chord',
-  keyHue: 'Key, round the colour circle',
+  keyHue: 'Key, round the color circle',
   keyMinor: 'Minor key',
   happy: 'Mood: sad to happy',
   energy: 'Mood: calm to lively',
@@ -122,7 +122,7 @@ export function keyIn(all) {
 // ---- Colours ----
 
 export const SCHEMES = {
-  fifths: 'Neighbours in harmony get neighbouring colours',
+  fifths: 'Neighbors in harmony get neighboring colors',
   rainbow: 'From red at C up the keyboard',
   scriabin: 'As the composer Scriabin saw them',
   newton: 'As Newton painted them',

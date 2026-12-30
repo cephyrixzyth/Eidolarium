@@ -85,5 +85,5 @@ test('screens in frames leave out the picture behind the frames', () => {
   assert.deepEqual(validateProjection(layoutConfig('six', 0.12, undefined, frames)).frames, frames);
   // Without gaps nothing changes.
   assert.deepEqual(layoutConfig('six', 0.12, undefined, { ...frames, across: 0, down: 0 }), layoutConfig('six', 0.12));
-  assert.throws(() => layoutConfig('six', 0, undefined, { ...frames, width: NaN }), /millimetres/);
+  assert.throws(() => layoutConfig('six', 0, undefined, { ...frames, width: NaN }), /millimeters/);
 });

@@ -107,8 +107,8 @@ Play by hand|Von Hand spielen|Met de hand spelen|Jouer à la main|Tocar a mano|T
 Length|Länge|Lengte|Longueur|Longitud|Comprimento
 Size|Größe|Grootte|Taille|Tamaño|Tamanho
 How many|Wie viele|Hoeveel|Combien|Cuántos|Quantos
-Colours|Farben|Kleuren|Couleurs|Colores|Cores
-Colour|Farbe|Kleur|Couleur|Color|Cor
+Colors|Farben|Kleuren|Couleurs|Colores|Cores
+Color|Farbe|Kleur|Couleur|Color|Cor
 Opacity|Deckkraft|Dekking|Opacité|Opacidad|Opacidade
 Opacity %|Deckkraft %|Dekking %|Opacité %|Opacidad %|Opacidade %
 Mirror|Spiegeln|Spiegelen|Miroir|Espejo|Espelho
@@ -156,7 +156,7 @@ Start the vote|Abstimmung starten|Stemming starten|Lancer le vote|Iniciar la vot
 End the vote|Abstimmung beenden|Stemming stoppen|Terminer le vote|Terminar la votación|Terminar a votação
 Phones as lights|Handys als Lichter|Telefoons als lampjes|Téléphones comme lumières|Móviles como luces|Telemóveis como luzes
 Look|Look|Look|Look|Look|Look
-Add a colour|Farbe hinzufügen|Kleur toevoegen|Ajouter une couleur|Añadir un color|Adicionar uma cor
+Add a color|Farbe hinzufügen|Kleur toevoegen|Ajouter une couleur|Añadir un color|Adicionar uma cor
 Flash once|Einmal blitzen|Eén keer flitsen|Un flash|Un destello|Um clarão
 Stream chat|Stream-Chat|Streamchat|Chat du direct|Chat de la transmisión|Chat da transmissão
 Touch painting|Malen mit den Fingern|Schilderen met je vingers|Peinture tactile|Pintura táctil|Pintura tátil
@@ -245,7 +245,7 @@ Alerts|Warnungen|Waarschuwingen|Alertes|Alertas|Alertas
 This computer|Dieser Computer|Deze computer|Cet ordinateur|Este ordenador|Este computador
 Updates|Updates|Updates|Mises à jour|Actualizaciones|Atualizações
 Look for updates|Nach Updates suchen|Naar updates zoeken|Rechercher des mises à jour|Buscar actualizaciones|Procurar atualizações
-Storage & backup|Speicher und Sicherung|Opslag en back-up|Stockage et sauvegarde|Almacenamiento y copias|Armazenamento e cópias
+Storage and backup|Speicher und Sicherung|Opslag en back-up|Stockage et sauvegarde|Almacenamiento y copias|Armazenamento e cópias
 Automatic backups|Automatische Sicherungen|Automatische back-ups|Sauvegardes automatiques|Copias automáticas|Cópias automáticas
 Back up now|Jetzt sichern|Nu een back-up maken|Sauvegarder maintenant|Hacer copia ahora|Fazer cópia agora
 Action log|Aktionsprotokoll|Actielogboek|Journal des actions|Registro de acciones|Registo de ações
@@ -258,7 +258,7 @@ Theme|Farbschema|Thema|Thème|Tema|Tema
 View|Ansicht|Weergave|Vue|Vista|Vista
 Menu|Menü|Menu|Menu|Menú|Menu
 Panel names|Namen der Bedienfelder|Namen van panelen|Noms des panneaux|Nombres de los paneles|Nomes dos painéis
-Accent colour|Akzentfarbe|Accentkleur|Couleur d’accent|Color de acento|Cor de destaque
+Accent color|Akzentfarbe|Accentkleur|Couleur d’accent|Color de acento|Cor de destaque
 Help line|Hilfezeile|Hulpregel|Ligne d’aide|Línea de ayuda|Linha de ajuda
 Contrast|Kontrast|Contrast|Contraste|Contraste|Contraste
 Interface size|Größe der Oberfläche|Grootte van de weergave|Taille de l’interface|Tamaño de la interfaz|Tamanho da interface
@@ -364,7 +364,7 @@ Never|Nie|Nooit|Jamais|Nunca|Nunca
 Layer #|Ebene #|Laag #|Calque #|Capa #|Camada #
 Clip layer #|Clip-Ebene #|Cliplaag #|Calque de clips #|Capa de clips #|Camada de clipes #
 Macro #|Makro #|Macro #|Macro #|Macro #|Macro #
-Colour #|Farbe #|Kleur #|Couleur #|Color #|Cor #
+Color #|Farbe #|Kleur #|Couleur #|Color #|Cor #
 # songs in the songbook.|# Lieder im Liederbuch.|# nummers in het songboek.|# morceaux dans le répertoire.|# canciones en el cancionero.|# músicas no cancioneiro.
 # items|# Einträge|# items|# éléments|# elementos|# itens
 # actions|# Aktionen|# acties|# actions|# acciones|# ações

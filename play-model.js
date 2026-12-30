@@ -7,7 +7,7 @@ import { cleanLoops } from './play-loops.js';
 
 export const LOOKS = [
   ['ribbon', 'Ribbon: a band of light that follows your hand'],
-  ['bristles', 'Brush: many hairs, each with its own colour'],
+  ['bristles', 'Brush: many hairs, each with its own color'],
   ['rings', 'Rings: circles that run outwards'],
   ['petals', 'Petals: a turning flower'],
   ['spiral', 'Spiral: arms that wind in'],
@@ -38,7 +38,7 @@ export const PATHS = [
   ['centre', 'Circle the middle of the picture'],
 ];
 export const COLOURS = [
-  ['wheel', 'All colours'],
+  ['wheel', 'All colors'],
   ['ember', 'Ember'],
   ['ice', 'Ice'],
   ['acid', 'Acid'],
@@ -76,8 +76,8 @@ const VOICE_ITEMS = [
   { key: 'play.release', label: 'Rings on for', type: 'range', min: 0, max: 10, step: 0.05, default: 0.8, unit: ' s' },
   unit('weight', 'Weight', 0.15, 'A light one stays under your hand; a heavy one swings behind it.'),
   unit('throw', 'Throw', 0.25, 'How far it flies on when you let go while moving.'),
-  unit('hue', 'Colour', 0.08),
-  unit('hueSpread', 'Colour range', 0.3),
+  unit('hue', 'Color', 0.08),
+  unit('hueSpread', 'Color range', 0.3),
 ];
 const STAGE_ITEMS = [
   unit('length', 'Length', 0.5, 'How long what you play stays: a blink at 0, for good at 100%.'),
@@ -87,9 +87,9 @@ const STAGE_ITEMS = [
   both('driftY', 'Scroll up and down'),
   both('zoom', 'Pull in, push out'),
   both('twist', 'Twist'),
-  unit('turn', 'Colours change as it ages', 0),
+  unit('turn', 'Colors change as it ages', 0),
   pick('edge', 'What leaves the picture', EDGES, 'out'),
-  pick('colours', 'Colours', COLOURS, 'wheel'),
+  pick('colours', 'Colors', COLOURS, 'wheel'),
   pick('ink', 'Made of', [['light', 'Light'], ['paint', 'Paint']], 'light'),
   pick('blend', 'Lies on the picture', [['source-over', 'Over it'], ['screen', 'Screen'], ['lighter', 'Add'], ['multiply', 'Multiply'], ['difference', 'Difference']], 'source-over'),
   unit('opacity', 'Opacity', 1),

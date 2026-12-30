@@ -20,14 +20,14 @@ const s = (id, phrase, description, tags, code) => ({ id, phrase, description, t
 export const SPACES = [
   s('plane', 'on a Drifting Plane', 'It lies flat and drifts by.', ['flat'], `
   return turn(p,0.6*(warp-0.5)+0.1*sin(t*0.2))+vec2(t*0.05,t*0.03);`),
-  s('kaleidoscope', 'in a Kaleidoscope', 'A ring of mirrors repeats it round the centre.', ['kaleidoscope', 'mirror', 'mandala'], `
+  s('kaleidoscope', 'in a Kaleidoscope', 'A ring of mirrors repeats it round the center.', ['kaleidoscope', 'mirror', 'mandala'], `
   float n=3.0+floor(warp*6.0),a=abs(mod(atan(p.y,p.x)+t*0.1,TAU/n)-PI/n);return length(p)*vec2(cos(a),sin(a))+vec2(0.1*sin(t*0.13),t*0.03);`),
   s('mirror-tiles', 'in Mirror Tiles', 'Square mirrors fold it into a wallpaper.', ['mirror', 'wallpaper', 'tiles'], `
   float w=0.22+0.3*warp;vec2 q=abs(mod(turn(p,0.3*warp)+vec2(t*0.04,0.0),2.0*w)-w);if(q.y>q.x)q=q.yx;return q+vec2(0.0,t*0.04);`),
   s('tunnel', 'down a Tunnel', 'It lines the wall of an endless tunnel.', ['tunnel', 'endless', '3D'], `
   float r=length(p-0.08*vec2(sin(t*0.3),cos(t*0.23)));fade=smoothstep(0.02,0.4,r);float m=1.0+floor(warp*3.0);
   return vec2(abs(fract(atan(p.y,p.x)/TAU*m+0.1*t*0.2)-0.5)*3.0/m,0.28/max(r,0.004)+t*0.35);`),
-  s('log-spiral', 'in a Log Spiral', 'It winds into the centre and never arrives.', ['spiral', 'endless', 'zoom'], `
+  s('log-spiral', 'in a Log Spiral', 'It winds into the center and never arrives.', ['spiral', 'endless', 'zoom'], `
   float r=max(length(p),1e-3),l=log(r),m=1.0+floor(warp*3.0);fade=smoothstep(0.0,0.12,r);
   return vec2(abs(fract(atan(p.y,p.x)/TAU*m+l*0.45+t*0.03)-0.5)*2.4/m,l*0.42-t*0.14);`),
   s('endless-zoom', 'in an Endless Zoom', 'Mirrored rings carry it outward for ever.', ['zoom', 'endless', 'mirror'], `
@@ -66,19 +66,19 @@ export const FINISHES = [
   float n=1.0+floor(detail*3.0),x=a.x*n,d=abs(fract(x)-0.5);vec3 c=cyc(a.y+0.3*floor(x)+t*0.04);float g=exp(-d*d*(26.0+60.0*detail));return ground.rgb*0.5+(c*(g+glow*0.5*exp(-d*5.0))+highlight.rgb*pow(g,6.0)*0.8)*dim*smoothstep(0.02,0.2,a.x);`),
   p('relief', 'Carved Relief', 'Carved in relief under a moving lamp.', ['relief', '3D', 'sculpted'], `
   vec3 n=slope(p,0.0035,0.05+0.06*detail),L=normalize(vec3(cos(t*0.4),sin(t*0.4)+0.6,0.9));float d=max(dot(n,L),0.0),q=pow(max(reflect(-L,n).z,0.0),24.0);return (ramp(0.2+0.45*a.x+0.25*a.y)*(0.18+1.0*d)+highlight.rgb*q*glow*0.6)*(0.15+0.85*dim);`),
-  p('stained-glass', 'Stained Glass', 'Leaded panes with the sun behind them.', ['stained glass', 'colourful', 'panes'], `
+  p('stained-glass', 'Stained Glass', 'Leaded panes with the sun behind them.', ['stained glass', 'colorful', 'panes'], `
   float n=2.0+floor(detail*4.0),k=floor(a.x*n);vec3 c=cyc(a.y*1.7+k*0.29)*(0.75+0.5*vn(p*14.0));c+=highlight.rgb*0.35*exp(-3.0*dot(p-vec2(0.2,0.25),p-vec2(0.2,0.25)));return mix(c*(0.35+0.65*dim),ground.rgb*0.4,iso(a.x,n)*0.95);`),
-  p('halftone', 'Halftone', 'Printed in coarse coloured dots.', ['halftone', 'dots', 'print', 'pop art'], `
+  p('halftone', 'Halftone', 'Printed in coarse colored dots.', ['halftone', 'dots', 'print', 'pop art'], `
   float n=34.0+44.0*detail;vec2 q=turn(p,0.5)*n,c=(floor(q)+0.5)/n;vec2 b=look(turn(c,-0.5));float r=0.72*sqrt(clamp(b.x*dim,0.0,1.0)),d=length(fract(q)-0.5),w=n/RENDERSIZE.y*1.5;return mix(highlight.rgb,mix(cyc(b.y),shade.rgb,0.25),1.0-smoothstep(r-w,r+w,d));`),
-  p('paper-cut', 'Paper Cut', 'Cut from stacked sheets of coloured paper.', ['paper', 'layers', 'flat'], `
+  p('paper-cut', 'Paper Cut', 'Cut from stacked sheets of colored paper.', ['paper', 'layers', 'flat'], `
   float n=3.0+floor(detail*4.0),k=min(floor(a.x*n),n-1.0),u=min(floor(look(p+vec2(-0.007,0.011)).x*n),n-1.0),u2=min(floor(look(p+vec2(-0.003,0.005)).x*n),n-1.0);vec3 c=ramp((k+0.35)/n);c=mix(c,cyc(a.y),0.25);return c*(1.0-0.28*step(k+0.5,u)-0.22*step(k+0.5,u2))*(0.3+0.7*dim);`),
-  p('iridescent', 'Iridescent', 'Coloured by thin film, like a beetle or a soap bubble.', ['iridescent', 'rainbow', 'holographic'], `
+  p('iridescent', 'Iridescent', 'Colored by thin film, like a beetle or a soap bubble.', ['iridescent', 'rainbow', 'holographic'], `
   vec3 n=slope(p,0.004,0.05),r=0.5+0.5*cos(TAU*(a.x*(0.8+1.6*detail)+n.x*0.45+a.y*0.5+t*0.05+vec3(0.0,0.33,0.67)));return (mix(r,cyc(a.x+n.y*0.3),0.35)*(0.35+0.75*n.z)+highlight.rgb*pow(max(n.y,0.0),3.0)*glow)*(0.12+0.88*dim);`),
   p('engraving', 'Engraving', 'Engraved like a banknote, in lines that swell.', ['engraving', 'lines', 'etched', 'bright'], `
   float n=46.0+44.0*detail,y=turn(p,0.35).y*n+a.x*2.2,w=n/RENDERSIZE.y*1.4,d=abs(fract(y)-0.5)*2.0,th=clamp(a.x*dim,0.04,0.93);float l=smoothstep(th+w,th-w,d);return mix(mix(highlight.rgb,signalInk.rgb,0.18*a.y),mix(ground.rgb,shade.rgb,a.y),l);`),
   p('light-tiles', 'LED Tiles', 'Shown on a wall of square lamps.', ['LED', 'pixels', 'mosaic', 'tiles'], `
   float n=20.0+30.0*detail;vec2 q=p*n,c=(floor(q)+0.5)/n,b=look(c),e=abs(fract(q)-0.5);float m=smoothstep(0.46,0.38,max(e.x,e.y));vec3 k=mix(ramp(b.x),cyc(b.y),0.5)*(0.15+1.05*b.x);return ground.rgb*0.35+k*dim*m*(1.0+glow*0.4*(1.0-4.0*dot(e,e)));`),
-  p('split-colour', 'Split Colour', 'Three colours printed out of register.', ['chromatic', '3D glasses', 'overprint'], `
+  p('split-colour', 'Split Color', 'Three colors printed out of register.', ['chromatic', '3D glasses', 'overprint'], `
   float o=0.008+0.022*detail+0.02*lift*bass;vec3 v=vec3(look(p+vec2(o,0.0)).x,a.x,look(p-vec2(o,o*0.4)).x);v=smoothstep(0.25,0.85,v)*dim;return ground.rgb*0.4+bodyInk.rgb*v.x*0.75+signalInk.rgb*v.y*0.65+highlight.rgb*v.z*0.4;`),
   p('velvet', 'Velvet', 'Soft pigment with no edges at all.', ['soft', 'velvet', 'gradient'], `
   vec2 b=look(p+0.012),c=look(p-0.012);float v=(a.x+b.x+c.x)/3.0;vec3 k=mix(ramp(0.08+0.85*v),cyc(a.y*0.6+v*0.4),0.3);return mix(ground.rgb*0.5,k,0.1+0.9*dim)+highlight.rgb*glow*0.2*v*v*v;`),
@@ -88,7 +88,7 @@ export const FINISHES = [
   vec3 n=slope(p,0.0045,0.045+0.05*detail);float y=n.y*2.6+n.x*0.9+0.25*a.x+t*0.06;float b=0.5+0.5*sin(y*5.0);b=smoothstep(0.08,0.92,b);vec3 c=ramp(b);c=mix(c,c*c*1.5,0.4);return (c+highlight.rgb*pow(b,10.0)*glow*0.5)*(0.1+0.9*dim);`),
   p('light-trails', 'Light Trails', 'Every bright edge leaves a trail behind it.', ['feedback', 'trails', 'echo'], `
   float v=smoothstep(0.62,0.95,a.x)*dim;vec3 fresh=cyc(a.y+t*0.07)*v;vec2 q=turn(p,0.018+0.03*(detail-0.5))*(0.975-0.02*bass);return max(fresh,before(q)*0.945-0.002);`, { feedback: true }),
-  p('wet-paint', 'Wet Paint', 'Colour that keeps running before it can dry.', ['feedback', 'paint', 'melting'], `
+  p('wet-paint', 'Wet Paint', 'Color that keeps running before it can dry.', ['feedback', 'paint', 'melting'], `
   vec2 g=vec2(look(p+vec2(0.012,0.0)).x-a.x,look(p+vec2(0.0,0.012)).x-a.x);vec2 q=p+vec2(-g.y,g.x)*0.02*(0.5+detail)+vec2(0.0,0.0016);vec3 c=mix(cyc(a.y+a.x*0.6),ramp(a.x),0.4)*(0.2+0.8*dim);return mix(before(q),c,FRAMEINDEX<2?1.0:0.075);`, { feedback: true }),
   p('cross-stitch', 'Cross Stitch', 'Sewn stitch by stitch on dark cloth.', ['embroidery', 'stitch', 'textile'], `
   float n=36.0+26.0*detail;vec2 q=p*n,c=(floor(q)+0.5)/n,b=look(c),e=fract(q)-0.5;float d=min(abs(e.x-e.y),abs(e.x+e.y)),on=step(0.22,b.x*dim);float m=smoothstep(0.2,0.12,d)*step(max(abs(e.x),abs(e.y)),0.45);vec3 k=mix(cyc(b.y+floor(b.x*3.0)*0.23),highlight.rgb,0.15);return mix(ground.rgb*(0.7+0.3*step(0.4,max(abs(e.x),abs(e.y)))),k*(0.75+0.5*step(abs(e.x-e.y),0.15)),m*on);`),

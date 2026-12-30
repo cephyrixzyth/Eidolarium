@@ -144,7 +144,7 @@ export function mountStill(form, box) {
       hasFrame = !result.cancelled;
       download.disabled = !hasFrame;
       status.textContent = result.cancelled
-        ? 'Render cancelled.'
+        ? 'Render canceled.'
         : result.samples + ' samples per pixel · finished.';
     } catch (error) {
       if (!removed) status.textContent = error.message;

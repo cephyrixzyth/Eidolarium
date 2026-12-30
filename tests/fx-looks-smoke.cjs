@@ -63,7 +63,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
       back = !(await grey());
       if (!back) await page.waitForTimeout(100);
     }
-    assert.ok(back, 'released: the program has colour again');
+    assert.ok(back, 'released: the program has color again');
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('eidolarium.settings.v1')))['fx.theme'], 'off');
     // Pulse turns on and off.
     await page.click('#fx-pulse');

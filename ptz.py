@@ -8,7 +8,7 @@ import time
 
 PORTS = {"udp": 52381, "tcp": 5678}
 ERRORS = {0x01: "The camera did not understand.", 0x02: "The camera did not understand.", 0x03: "The camera is busy.",
-          0x04: "The command was cancelled.", 0x41: "The camera cannot do that now. Is it on?"}
+          0x04: "The command was canceled.", 0x41: "The camera cannot do that now. Is it on?"}
 _sequence = {}
 _lock = threading.Lock()
 

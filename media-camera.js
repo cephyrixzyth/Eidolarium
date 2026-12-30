@@ -200,7 +200,7 @@ export async function enableCamera(choice = liveVideoChoice()) {
     if (isShareChoice(choice)) throw new Error(e.message || shareLabel(choice).split(':')[0] + ' input could not start.');
     const note =
       e.name === 'NotAllowedError' && choice === 'screen'
-        ? 'Screen capture was cancelled or blocked.'
+        ? 'Screen capture was canceled or blocked.'
         : e.name === 'NotAllowedError'
         ? 'Camera access was denied. Allow video for this local studio, then click Enable camera.'
         : e.name === 'NotFoundError'

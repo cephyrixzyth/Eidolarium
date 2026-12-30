@@ -11,7 +11,7 @@ export const DROPS = [
   ['echo', 'Echo of the picture', 1.4],
   ['twist', 'Whirl', 1.2],
   ['slices', 'Slices pulled apart', 0.8],
-  ['prism', 'Colours thrown apart', 0.8],
+  ['prism', 'Colors thrown apart', 0.8],
 ];
 const IDS = DROPS.map(([id]) => id);
 export const DROP_CHOICES = [['mix', 'A different one each time'], ...DROPS.map(([id, label]) => [id, label])];

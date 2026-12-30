@@ -250,7 +250,7 @@ class Hue:
                         raise ValueError("the key was refused: pair again")
                     ids = sorted((i for i, v in found.items() if isinstance(v, dict) and "xy" in (v.get("state") or {})), key=lambda i: (len(i), i))
                     if not ids:
-                        raise ValueError("it has no colour lights")
+                        raise ValueError("it has no color lights")
                     with self.lock:
                         if self.target == target:
                             self.lights = ids

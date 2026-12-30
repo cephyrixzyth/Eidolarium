@@ -1,7 +1,7 @@
 // Editable ISF sources for the Hive collections: honeycomb cells, organic swarms
 // and stage light. Each draws in one pass with no history, so a preset looks the
 // same from its first frame and fits any output, wide LED strips included.
-// Palettes, structure and controls are ordinary shader inputs, as in Flow & form.
+// Palettes, structure and controls are ordinary shader inputs, as in Flow and form.
 import { flowShader } from './preset-flow-shaders.js';
 
 const scalar = (NAME, LABEL, MIN, MAX, DEFAULT) => ({ NAME, LABEL, TYPE: 'float', MIN, MAX, DEFAULT });
@@ -206,7 +206,7 @@ void main(){
 // rows of dashes sliding in opposite directions.
 export const beams = flowShader(
   HIVE_INPUTS.beams,
-  'Stage light: sweeping spot beams, scanner bars, a moving colour wash and offset dash rows. Bass brightens the light.',
+  'Stage light: sweeping spot beams, scanner bars, a moving color wash and offset dash rows. Bass brightens the light.',
   null,
   `
 void main(){

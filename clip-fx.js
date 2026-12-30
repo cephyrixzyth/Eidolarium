@@ -26,10 +26,10 @@ export const CLIP_FX = {
   levels: { label: 'Levels', params: { base: slider('Brightness', 0.5, 0, 1), ratio: slider('Contrast', 0.5, 0, 1) } },
   hue: { label: 'Hue', params: { hue: slider('Hue', 0, 0, 1), sat: slider('Saturation ×', 1, 0, 2) } },
   channels: {
-    label: 'Colour channels',
+    label: 'Color channels',
     params: { red: toggle('Red', true), green: toggle('Green', true), blue: toggle('Blue', true), alpha: toggle('Transparency', true) },
   },
-  colorize: { label: 'Colorize', params: { color: colour('Colour', '#ff0000'), contrast: slider('Contrast', 0.2, 0, 1) } },
+  colorize: { label: 'Colorize', params: { color: colour('Color', '#ff0000'), contrast: slider('Contrast', 0.2, 0, 1) } },
   mirror: { label: 'Mirror', params: { x: slider('Line', 0.5, 0, 1), flip: toggle('Use the other side') } },
   slide: { label: 'Slide', params: { x: slider('Across', 0, -1, 1), y: slider('Down', 0, -1, 1) } },
   automask: { label: 'Dark to clear', params: { contrast: slider('Contrast', 0.5, 0, 1) } },
@@ -38,14 +38,14 @@ export const CLIP_FX = {
     params: { size: slider('Size', 0.4, 0, 1), blur: slider('Soft edge', 0.07, 0, 1), invert: toggle('Hide the middle') },
   },
   mask: { label: 'Picture mask', params: { invert: toggle('Invert') }, image: true },
-  edges: { label: 'Edges', params: { amount: slider('Strength', 0.2, 0, 1), color: colour('Colour', '#ffffff') } },
+  edges: { label: 'Edges', params: { amount: slider('Strength', 0.2, 0, 1), color: colour('Color', '#ffffff') } },
   polkadot: { label: 'Dots', params: { size: slider('Dot size', 0.1, 0.002, 0.5, 0.001) } },
   triangles: { label: 'Triangles', params: { size: slider('Size', 0.125, 0.01, 0.5, 0.005) } },
   blur: { label: 'Blur', params: { amount: slider('Amount', 0.2, 0, 1) } },
   trails: { label: 'Trails', params: { feedback: slider('Length', 0.9, 0, 0.99) } },
   frameblend: { label: 'Frame blend', params: { amount: slider('Amount', 0.5, 0, 0.99) } },
   colourkey: {
-    label: 'Colour key',
+    label: 'Color key',
     params: {
       color: colour('Remove', '#00ff00'),
       range: slider('Range', 0.25, 0, 1),
@@ -59,16 +59,16 @@ export const CLIP_FX = {
   },
   invert: { label: 'Invert', params: {} },
   duotone: {
-    label: 'Two colours',
+    label: 'Two colors',
     params: { dark: colour('Dark parts', '#1b0b3b'), light: colour('Bright parts', '#ffcf6b'), middle: slider('Balance', 0.5, 0.05, 0.95) },
   },
-  posterize: { label: 'Fewer colours', params: { steps: slider('Steps', 4, 2, 16, 1) } },
+  posterize: { label: 'Fewer colors', params: { steps: slider('Steps', 4, 2, 16, 1) } },
   dither: {
     label: 'Dither',
     params: { steps: slider('Steps', 2, 2, 8, 1), size: slider('Dot size', 0.004, 0.001, 0.05, 0.001), grey: toggle('Black and white') },
   },
   pixelate: { label: 'Pixelate', params: { size: slider('Size', 0.03, 0.002, 0.5, 0.001) } },
-  split: { label: 'Colour split', params: { amount: slider('Amount', 0.02, 0, 0.3, 0.005), angle: slider('Angle °', 0, -180, 180, 1) } },
+  split: { label: 'Color split', params: { amount: slider('Amount', 0.02, 0, 0.3, 0.005), angle: slider('Angle °', 0, -180, 180, 1) } },
   wave: {
     label: 'Wave',
     params: {
@@ -107,13 +107,13 @@ export const CLIP_FX = {
     label: 'Trip journey',
     params: { depth: slider('How deep', 0.6, 0, 1), minutes: slider('Goes there and back in (minutes, 0 = by hand)', 0, 0, 30, 0.5), folds: slider('Folds', 6, 3, 12, 1), speed: slider('Speed', 0.4, 0, 3, 0.05) },
   },
-  colourcycle: { label: 'Colour cycling', params: { amount: slider('Amount', 0.7, 0, 1), bands: slider('Bands', 2, 0.5, 8, 0.5), speed: slider('Speed', 0.15, -1, 1, 0.01) } },
+  colourcycle: { label: 'Color cycling', params: { amount: slider('Amount', 0.7, 0, 1), bands: slider('Bands', 2, 0.5, 8, 0.5), speed: slider('Speed', 0.15, -1, 1, 0.01) } },
   ...MORE_FX,
 };
 // The effects menu, in groups.
 export const FX_GROUPS = [
   ['Place and shape', ['transform', 'mirror', 'slide', 'kaleido', 'polar', 'shake']],
-  ['Colour', ['levels', 'hue', 'channels', 'colorize', 'duotone', 'invert', 'posterize', 'dither', 'split']],
+  ['Color', ['levels', 'hue', 'channels', 'colorize', 'duotone', 'invert', 'posterize', 'dither', 'split']],
   ['Cut out', ['colourkey', 'lumakey', 'automask', 'roundmask', 'mask']],
   ['Pattern and distortion', ['edges', 'ridges', 'polkadot', 'triangles', 'pixelate', 'wave', 'displace']],
   ['Trip', ['breathe', 'flow', 'melt', 'bloomfold', 'brush', 'colourcycle', 'journey']],

@@ -8,7 +8,7 @@ test('LTC bits round-trip an address', () => {
 });
 
 for (const fps of [24, 25, 30]) {
-  test('decodes synthesised LTC at ' + fps + ' fps', () => {
+  test('decodes synthesized LTC at ' + fps + ' fps', () => {
     const sr = 48000;
     const audio = encodeLtc({ hours: 1, minutes: 2, seconds: 3, frames: 0 }, 12, fps, sr);
     const d = createLtcDecoder(sr);

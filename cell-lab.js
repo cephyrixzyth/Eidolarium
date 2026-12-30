@@ -42,10 +42,10 @@ const NAMES = {
   turn: 'They turn',
   far: 'They look ahead',
   stay: 'The trail stays',
-  flow: 'Colours flow',
+  flow: 'Colors flow',
   response: 'Audio response',
 };
-export const WORLDS = { life: 'Game of Life and its rules', line: 'Rules on a line', sand: 'Falling sand and water', slime: 'Slime mould' };
+export const WORLDS = { life: 'Game of Life and its rules', line: 'Rules on a line', sand: 'Falling sand and water', slime: 'Slime mold' };
 const CELLS = { square: 'Squares', round: 'Round' };
 const START = {
   life: { cells: 120, pace: 12, gap: 0.15, fade: 0.5, palette: ['#ffffff', '#ffe08a', '#ff7a59', '#b83b8e', '#3b2a8c'] },
@@ -97,7 +97,7 @@ function editor(host, initial, edit) {
   form.row(what, 'Words in it', words);
   form.bindings.push((s) => (words.value = s.words));
   form.check(what, 'again', 'Begins again when nothing much happens');
-  const hint = element('p', 'Words are walls for the sand to pile up on. In the Game of Life they are the first cells, and the walkers of the slime mould start on them.');
+  const hint = element('p', 'Words are walls for the sand to pile up on. In the Game of Life they are the first cells, and the walkers of the slime mold start on them.');
   hint.className = 'hint';
   what.append(hint);
   const look = form.group('Look');
