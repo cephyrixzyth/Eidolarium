@@ -160,11 +160,68 @@ class LinkListenerTests(unittest.TestCase):
                                     link_port=free_udp_port())
         try:
             sync.configure("link")
-            self.assertIsInstance(sync.follower, tempo_sync.LinkListener)
+            self.assertIsInstance(sync.follower, tempo_sync.LinkPeer)
             self.assertEqual(sync.info()["via"], "built-in")
-            self.assertFalse(sync.set_tempo(130))
+            self.assertTrue(sync.set_tempo(130))
         finally:
             sync.stop()
+
+
+class LinkPeerTests(unittest.TestCase):
+    def peer(self, port=None, **options):
+        got = []
+        peer = tempo_sync.LinkPeer(got.append, port=port or free_udp_port(), rate=0.02, **options)
+        self.assertTrue(peer.start(), peer.error)
+        self.addCleanup(peer.stop)
+        return peer, got
+
+    def test_a_tempo_goes_on_from_the_beat_of_the_session(self):
+        peer, _ = self.peer(addresses=[])
+        peer.handle(alive(bpm=120.0, beat_origin=8.0, time_origin=1_000_000, endpoint=None))
+        self.assertFalse(peer.set_tempo(100), "the clock of the session is not known yet")
+        peer.add_measurement(b"SESSION1", 0, 0, 0)
+        before = peer.sample()
+        self.assertTrue(peer.set_tempo(90))
+        after = peer.sample()
+        self.assertEqual((peer.joined, after["bpm"], after["peers"]), (b"SESSION1", 90.0, 1))
+        self.assertAlmostEqual(after["beat"], before["beat"], delta=0.1)
+        # A tempo that began earlier is old news; one that began later counts.
+        peer.handle(alive(bpm=70.0, beat_origin=8.0, endpoint=None))
+        self.assertEqual(peer.sample()["bpm"], 90.0)
+        peer.handle(alive(bpm=70.0, beat_origin=after["beat"] + 9, endpoint=None))
+        self.assertAlmostEqual(peer.sample()["bpm"], 70.0, places=2)
+
+    def test_the_older_of_two_sessions_stays(self):
+        peer, _ = self.peer(addresses=[])
+        self.assertTrue(peer.set_tempo(100))
+        own, here = peer.joined, peer.offset(peer.joined)
+        self.assertEqual(own, peer.node)
+        peer.handle(alive(node=b"NODE0002", session=b"YOUNGER1", bpm=80.0, endpoint=None))
+        peer.offsets[b"YOUNGER1"] = [here - 2_000_000]
+        self.assertEqual((peer.sample()["bpm"], peer.joined), (100.0, own))
+        peer.handle(alive(node=b"NODE0003", session=b"OLDER001", bpm=125.0, endpoint=None))
+        peer.offsets[b"OLDER001"] = [here + 2_000_000]
+        self.assertEqual((peer.sample()["bpm"], peer.joined), (125.0, b"OLDER001"))
+
+    def test_two_peers_on_the_network(self):
+        port = free_udp_port()
+        (one, _), (two, heard) = self.peer(port), self.peer(port)
+        self.assertTrue(one.set_tempo(128))
+        end = time.time() + 3
+        while not heard and time.time() < end:
+            time.sleep(0.02)
+        if not two.peers:
+            self.skipTest("this computer passes on no multicast")
+        self.assertEqual((heard[-1]["bpm"], heard[-1]["peers"]), (128.0, 1))
+        self.assertTrue(two.set_tempo(99))
+        while one.sample()["bpm"] != 99.0 and time.time() < end + 2:
+            time.sleep(0.02)
+        self.assertEqual(one.sample()["bpm"], 99.0)
+        self.assertAlmostEqual(one.sample()["beat"], two.sample()["beat"], delta=0.05)
+        two.stop()
+        while one.sample()["peers"] and time.time() < end + 4:
+            time.sleep(0.02)
+        self.assertEqual(one.sample()["peers"], 0)
 
 
 try:
@@ -197,6 +254,27 @@ class RealLinkPeerTests(unittest.TestCase):
             self.assertLess(abs(((ours - theirs) + 2) % 4 - 2), 0.05)
         finally:
             listener.stop()
+            peer.enabled = False
+
+    def test_changes_the_tempo_of_a_real_link_peer(self):
+        peer = linkpython.Link(123.0)
+        peer.enabled = True
+        ours = tempo_sync.LinkPeer(lambda _report: None)
+        self.assertTrue(ours.start(), ours.error)
+        try:
+            deadline = time.time() + 6
+            # Before the other is found this would begin a session of its own.
+            while not ours.session()[0] and time.time() < deadline:
+                time.sleep(0.05)
+            while not ours.set_tempo(141) and time.time() < deadline:
+                time.sleep(0.05)
+            while round(peer.captureSessionState().tempo()) != 141 and time.time() < deadline:
+                time.sleep(0.05)
+            state = peer.captureSessionState()
+            self.assertAlmostEqual(state.tempo(), 141, places=2)
+            self.assertLess(abs((ours.sample()["beat"] - state.beatAtTime(peer.clock().micros(), 4) + 2) % 4 - 2), 0.05)
+        finally:
+            ours.stop()
             peer.enabled = False
 
 

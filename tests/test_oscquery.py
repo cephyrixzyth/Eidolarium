@@ -4,6 +4,7 @@ import pathlib
 import re
 import sys
 import unittest
+from unittest import mock
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -61,6 +62,16 @@ class OscQueryTest(unittest.TestCase):
         self.assertIsNone(osc_to_command("/eidolarium/clip/column/0", [1]))
         tree = oscquery.build_tree({"clipLayers": 99, "clipColumns": True})
         self.assertIsNone(oscquery.find(tree, "/eidolarium/clip/4/1"), "an impossible size falls back to 3 x 8")
+
+    def test_the_network_is_told_where_it_is(self):
+        with mock.patch.object(oscquery, "Announcer") as announcer:
+            oscquery.OscQueryServer(0, dict).close()
+            announcer.assert_not_called()
+            server = oscquery.OscQueryServer(0, dict, addresses=lambda: ["192.168.1.20"])
+            self.assertEqual(announcer.call_args.args[:3], ("_oscjson._tcp", "Eidolarium", server.port))
+            announcer.return_value.start.assert_called_once()
+            server.close()
+            announcer.return_value.stop.assert_called_once()
 
     def test_server_answers_tree_attributes_and_host_info(self):
         server = oscquery.OscQueryServer(0, lambda: oscquery.build_tree({"bpm": 120.0}), osc_port=9000)

@@ -622,7 +622,7 @@ export const SECTIONS = [
     id: 'stream',
     title: 'Live streaming',
     description:
-      'Send the program with the selected sound input to YouTube, Twitch, a church or venue server, OBS or MediaMTX. Go live is on the Live stage under Program recording. RTMP and SRT need ffmpeg on this computer; WHIP streams straight from the browser.',
+      'Send the program with the selected sound input to YouTube, Twitch, a church or venue server, OBS or MediaMTX. Go live is on the Live stage under Program recording. RTMP and WHIP work as they are in Chrome and Edge on Windows and macOS; SRT, and RTMP from other browsers, need ffmpeg on this computer.',
     items: [
       { key: 'stream.kind', label: 'Stream over', type: 'select', default: 'rtmp',
         options: [['rtmp', 'RTMP (YouTube, Twitch, Facebook)'], ['srt', 'SRT'], ['whip', 'WHIP (WebRTC, under a second late)']] },
@@ -859,7 +859,7 @@ export const SECTIONS = [
     id: 'video',
     title: 'Video sharing (NDI, OMT, Spout, Syphon)',
     description:
-      'Send the program to Resolume, TouchDesigner, OBS, vMix, MadMapper and other video software, on this computer (Spout on Windows, Syphon on macOS) or across the network (NDI and OMT). Needs launch.py, plus NDI Tools for NDI, the cyomtlib module for OMT, the SpoutGL module for Spout or the syphon-python module for Syphon.',
+      'Send the program to Resolume, TouchDesigner, OBS, vMix, MadMapper and other video software, on this computer (Spout on Windows, Syphon on macOS) or across the network (NDI and OMT). Needs launch.py, plus NDI Tools for NDI, the cyomtlib module for OMT or the syphon-python module for Syphon.',
     items: [
       { key: 'video.ndi', label: 'Share over NDI', type: 'bool', default: false },
       { key: 'video.omt', label: 'Share over OMT', type: 'bool', default: false,

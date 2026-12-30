@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import io
 import json
 import time
@@ -6,7 +7,7 @@ import types
 import unittest
 
 import bridge
-from now_playing import Covers, NowPlaying, clean, fetch_cover, read_mac, read_playerctl
+from now_playing import Covers, NowPlaying, clean, fetch_cover, read_mac, read_players
 
 
 def wait(check, seconds=3):
@@ -33,14 +34,29 @@ class FakeProcess:
         return 0
 
 
+def players(**about):
+    """Stands in for the desktop session, with these media players."""
+    def call(name, _path, _interface, member, *_args):
+        if member == "ListNames":
+            return [["org.freedesktop.DBus", *("org.mpris.MediaPlayer2." + n for n in about)]]
+        if about[name.split(".")[3]] is None:
+            raise OSError("gone")
+        return [about[name.split(".")[3]]]
+    return lambda: contextlib.nullcontext(types.SimpleNamespace(call=call))
+
+
 class NowPlayingTest(unittest.TestCase):
-    def test_playerctl_prefers_the_player_that_plays(self):
-        out = "Paused\tOld\tA\t\tvlc\nPlaying\tNew\tB\tAlbum\tspotify\n"
-        run = lambda *a, **k: types.SimpleNamespace(stdout=out, stderr="", returncode=0)
-        got = read_playerctl(run)
-        self.assertEqual((got["title"], got["artist"], got["playing"]), ("New", "B", True))
-        run = lambda *a, **k: types.SimpleNamespace(stdout="", stderr="No players found", returncode=1)
-        self.assertEqual(read_playerctl(run), {"playing": False})
+    def test_linux_prefers_the_player_that_plays(self):
+        old = {"PlaybackStatus": "Paused", "Metadata": {"xesam:title": "Old", "xesam:artist": ["A"]}}
+        new = {"PlaybackStatus": "Playing", "Position": 61500000,
+               "Metadata": {"xesam:title": "New", "xesam:artist": ["B", "C"], "xesam:album": "Album", "mpris:length": 240000000}}
+        got = clean(read_players(players(broken=None, chromium=old, spotify=new)))
+        self.assertEqual((got["title"], got["artist"], got["app"], got["playing"]), ("New", "B, C", "spotify", True))
+        self.assertEqual((got["position"], got["duration"]), (61.5, 240.0))
+        self.assertEqual(read_players(players(chromium=old))["title"], "Old")
+        self.assertEqual(read_players(players()), {"playing": False})
+        odd = {"PlaybackStatus": 3, "Metadata": {"xesam:title": 4, "xesam:artist": "One"}}
+        self.assertEqual(clean(read_players(players(vlc=odd)))["playing"], False)
 
     def test_mac(self):
         run = lambda *a, **k: types.SimpleNamespace(stdout="Song\nBand\nAlbum\nSpotify\n", stderr="", returncode=0)
@@ -49,9 +65,6 @@ class NowPlayingTest(unittest.TestCase):
         self.assertFalse(read_mac(run)["playing"])
 
     def test_place_in_the_song(self):
-        run = lambda *a, **k: types.SimpleNamespace(stdout="Playing\tNew\tB\tAlbum\tspotify\t61500000\t240000000\n", stderr="", returncode=0)
-        got = clean(read_playerctl(run))
-        self.assertEqual((got["position"], got["duration"]), (61.5, 240.0))
         run = lambda *a, **k: types.SimpleNamespace(stdout="Song\nBand\nAlbum\nSpotify\n12,5\n200000\n", stderr="", returncode=0)
         got = clean(read_mac(run))
         self.assertEqual((got["position"], got["duration"]), (12.5, 200.0))
@@ -120,9 +133,8 @@ class NowPlayingTest(unittest.TestCase):
         def fetch(address):
             asked.append(address)
             return b"\xff\xd8\xff1"
-        out = "Playing\tNew\tB\tAlbum\tspotify\t1\t2\tfile:///tmp/a.jpg\n"
-        run = lambda *a, **k: types.SimpleNamespace(stdout=out, stderr="", returncode=0)
-        now = NowPlaying(reader=lambda: read_playerctl(run), poll=0.01, fetch=fetch)
+        connect = players(spotify={"PlaybackStatus": "Playing", "Metadata": {"xesam:title": "New", "mpris:artUrl": "file:///tmp/a.jpg"}})
+        now = NowPlaying(reader=lambda: read_players(connect), poll=0.01, fetch=fetch)
         self.addCleanup(now.close)
         now.get()
         self.assertTrue(wait(lambda: now.get().get("cover")))
@@ -149,8 +161,8 @@ class NowPlayingTest(unittest.TestCase):
         self.assertNotIn("cover", seen[3], "a track does not keep the cover of the one before")
 
     def test_unsupported(self):
-        now = NowPlaying(platform="linux", which=lambda n: None)
-        self.assertIn("playerctl", now.get()["error"])
+        now = NowPlaying(platform="linux", buses=lambda: [])
+        self.assertIn("desktop session", now.get()["error"])
         self.assertIn("Windows only", now.get("vlc")["error"])
 
     def test_commands_and_feedback(self):

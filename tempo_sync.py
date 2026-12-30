@@ -2,11 +2,10 @@
 
 Two followers report tempo and beat position to the studio:
 
-  * Ableton Link, through the LinkPython module when it is installed
-    (``pip install LinkPython-extern``), through Carabiner, the small
-    Link-to-TCP helper from Deep Symmetry, when it runs on 127.0.0.1:17000, or
-    else through the built-in follower (LinkListener), which needs nothing
-    installed but only follows the session tempo. Link is also how
+  * Ableton Link, through LinkPeer, which needs nothing installed. It listens
+    only, until the studio sets a tempo. With EIDOLARIUM_LINK_LIBRARY set, the
+    LinkPython module (``pip install LinkPython-extern``) or Carabiner, the small
+    Link-to-TCP helper from Deep Symmetry, is used instead. Link is also how
     rekordbox, Serato, Traktor, djay, VirtualDJ, Engine DJ, Ableton Live,
     Bitwig and many phone apps share their tempo.
   * Pioneer Pro DJ Link beat packets (CDJ and XDJ players, mixers and rekordbox
@@ -17,11 +16,15 @@ Both run on background threads and call ``report(dict)`` with
 ``beat`` is the beat count at time ``at`` (``time.monotonic()``).
 """
 import math
+import os
 import re
+import select
 import socket
+import struct
 import threading
 import time
 
+import legacy
 from djlink_titles import TitleReader
 from os2l import PORT as OS2L_PORT, Os2lServer
 from stagelinq import PORT as STAGELINQ_PORT, StagelinqFollower
@@ -502,6 +505,9 @@ def parse_link_discovery(data):
         "micros_per_beat": micros_per_beat,
         "beat_origin": int.from_bytes(timeline[8:16], "big", signed=True) / 1e6,
         "time_origin": int.from_bytes(timeline[16:24], "big", signed=True),
+        # As it was sent: microseconds of a beat, millionths of beats, microseconds.
+        "line": struct.unpack(">qqq", timeline[:24]),
+        "playing": entries.get(b"stst", b""),
         "endpoint": None,
     })
     endpoint = entries.get(b"mep4")
@@ -754,6 +760,168 @@ class LinkListener:
             time.sleep(self.rate)
 
 
+def link_sockets(addresses=None):
+    """{socket: address}: one for each network adapter, to announce on and be asked at."""
+    socks = {}
+    for address in [*(local_ipv4_addresses() if addresses is None else addresses), "127.0.0.1"]:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(address))
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 18)
+            sock.bind((address, 0))
+            sock.setblocking(False)
+        except OSError:
+            sock.close()
+            continue
+        socks[sock] = address
+    return socks
+
+
+def link_entry(key, value):
+    return key + struct.pack(">I", len(value)) + value
+
+
+class LinkPeer(LinkListener):
+    """Follows a Link session like LinkListener until the studio sets a tempo. Then it joins
+    the session, or begins one when there is none, and other apps count it as a peer.
+
+    All peers announce the tempo they know. The one whose tempo began at the latest beat is
+    right, and everybody takes it over. Of two sessions, the one whose clock is older stays."""
+
+    ANNOUNCE_SECONDS = 0.25
+    SAME_AGE = 500_000
+
+    def __init__(self, report, addresses=None, **options):
+        super().__init__(report, **options)
+        self.addresses = addresses
+        self.node = os.urandom(8)
+        self.joined = None  # The session, once this is a member of it.
+        self.line = (500_000, 0, 0)
+        self.playing = bytes(17)
+        self.news = False
+
+    def handle(self, data, now=None):
+        if data[12:20] == self.node:
+            return None
+        peer = super().handle(data, now)
+        if peer and self.joined and peer.get("session") == self.joined:
+            with self.lock:
+                if peer["line"][1] > self.line[1]:
+                    self.line, self.news = peer["line"], True
+                # Start and stop are passed on as they are; the newest one counts.
+                if len(peer["playing"]) == 17 and peer["playing"][9:] > self.playing[9:]:
+                    self.playing = peer["playing"]
+        return peer
+
+    def session(self, now=None):
+        """The peer whose clock is to be read next, and how many share this one's session."""
+        if not self.joined:
+            return super().session(now)
+        super().session(now)  # Forgets peers that are gone.
+        with self.lock:
+            peers = list(self.peers.values())
+        ours = [p for p in peers if p["session"] == self.joined]
+        others = [p for p in peers if p["session"] != self.joined]
+        return next(iter(others or ours), None), len(ours)
+
+    def _choose(self):
+        """Moves to another session when that one is older. Every peer decides the same way."""
+        with self.lock:
+            others = {p["session"]: p for p in self.peers.values() if p["session"] != self.joined}
+        here = self.offset(self.joined)
+        for session in others:
+            there = self.offset(session)
+            if there is None:
+                continue
+            older = there - here
+            if older > self.SAME_AGE or (abs(older) < self.SAME_AGE and session < self.joined):
+                with self.lock:
+                    self.joined = session
+                    self.line = max((p["line"] for p in self.peers.values() if p["session"] == session), key=lambda v: v[1], default=self.line)
+                    self.playing, self.news = others[session]["playing"].ljust(17, b"\0")[:17], True
+                return
+
+    def set_tempo(self, bpm):
+        if not self.running:
+            return False
+        micros = self.host_micros()
+        if not self.joined:
+            peer, _ = self.session()
+            if peer:
+                if self.offset(peer["session"]) is None:
+                    return False  # Its clock is not known yet.
+                with self.lock:
+                    members = [p for p in self.peers.values() if p["session"] == peer["session"]] or [peer]
+                line = max((p["line"] for p in members), key=lambda v: v[1])
+                playing = max((p["playing"] for p in members if len(p["playing"]) == 17), key=lambda v: v[9:], default=bytes(17))
+                session = peer["session"]
+            else:
+                session, line, playing = self.node, (round(60e6 / bpm), 0, 0), bytes(17)
+                with self.lock:
+                    self.offsets[session] = [-micros]
+            with self.lock:
+                self.line, self.playing, self.joined = line, playing, session
+            threading.Thread(target=self._belong, daemon=True).start()
+        ghost = round(micros + self.offset(self.joined))
+        with self.lock:
+            length, beat, since = self.line
+            # The beat goes on where it is; only its length changes.
+            self.line = (round(60e6 / bpm), max(beat + round((ghost - since) * 1e6 / length), beat + 1), ghost)
+            self.news = True
+        return True
+
+    def sample(self, now=None):
+        if not self.joined:
+            return super().sample(now)
+        self._choose()
+        _, count = self.session()
+        at = time.monotonic() if now is None else now
+        with self.lock:
+            length, beat, since = self.line
+        ghost = at * 1e6 + self.offset(self.joined)
+        return {"source": "link", "bpm": round(60e6 / length, 3), "beat": beat / 1e6 + (ghost - since) / length, "at": at,
+                "peers": count, "player": None, "playing": True, "via": "built-in"}
+
+    def _belong(self):
+        """Announces this peer and lets others read the session clock from it."""
+        socks = link_sockets(self.addresses)
+        told = 0.0
+        try:
+            while self.running:
+                now = time.monotonic()
+                if now - told > self.ANNOUNCE_SECONDS or (self.news and now - told > 0.05):
+                    told = now
+                    self._announce(socks)
+                for sock in select.select(list(socks), [], [], 0.02)[0] if socks else time.sleep(0.05) or ():
+                    try:
+                        data, sender = sock.recvfrom(2048)
+                    except OSError:
+                        continue
+                    if data[:8] == LINK_MEASURE and 8 < len(data) <= 64 and data[8] == LINK_PING:
+                        clock = round(self.host_micros() + self.offset(self.joined)).to_bytes(8, "big", signed=True)
+                        self._tell(sock, LINK_MEASURE + bytes([LINK_PONG]) + link_entry(b"sess", self.joined) + link_entry(b"__gt", clock) + data[9:], sender)
+        finally:
+            for sock in socks:
+                self._tell(sock, LINK_DISCOVERY + bytes([LINK_BYEBYE, 0, 0, 0]) + self.node, (self.group, self.port))
+                sock.close()
+
+    def _announce(self, socks):
+        with self.lock:
+            self.news = False
+            about = (link_entry(b"tmln", struct.pack(">qqq", *self.line)) + link_entry(b"sess", self.joined) + link_entry(b"stst", self.playing))
+        for sock, address in socks.items():
+            here = socket.inet_aton(address) + struct.pack(">H", sock.getsockname()[1])
+            self._tell(sock, LINK_DISCOVERY + bytes([LINK_ALIVE, 5, 0, 0]) + self.node + about + link_entry(b"mep4", here), (self.group, self.port))
+
+    @staticmethod
+    def _tell(sock, data, to):
+        try:
+            sock.sendto(data, to)
+        except OSError:
+            pass  # An adapter that is down, or a peer that has just gone.
+
+
 def carabiner_running(port=CARABINER_PORT, host="127.0.0.1"):
     """True when Carabiner answers on its TCP port, so tempo changes can be sent."""
     try:
@@ -778,12 +946,13 @@ class TempoSync:
 
     def __init__(self, on_report, link_module=None, carabiner_port=CARABINER_PORT, djlink_port=PRODJLINK_PORT,
                  djlink_status_port=PRODJLINK_STATUS_PORT, link_port=LINK_PORT, stagelinq_port=STAGELINQ_PORT, os2l_port=OS2L_PORT,
-                 tcnet_ports=(TCNET_PORT, TCNET_TIME_PORT), on_command=lambda cmd: None, on_clock=lambda code: None, addresses=lambda: []):
+                 tcnet_ports=(TCNET_PORT, TCNET_TIME_PORT), on_command=lambda cmd: None, on_clock=lambda code: None, addresses=lambda: [], link_library=None):
         self.on_report = on_report
         self.os2l_port, self.tcnet_ports = os2l_port, tcnet_ports
         self.on_command, self.on_clock, self.addresses = on_command, on_clock, addresses
         self.clock = "off"
-        self.link_module = link_module if link_module is not None else load_link_module()
+        self.link_library = bool(legacy.env("LINK_LIBRARY", "")) if link_library is None else link_library
+        self.link_module = link_module if link_module is not None else load_link_module() if self.link_library else None
         self.carabiner_port = carabiner_port
         self.link_port = link_port
         self.djlink_port = djlink_port
@@ -812,10 +981,10 @@ class TempoSync:
         if mode == "link":
             if self.link_module:
                 self.follower = LinkPythonClient(self._report, self.link_module)
-            elif carabiner_running(self.carabiner_port):
+            elif self.link_library and carabiner_running(self.carabiner_port):
                 self.follower = CarabinerClient(self._report, port=self.carabiner_port)
             else:
-                self.follower = LinkListener(self._report, port=self.link_port)
+                self.follower = LinkPeer(self._report, port=self.link_port)
         elif mode == "djlink":
             self.follower = ProDjLinkFollower(self._report, player, port=self.djlink_port,
                                               status_port=self.djlink_status_port, titles=TitleReader() if titles else None)
@@ -844,7 +1013,7 @@ class TempoSync:
         f = self.follower
         via = ""
         if self.mode == "link":
-            via = {LinkPythonClient: "LinkPython", CarabinerClient: "Carabiner", LinkListener: "built-in"}.get(type(f), "")
+            via = {LinkPythonClient: "LinkPython", CarabinerClient: "Carabiner", LinkPeer: "built-in"}.get(type(f), "")
         latest = self.latest
         fresh = latest is not None and time.monotonic() - latest["at"] < 3
         out = {

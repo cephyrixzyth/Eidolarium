@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { qrcode as maker } from '../vendor/qrcode-generator-2.0.4.js';
+import { qrcode as maker } from './fixtures/qrcode-generator-2.0.4.mjs';
 import { checkBytes, qrCode } from '../qr.js';
 import { correct, decodeGrid, readQr } from '../qr-read.js';
 

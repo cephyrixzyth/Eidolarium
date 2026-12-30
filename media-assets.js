@@ -261,7 +261,7 @@ export async function seekVideo(video, time, signal) {
   }
 }
 const SAME_PICTURE_MS = 40;
-const SHOWN_MS = 10; // The browser reports a new picture; it can still be the one of the seek before.
+const SHOWN_MS = 40; // The browser reports a new picture; it can still be the one of the seek before.
 // Which picture of the video would be drawn now, or null where the browser cannot tell.
 function frameTime(video) {
   try {

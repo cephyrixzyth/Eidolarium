@@ -1365,7 +1365,7 @@ class Hub:
         self.osc_thread.start()
         # OSCQuery on the same port number over TCP, so control apps can browse the addresses.
         try:
-            self.oscquery = OscQueryServer(self.osc["port"], lambda: build_tree(self.state))
+            self.oscquery = OscQueryServer(self.osc["port"], lambda: build_tree(self.state), addresses=lan_addresses)
         except OSError:
             self.oscquery = None
 
@@ -2431,6 +2431,8 @@ class StudioApi:
         preview = not receiver.audio and (query.get("preview") or [""])[0] == "1"
         # A page that can show YUV 4:2:2 gets NDI and OMT pictures at half the size.
         yuv = {"yuv": True} if (receiver is self.hub.video_in or isinstance(receiver, (stream_in.StreamInput, OmtInput))) and (query.get("yuv") or [""])[0] == "1" else {}
+        if isinstance(receiver, stream_in.StreamInput):
+            yuv["coded"] = (query.get("coded") or [""])[0].split(",")
         got = receiver.latest(source, after, preview, wait=0.25, **yuv)
         if got is None:
             self.send_response(204)
@@ -2450,10 +2452,13 @@ class StudioApi:
         if receiver.audio:
             self.send_header("X-Audio-Sample-Rate", str(first))
             self.send_header("X-Audio-Channels", str(second))
+        elif isinstance(first, str):
+            self.send_header("X-Frame-Format", first)
+            self.send_header("X-Frame-Codec", second)
         else:
             self.send_header("X-Frame-Width", str(first))
             self.send_header("X-Frame-Height", str(second))
-            if yuv and len(frame) == first * second * 2:
+            if "yuv" in yuv and len(frame) == first * second * 2:
                 self.send_header("X-Frame-Format", "I422")
             if isinstance(receiver, DepthInput):
                 self.send_header("X-Depth-Scale", str(receiver.scale))

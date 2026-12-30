@@ -64,7 +64,7 @@ export function readSequenceHeader(bytes, size = bytes.length) {
 }
 
 async function unpack(bytes, packing) {
-  if (packing === 1) return (await import('./vendor/fzstd-0.1.1.mjs')).decompress(bytes);
+  if (packing === 1) return (await import('./zstd.js')).unzstd(bytes);
   if (packing === 2) return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
   return bytes;
 }

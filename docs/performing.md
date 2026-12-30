@@ -120,7 +120,7 @@ Pages are saved with the show and appear on the [phone remote](control-bridge.md
 
 The **Now playing** panel on Live stage knows which track is on. It can put the title on screen and start a cue or clip when the track changes. Choose where it reads from:
 
-- **This computer's media player** asks the computer the launcher runs on. On Windows that is the player the volume flyout and media keys show (Spotify, browsers, Windows Media Player and others). On Linux install `playerctl`. On a Mac it asks Music and Spotify, and macOS wants your permission the first time.
+- **This computer's media player** asks the computer the launcher runs on. On Windows that is the player the volume flyout and media keys show (Spotify, browsers, Windows Media Player and others). On Linux it is any player that shows itself on the desktop, such as Spotify, VLC and browsers. On a Mac it asks Music and Spotify, and macOS wants your permission the first time.
 - **An app's window title (Windows)** is for players and DJ software that do not report to Windows. Enter the program's name (`vlc`) and a pattern for its title, such as `{artist} - {title} - VLC media player`. `{any}` skips over text. Only the window of the program you name is read.
 - A **local audio file** you open under Audio input announces itself from its tags, or from its name.
 - **OSC and REST** can send a track: `/eidolarium/track "Title" "Artist"`, or `{"type": "track", "title": "…", "artist": "…"}` to `/api/command`.
@@ -569,11 +569,11 @@ It has the master look and a flash limiter of its own. Record it under *Files of
 
 | Stream over | For | Needs |
 | --- | --- | --- |
-| RTMP | YouTube, Twitch, Facebook and most services: copy the server address and the stream key from the service | ffmpeg on the computer that runs `launch.py` (Windows: `winget install ffmpeg`), or its path in `EIDOLARIUM_FFMPEG` |
-| SRT | Venue and broadcast servers. The stream key becomes the stream id | ffmpeg |
+| RTMP | YouTube, Twitch, Facebook and most services: copy the server address and the stream key from the service | Nothing extra in Chrome and Edge on Windows and macOS. Other browsers cannot make H.264 and AAC themselves and need ffmpeg |
+| SRT | Venue and broadcast servers. The stream key becomes the stream id | ffmpeg on the computer that runs `launch.py` (Windows: `winget install ffmpeg`), or its path in `EIDOLARIUM_FFMPEG` |
 | WHIP | OBS, MediaMTX, Cloudflare and Twitch over WebRTC, usually less than a second late | Nothing extra |
 
-The key stays in this browser and is not saved in the show, but it is part of a settings file you export. Without a sound input the stream carries silence (WHIP: no sound track). If the connection drops, Eidolarium tries again five times over about a minute. A wrong address or key is reported at once. Streaming encodes the picture twice for RTMP and SRT, so check *This computer* in Settings before a long show, and keep the studio tab in front.
+The key stays in this browser and is not saved in the show, but it is part of a settings file you export. Without a sound input the stream carries silence (WHIP: no sound track). If the connection drops, Eidolarium tries again five times over about a minute. A wrong address or key is reported at once. Where ffmpeg is needed the picture is encoded twice, so check *This computer* in Settings before a long show, and keep the studio tab in front.
 
 ## Shadertoy import
 

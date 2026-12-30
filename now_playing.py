@@ -2,8 +2,8 @@
 
 The launcher asks the operating system, never the music service: on Windows the
 system media controls (the same place the volume flyout and media keys read),
-or the window title of one named app; on Linux the MPRIS players through
-playerctl; on macOS the Music and Spotify apps. Nothing is sent anywhere.
+or the window title of one named app; on Linux the players that show themselves
+on the desktop session (MPRIS); on macOS the Music and Spotify apps. Nothing is sent anywhere.
 
 A reader starts when the studio asks and stops by itself a few seconds after
 the studio stops asking.
@@ -17,13 +17,15 @@ import hashlib
 import http.client
 import json
 import os
-import shutil
 import subprocess
 import sys
 import threading
 import time
 import urllib.parse
 
+from session_bus import SessionBus, bus_addresses
+
+PLAYER = "org.mpris.MediaPlayer2."
 IDLE_SECONDS = 10.0
 POLL_SECONDS = 1.5
 FIELDS = ("title", "artist", "album", "app")
@@ -190,21 +192,36 @@ def number(text, scale=1.0):
         return None
 
 
-def read_playerctl(run=subprocess.run):
-    """The first MPRIS player that is playing, or else one that is paused."""
-    command = ["playerctl", "--all-players", "metadata", "--format",
-               "{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{playerName}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}"]
-    done = run(command, capture_output=True, text=True, timeout=5)
+def read_players(connect=SessionBus):
+    """The first Linux player that is playing, or else one that is paused."""
     best = {"playing": False}
-    for line in done.stdout.splitlines():
-        parts = (line.split("\t") + [""] * 8)[:8]
-        item = {"playing": parts[0] == "Playing", "title": parts[1], "artist": parts[2], "album": parts[3], "app": parts[4],
-                "position": number(parts[5], 1e-6), "duration": number(parts[6], 1e-6), "coverUrl": parts[7].strip()}
-        if item["playing"]:
-            return item
-        if item["title"] and "title" not in best:
-            best = item
+    with connect() as bus:
+        names = bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames")[0]
+        for name in sorted(n for n in names if n.startswith(PLAYER)):
+            try:
+                about = bus.call(name, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "GetAll", "org.mpris.MediaPlayer2.Player")[0]
+            except OSError:
+                continue  # Closed meanwhile, stuck, or not a full player.
+            item = player_item(name, about)
+            if item["playing"]:
+                return item
+            if item["title"] and "title" not in best:
+                best = item
     return best
+
+
+def player_item(name, about):
+    """One player's properties as a reading."""
+    about = about if isinstance(about, dict) else {}
+    song = about.get("Metadata")
+    song = song if isinstance(song, dict) else {}
+    text = lambda v: v if isinstance(v, str) else ""
+    seconds = lambda v: v * 1e-6 if isinstance(v, (int, float)) else None
+    artist = song.get("xesam:artist")
+    return {"playing": about.get("PlaybackStatus") == "Playing", "title": text(song.get("xesam:title")),
+            "artist": ", ".join(a for a in artist if isinstance(a, str)) if isinstance(artist, list) else text(artist),
+            "album": text(song.get("xesam:album")), "app": name[len(PLAYER):].split(".")[0],
+            "position": seconds(about.get("Position")), "duration": seconds(song.get("mpris:length")), "coverUrl": text(song.get("mpris:artUrl")).strip()}
 
 
 def read_mac(run=subprocess.run):
@@ -220,10 +237,10 @@ def read_mac(run=subprocess.run):
 class NowPlaying:
     """The newest reading, kept fresh while somebody asks for it."""
 
-    def __init__(self, platform=sys.platform, which=shutil.which, popen=subprocess.Popen,
+    def __init__(self, platform=sys.platform, buses=bus_addresses, popen=subprocess.Popen,
                  reader=None, idle=IDLE_SECONDS, poll=POLL_SECONDS, covers=None, fetch=fetch_cover):
         self.platform = platform
-        self.which = which
+        self.buses = buses
         self.popen = popen
         self.reader = reader
         self.idle = idle
@@ -249,8 +266,8 @@ class NowPlaying:
             return "Window titles can be read on Windows only."
         if self.platform == "darwin":
             return ""
-        if not self.which("playerctl"):
-            return "Install playerctl on this computer to read its media players."
+        if not self.buses():
+            return "The launcher does not run in a desktop session, so it cannot ask this computer's media players."
         return ""
 
     def get(self, app=""):
@@ -310,7 +327,7 @@ class NowPlaying:
     def follow(self, app):
         try:
             if self.reader or not self.platform.startswith("win"):
-                read = self.reader or (read_mac if self.platform == "darwin" else read_playerctl)
+                read = self.reader or (read_mac if self.platform == "darwin" else read_players)
                 while self.wanted(app):
                     try:
                         self.set(app, read())

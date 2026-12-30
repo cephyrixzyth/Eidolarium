@@ -7317,7 +7317,7 @@ function mountConnections() {
   const streamsPanel = addSettingsPanel(host, {
     id: 'network-video',
     title: 'Network cameras and streams',
-    description: 'Cameras and streams with an address: RTSP, SRT, RTMP, HLS, MJPEG and MPEG-TS. They appear in the list of live video sources of a Media layer. Needs ffmpeg on the computer that runs the launcher.',
+    description: 'Cameras and streams with an address: RTSP, SRT, RTMP, HLS, MJPEG and MPEG-TS. They appear in the list of live video sources of a Media layer. Most RTSP cameras and motion JPEG work as they are; the other kinds need ffmpeg on the computer that runs the launcher.',
     before: 'other-devices',
   });
   mountStreams(streamsPanel.content, { notify });

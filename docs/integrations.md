@@ -12,7 +12,7 @@ Open **Settings → Tempo and autopilot → Tempo source**:
 | --- | --- | --- |
 | Tap or typed tempo | The Tap button, the T key or the BPM field | Nothing |
 | MIDI clock | A drum machine, DAW, Traktor or any app that sends MIDI clock | The MIDI input chosen under MIDI controls |
-| Ableton Link | rekordbox, Serato DJ Pro, Traktor, djay, VirtualDJ, Engine DJ, Mixxx (2.4 and later), Ableton Live, Bitwig, Reason and many phone apps on the same network | Nothing to follow; LinkPython or Carabiner to send tempo (below) |
+| Ableton Link | rekordbox, Serato DJ Pro, Traktor, djay, VirtualDJ, Engine DJ, Mixxx (2.4 and later), Ableton Live, Bitwig, Reason and many phone apps on the same network | Nothing |
 | Pioneer Pro DJ Link | CDJ and XDJ players, DJM mixers with Link, and rekordbox in Performance mode with Pro DJ Link | The same network as the players |
 | Denon StagelinQ | Denon DJ and Numark players and mixers with Engine DJ | The same network as the players |
 | OS2L | VirtualDJ and other DJ software that sends its beats and buttons to light software | Nothing |
@@ -22,14 +22,11 @@ While a source other than tap is chosen, the beat light, autopilot, beat-synced 
 
 ### Ableton Link
 
-Turn Link on in your DJ or music app first. With the launcher running, Eidolarium follows the session with nothing else installed: its built-in follower listens to the Link announcements on the network and reads the session clock from one of the apps. **Connection status** shows *(built-in)*. The built-in follower only listens, so it cannot change the tempo and other apps do not count it as a peer.
+Turn Link on in your DJ or music app first. With the launcher running, Eidolarium follows the session with nothing else installed: its built-in follower listens to the Link announcements on the network and reads the session clock from one of the apps. **Connection status** shows *(built-in)*. It only listens, so other apps do not count it as a peer.
 
-To also send tempo changes to Link, give Eidolarium a way to join the session, either one of these:
+With **Send my tempo changes to Link** on, tapping or typing a tempo changes it for every app in the session. Eidolarium joins the session with the first change, and other apps then count one more peer. When no other app has Link on yet, that change begins a session, and apps that turn Link on later take over its tempo.
 
-- **LinkPython** (recommended): in a terminal run `py -3 -m pip install LinkPython-extern` on Windows or `python3 -m pip install LinkPython-extern` on macOS and Linux, then restart Eidolarium.
-- **Carabiner**: download Carabiner from Deep Symmetry (github.com/Deep-Symmetry/carabiner/releases), start it, and leave it running. Eidolarium talks to it on port 17000.
-
-Eidolarium follows the Link tempo and bar position (4 beats to the bar). With **Send my tempo changes to Link** on and LinkPython or Carabiner set up, tapping or typing a tempo changes it for every app in the session.
+Eidolarium follows the Link tempo and bar position (4 beats to the bar). If your software does not work well with this, install LinkPython (`python -m pip install LinkPython-extern`) or start Carabiner, and set the environment variable `EIDOLARIUM_LINK_LIBRARY=1` before starting Eidolarium. It then uses Ableton's own library.
 
 ### Pioneer Pro DJ Link
 
@@ -84,7 +81,7 @@ Open **Settings → Video sharing (NDI, OMT, Spout, Syphon)** and turn on the ou
 | --- | --- | --- |
 | NDI | OBS (with the NDI plugin), vMix, Resolume, TouchDesigner, MadMapper, Wirecast, NDI Studio Monitor, on this computer or another one on the network | NDI Tools from ndi.video/tools (includes the NDI runtime) |
 | OMT (Open Media Transport) | vMix, OBS (with the OMT plugin) and other OMT programs, on this computer or another one on the network | `py -3 -m pip install cyomtlib` (`python3 -m pip install cyomtlib` on macOS and Linux). Linux also needs `avahi-daemon` running to find sources |
-| Spout (Windows) | Resolume, TouchDesigner, MadMapper, OBS (with the Spout2 plugin), Notch | `py -3 -m pip install SpoutGL glfw` |
+| Spout (Windows) | Resolume, TouchDesigner, MadMapper, OBS (with the Spout2 plugin), Notch | Nothing to install |
 | Virtual camera | Zoom, Teams, Meet, Discord, OBS and any browser page that asks for a camera | `py -3 -m pip install pyvirtualcam`, plus OBS Studio (Windows and macOS: its virtual camera must have been started once) or the `v4l2loopback` module (Linux) |
 | Syphon (macOS) | Resolume, MadMapper, VDMX, Millumin, OBS (Syphon Client source) | `python3 -m pip install syphon-python` |
 | Over the desktop (Windows) | Nothing else: the show lies over every window of a screen, black is see-through and clicks go through it. For streams (capture the screen), parties and shop windows. Games in exclusive full screen hide it; choose borderless there | Nothing |
@@ -117,7 +114,7 @@ OMT (Open Media Transport) is an open way to send video over a network, made for
 
 ## Bringing network cameras and streams in
 
-A security camera, a camera with its own network plug, an encoder, or a stream on the internet can be live video too. Eidolarium opens RTSP, SRT, RTMP, HLS (`.m3u8`), motion JPEG and MPEG-TS over UDP. This needs ffmpeg on the computer that runs the launcher (Windows: `winget install ffmpeg`).
+A security camera, a camera with its own network plug, an encoder, or a stream on the internet can be live video too. Eidolarium opens RTSP, SRT, RTMP, HLS (`.m3u8`), motion JPEG and MPEG-TS over UDP. RTSP cameras with H.264, H.265 or motion JPEG, and motion JPEG over HTTP, need nothing else. The other kinds need ffmpeg on the computer that runs the launcher (Windows: `winget install ffmpeg`), and so do cameras whose format the browser cannot decode: Chrome and Edge decode H.264, and H.265 on most graphics chips. A page opened over plain HTTP from another computer decodes motion JPEG only.
 
 1. In *Settings › Network cameras and streams*, press **Add a camera or stream**. Type a name and the address, such as `rtsp://name:password@192.168.1.20/stream1`. The path is in the camera's manual.
 2. Press **Test** to see the picture.
@@ -132,7 +129,7 @@ For SRT, `srt://192.168.1.30:9000` calls an encoder that waits, and `srt://:9000
 
 ## Bringing Spout and Syphon video in
 
-The launcher can also receive video that another app on the same computer shares through Spout (Windows) or Syphon (macOS), such as Resolume, TouchDesigner, MadMapper or OBS. It uses the same modules as the outputs above, so install them once and restart Eidolarium.
+The launcher can also receive video that another app on the same computer shares through Spout (Windows) or Syphon (macOS), such as Resolume, TouchDesigner, MadMapper or OBS. Spout needs nothing installed; Syphon uses the same module as the output above.
 
 1. In the **Workshop**, add a media layer and choose **Camera** as its source.
 2. In the live video picker, choose **Spout: [sender name]** or **Syphon: [app - server name]**. Reopen the layer to refresh the list.
@@ -178,7 +175,7 @@ The menu and a chosen track make Eidolarium join the Link session, so other apps
 
 For a single Chrome tab, open **Stage → Audio input → Tab or system audio**, choose the tab, and enable the audio checkbox in the share picker. Browser controls can stop the share. Firefox may return a picture without an audio track.
 
-In either browser on Windows, install **PyAudioWPatch** using the Python that starts Eidolarium (`python -m pip install PyAudioWPatch`). Open the local launcher and choose **Computer audio (Windows launcher)**. This follows the default Windows playback device selected when capture starts. To switch devices, change the default in Windows and reselect Computer audio. You can play Audiotheca Studio or DJ through that device to use its audible output. The loopback includes other apps playing to the same device. A dedicated Audiotheca master feed requires output routing or an app integration.
+In either browser on Windows, open the local launcher and choose **Computer audio (Windows launcher)**. Nothing has to be installed. This follows the default Windows playback device, also when you change it. You can play Audiotheca Studio or DJ through that device to use its audible output. The loopback includes other apps playing to the same device. A dedicated Audiotheca master feed requires output routing or an app integration.
 
 ## Audiotheca master feed
 
@@ -261,4 +258,4 @@ Expect a delay of a few frames to a few hundred milliseconds, depending on the G
 
 ## Not included
 
-Sending tempo to Ableton Link without LinkPython or Carabiner, and Pioneer CDJ status data such as track titles and waveforms are not built in.
+Waveforms of Pioneer players are not built in.

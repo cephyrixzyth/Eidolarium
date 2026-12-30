@@ -47,7 +47,8 @@ class Reading(unittest.TestCase):
         self.assertNotIn("secret", said)
 
     def test_opening_without_ffmpeg_and_too_many(self):
-        self.assertIn("ffmpeg", StreamInputs(finder=lambda: None).open("http://a/b")["error"])
+        self.assertIn("ffmpeg", StreamInputs(finder=lambda: None).open("srt://a:9000")["error"])
+        self.assertIn("id", StreamInputs(finder=lambda: None).open("rtsp://a/b"))
 
         class Busy:
             def __init__(self, address):

@@ -1,17 +1,21 @@
 """Network cameras and streams as live video: RTSP, SRT, RTMP, HLS, MJPEG and MPEG-TS.
 
-ffmpeg opens the address and writes plain pictures to a pipe; the studio page pulls the
-newest one, exactly like NDI video. The page gives the address once and gets a name for
+RTSP cameras and motion JPEG are read by camera_in.py, and their pictures go to the page as
+the camera encoded them. For everything else, and for pages that cannot decode them, ffmpeg
+opens the address and writes plain pictures to a pipe; the studio page pulls the newest one,
+exactly like NDI video. The page gives the address once and gets a name for
 it back, so that an address with a password in it never stands in a link. A stream that
 breaks off is opened again for as long as somebody watches."""
 
 import hashlib
 import re
+import struct
 import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
 
+from camera_in import Broken, Camera, CameraError, NotOurs
 from stream_out import find_ffmpeg
 
 SCHEMES = ("rtsp", "rtsps", "srt", "rtmp", "rtmps", "http", "https", "udp", "rtp")
@@ -21,7 +25,11 @@ IDLE_SECONDS = 5.0
 SILENT_SECONDS = 15.0
 MOST = 4  # streams open at a time
 WIDEST = 1920
-NO_FFMPEG = "Network cameras and streams need ffmpeg. Install it (Windows: winget install ffmpeg) and restart Eidolarium."
+OURS = ("rtsp", "rtsps", "http", "https")  # What camera_in.py may read
+CODED = ("JPEG", "H264", "H265")
+KEPT_BYTES = 64 << 20  # From the last key picture on
+SENT_BYTES = 8 << 20  # In one answer
+NO_FFMPEG = "This camera or stream needs ffmpeg. Install it (Windows: winget install ffmpeg) and restart Eidolarium."
 
 
 def clean_address(address):
@@ -99,8 +107,8 @@ class StreamInput:
 
     audio = False
 
-    def __init__(self, address, finder=find_ffmpeg, popen=subprocess.Popen, idle=IDLE_SECONDS):
-        self.address, self.finder, self.popen, self.idle = address, finder, popen, idle
+    def __init__(self, address, finder=find_ffmpeg, popen=subprocess.Popen, idle=IDLE_SECONDS, camera=Camera):
+        self.address, self.finder, self.popen, self.idle, self.camera = address, finder, popen, idle, camera
         self.lock = threading.Condition()
         self.error = ""
         self.frame = None
@@ -111,22 +119,50 @@ class StreamInput:
         self.process = None
         self.rate_option = "-fps_mode"
         self.closed = False
+        # Pictures as the camera encoded them: (number, key picture, bytes), a key picture first.
+        self.ours = address.split(":", 1)[0].lower() in OURS
+        self.coded, self.units, self.held, self.kind, self.codec = None, [], 0, "", ""
 
-    def latest(self, source="", after=0, preview=False, wait=0.0, yuv=False):
+    def _coded(self, after):
+        """The encoded pictures after that number, or all from the key picture on for a page that missed some."""
+        first = self.units[0][0]
+        units = self.units if after < first or after > self.seq else [u for u in self.units if u[0] > after]
+        if self.kind == "JPEG":
+            return self.seq, "JPEG", "", units[-1][2]
+        out, size, last = [], 0, 0
+        for number, key, data in units:
+            if out and size + len(data) > SENT_BYTES:
+                break
+            out += [struct.pack(">IBI", number, key, len(data)), data]
+            size, last = size + len(data), number
+        return last, self.kind, self.codec, b"".join(out)
+
+    def latest(self, source="", after=0, preview=False, wait=0.0, yuv=False, coded=()):
+        """(number, width, height, bytes), or (number, kind, codec, bytes) of encoded pictures."""
         with self.lock:
             if self.closed:
                 return None
             self.wanted = time.monotonic()
             if self.yuv and not yuv:
                 self.yuv, self.frame = False, None  # A page that needs RGBA: for everyone from now on.
+                if self.coded == ():
+                    self._stop()
+            can = tuple(k for k in CODED if k in coded)
+            if self.coded is None:
+                self.coded = can
+            elif not set(self.coded) <= set(can):  # The same with what a page can decode.
+                self.coded = tuple(k for k in self.coded if k in can)
+                self.units = []
                 self._stop()
             if not self.thread:
                 self.thread = threading.Thread(target=self._loop, daemon=True)
                 self.thread.start()
-            ready = lambda: self.closed or (self.frame is not None and self.seq > after)
+            ready = lambda: self.closed or ((self.frame is not None or self.units) and (self.seq > after or self.units and after > self.seq))
             if wait > 0:
                 self.lock.wait_for(ready, wait)
-            return self.frame if not self.closed and ready() else None
+            if self.closed or not ready():
+                return None
+            return self._coded(after) if self.units else self.frame
 
     def busy(self):
         return self.thread is not None
@@ -154,13 +190,56 @@ class StreamInput:
         while True:
             with self.lock:
                 if self.closed or time.monotonic() - self.wanted > self.idle:
-                    self.thread, self.frame = None, None
+                    self.thread, self.frame, self.coded, self.units = None, None, None, []
+                    self.ours = self.address.split(":", 1)[0].lower() in OURS
                     return
-                yuv = self.yuv
-            came = self._run(yuv)
+                yuv, coded = self.yuv, self.coded
+            came = self._run_ours(coded) if self.ours and coded else None
+            if came is None:
+                came = self._run(yuv)
             pause = 0.5 if came else min(5.0, pause * 2)
             with self.lock:
-                self.lock.wait_for(lambda: self.closed, 0.05 if self.yuv != yuv else pause)
+                self.lock.wait_for(lambda: self.closed, 0.05 if self.yuv != yuv or self.coded != coded else pause)
+
+    def _run_ours(self, coded):
+        """Whether pictures came, or None when it takes ffmpeg."""
+        came, camera = False, None
+        try:
+            camera = self.camera(self.address, coded)
+            with self.lock:
+                self.process = camera
+            threading.Thread(target=self._watch, args=(camera,), daemon=True).start()
+            for kind, codec, key, data in camera.pictures():
+                with self.lock:
+                    if self.closed or self.coded != coded:
+                        break
+                    came, self.error = True, ""
+                    if key or (kind, codec) != (self.kind, self.codec):
+                        self.units, self.held = [], 0
+                    self.held += len(data)
+                    if self.held > KEPT_BYTES:
+                        self.units = []  # Goes on at the next key picture.
+                    self.kind, self.codec, self.frame = kind, codec, None
+                    self.seq += 1
+                    if key or self.units:
+                        self.units.append((self.seq, key, data))
+                        self.lock.notify_all()
+        except NotOurs:
+            self.ours = came = None
+        except CameraError as exc:
+            if str(exc) and not came:
+                self.error = str(exc)
+                if isinstance(exc, Broken) and self.finder():
+                    came = None  # Perhaps it only dislikes the way we ask.
+        except (ValueError, IndexError, KeyError, struct.error):
+            # Something no camera should send. ffmpeg may still make sense of it.
+            if not came:
+                self.ours = came = None
+        with self.lock:
+            self.units = []
+        if camera:
+            camera.close()
+        return came
 
     def _run(self, yuv):
         program = self.finder()
@@ -234,7 +313,7 @@ class StreamInputs:
         address, why = clean_address(address)
         if address is None:
             return {"error": why}
-        if not self.finder():
+        if address.split(":", 1)[0].lower() not in OURS and not self.finder():
             return {"error": NO_FFMPEG}
         name = hashlib.blake2b(address.encode(), key=self.key, digest_size=12).hexdigest()
         with self.lock:
