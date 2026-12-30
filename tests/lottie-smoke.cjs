@@ -61,6 +61,45 @@ const FILE = join(__dirname, 'fixtures/ball.lottie.json');
     assert.ok(seen.ring.n > 300 && Math.abs(seen.ring.x - 200) < 12);
     assert.ok(seen.later2.n > 0);
 
+    // Masks, mattes, blends, cut lines and gradients, by the color of single points.
+    const points = await page.evaluate(async () => {
+      const { createPlayer } = await import('./lottie-play.js');
+      const still = (k) => ({ a: 0, k }),
+        solid = (color, more = {}) => ({ ty: 1, sw: 100, sh: 100, sc: color, ip: 0, op: 10, st: 0, ks: {}, ...more }),
+        path = (l, t, r, b) => still({ v: [[l, t], [r, t], [r, b], [l, b]], i: Array(4).fill([0, 0]), o: Array(4).fill([0, 0]), c: true }),
+        shape = (it, more = {}) => ({ ty: 4, ip: 0, op: 10, ks: {}, shapes: [{ ty: 'gr', it: [...it, { ty: 'tr' }] }], ...more }),
+        box = { ty: 'sh', ks: path(0, 0, 50, 100) },
+        fill = (...c) => ({ ty: 'fl', c: still(c), o: still(100) });
+      const at = (layers, ...spots) => {
+        const c = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }),
+          g = c.getContext('2d', { willReadFrequently: true }),
+          p = createPlayer({ v: '5.9.0', w: 100, h: 100, fr: 10, ip: 0, op: 10, layers });
+        p.draw(g, 0, 100, 100);
+        p.dispose();
+        return spots.map(([x, y]) => [...g.getImageData(x, y, 1, 1).data].map((v) => Math.round(v / 51)).join(''));
+      };
+      const [left, right] = [[25, 50], [75, 50]];
+      const mask = (mode, inv, l, r, o = 100) => ({ mode, inv, pt: path(l, 0, r, 100), o: still(o) });
+      return {
+        mask: at([solid('#ff0000', { masksProperties: [mask('a', false, 0, 50)] })], left, right),
+        turned: at([solid('#ff0000', { masksProperties: [mask('a', true, 0, 50)] })], left, right),
+        less: at([solid('#ff0000', { masksProperties: [mask('a', false, 0, 100), mask('s', false, 50, 100)] })], left, right),
+        matte: at([shape([box, fill(1, 1, 1)], { td: 1 }), solid('#00ff00', { tt: 1 })], left, right),
+        without: at([shape([box, fill(1, 1, 1)], { td: 1 }), solid('#00ff00', { tt: 2 })], left, right),
+        bright: at([shape([box, fill(1, 1, 1)], { td: 1 }), solid('#00ff00', { tt: 3 })], left, right),
+        dark: at([shape([box, fill(0, 0, 0)], { td: 1 }), solid('#00ff00', { tt: 3 })], left, right),
+        blend: at([solid('#ffff00', { bm: 1 }), solid('#00ffff')], left),
+        half: at([solid('#ffffff', { ks: { o: still(60) } })], left),
+        cut: at([shape([{ ty: 'sh', ks: still({ v: [[0, 50], [100, 50]], i: [[0, 0], [0, 0]], o: [[0, 0], [0, 0]], c: false }) }, { ty: 'tm', s: still(0), e: still(50), o: still(0), m: 1 }, { ty: 'st', c: still([0, 0, 1]), o: still(100), w: still(10), lc: 1, lj: 1 }])], left, right),
+        gradient: at([shape([{ ty: 'sh', ks: path(0, 0, 100, 100) }, { ty: 'gf', t: 1, o: still(100), s: still([0, 0]), e: still([100, 0]), g: { p: 2, k: still([0, 1, 0, 0, 1, 0, 0, 1]) } }])], [2, 50], [97, 50]),
+      };
+    });
+    const [RED, GREEN, NONE] = ['5005', '0505', '0000'];
+    assert.deepEqual(points, {
+      mask: [RED, NONE], turned: [NONE, RED], less: [RED, NONE], matte: [GREEN, NONE], without: [NONE, GREEN], bright: [GREEN, NONE], dark: [NONE, NONE],
+      blend: [GREEN], half: ['5553'], cut: ['0055', NONE], gradient: [RED, '0055'],
+    });
+
     // The editor and the overlay.
     await page.goto(base + '#stage');
     await page.evaluate(() => localStorage.clear());
