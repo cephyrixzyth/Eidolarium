@@ -8,7 +8,8 @@ const TRY = { H264: 'avc1.640028', H265: 'hev1.1.6.L120.90' };
 // How long to wait for a picture after handing over its data: the first, and those after it.
 const FIRST_MS = 250,
   NEXT_MS = 25;
-const MOST_FAILURES = 3;
+const MOST_FAILURES = 3,
+  MOST_WAITING = 3;
 
 let known;
 /** The kinds this browser decodes. Browsers offer H.264 and H.265 on this computer or over HTTPS only. */
@@ -41,7 +42,8 @@ export function fitWidth(width, height) {
   return width <= WIDEST ? { width, height } : { width: WIDEST, height: Math.round((height * WIDEST) / width / 2) * 2 };
 }
 
-export async function createCameraReader(kinds) {
+/** `take(picture)` gets each decoded picture as it comes. Without it, decode() gives the newest. */
+export async function createCameraReader(kinds, take = null) {
   let can = [...(kinds || (await decodableKinds()))],
     decoder = null,
     codec = '',
@@ -72,10 +74,13 @@ export async function createCameraReader(kinds) {
     const mine = new VideoDecoder({
       output(frame) {
         if (decoder !== mine) return frame.close();
-        newest?.close();
-        newest = frame;
         came = true;
         failures = 0;
+        if (take) take(frame);
+        else {
+          newest?.close();
+          newest = frame;
+        }
         wake?.();
       },
       error: () => decoder === mine && failed(kind),
@@ -112,7 +117,8 @@ export async function createCameraReader(kinds) {
       failed(kind);
       return null;
     }
-    if (!newest && decoder)
+    // Pictures that are taken as they come need no waiting, unless the decoder falls behind.
+    if (!newest && decoder && !(take && came && decoder.decodeQueueSize <= MOST_WAITING))
       await new Promise((resolve) => {
         const timer = setTimeout(resolve, came ? NEXT_MS : FIRST_MS);
         wake = () => {

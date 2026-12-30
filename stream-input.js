@@ -2,7 +2,7 @@
 // "stream:<name>"; the name stands for an address kept on this computer only, because
 // addresses of cameras often hold a password. Pictures arrive like NDI video.
 import { createCameraReader } from './camera-decode.js';
-import { drawsYuv, openFrameStream } from './ndi-input.js';
+import { drawsYuv, openFrameStream, tellStall } from './ndi-input.js';
 
 export const STREAMS_KEY = 'eidolarium.network-cameras.v1';
 const PREFIX = 'stream:',
@@ -44,20 +44,49 @@ async function open(address, fetcher) {
   if (!answer.id) throw new Error(answer.error || 'The stream could not be opened.');
   return answer.id;
 }
-export async function openNetworkStream(choice, { streams = savedStreams(), fetcher = globalThis.fetch.bind(globalThis), doc = document } = {}) {
+export async function openNetworkStream(choice, { streams = savedStreams(), fetcher, doc = document } = {}) {
   const name = choice.slice(PREFIX.length),
     found = streams.find((s) => s.name === name);
   if (!found) throw new Error('There is no network camera called ' + name + ' on this computer. Add it in Settings, Network cameras and streams.');
-  let id = await open(found.address, fetcher);
-  const yuv = drawsYuv(doc) ? '&yuv=1' : '',
-    reader = await createCameraReader();
-  // A launcher that was restarted does not know the name any more.
-  const again = async (url, options) => {
-    const r = await fetcher(url, options);
-    if (r.status === 404) id = await open(found.address, fetcher);
-    return r;
+  const yuv = drawsYuv(doc);
+  if (fetcher === undefined && typeof MediaStreamTrackGenerator === 'function') return inWorker(found.address, name, yuv);
+  const reader = await createCameraReader(),
+    source = await cameraSource(found.address, reader, yuv, fetcher);
+  return openFrameStream(source.urlFor, name, { ...source, doc, decode: reader.decode, onEnd: reader.close });
+}
+/** Where the pictures of an address come from, for followFrames. */
+export async function cameraSource(address, reader, yuv, fetcher = globalThis.fetch.bind(globalThis)) {
+  let id = await open(address, fetcher);
+  return {
+    urlFor: (after) => '/api/stream-in/frame?source=' + id + '&after=' + reader.after(after) + (yuv ? '&yuv=1' : '') + reader.query(),
+    // A launcher that was restarted does not know the name any more.
+    fetcher: async (url, options) => {
+      const r = await fetcher(url, options);
+      if (r.status === 404) id = await open(address, fetcher);
+      return r;
+    },
+    firstFrame: 15000,
   };
-  return openFrameStream((after) => '/api/stream-in/frame?source=' + id + '&after=' + reader.after(after) + yuv + reader.query(), name, { fetcher: again, doc, decode: reader.decode, onEnd: reader.close, firstFrame: 15000 });
+}
+/** The same in a worker, which hands its pictures to the video itself (Chrome and Edge). */
+function inWorker(address, label, yuv) {
+  const track = new MediaStreamTrackGenerator({ kind: 'video' }),
+    worker = new Worker(new URL('./camera-worker.js', import.meta.url), { type: 'module' });
+  return new Promise((resolve, reject) => {
+    const fail = (message) => {
+      worker.terminate();
+      track.stop();
+      reject(new Error(message));
+    };
+    worker.onerror = (e) => fail('The network camera stopped: ' + (e.message || 'the page could not start its helper') + '.');
+    worker.onmessage = ({ data }) => {
+      if (data.say === 'first') resolve(new MediaStream([track]));
+      else if (data.say === 'error') fail(data.message);
+      else if (data.say === 'end') worker.terminate();
+      else tellStall(track, data.say === 'stalled');
+    };
+    worker.postMessage({ address, label, yuv, pictures: track.writable }, [track.writable]);
+  });
 }
 
 // ── The list in the settings ──
@@ -120,8 +149,15 @@ export function mountStreams(host, { notify }) {
             if (done) return stream.getTracks().forEach((t) => t.stop());
             view.srcObject = stream;
             view.hidden = false;
-            out.dataset.tone = 'ok';
-            out.textContent = 'A picture arrives.';
+            const say = (there) => {
+              if (done) return;
+              out.dataset.tone = there ? 'ok' : 'warn';
+              out.textContent = there ? 'A picture arrives.' : 'The pictures stopped. Waiting for the camera…';
+            };
+            say(true);
+            const [track] = stream.getVideoTracks();
+            track.addEventListener('eidolarium-stalled', () => say(false));
+            track.addEventListener('eidolarium-resumed', () => say(true));
           } catch (e) {
             if (done) return;
             stop();

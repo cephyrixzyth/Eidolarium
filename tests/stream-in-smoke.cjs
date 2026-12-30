@@ -9,12 +9,13 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
-  let jpeg = null;
+  let jpeg = null,
+    silent = false;
   // A camera that sends JPEG pictures one after the other, as many do.
   const camera = http.createServer((req, res) => {
     if (req.url !== '/video') return res.writeHead(404).end();
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=b' });
-    const timer = setInterval(() => res.write(Buffer.concat([Buffer.from(`--b\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`), jpeg, Buffer.from('\r\n')])), 60);
+    const timer = setInterval(() => silent || res.write(Buffer.concat([Buffer.from(`--b\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`), jpeg, Buffer.from('\r\n')])), 60);
     res.on('close', () => clearInterval(timer));
   });
   await new Promise((r) => camera.listen(0, '127.0.0.1', r));
@@ -66,7 +67,15 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     });
     assert.ok(colour[0] < 30 && Math.abs(colour[1] - 192) < 25 && colour[2] < 30, String(colour));
     if (process.env.SHOT) await p.locator('#settings-network-video').screenshot({ path: process.env.SHOT + '/streams.png' });
+    // A camera that falls silent is said so, and comes back by itself.
+    silent = true;
+    await say.filter({ hasText: 'The pictures stopped' }).waitFor();
+    silent = false;
+    await say.filter({ hasText: 'A picture arrives' }).waitFor();
+    assert.ok(p.workers().some((w) => w.url().includes('camera-worker')), 'away from the page');
     await p.locator('#settings-network-video').getByRole('button', { name: 'Stop' }).click();
+    await p.waitForTimeout(1000);
+    assert.ok(!p.workers().some((w) => w.url().includes('camera-worker')), 'its helper is gone');
 
     // The same camera by its name, as a layer asks for it. The address is not in the link.
     const asked = [];

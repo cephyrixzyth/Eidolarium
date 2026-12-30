@@ -68,6 +68,8 @@ const real = !process.env.EIDOLARIUM_FAKE_FFMPEG && spawnSync('ffmpeg', ['-versi
     // Without an address it says what is missing and opens Settings.
     await go();
     await p.waitForFunction(() => location.hash === '#settings');
+    // First as in a browser that cannot make H.264 and AAC itself: by way of ffmpeg.
+    await p.evaluate(() => (window.VideoEncoder = undefined));
     await set({ 'stream.url': 'rtmp://127.0.0.1:19350/live', 'stream.key': 'smoke-key', 'stream.size': '854' });
     await go();
     const status = p.locator('#stream-status');

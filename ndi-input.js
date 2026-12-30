@@ -31,7 +31,7 @@ export function frameUrl(name, after = 0, yuv = false) {
 }
 
 // NDI carries HD colours (BT.709) at every picture size.
-function yuvFrame(pixels, width, height) {
+export function yuvFrame(pixels, width, height) {
   return new VideoFrame(pixels, {
     format: 'I422',
     codedWidth: width,
@@ -87,31 +87,73 @@ export function openNdiStream(name, options) {
   return openFrameStream((after) => frameUrl(name, after, yuv), 'the NDI source ' + name, options);
 }
 
-// Pulls raw frames from a launcher endpoint into a canvas and returns its
-// live video stream. urlFor(after) builds the request for frames newer than
-// the given sequence number. Shared by NDI, Spout, Syphon and depth sensor input.
 // No new frame for this long marks a frame-stream input as stalled.
 export const STALL_MS = 1000;
-export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetch, doc = document, decode = readFrame, firstFrame = FIRST_FRAME_MS, onEnd = () => {} } = {}) {
+// Pulls frames from a launcher endpoint and shows each until `ended`. Throws when no first
+// one comes. `count` tells how many were shown, for a decoder that shows some by itself.
+export async function followFrames(urlFor, label, { fetcher = globalThis.fetch, decode = readFrame, firstFrame = FIRST_FRAME_MS, show, count, ended, onFirst = () => {}, onStall = () => {} }) {
+  let seq = 0,
+    error = '',
+    own = 0;
+  const all = count || (() => own);
+  async function pull() {
+    const before = all();
+    const res = await fetcher(urlFor(seq), { cache: 'no-store' });
+    error = res.headers.get('X-Video-Error') || '';
+    if (launcherRestarted(res, seq)) seq = 0;
+    const frame = await decode(res);
+    if (ended()) {
+      frame?.picture?.close();
+      return false;
+    }
+    if (frame) seq = frame.seq; // Also when it was taken but the decoder needs more for a picture.
+    if (frame && !frame.waiting) {
+      own++;
+      show(frame);
+    }
+    return all() > before;
+  }
+  // Wait for the first picture so a wrong or silent source reports at once.
+  const deadline = performance.now() + firstFrame;
+  while (!(await pull())) {
+    if (ended()) return;
+    if (performance.now() > deadline) throw new Error(error || 'No picture arrived from ' + label + '.');
+  }
+  onFirst();
+  let misses = 0,
+    lastFrame = performance.now(),
+    stalled = false;
+  while (!ended()) {
+    try {
+      // The launcher holds each request briefly until a newer frame arrives.
+      misses = (await pull()) ? 0 : misses + 1;
+    } catch {
+      misses++;
+    }
+    // A sender that disappears leaves the track live but frozen: say so, so
+    // the live video can switch to its backup (media-camera.js).
+    const now = performance.now();
+    if (!misses) {
+      lastFrame = now;
+      if (stalled) onStall((stalled = false));
+    } else if (!stalled && now - lastFrame > STALL_MS) onStall((stalled = true));
+    if (misses > 2) await new Promise((r) => setTimeout(r, Math.min(1000, misses * 50)));
+  }
+}
+/** Tells the listeners of a video track that its sender fell silent or is back. */
+export const tellStall = (track, on) => track.dispatchEvent?.(new Event(on ? 'eidolarium-stalled' : 'eidolarium-resumed'));
+
+// Draws raw frames from a launcher endpoint on a canvas and returns its
+// live video stream. urlFor(after) builds the request for frames newer than
+// the given sequence number. Shared by NDI, Spout, Syphon and depth sensor input.
+export function openFrameStream(urlFor, label, { doc = document, onEnd = () => {}, ...options } = {}) {
   const canvas = doc.createElement('canvas');
   canvas.width = 16;
   canvas.height = 9;
   const ctx = canvas.getContext('2d');
   const stream = canvas.captureStream();
   const track = stream.getVideoTracks()[0];
-  let seq = 0,
-    error = '';
-  const ended = () => track.readyState === 'ended';
-  async function pull() {
-    const res = await fetcher(urlFor(seq), { cache: 'no-store' });
-    error = res.headers.get('X-Video-Error') || '';
-    if (launcherRestarted(res, seq)) seq = 0;
-    const frame = await decode(res);
-    if (frame?.waiting) seq = frame.seq; // Taken, but the decoder needs more for a picture.
-    if (!frame || frame.waiting || ended()) {
-      frame?.picture?.close();
-      return false;
-    }
+  function show(frame) {
     if (canvas.width !== frame.width || canvas.height !== frame.height) {
       canvas.width = frame.width;
       canvas.height = frame.height;
@@ -125,48 +167,13 @@ export async function openFrameStream(urlFor, label, { fetcher = globalThis.fetc
       ctx.drawImage(picture, 0, 0);
       picture.close();
     } else ctx.putImageData(new ImageData(frame.pixels, frame.width, frame.height), 0, 0);
-    seq = frame.seq;
-    return true;
   }
-  // Wait for the first picture so a wrong or silent source reports at once.
-  const deadline = performance.now() + firstFrame;
-  try {
-    for (;;) {
-      if (await pull()) break;
-      if (performance.now() > deadline) throw new Error(error || 'No picture arrived from ' + label + '.');
-    }
-  } catch (e) {
-    track.stop();
-    onEnd();
-    throw e;
-  }
-  (async () => {
-    let misses = 0,
-      lastFrame = performance.now(),
-      stalled = false;
-    while (!ended()) {
-      try {
-        // The launcher holds each request briefly until a newer frame arrives.
-        misses = (await pull()) ? 0 : misses + 1;
-      } catch {
-        misses++;
-      }
-      // A sender that disappears leaves the track live but frozen: say so, so
-      // the live video can switch to its backup (media-camera.js).
-      const now = performance.now();
-      if (!misses) {
-        lastFrame = now;
-        if (stalled) {
-          stalled = false;
-          track.dispatchEvent?.(new Event('eidolarium-resumed'));
-        }
-      } else if (!stalled && now - lastFrame > STALL_MS) {
-        stalled = true;
-        track.dispatchEvent?.(new Event('eidolarium-stalled'));
-      }
-      if (misses > 2) await new Promise((r) => setTimeout(r, Math.min(1000, misses * 50)));
-    }
-    onEnd();
-  })();
-  return stream;
+  return new Promise((resolve, reject) => {
+    followFrames(urlFor, label, { ...options, show, ended: () => track.readyState === 'ended', onFirst: () => resolve(stream), onStall: (on) => tellStall(track, on) })
+      .catch((e) => {
+        track.stop();
+        reject(e);
+      })
+      .finally(onEnd);
+  });
 }
