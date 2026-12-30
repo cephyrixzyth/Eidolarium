@@ -72,8 +72,6 @@ RUNTIME_FILES = frozenset((
     "vendor/tesseract/worker.min.js",
     "vendor/tesseract/tesseract-core-simd-lstm.wasm.js",
     "vendor/tesseract/eng.traineddata.gz",
-    # Vector animations (Lottie).
-    "vendor/lottie-light-canvas-5.13.0.min.js",
     # The stars, constellations and Messier objects of the real sky.
     "vendor/sky-0.7.35.json",
     # Compressed 3D models (three.js loads this decoder by itself).

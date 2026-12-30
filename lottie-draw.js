@@ -1,18 +1,16 @@
 // Draws a Lottie animation on a canvas of its own, one moment at a time
 // (lottie-model.js reads the files). Used by the Workshop engine and the overlay.
 import { checkLottie, dressLottie } from './lottie-model.js';
+import { createPlayer } from './lottie-play.js';
 import { storedBlob } from './media-assets.js';
 
-let library = null;
-const lottie = () => (library ||= import('./vendor/lottie-light-canvas-5.13.0.min.js').then((m) => m.default));
 const read = new Map(); // hash -> promise of the checked file
 export function lottieFile(file) {
   let p = read.get(file.hash);
   if (!p) {
     p = storedBlob(file).then(async (blob) => {
       if (!blob) throw new Error(file.name + ' is missing on this computer. Open the file again.');
-      const [{ doc }] = await Promise.all([blob.text().then((t) => checkLottie(JSON.parse(t))), lottie()]);
-      return { doc, library: await lottie() };
+      return checkLottie(JSON.parse(await blob.text()));
     });
     p.catch(() => read.delete(file.hash));
     read.set(file.hash, p);
@@ -106,24 +104,20 @@ function paintWords(doc) {
 }
 
 /** Plays a file from lottieFile(). at(place 0 to 1, width, height) returns a canvas with that moment, or null while it loads. */
-export function createLottie({ doc, library }, { colours, words } = {}) {
+export function createLottie({ doc }, { colours, words } = {}) {
   const canvas = document.createElement('canvas'),
     frames = doc.op - (doc.ip || 0);
-  let animation = null,
+  const g = canvas.getContext('2d');
+  let player = null,
     ready = false,
     shown = '';
   [canvas.width, canvas.height] = [2, 2];
   function build(options) {
-    animation?.destroy();
+    player?.dispose();
     ready = false;
     shown = '';
-    animation = library.loadAnimation({
-      renderer: 'canvas', loop: false, autoplay: false, animationData: paintWords(dressLottie(doc, options.colours, options.words)),
-      rendererSettings: { context: canvas.getContext('2d'), clearCanvas: true, preserveAspectRatio: 'xMidYMid meet', dpr: 1 },
-    });
-    animation.setSubframe(true);
-    if (animation.isLoaded) ready = true;
-    else animation.addEventListener('DOMLoaded', () => (ready = true));
+    const mine = (player = createPlayer(paintWords(dressLottie(doc, options.colours, options.words))));
+    mine.load().then(() => (ready ||= player === mine));
   }
   build({ colours, words });
   return {
@@ -138,17 +132,14 @@ export function createLottie({ doc, library }, { colours, words } = {}) {
       const frame = Math.min(frames - 0.01, Math.max(0, place * frames)),
         key = [frame.toFixed(2), w, h].join();
       if (key === shown) return canvas;
-      if (canvas.width !== w || canvas.height !== h) {
-        [canvas.width, canvas.height] = [w, h];
-        animation.resize(w, h);
-      }
-      animation.goToAndStop(frame, true);
+      if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+      player.draw(g, frame, w, h);
       shown = key;
       return canvas;
     },
     dispose() {
-      animation?.destroy();
-      animation = null;
+      player?.dispose();
+      player = null;
       ready = false;
       [canvas.width, canvas.height] = [1, 1];
     },

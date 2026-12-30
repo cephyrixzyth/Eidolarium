@@ -82,7 +82,7 @@ To use an SVG as a mask on an output, open **Projection**, choose **Paint a mask
 
 ## Vector animations (Lottie)
 
-**Vector animation (Lottie)** plays the small animations that designers export from After Effects for websites and phones: `.json` and `.lottie` files up to 20 MB. They stay sharp at any size. Eidolarium brings none. Look at the license of a file before you show it.
+**Vector animation (Lottie)** plays the small animations that designers export from After Effects for websites and phones: `.json` and `.lottie` files up to 20 MB. They stay sharp at any size. Eidolarium plays them with its own player: shapes, pictures, words, masks, mattes, blurs and shadows. Expressions, which are small programs inside a file, are not carried out. Eidolarium brings no animations. Look at the license of a file before you show it.
 
 - **Runs with** the clock, the beat (one pass takes as many beats as you say), each hit of the music, how loud the music is, or a slider that you or a controller moves.
 - **At the end** it starts again, runs back or stays there. *Begins at*, *Ends at* and *Part* choose a piece of it. Parts come from the markers in the file.
