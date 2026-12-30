@@ -44,6 +44,15 @@
   --serif: 'Instrument Serif', Georgia, serif;
   --radius: 10px;
   --radius-control: 7px;
+  /* Heights of buttons and fields: the usual one, and one for rows full of them. */
+  --control: 34px;
+  --control-small: 28px;
+}
+@media (pointer: coarse) {
+  :root {
+    --control: 44px;
+    --control-small: 44px;
+  }
 }
 :root[data-theme='aurora'] {
   --bg: #0b0d10;

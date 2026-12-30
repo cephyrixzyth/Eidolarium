@@ -58,7 +58,7 @@ test('a beam that stands still, blinks in place or draws a tiny picture goes dar
   assert.equal(buildFrame(shapePaths('circle', { size: 0.02, aspect: 1 }), set()).points.some(lit), false);
 });
 
-test('lines are ordered nearest first and colours can be moved', () => {
+test('lines are ordered nearest first and colors can be moved', () => {
   const far = { points: [[0.9, 0.9], [1, 1]], closed: false }, near = { points: [[0, 0], [0.5, 0.5]], closed: false };
   const [a, b] = orderPaths([far, near]);
   assert.deepEqual(a.points[0], [0.5, 0.5]);
@@ -67,7 +67,7 @@ test('lines are ordered nearest first and colours can be moved', () => {
   assert.deepEqual(moved.map((p) => [p.x, p.r]), [[1, 0], [2, 1]]);
 });
 
-test('traced outlines take the colour beside them and split where it changes', () => {
+test('traced outlines take the color beside them and split where it changes', () => {
   const pixels = new Uint8ClampedArray(20 * 10 * 4);
   for (let y = 3; y < 7; y++) for (let x = 3; x < 17; x++) pixels.set(x < 10 ? [200, 0, 0, 255] : [0, 0, 100, 255], (y * 20 + x) * 4);
   const loops = [{ points: [[2.5, 2.5], [6, 2.5], [14, 2.5], [16.5, 6.5], [6, 6.5]] }];

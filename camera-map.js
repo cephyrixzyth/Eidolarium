@@ -44,7 +44,7 @@ export function mountCameraMap(parent, { output, show, hasWindow, addSurfaces, s
     <button type="button" data-cm="markers">Print markers…</button><input type="file" accept="image/*" data-cm="file" hidden></div>
     <p data-cm="status" role="status"></p>
     <div data-cm="work" hidden><canvas data-cm="view" aria-label="The picture. Drag the four numbered corners onto the projected dots, then click things to pick them."></canvas>
-    <div class="mp-options-row"><button type="button" data-cm="lined">Dots are lined up</button><label>Pick by colour, tolerance<input type="range" data-cm="tolerance" min="2" max="60" value="12"></label>
+    <div class="mp-options-row"><button type="button" data-cm="lined">Dots are lined up</button><label>Pick by color, tolerance<input type="range" data-cm="tolerance" min="2" max="60" value="12"></label>
     <label>Find<select data-cm="mode"><option value="bright">Bright areas</option><option value="dark">Dark areas</option><option value="edges">Areas inside outlines</option></select></label><button type="button" data-cm="find">Find shapes</button>
     <label>Only these<input type="text" data-cm="wish" maxlength="300" placeholder="windows and the door"></label><button type="button" data-cm="ask" title="Sends this picture to the language model in Settings › AI assistants">Ask the AI model</button>
     <button type="button" data-cm="clear">Clear picks</button><button type="button" data-cm="make">Make surfaces</button></div></div>`;

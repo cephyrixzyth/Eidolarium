@@ -28,7 +28,7 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 export function validateSolid(value) {
   const s = validateOptions(value, defaults, limits, choices, ['bold', 'swing']);
   if (typeof (s.text = value.text ?? defaults.text) !== 'string' || s.text.length > 200) throw new Error('Use up to 200 characters.');
-  for (const k of ['colorA', 'colorB']) if (!COLOR.test((s[k] = value[k] ?? defaults[k]))) throw new Error('Choose a colour.');
+  for (const k of ['colorA', 'colorB']) if (!COLOR.test((s[k] = value[k] ?? defaults[k]))) throw new Error('Choose a color.');
   s.art = value.art ?? null;
   if (s.art) unpackShapes(s.art);
   // The projection models' own check, so a damaged file is refused in one place.
@@ -349,8 +349,8 @@ function editor(host, initial, onEdit) {
   form.range(what, 'size', 'Size', limits.size);
   const look = form.group('Look');
   form.select(look, 'look', 'Material', { clay: 'Matte', metal: 'Metal', neon: 'Glowing edges', glass: 'Glass', picture: 'The layers below', points: 'Points' });
-  color(form, look, 'colorA', 'Colour below');
-  color(form, look, 'colorB', 'Colour above');
+  color(form, look, 'colorA', 'Color below');
+  color(form, look, 'colorB', 'Color above');
   form.range(look, 'line', 'Edge or point size', limits.line);
   const move = form.group('Movement');
   form.check(move, 'swing', 'Swing to and fro instead of turning round');

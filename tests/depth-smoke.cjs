@@ -66,7 +66,7 @@ async function test() {
     assert.deepEqual(result.size, [280, 154], 'frames go in at a multiple of the 14 px patch');
     assert.ok(result.near[0] < 20 && result.near[1] > 235, 'near keeps the near (bright) half: ' + result.near);
     assert.ok(result.far[0] > 235 && result.far[1] < 20, 'far keeps the far half: ' + result.far);
-    assert.ok(result.map[0] > 235 && result.map[2] < 20, 'the depth picture colours near in the outline colour: ' + result.map);
+    assert.ok(result.map[0] > 235 && result.map[2] < 20, 'the depth picture colors near in the outline color: ' + result.map);
     console.log('Depth smoke test passed: the depth worker ran a model and near, far and map keyed a frame.');
   } finally {
     await browser.close();

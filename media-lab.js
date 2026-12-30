@@ -493,7 +493,7 @@ function mountEditor(host, settings, onEdit) {
   form.range(people, 'effectSoftness', 'Edge softness', mediaLimits.effectSoftness);
   const peopleHint = element(
     'p',
-    'Finds the person in a camera or video layer on this computer, with no internet needed. Silhouette uses the fill colour; glow, outline and trails use the outline colour and width.',
+    'Finds the person in a camera or video layer on this computer, with no internet needed. Silhouette uses the fill color; glow, outline and trails use the outline color and width.',
   );
   peopleHint.className = 'hint';
   people.append(peopleHint);
@@ -503,7 +503,7 @@ function mountEditor(host, settings, onEdit) {
   form.range(depthGroup, 'depthSoftness', 'Edge softness', mediaLimits.depthSoftness);
   const depthHint = element(
     'p',
-    'Estimates how near each part of a camera or video layer is, on this computer, with no internet needed. Depth cut sets where near ends and far begins; fog and the depth picture use the fill and outline colours.',
+    'Estimates how near each part of a camera or video layer is, on this computer, with no internet needed. Depth cut sets where near ends and far begins; fog and the depth picture use the fill and outline colors.',
   );
   depthHint.className = 'hint';
   depthGroup.append(depthHint);
@@ -512,7 +512,7 @@ function mountEditor(host, settings, onEdit) {
   form.range(faceGroup, 'faceSize', 'Size around the face', mediaLimits.faceSize, '×');
   const faceHint = element(
     'p',
-    'Finds faces in a camera or video layer on this computer, with no internet needed, and follows them. Cover uses the fill colour, Ring the outline colour and width. Edge softness under Person effects sets how smoothly the effect follows.',
+    'Finds faces in a camera or video layer on this computer, with no internet needed, and follows them. Cover uses the fill color, Ring the outline color and width. Edge softness under Person effects sets how smoothly the effect follows.',
   );
   faceHint.className = 'hint';
   faceGroup.append(faceHint);
@@ -588,7 +588,7 @@ function mountEditor(host, settings, onEdit) {
 }
 export const mediaLab = {
   id: 'media',
-  title: 'Media & sprites',
+  title: 'Media and sprites',
   defaults: () => copy(mediaDefaults),
   validate: validateMedia,
   prepare: prepareMedia,

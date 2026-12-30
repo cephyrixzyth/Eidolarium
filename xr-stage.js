@@ -436,7 +436,7 @@ async function renderSession(session, mode, options) {
   await gl.makeXRCompatible();
   const base = await session.requestReferenceSpace('local');
   let space = base;
-  let offset = null; // of space from base, once Center was used
+  let offset = null; // of space from base, once Centre was used
   const layer = new XRWebGLLayer(session, gl, { alpha: ar });
   session.updateRenderState({ baseLayer: layer });
   const renderer = startRenderer(gl, tools);

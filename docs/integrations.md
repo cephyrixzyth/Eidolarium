@@ -18,7 +18,7 @@ Open **Settings → Tempo and autopilot → Tempo source**:
 | OS2L | VirtualDJ and other DJ software that sends its beats and buttons to light software | Nothing |
 | TCNet | ProDJ Link Bridge and show control software | The same network |
 
-While a source other than tap is chosen, the beat light, autopilot, beat-synced LFOs and strobe, quantised cues and the `eidolariumBeat` values in scenes follow it. **Connection status** at the top of the Connections part of Settings shows what is being followed.
+While a source other than tap is chosen, the beat light, autopilot, beat-synced LFOs and strobe, quantized cues and the `eidolariumBeat` values in scenes follow it. **Connection status** at the top of the Connections part of Settings shows what is being followed.
 
 ### Ableton Link
 
@@ -191,14 +191,14 @@ This same-computer workflow sends the DJ post-fader output or Studio master bus 
 In the **Workshop**, add a media layer, choose **Camera** (or a **Video** clip) as its source and pick an **Effect** under **Person effects**:
 
 - **Cut out the person** hides the background so the visuals show behind the performer.
-- **Solid silhouette** fills the person with the fill colour.
-- **Glow** draws a soft halo in the outline colour around the person.
-- **Outline only** draws just the edge, in the outline colour and width.
+- **Solid silhouette** fills the person with the fill color.
+- **Glow** draws a soft halo in the outline color around the person.
+- **Outline only** draws just the edge, in the outline color and width.
 - **Trails** leaves fading copies of the person as they move.
 
 **Edge softness** feathers the cut. Mirror, size, angle, opacity and the other layer settings still apply. Person detection runs on this computer with Google's MediaPipe, bundled in `vendor/mediapipe/`. The first use takes a second or two to load; until then the layer stays empty rather than showing the room behind the performer.
 
-Works best with one or two people, lit from the front, against a background that is not the same colour as their clothes.
+Works best with one or two people, lit from the front, against a background that is not the same color as their clothes.
 
 ## Camera depth effects
 
@@ -206,8 +206,8 @@ The same camera and video layers have **Depth effects**. They estimate how near 
 
 - **Keep what is near** hides everything beyond the **Depth cut**: a performer, a hand or a prop in front of the camera stays, the room behind disappears.
 - **Keep what is far** is the opposite, and leaves a hole where the near things are.
-- **Fog** fades the far part into the fill colour.
-- **Depth picture** replaces the image with its depth, from the fill colour (far) to the outline colour (near).
+- **Fog** fades the far part into the fill color.
+- **Depth picture** replaces the image with its depth, from the fill color (far) to the outline color (near).
 
 **Depth cut** sets where near ends and far begins, and it can be animated or bound to a macro like other layer settings. **Edge softness** widens the blend at the cut and steadies the map from frame to frame. Depth works together with the person effects: the person effect applies first.
 
@@ -218,11 +218,11 @@ Depth runs on this computer with Depth Anything V2 Small (Apache-2.0) and ONNX R
 Camera and video layers also have **Face effects**, which find faces and follow them:
 
 - **Blur faces** and **Pixelate faces** hide who is in the picture, for audience cameras or streams.
-- **Cover faces** fills each face with the fill colour.
-- **Ring each face** draws an ellipse in the outline colour and width around it.
+- **Cover faces** fills each face with the fill color.
+- **Ring each face** draws an ellipse in the outline color and width around it.
 - **Light only the faces** darkens everything else, like a follow spot.
 
-**Size around the face** grows or shrinks the area, and **Edge softness** under Person effects sets how smoothly the effect glides after a moving face. Up to eight faces are followed at once; a face that leaves the picture lets go after a second. The detector is MediaPipe's BlazeFace short-range model (Apache-2.0, about 230 KB), bundled with Eidolarium and run on this computer like the person effects. It works best on faces within two or three metres of the camera. Face effects apply after the person and depth effects.
+**Size around the face** grows or shrinks the area, and **Edge softness** under Person effects sets how smoothly the effect glides after a moving face. Up to eight faces are followed at once; a face that leaves the picture lets go after a second. The detector is MediaPipe's BlazeFace short-range model (Apache-2.0, about 230 KB), bundled with Eidolarium and run on this computer like the person effects. It works best on faces within two or three meters of the camera. Face effects apply after the person and depth effects.
 
 ## Body control
 

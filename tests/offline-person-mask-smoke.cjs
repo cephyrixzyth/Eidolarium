@@ -68,7 +68,7 @@ async function main() {
       const other = open();
       const abort = new AbortController();
       const cancelledFrame = other.renderOfflineAt(0, {}, {}, { signal: abort.signal });
-      setTimeout(() => abort.abort(new Error('Test render cancelled')), 20);
+      setTimeout(() => abort.abort(new Error('Test render canceled')), 20);
       const cancelled = await cancelledFrame.then(() => '', (err) => err.message);
       other.dispose();
       const clean = open();
@@ -82,7 +82,7 @@ async function main() {
     assert.ok(green[0][1] < 75 && green[1][1] > 175, 'green frame has its own mask: ' + JSON.stringify(green));
     assert.ok(wrapped[0][0] > 175 && wrapped[1][0] < 75, 'backward seek uses the new frame: ' + JSON.stringify(wrapped));
     assert.match(result.failure, /person detection.*synthetic inference failure/i);
-    assert.equal(result.cancelled, 'Test render cancelled');
+    assert.equal(result.cancelled, 'Test render canceled');
     assert.ok(result.cleanPixels[0][1] < 10 && result.cleanPixels[1][1] > 210, 'new job starts with clean mask history');
 
     // Render the first still via the operator's UI and inspect the downloaded PNG.

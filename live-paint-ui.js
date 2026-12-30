@@ -40,17 +40,17 @@ export function mountLivePaint({ host, get, change, points, clear, getFrame }) {
   pad.setAttribute('role', 'img');
   pad.setAttribute('aria-label', 'Paint here with a mouse, pen or finger');
   colours.setAttribute('role', 'group');
-  colours.setAttribute('aria-label', 'Colours');
+  colours.setAttribute('aria-label', 'Colors');
   const picks = [],
     swatches = [];
   for (let i = 0; i < COLOURS; i++) {
-    const pick = el('button', { type: 'button', className: 'paint-colour', id: 'paint-colour-' + (i + 1), title: 'Paint with colour ' + (i + 1) });
-    pick.setAttribute('aria-label', 'Paint with colour ' + (i + 1));
+    const pick = el('button', { type: 'button', className: 'paint-colour', id: 'paint-colour-' + (i + 1), title: 'Paint with color ' + (i + 1) });
+    pick.setAttribute('aria-label', 'Paint with color ' + (i + 1));
     pick.onclick = () => {
       colour = i;
       sync();
     };
-    const swatch = el('input', { type: 'color', ariaLabel: 'Change colour ' + (i + 1) });
+    const swatch = el('input', { type: 'color', ariaLabel: 'Change color ' + (i + 1) });
     swatch.onchange = () => change({ colours: get().colours.map((c, k) => (k === i ? swatch.value : c)) });
     picks.push(pick);
     swatches.push(swatch);

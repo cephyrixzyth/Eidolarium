@@ -93,7 +93,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
   findBtn.onclick = () => (firstEmptySlot(getGrid()) ? findOnline() : notify('Every slot is full. Add a column or clear a slot first.'));
   tools.append(launchLabel, sizeMenu, sampleLen, sampleBtn, findBtn, stopAll);
   title.append(heading, tools);
-  const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it. Right-click a clip or layer name to rename it or give it a colour. ⋯ on a layer has its effects and its group.');
+  const hint = el('p', 'clip-hint', 'Tap a clip to play it over the scene, and tap it again to stop. Tap an empty slot or drop a video on a slot to fill it. Right-click a clip or layer name to rename it or give it a color. ⋯ on a layer has its effects and its group.');
   const file = el('input');
   Object.assign(file, { type: 'file', accept: 'video/*,.mp4,.mov,.webm,.ogv,.avi', hidden: true });
   const rows = el('div', 'clip-rows');
@@ -385,7 +385,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
         if (settings.color) row.dataset.color = settings.color;
         label.tabIndex = 0;
         label.classList.add('clip-layer-name');
-        label.title = (label.title || 'Layer ' + (layer + 1)) + ' (double-click or right-click to rename and colour)';
+        label.title = (label.title || 'Layer ' + (layer + 1)) + ' (double-click or right-click to rename and color)';
         const layerMenu = () => ({
           title: 'Layer ' + (layer + 1),
           name: settings.name || '',
@@ -473,7 +473,7 @@ export function mountClipGrid({ host, player, getGrid, change, store, poster, on
     const head = el('div', 'clip-layer');
     const name = el('strong', 'clip-layer-name', group.name);
     name.tabIndex = 0;
-    name.title = group.name + ' (double-click or right-click to rename and colour)';
+    name.title = group.name + ' (double-click or right-click to rename and color)';
     const menu = () => ({
       title: group.name,
       name: group.name,

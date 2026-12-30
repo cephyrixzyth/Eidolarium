@@ -7,7 +7,7 @@ import { SLOTS } from './milk-more.js';
 export const PARTS = [
   ['motion', 'Motion'],
   ['warp', 'Warp shader'],
-  ['comp', 'Colour shader'],
+  ['comp', 'Color shader'],
   ['waves', 'Waves'],
   ['shapes', 'Shapes'],
 ];

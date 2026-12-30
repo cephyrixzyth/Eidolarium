@@ -23,7 +23,7 @@ test('sanitize drops bad values', () => {
   assert.deepEqual(clean.scenes, {});
 });
 
-test('autopilot pool honours skip, ratings and playlists', () => {
+test('autopilot pool honors skip, ratings and playlists', () => {
   const marks = createSceneMarks(memory());
   const scenes = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
   marks.set('a', { skip: true });

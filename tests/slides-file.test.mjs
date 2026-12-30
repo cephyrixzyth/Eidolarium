@@ -21,7 +21,7 @@ test('what a slide leaves open comes from its layout, its master and the theme',
   assert.equal(a.background.kind, 'solid');
   const title = a.items[0];
   assert.deepEqual([title.at.x, title.at.y, title.at.w], [457200, 205979, 8229600]);
-  assert.match(JSON.stringify(a.items), /255, ?0, ?0|#ff0000/i, 'the theme colour of the box');
+  assert.match(JSON.stringify(a.items), /255, ?0, ?0|#ff0000/i, 'the theme color of the box');
 });
 test('a file that is something else is refused', async () => {
   await assert.rejects(readSlides([{ name: 'word/document.xml', blob: new Blob(['<w/>']) }]), /not a presentation/);

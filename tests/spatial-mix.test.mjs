@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dotAt, opacityAt } from '../spatial-mix.js';
 
-test('the centre is full, the rim is silent, and dots sit where their opacity puts them', () => {
+test('the center is full, the rim is silent, and dots sit where their opacity puts them', () => {
   assert.equal(opacityAt(0, 0, 100), 1);
   assert.equal(opacityAt(60, 80, 100), 0);
   assert.equal(opacityAt(10, 0, 100), 1, 'the inner ring is full');

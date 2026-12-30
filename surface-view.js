@@ -222,10 +222,10 @@ export function createSurfaceView({ host, send, wait = 0 }) {
       disc.append(el('span', 'cs-dot'));
       const box = el('div', 'cs-wheel-box');
       box.append(disc);
-      const light = slider('cs-across cs-light', (w.label || 'Colour') + ' brightness', false);
+      const light = slider('cs-across cs-light', (w.label || 'Color') + ' brightness', false);
       const field = el('input', 'cs-hex');
       field.type = 'color';
-      field.setAttribute('aria-label', w.label || 'Colour');
+      field.setAttribute('aria-label', w.label || 'Color');
       const hsv = { h: 0, s: 0, v: 1 };
       const show = () => {
         const angle = hsv.h * 2 * Math.PI;

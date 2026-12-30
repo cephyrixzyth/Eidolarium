@@ -656,7 +656,7 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.style.background = c;
-        b.setAttribute('aria-label', 'Colour ' + (i + 1));
+        b.setAttribute('aria-label', 'Color ' + (i + 1));
         b.setAttribute('aria-pressed', String(i === paintColour));
         b.addEventListener('click', () => {
           paintColour = i;
@@ -750,7 +750,7 @@
   $('play-record').addEventListener('click', () => send({ type: 'play', record: !state.play?.recording }));
   $('play-hold').addEventListener('click', () => send({ type: 'play', hold: !state.play?.held }));
   $('play-instrument').addEventListener('change', (e) => e.target.value && send({ type: 'play', instrument: Number(e.target.value) }));
-  const PLAY_SLIDERS = { length: 'Length', size: 'Size', count: 'How many', spread: 'Reach', speed: 'Speed', wobble: 'Wobble', hue: 'Colour', copies: 'Copies', driftX: 'Scroll', zoom: 'Pull in, push out', twist: 'Twist' };
+  const PLAY_SLIDERS = { length: 'Length', size: 'Size', count: 'How many', spread: 'Reach', speed: 'Speed', wobble: 'Wobble', hue: 'Color', copies: 'Copies', driftX: 'Scroll', zoom: 'Pull in, push out', twist: 'Twist' };
   for (const [key, name] of Object.entries(PLAY_SLIDERS)) {
     const label = document.createElement('label'),
       input = document.createElement('input');

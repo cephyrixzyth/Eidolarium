@@ -174,7 +174,7 @@ const LIGHT = [[-1.2, 0.7, -3], [0.2, 0.8, -3], [0.3, -0.3, -3], [-1.1, -0.2, -3
     await p.evaluate((uv) => window.xr.tap(window.xr.onBoard(uv)), DONE);
     await leave(p, 'VR');
     assert.deepEqual(errors, []);
-    console.log('Emulated headset: stage placed and remembered, wall marked, corner dragged with controller and hand, undone and cancelled.');
+    console.log('Emulated headset: stage placed and remembered, wall marked, corner dragged with controller and hand, undone and canceled.');
   } finally {
     await browser.close();
   }

@@ -118,11 +118,11 @@ export function mountGuests({ host, guests, getVote, change, getLights, changeLi
     const on = el('input', { type: 'checkbox', checked: d.on, id: 'guests-lights-on' });
     on.onchange = () => changeLights({ on: on.checked });
     const inks = d.colours.map((c, i) => {
-      const input = el('input', { type: 'color', value: c, ariaLabel: 'Colour ' + (i + 1) });
+      const input = el('input', { type: 'color', value: c, ariaLabel: 'Color ' + (i + 1) });
       input.oninput = () => changeLights({ colours: getLights().colours.map((x, k) => (k === i ? input.value : x)) });
       return input;
     });
-    const more = el('button', { type: 'button', className: 'secondary', textContent: 'Add a colour', hidden: d.colours.length >= 4 }),
+    const more = el('button', { type: 'button', className: 'secondary', textContent: 'Add a color', hidden: d.colours.length >= 4 }),
       fewer = el('button', { type: 'button', className: 'text-button', textContent: 'Remove the last', hidden: d.colours.length < 2 });
     const resize = (colours) => {
       changeLights({ colours });
@@ -139,7 +139,7 @@ export function mountGuests({ host, guests, getVote, change, getLights, changeLi
     hit.onclick = () => hitLights('#ffffff');
     lampsBody.replaceChildren(
       field('Light up the phones', on), choice('Look', 'guests-lights-look', PHONE_LOOKS, d.look, (look) => changeLights({ look })),
-      choice('Colours', 'guests-lights-from', PHONE_COLOURS, d.from, (from) => {
+      choice('Colors', 'guests-lights-from', PHONE_COLOURS, d.from, (from) => {
         changeLights({ from });
         renderLights();
       }),

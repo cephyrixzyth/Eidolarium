@@ -16,7 +16,7 @@ Open `http://SERVER:4863/` from your workstation. In Unraid, use bridge networki
 
 ## What's inside
 
-- Thousands of audio-reactive presets (MilkDrop-style, shader, flame, field, kinetic, and the new Flow & form families), with MilkDrop, ISF and Shadertoy import.
+- Thousands of audio-reactive presets (MilkDrop-style, shader, flame, field, kinetic, and the new Flow and form families), with MilkDrop, ISF and Shadertoy import.
 - Cue lists, A/B decks with a preview monitor, macros, snapshots, audio-following LFOs, master effects and show preflight.
 - Projection mapping with a calibration grid, plus output windows for each projector.
 - A WebXR workspace for VR and AR: cues, looks and projection corners (early).

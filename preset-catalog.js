@@ -11,12 +11,12 @@ import { prepareArtwork } from './artwork.js';
 import { bankSize, buildPresetModel, presetId, presetDetails } from './preset-recipe.js';
 
 export const SECTIONS = [
-  { id: 'simulation', name: 'Fractals & simulation', banks: native },
+  { id: 'simulation', name: 'Fractals and simulation', banks: native },
   { id: 'projection', name: 'Projection art', banks: spatial },
   { id: 'sound', name: 'Audiovisual', banks: audio },
   { id: 'studies', name: 'Kinetic studies', banks: [kineticCollection] },
   // Not yet in factory-presets-v1.zip: the downloadable pack is rebuilt after its licensing review.
-  { id: 'flow', name: 'Flow & form', banks: [...flow, ...fluid], packed: false },
+  { id: 'flow', name: 'Flow and form', banks: [...flow, ...fluid], packed: false },
   { id: 'hive', name: 'Hive', banks: hive, packed: false },
   { id: 'trips', name: 'Trips', banks: trips, packed: false },
   ...atlasSections,

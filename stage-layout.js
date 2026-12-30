@@ -394,7 +394,7 @@ export function mountStageLayout({ page, spec = STAGE, storage = localStorage, n
         panel.classList.toggle('layout-collapsed', collapsed);
         const b = panel.querySelector('.layout-collapse');
         if (b) {
-          b.textContent = collapsed ? '▸' : '▾';
+          b.innerHTML = icon(collapsed ? 'right' : 'down');
           b.title = b.ariaLabel = (collapsed ? 'Expand ' : 'Collapse ') + BLOCKS.find(([x]) => x === id)[1];
           b.setAttribute('aria-expanded', String(!collapsed));
         }

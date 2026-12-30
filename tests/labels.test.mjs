@@ -4,7 +4,7 @@ import { applyLabelColor, cleanLabelName, validLabelColor } from '../labels.js';
 import { readCueOptions } from '../cue-timing.js';
 import { validateClipGrid } from '../clip-layers.js';
 
-test('label colours are the scene-card colours', () => {
+test('label colors are the scene-card colors', () => {
   assert.equal(validLabelColor('red'), true);
   assert.equal(validLabelColor(''), false);
   assert.equal(validLabelColor('pink'), false);
@@ -14,13 +14,13 @@ test('label colours are the scene-card colours', () => {
   assert.equal(cleanLabelName('x'.repeat(90), 48).length, 48);
 });
 
-test('cues keep a valid colour label and refuse a bad one', () => {
+test('cues keep a valid color label and refuse a bad one', () => {
   assert.equal(readCueOptions({ color: 'green' }).color, 'green');
   assert.equal(readCueOptions({ color: '' }).color, undefined);
-  assert.throws(() => readCueOptions({ color: '#f00' }), /colour/);
+  assert.throws(() => readCueOptions({ color: '#f00' }), /color/);
 });
 
-test('clip grid keeps layer and clip colours', () => {
+test('clip grid keeps layer and clip colors', () => {
   const hash = 'a'.repeat(64);
   const grid = validateClipGrid({
     layers: [{ name: 'Leads', color: 'purple', slots: [{ name: 'Loop', hash, color: 'orange' }, { name: 'Bad', hash, color: 'nope' }] }],

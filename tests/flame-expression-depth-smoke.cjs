@@ -181,7 +181,7 @@ const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
       w = (key) => page.locator('[data-w="' + key + '"]');
     await w('engine').selectOption('flame');
     await w('new').click();
-    await action('Camera & file').click();
+    await action('Camera and file').click();
     await page
       .locator('.fl-editor input[type=file]')
       .setInputFiles(path.resolve(__dirname, '../examples/tidal-helix.eidolarium.flame'));
@@ -194,7 +194,7 @@ const { chromium } = require(process.env.EIDOLARIUM_PLAYWRIGHT || 'playwright');
     assert.equal(await apply.isDisabled(), true);
     await z.fill('z - .33 * cos(b*x)');
     await apply.click();
-    await action('Camera & file').click();
+    await action('Camera and file').click();
     const dl = page.waitForEvent('download');
     await action('Export Eidolarium expression XML').click();
     const xml = await fs.readFile(await (await dl).path(), 'utf8');

@@ -15,7 +15,7 @@ export const PATTERNS = [
   ['sparkle', 'Sparkle'],
   ['fire', 'Fire'],
   ['meter', 'Level meter'],
-  ['solid', 'One colour'],
+  ['solid', 'One color'],
 ];
 export const BLENDS = [
   ['cover', 'Cover the picture'],

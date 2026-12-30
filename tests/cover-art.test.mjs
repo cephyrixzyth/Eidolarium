@@ -26,7 +26,7 @@ test('the front cover is found in MP3 and FLAC files', () => {
   assert.equal(readCover(new Uint8Array(3)), null);
 });
 
-test('a cover lends its shadows, main colour and highlights', () => {
+test('a cover lends its shadows, main color and highlights', () => {
   const px = (c, n) => Array.from({ length: n }, () => [...c, 255]).flat();
   const [dark, mid, light] = coverColours([...px([10, 10, 30], 300), ...px([200, 30, 40], 200), ...px([240, 230, 200], 100)]);
   const l = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -34,7 +34,7 @@ test('a cover lends its shadows, main colour and highlights', () => {
   assert.ok(mid[0] > mid[1] * 2, 'red stays red');
   for (const c of [dark, mid, light]) for (const v of c) assert.ok(v >= 0 && v <= 255);
   assert.equal(coverColours([1, 2, 3, 0]), null);
-  assert.ok(coverColours(px([0, 0, 0], 4)), 'a black cover still gives three colours');
+  assert.ok(coverColours(px([0, 0, 0], 4)), 'a black cover still gives three colors');
   assert.deepEqual(atLightness([0, 0, 255], 200).map((v) => v <= 255), [true, true, true]);
 });
 

@@ -15,7 +15,7 @@ export const WIDGETS = [
   ['button', 'Button'],
   ['multi', 'Multi-slider'],
   ['xy', 'XY pad'],
-  ['wheel', 'Colour wheel'],
+  ['wheel', 'Color wheel'],
   ['label', 'Text'],
   ['input', 'Text field'],
 ];

@@ -1,4 +1,4 @@
-// Flow & form: five collections that each use a different rendering rule.
+// Flow and form: five collections that each use a different rendering rule.
 // Ink Currents advects dye, Feedback Halls recurses its previous frame,
 // Lathe Forms raymarches solids, Resonant Knots projects audio-displaced 3D curves
 // and Cells & Grain evaluates procedural noise fields per pixel.
@@ -21,7 +21,7 @@ function colorInputs(palette) {
 // palettes: eight palettes to use instead of the shared ones.
 // fixed: values a structure always starts with, by structure number.
 // warmup: contact-sheet frames needed before a feedback history looks like the live piece.
-// inputs: the collection's controls (default: Flow & form's for its kind).
+// inputs: the collection's controls (default: Flow and form's for its kind).
 export function flowBank({ slug, title, description, tags, forms, kind, inputs = FLOW_INPUTS[kind], source, ranges, animate, warmup, palettes, fixed }) {
   const limits = new Map(inputs.map((i) => [i.NAME, [i.MIN, i.MAX]]));
   for (const name of [...Object.keys(ranges), ...animate.map((a) => a[0])])
@@ -68,7 +68,7 @@ export const collections = [
     slug: 'ink-currents',
     title: 'Ink Currents',
     description:
-      'Coloured dye is carried through a divergence-free stream field. Vortex pairs, shear layers, rising plumes and stirred basins each move it differently.',
+      'Colored dye is carried through a divergence-free stream field. Vortex pairs, shear layers, rising plumes and stirred basins each move it differently.',
     tags: ['fluid', 'advection', 'feedback', 'audio reactive', 'ISF'],
     forms: ['Twin vortices', 'Shear layer', 'Rising plume', 'Stirred basin'],
     kind: 'currents',

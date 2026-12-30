@@ -60,7 +60,7 @@ function editor(host, initial, edit) {
   // Each one starts with colours and amounts that suit it.
   pick.onchange = () => form.change({ kind: pick.value, ...WEATHER_START[pick.value], palette: stops(WEATHER_START[pick.value].palette) });
   for (const key of ['amount', 'pace', 'wind', 'size', 'level', 'trail', 'sky', 'response', 'seed']) form.range(what, key, NAMES[key], limits[key]);
-  form.palette(form.group('Colours'));
+  form.palette(form.group('Colors'));
   form.sync();
   return () => form.dispose();
 }

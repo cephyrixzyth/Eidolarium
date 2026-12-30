@@ -44,7 +44,7 @@ A layout fills in the **Projection** page for a kind of venue, with named surfac
 | --- | --- | --- |
 | Festival stage | 3 | Main wall, header strip and three riser fronts; two side screens |
 | Club | 2 | Five folded panels and a three-part booth; six ceiling strips |
-| Arena | 5 | Four sides of a centre screen, each with a ribbon; the bowl ribbon |
+| Arena | 5 | Four sides of a center screen, each with a ribbon; the bowl ribbon |
 | Immersive room | 5 | One picture around four walls, and the floor |
 | Stacked cubes | 1 | Six cubes with a top and two sides each |
 | Building front | 1 | Wall, ten windows, door and cornice |

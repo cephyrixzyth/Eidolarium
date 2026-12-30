@@ -12,7 +12,7 @@ const base = colours(css.match(/:root\s*{([^}]*)}/)[1]);
 const themes = new Map([[DEFAULT_THEME, base]]);
 for (const [, id, block] of css.matchAll(/:root\[data-theme='([\w-]+)'\]\s*{([^}]*)}/g)) themes.set(id, { ...base, ...colours(block) });
 
-test('every theme has colours, a picture and a place in the settings', () => {
+test('every theme has colors, a picture and a place in the settings', () => {
   assert.deepEqual([...themes.keys()], THEMES.map((t) => t.id));
   for (const { id } of THEMES) {
     assert(existsSync(new URL('../' + themePicture(id), import.meta.url)), id);

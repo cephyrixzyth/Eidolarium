@@ -66,7 +66,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await p.getByRole('button', { name: 'Remove the credit of Red' }).click();
     assert.equal(await p.locator('#media-credits').isVisible(), false);
     assert.deepEqual(errors, []);
-    console.log('Online media search passed: results with licences, a picture in a clip slot, saved credits.');
+    console.log('Online media search passed: results with licenses, a picture in a clip slot, saved credits.');
   } finally {
     await browser.close();
   }

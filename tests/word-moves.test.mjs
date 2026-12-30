@@ -30,11 +30,11 @@ test('every style shows each word from the moment it arrives, and ends up readab
     assert.equal(draw(style, 9000).words().join('').replace(/ /g, '').replace(/(one|two)\1+/g, '$1'), 'onetwothree', style);
   }
 });
-test('the newest word has its own colour', () => {
+test('the newest word has its own color', () => {
   const d = draw('swing', 700).drawn.filter(([k]) => k === 'fillText');
   assert.deepEqual(d.map((x) => [x[1], x.at(-1)]), [['one', '#fff'], ['two', '#f00']]);
 });
-test('one word at a time, and words that fill with colour', () => {
+test('one word at a time, and words that fill with color', () => {
   assert.deepEqual(draw('single', 700).words(), ['two']);
   assert.deepEqual(draw('fill', 0).words(), ['one', 'two', 'three']);
   assert.deepEqual(draw('fill', 250).words(), ['one', 'one', 'two', 'three']);

@@ -13,7 +13,7 @@ test('compiler errors point at lines', () => {
   assert.deepEqual(lineRange('ab', 9), [0, 2]);
 });
 
-test('numbers and colours at the caret', () => {
+test('numbers and colors at the caret', () => {
   const src = 'x = vec2(p1, 0.25) * 3;\ny = vec3(1.0, 0.5, 0.);';
   assert.equal(numberAt(src, src.indexOf('p1') + 1), null);
   const n = numberAt(src, src.indexOf('0.25') + 2);

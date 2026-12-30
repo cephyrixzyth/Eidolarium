@@ -211,7 +211,7 @@ export function mountMilkEditor(host, initial, onEdit, context = {}) {
       PARTS.forEach(([id], i) => (picks[i].value = String(parts[id])));
       make();
     });
-    button(row, 'Turn the colours', () => {
+    button(row, 'Turn the colors', () => {
       updateSource(turnColours(source(), 0.12 + Math.random() * 0.76));
       buildDeck();
     });

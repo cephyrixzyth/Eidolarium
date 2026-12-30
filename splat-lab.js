@@ -27,7 +27,7 @@ const motion = targets(
 const COLOR = /^#[0-9a-f]{6}$/i;
 export function validateSplat(value) {
   const s = validateOptions(value, splatDefaults, splatLimits, { look: Object.keys(LOOKS) }, ['flip', 'swing']);
-  for (const k of ['colorA', 'colorB', 'lightColor']) if (!COLOR.test((s[k] = value[k] ?? splatDefaults[k]))) throw new Error('Choose a colour.');
+  for (const k of ['colorA', 'colorB', 'lightColor']) if (!COLOR.test((s[k] = value[k] ?? splatDefaults[k]))) throw new Error('Choose a color.');
   s.file = value.file ? { ...cleanFile(value.file), count: value.file.count } : null;
   if (s.file && (!Number.isSafeInteger(s.file.count) || s.file.count < 1)) throw new Error('Damaged splat details.');
   return s;
@@ -276,12 +276,12 @@ function editor(host, initial, onEdit) {
   range(what, [['size', 'Size']]);
   const look = form.group('Look');
   form.select(look, 'look', 'Drawn as', LOOKS);
-  range(look, [['dots', 'Dot size', '×'], ['bright', 'Brightness'], ['colour', 'Colourfulness'], ['tint', 'Tint']]);
+  range(look, [['dots', 'Dot size', '×'], ['bright', 'Brightness'], ['colour', 'Colorfulness'], ['tint', 'Tint']]);
   color(form, look, 'colorA', 'Tint, dark parts');
   color(form, look, 'colorB', 'Tint, bright parts');
   const lamp = form.group('Light');
   range(lamp, [['light', 'Lamp'], ['lightTurn', 'Lamp from', '°'], ['lightHeight', 'Lamp height']]);
-  color(form, lamp, 'lightColor', 'Lamp colour');
+  color(form, lamp, 'lightColor', 'Lamp color');
   const move = form.group('Movement');
   range(move, [['fly', 'Fly in'], ['lens', 'Angle of view', '°'], ['spinY', 'Turns, degrees a second'], ['turnY', 'Turned'], ['turnX', 'Tilted'], ['turnZ', 'Rolled']]);
   form.check(move, 'swing', 'Swing to and fro instead of turning round');

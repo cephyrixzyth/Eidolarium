@@ -14,7 +14,7 @@ test('a flame from another tool lists sampling and unused render settings', () =
   const r = importReport('flame', xml);
   assert.equal(r.format, 'Flame XML');
   assert.ok(r.kept.includes('2 transforms and 1 final transform'));
-  assert.ok(r.kept.includes('Palette of 2 colours'));
+  assert.ok(r.kept.includes('Palette of 2 colors'));
   assert.ok(r.kept.some((line) => line.startsWith('3D camera (cam_yaw')));
   assert.match(r.changed[0], /quality, filter, supersample/);
   assert.deepEqual(r.dropped, ['Render settings not used by the studio: vibrancy, highlight_power.']);
@@ -63,7 +63,7 @@ test('ISF shaders show their credit, controls and what the studio connects', () 
   assert.deepEqual(r.kept, ['1 control: Amount', '2 render passes, with feedback between frames', 'Credit: A. Artist, MIT']);
   assert.equal(r.changed.length, 2);
   assert.deepEqual(r.dropped, ['Header fields not used by the studio: IMPORTED.']);
-  assert.match(importReport('shader', '/*{"INPUTS":[]}*/').changed[0], /no author or licence/);
+  assert.match(importReport('shader', '/*{"INPUTS":[]}*/').changed[0], /no author or license/);
 });
 
 test('Shadertoy code says which channels the studio connects and what is lost', () => {

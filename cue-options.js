@@ -406,7 +406,7 @@ export function cueOptionsEditor(cue, index, { showFade, onChange, count = () =>
       cue.glide = { ...cue.glide, places: placesOf(overlays()) };
       renderPlaces();
       done();
-    }, 'Place, size, colour, opacity, and which ones are on');
+    }, 'Place, size, color, opacity, and which ones are on');
     if (!g) return placesBox.replaceChildren(keep);
     const seconds = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: 60, step: 0.1, value: g.seconds ?? '', placeholder: 'Fade', title: 'Empty takes as long as the fade of the cue' });
     seconds.onchange = () => {

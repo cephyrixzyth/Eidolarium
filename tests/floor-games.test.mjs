@@ -110,7 +110,7 @@ test('leaves fly from feet, fish flee, water moves, tiles light up, flowers grow
   run(wipe, 12);
   assert.equal(wipe.things.clear[middle], 0);
 });
-test('colours come from the stops', () => {
+test('colors come from the stops', () => {
   const c = shade([{ at: 0, color: '#000000' }, { at: 1, color: '#ffffff' }]);
   assert.deepEqual([c(0), c(1), c(2)], [[0, 0, 0], [255, 255, 255], [255, 255, 255]]);
 });

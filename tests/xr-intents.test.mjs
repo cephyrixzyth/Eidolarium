@@ -49,7 +49,7 @@ test('squeeze during a pad drag cancels it, and the pad stays released', () => {
   const xr = createXrIntents((uv) => panelTarget(uv));
   xr.start(1, 'select', 'right', PAD);
   assert.deepEqual(xr.start(1, 'squeeze', 'right', PAD), [{ type: 'macro-cancel', hand: 'right' }]);
-  assert.equal(xr.grabOwner, null, 'the cancelling squeeze does not also grab');
+  assert.equal(xr.grabOwner, null, 'the canceling squeeze does not also grab');
   assert.deepEqual(xr.frame([{ id: 1, hit: [0.9, 0.9], ray: [] }]).intents, []);
   assert.deepEqual(xr.end(1, 'select'), []);
 });

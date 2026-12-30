@@ -3,7 +3,7 @@ import test from 'node:test';
 import { layoutConfig, validateProjection } from '../projection.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' differs from ' + b);
-test('every legal custom row-major arrangement maps all occupied neighbours, including partial final rows', () => {
+test('every legal custom row-major arrangement maps all occupied neighbors, including partial final rows', () => {
   const seen = new Set();
   for (let columns = 1; columns <= 16; columns++)
     for (let rows = 1; rows <= 16; rows++) {

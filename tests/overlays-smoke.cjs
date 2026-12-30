@@ -59,7 +59,7 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await type('Down %', '40');
     await type('Fade', '0');
     await type('Outline, %', '20');
-    await field('Outline colour').fill('#ff00ff');
+    await field('Outline color').fill('#ff00ff');
     await panel.getByRole('button', { name: 'Text on screen' }).click();
     // How wide and how high the outline reaches, in pixels.
     const reach = () =>
@@ -125,8 +125,8 @@ const url = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     await panel.getByText('Other MIDI file (now c4.mid)').waitFor();
     assert.equal(await field('Style').inputValue(), 'fall', 'a file falls');
     await field('Style').selectOption('keyboard');
-    await field('Colours').selectOption('one');
-    await field(/^Colour$/).fill('#ff00ff');
+    await field('Colors').selectOption('one');
+    await field(/^Color$/).fill('#ff00ff');
     await panel.getByRole('button', { name: 'Notes being played on screen' }).click();
     const [lit, dull] = await p.evaluate(async () => {
       const keys = (await import('./midi-notes.js')).keyPlaces(36, 96);

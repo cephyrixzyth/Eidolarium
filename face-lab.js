@@ -60,7 +60,7 @@ export function validateFace(value) {
   const s = validateOptions(value, faceDefaults(), limits, { face: Object.keys(FACES), from: Object.keys(FROM), who: Object.keys(WHO) }, Object.keys(PARTS));
   for (const key of Object.keys(COLORS)) {
     s[key] = value[key] ?? s[key];
-    if (!/^#[0-9a-f]{6}$/i.test(s[key])) throw new Error('Colours are written like #ff8800.');
+    if (!/^#[0-9a-f]{6}$/i.test(s[key])) throw new Error('Colors are written like #ff8800.');
   }
   s.lines = value.lines ?? s.lines;
   if (typeof s.lines !== 'string' || s.lines.length > MOST_SAID) throw new Error('The lines hold up to ' + MOST_SAID + ' characters.');

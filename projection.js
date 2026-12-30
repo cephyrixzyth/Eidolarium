@@ -89,7 +89,7 @@ function layoutShape(layoutId, custom) {
 export function validFrames(f) {
   if (f == null) return null;
   if (!within(f.width, 10, 20000) || !within(f.height, 10, 20000) || !within(f.across, 0, 2000) || !within(f.down, 0, 2000))
-    throw new Error('Enter the size of one picture and the gaps between screens in millimetres.');
+    throw new Error('Enter the size of one picture and the gaps between screens in millimeters.');
   return f.across || f.down ? { width: f.width, height: f.height, across: f.across, down: f.down } : null;
 }
 export function layoutConfig(layoutId = 'solo', overlap = 0.12, custom, frames) {
@@ -543,7 +543,7 @@ function markup() {
     <section class="mp-panel mp-bench"><div class="mp-toolbar">
       <label class="mp-output-label">Projector<select data-role="output"></select></label>
       <label class="mp-check"><input type="checkbox" data-role="grid">Calibration grid</label>
-      <button type="button" class="mp-launch" data-act="open">Open output ↗</button>
+      <button type="button" class="mp-launch" data-act="open">Open output</button>
       <button type="button" data-act="close" hidden>Close output</button></div>
       <div class="mp-gutter"><div class="mp-stage"><div class="mp-plane"><canvas aria-label="Mapped output preview"></canvas></div>${corners}</div></div>
       <div class="mp-caption"><span data-role="window-state"></span><span>Drag a corner to align the image.</span></div>
@@ -555,7 +555,7 @@ function markup() {
       <label>X %<input data-axis="0" type="number" min="0" max="100" step="0.1"></label><label>Y %<input data-axis="1" type="number" min="0" max="100" step="0.1"></label></div>
       <button type="button" data-act="reset">Reset corners</button>
       <div class="mp-copy"><button type="button" data-act="copy-warp">Copy warp</button><button type="button" data-act="paste-warp">Paste warp</button>
-      <button type="button" data-act="copy-look">Copy blend &amp; tone</button><button type="button" data-act="paste-look">Paste blend &amp; tone</button></div></section>
+      <button type="button" data-act="copy-look">Copy blend and tone</button><button type="button" data-act="paste-look">Paste blend and tone</button></div></section>
     </div></div>`;
 }
 
@@ -873,7 +873,7 @@ export function createProjection({
   }
   function syncWindow() {
     const connected = windows.get(conf.selected) && !windows.get(conf.selected).win.closed;
-    openButton.textContent = connected ? 'Focus output ↗' : 'Open output ↗';
+    openButton.textContent = connected ? 'Focus output' : 'Open output';
     closeButton.hidden = !connected;
     role('window-state').textContent = connected
       ? outputName(conf.selected) + ' · Window open'

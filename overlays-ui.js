@@ -180,11 +180,11 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
         }
       };
       box.append(field('Animation (.json, .lottie)', file), pick('ends', 'At the end', Object.entries(ENDS), o.ends || 'loop'), number('speed', 'Speed %', o.speed ?? 1, 5, 400, 5, 100));
-      if (!o.file) box.append(el('p', { className: 'notes-empty', textContent: 'Open an animation from After Effects or a Lottie library. Look at its licence before you show it.' }));
+      if (!o.file) box.append(el('p', { className: 'notes-empty', textContent: 'Open an animation from After Effects or a Lottie library. Look at its license before you show it.' }));
       (o.file?.colours || []).forEach((c, i) => {
         const input = el('input', { type: 'color', value: o.colours?.[c] || c });
         input.onchange = () => set(o.id, { colours: { ...o.colours, [c]: input.value } });
-        box.append(field('Colour ' + (i + 1), input));
+        box.append(field('Color ' + (i + 1), input));
       });
       (o.file?.words || []).forEach((t, i) => {
         const input = el('input', { type: 'text', maxLength: 500, value: o.words?.[t] ?? t });
@@ -301,7 +301,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
         c.onchange = () => set(o.id, { [key]: c.checked });
         return field(label, c);
       };
-      box.append(number('high', 'Height %', o.high ?? 0.85, 10, 100, 1, 100), colour('sung', 'Colour of what is sung', o.sung || '#ffd23f'), colour('sung2', 'Of the second voice', o.sung2 || '#6fd3ff'), shown('nextLine', 'The next line'), shown('notes', 'The notes'), shown('points', 'The points'), shown('queue', 'Who comes after the next singer'), shown('video', 'The song’s own video'), check('clear', 'See through the background of CD+G songs'));
+      box.append(number('high', 'Height %', o.high ?? 0.85, 10, 100, 1, 100), colour('sung', 'Color of what is sung', o.sung || '#ffd23f'), colour('sung2', 'Of the second voice', o.sung2 || '#6fd3ff'), shown('nextLine', 'The next line'), shown('notes', 'The notes'), shown('points', 'The points'), shown('queue', 'Who comes after the next singer'), shown('video', 'The song’s own video'), check('clear', 'See through the background of CD+G songs'));
       box.append(el('p', { className: 'notes-empty', textContent: 'The Karaoke panel holds the songs and the queue. Height % sets the size of the words.' }));
     }
     if (o.kind === 'chat') box.append(number('high', 'Height %', o.high ?? 0.6, 10, 100, 1, 100), number('seconds', 'Messages stay for, s (0 for always)', o.seconds ?? 30, 0, 600, 1), check('events', 'Only bits, points, Super Chats and subscriptions'));
@@ -319,7 +319,7 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
         }
       };
       box.append(
-        pick('style', 'Style', NOTE_STYLES, o.style || 'rise'), pick('colours', 'Colours', NOTE_COLOURS, o.colours || 'note'),
+        pick('style', 'Style', NOTE_STYLES, o.style || 'rise'), pick('colours', 'Colors', NOTE_COLOURS, o.colours || 'note'),
         number('low', 'Lowest note', o.low ?? 36, 0, 115, 1), number('high', 'Highest note', o.high ?? 96, 12, 127, 1),
         number('seconds', 'Seconds in view', o.seconds ?? 3, 0.5, 12, 0.5), check('labels', 'Note names'), field('What I play', live), field(o.notes ? 'Other MIDI file (now ' + o.file + ')' : 'MIDI file', file),
       );
@@ -341,19 +341,19 @@ export function mountOverlays({ host, getOverlays, change, notify = () => {}, li
       font.onchange = () => set(o.id, { font: font.value }, false);
       const band = el('input', { type: 'checkbox', checked: !!o.back });
       band.onchange = () => set(o.id, { back: band.checked ? '#101418' : undefined });
-      box.append(field('Typeface', font), check('light', 'Light weight'), colour('color', 'Colour', o.color || '#ffffff'), field('Band behind', band));
-      if (o.back) box.append(colour('back', 'Band colour', o.back));
+      box.append(field('Typeface', font), check('light', 'Light weight'), colour('color', 'Color', o.color || '#ffffff'), field('Band behind', band));
+      if (o.back) box.append(colour('back', 'Band color', o.back));
       if (STYLED.has(o.kind)) {
         // Changing one of these shows or hides the fields that belong to it.
         box.append(number('outline', 'Outline, % of the letters', o.outline ?? 0, 0, 30, 0.5, 100));
-        if (o.outline) box.append(colour('outlineColor', 'Outline colour', o.outlineColor || '#000000'));
+        if (o.outline) box.append(colour('outlineColor', 'Outline color', o.outlineColor || '#000000'));
         box.append(number('glow', 'Glow %', o.glow ?? 0, 0, 100, 1, 100));
-        if (o.glow) box.append(colour('glowColor', 'Glow colour', o.glowColor || '#ffffff'));
+        if (o.glow) box.append(colour('glowColor', 'Glow color', o.glowColor || '#ffffff'));
         box.append(pick('shadow', 'Shadow', SHADOWS, o.shadow || ''));
         if (o.shadow === 'drop')
           box.append(
-            colour('shadowColor', 'Shadow colour', o.shadowColor || '#000000'),
-            number('shadowAngle', 'Shadow falls towards °', o.shadowAngle ?? 45, -180, 180, 1),
+            colour('shadowColor', 'Shadow color', o.shadowColor || '#000000'),
+            number('shadowAngle', 'Shadow falls toward °', o.shadowAngle ?? 45, -180, 180, 1),
             number('shadowAway', 'Shadow away, %', o.shadowAway ?? 0.08, 0, 100, 1, 100),
             number('shadowSoft', 'Shadow softness %', o.shadowSoft ?? 0.05, 0, 100, 1, 100)
           );

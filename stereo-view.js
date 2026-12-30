@@ -10,8 +10,8 @@ export const PACKINGS = [
 export const EYES = [
   ['left', 'The left picture, in 2D'],
   ['right', 'The right picture, in 2D'],
-  ['anaglyph', 'Red and cyan glasses, in colour'],
-  ['grey', 'Red and cyan glasses, in grey'],
+  ['anaglyph', 'Red and cyan glasses, in color'],
+  ['grey', 'Red and cyan glasses, in gray'],
   ['sbs', '3D screen: side by side'],
   ['tb', '3D screen: over and under'],
   ['lines', '3D screen: line by line'],

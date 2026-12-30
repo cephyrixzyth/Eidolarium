@@ -48,6 +48,7 @@
   min-width: 52px;
 }
 .ls-bpm {
+  white-space: nowrap;
   font: 11px var(--mono);
   color: var(--muted);
   flex: 1;
@@ -283,10 +284,6 @@ html.ls-presenting body {
   flex: 1;
   min-width: 180px;
   max-width: 360px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--input);
 }
 .st-nav {
   grid-area: nav;
@@ -362,10 +359,6 @@ html.ls-presenting body {
 }
 .st-field input[type='number'] {
   width: 96px;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--input);
 }
 .st-field input[type='range'] {
   flex: 1;
@@ -387,14 +380,6 @@ html.ls-presenting body {
   color: var(--muted);
   min-width: 44px;
   text-align: right;
-}
-.st-field input[type='color'] {
-  width: 48px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: none;
 }
 .st-switch {
   appearance: none;
@@ -594,7 +579,9 @@ html.ls-presenting body {
   touch-action: none;
 }
 #audiotheca-input label { display: grid; gap: .25rem; margin-block: .5rem; }
-#audiotheca-input textarea { width: 100%; color: var(--ink); background: var(--input); border: 1px solid var(--control-line); }
+#audiotheca-input textarea {
+  width: 100%;
+}
 #audiotheca-input [role='status'] { color: var(--muted); }
 .perf-xy:focus-visible { outline: 2px solid #b8eaff; outline-offset: 3px; }
 .perf-xy-dot {
@@ -610,12 +597,6 @@ html.ls-presenting body {
 .xr-stage:not([hidden]) {
   display: flex;
   gap: .5rem;
-}
-.perf-assign summary,
-.perf-xy-group summary {
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--muted);
 }
 .perf-assign-body {
   display: grid;
@@ -633,11 +614,8 @@ html.ls-presenting body {
 }
 .perf-assign-row input,
 .perf-assign-row select {
-  padding: 4px 6px;
-  font-size: 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--input);
+  min-height: var(--control-small);
+  padding-block: 3px;
 }
 .perf-assign-row input[type='number'] {
   width: 54px;
@@ -690,8 +668,8 @@ html.ls-presenting body {
   min-width: 40px;
 }
 .perf-lfo select {
-  padding: 4px 22px 4px 7px;
-  font-size: 12px;
+  min-height: var(--control-small);
+  padding-block: 3px;
 }
 .perf-lfo-meter {
   margin-left: auto;
@@ -915,19 +893,16 @@ html.learning .learn-pending {
   gap: 5px;
 }
 .perf-snap-row button {
-  padding: 8px 0;
   min-width: 0;
   font-variant-numeric: tabular-nums;
   opacity: 0.55;
+  padding-inline: 0;
 }
 .perf-snap-row button.filled {
   opacity: 1;
 }
 .perf-mood-details {
   margin-top: 8px;
-}
-.perf-mood-details input {
-  font-size: 12px;
 }
 .perf-mood-details label {
   font-size: 12px;
@@ -982,15 +957,6 @@ html.learning .learn-pending {
 }
 .clip-layer select {
   width: 100%;
-}
-.clip-tools select,
-.clip-layer select {
-  background: var(--input);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 3px 6px;
-  font: inherit;
 }
 .loop-maker {
   margin: 10px 15px 14px;
@@ -1332,9 +1298,6 @@ html.learning .learn-pending {
   gap: 6px;
   font-size: 12px;
 }
-.clip-fx summary {
-  cursor: pointer;
-}
 .clip-fx-row {
   margin: 6px 0;
   padding: 6px 8px;
@@ -1374,10 +1337,6 @@ html.learning .learn-pending {
 }
 .st-profiles select,
 .st-profiles input[type='text'] {
-  padding: 6px 9px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--input);
   max-width: 240px;
 }
 .st-changed-toggle {

@@ -22,7 +22,7 @@ const NAMES = {
 };
 const VIEWS = { look: 'Looking one way', dome: 'The whole sky, round (for a dome)' };
 const WHEN = { now: 'Now, by the clock of this computer', date: 'A moment I choose' };
-const FIGURES = { constellations: 'The 88 constellations', asterisms: 'Well-known figures (Plough, Summer Triangle)', both: 'Both' };
+const FIGURES = { constellations: 'The 88 constellations', asterisms: 'Well-known figures (Plow, Summer Triangle)', both: 'Both' };
 const TONGUES = { la: 'Latin', en: 'English' };
 const GROUNDS = { none: 'Nothing', hills: 'Hills', trees: 'Trees', town: 'A town' };
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -41,7 +41,7 @@ export function validateSky(value) {
 }
 let sky = null;
 /** The catalogue, read once: stars as directions with brightness and colour. */
-export function loadSky(read = () => fetch(new URL('./vendor/sky-0.7.35.json', import.meta.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error('The star catalogue is missing.'))))) {
+export function loadSky(read = () => fetch(new URL('./vendor/sky-0.7.35.json', import.meta.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error('The star catalog is missing.'))))) {
   return (sky ||= read().then((data) => {
     const bytes = Uint8Array.from(atob(data.stars), (c) => c.charCodeAt(0)),
       s = new Int16Array(bytes.buffer),

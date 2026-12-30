@@ -107,7 +107,7 @@ export async function renderSequence({
     // Evolve every simulation from the beginning. A trimmed clip must include its history.
     let warm = 0;
     for (let t = 0; t < from - 1e-8; t = ++warm / fps) {
-      if (cancelled()) throw new Error('Cancelled');
+      if (cancelled()) throw new Error('Canceled');
       await player.renderOfflineAt(t, showControls, noAudio, { signal });
       if (warm % 5 === 0) {
         progress(0, count, 'Preparing simulation');
@@ -115,7 +115,7 @@ export async function renderSequence({
       }
     }
     for (let i = 0; i < count; i++) {
-      if (cancelled()) throw new Error('Cancelled');
+      if (cancelled()) throw new Error('Canceled');
       await player.renderOfflineAt(from + i / fps, showControls, noAudio, { signal });
       const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('PNG encoder unavailable.');
@@ -123,7 +123,7 @@ export async function renderSequence({
       progress(i + 1, count, 'Rendering');
       await new Promise((r) => setTimeout(r, 0));
     }
-    if (cancelled()) throw new Error('Cancelled');
+    if (cancelled()) throw new Error('Canceled');
     return zip.finish();
   } finally {
     player.dispose();
@@ -259,8 +259,8 @@ export function mountRenderQueue(host, { getDraft, prepare, makePlayer }) {
           job.row.remove();
         } else {
           job.cancel = true;
-          job.info.textContent = 'Cancelling…';
-          job.abort.abort(new Error('Cancelled'));
+          job.info.textContent = 'Canceling…';
+          job.abort.abort(new Error('Canceled'));
         }
       };
       job.row.append(
@@ -281,7 +281,7 @@ export function mountRenderQueue(host, { getDraft, prepare, makePlayer }) {
       closed = true;
       for (const job of jobs) {
         job.cancel = true;
-        job.abort.abort(new Error('Cancelled'));
+        job.abort.abort(new Error('Canceled'));
         if (job.url) URL.revokeObjectURL(job.url);
       }
     },

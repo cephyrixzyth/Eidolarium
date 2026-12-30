@@ -109,7 +109,7 @@ async function test() {
     // Stars, a line of text and who took it, seen by both; and a look that moves in its card.
     await ben.click('#library-open');
     await evening.getByRole('button', { name: '4 stars' }).click();
-    await evening.getByLabel('What you think of').fill('Lovely colours');
+    await evening.getByLabel('What you think of').fill('Lovely colors');
     await evening.getByLabel('What you think of').blur();
     const before = await ben.locator('#scene-name').textContent();
     await item(ben, 'Paper lanterns').getByRole('button', { name: /^Try/ }).click();
@@ -127,7 +127,7 @@ async function test() {
     await ana.keyboard.press('Escape');
     await ana.click('#library-open');
     await item(ana, 'Ana’s evening').getByText('4.0 of 5 from 1 person, used by 1').waitFor();
-    await item(ana, 'Ana’s evening').getByText('“Lovely colours” ben, 4 ★').waitFor();
+    await item(ana, 'Ana’s evening').getByText('“Lovely colors” ben, 4 ★').waitFor();
     await ana.selectOption('#library-order', 'stars');
     assert.match(await ana.locator('#library-list li').first().textContent(), /Ana’s evening/);
     await ana.selectOption('#library-order', 'new');

@@ -44,7 +44,7 @@ async function test() {
     await page.locator('#venue-add').selectOption('screen');
     await page.locator('#venue-add').selectOption('projector');
     for (const id of ['venue-study', 'venue-share']) await page.locator('#' + id).evaluate((d) => void (d.open = true));
-    await page.locator('#venue-title-project').fill('Harbour stage');
+    await page.locator('#venue-title-project').fill('Harbor stage');
     await page.locator('#venue-title-project').press('Tab');
     await page.locator('#venue-link-name').fill('Client A');
     await page.locator('#venue-link-make').click();
@@ -59,7 +59,7 @@ async function test() {
     watch(client);
     client.on('request', (r) => asked.push(r.url()));
     await client.goto(link);
-    await client.locator('h1', { hasText: 'Harbour stage' }).waitFor();
+    await client.locator('h1', { hasText: 'Harbor stage' }).waitFor();
     const colours = () => client.evaluate(() => {
       const c = document.createElement('canvas');
       [c.width, c.height] = [40, 30];
@@ -73,7 +73,7 @@ async function test() {
     assert.ok(asked.every((u) => u.startsWith(url) && !u.replace(/#.*/, '').includes(key)), 'the key is in no address the server sees');
 
     // A newer plan behind the same link, now with a password.
-    await page.locator('#venue-title-project').fill('Harbour two');
+    await page.locator('#venue-title-project').fill('Harbor two');
     await page.locator('#venue-title-project').press('Tab');
     await page.locator('#venue-password').fill('gull');
     await page.getByRole('button', { name: 'Send the plan as it is now' }).click();
@@ -82,7 +82,7 @@ async function test() {
     await client.reload();
     await client.locator('#password').fill('gull');
     await client.locator('#lock button').click();
-    await client.locator('h1', { hasText: 'Harbour two' }).waitFor();
+    await client.locator('h1', { hasText: 'Harbor two' }).waitFor();
     // Without the password at hand it is not opened up by mistake.
     await page.locator('#venue-password').fill('');
     await page.getByRole('button', { name: 'Send the plan as it is now' }).click();

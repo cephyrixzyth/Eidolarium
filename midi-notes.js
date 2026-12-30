@@ -13,7 +13,7 @@ export const NOTE_STYLES = [
   ['keyboard', 'Keyboard only'],
 ];
 export const NOTE_COLOURS = [
-  ['one', 'One colour'],
+  ['one', 'One color'],
   ['note', 'By note'],
   ['channel', 'By channel or track'],
   ['loud', 'By how hard it is played'],

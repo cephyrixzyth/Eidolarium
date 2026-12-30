@@ -154,14 +154,14 @@ function editor(host, initial, edit) {
   const look = form.group('Look');
   form.range(look, 'count', NAMES.count, limits.count);
   form.select(look, 'look', 'Drawn as', LOOKS);
-  form.select(look, 'colouring', 'Colours', COLOURING);
+  form.select(look, 'colouring', 'Colors', COLOURING);
   for (const key of ['size', 'twinkle', 'trail', 'zoom']) form.range(look, key, NAMES[key], limits[key]);
   form.range(look, 'turn', NAMES.turn, limits.turn, '°');
   form.range(look, 'spin', NAMES.spin, limits.spin, '°/s');
   form.range(look, 'tilt', NAMES.tilt, limits.tilt, '°');
   const hand = form.group('Hand control');
   for (const key of ['hand', 'handX', 'handY']) form.range(hand, key, NAMES[key], limits[key]);
-  form.palette(form.group('Colours'));
+  form.palette(form.group('Colors'));
   form.sync();
   return () => {
     closed = true;

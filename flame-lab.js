@@ -292,7 +292,7 @@ function mountEditor(host, settings, onEdit) {
     nav.className = 'fl-tabs';
     nav.setAttribute('role', 'group');
     nav.setAttribute('aria-label', 'Flame tools');
-    ['Transforms', 'Layers & color', 'Camera & file', 'Morph & mutate'].forEach((s, i) => {
+    ['Transforms', 'Layers and color', 'Camera and file', 'Morph and mutate'].forEach((s, i) => {
       const b = button(s, () => {
         pane = i;
         draw();

@@ -11,7 +11,7 @@ export const WORD_MOVES = [
   ['type', 'Letter by letter'],
   ['wave', 'Wave through the letters'],
   ['shake', 'Shake with the loudness'],
-  ['fill', 'Fill with colour'],
+  ['fill', 'Fill with color'],
   ['neon', 'Flicker on like neon'],
   ['glitch', 'Glitch'],
   ['break', 'Fly together and break apart'],

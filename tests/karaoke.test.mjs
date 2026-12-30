@@ -17,7 +17,7 @@ const join = (list) => {
 };
 const colours = packet(30, [0, 0, 0x3c, 0, 0x03, 0x30]); // 0 black, 1 red, 2 green
 
-test('A CD+G draws tiles, combines colours and goes back in time', () => {
+test('A CD+G draws tiles, combines colors and goes back in time', () => {
   const bytes = join([colours, packet(1, [0, 0]), packet(6, [0, 1, 1, 1, 0b100001, ...Array(11).fill(0)]), packet(38, [0, 3, 1, 1, 0b100000, ...Array(11).fill(0)])]);
   assert.equal(isCdg(bytes), true);
   assert.equal(isCdg(new Uint8Array(96)), false);

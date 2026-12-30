@@ -79,7 +79,7 @@ test('the mood tells lively major from slow minor', () => {
   assert.equal(moodWord(slow.mood), 'sad', JSON.stringify(slow.mood));
 });
 
-test('colours are whole, differ by note, and turn slowly', () => {
+test('colors are whole, differ by note, and turn slowly', () => {
   for (const scheme of Object.keys(SCHEMES)) {
     assert.ok(new Set(Array.from({ length: 12 }, (_, n) => hueOf(n, scheme))).size >= 11, scheme);
     for (let n = 0; n < 12; n++) for (const minor of [false, true]) assert.ok(tonesColours(n, null, minor, scheme).every((v) => v >= 0 && v <= 1));

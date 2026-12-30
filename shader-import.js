@@ -48,7 +48,7 @@ function fromSandbox(source) {
     u_frame: 'FRAMEINDEX', u_delta: 'TIMEDELTA', texture2D: 'texture', fragColor: 'gl_FragColor',
   }).filter(([n]) => uses(n)).map(([n, v]) => '#define ' + n + ' ' + v + '\n').join('');
   return wrap({
-    code, defines, previous, title: 'GLSL Sandbox import', credit: 'Imported from GLSL Sandbox; keep the original author credit and licence.',
+    code, defines, previous, title: 'GLSL Sandbox import', credit: 'Imported from GLSL Sandbox; keep the original author credit and license.',
     inputs: uses('mouse') || uses('u_mouse') ? [{ NAME: 'mousePoint', LABEL: 'Mouse', TYPE: 'point2D', DEFAULT: [0.5, 0.5] }] : [],
   });
 }
@@ -73,7 +73,7 @@ function fromBonzomatic(source) {
     (coord ? '#define ' + coord + ' isf_FragNormCoord\n' : '') +
     (/\bimportedSpectrum\b/.test(plain) ? 'vec4 importedSpectrum(float x) { float v = texture(spectrum, vec2(clamp(x, 0.0, 1.0), 0.5)).r; return vec4(v * v * 0.5); }\n' : '');
   return wrap({
-    code, defines, previous, title: 'Bonzomatic import', credit: 'Imported from Bonzomatic; keep the original author credit and licence.',
+    code, defines, previous, title: 'Bonzomatic import', credit: 'Imported from Bonzomatic; keep the original author credit and license.',
     inputs: [...(/\bimportedSpectrum\b/.test(plain) ? [{ NAME: 'spectrum', TYPE: 'audioFFT' }] : []), ...midi.map((NAME) => ({ NAME, TYPE: 'float', DEFAULT: 0.5 }))],
   });
 }

@@ -79,7 +79,7 @@ export function mountLedFiles(host, { getStrip, place, light, canSend, program, 
         return;
       }
       place({ layout: 'points', points });
-      status.textContent = 'Found ' + seen + ' of ' + s.count + ' LEDs.' + (seen < s.count ? ' The others were placed between their neighbours.' : '');
+      status.textContent = 'Found ' + seen + ' of ' + s.count + ' LEDs.' + (seen < s.count ? ' The others were placed between their neighbors.' : '');
     } catch (e) {
       status.textContent = e?.name === 'NotAllowedError' ? 'The camera was not allowed. Allow it in the browser’s site settings.' : 'The LEDs could not be found: ' + (e?.message || e);
     } finally {

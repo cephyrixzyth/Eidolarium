@@ -8,7 +8,7 @@ const row = (kind, name, light, figures) => ({ kind, name, brand: 'Typical', lig
 export const CATALOGUE = [
   row('projector', 'Classroom, ultra short throw', 'Laser', { lens: 'ust', lumens: 4000, pxW: 1920, pxH: 1080, weight: 6, power: 330, bodyW: 0.4, bodyH: 0.15, bodyD: 0.4 }),
   row('projector', 'Meeting room', 'Lamp', { lens: 'standard', lumens: 4000, pxW: 1920, pxH: 1080, weight: 4, power: 350, bodyW: 0.33, bodyH: 0.12, bodyD: 0.28 }),
-  row('projector', 'Home theatre, 4K', 'Laser', { lens: 'standard', lumens: 2500, pxW: 3840, pxH: 2160, weight: 14, power: 400, bodyW: 0.5, bodyH: 0.21, bodyD: 0.45 }),
+  row('projector', 'Home theater, 4K', 'Laser', { lens: 'standard', lumens: 2500, pxW: 3840, pxH: 2160, weight: 14, power: 400, bodyW: 0.5, bodyH: 0.21, bodyD: 0.45 }),
   row('projector', 'Fixed installation, 7 000 lm', 'Laser', { lens: 'standard', lumens: 7000, pxW: 1920, pxH: 1200, weight: 17, power: 600, bodyW: 0.5, bodyH: 0.2, bodyD: 0.45 }),
   row('projector', 'Fixed installation, short throw', 'Laser', { lens: 'short', lumens: 7000, pxW: 1920, pxH: 1200, weight: 17, power: 600, bodyW: 0.5, bodyH: 0.2, bodyD: 0.45 }),
   row('projector', 'Event, 12 000 lm', 'Laser', { lens: 'standard', lumens: 12000, pxW: 1920, pxH: 1200, weight: 25, power: 1100, bodyW: 0.6, bodyH: 0.22, bodyD: 0.6 }),

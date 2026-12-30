@@ -10,10 +10,10 @@ The source editor accepts a JSON metadata comment followed by the fragment body.
 
 - **Apply while typing** compiles shortly after each change. Feedback buffers, time and simulations carry on through an edit; **Clear feedback history** starts them over. Ctrl+Enter applies at once.
 - Click an error to go to its line.
-- With the caret in a number, use the **Value at the caret** box or slider, or Alt+Up and Alt+Down (with Shift, ten times as far). In a `vec3` or `vec4` of values from 0 to 1, a colour picker appears.
+- With the caret in a number, use the **Value at the caret** box or slider, or Alt+Up and Alt+Down (with Shift, ten times as far). In a `vec3` or `vec4` of values from 0 to 1, a color picker appears.
 - Names that finish the word you are typing are listed below the text; Ctrl+Space takes the first.
 - **Helper** inserts a ready function (noise, clouds, palettes, shapes, a kaleidoscope fold, beat and frequency-band levels) together with whatever it needs. **Type it out** writes it letter by letter.
-- Hold the pointer over the preview to read a pixel's colour, and use **‹** and **›** under it to go one frame at a time.
+- Hold the pointer over the preview to read a pixel's color, and use **‹** and **›** under it to go one frame at a time.
 
 ### Live coding
 
@@ -49,17 +49,17 @@ Pick one of the **Chained code** starters, tick **Apply while typing** and chang
 
 A mistake names its line and leaves the last good picture running. The code becomes a normal shader, so it can go live, be exported, and be saved with **Download .fs** for other programs.
 
-The names follow the habits of [Hydra](https://hydra.ojack.xyz), but the language is Eidolarium's own and smaller: there is one output, and code is read as numbers and steps, not run as JavaScript. To play a real Hydra or Strudel session in the show, add a **Web page** layer with its address. Both are separate free programs under their own licence and are not part of Eidolarium.
+The names follow the habits of [Hydra](https://hydra.ojack.xyz), but the language is Eidolarium's own and smaller: there is one output, and code is read as numbers and steps, not run as JavaScript. To play a real Hydra or Strudel session in the show, add a **Web page** layer with its address. Both are separate free programs under their own license and are not part of Eidolarium.
 
 ### Shaders from elsewhere
 
-Paste or import code from Shadertoy, GLSL Sandbox, The Book of Shaders or Bonzomatic, or any ISF 2 file, and it is turned into ISF. Mouse input becomes a point control, Bonzomatic's spectrum follows the stage's audio, and its texture images are black. Keep the author's credit and follow their licence.
+Paste or import code from Shadertoy, GLSL Sandbox, The Book of Shaders or Bonzomatic, or any ISF 2 file, and it is turned into ISF. Mouse input becomes a point control, Bonzomatic's spectrum follows the stage's audio, and its texture images are black. Keep the author's credit and follow their license.
 
 The WebGL 2 renderer supports five full-resolution passes, including the final output pass, up to 24 inputs, and up to twelve sampled textures. A named TARGET creates a pair of RGBA8 textures. PERSISTENT retains the prior frame. Later passes see the output of completed passes in the current frame. Non-persistent targets clear on the next frame. The live shader buffer is bounded to approximately 1280 × 720 pixels. Offline stills and frame sequences evaluate the shader at the requested composition size.
 
 A live shader layer with one pass starts at 1280 × 720 or less and grows to the size of its output, up to 3840 × 2160, while the graphics card has time to spare. All shader layers share that time, and a layer that becomes too slow steps back. Shaders that keep frames stay at 1280 × 720, because their look depends on it, and so does every shader in a browser that cannot time the graphics card. Exports always draw at full size.
 
-Two marks on an input are Eidolarium's own. `"SPEED": true` on a float gives the shader the distance travelled so far as `<name>Time`, so turning the speed never makes the picture jump. `"SPLIT": true` on a long compiles the shader once for each value in use: a shader that draws several different pictures then starts much sooner in Chrome and Edge on Windows. While another value compiles, the picture before it stays on screen.
+Two marks on an input are Eidolarium's own. `"SPEED": true` on a float gives the shader the distance traveled so far as `<name>Time`, so turning the speed never makes the picture jump. `"SPLIT": true` on a long compiles the shader once for each value in use: a shader that draws several different pictures then starts much sooner in Chrome and Edge on Windows. While another value compiles, the picture before it stays on screen.
 
 The supported ISF inputs are float, long, bool, color, point2D, one lower-stack image, audio and audioFFT. Audio inputs read from the stage's selected signal. The shader receives TIME, TIMEDELTA, FRAMEINDEX, PASSINDEX, RENDERSIZE, DATE and isf_FragNormCoord. The studio also supplies eidolariumAudio (bass, mid, treble, level) and eidolariumControls (intensity, scale, motion, hue). Use IMG_NORM_PIXEL, IMG_THIS_NORM_PIXEL, IMG_PIXEL or IMG_SIZE for texture reads. Per-pass size expressions, floating-point targets, imported external textures and alternate vertex shaders fall outside this implementation. [ISF specification](https://docs.isf.video/ref_json)
 
@@ -79,13 +79,13 @@ Choose the model under **Settings › AI assistants**: the address of any server
 
 ## Fluid
 
-Choose **Fluid** under **Visual engine** for a real simulated fluid. Colour is carried along by it, curls up and thins out. The **Living Liquid** collection in the preset library is made with it.
+Choose **Fluid** under **Visual engine** for a real simulated fluid. Color is carried along by it, curls up and thins out. The **Living Liquid** collection in the preset library is made with it.
 
-- **Looks like** draws it as ink, as oil with gloss, as smoke, as fire or as contour lines. The first colour is the background and the others are poured in. Fire goes through all of them, from the coolest to the hottest.
+- **Looks like** draws it as ink, as oil with gloss, as smoke, as fire or as contour lines. The first color is the background and the others are poured in. Fire goes through all of them, from the coolest to the hottest.
 - **Comes from** chooses where it is poured in: fountains, two jets that meet, a ring that turns, wandering brushes, drops, or a row in which each jet plays its own part of the spectrum. **Audio force** sets how much harder the music pushes.
-- **Thickness** goes from water to syrup. **Swirls** makes it curl, **Rises or sinks** gives it weight, **Fades away** sets how soon the colour goes, and **Own currents** keeps it moving in silence. **Flows out at the top and bottom** lets flames and jets leave the picture. Without it they turn back at the edge.
-- **Hand presses**, with **Hand, left to right** and **Hand, top to bottom**, is a brush that pours colour and drags the fluid along. Put the three on a pad, a knob or a phone, or automate them.
-- **Pushed by the layer below** lets movement in the layer under it take the fluid along and colour it. Put a camera below for people who stir it with their hands, and turn off **Fill the background** to see them through it. **Take the colours of the layer below** pours in what the camera sees.
+- **Thickness** goes from water to syrup. **Swirls** makes it curl, **Rises or sinks** gives it weight, **Fades away** sets how soon the color goes, and **Own currents** keeps it moving in silence. **Flows out at the top and bottom** lets flames and jets leave the picture. Without it they turn back at the edge.
+- **Hand presses**, with **Hand, left to right** and **Hand, top to bottom**, is a brush that pours color and drags the fluid along. Put the three on a pad, a knob or a phone, or automate them.
+- **Pushed by the layer below** lets movement in the layer under it take the fluid along and color it. Put a camera below for people who stir it with their hands, and turn off **Fill the background** to see them through it. **Take the colors of the layer below** pours in what the camera sees.
 
 It needs a graphics card with WebGL 2. The simulation goes on from one moment to the next, so jumping back in time starts it again.
 
@@ -120,11 +120,11 @@ rule TREE 3 {
 
 - The shapes are `SQUARE`, `CIRCLE`, `TRIANGLE`, `HEXAGON`, `STAR`, `RING`, `LEAF` and `LINE`. A line and a leaf stand on their foot; the others lie around their middle.
 - Two rules with one name are alternatives. The number after the name says how often each is taken.
-- Between the brackets: `x` and `y` move, `r` turns in degrees, `s` sizes (one number, or width and height), `skew`, `flip` mirrors along an angle, `hue`, `sat`, `b` (brightness) and `a` (see-through) change the colour, and `z` puts it in front or behind. Sums need round brackets: `r (360/7)`, `x (rand(-1, 1))`.
+- Between the brackets: `x` and `y` move, `r` turns in degrees, `s` sizes (one number, or width and height), `skew`, `flip` mirrors along an angle, `hue`, `sat`, `b` (brightness) and `a` (see-through) change the color, and `z` puts it in front or behind. Sums need round brackets: `r (360/7)`, `x (rand(-1, 1))`.
 - `6* { r 60 } PETAL { y 1 }` draws six petals, each turned 60 degrees further. `background { b -1 }` sets the paper.
 - Files ending in `.cfdg` that use only such plain rules can be pasted in.
 
-**Letter rules** rewrite a line of letters again and again; then a pen walks along it. They are recognised by the arrow:
+**Letter rules** rewrite a line of letters again and again; then a pen walks along it. They are recognized by the arrow:
 
 ```
 start X
@@ -135,7 +135,7 @@ X 1 -> F[-X]FXL
 F -> FF
 ```
 
-`F` and `G` draw a step, `f` steps without drawing, `+` and `-` turn, `|` turns back, `[` and `]` remember a place and return to it, `L` puts a leaf, `O` a blossom, `!` makes the line thinner and `'` moves the colour on. Other letters only stand for something in a rule. `thin 0.7` and `short 0.9` make each branch thinner and shorter.
+`F` and `G` draw a step, `f` steps without drawing, `+` and `-` turn, `|` turns back, `[` and `]` remember a place and return to it, `L` puts a leaf, `O` a blossom, `!` makes the line thinner and `'` moves the color on. Other letters only stand for something in a rule. `thin 0.7` and `short 0.9` make each branch thinner and shorter.
 
 **Growing** lets it grow once, again and again with another chance each time, anew on loud beats, or as far as the music is loud. Bass strengthens the wind. **How far it has grown** can be animated too.
 
@@ -152,7 +152,7 @@ Stereo works with every live source and in a video export with a song.
 
 ## Weather and sky
 
-Choose **Weather and sky** under **Visual engine** for fireworks, snow, rain, lightning, northern lights, clouds, a sea at the horizon, embers, falling leaves, fog, or star trails. Each starts with colours that suit it.
+Choose **Weather and sky** under **Visual engine** for fireworks, snow, rain, lightning, northern lights, clouds, a sea at the horizon, embers, falling leaves, fog, or star trails. Each starts with colors that suit it.
 
 - **Height of the ground or horizon** says where rain splashes, where lightning strikes, where the sea begins, and round which point the stars turn. Line it up with a ledge or a roof of the building.
 - **Sky behind it** at 0% leaves the background empty, so that snow or fireworks fall over another layer.
@@ -168,26 +168,26 @@ Choose **Mathematical shapes** under **Visual engine**:
 - **Wallpaper pattern:** all 17 ways a pattern can repeat over a plane, from footsteps to snowflakes. **Chance** draws another one of the same kind.
 - **Sand on a singing plate:** sand gathers where the plate stands still, and one figure melts into the next.
 - **Electron round an atom:** the cloud of a hydrogen atom. **First shape number** mixes in a second state, and the cloud swings between the two.
-- **Complex function in colour:** the colour is the direction and the steps are the size of a function whose zeros and poles wander.
+- **Complex function in color:** the color is the direction and the steps are the size of a function whose zeros and poles wander.
 - **Pendulum drawing:** the figure a pen draws on a swinging table.
 
 ## Games of cells
 
 Choose **Games of cells** under **Visual engine**:
 
-- **Game of Life and its rules:** twelve rules, or your own written as `B3/S23` (born with three neighbours, stays with two or three). A third number, as in `B2/S345/4`, lets cells fade through that many states. A beat throws new cells in.
+- **Game of Life and its rules:** twelve rules, or your own written as `B3/S23` (born with three neighbors, stays with two or three). A third number, as in `B2/S345/4`, lets cells fade through that many states. A beat throws new cells in.
 - **Rules on a line:** the 256 simplest rules, one new line at a time. Try 30, 90 and 110.
 - **Falling sand and water** pours from the place you choose. Link **Where it pours** to a hand or a fader.
-- **Slime mould:** up to 40,000 walkers that follow their own trail and build a net of paths.
+- **Slime mold:** up to 40,000 walkers that follow their own trail and build a net of paths.
 
-**Words in it** become walls for the sand, the first cells of the Game of Life, or the start of the slime mould. When nothing much happens any more, the world begins again.
+**Words in it** become walls for the sand, the first cells of the Game of Life, or the start of the slime mold. When nothing much happens any more, the world begins again.
 
 ## Spotlight patterns
 
 Choose **Spotlight patterns (gobos)** under **Visual engine** to use a projector as a row of moving spotlights that throw a pattern: leaves, window blinds, a church window, water, stars, snowflakes and more.
 
 - **Your own pattern:** draw on the round picture; copies around the middle and a mirror turn a few lines into a pattern. Or type words, or choose a picture whose bright parts let the light through. **Save as a picture** gives a black and white PNG, 2048 points wide, for a gobo made of glass or steel.
-- **Light:** turning, focus, iris, a soft edge, and the coloured edges of a simple lens. **Stretched** makes the light fall at an angle, as on a floor.
+- **Light:** turning, focus, iris, a soft edge, and the colored edges of a simple lens. **Stretched** makes the light fall at an angle, as on a floor.
 - **A second wheel** in front of the first gives water, fire and moving leaves when the two turn against each other and one is out of focus.
 - **Prism** shows up to nine copies in a ring or a line, and turns them.
 - **Lights** stand in a row, in a circle or in rows, up to twelve, and swing in circles, eights, from side to side, or to another place on loud beats. **One after the other** makes the swing run along the row.
@@ -218,7 +218,7 @@ Choose **Swarm that forms shapes** to let up to 4,000 lights fly from one shape 
 
 ## The real sky
 
-**Scene workshop › The real sky** shows the stars as they stand over a place, now or at a moment you choose: 5,044 stars in their own colours, the 88 constellations and well-known figures, the planets, the moon with its phase, the Milky Way, and clusters and nebulae. Choose a city, press **Where this computer is**, or type degrees north and east.
+**Scene workshop › The real sky** shows the stars as they stand over a place, now or at a moment you choose: 5,044 stars in their own colors, the 88 constellations and well-known figures, the planets, the moon with its phase, the Milky Way, and clusters and nebulae. Choose a city, press **Where this computer is**, or type degrees north and east.
 
 - **View**: looking one way, with a direction, a height and a width, or the whole sky as a circle for a dome.
 - **The sky runs** turns the sky faster than life, in hours a second. At 0 it keeps to the clock.

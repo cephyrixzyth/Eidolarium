@@ -40,7 +40,7 @@ test('finds every LED with a camera, wherever it hangs', async () => {
   got.found.forEach((p, i) => p && assert.ok(Math.hypot(p[0] - 0.5 - places[i][0], p[1] - 0.5 - places[i][1]) < 1.5, 'LED ' + i + ' at ' + p));
   assert.equal(got.found.filter(Boolean).length, 59);
   const points = toPicture(got.found, 320, 180, { fit: 'view' });
-  assert.ok(Math.abs(points[7][0] - (points[6][0] + points[8][0]) / 2) < 0.001, 'the hidden one goes between its neighbours');
+  assert.ok(Math.abs(points[7][0] - (points[6][0] + points[8][0]) / 2) < 0.001, 'the hidden one goes between its neighbors');
   assert.equal(await captureMap({ count: 4, ...r, sleep: async () => {}, cancelled: () => true }), null);
 });
 
@@ -102,7 +102,7 @@ test('writes GIF files that read back the same', async () => {
   const { table, index } = palette(rgba);
   let worst = 0;
   index.forEach((c, i) => { for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(table[c * 3 + k] - rgba[i * 4 + k])); });
-  assert.ok(worst < 64, 'colours stay close: ' + worst);
+  assert.ok(worst < 64, 'colors stay close: ' + worst);
   const gif = createGif(2, 1);
   gif.frame(new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255]), 6);
   const bytes = new Uint8Array(await gif.blob().arrayBuffer());

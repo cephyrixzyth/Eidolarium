@@ -314,7 +314,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
   // Fixtures from a file, and the whole patch as a table.
   const importFile = el('input');
   Object.assign(importFile, { type: 'file', accept: '.csv,.json,.gdtf,.mvr', hidden: true, id: 'fixture-file' });
-  const importBtn = button('Import lights', 'secondary', 'A patch table (CSV), an Open Fixture Library file (JSON), a GDTF fixture or an MVR rig');
+  const importBtn = button('Import lights…', 'secondary', 'A patch table (CSV), an Open Fixture Library file (JSON), a GDTF fixture or an MVR rig');
   importBtn.onclick = () => importFile.click();
   const exportBtn = button('Save patch (CSV)');
   exportBtn.id = 'patch-export';
@@ -332,7 +332,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
         settings.set('dmx.hueKey', r.key);
         settings.set('dmx.hueClientKey', r.clientKey || '');
       }
-      notify(!r.ok ? r.error : settings.get('dmx.protocol') === 'hue-area' ? 'Paired. Now find the entertainment areas and choose one.' : 'Paired. Each light, or each pixel of a strip, now colours one Hue bulb, in the order of their addresses.');
+      notify(!r.ok ? r.error : settings.get('dmx.protocol') === 'hue-area' ? 'Paired. Now find the entertainment areas and choose one.' : 'Paired. Each light, or each pixel of a strip, now colors one Hue bulb, in the order of their addresses.');
     } catch {
       notify('The launcher is not running, so the Hue Bridge cannot be reached.');
     }
@@ -632,7 +632,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
         field('Type', selectInput(FIXTURE_TYPES.map(([v, l]) => [v, l]), f.type, (type) => update(i, { type }))),
         field('Universe', numberInput(f.universe, 0, 32767, 1, (universe) => update(i, { universe }))),
         field('Start address', numberInput(f.address, 1, 512, 1, (address) => update(i, { address }))),
-        field('Colour order', selectInput(ORDERS, f.order, (order) => update(i, { order }))),
+        field('Color order', selectInput(ORDERS, f.order, (order) => update(i, { order }))),
         field('Sample size %', numberInput(Math.round(f.size * 100), 1, 100, 1, (s) => update(i, { size: s / 100 }))),
       );
       const group = el('input');
@@ -660,7 +660,7 @@ export function mountLights(content, { settings, bridge, program, notify, getBea
         Object.assign(length, { type: 'number', min: 0.01, max: 1000, step: 'any', placeholder: 'm' });
         Object.assign(perMetre, { type: 'number', min: 1, max: 500, step: 1, value: 60 });
         length.onchange = perMetre.onchange = () => length.valueAsNumber > 0 && perMetre.valueAsNumber > 0 && update(i, { count: Math.round(length.valueAsNumber * perMetre.valueAsNumber) });
-        grid.append(field('Or: tape length in m', length), field('LEDs per metre', perMetre));
+        grid.append(field('Or: tape length in m', length), field('LEDs per meter', perMetre));
       }
       if (f.type === 'custom') {
         const chans = el('div', 'cx-channels');

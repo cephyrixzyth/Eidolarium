@@ -47,7 +47,7 @@ test('new fixtures follow the previous one and roll to the next universe', () =>
   assert.equal(c.address, 4);
 });
 
-test('lights sample the mean colour of their region', () => {
+test('lights sample the mean color of their region', () => {
   const px = frame(10, 10, (x) => (x < 5 ? [255, 0, 0] : [0, 0, 255]));
   assert.deepEqual(sampleRegion(px, 10, 10, 0.2, 0.5, 0.1), [255, 0, 0]);
   const [mid] = sampleRegion(px, 10, 10, 0.5, 0.5, 0.2);
@@ -59,7 +59,7 @@ test('lights sample the mean colour of their region', () => {
   ]);
 });
 
-test('universes carry colour order, white extraction, dimmer and master', () => {
+test('universes carry color order, white extraction, dimmer and master', () => {
   const fixtures = sanitizeFixtures([
     { type: 'rgb', address: 1, order: 'grb' },
     { type: 'rgbw', address: 4 },
@@ -83,7 +83,7 @@ test('wire format lists each universe with its length', () => {
   assert.equal(bytes[520], 9);
 });
 
-test('smoothing eases colours and overlaps are reported', () => {
+test('smoothing eases colors and overlaps are reported', () => {
   const eased = smoothColours([[[0, 0, 0]]], [[[100, 100, 100]]], 0.5);
   assert.deepEqual(eased, [[[50, 50, 50]]]);
   const clashes = addressClashes(sanitizeFixtures([{ type: 'rgb', address: 1, name: 'A' }, { type: 'rgb', address: 3, name: 'B' }]));

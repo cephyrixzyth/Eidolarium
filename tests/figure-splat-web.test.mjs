@@ -61,7 +61,7 @@ const cloud = (points, alpha = () => 255) => ({
   covariance: Float32Array.from(points.flatMap(() => [0.01, 0, 0, 0.02, 0.003, 0.03])),
   color: Uint8Array.from(points.flatMap((_, i) => [i, 2, 3, alpha(i)])),
 });
-test('splats are centred, turned upright and read back', () => {
+test('splats are centered, turned upright and read back', () => {
   const packed = packSplats({ ...cloud([[0, 0, 0], [4, 2, 0]]), upsideDown: true });
   assert.equal(packed.length, 16 + 2 * SPLAT_BYTES);
   const { count, positions, texels } = unpackSplats(packed.buffer);

@@ -65,7 +65,7 @@ const origin = process.env.EIDOLARIUM_URL || 'http://127.0.0.1:4863/';
     assert.equal(got.size[0], 640);
     assert.ok(got.solid, 'no see-through parts unless asked for');
     assert.ok(got.sent.some((v) => v > 1), 'the program arrived');
-    got.sent.forEach((v, i) => assert.ok(Math.abs(v - got.shown[i]) < 6, 'colours in order: ' + got.sent + ' for ' + got.shown));
+    got.sent.forEach((v, i) => assert.ok(Math.abs(v - got.shown[i]) < 6, 'colors in order: ' + got.sent + ' for ' + got.shown));
     // The input says it is on air and the output asks once a second, so the answer can come after
     // the first picture. Asking for pictures keeps the input open meanwhile.
     const seen = () =>

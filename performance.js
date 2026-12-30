@@ -829,7 +829,7 @@ export function createPerformance({
   holdBtn.dataset.momentary = 'true';
   const strobeRateInput = range('strobe-rate', 0.5, 20, 0.5, 'Strobe rate');
   const rateOut = el('output');
-  const style = select('strobe-style', [['white', 'White'], ['black', 'Black gaps'], ['color', 'Colour'], ['invert', 'Invert']], 'Strobe style');
+  const style = select('strobe-style', [['white', 'White'], ['black', 'Black gaps'], ['color', 'Color'], ['invert', 'Invert']], 'Strobe style');
   const limiter = el('p', 'perf-hint');
   const row1 = el('div', 'perf-row');
   row1.append(strobeBtn, holdBtn, style);
@@ -1316,7 +1316,7 @@ export function createPerformance({
   // Data Looper card: pick a length, press Record, then grab any slider and move it.
   const loopCard = el('div', 'perf-card perf-loops');
   const loopHead = el('div', 'perf-row');
-  loopHead.append(el('h3', null, 'Data Looper'));
+  loopHead.append(el('h3', null, 'Data looper'));
   const loopBars = el('select');
   loopBars.id = 'loop-bars';
   loopBars.setAttribute('aria-label', 'Loop length');

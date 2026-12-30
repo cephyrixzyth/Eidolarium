@@ -47,13 +47,6 @@
 .cue-opt select,
 .cue-opt textarea {
   width: 100%;
-  font: inherit;
-  font-size: 12px;
-  color: var(--text, inherit);
-  background: var(--input);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px;
 }
 .cue-opt:last-child {
   grid-column: 1 / -1;
@@ -74,17 +67,13 @@
 }
 .sm-bar select,
 .sm-filter {
-  font: inherit;
-  font-size: 12px;
   max-width: 170px;
+  min-height: var(--control-small);
+  padding-block: 3px;
 }
 .sm-bar .secondary {
-  font-size: 12px;
-  padding: 4px 8px;
-}
-.sm-bar .secondary[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
+  min-height: var(--control-small);
+  padding: 3px 9px;
 }
 .sm-stars {
   display: inline-flex;
@@ -206,16 +195,6 @@
   font-size: 12px;
   color: var(--muted);
 }
-.to-line input,
-.to-lyrics textarea {
-  font: inherit;
-  font-size: 13px;
-  color: inherit;
-  background: var(--input);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px;
-}
 .to-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -229,9 +208,6 @@
 }
 #text-overlay-host .to-pick input[type='number'] {
   width: 56px;
-}
-.to-bible > summary {
-  cursor: pointer;
 }
 .to-list {
   max-height: 180px;
@@ -288,9 +264,6 @@
   color: var(--muted);
 }
 .text-overlay summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--ink);
   padding: 6px 0;
 }
 .import-report {
@@ -319,9 +292,6 @@
   color: var(--muted);
 }
 .fx-looks summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--ink);
   padding: 6px 0;
 }
 .fx-looks-body {
@@ -339,13 +309,7 @@
   align-items: center;
 }
 .fx-looks-tools input {
-  background: var(--input);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 8px;
   width: 160px;
-  font: inherit;
 }
 .fx-looks-grid {
   display: grid;
@@ -839,10 +803,6 @@ input[type='range'][data-locked='true'] {
 .rev-save input,
 .rev-label input {
   flex: 1;
-  padding: 6px 9px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--input);
 }
 .rev-note {
   color: var(--muted);
@@ -968,16 +928,6 @@ select,
 textarea {
   border-color: var(--control-line);
 }
-/* Every field looks the same where its panel says nothing else: no weight, so any rule wins. */
-:where(input:not([type='range'], [type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='button'], [type='submit']), textarea) {
-  border-width: 1px;
-  border-style: solid;
-  border-radius: 6px;
-  padding: 5px 8px;
-  background: var(--input);
-  color: var(--ink);
-  font: inherit;
-}
 .st-warn {
   color: var(--warn);
 }
@@ -1005,8 +955,6 @@ textarea {
 @media (pointer: coarse) {
   .icon-button,
   .text-button,
-  button.secondary,
-  select,
   .clip-trigger {
     min-height: 44px;
   }
@@ -1035,7 +983,7 @@ textarea {
   gap: 6px;
 }
 .notes-empty {
-  margin: 0 15px 12px;
+  margin: 10px 15px 12px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -1043,7 +991,7 @@ textarea {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 10px;
-  padding: 0 15px 15px;
+  padding: 10px 15px 15px;
 }
 .note-card {
   display: grid;
@@ -1061,12 +1009,6 @@ textarea {
   width: 100%;
   resize: vertical;
   background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--control-line);
-  border-radius: 6px;
-  padding: 6px;
-  font: inherit;
-  font-size: 13px;
 }
 .note-card.locked textarea {
   border-style: dashed;
@@ -1172,7 +1114,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 0 15px 15px;
+  padding: 10px 15px 15px;
   align-items: flex-start;
 }
 .scope {
@@ -1213,7 +1155,7 @@ textarea {
 .triggers-list {
   display: grid;
   gap: 6px;
-  padding: 0 15px 15px;
+  padding: 10px 15px 15px;
 }
 .trigger-row {
   display: flex;
@@ -1285,7 +1227,7 @@ textarea {
 .np-body {
   display: grid;
   gap: 10px;
-  padding: 0 15px 12px;
+  padding: 10px 15px 12px;
 }
 .np-body p {
   margin: 0;
@@ -1340,16 +1282,6 @@ textarea {
 .np-body input[type='number'] {
   width: 80px;
 }
-.now-playing-panel :is(input[type='text'], input[type='number'], textarea),
-.surface-panel :is(input[type='text'], input[type='number']) {
-  min-height: 32px;
-  padding: 6px 8px;
-  color: var(--ink);
-  background: var(--input);
-  border: 1px solid var(--control-line);
-  border-radius: 6px;
-  font: inherit;
-}
 .now-playing-panel .trigger-row input[type='text'] {
   flex: 1 1 160px;
 }
@@ -1383,7 +1315,7 @@ textarea {
 .seq-tracks {
   display: grid;
   gap: 10px;
-  padding: 0 15px 15px;
+  padding: 10px 15px 15px;
 }
 .seq-head {
   display: flex;
@@ -1391,13 +1323,6 @@ textarea {
   gap: 6px;
   align-items: center;
   margin-bottom: 4px;
-}
-.seq-head input[type='text'] {
-  padding: 6px 8px;
-  border: 1px solid var(--control-line);
-  border-radius: 7px;
-  background: var(--input);
-  color: var(--ink);
 }
 .seq-head input[type='number'] {
   width: 56px;
@@ -1444,7 +1369,7 @@ textarea {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 10px;
-  padding: 0 15px 15px;
+  padding: 10px 15px 15px;
 }
 .multiview-tile {
   margin: 0;
@@ -1505,10 +1430,6 @@ textarea {
   min-width: 28px;
   padding-inline: 6px;
 }
-.ls-beat-tools .ls-click[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .ls-click-output {
   max-width: 10rem;
   font-size: 11px;
@@ -1564,19 +1485,10 @@ textarea {
   align-items: center;
   gap: 6px;
 }
-#fx-pulse[aria-pressed='true'],
-#fx-hold.held {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 
 /* Spatial mix: clip layers as dots on a circle, nearer the centre = louder. */
 .spatial-mix {
   margin: 0 15px 12px;
-}
-.spatial-mix summary {
-  cursor: pointer;
-  font-size: 12px;
 }
 .spatial-hint {
   font-size: 11px;
@@ -1657,11 +1569,6 @@ textarea {
 :is(#show-flow-host, .flow-section) input[type='number'],
 :is(#show-flow-host, .flow-section) input[type='text'] {
   width: 74px;
-  padding: 7px 9px;
-  color: var(--ink);
-  background: var(--input, #222723);
-  border: 1px solid var(--control-line, #6b7466);
-  border-radius: 6px;
 }
 :is(#show-flow-host, .flow-section) input.stage-message {
   flex: 1;
@@ -1746,9 +1653,6 @@ textarea {
   justify-content: space-between;
   gap: 8px;
 }
-.scene-params-panel .panel-title h2 {
-  margin-right: auto;
-}
 .sp-body {
   display: grid;
   gap: 10px;
@@ -1759,9 +1663,6 @@ textarea {
   width: 100%;
 }
 .sp-group summary {
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--muted);
   min-height: 24px;
 }
 .sp-grid {
@@ -1901,17 +1802,14 @@ textarea {
   gap: 3px;
 }
 .schedule-days button {
-  padding: 5px 7px;
-  font-size: 12px;
-  color: var(--muted);
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 6px;
   cursor: pointer;
-}
-.schedule-days button[aria-pressed='true'] {
-  color: var(--ink);
-  border-color: var(--accent);
+  min-height: var(--control-small);
+  padding: 3px 8px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* Timeline lanes, markers and cue sounds */
@@ -1926,16 +1824,6 @@ textarea {
 }
 .ct-lanes[hidden] {
   display: none;
-}
-.ct-lanes input[type='number'],
-.ct-lanes input[type='text'],
-.ct-lanes select,
-.cue-sound input[type='number'] {
-  padding: 6px 8px;
-  color: var(--ink);
-  background: var(--input, #222723);
-  border: 1px solid var(--control-line, #6b7466);
-  border-radius: 6px;
 }
 .ct-lanes input[type='number'],
 .cue-sound input[type='number'] {
@@ -1996,7 +1884,7 @@ textarea {
 .time-left-list,
 .sent-list {
   margin: 0;
-  padding: 0.5rem 0.75rem 0.75rem;
+  padding: 10px 15px 12px;
   list-style: none;
 }
 .time-left-list {
@@ -2074,7 +1962,7 @@ textarea {
 .guest-part {
   display: grid;
   gap: 0.6rem;
-  padding: 0.75rem;
+  padding: 10px 15px;
   justify-items: start;
 }
 .guest-part > :is(.guest-items, .guest-result) {
@@ -2131,7 +2019,7 @@ textarea {
   display: grid;
   gap: 0.35rem;
   margin: 0;
-  padding: 0 0.75rem 0.75rem;
+  padding: 0 15px 12px;
   list-style: none;
 }
 .karaoke-songs {
@@ -2158,7 +2046,7 @@ textarea {
 .karaoke-live {
   display: grid;
   gap: 0.5rem;
-  padding: 0.75rem;
+  padding: 10px 15px;
 }
 .karaoke-live[hidden] {
   display: none;
@@ -2174,9 +2062,6 @@ textarea {
 .karaoke-key output {
   min-width: 2ch;
   text-align: center;
-}
-#karaoke-panel h3 {
-  margin: 0.75rem 0.75rem 0.35rem;
 }
 .guest-items {
   display: grid;
@@ -2214,15 +2099,6 @@ textarea {
   display: flex;
   gap: 0.75rem;
   align-items: center;
-}
-.overlay-edit textarea,
-.overlay-edit select,
-.overlay-edit input:not([type='checkbox'], [type='color'], [type='file']) {
-  padding: 6px 8px;
-  border: 1px solid var(--control-line);
-  border-radius: 7px;
-  background: var(--input);
-  color: var(--ink);
 }
 .overlay-edit input[type='number'] {
   width: 84px;
@@ -2556,19 +2432,12 @@ textarea {
 }
 #ai-pictures-panel .media-search-form,
 #ai-picture-list {
-  padding: 8px 14px;
+  padding: 8px 15px;
 }
 #ai-picture-list > div {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-.media-search-form input {
-  padding: 6px 10px;
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 7px;
 }
 .system-row {
   display: grid;
@@ -2855,8 +2724,8 @@ textarea {
   gap: 6px;
 }
 .walk-parts button {
-  padding: 4px 9px;
-  font-size: 12px;
+  min-height: var(--control-small);
+  padding: 3px 9px;
 }
 .walk-skip {
   display: flex;
@@ -3018,17 +2887,6 @@ textarea {
 }
 .library-bar select {
   flex: 0 1 170px;
-}
-.library-window :is(input[type='text'], input[type='search']),
-.nested-list input {
-  min-height: 32px;
-  padding: 5px 9px;
-  border: 1px solid var(--line-strong, #5d665b);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
 }
 .library-status {
   margin: 12px 0;
@@ -3218,7 +3076,7 @@ textarea {
 
 /* Touch painting (live-paint-ui.js) */
 .paint-panel > :is(.hint, .paint-body) {
-  margin: 12px 14px;
+  margin: 12px 15px;
 }
 .paint-body {
   display: grid;
@@ -3298,7 +3156,7 @@ textarea {
 
 /* Play by hand (play-ui.js) */
 .play-panel > :is(.hint, .play-body) {
-  margin: 12px 14px;
+  margin: 12px 15px;
 }
 .play-body {
   display: grid;
@@ -3346,10 +3204,6 @@ textarea {
   gap: 6px;
   align-items: center;
 }
-.play-panel button.secondary {
-  padding: 6px 11px;
-  font-size: 12.5px;
-}
 .play-panel button[aria-pressed='true'] {
   color: var(--accent-ink);
   background: var(--accent);
@@ -3357,11 +3211,6 @@ textarea {
 .play-row input[type='text'] {
   flex: 1 1 140px;
   min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--control-line);
-  border-radius: 7px;
-  background: var(--input);
-  color: var(--ink);
 }
 .play-own {
   display: inline-flex;
@@ -3373,9 +3222,6 @@ textarea {
 }
 .play-group summary {
   padding: 4px 0;
-  color: var(--muted);
-  font-size: 12.5px;
-  cursor: pointer;
 }
 .play-fields {
   display: grid;
@@ -3405,19 +3251,10 @@ textarea {
   width: 100%;
   min-width: 0;
 }
-.play-field select {
-  padding: 6px 26px 6px 8px;
-  font-size: 12.5px;
-}
-.perf-lfo-more summary {
-  color: var(--muted);
-  font-size: 11px;
-  cursor: pointer;
-}
 
 /* Sounds from code and pictures (sounds-ui.js) */
 .sounds-part {
-  padding: 8px 12px;
+  padding: 8px 15px;
   border-top: 1px solid var(--line, #30362f);
 }
 .sounds-row {
@@ -3512,4 +3349,95 @@ textarea {
 .stream-view {
   width: min(480px, 100%);
   background: #000;
+}
+
+/* Panels line up: one gap between them, and what is in one starts where its name
+   does, 15 px from the edge and with room under the title bar. */
+:where(#stage-page) > div:not(.workbench) > .panel {
+  margin-top: 16px;
+}
+.panel-title label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.panel-title :is(.seq-tools, .notes-tools, .triggers-tools, .multiview-tools, .paint-tools-bar) {
+  flex-wrap: wrap;
+}
+.seq-panel > :is(.overlay-edit, .seq-tools, .ear-panel, .captions-own, #captions-now) {
+  margin: 10px 15px;
+}
+.seq-panel > .overlay-edit {
+  padding: 0;
+  border: 0;
+}
+.seq-panel > details:not(.sounds-part) {
+  margin: 0 15px 10px;
+}
+.seq-panel > h3 {
+  margin: 14px 15px 6px;
+}
+.panel :where(h3) {
+  font: 550 13px var(--font);
+}
+/* A box to tick stands before its words, level with the fields beside it. */
+.cx-field:has(> input:is([type='checkbox'], [type='radio'])) {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control);
+}
+.cx-field input:is([type='checkbox'], [type='radio']) {
+  margin: 0;
+}
+:where(.hint) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sp-body .notes-empty {
+  margin: 0;
+}
+.np-body label {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Parts of the Live stage that fold away as a whole are panels too. */
+#stage-page details:is(.capture-settings, .text-overlay, .fx-looks),
+#stage-page .performance-midi {
+  margin: 16px 0 0;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+#stage-page :is(.capture-settings, .text-overlay, .fx-looks, .performance-midi details) > summary {
+  min-height: 46px;
+  padding: 0;
+}
+#stage-page details:is(.capture-settings, .text-overlay, .fx-looks)[open] {
+  padding-bottom: 12px;
+}
+@media (max-width: 700px) {
+  .panel.panel > .panel-title {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .panel > .panel-title > h2 {
+    margin-right: auto;
+  }
+}
+/* An empty list keeps no room under the line that says so. */
+.panel > :is(.notes-list, .triggers-list, .seq-tracks, .time-left-list, .sent-list, .np-rules):empty {
+  display: none;
+}
+.karaoke-queue .notes-empty {
+  margin-inline: 0;
+}
+#stage-page .fx-looks > summary {
+  color: var(--ink);
 }
