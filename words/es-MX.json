@@ -1,0 +1,43 @@
+{
+ "format": "eidolarium-words",
+ "language": "es-MX",
+ "rules": [
+  ["cabeza móvil", "cabeza móvil"],
+  ["cabezas móviles", "cabezas móviles"],
+  ["este ordenador", "esta computadora"],
+  ["otro ordenador", "otra computadora"],
+  ["un ordenador", "una computadora"],
+  ["del ordenador", "de la computadora"],
+  ["al ordenador", "a la computadora"],
+  ["el ordenador", "la computadora"],
+  ["ordenadores", "computadoras"],
+  ["ordenador", "computadora"],
+  ["vídeo", "video"],
+  ["vídeos", "videos"],
+  ["móvil", "celular"],
+  ["móviles", "celulares"],
+  ["directo", "vivo"],
+  ["añadir", "agregar"],
+  ["añade", "agrega"],
+  ["añadido", "agregado"],
+  ["mando", "control"],
+  ["mandos", "controles"],
+  ["máster", "master"],
+  ["enséñale", "muéstrale"],
+  ["introduce", "ingresa"],
+  ["altavoz", "bocina"],
+  ["altavoces", "bocinas"],
+  ["ratón", "mouse"],
+  ["pulsa", "presiona"],
+  ["pulsar", "presionar"],
+  ["fotogramas", "cuadros"],
+  ["fotograma", "cuadro"],
+  ["apagón", "oscuro"]
+ ],
+ "words": {
+  "Settings": "Configuración",
+  "Tap": "Marcar",
+  "Desk control": "Consola de luces",
+  "Enter the PIN shown in Eidolarium under Settings › Connection status.": "Ingresa el PIN que muestra Eidolarium en Configuración › Estado de la conexión."
+ }
+}

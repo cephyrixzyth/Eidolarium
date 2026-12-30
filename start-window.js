@@ -1,5 +1,6 @@
 // The Start window: carry on with a recent show, or begin from a starter, an
 // example, a blank show or a venue layout.
+import { uiLocale } from './languages.js';
 import { icon } from './icons.js';
 import { paintPresetPicture } from './preset-picture.js';
 import { STEPS } from './first-run.js';
@@ -41,7 +42,7 @@ export function mountStartWindow({ settings, revisions, showName, hasPrevious, a
   dialog.setAttribute('aria-labelledby', 'start-title');
   document.body.append(dialog);
   let busy = false;
-  const when = (at) => new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const when = (at) => new Date(at).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 
   async function run(card, work) {
     if (busy) return;

@@ -1,5 +1,6 @@
 // MIDI input is local to this operator. No port is requested while this module
 // loads or while the panel mounts. Device IDs scope each set of mappings.
+import { uiLocale } from './languages.js';
 import { createQuarterFrameDecoder } from './show-clock.js';
 import { claimedElsewhere, claimMidi, midiSource, registerMidiOwner } from './midi-claims.js';
 import { createSignalLog, describeMidi, midiKey } from './signal-monitor.js';
@@ -486,7 +487,7 @@ export function mountMidi(host, actions = {}) {
       ...signals.entries.map((entry) => {
         const line = create('li');
         const what = create('span', entry.text);
-        const when = create('span', new Date(entry.time).toLocaleTimeString([], { hour12: false }));
+        const when = create('span', new Date(entry.time).toLocaleTimeString(uiLocale(), { hour12: false }));
         if (entry.count > 1) what.append(' ', Object.assign(create('span', '×' + entry.count), { className: 'signal-count' }));
         line.append(what, when, create('small', entry.result));
         return line;

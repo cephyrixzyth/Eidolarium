@@ -1,6 +1,7 @@
 // Settings › Version: which version runs here, and the way to a newer one. The
 // launcher does the work (updater.py). An update is put in place only when the
 // launcher starts, so nothing here touches a show that is running.
+import { uiLocale } from './languages.js';
 import { formatBytes } from './storage-health.js';
 
 const ELSEWHERE = {
@@ -30,7 +31,7 @@ export function updateView(u) {
   } else if (u.newer) {
     lines.push('Version ' + u.latest + ' is out.');
     if (u.kind === 'portable') actions.push('download');
-  } else if (u.checked && !u.error) lines.push('No newer version was found on ' + new Date(u.checked * 1000).toLocaleDateString() + '.');
+  } else if (u.checked && !u.error) lines.push('No newer version was found on ' + new Date(u.checked * 1000).toLocaleDateString(uiLocale()) + '.');
   actions.push('check');
   if (u.previous && u.kind === 'portable') lines.push('Version ' + u.previous + ' is kept. To go back, close the studio and run launch.py --undo-update.');
   return { lines, actions };

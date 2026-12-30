@@ -1,6 +1,7 @@
 // The Cue list's Schedule panel: opening hours, calendar import, the projectors'
 // warm-up, and the proof-of-play log. Whether the schedule runs is a choice of
 // this computer, so opening a show elsewhere never switches projectors on.
+import { uiLocale } from './languages.js';
 import { ACTIONS, DAYS, MAX_ROWS, catchUp, createScheduleClock, occurrences, parseWhen, readIcs, whenText } from './schedule.js';
 import { playCsv } from './play-log.js';
 
@@ -10,7 +11,7 @@ function make(tag, props = {}, ...kids) {
   return n;
 }
 const label = (text, control, after = '') => make('label', {}, text ? text + ' ' : '', control, after ? ' ' + after : '');
-const time = (at) => new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const time = (at) => new Date(at).toLocaleString(uiLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 const ends = (action) => action === 'stop' || action === 'shutdown';
 export function mountSchedule(host, { get, changed, names, armed, setArmed, logging, setLogging, playLog, ready, run, download, notify }) {

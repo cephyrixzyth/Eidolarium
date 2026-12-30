@@ -1,0 +1,17 @@
+{
+ "format": "eidolarium-words",
+ "language": "fr-CA",
+ "rules": [
+  [" ?", "?"],
+  [" !", "!"],
+  ["chat", "clavardage"],
+  ["e-mail", "courriel"],
+  ["spam", "pourriel"]
+ ],
+ "words": {
+  "Light up my phone": "Allumer mon cellulaire",
+  "Your phone is a light. Tap to stop.": "Votre cellulaire est une lumière. Touchez pour arrêter.",
+  "Phone camera": "Caméra du cellulaire",
+  "Phones as lights": "Cellulaires comme lumières"
+ }
+}

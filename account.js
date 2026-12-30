@@ -1,6 +1,7 @@
 // "My shows": the signed-in person's shows kept on the server, plus their
 // password, sign-out and (for administrators) the people who can sign in.
 // Shows nothing when the server runs without sign-in.
+import { uiLocale } from './languages.js';
 import { accountRequest } from './account-client.js';
 import { icon } from './icons.js';
 import { mountLive } from './live-ui.js';
@@ -12,7 +13,7 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 const when = (seconds) =>
-  new Date(seconds * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(seconds * 1000).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 const size = (bytes) =>
   bytes < 1024
     ? bytes + ' B'

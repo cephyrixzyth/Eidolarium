@@ -2,6 +2,7 @@
 // backups of the whole server, which makes them by itself. Without sign-in the
 // shows live in this browser, so this page hands them to the launcher when one is
 // due (both in backups.py). A server without either has nowhere to keep them.
+import { uiLocale } from './languages.js';
 import { accountRequest } from './account-client.js';
 import { formatBytes } from './storage-health.js';
 
@@ -9,7 +10,7 @@ const FIRST_LOOK = 3 * 60000;
 const LOOK_EVERY = 5 * 60000;
 const WAIT_FOR_SHOW = 86400; // seconds an open output may put a backup off
 
-const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const when = (seconds) => new Date(seconds * 1000).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 const count = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 
 /** What one backup holds, in words. */

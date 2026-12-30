@@ -1,5 +1,6 @@
 // Panels beside the light fixtures: patterns, the USB output, and a view of the
 // channels that are sent.
+import { uiLocale } from './languages.js';
 import { BLENDS, EFFECTS_KEY, MAX_LAYERS, PATTERNS, SPREADS, defaultLayer, sanitizeLayers } from './led-patterns.js';
 import { SERIAL_KINDS, createSerialLights, frameMs, isPixelKind, pixelRun } from './serial-lights.js';
 
@@ -164,7 +165,7 @@ export function mountSerial(host, { notify, serial }) {
   status.setAttribute('role', 'status');
   const port = createSerialLights({ serial, onState: (text) => ((status.textContent = text), sync()) });
   const connect = make('button', { type: 'button', className: 'secondary', id: 'usb-lights-connect' });
-  const baud = pick([9600, 57600, 115200, 230400, 460800, 500000, 921600, 1000000, 1500000, 2000000].map((b) => [String(b), b.toLocaleString()]), String(options.baud), (v) => save({ baud: Number(v) }));
+  const baud = pick([9600, 57600, 115200, 230400, 460800, 500000, 921600, 1000000, 1500000, 2000000].map((b) => [String(b), b.toLocaleString(uiLocale())]), String(options.baud), (v) => save({ baud: Number(v) }));
   const baudField = field('Speed', baud);
   const box = make('details', { id: 'usb-lights', className: 'cx-extra' });
   const save = (patch) => {

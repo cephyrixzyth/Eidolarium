@@ -1,5 +1,6 @@
 // The Karaoke panel: the songbook, the singers' queue and the song that is on,
 // with key, speed, less voice and points for singing into a microphone.
+import { uiLocale } from './languages.js';
 import { createCdg, createScore, orderQueue, roundFor, roundOf, searchSongs, singerKey, songWished, voicePitch } from './karaoke.js';
 import { paintCdg } from './karaoke-draw.js';
 import { createSongbook } from './karaoke-store.js';
@@ -381,7 +382,7 @@ export function mountKaraoke({ host, audio, notify, onSong = () => {}, onChange 
     if (disposed) return;
     live.hidden = !now;
     result.hidden = !last || last.points === null;
-    if (!result.hidden) result.textContent = last.singer + ' sang ' + last.points.toLocaleString() + ' points.';
+    if (!result.hidden) result.textContent = last.singer + ' sang ' + last.points.toLocaleString(uiLocale()) + ' points.';
     if (now) {
       on.textContent = now.q.singer + ': ' + title(now.song);
       pause.textContent = player.paused ? 'Go on' : 'Pause';
@@ -445,7 +446,7 @@ export function mountKaraoke({ host, audio, notify, onSong = () => {}, onChange 
       );
       const asked = await Promise.all(dirs.map((f) => f.handle.queryPermission?.({ mode: 'read' })));
       allow.hidden = asked.every((a) => a === 'granted' || a === undefined);
-      say(songs.length ? songs.length.toLocaleString() + (songs.length === 1 ? ' song' : ' songs') + ' in the songbook.' : 'Open CD+G songs (.cdg with .mp3, or .zip), UltraStar songs (.txt) or .lrc files with their sound.');
+      say(songs.length ? songs.length.toLocaleString(uiLocale()) + (songs.length === 1 ? ' song' : ' songs') + ' in the songbook.' : 'Open CD+G songs (.cdg with .mp3, or .zip), UltraStar songs (.txt) or .lrc files with their sound.');
     } catch (e) {
       say('The songbook could not be opened: ' + e.message);
     }

@@ -15,6 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import accounts  # noqa: E402
 import launch  # noqa: E402
+import site_language
 import web_guard  # noqa: E402
 
 SHOW = json.dumps({"format": "eidolarium", "version": 1, "name": "Night one"})
@@ -352,7 +353,21 @@ class ServerTests(unittest.TestCase):
         for path in ("/login.html", "/login.js", "/account-client.js", "/mark.svg", "/theme.css", "/ui-boot.js", "/fonts/plex-sans-400.woff2", "/fonts/instrument-serif.ttf"):
             self.assertEqual(self.request("GET", path)[0].status, 200, path)
         status = json.loads(self.request("GET", "/account/status")[1])
-        self.assertEqual(status, {"enabled": True, "setup": False, "signup": "off", "user": None})
+        self.assertEqual(status, {"enabled": True, "setup": False, "signup": "off", "language": "", "user": None})
+
+    def test_an_administrator_chooses_the_language_for_everyone(self):
+        self.addCleanup(setattr, site_language, "site", site_language.site)
+        site_language.site = site_language.SiteLanguage(self.folder.name)
+        admin = self.sign_in()
+        self.request("POST", "/account/users/create", {"username": "speaker", "password": "long enough"}, admin)
+        person = self.sign_in("speaker", "long enough")
+        for cookie, status in ((None, 401), (person, 403), (admin, 200)):
+            self.assertEqual(self.request("POST", "/account/language", {"language": "es-MX"}, cookie)[0].status, status)
+        self.assertEqual(self.request("POST", "/account/language", {"language": "../x"}, admin)[0].status, 400)
+        # The sign-in page knows it and may load the words.
+        self.assertEqual(json.loads(self.request("GET", "/account/status")[1])["language"], "es-MX")
+        for path in ("/interface-language.js", "/languages.js", "/words/es-MX.json"):
+            self.assertEqual(self.request("GET", path)[0].status, 200, path)
 
     def test_signed_in_people_reach_the_studio_and_their_shows(self):
         cookie = self.sign_in()
@@ -564,7 +579,7 @@ class DisabledTests(unittest.TestCase):
         try:
             conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
             conn.request("GET", "/account/status")
-            self.assertEqual(json.loads(conn.getresponse().read()), {"enabled": False})
+            self.assertEqual(json.loads(conn.getresponse().read()), {"enabled": False, "language": ""})
             conn.request("GET", "/")
             self.assertEqual(conn.getresponse().status, 200)
             conn.close()

@@ -1,0 +1,8 @@
+{
+ "format": "eidolarium-words",
+ "language": "de-CH",
+ "rules": [
+  ["*ß*", "*ss*"]
+ ],
+ "words": {}
+}

@@ -1,5 +1,6 @@
 // Settings panels for the control bridge: connection status and the phone
 // remote address, DMX light fixtures, and PJ-Link projectors.
+import { uiLocale } from './languages.js';
 import { mountLedFiles } from './led-files-ui.js';
 import { mountLightSequences } from './light-sequence-ui.js';
 import { describeOsc } from './signal-monitor.js';
@@ -150,7 +151,7 @@ export function mountBridgeStatus(content, { bridge, settings, notify }) {
           const line = el('li');
           line.append(
             el('span', null, text),
-            el('span', null, new Date(entry.time * 1000).toLocaleTimeString([], { hour12: false })),
+            el('span', null, new Date(entry.time * 1000).toLocaleTimeString(uiLocale(), { hour12: false })),
             el('small', null, result),
           );
           return line;

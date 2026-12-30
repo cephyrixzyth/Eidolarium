@@ -1,5 +1,6 @@
 // What the studio sends out: MIDI from this browser, OSC from the launcher, and orders
 // to devices. The panel "Signals sent" shows it, to see what a cue or a light really got.
+import { uiLocale } from './languages.js';
 import { describeMidi, midiKey } from './signal-monitor.js';
 import { inSight } from './time-left.js';
 
@@ -92,7 +93,7 @@ export function mountSent(host, { log, getSent }) {
     none.hidden = some.length > 0;
     list.replaceChildren(
       ...some.map((e) =>
-        el('li', {}, el('time', { textContent: new Date(e.time).toLocaleTimeString([], { hour12: false }) }), el('span', { textContent: e.text + (e.count > 1 ? ' ×' + e.count : '') }), el('small', { textContent: (e.way === 'device' ? '' : e.way + ' to ') + e.to })),
+        el('li', {}, el('time', { textContent: new Date(e.time).toLocaleTimeString(uiLocale(), { hour12: false }) }), el('span', { textContent: e.text + (e.count > 1 ? ' ×' + e.count : '') }), el('small', { textContent: (e.way === 'device' ? '' : e.way + ' to ') + e.to })),
       ),
     );
   }

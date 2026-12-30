@@ -3750,36 +3750,76 @@
    "type": "select",
    "options": [
     [
-     "en",
-     "English"
+     "default",
+     "Same as for everyone"
+    ],
+    [
+     "en-US",
+     "English (United States)"
+    ],
+    [
+     "en-GB",
+     "English (United Kingdom)"
+    ],
+    [
+     "es",
+     "Español (España)"
+    ],
+    [
+     "es-MX",
+     "Español (México)"
+    ],
+    [
+     "fr",
+     "Français (France)"
+    ],
+    [
+     "fr-CA",
+     "Français (Canada)"
     ],
     [
      "de",
-     "Deutsch"
+     "Deutsch (Deutschland)"
+    ],
+    [
+     "de-CH",
+     "Deutsch (Schweiz)"
+    ],
+    [
+     "pt",
+     "Português (Portugal)"
+    ],
+    [
+     "pt-BR",
+     "Português (Brasil)"
+    ],
+    [
+     "it",
+     "Italiano"
     ],
     [
      "nl",
      "Nederlands"
     ],
     [
-     "fr",
-     "Français"
-    ],
-    [
-     "es",
-     "Español"
-    ],
-    [
-     "pt",
-     "Português"
-    ],
-    [
-     "it",
-     "Italiano (translated by the browser)"
-    ],
-    [
      "pl",
-     "Polski (translated by the browser)"
+     "Polski"
+    ],
+    [
+     "ja",
+     "日本語"
+    ],
+    [
+     "ko",
+     "한국어"
+    ],
+    [
+     "zh",
+     "简体中文"
+    ],
+    [
+     "zh-Hant",
+     "繁體中文"
     ],
     [
      "sv",
@@ -3836,26 +3876,10 @@
     [
      "vi",
      "Tiếng Việt (translated by the browser)"
-    ],
-    [
-     "ja",
-     "日本語 (translated by the browser)"
-    ],
-    [
-     "ko",
-     "한국어 (translated by the browser)"
-    ],
-    [
-     "zh",
-     "简体中文 (translated by the browser)"
-    ],
-    [
-     "zh-Hant",
-     "繁體中文 (translated by the browser)"
     ]
    ],
-   "default": "en",
-   "help": "The five languages under English come with Eidolarium: menus, headings and the usual buttons. The rest stays English unless the browser translates it. The picture your audience sees does not change."
+   "default": "default",
+   "help": "Eleven languages come with Eidolarium, some in the words of more than one country. What is not translated yet stays English unless the browser translates it. Dates and numbers follow the language too. The picture your audience sees does not change."
   },
   {
    "key": "ui.languageRest",
