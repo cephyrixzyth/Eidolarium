@@ -95,13 +95,13 @@ jobs:
           foreach ($i in 1..45) { Start-Sleep 1; if (-not (Get-Process Eidolarium -ErrorAction SilentlyContinue)) { 'Closed.'; break } }
           if (Get-Process Eidolarium -ErrorAction SilentlyContinue) { throw 'The launcher stayed after its window closed.' }
           Remove-AppxPackage $app.PackageFullName
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: screen
           path: ${{ runner.temp }}/screen.png
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: eidolarium-store-package
           path: ${{ runner.temp }}/store/*.msix
